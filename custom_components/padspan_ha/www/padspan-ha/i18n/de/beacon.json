@@ -239,5 +239,8 @@
 "Hidden devices": "Ausgeblendete Geräte",
 "Show again": "Wieder anzeigen",
 "Receivers as beacons:": "Empfänger als Beacons:",
-"Each placed receiver that sends PadSpan's receiver iBeacon counts as a beacon pinned at that receiver. The other receivers then calibrate against it.": "Jeder platzierte Empfänger, der PadSpans Empfänger-iBeacon sendet, zählt als Beacon, der an diesem Empfänger angeheftet ist. Die anderen Empfänger kalibrieren sich dann daran."
+"Each placed receiver that sends PadSpan's receiver iBeacon counts as a beacon pinned at that receiver. The other receivers then calibrate against it.": "Jeder platzierte Empfänger, der PadSpans Empfänger-iBeacon sendet, zählt als Beacon, der an diesem Empfänger angeheftet ist. Die anderen Empfänger kalibrieren sich dann daran.",
+"This phone or watch moves with someone, so it cannot be pinned.": "Dieses Handy oder diese Uhr bewegt sich mit einer Person, darum lässt es sich nicht pinnen.",
+"PadSpan follows this device, so it counts as one that moves and cannot be pinned.": "PadSpan folgt diesem Gerät, darum gilt es als eines, das sich bewegt, und lässt sich nicht pinnen.",
+"Stop following": "Nicht mehr folgen"
 }

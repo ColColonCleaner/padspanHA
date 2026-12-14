@@ -58,6 +58,7 @@ function panel(lastInteraction) {
     // 2026-11-13: each render first asks whether Setup is in the menu (owner's D4); not what this test is about.
     _setupInMenu: () => false, _setupMenuShown: false,
     _wifiProbe: () => {},   // 2026-11-22: whether UniFi Utopia's Wi-Fi survey is there; not this test's business
+    _syncAddress: () => {}, // T0389: the address follows the page (tests/test_panel_address.py); not this test's business
   };
 }
 

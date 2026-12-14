@@ -425,12 +425,22 @@ def test_calibration_and_positioning_read_none_of_it():
     'const bkLabel = obj.user_label || obj.name || obj.key;',
     'label: obj.user_label || obj.name || selKey,',
     'bs.pendingPlace = { key: obj.key, label: obj.user_label || obj.name || "", kind: obj.kind || "ble" };',
-    'const bkLabel = obj?.user_label || obj?.name || bk.label || bk.key;',
     'const bkLabel = bkObj.user_label || bkObj.name || bkKey;',
 ])
 def test_what_calibration_saves_as_a_label_is_unchanged(line):
     src = (_ROOT / "custom_components/padspan_ha/www/padspan-ha/views/calibration.js").read_text(encoding="utf-8")
     assert line in src, "only what it shows moved; a saved label would change the store's bytes"
+
+
+def test_the_purge_name_is_shown_only_and_the_purge_matches_by_the_placement():
+    """Purge Data's name went to _bkName (T0389): it reaches only the confirm and
+    the toast, and the points still match by the placement's own label and key."""
+    src = (_ROOT / "custom_components/padspan_ha/www/padspan-ha/views/calibration.js").read_text(encoding="utf-8")
+    at = src.index("const bkLabel = _bkName(ctx, bk);")
+    body = src[at: src.index("// Refresh calibration data", at)]
+    assert body.count("bkLabel") == 3
+    assert 'const myLabel = (bk.label || "").toUpperCase();' in body
+    assert 'const myKey = (bk.key || "").toUpperCase();' in body
 
 
 # ── The lists and helpers, in node ────────────────────────────────────────────

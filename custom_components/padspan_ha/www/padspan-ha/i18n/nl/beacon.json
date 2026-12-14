@@ -239,5 +239,8 @@
 "Hidden devices": "Verborgen apparaten",
 "Show again": "Weer tonen",
 "Receivers as beacons:": "Ontvangers als bakens:",
-"Each placed receiver that sends PadSpan's receiver iBeacon counts as a beacon pinned at that receiver. The other receivers then calibrate against it.": "Elke geplaatste ontvanger die het ontvanger-iBeacon van PadSpan uitzendt, telt als een baken dat op die ontvanger is vastgezet. De andere ontvangers kalibreren zich daar dan op."
+"Each placed receiver that sends PadSpan's receiver iBeacon counts as a beacon pinned at that receiver. The other receivers then calibrate against it.": "Elke geplaatste ontvanger die het ontvanger-iBeacon van PadSpan uitzendt, telt als een baken dat op die ontvanger is vastgezet. De andere ontvangers kalibreren zich daar dan op.",
+"This phone or watch moves with someone, so it cannot be pinned.": "Deze telefoon of dit horloge beweegt met iemand mee, dus vastzetten kan niet.",
+"PadSpan follows this device, so it counts as one that moves and cannot be pinned.": "PadSpan volgt dit apparaat, dus het telt als een apparaat dat beweegt en kan niet vastgezet worden.",
+"Stop following": "Niet meer volgen"
 }

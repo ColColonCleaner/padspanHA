@@ -2299,6 +2299,11 @@ class PadSpanHaApp extends HTMLElement {
       };
       window.addEventListener("location-changed", this._haLocationHandler);
     }
+    // Back and Forward between PadSpan pages: the address names the page (_syncAddress, T0389).
+    if(!this._addressPopHandler){
+      this._addressPopHandler = () => this._addressPop();
+      window.addEventListener("popstate", this._addressPopHandler);
+    }
 
     // ── Interaction recovery (user clicks on panel) ─────────────────────────
     // If the panel looks blank and the user clicks anywhere inside it,
@@ -5591,6 +5596,64 @@ class PadSpanHaApp extends HTMLElement {
     _loadView(v).then(m => { this._viewAsked = null; if (m && this.state.view === v) this._scheduleRender(); });
   }
 
+  /** The view and its tab as the address holds them: ?view= and ?tab=, the deep-link parameters that the load reads
+   *  (T0389). Mapping, Calibration and Settings have a tab; another view has none. */
+  _addressPage(){
+    // Only while the address is this panel's own: Home Assistant sets route.prefix (ha-panel-custom.ts).
+    const pre = (this.route && this.route.prefix) || "/padspan-ha";
+    if(window.location.pathname !== pre && !window.location.pathname.startsWith(pre + "/")) return { view: "", tab: "" };
+    const v = this.state.view;
+    const tab = v === "maps" ? this.state.mapsTab : v === "calibration" ? (this.state._calib && this.state._calib.tab)
+      : v === "settings" ? this.state._settingsTab : null;
+    return { view: v || "", tab: tab && /^[a-z]+$/.test(tab) ? tab : "" };
+  }
+
+  /** The address follows the panel (T0389): the browser's Back returns to the last PadSpan page, and a reload opens
+   *  this one. A new view or tab is a new history entry, written with history.pushState; the entry keeps Home
+   *  Assistant's own history state. The first write, on an address with no ?view=, replaces the entry, so opening
+   *  PadSpan adds none. A one-time link parameter (follow=, room=, light=, …) stays while the page is the one the
+   *  link opened, and goes with the next page, so a reload does not ask again. kiosk=1 always stays. */
+  _syncAddress(){
+    if(this._addressPopping || !this.isConnected) return;
+    const page = this._addressPage();
+    if(!page.view || !_VIEW_PATHS[page.view]) return;
+    let u;
+    try { u = new URL(window.location.href); } catch(e) { return; }
+    const q = u.searchParams;
+    if((q.get("view") || "") === page.view && (q.get("tab") || "") === page.tab) return;
+    const first = !q.get("view");
+    const keep = new URLSearchParams();
+    keep.set("view", page.view);
+    if(page.tab) keep.set("tab", page.tab);
+    if(q.get("kiosk") === "1") keep.set("kiosk", "1");
+    const url = u.pathname + "?" + keep.toString() + u.hash;
+    try {
+      if(first) history.replaceState(history.state, "", url);
+      else history.pushState(history.state, "", url);
+    } catch(e) { return; }
+    this._urlLinksSeen = window.location.search;
+  }
+
+  /** Back or Forward inside PadSpan (T0389): the address names a view and maybe a tab; open them as a menu click
+   *  does. The address stays as it is: _syncAddress writes nothing while this runs. */
+  _addressPop(){
+    if(!this.isConnected) return;
+    const pre = (this.route && this.route.prefix) || "/padspan-ha";
+    if(window.location.pathname !== pre && !window.location.pathname.startsWith(pre + "/")) return;
+    let q;
+    try { q = new URLSearchParams(window.location.search); } catch(e) { return; }
+    const v = q.get("view"), tab = q.get("tab") || "";
+    if(!v || !_VIEW_PATHS[v]) return;
+    if(tab && /^[a-z]+$/.test(tab)){
+      if(v === "maps") this.state.mapsTab = tab;
+      else if(v === "calibration") this.state._calibTabRequest = tab;
+      else if(v === "settings") this.state._settingsTab = tab;
+    }
+    this._urlLinksSeen = window.location.search;
+    this._addressPopping = true;
+    try { this._openCountedView(v); } finally { this._addressPopping = false; }
+  }
+
   /** A link followed while PadSpan is already open (a notification's tap):
    *  Home Assistant only changes the route, so ?follow=, ?room= and
    *  ?robot=refit are read again here, once per new link. */
@@ -5686,6 +5749,11 @@ class PadSpanHaApp extends HTMLElement {
 
   _renderCurrentView(fromPoll){
     if(this.state._factoryResetInProgress) return;
+    // The address follows the page drawn (T0389), after this render: a view sets its own tab while it draws.
+    if(!this._addressQueued){
+      this._addressQueued = true;
+      queueMicrotask(() => { this._addressQueued = false; this._syncAddress(); });
+    }
     if(this._screen) this._screen.view(this.state.view);
     // A visit to a view: counted each time a view is drawn after another one (the rooms helper's "came back later",
     // views/ai_wizard_offer.js stepSeen, means a later visit, not only a reload).

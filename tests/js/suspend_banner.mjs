@@ -52,6 +52,8 @@ const p = {
   _setupInMenu: () => false, _setupMenuShown: false,
   // 2026-11-22: and whether UniFi Utopia's Wi-Fi survey is there (_wifiProbe); not what this test is about.
   _wifiProbe: () => {},
+  // T0389: the address follows the page (tests/test_panel_address.py); not what this test is about.
+  _syncAddress: () => {},
 };
 const poll = () => {
   try { render.call(p, true); return "skipped"; }

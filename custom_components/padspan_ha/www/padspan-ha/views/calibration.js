@@ -11,6 +11,18 @@ const { attachPanZoom } = await import(`./pan_zoom.js${new URL(import.meta.url).
 // Its words in the panel's language (views/i18n.js; English is the key).
 const { t, tn } = await import(`./i18n.js${new URL(import.meta.url).search}`);
 
+// A placed beacon's name as the beacon list's rows show it (T0389): the live
+// device's name through pickName, else the placement's saved label, else its
+// key. An address shows only when no name is known for the device.
+function _bkName(ctx, bk, fallback = "") {
+  const key = (bk && bk.key) || "";
+  const list = (ctx.state.live && ctx.state.live.snapshot && ctx.state.live.snapshot.objects
+    && ctx.state.live.snapshot.objects.list) || [];
+  const obj = key ? list.find(o => o.key === key) : null;
+  if (obj) return pickName(obj, (bk && bk.label) || key || fallback);
+  return (bk && (bk.label || bk.key)) || fallback;
+}
+
 // A tall plan fits the window instead of filling the card. Only the box's size
 // changes: its shape stays the plan's, and a point is a fraction of the plan's
 // on-screen box, so where a point is, or lands, does not depend on this.
@@ -4671,12 +4683,12 @@ function _beaconTuneTab(ctx, el, cs, calData) {
         const sm = Object.values(tm.readings).reduce((tot, r) => tot + r.samples.length, 0);
         const rd = (bs._calibRounds[tm.bk.key] || 0) + 1;
         span.style.cssText = "font-size:12px;color:#f59e0b;font-weight:600;white-space:nowrap";
-        span.textContent = t("{name} — live in {s}s", { name: tm.bk.label || tm.bk.key, s: rem });
+        span.textContent = t("{name} — live in {s}s", { name: _bkName(ctx, tm.bk), s: rem });
         if (sm > 0) span.textContent += " " + t("({rx} receivers, {n} samples)", { rx: sc, n: sm });
         if (rd > 1) span.textContent += " " + t("[round {n}]", { n: rd });
       } else {
         span.style.cssText = "font-size:12px;color:#52b788;font-weight:600;white-space:nowrap";
-        span.textContent = t("✓ {name} live", { name: tm.bk.label || tm.bk.key });
+        span.textContent = t("✓ {name} live", { name: _bkName(ctx, tm.bk) });
       }
       row.appendChild(span);
       // Inline warning
@@ -5155,7 +5167,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
       const offMap = _didDrag && !tuneBeaconInBounds(bkObj.x, bkObj.y);
       if (offMap) {
         bkObj.x = origX; bkObj.y = origY; bs.dirtyMaps[mapId] = origDirty;
-        ctx.toast(t("{name} was dropped outside the map - put back where it was", { name: bkObj.label || bkObj.key || t("Beacon") }), true);
+        ctx.toast(t("{name} was dropped outside the map - put back where it was", { name: _bkName(ctx, bkObj, t("Beacon")) }), true);
       }
       if (_didDrag && !offMap) {
         const mapObj = maps_list.find(m => m.id === mapId);
@@ -5166,6 +5178,8 @@ function _beaconTuneTab(ctx, el, cs, calData) {
       _refreshSVG();
       _refreshInfo();
       _refreshDirtyLabel();
+      // A tap or a drag selects the beacon: the beacon list highlights it now, not at the next poll (T0389).
+      _refreshBeaconList();
     };
 
     document.addEventListener("pointermove", onMove, true);
@@ -5701,7 +5715,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
   placeBanner.style.cssText = "display:none;background:#1a200e;border:2px solid #f59e0b;border-radius:8px;padding:8px 14px;font-size:12px;color:#fef3c7;text-align:center";
   function _refreshPlaceBanner() {
     if (bs.pendingPlace) {
-      const nm = bs.pendingPlace.label || bs.pendingPlace.key || t("beacon");
+      const nm = _bkName(ctx, bs.pendingPlace, t("beacon"));
       const say = bs._relocating ? t("on the 3D map to relocate {name}") : t("on the 3D map to mark the current location of {name}");
       placeBanner.innerHTML = `<b style="color:#f59e0b">${_esc(t("Double-click"))}</b> ${_esc(say).replace("{name}", `<b style="color:#5eead4">${_esc(nm)}</b>`)} &nbsp; <span role="button" tabindex="0" style="color:#94a3b8;cursor:pointer;text-decoration:underline" id="_cancelBkPlace">${_esc(t("Cancel"))}</span>`;
       placeBanner.style.display = "block";
@@ -5767,7 +5781,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
     const _bkPos = _bkFab ? `${_bkFab.x_m?.toFixed(1)}m, ${_bkFab.y_m?.toFixed(1)}m` : `${(bk.x*100).toFixed(1)}%, ${(bk.y*100).toFixed(1)}%`;
     const _bkRoom = _bkFab?.room || detectedRoom;
     const lines = [
-      `<b style="color:#5eead4">${_esc(bk.label || bk.key)}</b>`,
+      `<b style="color:#5eead4">${_esc(_bkName(ctx, bk))}</b>`,
       _esc(t("Floor: {floor}", { floor: _bkFloor })),
       _esc(t("Room: {room}", { room: _bkRoom || "\u2014" })),
       _esc(t("Position: {pos}", { pos: _bkPos })),
@@ -5943,6 +5957,10 @@ function _beaconTuneTab(ctx, el, cs, calData) {
     availCard.innerHTML = "";
     // Recompute with latest hidden set
     const visibleObjs = _allTracked.filter(o => _hasBlePresence(o) && !bs._hiddenObjKeys.has(o.key));
+    // By name, so the order stays put between polls: the kind order above only
+    // picks which copy of a device the dedup keeps (T0389).
+    visibleObjs.sort((a, b) => String(pickName(a, a.key || "")).localeCompare(String(pickName(b, b.key || "")), undefined, { sensitivity: "base", numeric: true })
+      || String(a.key || "").localeCompare(String(b.key || "")));
     const hiddenN = _allTracked.filter(o => bs._hiddenObjKeys.has(o.key)).length;
     const entityOnlyN = _allTracked.filter(o => !_hasBlePresence(o)).length;
     const filteredN = hiddenN + entityOnlyN;
@@ -6194,7 +6212,9 @@ function _beaconTuneTab(ctx, el, cs, calData) {
       const radioEntries = Object.entries(beaconAds.perRadio).sort((a, b) => (b[1].rssi || -200) - (a[1].rssi || -200));
 
       const row = document.createElement("div");
-      row.style.cssText = `display:flex;gap:10px;padding:8px 10px;border-radius:8px;cursor:pointer;border:1px solid ${isSel ? "#5eead4" : "transparent"};${isSel ? "background:#0d2818;" : ""}`;
+      // flex-wrap: in a narrow panel the right column drops under the left one
+      // instead of shrinking beside it to one item a line (T0389).
+      row.style.cssText = `display:flex;flex-wrap:wrap;gap:10px;padding:8px 10px;border-radius:8px;cursor:pointer;border:1px solid ${isSel ? "#5eead4" : "transparent"};${isSel ? "background:#0d2818;" : ""}`;
       row.addEventListener("mouseenter", () => { if (!isSel) row.style.background = "#0a1a12"; });
       row.addEventListener("mouseleave", () => { if (!isSel) row.style.background = ""; });
 
@@ -6269,6 +6289,30 @@ function _beaconTuneTab(ctx, el, cs, calData) {
         pinLab.appendChild(pinCb);
         pinLab.appendChild(document.createTextNode(pinnedNow ? t("Pinned: it never moves") : t("Pin here: it never moves")));
         leftCol.appendChild(pinLab);
+        // A disabled box says why, and a followed device gets its way out (T0389).
+        if (pinCb.disabled) {
+          const isPhone = bk.kind === "private_ble" || !!(obj && obj.kind === "private_ble");
+          const why = document.createElement("div");
+          why.style.cssText = "font-size:10px;color:#94a3b8;padding-left:16px;display:flex;flex-wrap:wrap;gap:4px;align-items:center";
+          why.appendChild(document.createTextNode(isPhone
+            ? t("This phone or watch moves with someone, so it cannot be pinned.")
+            : t("PadSpan follows this device, so it counts as one that moves and cannot be pinned.")));
+          pinLab.title = why.textContent;
+          if (!isPhone && obj) {
+            const stop = document.createElement("button");
+            stop.type = "button";
+            stop.className = "btn inline";
+            stop.style.cssText = "font-size:10px;padding:0 6px";
+            stop.textContent = t("Stop following");
+            stop.addEventListener("click", (ev) => {
+              ev.stopPropagation();
+              ctx.actions.followedToggle(obj.address || obj.entity_id || "");
+              _refreshBeaconList();
+            });
+            why.appendChild(stop);
+          }
+          leftCol.appendChild(why);
+        }
       }
 
       // Actions row
@@ -6354,7 +6398,8 @@ function _beaconTuneTab(ctx, el, cs, calData) {
       purgeBtn.title = t("Delete all calibration data points for this beacon");
       purgeBtn.addEventListener("click", async (ev) => {
         ev.stopPropagation();
-        const bkLabel = obj?.user_label || obj?.name || bk.label || bk.key;
+        // Only the confirm and the toast read this name; the purge matches points by bk.label and bk.key below (T0389).
+        const bkLabel = _bkName(ctx, bk);
         if (!confirm(t("Delete ALL calibration data for \"{name}\"?", { name: bkLabel }) + "\n\n" + t("This removes every data point collected for this beacon across all maps. The beacon marker stays on the map — only the RSSI training data is erased.") + "\n\n" + t("This cannot be undone."))) return;
         purgeBtn.disabled = true;
         purgeBtn.textContent = t("Purging...");
@@ -6397,7 +6442,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
 
       // Right column: detailed info (takes most space)
       const rightCol = document.createElement("div");
-      rightCol.style.cssText = "flex:1;min-width:0;display:flex;flex-direction:column;gap:3px";
+      rightCol.style.cssText = "flex:1 1 220px;min-width:0;display:flex;flex-direction:column;gap:3px";
 
       // Status badges row
       const badgeRow = document.createElement("div");
@@ -6648,7 +6693,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
       seenKeys.add(bk.key);
       const opt = document.createElement("option");
       opt.value = bk.key;
-      opt.textContent = bk.label || bk.key;
+      opt.textContent = _bkName(ctx, bk);
       if (bs._guideBkKey === bk.key) opt.selected = true;
       guideSel.appendChild(opt);
     }
@@ -7098,7 +7143,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
     sel.appendChild(ph3);
     for (const bk of allBks2) {
       const opt = document.createElement("option");
-      opt.value = bk.key; opt.textContent = bk.label || bk.key;
+      opt.value = bk.key; opt.textContent = _bkName(ctx, bk);
       if (rc.bkKey === bk.key) opt.selected = true;
       sel.appendChild(opt);
     }
