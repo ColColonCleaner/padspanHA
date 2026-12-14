@@ -344,7 +344,7 @@ export const FURNITURE = {
         puck: { width_m: 0.032, depth_m: 0.032, height_m: 0.008 }, card: { width_m: 0.054, depth_m: 0.086, height_m: 0.003 },
         fob: { width_m: 0.035, depth_m: 0.05, height_m: 0.01 }, phone: { width_m: 0.075, depth_m: 0.155, height_m: 0.009 } } }),
     ]),
-  scanner: kind(() => t("Scanner"), "scanner", "device", null, [() => t("Case"), "Light"], ["#1f2225", "#3a7bd5"],
+  scanner: kind(() => t("Receiver"), "scanner", "device", null, [() => t("Case"), "Light"], ["#1f2225", "#3a7bd5"],
     sz([0.02, 0.3, 0.07], [0.01, 0.3, 0.05], [0.004, 0.25, 0.03]), [
       choice("form", () => t("Form"), ["box", "board"], "box", { sizes: {
         box: { width_m: 0.07, depth_m: 0.05, height_m: 0.03 }, board: { width_m: 0.055, depth_m: 0.028, height_m: 0.01 } } }),

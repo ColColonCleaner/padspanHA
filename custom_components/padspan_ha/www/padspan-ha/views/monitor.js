@@ -176,7 +176,7 @@ export function render(ctx){
       el("th",{style:"text-align:left;padding:4px 6px;color:#94a3b8;font-weight:600;width:15%"},"ID"),
       el("th",{style:"text-align:left;padding:4px 6px;color:#94a3b8;font-weight:600;width:35%;overflow:hidden;text-overflow:ellipsis"},"Scanner"),
       el("th",{style:"text-align:right;padding:4px 6px;color:#94a3b8;font-weight:600;width:14%"},"Devices"),
-      el("th",{style:"text-align:right;padding:4px 6px;color:#94a3b8;font-weight:600;width:16%",title:"Average RSSI of each device's OWN strongest scanner only \u2014 a device closer to another scanner doesn't count against this one."},"Best-RSSI"),
+      el("th",{style:"text-align:right;padding:4px 6px;color:#94a3b8;font-weight:600;width:16%",title:"Average RSSI of each device's OWN strongest receiver only \u2014 a device closer to another receiver doesn't count against this one."},"Best-RSSI"),
       el("th",{style:"text-align:left;padding:4px 6px;color:#94a3b8;font-weight:600;width:20%"},"Quality"),
     ]));
     for(const [src, st] of Object.entries(scannerData).sort((a,b)=>b[1].devs-a[1].devs)){
@@ -201,7 +201,7 @@ export function render(ctx){
     const tblWrap = el("div",{style:"overflow-x:auto"});
     tblWrap.appendChild(tbl);
     const scannerCard = el("div",{class:"card",style:"grid-column:1/-1"});
-    scannerCard.appendChild(el("div",{style:"font-weight:700;margin-bottom:8px"},"Per-Scanner Breakdown"));
+    scannerCard.appendChild(el("div",{style:"font-weight:700;margin-bottom:8px"},"Per-Receiver Breakdown"));
     scannerCard.appendChild(tblWrap);
     grid.appendChild(scannerCard);
   }
@@ -480,14 +480,14 @@ function _insights(ctx, el, _sid){
   const sigCard = el("div",{class:"card",style:"overflow:hidden"});
   sigCard.appendChild(el("div",{style:"font-weight:700;margin-bottom:10px"},"Signal Quality"));
   if(Object.keys(scannerTotals).length === 0){
-    sigCard.appendChild(el("div",{class:"muted"},"No scanner data available."));
+    sigCard.appendChild(el("div",{class:"muted"},"No receiver data available."));
   } else {
     const tbl = el("table",{style:"width:100%;font-size:12px;border-collapse:collapse;table-layout:fixed"});
     tbl.appendChild(el("tr",{},[
       el("th",{style:"text-align:left;padding:4px 4px;color:#94a3b8;font-weight:600;width:15%"},"ID"),
       el("th",{style:"text-align:left;padding:4px 4px;color:#94a3b8;font-weight:600;width:32%;overflow:hidden;text-overflow:ellipsis"},"Scanner"),
       el("th",{style:"text-align:right;padding:4px 4px;color:#94a3b8;font-weight:600;width:16%"},"Devices"),
-      el("th",{style:"text-align:right;padding:4px 4px;color:#94a3b8;font-weight:600;width:18%",title:"Average RSSI of each device's OWN strongest scanner only \u2014 a device closer to another scanner doesn't count against this one."},"Best-RSSI"),
+      el("th",{style:"text-align:right;padding:4px 4px;color:#94a3b8;font-weight:600;width:18%",title:"Average RSSI of each device's OWN strongest receiver only \u2014 a device closer to another receiver doesn't count against this one."},"Best-RSSI"),
       el("th",{style:"text-align:left;padding:4px 4px;color:#94a3b8;font-weight:600;width:19%"},"Grade"),
     ]));
     for(const [src, total] of Object.entries(scannerTotals).sort((a,b)=>b[1]-a[1])){
@@ -583,7 +583,7 @@ function _insights(ctx, el, _sid){
       scanLinks.appendChild(chip);
     }
     gapItems.push(el("div",{style:"font-size:12px;margin-bottom:6px"},[
-      el("span",{style:"color:#ffd54f;font-weight:600"}, `${unmappedScanners.length} scanner${unmappedScanners.length>1?"s":""} not on any map:`),
+      el("span",{style:"color:#ffd54f;font-weight:600"}, `${unmappedScanners.length} receiver${unmappedScanners.length>1?"s":""} not on any map:`),
       scanLinks,
     ]));
   }
@@ -670,7 +670,7 @@ function _health(ctx, el){
   };
   return el("div",{class:"card","data-monitor-quick":"",style:"display:flex;align-items:center;gap:10px;flex-wrap:wrap"},[
     el("span",{style:"font-size:13px;color:#cbd5e1"},
-      "The quick status (version, what PadSpan found, problems found) is on the Health page, with the scanner health table."),
+      "The quick status (version, what PadSpan found, problems found) is on the Health page, with the receiver health table."),
     el("button",{class:"btn inline","data-goto":"health",onclick:open},"Open Health"),
   ]);
 }

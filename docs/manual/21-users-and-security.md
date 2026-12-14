@@ -68,7 +68,7 @@ While it is on, only an administrator can change how PadSpan is set up for the h
   Showcase theme).
 
 Household members can still view and use everything as above, and give a receiver its room
-(**Set room** on the Overview's **Who's where now**, or **Assign** under **Bluetooth radios**), which
+(**Set room** on the Overview's **Who's where now**, or **Assign** under **Bluetooth receivers**), which
 stays open to everyone on purpose. When they try anything on the list, PadSpan says
 **"Only an admin can change this while Enhanced security is on"**. With it on, only an administrator
 sees **Track** beside a phone in **Who's where now**.

@@ -436,6 +436,29 @@ def test_what_calibration_saves_as_a_label_is_unchanged(line):
 # ── The lists and helpers, in node ────────────────────────────────────────────
 
 @pytest.mark.skipif(_NODE is None, reason="node is not installed")
+def test_padspan_own_device_never_takes_another_device_address() -> None:
+    """From Home Assistant 2026.8 PadSpan's own device for a tracked address lists
+    the same Bluetooth connection as the device it tracks (sensor.py). apply_detail
+    drops PadSpan's own device, so if it took the address the object would read as
+    its maker ("Woan Technology device"), not by its Home Assistant name."""
+    switchbot = {"device_id": "a", "name": "Climate - Kitchen Island Front", "manufacturer": "SwitchBot", "model": "Meter"}
+    own = {"device_id": "b", "name": "Climate - Kitchen Island Front", "manufacturer": "PadSpan HA", "model": ""}
+    assert DD.takes_address(None, own)
+    assert DD.takes_address(None, switchbot)
+    assert not DD.takes_address(switchbot, own)
+    assert DD.takes_address(own, switchbot)
+    other = {"device_id": "c", "name": "Other", "manufacturer": "Shelly", "model": ""}
+    assert DD.takes_address(switchbot, other)
+    obj = {"kind": "ble", "address": "D5:9A:76:E8:3F:C6", "company_name": "Woan Technology"}
+    held = {}
+    for entry in (switchbot, own):
+        if DD.takes_address(held.get(obj["address"]), entry):
+            held[obj["address"]] = entry
+    obj["device"] = held[obj["address"]]
+    DD.apply_detail(obj)
+    assert obj["best_name"] == "Climate - Kitchen Island Front"
+
+
 def test_the_device_lists_in_node() -> None:
     r = subprocess.run([_NODE, str(_ROOT / "tests" / "js" / "device_lists.mjs"), str(_ROOT).replace("\\", "/")],
                        capture_output=True, text=True, timeout=120)

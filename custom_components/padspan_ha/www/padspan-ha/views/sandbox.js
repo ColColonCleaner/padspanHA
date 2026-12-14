@@ -113,7 +113,7 @@ export function render(ctx){
     el("div",{}, [el("span",{class:"muted"},"Mode: "), el("span",{style:"font-weight:600"}, ctx.state._dataModeKnown ? ctx.state.dataMode.toUpperCase() : "…")]),
     el("div",{}, [el("span",{class:"muted"},"Session: "), el("span",{style:"font-weight:600"}, `${uptimeMin}m`)]),
     el("div",{}, [el("span",{class:"muted"},"Objects: "), el("span",{style:"font-weight:600"}, String(objects.length))]),
-    el("div",{}, [el("span",{class:"muted"},"Radios: "), el("span",{style:"font-weight:600"}, String(radios.length))]),
+    el("div",{}, [el("span",{class:"muted"},"Receivers: "), el("span",{style:"font-weight:600"}, String(radios.length))]),
     el("div",{}, [el("span",{class:"muted"},"Rooms: "), el("span",{style:"font-weight:600"}, String(rooms.length))]),
     el("div",{}, [el("span",{class:"muted"},"Ads: "), el("span",{style:"font-weight:600"}, String(ads.length))]),
     el("div",{style:"grid-column:1/-1"}, [el("span",{class:"muted"},"Snapshot: "), el("span",{style:"font-weight:600;font-size:11px"}, genAt)]),

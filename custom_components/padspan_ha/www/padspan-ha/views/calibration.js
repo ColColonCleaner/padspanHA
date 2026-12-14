@@ -87,6 +87,9 @@ const { tuneSavePlanInit, tuneDiffMapDraft, tuneMissingFabricPins, tuneConflicti
         tuneBeaconBaseline, tuneBeaconWrites, tuneBeaconHeldText, tuneBeaconFromFabric,
         tuneBeaconInBounds } =
   await import(`./tune_save_plan.js${new URL(import.meta.url).search}`);
+const { flatFit, flatProjection, flatFocusPositions } =
+  await import(`./flat_projection.js${new URL(import.meta.url).search}`);
+const { sideBySide } = await import(`./side_by_side.js${new URL(import.meta.url).search}`);
 tuneSavePlanInit({ mapFracToMetres, metresToMapFrac });
 // calTips: the two calibration tips (carry the phone as usual, re-do the rooms
 // next to a moved receiver), shown in Pin & Listen, Roam, Walk a room and Results.
@@ -905,7 +908,7 @@ function _setup(ctx, el, cs, calData) {
     if (radioCount > 0) {
       const box = el("div", { style: "background:#0a150e;border:1px solid #1b3526;border-radius:8px;padding:10px;margin-top:6px" });
       box.appendChild(el("div", { style: "font-weight:600;font-size:13px;color:#52b788;margin-bottom:6px" },
-        tn(radioCount, "✓ {name} — seen by 1 radio", "✓ {name} — seen by {n} radios", { name: obj ? pickName(obj, cs.deviceId) : cs.deviceId })));
+        tn(radioCount, "✓ {name} — seen by 1 receiver", "✓ {name} — seen by {n} receivers", { name: obj ? pickName(obj, cs.deviceId) : cs.deviceId })));
       if (obj?.room) box.appendChild(el("div", { style: "font-size:12px;color:#94a3b8;margin-bottom:6px" }, t("Room: {room}", { room: obj.room })));
       box.appendChild(el("div", { style: "font-size:11px;color:#78909c;margin-bottom:4px" }, t("Per-radio RSSI:")));
       const sorted = Object.entries(perRadio).sort((a, b) => (b[1].rssi || -200) - (a[1].rssi || -200));
@@ -1032,7 +1035,7 @@ function _setup(ctx, el, cs, calData) {
   if (snap) {
     const radios = snap?.ble?.radios || [];
     const radioCard = el("div", { class: "card" });
-    radioCard.appendChild(el("div", { style: "font-weight:700;font-size:14px;margin-bottom:6px" }, t("Radio Status")));
+    radioCard.appendChild(el("div", { style: "font-weight:700;font-size:14px;margin-bottom:6px" }, t("Receiver Status")));
     if (radios.length) {
       const ads = snap?.ble?.advertisements || [];
       for (const r of radios) {
@@ -1057,7 +1060,7 @@ function _setup(ctx, el, cs, calData) {
     } else {
       radioCard.appendChild(el("div", { class: "muted", style: "font-size:12px" },
         _noLiveDataText(ctx,
-          t("No radios in snapshot. Switch to Live mode."),
+          t("No receivers in snapshot. Switch to Live mode."),
           t("Home Assistant isn't reporting any Bluetooth receivers yet."))));
     }
     // Total advertisement count
@@ -1271,14 +1274,14 @@ function _pinAndListen(ctx, el, cs, calData) {
       const signalBox = el("div", { style: `padding:8px 10px;border-radius:8px;margin-bottom:10px;background:#071008;border:1px solid ${pinRadioCount > 0 ? "#1b3526" : "#7d5c2b"}` });
       if (pinRadioCount > 0) {
         signalBox.appendChild(el("div", { style: "font-size:12px;color:#52b788;font-weight:600;margin-bottom:4px" },
-          tn(pinRadioCount, "✓ Beacon visible on 1 radio", "✓ Beacon visible on {n} radios")));
+          tn(pinRadioCount, "✓ Beacon visible on 1 receiver", "✓ Beacon visible on {n} receivers")));
         const sorted = Object.entries(pinPerRadio).sort((a, b) => (b[1].rssi || -200) - (a[1].rssi || -200));
         for (const [src, info] of sorted) {
           signalBox.appendChild(_rssiRow(el, _rxLine(ctx, src, info.name), info.rssi, null, info.age_s, _pinTxPower, _plOpts(ctx, src)));
         }
       } else {
         signalBox.appendChild(el("div", { style: "font-size:12px;color:#f59e0b;font-weight:600" },
-          t("⚠ Beacon not currently detected by any radio")));
+          t("⚠ Beacon not currently detected by any receiver")));
         signalBox.appendChild(el("div", { class: "muted", style: "font-size:11px;margin-top:3px" },
           t("Collection will start but may capture no data. Verify beacon is broadcasting.")));
       }
@@ -1359,7 +1362,7 @@ function _startCollection(ctx, cs, _snap, _mapData) {
   const _phase = tuneLivePhase(ctx.state);
   if (_phase !== "live") {
     ctx.toast(_phase === "sample"
-      ? t("Sample mode shows demo radios — switch to Live mode to collect calibration points.")
+      ? t("Sample mode shows demo receivers — switch to Live mode to collect calibration points.")
       : t("Waiting for live data from Home Assistant — try again in a moment."), true);
     return;
   }
@@ -2744,12 +2747,18 @@ function _tuneTab(ctx, el, cs, calData) {
   let _fg = ts.fg, _hg = ts.hg;
 
   // ── Transforms ────────────────────────────────────────────────────────────
-  const iso = (wx, wy, wz) => [CX + (wx - wy) * TILE * 0.866 + wz * _hg, CY + (wx + wy) * TILE * 0.5 - wz * _fg];
+  // 2D Map Mode (settings.overview_2d_mode) swaps iso/invIso for a top-down
+  // pair from flat_projection.js. _flatFit is filled once mapXforms exist.
+  const _flat = !!ctx.state.settings?.overview_2d_mode;
+  const _flatFit = { s: 700, x: 30, y: 30 };
+  const _flatP = flatProjection(_flatFit);
+  const iso = _flat ? _flatP.iso
+    : (wx, wy, wz) => [CX + (wx - wy) * TILE * 0.866 + wz * _hg, CY + (wx + wy) * TILE * 0.5 - wz * _fg];
   const pt  = c => `${Math.round(c[0])},${Math.round(c[1])}`;
   const pts = cs => cs.map(pt).join(" ");
 
   // Inverse iso: screen → world at known z-level
-  const invIso = (sx, sy, z) => {
+  const invIso = _flat ? _flatP.invIso : (sx, sy, z) => {
     const ax = sx - CX - z * _hg;
     const ay = sy - CY + z * _fg;
     const A = TILE * 0.866, B = TILE * 0.5;
@@ -2767,8 +2776,8 @@ function _tuneTab(ctx, el, cs, calData) {
   const levelColor = z => LAYER_PAL[sortedIsoLevels.indexOf(z) % LAYER_PAL.length];
 
   // Floor focus slider positions
-  const _isoPos = [null];
-  for (let i = 0; i < sortedIsoLevels.length; i++) {
+  const _isoPos = _flat ? flatFocusPositions(sortedIsoLevels) : [null];
+  for (let i = 0; !_flat && i < sortedIsoLevels.length; i++) {
     _isoPos.push(sortedIsoLevels[i]);
     if (i < sortedIsoLevels.length - 1) _isoPos.push([sortedIsoLevels[i], sortedIsoLevels[i + 1]]);
   }
@@ -2790,13 +2799,14 @@ function _tuneTab(ctx, el, cs, calData) {
     if (!xf) continue;     // unplaced, or no world frame: draw nothing
     mapXforms[m.id] = { z: stk.z_level || 0, mapPt: xf.mapPt, invMapPt: xf.invMapPt };
   }
+  if (_flat) Object.assign(_flatFit, flatFit(mapXforms, W, BASE_H));
 
   // ── Build SVG ───────────────────────────────────────────────────────────────
   const LEGEND_H = sortedIsoLevels.length * 30 + 24;
   const buildTuneSVG = (focusZ) => {
     const slabWZ = 18 / _fg;
     const maxIsoZ = sortedIsoLevels.length ? sortedIsoLevels[sortedIsoLevels.length - 1] : 0;
-    const viewY = Math.min(0, CY - maxIsoZ * _fg - 50);
+    const viewY = _flat ? 0 : Math.min(0, CY - maxIsoZ * _fg - 50);
     const HTOTAL = BASE_H + LEGEND_H - viewY;
     let s = `<svg viewBox="0 ${viewY} ${W} ${HTOTAL}" xmlns="http://www.w3.org/2000/svg" width="100%" style="max-height:${HTOTAL}px;display:block;font-family:system-ui,sans-serif">`;
     s += `<rect x="0" y="${viewY}" width="${W}" height="${HTOTAL}" fill="#071008"/>`;
@@ -2836,6 +2846,7 @@ function _tuneTab(ctx, el, cs, calData) {
     // ── Pass 1: Floor slabs + room polygons (bottom to top) ──
     for (const [z, group] of [...byLevel.entries()].sort((a, b) => a[0] - b[0])) {
       const isFocused = focusZ === null || (Array.isArray(focusZ) ? focusZ.includes(z) : focusZ === z);
+      if (_flat && !isFocused) continue;
       const go = isFocused ? 1.0 : 0.1;
       const lyrColor = levelColor(z);
       const lidx = sortedIsoLevels.indexOf(z);
@@ -2885,6 +2896,7 @@ function _tuneTab(ctx, el, cs, calData) {
     // ── Pass 2: Receiver markers ON TOP of all slabs (always interactive) ──
     for (const [z, group] of [...byLevel.entries()].sort((a, b) => a[0] - b[0])) {
       const isFocused = focusZ === null || (Array.isArray(focusZ) ? focusZ.includes(z) : focusZ === z);
+      if (_flat && !isFocused) continue;
       const go = isFocused ? 1.0 : 0.1;
       s += `<g opacity="${go}">`;
       for (const m of group) {
@@ -2896,7 +2908,7 @@ function _tuneTab(ctx, el, cs, calData) {
           const isSel = ts.selectedRx && ts.selectedRx.mapId === m.id && ts.selectedRx.rxId === r.id;
           const rx = Math.round(px), ry = Math.round(py);
           const _full = _rxShown(ctx, r.source, r.label || r.id) || "R";
-          const lbl = _full.length > 20 ? _full.substring(0, 19) + "…" : _full;
+          const lbl = _full;  // the whole name, never cut (T0389)
           const tip = `${_rxShown(ctx, r.source, r.label || r.id) || t("Receiver")}${r.room ? " | " + t("Room: {room}", { room: r.room }) : ""} | x: ${(r.x * 100).toFixed(1)}% y: ${(r.y * 100).toFixed(1)}%`;
 
           s += `<g data-rx-id="${_esc(r.id)}" data-map-id="${_esc(m.id)}" data-z="${z}" data-tip="${_esc(tip)}" style="cursor:grab">`;
@@ -2911,7 +2923,7 @@ function _tuneTab(ctx, el, cs, calData) {
           // Center dot
           s += `<circle cx="${rx}" cy="${ry}" r="5" fill="#52b788" opacity="0.95"/>`;
           // Label below
-          const lblW = Math.min(lbl.length * 6 + 8, 132);
+          const lblW = lbl.length * 5.6 + 10;
           s += `<rect x="${rx - lblW / 2}" y="${ry + 18}" width="${lblW}" height="13" rx="3" fill="#071008" opacity="0.8"/>`;
           s += `<text x="${rx}" y="${ry + 28}" text-anchor="middle" fill="#52b788" font-size="9" font-weight="600">${_esc(lbl)}</text>`;
           s += `</g>`;
@@ -3096,6 +3108,8 @@ function _tuneTab(ctx, el, cs, calData) {
     const candidates = [];
     for (let i = sortedIsoLevels.length - 1; i >= 0; i--) {
       const z = sortedIsoLevels[i];
+      // 2D draws one floor, and every floor maps to the same pixels.
+      if (_flat && z !== _getFocusZ(ts.focusIdx)) continue;
       const [wx, wy] = invIso(sx, sy, z);
       const group = byLevel.get(z) || [];
       for (const m of group) {
@@ -3702,7 +3716,7 @@ function _tuneTab(ctx, el, cs, calData) {
   placeBanner.style.cssText = "display:none;background:#1a2e0e;border:2px solid #52b788;border-radius:8px;padding:8px 14px;font-size:12px;color:#a7f3d0;text-align:center";
   function _refreshPlaceBanner() {
     if (ts.pendingPlace) {
-      const nm = ts.pendingPlace.shown || ts.pendingPlace.name || ts.pendingPlace.source || t("radio");
+      const nm = ts.pendingPlace.shown || ts.pendingPlace.name || ts.pendingPlace.source || t("receiver");
       placeBanner.innerHTML = `<b style="color:#52b788">${_esc(t("Double-click"))}</b> ${_esc(t("on the 3D map to place {name}")).replace("{name}", `<b style="color:#fbbf24">${_esc(nm)}</b>`)} &nbsp; <span role="button" tabindex="0" style="color:#94a3b8;cursor:pointer;text-decoration:underline" id="_cancelPlace">${_esc(t("Cancel"))}</span>`;
       placeBanner.style.display = "block";
       const cancelEl = placeBanner.querySelector("#_cancelPlace");
@@ -3727,7 +3741,7 @@ function _tuneTab(ctx, el, cs, calData) {
     // Header
     const hdr = document.createElement("div");
     hdr.style.cssText = "font-weight:700;font-size:13px;margin-bottom:8px;color:#52b788";
-    hdr.textContent = t("Live Radios ({n})", { n: _liveRadios.length });
+    hdr.textContent = t("Live Receivers ({n})", { n: _liveRadios.length });
     radiosCard.appendChild(hdr);
 
     if (!_liveRadios.length) {
@@ -3742,7 +3756,7 @@ function _tuneTab(ctx, el, cs, calData) {
 
     const hint = document.createElement("div");
     hint.style.cssText = "font-size:11px;color:#94a3b8;margin-bottom:8px";
-    hint.textContent = t("Click an unplaced radio, then double-click on the 3D map to place it. Click a placed radio to select it in the 3D view.");
+    hint.textContent = t("Click an unplaced receiver, then double-click on the 3D map to place it. Click a placed receiver to select it in the 3D view.");
     radiosCard.appendChild(hint);
 
     // Build lookup: which map(s) each radio is placed on
@@ -3839,7 +3853,7 @@ function _tuneTab(ctx, el, cs, calData) {
         db.className = "btn inline";
         db.style.cssText = "font-size:10px;padding:2px 8px;color:#f87171;border-color:#f8717140";
         db.textContent = t("Delete");
-        db.title = t("Remove this radio from all maps and clear all its stored data");
+        db.title = t("Remove this receiver from all maps and clear all its stored data");
         db.addEventListener("click", (ev) => {
           ev.stopPropagation();
           // Block 5s poll from destroying the confirmation dialog
@@ -3892,7 +3906,7 @@ function _tuneTab(ctx, el, cs, calData) {
               if (removedMaps.length) parts.push(t("{n} map(s)", { n: removedMaps.length }));
               if (sm.calibration?.readings_removed) parts.push(t("{n} cal reading(s)", { n: sm.calibration.readings_removed }));
               if (sm.adaptive?.room_pairs_removed) parts.push(t("{n} fingerprint(s)", { n: sm.adaptive.room_pairs_removed }));
-              ctx.toast(parts.length ? t("Radio deleted — removed {what}", { what: parts.join(", ") }) : t("Radio deleted"));
+              ctx.toast(parts.length ? t("Receiver deleted — removed {what}", { what: parts.join(", ") }) : t("Receiver deleted"));
               // 5. Refresh maps data + re-render once (rebuilds entire Tune tab cleanly)
               await ctx.actions.mapsRefresh();
             } catch (e) {
@@ -3923,11 +3937,8 @@ function _tuneTab(ctx, el, cs, calData) {
   _refreshRadiosList();
 
   // ── Assemble ──────────────────────────────────────────────────────────────
-  wrap.appendChild(ctrlRow);
-  wrap.appendChild(isoWrap);
-  wrap.appendChild(placeBanner);
-  wrap.appendChild(infoCard);
-  wrap.appendChild(radiosCard);
+  // Map beside the list on a wide panel (side_by_side.js), stacked otherwise.
+  wrap.appendChild(sideBySide([ctrlRow, isoWrap, placeBanner], [infoCard, radiosCard]));
 
   return wrap;
 }
@@ -3949,7 +3960,7 @@ function _showPosHelp(ctx) {
       <b style="color:#f59e0b">${E(t("Why this matters:"))}</b>
     </p>
     <ul style="margin:0 0 12px;padding-left:20px">
-      <li><b>${E(t("Calibration reference"))}</b> &mdash; ${E(t("PadSpan records which Bluetooth scanners can see this beacon at this position, and how strong the signal is. Over time, this builds a radio fingerprint database that maps signal strengths to physical locations."))}</li>
+      <li><b>${E(t("Calibration reference"))}</b> &mdash; ${E(t("PadSpan records which Bluetooth receivers can see this beacon at this position, and how strong the signal is. Over time, this builds a radio fingerprint database that maps signal strengths to physical locations."))}</li>
       <li><b>${E(t("Matching to calibration points"))}</b> &mdash; ${E(t("When PadSpan sees a device with similar signal readings to a known calibration point, it estimates the device's position using k-Nearest Neighbors (k-NN). More pinned beacons at accurate positions = better positioning accuracy."))}</li>
       <li><b>${E(t("Sub-room tracking"))}</b> &mdash; ${E(t("Unlike room-level presence which only knows \"Kitchen\" or \"Living Room\", these positions enable within-room tracking on the 3D map — showing exactly where in the room a device is, not just which room."))}</li>
     </ul>
@@ -3965,15 +3976,15 @@ function _showPosHelp(ctx) {
     <p style="margin:0 0 12px;border-top:1px solid #1b3526;padding-top:10px">
       <b style="color:#a78bfa">${E(t("RSSI (Received Signal Strength Indicator)"))}</b>
     </p>
-    <p style="margin:0 0 10px">${E(t("RSSI is measured in dBm (decibel-milliwatts) and is always a negative number. It tells you how strong the Bluetooth signal is when it reaches a scanner."))}</p>
+    <p style="margin:0 0 10px">${E(t("RSSI is measured in dBm (decibel-milliwatts) and is always a negative number. It tells you how strong the Bluetooth signal is when it reaches a receiver."))}</p>
     <ul style="margin:0 0 10px;padding-left:20px">
-      <li><b style="color:#52b788">&minus;50 dBm</b> &mdash; ${E(t("strong signal, device is close to the scanner. This is good."))}</li>
+      <li><b style="color:#52b788">&minus;50 dBm</b> &mdash; ${E(t("strong signal, device is close to the receiver. This is good."))}</li>
       <li><b style="color:#f59e0b">&minus;75 dBm</b> &mdash; ${E(t("moderate signal, typical for a device one or two rooms away."))}</li>
       <li><b style="color:#f87171">&minus;95 dBm</b> &mdash; ${E(t("weak signal, device is far away or obstructed by walls/floors."))}</li>
     </ul>
     <p style="margin:0 0 10px"><b>${E(t("Lower numbers (closer to zero) = stronger signal = better."))}</b>
       ${E(t("Think of it as a score where −40 is excellent and −100 is barely detectable."))}</p>
-    <p style="margin:0 0 10px">${E(t("PadSpan uses RSSI from multiple scanners simultaneously to triangulate a device's position. The pattern of strong vs. weak signals across your scanners creates a unique radio fingerprint for each location in your home. This is why calibration data from accurately placed beacons is so valuable — it teaches the system what those fingerprints look like at known positions."))}</p>
+    <p style="margin:0 0 10px">${E(t("PadSpan uses RSSI from multiple receivers simultaneously to triangulate a device's position. The pattern of strong vs. weak signals across your receivers creates a unique radio fingerprint for each location in your home. This is why calibration data from accurately placed beacons is so valuable — it teaches the system what those fingerprints look like at known positions."))}</p>
     <p style="margin:0;color:#94a3b8;font-size:11px">${E(t("Tip: Place at least 2–3 beacons per room for best results. Beacons near walls or corners are especially useful for triangulation."))}</p>
   `;
   if (ctx?.actions?.openModal) {
@@ -4066,7 +4077,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
       ctx.helpers.helpBtn("calibration_beacon"),
     ]),
     el("div", { style: "font-size:12px;color:#94a3b8;line-height:1.5" },
-      t("Mark where beacons (AirTags, Tiles, key fobs) are right now on the 3D floor stack. Drag a beacon to reposition it — a 60-second capture of what the receivers hear starts automatically. After the timer finishes, calibration data is saved. A beacon you place from the list is pinned there as a fixed beacon, unless PadSpan knows it moves (a phone with its IRK, a Find My tag it has followed across an address change, anything you follow): that one goes back to live tracking after the capture, as does a labelled device shown at its room's centre. Moving a beacon that is already pinned moves its pin. Follow a tag that moves before placing it. Green circles show scanner positions for reference.")),
+      t("Mark where beacons (AirTags, Tiles, key fobs) are right now on the 3D floor stack. Drag a beacon to reposition it — a 60-second capture of what the receivers hear starts automatically. After the timer finishes, calibration data is saved. A beacon you place from the list is pinned there as a fixed beacon, unless PadSpan knows it moves (a phone with its IRK, a Find My tag it has followed across an address change, anything you follow): that one goes back to live tracking after the capture, as does a labelled device shown at its room's centre. Moving a beacon that is already pinned moves its pin. Follow a tag that moves before placing it. Green circles show receiver positions for reference.")),
   ]));
 
   // ── Constants & state ─────────────────────────────────────────────────────
@@ -4266,11 +4277,17 @@ function _beaconTuneTab(ctx, el, cs, calData) {
   let _fg = bs.fg, _hg = bs.hg;
 
   // ── Transforms ────────────────────────────────────────────────────────────
-  const iso = (wx, wy, wz) => [CX + (wx - wy) * TILE * 0.866 + wz * _hg, CY + (wx + wy) * TILE * 0.5 - wz * _fg];
+  // 2D Map Mode (settings.overview_2d_mode) swaps iso/invIso for a top-down
+  // pair from flat_projection.js. _flatFit is filled once mapXforms exist.
+  const _flat = !!ctx.state.settings?.overview_2d_mode;
+  const _flatFit = { s: 700, x: 30, y: 30 };
+  const _flatP = flatProjection(_flatFit);
+  const iso = _flat ? _flatP.iso
+    : (wx, wy, wz) => [CX + (wx - wy) * TILE * 0.866 + wz * _hg, CY + (wx + wy) * TILE * 0.5 - wz * _fg];
   const pt  = c => `${Math.round(c[0])},${Math.round(c[1])}`;
   const pts = cs2 => cs2.map(pt).join(" ");
 
-  const invIso = (sx, sy, z) => {
+  const invIso = _flat ? _flatP.invIso : (sx, sy, z) => {
     const ax = sx - CX - z * _hg;
     const ay = sy - CY + z * _fg;
     const A = TILE * 0.866, B = TILE * 0.5;
@@ -4288,8 +4305,8 @@ function _beaconTuneTab(ctx, el, cs, calData) {
   const levelColor = z => LAYER_PAL[sortedIsoLevels.indexOf(z) % LAYER_PAL.length];
 
   // Floor focus slider positions
-  const _isoPos = [null];
-  for (let i = 0; i < sortedIsoLevels.length; i++) {
+  const _isoPos = _flat ? flatFocusPositions(sortedIsoLevels) : [null];
+  for (let i = 0; !_flat && i < sortedIsoLevels.length; i++) {
     _isoPos.push(sortedIsoLevels[i]);
     if (i < sortedIsoLevels.length - 1) _isoPos.push([sortedIsoLevels[i], sortedIsoLevels[i + 1]]);
   }
@@ -4311,13 +4328,14 @@ function _beaconTuneTab(ctx, el, cs, calData) {
     if (!xf) continue;     // unplaced, or no world frame: draw nothing
     mapXforms[m.id] = { z: stk.z_level || 0, mapPt: xf.mapPt, invMapPt: xf.invMapPt };
   }
+  if (_flat) Object.assign(_flatFit, flatFit(mapXforms, W, BASE_H));
 
   // ── Build SVG ───────────────────────────────────────────────────────────────
   const LEGEND_H = sortedIsoLevels.length * 30 + 24;
   const buildBeaconSVG = (focusZ) => {
     const slabWZ = 18 / _fg;
     const maxIsoZ = sortedIsoLevels.length ? sortedIsoLevels[sortedIsoLevels.length - 1] : 0;
-    const viewY = Math.min(0, CY - maxIsoZ * _fg - 50);
+    const viewY = _flat ? 0 : Math.min(0, CY - maxIsoZ * _fg - 50);
     const HTOTAL = BASE_H + LEGEND_H - viewY;
     let s = `<svg viewBox="0 ${viewY} ${W} ${HTOTAL}" xmlns="http://www.w3.org/2000/svg" width="100%" style="max-height:${HTOTAL}px;display:block;font-family:system-ui,sans-serif">`;
     s += `<rect x="0" y="${viewY}" width="${W}" height="${HTOTAL}" fill="#071008"/>`;
@@ -4357,6 +4375,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
     // Floor slabs + room polygons + receivers (reference) + beacons (draggable)
     for (const [z, group] of [...byLevel.entries()].sort((a, b) => a[0] - b[0])) {
       const isFocused = focusZ === null || (Array.isArray(focusZ) ? focusZ.includes(z) : focusZ === z);
+      if (_flat && !isFocused) continue;
       const go = isFocused ? 1.0 : 0.1;
       const lyrColor = levelColor(z);
       const lidx = sortedIsoLevels.indexOf(z);
@@ -4407,13 +4426,13 @@ function _beaconTuneTab(ctx, el, cs, calData) {
           const [px, py] = iso(wx, wy, z);
           const rx = Math.round(px), ry = Math.round(py);
           const _full = _rxShown(ctx, r.source, r.label || r.id) || "R";
-          const lbl = _full.length > 20 ? _full.substring(0, 19) + "…" : _full;
+          const lbl = _full;  // the whole name, never cut (T0389)
           const tip = `${t("Receiver: {name}", { name: _rxShown(ctx, r.source, r.label || r.id) || t("Receiver") })}${r.room ? " | " + t("Room: {room}", { room: r.room }) : ""}${!_isLive ? " " + t("(offline)") : ""}`;
           const _rxCol = _isLive ? "#52b788" : "#4a6052";
           s += `<g data-tip="${_esc(tip)}" style="cursor:default;opacity:${_isLive ? 0.6 : 0.3}">`;
           s += `<circle cx="${rx}" cy="${ry}" r="10" fill="none" stroke="${_rxCol}" stroke-width="1.2" opacity="0.5"/>`;
           s += `<circle cx="${rx}" cy="${ry}" r="5" fill="${_rxCol}" opacity="0.6"/>`;
-          const lblW = Math.min(lbl.length * 5 + 6, 112);
+          const lblW = lbl.length * 4.4 + 8;
           s += `<rect x="${rx - lblW / 2}" y="${ry + 12}" width="${lblW}" height="11" rx="3" fill="#071008" opacity="0.7"/>`;
           s += `<text x="${rx}" y="${ry + 21}" text-anchor="middle" fill="${_rxCol}" font-size="7" opacity="0.7">${_esc(lbl)}</text>`;
           s += `</g>`;
@@ -4439,7 +4458,8 @@ function _beaconTuneTab(ctx, el, cs, calData) {
           const [px, py] = iso(wx, wy, z);
           const isSel = bs.selectedBk && bs.selectedBk.mapId === m.id && bs.selectedBk.bkId === bk.id;
           const bx = Math.round(px), by = Math.round(py);
-          const lbl = (liveObj ? deviceName(liveObj, "B") : (bk.label || bk.key || "B")).substring(0, 8);
+          // The whole name, never cut (T0389).
+          const lbl = liveObj ? deviceName(liveObj, "B") : (bk.label || bk.key || "B");
           const detectedRoom = isLive && liveObj?.room ? liveObj.room : _detectRoom(useX, useY, m);
           const fillColor = isLive && !isTimerActive ? "#52b788" : "#5eead4";
           const confidence = liveObj?.knn_confidence;
@@ -4470,16 +4490,13 @@ function _beaconTuneTab(ctx, el, cs, calData) {
           s += `<rect x="${bx - 8}" y="${by - 8}" width="16" height="16" rx="2" transform="rotate(45 ${bx} ${by})" fill="${fillColor}" stroke="#071008" stroke-width="1.5" opacity="0.95"/>`;
           // Center dot
           s += `<circle cx="${bx}" cy="${by}" r="3" fill="#071008" opacity="0.7"/>`;
-          // Label + LIVE badge
-          if (isLive && !isTimerActive) {
-            const liveLbl = lbl + " " + t("LIVE");
-            const lblW = Math.min(liveLbl.length * 7 + 8, 90);
+          // Label: green while the beacon is heard, with no "LIVE" word after
+          // the name, and a box as wide as the whole name (T0389).
+          {
+            const lblW = lbl.length * 5.6 + 10;
+            const lblFill = isLive && !isTimerActive ? "#52b788" : "#5eead4";
             s += `<rect x="${bx - lblW / 2}" y="${by + 18}" width="${lblW}" height="13" rx="3" fill="#071008" opacity="0.8"/>`;
-            s += `<text x="${bx}" y="${by + 28}" text-anchor="middle" fill="#52b788" font-size="9" font-weight="600">${_esc(liveLbl)}</text>`;
-          } else {
-            const lblW = Math.min(lbl.length * 7 + 8, 70);
-            s += `<rect x="${bx - lblW / 2}" y="${by + 18}" width="${lblW}" height="13" rx="3" fill="#071008" opacity="0.8"/>`;
-            s += `<text x="${bx}" y="${by + 28}" text-anchor="middle" fill="#5eead4" font-size="9" font-weight="600">${_esc(lbl)}</text>`;
+            s += `<text x="${bx}" y="${by + 28}" text-anchor="middle" fill="${lblFill}" font-size="9" font-weight="600">${_esc(lbl)}</text>`;
           }
           // Live timer overlay (amber dashed ring + countdown)
           const timerEntry = bs._liveTimers[bk.id];
@@ -4971,6 +4988,24 @@ function _beaconTuneTab(ctx, el, cs, calData) {
   ctrlRow.appendChild(toggleLbl);
   ctrlRow.appendChild(toggleBtn);
 
+  // Receivers as pinned beacons (receiver_beacons.py): each placed receiver's own iBeacon
+  // counts as a beacon pinned where the receiver is placed.
+  const rxBeacons = ctx.state.settings?.receiver_beacons === true;
+  const rxLbl = document.createElement("span");
+  rxLbl.style.cssText = "font-size:12px;color:#94a3b8;margin-left:4px";
+  rxLbl.textContent = t("Receivers as beacons:");
+  rxLbl.title = t("Each placed receiver that sends PadSpan's receiver iBeacon counts as a beacon pinned at that receiver. The other receivers then calibrate against it.");
+  const rxBtn = document.createElement("button");
+  rxBtn.className = "btn inline";
+  rxBtn.style.cssText = `font-size:11px;padding:2px 10px;${rxBeacons ? "background:#5eead4;color:#071008;border-color:#5eead4;" : ""}`;
+  rxBtn.textContent = rxBeacons ? t("ON") : t("OFF");
+  rxBtn.title = rxLbl.title;
+  rxBtn.addEventListener("click", () => {
+    ctx.actions.settingsSet({ receiver_beacons: !rxBeacons });
+  });
+  ctrlRow.appendChild(rxLbl);
+  ctrlRow.appendChild(rxBtn);
+
   ctrlRow.appendChild(statusLbl);
 
   // Dirty indicator
@@ -5005,7 +5040,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
   _bkViewReset.className = "btn inline";
   _bkViewReset.style.cssText = "position:absolute;top:8px;right:8px;z-index:4;padding:2px 8px;font-size:12px";
   _bkViewReset.textContent = "⟲";
-  _bkViewReset.title = t("Reset zoom (or press 0). Scroll to zoom, drag the map to pan.");
+  _bkViewReset.title = t("Reset zoom (or press 0). Ctrl + scroll to zoom, drag the map to pan.");
   _bkViewReset.addEventListener("click", () => _bkPanZoom.reset());
 
   // Hover tooltip
@@ -5227,6 +5262,8 @@ function _beaconTuneTab(ctx, el, cs, calData) {
     const candidates = [];
     for (let i = sortedIsoLevels.length - 1; i >= 0; i--) {
       const z = sortedIsoLevels[i];
+      // 2D draws one floor, and every floor maps to the same pixels.
+      if (_flat && z !== _getFocusZ(bs.focusIdx)) continue;
       const [wx, wy] = invIso(sx, sy, z);
       const group = byLevel.get(z) || [];
       for (const m2 of group) {
@@ -5975,7 +6012,8 @@ function _beaconTuneTab(ctx, el, cs, calData) {
       const nameCol = document.createElement("div");
       nameCol.style.cssText = "flex:1;min-width:0;display:flex;flex-direction:column;gap:1px";
       const nameEl = document.createElement("span");
-      nameEl.style.cssText = `font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:${isPinned ? "#d1d5db" : "#e2e8f0"};${isPinned ? "" : "font-weight:600"}`;
+      // The whole name, wrapped, never cut (T0389).
+      nameEl.style.cssText = `font-size:12px;white-space:normal;overflow-wrap:anywhere;color:${isPinned ? "#d1d5db" : "#e2e8f0"};${isPinned ? "" : "font-weight:600"}`;
       nameEl.textContent = pickName(obj, obj.key);
       nameCol.appendChild(nameEl);
       // Detail line: kind + RSSI + room
@@ -5985,7 +6023,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
       const nSrc = (obj.sources || []).length;
       if (obj.rssi != null) detailParts.push(`${obj.rssi} dBm`);
       if (obj.room) detailParts.push(obj.room);
-      if (obj.sources?.length) detailParts.push(tn(nSrc, "1 radio", "{n} radios"));
+      if (obj.sources?.length) detailParts.push(tn(nSrc, "1 receiver", "{n} receivers"));
       if (obj.age_s != null) detailParts.push(t("{n}s ago", { n: Math.round(obj.age_s) }));
       const detailEl = document.createElement("span");
       detailEl.style.cssText = "font-size:10px;color:#64748b;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
@@ -6088,8 +6126,45 @@ function _beaconTuneTab(ctx, el, cs, calData) {
         totalCount++;
       }
     }
+    // The devices hidden with Hide (settings excluded_objects), each with
+    // "Show again", which takes it off the list (T0389).
+    const hiddenKeys = (ctx.state.settings && ctx.state.settings.excluded_objects) || [];
+    const _appendHidden = () => {
+      if (!hiddenKeys.length) return;
+      const box = document.createElement("div");
+      box.style.cssText = "margin-top:12px;padding-top:8px;border-top:1px solid #1b3526";
+      const h = document.createElement("div");
+      h.style.cssText = "font-weight:700;font-size:12px;margin-bottom:6px;color:#fbbf24";
+      h.textContent = t("Hidden devices");
+      box.appendChild(h);
+      for (const key of hiddenKeys) {
+        const line = document.createElement("div");
+        line.style.cssText = "display:flex;align-items:center;gap:8px;font-size:11px;margin:2px 0";
+        const nm = document.createElement("span");
+        nm.style.cssText = "overflow-wrap:anywhere;color:#cbd5e1";
+        nm.textContent = key;
+        const showBtn = document.createElement("button");
+        showBtn.className = "btn inline";
+        showBtn.style.cssText = "font-size:10px;padding:1px 6px";
+        showBtn.textContent = t("Show again");
+        showBtn.addEventListener("click", async (ev) => {
+          ev.stopPropagation();
+          try {
+            await ctx.actions.settingsSet({ excluded_objects: hiddenKeys.filter(k => k !== key) });
+          } catch (err) {
+            ctx.toast(t("That didn't work: {why}", { why: ctx.helpers.errorText(err) }), true);
+          }
+          _refreshBeaconList();
+        });
+        line.appendChild(nm);
+        line.appendChild(showBtn);
+        box.appendChild(line);
+      }
+      beaconListCard.appendChild(box);
+    };
     if (!totalCount) {
-      beaconListCard.style.display = "none";
+      beaconListCard.style.display = hiddenKeys.length ? "" : "none";
+      _appendHidden();
       return;
     }
     beaconListCard.style.display = "";
@@ -6120,7 +6195,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
 
       // Left column: icon + name + actions (compact)
       const leftCol = document.createElement("div");
-      leftCol.style.cssText = "flex:0 0 auto;min-width:100px;max-width:160px;display:flex;flex-direction:column;gap:4px";
+      leftCol.style.cssText = "flex:0 0 auto;min-width:120px;max-width:260px;display:flex;flex-direction:column;gap:4px";
 
       // Name row with diamond icon
       const nameRow = document.createElement("div");
@@ -6130,7 +6205,8 @@ function _beaconTuneTab(ctx, el, cs, calData) {
       icon.style.cssText = `width:10px;height:10px;background:${fillC};transform:rotate(45deg);border-radius:2px;flex-shrink:0`;
       nameRow.appendChild(icon);
       const nameEl = document.createElement("span");
-      nameEl.style.cssText = "font-size:12px;font-weight:600;color:#e2e8f0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis";
+      // The whole name, wrapped, never cut (T0389).
+      nameEl.style.cssText = "font-size:12px;font-weight:600;color:#e2e8f0;white-space:normal;overflow-wrap:anywhere";
       nameEl.textContent = obj ? pickName(obj, bk.key) : (bk.label || bk.key);
       nameEl.title = obj ? pickName(obj, bk.key) : (bk.label || bk.key);
       nameRow.appendChild(nameEl);
@@ -6143,29 +6219,50 @@ function _beaconTuneTab(ctx, el, cs, calData) {
       leftCol.appendChild(mapLbl);
 
       // Pinned only when ticked (tune_save_plan.js tuneBeaconWrites): placing or
-      // dragging a beacon never pins it. A beacon already pinned says so.
+      // dragging a beacon never pins it. Every placed row has the box (T0389):
+      // a row shown only at its room's centre (_tracked) becomes a placed row
+      // when ticked, so Save pins it where it stands; unticking a pinned beacon
+      // unpins it at once, as Remove does, and leaves it placed. A phone, a Find
+      // My tag or a followed device moves with someone: its box stays disabled.
       const pinnedNow = !!(((ctx.state.model && ctx.state.model.beacon_positions_m) || {})[bk.key]);
-      if (pinnedNow) {
-        const pinNote = document.createElement("div");
-        pinNote.style.cssText = "font-size:10px;color:#5eead4;padding-left:16px";
-        pinNote.textContent = t("Pinned: it never moves");
-        leftCol.appendChild(pinNote);
-      } else if (bk.key && !bk._tracked) {
+      if (bk.key) {
+        const movesWithSomeone = bk.kind === "private_ble" || !!(obj && (obj.kind === "private_ble" || _isFollowed(obj)));
         const pinLab = document.createElement("label");
-        pinLab.style.cssText = "display:flex;align-items:center;gap:4px;font-size:10px;color:#cbd5e1;padding-left:16px;cursor:pointer";
+        pinLab.style.cssText = `display:flex;align-items:center;gap:4px;font-size:10px;color:${pinnedNow ? "#5eead4" : "#cbd5e1"};padding-left:16px;cursor:pointer`;
         pinLab.title = t("A pinned beacon keeps this room and adds calibration points here. Pin only a beacon that never moves.");
         const pinCb = document.createElement("input");
         pinCb.type = "checkbox";
-        pinCb.checked = bk._pin === true;
+        pinCb.checked = pinnedNow || bk._pin === true;
+        pinCb.disabled = movesWithSomeone && !pinnedNow;
         pinCb.setAttribute("data-beacon-pin", bk.key);
         pinLab.addEventListener("click", (e) => e.stopPropagation());
-        pinCb.addEventListener("change", () => {
-          bk._pin = pinCb.checked;
-          bs.dirtyMaps[map.id] = true;
-          _refreshDirtyLabel();
+        pinCb.addEventListener("change", async () => {
+          if (pinCb.checked) {
+            delete bk._tracked;
+            bk._pin = true;
+            bs.dirtyMaps[map.id] = true;
+            _refreshDirtyLabel();
+            return;
+          }
+          bk._pin = false;
+          if (!pinnedNow) {
+            bs.dirtyMaps[map.id] = true;
+            _refreshDirtyLabel();
+            return;
+          }
+          pinCb.disabled = true;
+          try {
+            await _unpinBeacon(ctx, bk.key);
+            if (ctx.state.model && ctx.state.model.beacon_positions_m) delete ctx.state.model.beacon_positions_m[bk.key];
+          } catch (err) {
+            pinCb.checked = true;
+            ctx.toast(t("That didn't work: {why}", { why: ctx.helpers.errorText(err) }), true);
+          }
+          pinCb.disabled = false;
+          _refreshBeaconList();
         });
         pinLab.appendChild(pinCb);
-        pinLab.appendChild(document.createTextNode(t("Pin here: it never moves")));
+        pinLab.appendChild(document.createTextNode(pinnedNow ? t("Pinned: it never moves") : t("Pin here: it never moves")));
         leftCol.appendChild(pinLab);
       }
 
@@ -6199,6 +6296,29 @@ function _beaconTuneTab(ctx, el, cs, calData) {
         _refreshAvailable();
       });
       actRow.appendChild(rmBtn);
+      // Hide: the device goes on the settings list excluded_objects, so it
+      // never becomes an object again: no map, no calibration, no tracking.
+      // A mask, never a delete (ingest_policy.py): "Show again" in the list
+      // under this one takes it off. Its row is removed as Remove does (T0389).
+      if (bk.key) {
+        const hideBtn = document.createElement("button");
+        hideBtn.className = "btn inline";
+        hideBtn.style.cssText = "font-size:10px;padding:1px 6px;color:#fbbf24;border-color:#78350f";
+        hideBtn.textContent = t("Hide");
+        hideBtn.addEventListener("click", async (ev) => {
+          ev.stopPropagation();
+          const hideKey = (obj && obj.key) || bk.key;
+          const list = [...new Set([...((ctx.state.settings && ctx.state.settings.excluded_objects) || []), hideKey])];
+          try {
+            await ctx.actions.settingsSet({ excluded_objects: list });
+          } catch (err) {
+            ctx.toast(t("That didn't work: {why}", { why: ctx.helpers.errorText(err) }), true);
+            return;
+          }
+          rmBtn.click();
+        });
+        actRow.appendChild(hideBtn);
+      }
       // Compact move dropdown
       const otherMaps2 = maps_list.filter(m => m.id !== map.id);
       if (otherMaps2.length) {
@@ -6338,7 +6458,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
       if (obj?.rssi != null) addMetric(t("RSSI:"), `${obj.rssi} dBm`, obj.rssi > -70 ? "#52b788" : obj.rssi > -85 ? "#f59e0b" : "#f87171");
       if (obj?.age_s != null) addMetric(t("Seen:"), t("{n}s ago", { n: Math.round(obj.age_s) }), obj.age_s < 30 ? "#52b788" : obj.age_s < 120 ? "#f59e0b" : "#f87171");
       if (obj?.knn_confidence != null) addMetric(t("Conf:"), `${(obj.knn_confidence*100).toFixed(0)}%`, obj.knn_confidence > 0.7 ? "#52b788" : "#f59e0b");
-      if (obj?.sources?.length) addMetric(t("Radios:"), String(obj.sources.length));
+      if (obj?.sources?.length) addMetric(t("Receivers:"), String(obj.sources.length));
       rightCol.appendChild(metricsRow);
 
       // Per-radio RSSI breakdown (compact)
@@ -6364,7 +6484,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
       } else {
         const noRadio = document.createElement("div");
         noRadio.style.cssText = "font-size:10px;color:#64748b;font-style:italic";
-        noRadio.textContent = t("No radio data available");
+        noRadio.textContent = t("No receiver data available");
         rightCol.appendChild(noRadio);
       }
 
@@ -6378,6 +6498,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
       });
       beaconListCard.appendChild(row);
     }
+    _appendHidden();
   }
   _refreshBeaconList();
 
@@ -7086,14 +7207,9 @@ function _beaconTuneTab(ctx, el, cs, calData) {
   _refreshSVG = _refreshSVGPatched;
 
   // ── Assemble ──────────────────────────────────────────────────────────────
-  wrap.appendChild(ctrlRow);
-  wrap.appendChild(isoWrap);
-  wrap.appendChild(placeBanner);
-  wrap.appendChild(guideCard);
-  wrap.appendChild(refCard);
-  wrap.appendChild(infoCard);
-  wrap.appendChild(availCard);
-  wrap.appendChild(beaconListCard);
+  // Map beside the list on a wide panel (side_by_side.js), stacked otherwise.
+  wrap.appendChild(sideBySide([ctrlRow, isoWrap, placeBanner, guideCard],
+    [refCard, infoCard, availCard, beaconListCard]));
 
   // After assembly, patch SVG refresh to include guide overlay
   isoInner.innerHTML = buildBeaconSVGWrapped(_getFocusZ(bs.focusIdx));

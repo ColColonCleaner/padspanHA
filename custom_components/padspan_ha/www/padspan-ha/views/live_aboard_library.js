@@ -110,7 +110,7 @@ const CTRL = /[\x00-\x1f\x7f]/;
 export const LABELS = {
   category: { seating: "Seating", sleeping: "Beds", tables: "Tables", storage: "Storage", lighting: "Lighting",
     media: "TV and media", decor: "Decor", outdoor: "Outdoor", appliance: "Appliances", kids: "Kids", pets: "Pets",
-    office: "Office", bath: "Bathroom", kitchen: "Kitchen", device: "Tags and scanners", other: "Other" },
+    office: "Office", bath: "Bathroom", kitchen: "Kitchen", device: "Tags and receivers", other: "Other" },
   room: { living: "Living room", bedroom: "Bedroom", "kids-room": "Kids' room", kitchen: "Kitchen", dining: "Dining",
     office: "Office", bathroom: "Bathroom", hallway: "Hallway", garage: "Garage", patio: "Patio", any: "Any room" },
   style: { modern: "Modern", "mid-century": "Mid-century", traditional: "Traditional", rustic: "Rustic",

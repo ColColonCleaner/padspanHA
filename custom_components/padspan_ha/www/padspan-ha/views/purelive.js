@@ -463,7 +463,10 @@ function MapViewport({ ctx, children }) {
     // the one being held still. This view is read at a glance rather than
     // explored, so the middle stays put and the wheel now matches what the
     // +/− buttons already did.
+    // The wheel zooms only with Ctrl or Cmd held, as in pan_zoom.js. A plain
+    // wheel scrolls the page, and a trackpad pinch sets ctrlKey.
     const onWheel = (e) => {
+      if (!e.ctrlKey && !e.metaKey) return;
       e.preventDefault();
       const [cx, cy] = anchorCentre();
       const factor = e.deltaY < 0 ? 1.12 : 0.89;
@@ -852,7 +855,7 @@ function SearchBox({ ctx }) {
 
   return html`
     <div className="pl-search">
-      <input type="text" placeholder="Search objects, rooms, scanners…" value=${query}
+      <input type="text" placeholder="Search objects, rooms, receivers…" value=${query}
              onInput=${(e) => { setQuery(e.target.value); setOpen(true); }}
              onFocus=${() => setOpen(true)}
              onBlur=${() => setTimeout(() => setOpen(false), 150)} />

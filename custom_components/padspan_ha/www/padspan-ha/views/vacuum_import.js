@@ -91,7 +91,7 @@ function pendingList(ctx, box, pend, accept){
   const list = el("div", { style: "display:flex;flex-direction:column;gap:3px;max-height:180px;overflow:auto;font-size:11px" });
   for (const pt of pend) {
     list.appendChild(el("div", { style: "display:flex;gap:6px;align-items:center" }, [
-      el("span", {}, `${pt.x_m.toFixed(2)}, ${pt.y_m.toFixed(2)} m · ${pt.floor_id} · ${(pt.scanner_readings || []).length} scanners · ${String(pt.collected_at || "").slice(0, 16).replace("T", " ")}`),
+      el("span", {}, `${pt.x_m.toFixed(2)}, ${pt.y_m.toFixed(2)} m · ${pt.floor_id} · ${(pt.scanner_readings || []).length} receivers · ${String(pt.collected_at || "").slice(0, 16).replace("T", " ")}`),
       accept ? el("button", { class: "btn inline", onclick: async () => {
         try { await ctx.actions.wsCall("padspan_ha/vacuum_cal_pending_accept", { point_id: pt.id }); ctx.toast("Added to calibration"); }
         catch (err) { ctx.toast("Not added: " + ctx.helpers.errorText(err), true); }

@@ -533,7 +533,9 @@ def test_it_never_reaches_the_integration_or_its_zip():
     # HACS and hassfest read the repository's own custom_components/ only: one integration there.
     assert sorted(p.name for p in (ROOT / "custom_components").iterdir() if p.is_dir()) == ["padspan_ha"]
     hacs = json.loads((ROOT / "hacs.json").read_text(encoding="utf-8"))
-    assert hacs["zip_release"] is True and hacs["content_in_root"] is False
+    # The fork installs from the repository's own files, at a release tag or the default branch:
+    # no zip_release, so nothing outside custom_components/padspan_ha/ needs building first.
+    assert "zip_release" not in hacs and "filename" not in hacs and hacs["content_in_root"] is False
     rel = ROOT / "scripts" / "release.py"
     if rel.is_file():                         # read, not run: the zip is built from that one folder
         src = rel.read_text(encoding="utf-8")

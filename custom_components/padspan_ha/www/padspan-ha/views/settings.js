@@ -133,8 +133,8 @@ export function render(ctx){
   const _tabDefs = [
     ["appearance", t("Appearance"),
       t("How PadSpan looks: room colours that carry across the Overview map, the Follow tracker and every other drawing, Panel Style (Classic or 2025), Theme (with Follow the sun) and 2D Map Mode. Floors and rooms come from Home Assistant (HA Settings → Areas, labels & zones).")],
-    ["scannermap", t("Scanner Map"),
-      t("Shows where PadSpan thinks each of your Bluetooth scanners is physically located on the floor plan. The numbered dots are estimated positions based on your calibration data — when you collected fingerprints at known spots, each scanner recorded signal strength. Louder signal = scanner is closer to that spot. PadSpan combines all these readings to triangulate where the scanner must be sitting. The percentage is confidence (more calibration points = more accurate). If a dot is in the wrong place, collect more calibration points near that scanner to fix it. This tab also has Replace Scanner (swap calibration data when hardware is replaced) and Relearn Radio (adjust readings after antenna upgrade/downgrade).")],
+    ["scannermap", t("Receiver Map"),
+      t("Shows where PadSpan thinks each of your Bluetooth receivers is physically located on the floor plan. The numbered dots are estimated positions based on your calibration data — when you collected fingerprints at known spots, each receiver recorded signal strength. Louder signal = receiver is closer to that spot. PadSpan combines all these readings to triangulate where the receiver must be sitting. The percentage is confidence (more calibration points = more accurate). If a dot is in the wrong place, collect more calibration points near that receiver to fix it. This tab also has Replace Receiver (swap calibration data when hardware is replaced) and Relearn Receiver (adjust readings after antenna upgrade/downgrade).")],
     ["presence", t("Tracking"),
       t("How PadSpan decides which room a device is in and when it's away, in eight sections: rooms and timing, phones and guest tags, what the panel shows, positioning and calibration, receivers, performance, Home Assistant and integrations, and privacy. Each section's heading has a ? that explains it.")],
     ["features", t("Features"),
@@ -427,7 +427,7 @@ function _settingsAppearance(ctx, el, helpBtn, draft, haFloors, haAreas, roomCol
           t("Replace 3D isometric view with flat 2D map")),
       ]),
       el("div",{class:"muted",style:"font-size:12px"},
-        t("Shows your floor plan image as a flat 2D map with zoom/pan (mouse wheel + drag). Includes toggle filters for scanners, tagged objects, unknown devices, and room boundaries. The map fills more screen space and hides multi-floor controls when only one map is uploaded. This is experimental — the 3D view is still available by toggling this off.")),
+        t("Shows your floor plan image as a flat 2D map with zoom/pan (Ctrl + mouse wheel, drag). Includes toggle filters for receivers, tagged objects, unknown devices, and room boundaries. The map fills more screen space and hides multi-floor controls when only one map is uploaded. This is experimental — the 3D view is still available by toggling this off.")),
     ]));
   }
 
@@ -467,9 +467,9 @@ function _scannerMap(ctx, el, haFloors){
 
   // Intro card
   wrap.appendChild(el("div",{class:"card",style:"border-color:#52b788;padding:10px"},[
-    el("div",{style:"font-weight:700;font-size:13px;margin-bottom:4px;color:#52b788"},t("Where PadSpan Thinks Your Scanners Are")),
+    el("div",{style:"font-weight:700;font-size:13px;margin-bottom:4px;color:#52b788"},t("Where PadSpan Thinks Your Receivers Are")),
     el("div",{style:"font-size:11px;color:#94a3b8;line-height:1.6"},
-      t("Each numbered dot shows where PadSpan estimates a Bluetooth scanner is physically located on your floor plan. These positions are calculated from your calibration data — when you collected fingerprints at known locations, each scanner recorded how strong the signal was. Scanners that heard a calibration point loudly are estimated to be closer to it; scanners that heard it faintly are estimated to be further away. The percentage next to each scanner is the confidence in that estimate (more calibration points = higher confidence). If a scanner appears in the wrong place, it means the calibration data is giving conflicting signals — collecting more calibration points near that scanner will improve accuracy.")),
+      t("Each numbered dot shows where PadSpan estimates a Bluetooth receiver is physically located on your floor plan. These positions are calculated from your calibration data — when you collected fingerprints at known locations, each receiver recorded how strong the signal was. Receivers that heard a calibration point loudly are estimated to be closer to it; receivers that heard it faintly are estimated to be further away. The percentage next to each receiver is the confidence in that estimate (more calibration points = higher confidence). If a receiver appears in the wrong place, it means the calibration data is giving conflicting signals — collecting more calibration points near that receiver will improve accuracy.")),
   ]));
 
   if(!calData.points || calData.points.length === 0){
@@ -514,7 +514,7 @@ function _scannerMap(ctx, el, haFloors){
       el("div",{style:"font-weight:700;font-size:13px"}, mapData?.name || mapId),
       floorName ? el("span",{class:"badge",style:"font-size:10px"},floorName) : null,
       el("span",{class:"badge",style:"margin-left:auto;font-size:10px"},
-        tn(nScan, "{n} scanner", "{n} scanners")),
+        tn(nScan, "{n} receiver", "{n} receivers")),
     ].filter(Boolean)));
 
     // SVG map with markers
@@ -656,9 +656,9 @@ function _scannerMap(ctx, el, haFloors){
 
   if(calSources.size >= 2){
     const swapCard = el("div",{class:"card",style:"padding:10px"});
-    swapCard.appendChild(el("div",{style:"font-weight:700;font-size:12px;margin-bottom:4px"},t("Replace Scanner")));
+    swapCard.appendChild(el("div",{style:"font-weight:700;font-size:12px;margin-bottom:4px"},t("Replace Receiver")));
     swapCard.appendChild(el("div",{style:"font-size:10px;color:#78909c;margin-bottom:8px;line-height:1.5"},
-      t("Reassign all calibration data from one scanner to another — useful when a physical device is swapped out.")));
+      t("Reassign all calibration data from one receiver to another — useful when a physical device is swapped out.")));
 
     // Helper: build an option element
     const mkOpt = (val, label) => {
@@ -675,14 +675,14 @@ function _scannerMap(ctx, el, haFloors){
 
     const oldSel = document.createElement("select");
     oldSel.style.cssText = "font-size:11px;width:100%";
-    oldSel.appendChild(mkOpt("",t("— old radio —")));
+    oldSel.appendChild(mkOpt("",t("— old receiver —")));
     for(const src of sortedSources) oldSel.appendChild(mkOpt(src, radioName(src)));
 
     const arrowEl = el("div",{style:"font-size:14px;color:#78909c;text-align:center"},"→");
 
     const newSel = document.createElement("select");
     newSel.style.cssText = "font-size:11px;width:100%";
-    newSel.appendChild(mkOpt("",t("— new radio —")));
+    newSel.appendChild(mkOpt("",t("— new receiver —")));
     for(const src of sortedSources) newSel.appendChild(mkOpt(src, radioName(src)));
 
     rowEl.appendChild(oldSel);
@@ -714,8 +714,8 @@ function _scannerMap(ctx, el, haFloors){
       btn.addEventListener("click", async () => {
         const old_source = oldSel.value;
         const new_source = newSel.value;
-        if(!old_source || !new_source){ ctx.toast(t("Select both radios first."), true); return; }
-        if(old_source === new_source){ ctx.toast(t("Old and new radio must be different."), true); return; }
+        if(!old_source || !new_source){ ctx.toast(t("Select both receivers first."), true); return; }
+        if(old_source === new_source){ ctx.toast(t("Old and new receiver must be different."), true); return; }
         btn.disabled = true; btn.textContent = t("Swapping…");
         try {
           const res = await ctx.actions.calibrationSwapRadio(old_source, new_source);
@@ -742,9 +742,9 @@ function _scannerMap(ctx, el, haFloors){
   // RSSI readings for a scanner by a user-provided dB gain.
   if(calSources.size >= 1){
     const relearnCard = el("div",{class:"card",style:"padding:10px"});
-    relearnCard.appendChild(el("div",{style:"font-weight:700;font-size:12px;margin-bottom:4px"},t("Relearn Radio")));
+    relearnCard.appendChild(el("div",{style:"font-weight:700;font-size:12px;margin-bottom:4px"},t("Relearn Receiver")));
     relearnCard.appendChild(el("div",{style:"font-size:10px;color:#78909c;margin-bottom:8px;line-height:1.5"},
-      t("Adjust calibration after an antenna upgrade or downgrade. Shifts all stored RSSI readings for the selected scanner by the dB gain you specify.")));
+      t("Adjust calibration after an antenna upgrade or downgrade. Shifts all stored RSSI readings for the selected receiver by the dB gain you specify.")));
 
     const radioName = (src) => {
       const r = radios.find(r=>r.source===src);
@@ -755,7 +755,7 @@ function _scannerMap(ctx, el, haFloors){
     const rlRow = el("div",{style:"display:grid;grid-template-columns:1fr auto;gap:6px;align-items:center;margin-bottom:8px"});
     const rlSel = document.createElement("select");
     rlSel.style.cssText = "font-size:11px;width:100%";
-    rlSel.appendChild((() => { const o = document.createElement("option"); o.value=""; o.textContent=t("— select scanner —"); return o; })());
+    rlSel.appendChild((() => { const o = document.createElement("option"); o.value=""; o.textContent=t("— select receiver —"); return o; })());
     for(const src of rlSorted){
       const o = document.createElement("option"); o.value=src; o.textContent=radioName(src); rlSel.appendChild(o);
     }
@@ -785,7 +785,7 @@ function _scannerMap(ctx, el, haFloors){
       const g = parseFloat(rlGainInput.value) || 0;
       rlSummary.textContent = pts > 0
         ? tn(pts, "Will shift {n} calibration point by {db} dB. Model will be recomputed.", "Will shift {n} calibration points by {db} dB. Model will be recomputed.", { db: (g > 0 ? "+" : "") + g })
-        : t("No calibration data found for this scanner.");
+        : t("No calibration data found for this receiver.");
       rlSummary.style.color = pts > 0 ? "#38bdf8" : "#78909c";
     };
     rlSel.addEventListener("change", updateRlSummary);
@@ -800,7 +800,7 @@ function _scannerMap(ctx, el, haFloors){
       btn.addEventListener("click", async () => {
         const source = rlSel.value;
         const gain = Math.max(-30, Math.min(30, parseFloat(rlGainInput.value) || 0));
-        if(!source){ ctx.toast(t("Select a scanner first."), true); return; }
+        if(!source){ ctx.toast(t("Select a receiver first."), true); return; }
         if(gain === 0){ ctx.toast(t("Gain must be non-zero."), true); return; }
         btn.disabled = true; btn.textContent = t("Relearning…");
         try {
@@ -1151,7 +1151,7 @@ function _settingsPresence(ctx, el){
       try {
         await ctx.actions.callWS({ type: "padspan_ha/fabric_sync_mode_set", mode: sel.value });
         ctx.toast(sel.value === "manual"
-          ? t("Standalone — rooms and scanners come from the saved layout only")
+          ? t("Standalone — rooms and receivers come from the saved layout only")
           : t("Following Home Assistant areas"));
         await ctx.actions.modelRefresh();
       } catch(e) { ctx.toast(t("Failed to save"), true); }
@@ -1198,7 +1198,7 @@ function _settingsPresence(ctx, el){
             : t("Falling back to matching calibration points")) : ""),
       ]),
       el("div", { class: "muted", style: "font-size:12px;line-height:1.6" },
-        t("Matched to calibration points compares live signals to the nearest calibration points — works well even with sparse scanner coverage. The learned model (experimental) trains a decision-tree model — needs dense multi-scanner overlap per object to do better than matching. Both use the same calibration dataset — switching is instant and safe.")),
+        t("Matched to calibration points compares live signals to the nearest calibration points — works well even with sparse receiver coverage. The learned model (experimental) trains a decision-tree model — needs dense multi-receiver overlap per object to do better than matching. Both use the same calibration dataset — switching is instant and safe.")),
     ]));
   }
 
@@ -1220,7 +1220,7 @@ function _settingsPresence(ctx, el){
   put("rooms", el("div", { class: "card" }, [
     el("div", { class: "h2" }, t("Room Change Delay")),
     el("div", { class: "muted", style: "font-size:12px;margin-bottom:14px" },
-      t("How long a scanner must consistently dominate before PadSpan switches a device to a new room. Higher values prevent flickering when a device sits on the boundary between two scanners. A clear move into a next-door room (its scanner well ahead) needs half of it, at least two polls.")
+      t("How long a receiver must consistently dominate before PadSpan switches a device to a new room. Higher values prevent flickering when a device sits on the boundary between two receivers. A clear move into a next-door room (its receiver well ahead) needs half of it, at least two polls.")
     ),
     el("div", { style: rowStyle }, [
       el("div", { style: "font-size:13px;color:#a7f3d0;min-width:130px" }, t("Room change delay")),
@@ -1290,11 +1290,11 @@ function _settingsPresence(ctx, el){
   {
     const rows = [
       ["positioning_pick_better", t("Pick the better method for this house"),
-       t("PadSpan places devices two ways: from the radios' positions (spatial) and from your calibration points (fingerprints). With this on, it uses whichever one did better on calibration spots it had not seen (Calibration → Model shows both). It only switches on a clear win, so it does not flip back and forth. Needs calibration points.")],
+       t("PadSpan places devices two ways: from the receivers' positions (spatial) and from your calibration points (fingerprints). With this on, it uses whichever one did better on calibration spots it had not seen (Calibration → Model shows both). It only switches on a clear win, so it does not flip back and forth. Needs calibration points.")],
       ["positioning_unsure", t("Mark a room as unsure when the signal is thin"),
-       t("When fewer than 3 scanners hear a device, or no calibration point matches it well, the device keeps the room it had and is marked unsure (a room_unsure attribute) instead of being moved on weak evidence.")],
+       t("When fewer than 3 receivers hear a device, or no calibration point matches it well, the device keeps the room it had and is marked unsure (a room_unsure attribute) instead of being moved on weak evidence.")],
       ["positioning_sensor_fusion", t("Use motion sensors and usual moves to break ties"),
-       t("When two rooms read almost the same, a motion, occupancy or presence sensor in one of them, and the room-to-room moves PadSpan has learned, decide between them. It never picks a room no scanner hears. In a busy house a motion sensor may be someone else, so this is off by default.")],
+       t("When two rooms read almost the same, a motion, occupancy or presence sensor in one of them, and the room-to-room moves PadSpan has learned, decide between them. It never picks a room no receiver hears. In a busy house a motion sensor may be someone else, so this is off by default.")],
       ["positioning_room_floor", t("Decide the room's floor on its own"),
        t("Next to an open stairwell, receivers on the floor above can hear a room below louder than that room's own floor does, and the device is shown upstairs. With this on, PadSpan works out the position as before, but names the room, and so the floor shown, by each floor's loudest receiver, and moves it to another floor only on a clear lead held for two readings. It changes how every device is placed, so it is off by default. The robot vacuum's card has it too.")],
     ];
@@ -1533,8 +1533,8 @@ function _settingsPresence(ctx, el){
   const secCovers = [
     t("Devices: merging, deleting, renaming and labelling them"),
     t("Calibration points and the calibration model"),
-    t("The house layout: rooms, scanners, lights, beacons, walls, floor heights and map details"),
-    t("Scanner offsets and turning radios off or marking them lost"),
+    t("The house layout: rooms, receivers, lights, beacons, walls, floor heights and map details"),
+    t("Receiver offsets and turning receivers off or marking them lost"),
     t("Follow alerts, phones added for tracking, and Find My links"),
     t("Clearing history, forgetting lost items and suspending learning"),
     t("Live Aboard edits, sharing to its library and its photo reader"),
@@ -1544,7 +1544,7 @@ function _settingsPresence(ctx, el){
   put("privacy", el("div", { class: "card" }, [
     el("div", { class: "h2" }, t("Enhanced security")),
     el("div", { class: "muted", style: "font-size:12px;margin-bottom:8px;line-height:1.55" },
-      t("When this is on, only a Home Assistant administrator can change how PadSpan is set up for this home. Everyone else in the household can still view and use PadSpan: the maps, Follow, lights, the emergency lighting test, the theme, the choices kept in their own browser (Map or 3D, what the Atlas shows, how much of the menu they see), and assigning a Bluetooth radio to a room. Display settings that change every screen in the home (Quiet mode, the Atlas as Overview, the Atlas layout and its showcase theme) need an admin while it is on. If they try to change something else, PadSpan tells them it needs an admin. More protections will be added here over time.")
+      t("When this is on, only a Home Assistant administrator can change how PadSpan is set up for this home. Everyone else in the household can still view and use PadSpan: the maps, Follow, lights, the emergency lighting test, the theme, the choices kept in their own browser (Map or 3D, what the Atlas shows, how much of the menu they see), and assigning a Bluetooth receiver to a room. Display settings that change every screen in the home (Quiet mode, the Atlas as Overview, the Atlas layout and its showcase theme) need an admin while it is on. If they try to change something else, PadSpan tells them it needs an admin. More protections will be added here over time.")
     ),
     el("div", { style: "font-size:12px;color:#cbd5e1;margin-bottom:4px" }, t("What it covers now:")),
     el("ul", { style: "font-size:12px;color:#94a3b8;margin:0 0 12px 18px;padding:0;line-height:1.55" },
@@ -1656,7 +1656,7 @@ function _settingsPresence(ctx, el){
   put("privacy", el("div", { class: "card", "data-focus-part": "usage_report" }, [
     el("div", { class: "h2" }, t("Help improve PadSpan")),
     el("div", { class: "muted", style: "font-size:12px;margin-bottom:8px;line-height:1.55" },
-      t("Opt in to send the developer an anonymous usage report at most once a day: which version and Home Assistant; the country and language set in Home Assistant (never looked up from your address); where you heard about PadSpan, if you chose to say; what you want PadSpan for, or that you skipped the question; which store keeps PadSpan up to date (the Marketplace, HACS or neither); how many automations and scripts use it (two counts, never which); with a licence used on more than two homes, a short code made from the key (never the key) that is the same in each of that licence's homes, so they're seen together; how many scanners, floors, rooms, placed lights, walls, maps, calibration points, IRKs, irk-capture ESP32s and objects you have and which related integrations are installed; how your power teams are set up and how many colour bulbs of each brand you have, such as Hue or IKEA (words from a fixed list, never a name); the licence it runs on and the add-ons a key carries (roughly how long each has left), which add-ons got used, and what the house has that an add-on is for (counts such as alarm panels or audio players and speakers by system, never which); which feature switches are on; which screen the Overview shows and any Overview settings changed from their defaults (as words, never numbers or names), and with two screens or more, a few words per screen (first five); how many minutes the busiest single screen showed PadSpan, all day and from 7 am to 11 pm (never which screen); with quiet mode on, roughly what share of objects it hides; which tabs and tools got used (and whether IRKs are resolving anything); a few health flags; how hard the machine works (load, Home Assistant's CPU and memory, sampled once a minute) and what class of machine it is (CPU count, RAM size, board); and how many warnings each part of the code logged. Counts, versions and flags only — never addresses, keys, device or room names, coordinates or timestamps. Preview is the complete list. PadSpan is developed against one house; this is how features that only exist in yours (an iPhone with an IRK, a Bermuda install, twelve floors) get seen at all. If you delete PadSpan while this is on, one last report says it was removed, and nothing else.")
+      t("Opt in to send the developer an anonymous usage report at most once a day: which version and Home Assistant; the country and language set in Home Assistant (never looked up from your address); where you heard about PadSpan, if you chose to say; what you want PadSpan for, or that you skipped the question; which store keeps PadSpan up to date (the Marketplace, HACS or neither); how many automations and scripts use it (two counts, never which); with a licence used on more than two homes, a short code made from the key (never the key) that is the same in each of that licence's homes, so they're seen together; how many receivers, floors, rooms, placed lights, walls, maps, calibration points, IRKs, irk-capture ESP32s and objects you have and which related integrations are installed; how your power teams are set up and how many colour bulbs of each brand you have, such as Hue or IKEA (words from a fixed list, never a name); the licence it runs on and the add-ons a key carries (roughly how long each has left), which add-ons got used, and what the house has that an add-on is for (counts such as alarm panels or audio players and speakers by system, never which); which feature switches are on; which screen the Overview shows and any Overview settings changed from their defaults (as words, never numbers or names), and with two screens or more, a few words per screen (first five); how many minutes the busiest single screen showed PadSpan, all day and from 7 am to 11 pm (never which screen); with quiet mode on, roughly what share of objects it hides; which tabs and tools got used (and whether IRKs are resolving anything); a few health flags; how hard the machine works (load, Home Assistant's CPU and memory, sampled once a minute) and what class of machine it is (CPU count, RAM size, board); and how many warnings each part of the code logged. Counts, versions and flags only — never addresses, keys, device or room names, coordinates or timestamps. Preview is the complete list. PadSpan is developed against one house; this is how features that only exist in yours (an iPhone with an IRK, a Bermuda install, twelve floors) get seen at all. If you delete PadSpan while this is on, one last report says it was removed, and nothing else.")
     ),
     el("div", { class: "muted", style: "font-size:11px;margin-bottom:12px" },
       t("The report carries a random ID so installs can be counted rather than pings; you can replace it any time. Preview shows the exact JSON — what you see is what goes, and anything identifier-shaped is refused before it leaves. The developer may invite an install that reports to something, like a free year of Pro: the invite comes back with the report's reply and shows on Overview and under PadSpan licence. Nothing about you is sent unless you accept it.")),
@@ -1692,12 +1692,12 @@ function _settingsPresence(ctx, el){
   });
   const aggressiveReseedRow = el("div", { "data-setting": "aggressive_ble_reseed", style: "margin-top:10px" }, [
     el("label",{style:"display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px"},[
-      aggressiveChk, el("span",{},t("Refresh every 5 s for passive proxy scanners")),
+      aggressiveChk, el("span",{},t("Refresh every 5 s for passive proxy receivers")),
     ]),
     el("div",{style:"font-size:12px;color:#94a3b8;line-height:1.5;margin-top:4px"},
-      t("Enable this if Shelly BLE proxies or other passive Bluetooth relay scanners aren't showing RSSI values during calibration. This keeps the refresh at 5 seconds or faster even if the interval below is set longer, working around a deduplication change in HA 2026.4.")),
+      t("Enable this if Shelly BLE proxies or other passive Bluetooth relay receivers aren't showing RSSI values during calibration. This keeps the refresh at 5 seconds or faster even if the interval below is set longer, working around a deduplication change in HA 2026.4.")),
     settings.aggressive_ble_reseed ? el("div",{style:"font-size:11px;color:#26c6da;margin-top:6px"},
-      t("Active — reseeding from HA Bluetooth discovery every 5 seconds. This uses slightly more CPU but ensures Shelly and passive scanner data stays fresh.")) : null,
+      t("Active — reseeding from HA Bluetooth discovery every 5 seconds. This uses slightly more CPU but ensures Shelly and passive receiver data stays fresh.")) : null,
   ]);
   const currentReseed = (settings.ble_reseed_interval_s != null ? Number(settings.ble_reseed_interval_s) : 5);
   const reseedInp = el("input", {
@@ -1714,7 +1714,7 @@ function _settingsPresence(ctx, el){
   put("receivers", el("div", { class: "card" }, [
     el("div", { class: "h2" }, t("Bluetooth refresh interval")),
     el("div", { class: "muted", style: "font-size:12px;margin-bottom:14px" },
-      t("How often PadSpan re-fetches BLE data from HA's scanner infrastructure. Essential for passive proxy scanners (Shelly, ESPHome BLE proxy) whose advertisements don't arrive via callbacks. Lower values improve freshness on fast hardware.")
+      t("How often PadSpan re-fetches BLE data from HA's receiver infrastructure. Essential for passive proxy receivers (Shelly, ESPHome BLE proxy) whose advertisements don't arrive via callbacks. Lower values improve freshness on fast hardware.")
     ),
     el("div", { style: rowStyle }, [
       el("div", { style: "font-size:13px;color:#a7f3d0;min-width:130px" }, t("Refresh interval")),
@@ -1723,7 +1723,7 @@ function _settingsPresence(ctx, el){
       reseedSaveBtn,
     ]),
     el("div", { class: "muted", style: "font-size:11px;margin-top:8px" },
-      t("Current: {seconds}s. Default: 5s (every scanner's view at most one update old). Range: 1–60s.", { seconds: currentReseed })
+      t("Current: {seconds}s. Default: 5s (every receiver's view at most one update old). Range: 1–60s.", { seconds: currentReseed })
     ),
     // "Aggressive BLE reseed" lived in Manage → HA Entities → BLE Proxy
     // Compatibility until 2026-10-30; it caps this interval at 5 s
@@ -2145,7 +2145,7 @@ function _settingsPresence(ctx, el){
         irkMsg.style.color = "#fbbf24";
         irkMsg.textContent = rpas > 0
           ? t("No match found after {seconds}s ({count} rotating addresses scanned). The device may be off, out of range, or the key may be incorrect.", { seconds: VALIDATE_DURATION_S, count: rpas })
-          : t("No rotating addresses detected. Make sure BLE scanners are online and the device is nearby.");
+          : t("No rotating addresses detected. Make sure BLE receivers are online and the device is nearby.");
 
         // Show override buttons
         irkOverrideRow.style.display = "flex";
@@ -2193,7 +2193,7 @@ function _settingsPresence(ctx, el){
 
     // Brief help
     irkCard.appendChild(el("div", { class: "muted", style: "font-size:11px;margin-top:12px;line-height:1.6" },
-      t("Paste your device's IRK above and PadSpan handles the rest. Important: the device must be actively broadcasting (awake, Bluetooth on) and in range of a scanner when adding its IRK. Click below for step-by-step instructions for every device type.") + " " + t("Only add the phones of people who've agreed.")
+      t("Paste your device's IRK above and PadSpan handles the rest. Important: the device must be actively broadcasting (awake, Bluetooth on) and in range of a receiver when adding its IRK. Click below for step-by-step instructions for every device type.") + " " + t("Only add the phones of people who've agreed.")
     ));
 
     // Detailed guide toggle
@@ -2212,7 +2212,7 @@ function _settingsPresence(ctx, el){
     guidePanel.innerHTML = `
 <div style="font-size:14px;font-weight:700;color:#e2e8f0;margin-bottom:10px">${t("What is an IRK and why do you need it?")}</div>
 <p style="margin:0 0 10px">
-  ${md(t("Modern phones, watches, and tablets use **BLE Privacy** — they constantly rotate their Bluetooth MAC address (called a **Random Private Address** or **RPA**) every ~15 minutes to prevent tracking. This means a single phone looks like dozens of different devices to your BLE scanners."))}
+  ${md(t("Modern phones, watches, and tablets use **BLE Privacy** — they constantly rotate their Bluetooth MAC address (called a **Random Private Address** or **RPA**) every ~15 minutes to prevent tracking. This means a single phone looks like dozens of different devices to your BLE receivers."))}
 </p>
 <p style="margin:0 0 10px">
   ${md(t("The **IRK (Identity Resolving Key)** is a secret 128-bit key stored on the device. Anyone who knows the IRK can mathematically verify that a rotating MAC belongs to that specific device. By giving PadSpan your device's IRK, it can resolve all those rotating addresses back to one identity — enabling reliable room-level tracking."))}
@@ -2335,7 +2335,7 @@ function _settingsPresence(ctx, el){
   <div style="font-weight:600;color:#a7f3d0;margin-bottom:4px">${t("Apple AirTag and other Find My tags")}</div>
   <ul style="margin:0 0 8px;padding-left:20px">
     <li>${md(t("AirTags and tags sold as \"works with Apple Find My\" change their Bluetooth address every 15 minutes near their owner's iPhone, and once a day (at about 4 am) when away from it. Nothing else in what they send stays the same, and they have **no IRK** — so neither an IRK nor iBeacon grouping can follow them."))}</li>
-    <li>${md(t("PadSpan recognises them (the **Find My** badge) and, with **Settings → Features → MAC Rotation Bridging** on, carries a tag you've named or followed onto its next address when it's clear which one it is: the same kind of tag, the old address has stopped, and your scanners hear the new one in the same place. Its name, room and Follow carry on."))}</li>
+    <li>${md(t("PadSpan recognises them (the **Find My** badge) and, with **Settings → Features → MAC Rotation Bridging** on, carries a tag you've named or followed onto its next address when it's clear which one it is: the same kind of tag, the old address has stopped, and your receivers hear the new one in the same place. Its name, room and Follow carry on."))}</li>
     <li>${t("It won't guess. Two tags lying together that change at the same moment stay unlinked — give the new one its name again. A tag that was out of range when it changed is a new object too.")}</li>
     <li>${t("For a tag that never changes, use an iBeacon tag or the Home Assistant Companion app's iBeacon.")}</li>
   </ul>
@@ -2409,7 +2409,7 @@ function _settingsPresence(ctx, el){
   <div style="margin-bottom:8px">
     <div style="font-weight:600;color:#f87171;font-size:12px">${t("\"Device shows in wrong room / jumps between rooms\"")}</div>
     <ul style="margin:4px 0 0;padding-left:20px;font-size:11px">
-      <li>${md(t("This is a **signal strength issue**, not an IRK issue. The IRK only resolves identity — room assignment uses RSSI from your scanners."))}</li>
+      <li>${md(t("This is a **signal strength issue**, not an IRK issue. The IRK only resolves identity — room assignment uses RSSI from your receivers."))}</li>
       <li>${md(t("Add more **ESPHome BLE proxies** to improve coverage. Ideally one per room you want to track."))}</li>
       <li>${md(t("Use the **Calibration** tab to create reference points — this dramatically improves room accuracy."))}</li>
       <li>${md(t("Adjust **Distance Calibration** settings (below) if distance estimates are way off."))}</li>
@@ -2452,7 +2452,7 @@ function _settingsPresence(ctx, el){
   put("positioning", el("div", { class: "card" }, [
     el("div", { class: "h2" }, t("Distance Calibration")),
     el("div", { class: "muted", style: "font-size:12px;margin-bottom:14px" },
-      t("Parameters for the log-distance path-loss formula used by the sensor.{device}_distance HA entity. Distance (m) = 10 ^ ((ref_power − RSSI) / (10 × n)). Measure ref_power by holding a phone 1 m from a scanner and reading its RSSI. Increase n for cluttered environments (walls, furniture); lower it for open spaces.")
+      t("Parameters for the log-distance path-loss formula used by the sensor.{device}_distance HA entity. Distance (m) = 10 ^ ((ref_power − RSSI) / (10 × n)). Measure ref_power by holding a phone 1 m from a receiver and reading its RSSI. Increase n for cluttered environments (walls, furniture); lower it for open spaces.")
     ),
     el("div", { style: rowStyle }, [
       el("div", { style: "font-size:13px;color:#a7f3d0;min-width:130px" }, t("Reference power")),
@@ -2491,7 +2491,7 @@ function _settingsPresence(ctx, el){
   put("positioning", el("div", { class: "card" }, [
     el("div", { class: "h2" }, t("Signal smoothing")),
     el("div", { class: "muted", style: "font-size:12px;margin-bottom:14px" },
-      t("Kalman filter parameters for per-scanner RSSI smoothing. Q (process noise) controls how quickly the filter responds to real movement — lower = more smoothing, slower response. R (measurement noise) controls how much individual RSSI readings are trusted — higher = more smoothing. Defaults: Q=3, R=8 (Q is per update, every 5 s; ESPresense's 0.125 is per advert, many a second).")
+      t("Kalman filter parameters for per-receiver RSSI smoothing. Q (process noise) controls how quickly the filter responds to real movement — lower = more smoothing, slower response. R (measurement noise) controls how much individual RSSI readings are trusted — higher = more smoothing. Defaults: Q=3, R=8 (Q is per update, every 5 s; ESPresense's 0.125 is per advert, many a second).")
     ),
     el("div", { style: rowStyle }, [
       el("div", { style: "font-size:13px;color:#a7f3d0;min-width:130px" }, t("Process noise Q")),
@@ -2527,7 +2527,7 @@ function _settingsPresence(ctx, el){
   put("positioning", el("div", { class: "card" }, [
     el("div", { class: "h2" }, t("3D Positioning — Device Height")),
     el("div", { class: "muted", style: "font-size:12px;margin-bottom:14px" },
-      t("RSSI measures the straight-line (slant) distance to a scanner, but positioning solves on the floor plane. PadSpan deducts the vertical offset between each scanner's mounted height and the device's assumed carry height above the floor. 1.0 m suits a pocketed phone or a wrist; lower it for floor-level tags (robot vacuum, pet collar). Scanner heights come from the saved layout (default: the map's ceiling height); floor stacking from the per-floor heights.")
+      t("RSSI measures the straight-line (slant) distance to a receiver, but positioning solves on the floor plane. PadSpan deducts the vertical offset between each receiver's mounted height and the device's assumed carry height above the floor. 1.0 m suits a pocketed phone or a wrist; lower it for floor-level tags (robot vacuum, pet collar). Receiver heights come from the saved layout (default: the map's ceiling height); floor stacking from the per-floor heights.")
     ),
     el("div", { style: rowStyle }, [
       el("div", { style: "font-size:13px;color:#a7f3d0;min-width:130px" }, t("Device height (m)")),
@@ -2685,7 +2685,7 @@ function _settingsPresence(ctx, el){
         ctx.actions.openReceivers && (!ctx.actions.canOpen || ctx.actions.canOpen("receivers")) ? el("button",{class:"btn inline","data-all-receivers":"settings",style:"font-size:11px;padding:2px 10px;margin:0",onclick:()=>ctx.actions.openReceivers()},t("All receivers")) : null,
       ].filter(Boolean)),
       el("div",{class:"muted",style:"font-size:12px;margin-bottom:10px"},
-        t("Only the manual offset you save is applied. The suggestion beside it is half the gap between this scanner's median signal and the fleet median, from live data — a starting point for hardware differences; type it in and Save to use it. A remote scanner reads weaker because of distance, not hardware, so don't copy its suggestion blindly.")
+        t("Only the manual offset you save is applied. The suggestion beside it is half the gap between this receiver's median signal and the fleet median, from live data — a starting point for hardware differences; type it in and Save to use it. A remote receiver reads weaker because of distance, not hardware, so don't copy its suggestion blindly.")
       ),
       offsetRows,
       el("div",{class:"muted",style:"font-size:11px;margin-top:8px"},
@@ -2727,7 +2727,7 @@ function _settingsPresence(ctx, el){
     const scanners = r.scanner_summary || [];
     if(scanners.length){
       rows.push(el("div",{style:"font-size:11px;font-weight:600;color:#e2e8f0;margin:8px 0 4px"},
-        t("Scanners in calibration data ({count}):", { count: scanners.length })));
+        t("Receivers in calibration data ({count}):", { count: scanners.length })));
       const tbl = el("div",{style:"display:flex;flex-direction:column;gap:2px;margin-bottom:8px"});
       for(const sc of scanners){
         const sid = _sid(sc.source);
@@ -2822,7 +2822,7 @@ function _settingsPresence(ctx, el){
         t("Remind me to update calibration when needed for accuracy")),
     ]),
     el("div",{class:"muted",style:"font-size:12px;margin-bottom:10px"},
-      t("Checks whether calibration data has gaps, stale readings, or scanner anomalies. When issues are found, suggests a few specific spots to stand with your beacon for 60 s each. Off by default.")),
+      t("Checks whether calibration data has gaps, stale readings, or receiver anomalies. When issues are found, suggests a few specific spots to stand with your beacon for 60 s each. Off by default.")),
     el("div",{style:"display:flex;align-items:center;gap:12px;flex-wrap:wrap"},[
       checkNowBtn,
       el("span",{class:"muted",style:"font-size:12px"}, lastCheckedTxt),
@@ -2864,7 +2864,7 @@ function _settingsPresence(ctx, el){
         el("span",{class:"muted"},t("Observations: {count}", { count: (s.total_observations||0).toLocaleString() })),
         el("span",{class:"muted"},t("Days active: {count}", { count: s.days_active||0 })),
         el("span",{class:"muted"},t("Rooms learned: {count}", { count: s.rooms_learned||0 })),
-        el("span",{class:"muted"},t("Scanners: {count}", { count: s.scanners_learned||0 })),
+        el("span",{class:"muted"},t("Receivers: {count}", { count: s.scanners_learned||0 })),
         el("span",{class:"muted"},t("Transitions: {count}", { count: (s.transitions_total||0).toLocaleString() })),
         el("span",{class:"muted"},t("Floor pairs: {count}", { count: s.floor_pairs_learned||0 })),
       ]),
@@ -2936,7 +2936,7 @@ function _settingsPresence(ctx, el){
         t("Enhance floor-to-floor detection")),
     ]),
     el("div",{class:"muted",style:"font-size:12px;margin-bottom:10px"},
-      t("Learns cross-floor signal attenuation patterns to better distinguish between rooms on different floors. Requires scanners assigned to rooms on multiple floors in Home Assistant.")),
+      t("Learns cross-floor signal attenuation patterns to better distinguish between rooms on different floors. Requires receivers assigned to rooms on multiple floors in Home Assistant.")),
     adaptiveStatusDiv,
     resetAdaptiveBtn,
   ]));
@@ -3074,7 +3074,7 @@ function _settingsPresence(ctx, el){
     const cardChildren = [
       el("div",{class:"h2",style:"margin-bottom:4px"},t("Positioning Test Mode")),
       el("div",{class:"muted",style:"font-size:12px;margin-bottom:10px"},
-        t("Temporarily suspend all learned databases (Kalman state, vote windows, scanner reliability, k-NN cache, adaptive learning) and use only raw radio RSSI with spatial weighted-centroid positioning. Useful for diagnosing whether accumulated state is causing incorrect room assignments. Calibration data and settings are preserved — only in-memory smoothing state is cleared.")),
+        t("Temporarily suspend all learned databases (Kalman state, vote windows, receiver reliability, k-NN cache, adaptive learning) and use only raw radio RSSI with spatial weighted-centroid positioning. Useful for diagnosing whether accumulated state is causing incorrect room assignments. Calibration data and settings are preserved — only in-memory smoothing state is cleared.")),
     ];
 
     if (_isActive) {
@@ -3112,7 +3112,7 @@ function _settingsPresence(ctx, el){
       // ── Inactive: show activate button ──
       const suspendBtn = el("button",{class:"btn",style:"background:#0369a1;border-color:#0369a1"},t("Suspend All Databases (60 min)"));
       suspendBtn.addEventListener("click", async()=>{
-        if(!confirm(t("Suspend all learned databases for 60 minutes?\n\nThis clears Kalman filters, vote windows, scanner reliability, and cached positions.\nOnly raw radio RSSI + spatial centroid positioning will be used.\n\nCalibration data and settings are NOT deleted."))) return;
+        if(!confirm(t("Suspend all learned databases for 60 minutes?\n\nThis clears Kalman filters, vote windows, receiver reliability, and cached positions.\nOnly raw radio RSSI + spatial centroid positioning will be used.\n\nCalibration data and settings are NOT deleted."))) return;
         suspendBtn.disabled=true; suspendBtn.textContent=t("Suspending\u2026");
         try {
           const r = await ctx.actions.wsCall("padspan_ha/suspend_databases",{minutes:60});
@@ -3422,8 +3422,8 @@ function _tiersWizardFree(ctx, w, isBright){
     (isBright
       ? (fb ? t("A PadSpan Pro key adds the paid features: the lights' looks (fixture shapes and sizes, WLED, Showcase, Fit room), the 3D editor and Furnish, the wall screen's night dimming and burn-in protection, and more.")
             : t("A PadSpan Pro key adds the paid features: light placement (fixture shapes and sizes, WLED, Showcase, Fit room), the 3D house (Live Aboard), the wall screen and more."))
-      : (fb ? t("A PadSpan Pro key adds the paid features: the lights' looks (fixture shapes and sizes, WLED, Showcase, Fit room), Forensics (which Bluetooth devices were near a scanner in any time window, with dwell time and CSV export), the 3D editor, Furnish and people in 3D, the wall screen's night dimming and burn-in protection, Locate, Busy Times and more.")
-            : t("A PadSpan Pro key adds the paid features: light placement (fixture shapes and sizes, WLED, Showcase, Fit room), Forensics (which Bluetooth devices were near a scanner in any time window, with dwell time and CSV export), the 3D house (Live Aboard), the wall screen, Locate, Busy Times and more.")))
+      : (fb ? t("A PadSpan Pro key adds the paid features: the lights' looks (fixture shapes and sizes, WLED, Showcase, Fit room), Forensics (which Bluetooth devices were near a receiver in any time window, with dwell time and CSV export), the 3D editor, Furnish and people in 3D, the wall screen's night dimming and burn-in protection, Locate, Busy Times and more.")
+            : t("A PadSpan Pro key adds the paid features: light placement (fixture shapes and sizes, WLED, Showcase, Fit room), Forensics (which Bluetooth devices were near a receiver in any time window, with dwell time and CSV export), the 3D house (Live Aboard), the wall screen, Locate, Busy Times and more.")))
     + " " + FREE_LINE()
     // The trial is named only where it is offered (once per home, not to a Pro key: trial_offer.js trialOfferable).
     + (trialOfferable(ctx.state.settings) ? " " + t("To try PadSpan Pro on your own house first, a one-time 90-day free trial is available below, no card. When it ends, nothing you set up is deleted, and it all comes back as you left it when you buy.") : "")));
@@ -4099,7 +4099,7 @@ function _settingsFeatures(ctx, el){
     {
       key: "mac_rotation_bridging",
       label: t("MAC Rotation Bridging"),
-      desc: t("When a device's Bluetooth address rotates, links the old and new addresses. Apple Find My tags (AirTags and \"works with Find My\" tags) you've named or followed are linked only when it's clear: the same kind of tag, the old address has stopped, and the scanners hear the new one in the same place. Other rotating devices are matched by what they advertise (company, services, Apple message type) — probabilistic, and may occasionally link the wrong device."),
+      desc: t("When a device's Bluetooth address rotates, links the old and new addresses. Apple Find My tags (AirTags and \"works with Find My\" tags) you've named or followed are linked only when it's clear: the same kind of tag, the old address has stopped, and the receivers hear the new one in the same place. Other rotating devices are matched by what they advertise (company, services, Apple message type) — probabilistic, and may occasionally link the wrong device."),
     },
     {
       key: "apple_auto_classify",
@@ -4109,7 +4109,7 @@ function _settingsFeatures(ctx, el){
     {
       key: "rssi_capture_enabled",
       label: t("RSSI Vector Capture"),
-      desc: t("Record the signal strength every scanner heard for every tracked device, poll by poll, alongside the room PadSpan chose — then export it and replay the same walk offline against changed settings. Adds a Record button to Health → Quick actions. Nothing is recorded until you start a session, and a session stops itself at 60 minutes or 25 MB."),
+      desc: t("Record the signal strength every receiver heard for every tracked device, poll by poll, alongside the room PadSpan chose — then export it and replay the same walk offline against changed settings. Adds a Record button to Health → Quick actions. Nothing is recorded until you start a session, and a session stops itself at 60 minutes or 25 MB."),
     },
   ];
 
@@ -4151,7 +4151,7 @@ function _settingsFeatures(ctx, el){
       helpBtn("forensics"),
     ]));
     card.appendChild(el("div",{class:"muted",style:"font-size:12px;margin-bottom:10px"},
-      t("Records presence sessions for every Bluetooth device your scanners hear, so you can later ask \"which devices were near my home between X and Y?\" — e.g. after a break-in, or to spot an unknown tracker that keeps returning. Adds a Forensics tab while enabled. Samples every 60 seconds in Live mode.")));
+      t("Records presence sessions for every Bluetooth device your receivers hear, so you can later ask \"which devices were near my home between X and Y?\" — e.g. after a break-in, or to spot an unknown tracker that keeps returning. Adds a Forensics tab while enabled. Samples every 60 seconds in Live mode.")));
 
     // Always-visible privacy warning
     card.appendChild(el("div",{style:
@@ -4162,7 +4162,7 @@ function _settingsFeatures(ctx, el){
       el("div",{style:"flex:1"},[
         el("div",{style:"color:#fca5a5;font-weight:700;font-size:13px"},t("Privacy notice")),
         el("div",{style:"color:#fecaca;font-size:12px;margin-top:2px;line-height:1.5"},
-          t("This continuously records which Bluetooth devices are near your scanners — including devices belonging to neighbours, visitors, and passers-by. Recordings stay on this Home Assistant instance and are never uploaded. Laws on collecting wireless identifiers vary by jurisdiction; you are responsible for using this lawfully. Results are investigative leads, not proof — a Bluetooth address is not a person, and most phones rotate their addresses.")),
+          t("This continuously records which Bluetooth devices are near your receivers — including devices belonging to neighbours, visitors, and passers-by. Recordings stay on this Home Assistant instance and are never uploaded. Laws on collecting wireless identifiers vary by jurisdiction; you are responsible for using this lawfully. Results are investigative leads, not proof — a Bluetooth address is not a person, and most phones rotate their addresses.")),
       ]),
     ]));
 
@@ -4550,7 +4550,7 @@ function _atlas3dDirector(ctx, el, settings, save, row){
   wrap.appendChild(row(t("Fly to when they arrive"), [pickP, pickR, addP]));
   wrap.appendChild(prows);
   wrap.appendChild(el("div",{style:"font-size:11px;color:#94a3b8;margin:4px 0 0 140px;line-height:1.5"},
-    t("It can also fly to a person or tag you pick when they go into a room you pick (or, with no room picked, any room, or a person arriving home), with the same card and the same rules, at most once every 2 minutes each. Only people and tags Live Aboard shows (Views → Show people, Show tags & scanners) are flown to. Nobody picked: off.")));
+    t("It can also fly to a person or tag you pick when they go into a room you pick (or, with no room picked, any room, or a person arriving home), with the same card and the same rules, at most once every 2 minutes each. Only people and tags Live Aboard shows (Views → Show people, Show tags & receivers) are flown to. Nobody picked: off.")));
   return wrap;
 }
 /** Settings → AI (2026-10-27: "group AI power features into a section
@@ -4886,7 +4886,7 @@ function _atlas3dSection(ctx, el, settings){
   // are seen; here, with the state and a way there. With Live Aboard off
   // that menu doesn't exist, and both still draw on the flat map, so the
   // switch is here then (the only place it can be reached).
-  const _LA_SWITCHED = { atlas_3d_people: "Show people", atlas_3d_tags: "Show tags & scanners" };
+  const _LA_SWITCHED = { atlas_3d_people: "Show people", atlas_3d_tags: "Show tags & receivers" };
   const laOn = settings.atlas_3d_enabled === true;
   const tick = (key, label, checked, hint, into = more) => {
     if (laOn && _LA_SWITCHED[key]) {
@@ -4927,8 +4927,8 @@ function _atlas3dSection(ctx, el, settings){
   // Who shows in the house is an administrator's (ws_settings holds the same
   // rule; Live Aboard's Views menu shows these on or off to anyone else).
   const whoShows = !!(ctx.hass && ctx.hass.user && ctx.hass.user.is_admin);
-  tick("atlas_3d_tags", t("Show tags & scanners"), settings.atlas_3d_tags === true,
-    t("Every tag the Atlas can place, with its name, and every scanner (in Live Aboard, every scanner at its height). The faint ring under a tag is wider the less sure its spot is. Tap a tag for its room, when it was last seen and which scanners hear it. Uses the same live positions as Overview."), both);
+  tick("atlas_3d_tags", t("Show tags & receivers"), settings.atlas_3d_tags === true,
+    t("Every tag the Atlas can place, with its name, and every receiver (in Live Aboard, every receiver at its height). The faint ring under a tag is wider the less sure its spot is. Tap a tag for its room, when it was last seen and which receivers hear it. Uses the same live positions as Overview."), both);
   if (!whoShows) {
     for (const cb of both.querySelectorAll("input[data-la3d-key]")) {
       if (cb.getAttribute("data-la3d-key") === "atlas_3d_people" || cb.getAttribute("data-la3d-key") === "atlas_3d_tags") {

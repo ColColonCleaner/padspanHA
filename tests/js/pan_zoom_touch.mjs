@@ -115,8 +115,14 @@ const out = {};
   for (const f of winL.mousemove) f(pt(40, 30));
   for (const f of winL.mouseup) f({});
   out.mouse = T.st();
-  fire(T.svg, "wheel", { deltaY: -1, ...pt(108, 58) });
+  // A plain wheel scrolls the page: no zoom, and the event goes on to the page.
+  const plain = fire(T.svg, "wheel", { deltaY: -1, ...pt(108, 58) });
+  out.plainWheel = { ...T.st(), prevented: plain.defaultPrevented };
+  fire(T.svg, "wheel", { deltaY: -1, ctrlKey: true, ...pt(108, 58) });
   out.wheel = T.st();
+  const meta = setup();
+  fire(meta.svg, "wheel", { deltaY: -1, metaKey: true, ...pt(108, 58) });
+  out.metaWheel = meta.st();
   fire(T.viewport, "keydown", { key: "ArrowLeft" });
   fire(T.viewport, "keydown", { key: "+" });
   out.keys = T.st();

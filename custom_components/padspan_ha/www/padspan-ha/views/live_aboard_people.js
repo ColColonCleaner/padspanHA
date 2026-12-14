@@ -98,7 +98,7 @@ export function thingsOf(snapshot){
 export function scannersOf(model){
   const pos = model && model.scanner_positions_m && typeof model.scanner_positions_m === "object" ? model.scanner_positions_m : {};
   const info = model && model.scanners && typeof model.scanners === "object" ? model.scanners : {};
-  return Object.keys(pos).map(id => ({ id, label: info[id] && info[id].room ? t("{room} scanner", { room: info[id].room }) : t("Scanner {id}", { id }) }))
+  return Object.keys(pos).map(id => ({ id, label: info[id] && info[id].room ? t("{room} receiver", { room: info[id].room }) : t("Receiver {id}", { id }) }))
     .sort((a, b) => a.label.localeCompare(b.label));
 }
 
@@ -500,8 +500,8 @@ export async function peopleFlow(ctx){
     function lookSub(r){ return r ? t("Looks like: {what}", { what: (r.details && r.details.title) || (F.FURNITURE[r.kind] && F.FURNITURE[r.kind].name) || r.kind }) : t("The plain marker"); }
 
     function listScreen(){
-      if (m.loading) return [el("h3", {}, t("People, beacons and scanners")), el("p", { class: "muted" }, t("Loading…"))];
-      const out = [el("h3", {}, t("People, beacons and scanners")),
+      if (m.loading) return [el("h3", {}, t("People, beacons and receivers")), el("p", { class: "muted" }, t("Loading…"))];
+      const out = [el("h3", {}, t("People, beacons and receivers")),
         el("p", { class: "muted" }, t("A figure is a few simple shapes, never a likeness.") + " " + t("People's figures stay in this house: they are never shared."))];
       if (ctx.settings && ctx.settings.atlas_3d_people === false) {
         out.push(el("p", { class: "note" }, t("Figures show in Live Aboard when Show people is on (Live Aboard: Views ▾ → Show people).")));
@@ -530,7 +530,7 @@ export async function peopleFlow(ctx){
         out.push(el("h3", {}, title));
         if (m.devicesLoading) { out.push(el("p", { class: "muted" }, t("Loading…"))); continue; }
         if (!m.kindsFor(GROUP_OF[which]).length) { out.push(el("p", { class: "muted" }, t("Looks for these come with a later PadSpan."))); continue; }
-        if (!list.length) out.push(el("p", { class: "muted" }, which === "beacon" ? t("No named beacons yet.") : t("No scanners placed on the map yet.")));
+        if (!list.length) out.push(el("p", { class: "muted" }, which === "beacon" ? t("No named beacons yet.") : t("No receivers placed on the map yet.")));
         for (const d of list) {
           const r = m.lookOf(d.id);
           out.push(row(d.label, lookSub(r), d.id in m.changes.devices,

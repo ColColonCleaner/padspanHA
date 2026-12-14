@@ -121,7 +121,7 @@
 "Comes back with Theme colours": "Kommt mit den Design-Farben zurück",
 "Comes back with People or Beacons and tags": "Kommt mit Personen oder Beacons und Tags zurück",
 "Show people": "Personen zeigen",
-"Show tags & scanners": "Tags und Scanner zeigen",
+"Show tags & receivers": "Tags und Scanner zeigen",
 "{room}: {n} lights on": {
 "one": "{room}: 1 Licht an",
 "other": "{room}: {n} Lichter an"

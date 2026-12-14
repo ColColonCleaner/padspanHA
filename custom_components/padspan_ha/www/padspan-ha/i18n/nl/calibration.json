@@ -85,11 +85,11 @@
 "No maps uploaded yet. Upload a floor plan in Mapping first.": "Nog geen kaarten geüpload. Upload eerst een plattegrond bij Kaarten.",
 "Collection Duration": "Duur van het verzamelen",
 "How long to sample RSSI at each calibration point. Sampled every 1s — 30s gives ~30 samples, 60s gives ~60. 60s recommended for best accuracy.": "Hoe lang RSSI wordt gemeten op elk kalibratiepunt. Elke seconde een meting — 30 s geeft ~30 metingen, 60 s ~60. 60 s aanbevolen voor de beste nauwkeurigheid.",
-"Radio Status": "Status van ontvangers",
+"Receiver Status": "Status van ontvangers",
 "scanning": "scant",
 "idle": "inactief",
 "✓ beacon": "✓ baken",
-"No radios in snapshot. Switch to Live mode.": "Geen ontvangers in de momentopname. Schakel over naar “Live”.",
+"No receivers in snapshot. Switch to Live mode.": "Geen ontvangers in de momentopname. Schakel over naar “Live”.",
 "Home Assistant isn't reporting any Bluetooth receivers yet.": "Home Assistant meldt nog geen Bluetooth-ontvangers.",
 "✓ Ready to calibrate": "✓ Klaar om te kalibreren",
 "⚠ Setup incomplete": "⚠ Instellen niet compleet",
@@ -107,14 +107,14 @@
 "Pin at: {room}": "Speld bij: {room}",
 "Unknown room": "Onbekende kamer",
 "Label (optional, e.g. \"Kitchen center\")": "Label (optioneel, bijv. “Midden keuken”)",
-"⚠ Beacon not currently detected by any radio": "⚠ Baken wordt nu door geen enkele ontvanger gezien",
+"⚠ Beacon not currently detected by any receiver": "⚠ Baken wordt nu door geen enkele ontvanger gezien",
 "Collection will start but may capture no data. Verify beacon is broadcasting.": "Het verzamelen start, maar vangt misschien niets op. Controleer of het baken uitzendt.",
 "▶  Start Collecting ({s}s)": "▶  Verzamelen starten ({s} s)",
 "Collecting — hold still!": "Bezig met verzamelen — stil blijven staan!",
 "Poll #{n}": "Meting #{n}",
 "Per-radio RSSI (updating live):": "RSSI per ontvanger (live bijgewerkt):",
 "Stop & Discard": "Stoppen en verwerpen",
-"Sample mode shows demo radios — switch to Live mode to collect calibration points.": "De voorbeeldmodus toont demo-ontvangers — schakel over naar “Live” om kalibratiepunten te verzamelen.",
+"Sample mode shows demo receivers — switch to Live mode to collect calibration points.": "De voorbeeldmodus toont demo-ontvangers — schakel over naar “Live” om kalibratiepunten te verzamelen.",
 "Waiting for live data from Home Assistant — try again in a moment.": "Wachten op live gegevens van Home Assistant — probeer het zo opnieuw.",
 "Beacon not detected yet. Make sure Bluetooth is on and device is near a receiver.": "Baken nog niet gezien. Controleer of Bluetooth aanstaat en het apparaat bij een ontvanger is.",
 "✓ Collection complete": "✓ Verzamelen klaar",
@@ -270,29 +270,29 @@
 "Remove failed: receiver not removed": "Weghalen mislukt: ontvanger niet weggehaald",
 "Receiver removed": "Ontvanger weggehaald",
 "Remove failed: {why}": "Weghalen mislukt: {why}",
-"radio": "ontvanger",
+"receiver": "ontvanger",
 "Double-click": "Dubbelklik",
 "on the 3D map to place {name}": "op de 3D-kaart om {name} te plaatsen",
-"Live Radios ({n})": "Live ontvangers ({n})",
+"Live Receivers ({n})": "Live ontvangers ({n})",
 "No live receivers detected. Switch to Live mode and ensure Bluetooth receivers are active.": "Geen live ontvangers gevonden. Schakel over naar “Live” en controleer of de Bluetooth-ontvangers actief zijn.",
 "Home Assistant isn't reporting any Bluetooth receivers yet. Make sure your Bluetooth proxies are online — they can take a minute to reconnect after a restart.": "Home Assistant meldt nog geen Bluetooth-ontvangers. Controleer of je Bluetooth-proxy's online zijn — ze kunnen na een herstart een minuut nodig hebben om opnieuw te verbinden.",
-"Click an unplaced radio, then double-click on the 3D map to place it. Click a placed radio to select it in the 3D view.": "Klik op een niet-geplaatste ontvanger en dubbelklik dan op de 3D-kaart om hem te plaatsen. Klik op een geplaatste ontvanger om hem in de 3D-weergave te kiezen.",
+"Click an unplaced receiver, then double-click on the 3D map to place it. Click a placed receiver to select it in the 3D view.": "Klik op een niet-geplaatste ontvanger en dubbelklik dan op de 3D-kaart om hem te plaatsen. Klik op een geplaatste ontvanger om hem in de 3D-weergave te kiezen.",
 "Unknown": "Onbekend",
 "Double-click map…": "Dubbelklik op de kaart…",
 "Not placed": "Niet geplaatst",
-"Remove this radio from all maps and clear all its stored data": "Deze ontvanger van alle kaarten halen en al zijn opgeslagen gegevens wissen",
+"Remove this receiver from all maps and clear all its stored data": "Deze ontvanger van alle kaarten halen en al zijn opgeslagen gegevens wissen",
 "Delete all data? ": "Alle gegevens verwijderen? ",
 "Deleting…": "Verwijderen…",
 "{n} map(s)": "{n} kaart(en)",
 "{n} cal reading(s)": "{n} kalibratiemeting(en)",
 "{n} fingerprint(s)": "{n} vingerafdruk(ken)",
-"Radio deleted — removed {what}": "Ontvanger verwijderd — weggehaald: {what}",
-"Radio deleted": "Ontvanger verwijderd",
+"Receiver deleted — removed {what}": "Ontvanger verwijderd — weggehaald: {what}",
+"Receiver deleted": "Ontvanger verwijderd",
 "{n} points on this floor, {total} total across the house.": {
 "one": "1 punt op deze verdieping, {total} in het hele huis.",
 "other": "{n} punten op deze verdieping, {total} in het hele huis."
 },
-"✓ {name} — seen by {n} radios": {
+"✓ {name} — seen by {n} receivers": {
 "one": "✓ {name} — gezien door 1 ontvanger",
 "other": "✓ {name} — gezien door {n} ontvangers"
 },
@@ -324,7 +324,7 @@
 "one": "1 punt op deze kaart · tik om een speld te zetten",
 "other": "{n} punten op deze kaart · tik om een speld te zetten"
 },
-"✓ Beacon visible on {n} radios": {
+"✓ Beacon visible on {n} receivers": {
 "one": "✓ Baken zichtbaar voor 1 ontvanger",
 "other": "✓ Baken zichtbaar voor {n} ontvangers"
 },
@@ -471,15 +471,30 @@
 },
 "Not counted: {n} rooms calibrated at one spot only ({rooms}). They can't be tested on a spot they haven't seen.": "Niet meegeteld: {n} kamers die op één plek zijn gekalibreerd ({rooms}). Ze kunnen niet worden getest op een plek die ze nog niet kennen.",
 "{n} calibration spots carry another room's name than the room drawn where they stand. They count as the drawn room.": "{n} kalibratiepunten dragen de naam van een andere kamer dan de kamer die op hun plek is getekend. Ze tellen als de getekende kamer.",
-"Worked out from {n} stays: each beacon at each spot counts once, with its own strength.": {"one": "Berekend uit 1 verblijf: elk baken telt op elke plek één keer, met zijn eigen sterkte.", "other": "Berekend uit {n} verblijven: elk baken telt op elke plek één keer, met zijn eigen sterkte."},
+"Worked out from {n} stays: each beacon at each spot counts once, with its own strength.": {
+"one": "Berekend uit 1 verblijf: elk baken telt op elke plek één keer, met zijn eigen sterkte.",
+"other": "Berekend uit {n} verblijven: elk baken telt op elke plek één keer, met zijn eigen sterkte."
+},
 "PadSpan's own test chose it: {a} of {m} test spots in the right room, {b} before.": "PadSpans eigen test koos het: {a} van de {m} testplekken in de juiste kamer, eerst {b}.",
 "It is worked out again by itself after calibration, a receiver or a wall changes.": "Het wordt vanzelf opnieuw berekend als de kalibratie, een ontvanger of een muur verandert.",
 "Points left by beacons that are no longer pinned": "Punten van beacons die niet meer zijn vastgezet",
 "PadSpan took them by itself at the spot each beacon was pinned at. PadSpan still uses them, though nothing says those beacons are there now. The points you collected yourself are not touched.": "PadSpan nam ze zelf op de plek waar elk beacon was vastgezet. PadSpan gebruikt ze nog, terwijl niets zegt dat die beacons daar nu zijn. De punten die je zelf hebt verzameld blijven onaangeroerd.",
 "Remove them": "Verwijderen",
 "Nothing was removed: {why}": "Er is niets verwijderd: {why}",
-"{n} automatic points are from {b} beacons that are no longer pinned.": {"one": "1 automatisch punt is van een beacon dat niet meer is vastgezet.", "other": "{n} automatische punten zijn van {b} beacons die niet meer zijn vastgezet."},
-"Remove {n} automatic points? Calibration is backed up first.": {"one": "1 automatisch punt verwijderen? Er wordt eerst een back-up van de kalibratie gemaakt.", "other": "{n} automatische punten verwijderen? Er wordt eerst een back-up van de kalibratie gemaakt."},
-"Removed {n} automatic points. A backup was made first.": {"one": "1 automatisch punt verwijderd. Er is eerst een back-up gemaakt.", "other": "{n} automatische punten verwijderd. Er is eerst een back-up gemaakt."},
-"Unpinned. Its {n} automatic calibration points went with it; a backup was made first.": {"one": "Losgemaakt. Het automatische kalibratiepunt ging mee; er is eerst een back-up gemaakt.", "other": "Losgemaakt. De {n} automatische kalibratiepunten gingen mee; er is eerst een back-up gemaakt."}
+"{n} automatic points are from {b} beacons that are no longer pinned.": {
+"one": "1 automatisch punt is van een beacon dat niet meer is vastgezet.",
+"other": "{n} automatische punten zijn van {b} beacons die niet meer zijn vastgezet."
+},
+"Remove {n} automatic points? Calibration is backed up first.": {
+"one": "1 automatisch punt verwijderen? Er wordt eerst een back-up van de kalibratie gemaakt.",
+"other": "{n} automatische punten verwijderen? Er wordt eerst een back-up van de kalibratie gemaakt."
+},
+"Removed {n} automatic points. A backup was made first.": {
+"one": "1 automatisch punt verwijderd. Er is eerst een back-up gemaakt.",
+"other": "{n} automatische punten verwijderd. Er is eerst een back-up gemaakt."
+},
+"Unpinned. Its {n} automatic calibration points went with it; a backup was made first.": {
+"one": "Losgemaakt. Het automatische kalibratiepunt ging mee; er is eerst een back-up gemaakt.",
+"other": "Losgemaakt. De {n} automatische kalibratiepunten gingen mee; er is eerst een back-up gemaakt."
+}
 }

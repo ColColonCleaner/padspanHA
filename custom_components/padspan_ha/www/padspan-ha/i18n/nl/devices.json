@@ -129,10 +129,6 @@
 "Build": "Opbouwen",
 "Could not build: {why}": "Bouwen mislukt: {why}",
 "Cancel": "Annuleren",
-"{n} radios": {
-"one": "{n} radio",
-"other": "{n} radio's"
-},
 "{n} devices registered": {
 "one": "1 apparaat geregistreerd",
 "other": "{n} apparaten geregistreerd"
@@ -156,7 +152,6 @@
 "Name / Address": "Naam / adres",
 "Signal": "Signaal",
 "Last seen": "Laatst gezien",
-"Scanner": "Scanner",
 "Follow": "Volgen",
 "✓ Following": "✓ Gevolgd",
 "Relabel": "Hernoemen",
@@ -193,13 +188,13 @@
 "Unidentified ({n})": "Niet herkend ({n})",
 "These Bluetooth devices haven't been named yet. Click Tag to give one a friendly name.": "Deze Bluetooth-apparaten hebben nog geen naam. Klik op “Labelen” om er een naam aan te geven.",
 "Click to filter": "Klik om te filteren",
-"BLE Scanner Detections": "Detecties van BLE-ontvangers",
+"BLE Receiver Detections": "Detecties van BLE-ontvangers",
 "Quiet Mode": "Stille modus",
 "{n} unidentified": "{n} niet herkend",
 "{n} entities": "{n} entiteiten",
 "{n} away": "{n} weg",
 "Error": "Fout",
-"Waiting for scanner data…": "Wachten op gegevens van ontvangers…",
+"Waiting for receiver data…": "Wachten op gegevens van ontvangers…",
 "Switch to Live mode to see real BLE detections.": "Schakel over naar “Live” om echte BLE-detecties te zien.",
 "No room data yet.": "Nog geen kamergegevens.",
 "All Rooms": "Alle kamers",

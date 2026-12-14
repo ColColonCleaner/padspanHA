@@ -23,7 +23,7 @@ function _svgBleSignals() {
 @keyframes scanPulse{0%,100%{opacity:1}50%{opacity:0.4}}
 .sc{animation:scanPulse 1.5s ease-in-out infinite}
 </style>
-<text x="200" y="16" text-anchor="middle" fill="#52b788" font-size="11" font-weight="600" font-family="system-ui">${t("3 scanners detect the same phone")}</text>
+<text x="200" y="16" text-anchor="middle" fill="#52b788" font-size="11" font-weight="600" font-family="system-ui">${t("3 receivers detect the same phone")}</text>
 <circle class="w1" cx="200" cy="110" fill="none" stroke="#52b788" stroke-width="1.5" r="8"/>
 <circle class="w2" cx="200" cy="110" fill="none" stroke="#52b788" stroke-width="1.5" r="8"/>
 <circle class="w3" cx="200" cy="110" fill="none" stroke="#52b788" stroke-width="1.5" r="8"/>
@@ -373,7 +373,7 @@ function _svgPlaceScanners() {
 <rect x="274" y="14" width="118" height="196" rx="6" fill="#050e08" stroke="#1b3526" stroke-width="1"/>
 <text x="285" y="36" fill="#43a047" font-size="10" font-weight="600" font-family="system-ui">${t("Receivers")}</text>
 <text x="285" y="56" fill="#4a6052" font-size="9" font-family="system-ui">${t("Click map to")}</text>
-<text x="285" y="69" fill="#4a6052" font-size="9" font-family="system-ui">${t("place a scanner")}</text>
+<text x="285" y="69" fill="#4a6052" font-size="9" font-family="system-ui">${t("place a receiver")}</text>
 <text x="285" y="96" fill="#94a3b8" font-size="9" font-family="system-ui">${t("3 placed:")}</text>
 <circle cx="290" cy="114" r="4" fill="#43a047"/><text x="300" y="118" fill="#4a6052" font-size="9" font-family="system-ui">${t("Living Room")}</text>
 <circle cx="290" cy="132" r="4" fill="#43a047"/><text x="300" y="136" fill="#4a6052" font-size="9" font-family="system-ui">${t("Kitchen")}</text>
@@ -412,7 +412,7 @@ function _svgKpiCards() {
 </g>
 <rect x="50" y="118" width="300" height="54" rx="8" fill="#0d2318" stroke="#253e2e" stroke-width="1"/>
 <text x="200" y="138" text-anchor="middle" fill="#94a3b8" font-size="10" font-family="system-ui">${t("Clicking opens a detail list — then click")}</text>
-<text x="200" y="152" text-anchor="middle" fill="#94a3b8" font-size="10" font-family="system-ui">${t("any row for full device / room / scanner info")}</text>
+<text x="200" y="152" text-anchor="middle" fill="#94a3b8" font-size="10" font-family="system-ui">${t("any row for full device / room / receiver info")}</text>
 <text x="200" y="200" text-anchor="middle" fill="#4a6052" font-size="9" font-family="system-ui">${t("Advanced mode shows all KPI cards")}</text>
 </svg>`;
 }
@@ -631,7 +631,7 @@ function _svgAwayBadge() {
 <text x="22" y="36" fill="#6b9e7e" font-size="9" font-weight="600" font-family="system-ui">${t("KIND")}</text>
 <text x="88" y="36" fill="#6b9e7e" font-size="9" font-weight="600" font-family="system-ui">${t("NAME / ADDRESS")}</text>
 <text x="234" y="36" fill="#6b9e7e" font-size="9" font-weight="600" font-family="system-ui">${t("LAST SEEN")}</text>
-<text x="316" y="36" fill="#6b9e7e" font-size="9" font-weight="600" font-family="system-ui">${t("SCANNER")}</text>
+<text x="316" y="36" fill="#6b9e7e" font-size="9" font-weight="600" font-family="system-ui">${t("RECEIVER")}</text>
 <rect x="8" y="46" width="384" height="28" rx="3" fill="#071008" stroke="#131f17" stroke-width="0.5"/>
 <rect x="14" y="52" width="40" height="14" rx="7" fill="#0d2318" stroke="#2d5a3d" stroke-width="1"/>
 <text x="34" y="63" text-anchor="middle" fill="#a7f3d0" font-size="8" font-family="system-ui">BLE</text>
@@ -699,7 +699,7 @@ function _svgCompanionTrack() {
 <text x="200" y="16" text-anchor="middle" fill="#60a5fa" font-size="11" font-weight="600" font-family="system-ui">${t("One-click phone tracking from Overview")}</text>
 <rect x="40" y="30" width="320" height="60" rx="8" fill="#0f172a" stroke="#2563eb" stroke-width="1.5"/>
 <text x="60" y="52" fill="#e2e8f0" font-size="12" font-weight="600" font-family="system-ui">${t("Alice's Android")}</text>
-<text x="60" y="68" fill="#64748b" font-size="9" font-family="system-ui">${t("BLE active · visible to scanners")}</text>
+<text x="60" y="68" fill="#64748b" font-size="9" font-family="system-ui">${t("BLE active · visible to receivers")}</text>
 <rect class="pBtn" x="260" y="42" width="80" height="28" rx="6" fill="none" stroke="#2563eb" stroke-width="1.5"/>
 <text x="300" y="60" text-anchor="middle" fill="#60a5fa" font-size="11" font-weight="600" font-family="system-ui">${t("Track")}</text>
 <path class="chk" d="M 180 140 l 10 10 l 20 -20" fill="none" stroke="#4ade80" stroke-width="3" stroke-linecap="round"/>
@@ -773,7 +773,7 @@ function _svgPresenceSettings() {
 <text x="200" y="14" text-anchor="middle" fill="#52b788" font-size="11" font-weight="600" font-family="system-ui">${t("Settings → Tracking tab")}</text>
 <rect x="8" y="22" width="384" height="78" rx="8" fill="#0a150e" stroke="#1b3526" stroke-width="1.5"/>
 <text x="22" y="40" fill="#a7f3d0" font-size="11" font-weight="700" font-family="system-ui">${t("Room Change Delay")}</text>
-<text x="22" y="55" fill="#6b9e7e" font-size="9" font-family="system-ui">${t("Seconds a scanner must dominate before switching rooms")}</text>
+<text x="22" y="55" fill="#6b9e7e" font-size="9" font-family="system-ui">${t("Seconds a receiver must dominate before switching rooms")}</text>
 <text x="22" y="74" fill="#a7f3d0" font-size="10" font-family="system-ui">${t("Room change delay")}</text>
 <rect x="178" y="64" width="46" height="20" rx="5" fill="#0a150e" stroke="#2d5a3d" stroke-width="1.5"/>
 <text x="201" y="78" text-anchor="middle" fill="#e2e8f0" font-size="11" font-family="system-ui">20</text>
@@ -941,7 +941,7 @@ function _svgCalibModel() {
 <rect x="20" y="100" width="170" height="108" rx="8" fill="#0a150e" stroke="#1b3526" stroke-width="1.5"/>
 <text x="36" y="120" fill="#94a3b8" font-size="10" font-weight="600" font-family="system-ui">${t("Model Stats")}</text>
 <text x="36" y="140" fill="#4a6052" font-size="9" font-family="system-ui">${t("Calibration Points: 24")}</text>
-<text x="36" y="156" fill="#4a6052" font-size="9" font-family="system-ui">${t("Scanners Seen: 3")}</text>
+<text x="36" y="156" fill="#4a6052" font-size="9" font-family="system-ui">${t("Receivers Seen: 3")}</text>
 <text x="36" y="172" fill="#4a6052" font-size="9" font-family="system-ui">${t("Est. Accuracy: ~1.4m")}</text>
 <text x="36" y="192" fill="#52b788" font-size="9" font-weight="600" font-family="system-ui">${t("Under 2 m shows green")}</text>
 <rect x="210" y="100" width="170" height="108" rx="8" fill="#0a150e" stroke="#1b3526" stroke-width="1.5"/>
@@ -1207,7 +1207,7 @@ function _svgFactoryReset() {
 <text class="wf" x="200" y="52" text-anchor="middle" font-size="22" font-family="system-ui">⚠</text>
 <text x="200" y="72" text-anchor="middle" fill="#fca5a5" font-size="9" font-family="system-ui">${t("Clears: settings, calibration, objects, maps, model,")}</text>
 <text x="200" y="86" text-anchor="middle" fill="#fca5a5" font-size="9" font-family="system-ui">${t("alerts, movement, traceback, history, and backups")}</text>
-<text x="200" y="100" text-anchor="middle" fill="#ef4444" font-size="9" font-weight="600" font-family="system-ui">${t("BLE radios kept intact — only PadSpan data is erased")}</text>
+<text x="200" y="100" text-anchor="middle" fill="#ef4444" font-size="9" font-weight="600" font-family="system-ui">${t("BLE receivers kept intact — only PadSpan data is erased")}</text>
 <rect x="30" y="120" width="340" height="68" rx="6" fill="#0a150e" stroke="#1b3526" stroke-width="1"/>
 <text x="200" y="140" text-anchor="middle" fill="#94a3b8" font-size="9" font-family="system-ui">${t("Found in Manage → Factory Reset (Live mode).")}</text>
 <text x="200" y="156" text-anchor="middle" fill="#94a3b8" font-size="9" font-family="system-ui">${t("Requires typing \"FACTORY RESET\" to confirm. Admin only.")}</text>
@@ -1294,7 +1294,7 @@ function _svgAtlasNav() {
 <rect x="16" y="28" width="130" height="176" rx="6" fill="#0a150e" stroke="#1b3526" stroke-width="1"/>
 <text x="30" y="46" fill="#4a6052" font-size="9" font-weight="600" font-family="system-ui">${t("MAPPING")}</text>
 <text x="30" y="66" fill="#64748b" font-size="9" font-family="system-ui">${t("Rooms")}</text>
-<text x="30" y="84" fill="#64748b" font-size="9" font-family="system-ui">${t("Scanners")}</text>
+<text x="30" y="84" fill="#64748b" font-size="9" font-family="system-ui">${t("Receivers")}</text>
 <rect class="navSel" x="24" y="94" width="112" height="20" rx="4" fill="#1b3526" stroke="#52b788" stroke-width="1"/>
 <text x="30" y="108" fill="#a7f3d0" font-size="9" font-weight="600" font-family="system-ui">Atlas builder</text>
 <text x="30" y="128" fill="#64748b" font-size="9" font-family="system-ui">${t("Barriers")}</text>
@@ -1560,7 +1560,7 @@ const WALKTHROUGHS = [
     id: "how_it_works",
     title: () => t("How BLE Tracking Works"),
     icon: "📡",
-    summary: () => t("Understand the technology behind PadSpan — BLE scanners, signal strength, and room detection."),
+    summary: () => t("Understand the technology behind PadSpan — BLE receivers, signal strength, and room detection."),
     steps: [
       { title: () => t("Receivers Hear Devices"),                  text: () => t("PadSpan listens through the Bluetooth receivers Home Assistant already has: ESPHome Bluetooth proxies (small ESP32 boards, ideally one per room), Shelly devices with Bluetooth, or the Home Assistant machine's own Bluetooth. Each receiver keeps hearing the short signals that phones, tags, key fobs and watches send out. The Receivers page lists them all."), svg: _svgBleSignals },
       { title: () => t("Signal Strength Points to the Room"),      text: () => t("Each receiver reports how strongly it hears a device, in dBm: −55 is stronger than −80. The receiver that hears a device best is usually the nearest one, so its Home Assistant area becomes the device's room. With a floor plan, three or more receivers placed on it and some calibration, PadSpan can also place devices between receivers."), svg: _svgRssiComparison },
@@ -1571,13 +1571,13 @@ const WALKTHROUGHS = [
   },
   {
     id: "scanner_hardware",
-    title: () => t("Choosing Scanner Hardware"),
+    title: () => t("Choosing Receiver Hardware"),
     icon: "🔧",
     summary: () => t("Real-world testing with 20+ ESP32 boards — what actually works for room-level tracking and what doesn't."),
     steps: [
-      { title: () => t("The Antenna Makes the Difference"),            text: () => t("I had about a dozen old ESP32 boards kicking around from a project three years ago, and ordered 10 more specifically for testing. The old boards made OK BLE scanners when they happened to have a decent antenna, but most were poor. The signal readings jumped around too much from scan to scan — a room that read −62 one moment would read −78 the next. Swapping to boards with a full-size external antenna was the single biggest improvement. The chip matters way less than the antenna."), svg: _svgAntennaComparison },
+      { title: () => t("The Antenna Makes the Difference"),            text: () => t("I had about a dozen old ESP32 boards kicking around from a project three years ago, and ordered 10 more specifically for testing. The old boards made OK BLE receivers when they happened to have a decent antenna, but most were poor. The signal readings jumped around too much from scan to scan — a room that read −62 one moment would read −78 the next. Swapping to boards with a full-size external antenna was the single biggest improvement. The chip matters way less than the antenna."), svg: _svgAntennaComparison },
       { title: () => t("Three Boards That Worked"),                    text: () => t("Out of everything I tested, three setups stood out. First: an ESP32-S3 with a LAN (Ethernet) port and an external antenna — it didn't actually test better than the WiFi version, but the theory is sound (no WiFi radio competing with BLE) and it's the one I'd pick for a permanent install. Second: an ESP32-S3 with WiFi and a full-size antenna — this is probably the most practical choice for most people. Third: an ESP32-C3 with a full-size antenna — cheaper, and it still did the job well. What to avoid: older ESP32 boards (not S3 or C3) with only a tiny chip antenna on the board. They're fine for home/away or as a basic Bluetooth proxy, but too noisy to tell rooms apart. Whatever you buy, look for an IPEX (u.FL) antenna connector and use a 2.4 GHz antenna with it."), svg: _svgBoardRanking },
-      { title: () => t("Why Room Tracking Is Harder Than Home/Away"),   text: () => t("Getting a device's room right on a map is genuinely challenging. Home/away just needs to see any signal from any scanner — easy. Room-level tracking needs to reliably tell which scanner is closest, and sometimes the difference is only 7 dBm. A noisy chip antenna can flip that decision randomly. The whole point of PadSpan is placing devices in the correct room on a floor plan, and that only works when the signal readings are consistent enough to trust."), svg: _svgAntennaDetail },
+      { title: () => t("Why Room Tracking Is Harder Than Home/Away"),   text: () => t("Getting a device's room right on a map is genuinely challenging. Home/away just needs to see any signal from any receiver — easy. Room-level tracking needs to reliably tell which receiver is closest, and sometimes the difference is only 7 dBm. A noisy chip antenna can flip that decision randomly. The whole point of PadSpan is placing devices in the correct room on a floor plan, and that only works when the signal readings are consistent enough to trust."), svg: _svgAntennaDetail },
     ],
   },
   {
@@ -1632,9 +1632,9 @@ const WALKTHROUGHS = [
     icon: "📊",
     summary: () => t("Understand the Overview: its counts, the 3D map, the overhead map, and Follow."),
     steps: [
-      { title: () => t("Overview — Summary Counts"),              text: () => t("Basic mode shows counts of rooms, objects, scanners and calibration points above the map. Advanced mode shows People in building at the top and, under the map, cards for Rooms, Objects, Bluetooth radios and Calibration; their buttons (View rooms list, All objects, View radios list) open full lists. Click a row for its details."), svg: _svgKpiCards },
+      { title: () => t("Overview — Summary Counts"),              text: () => t("Basic mode shows counts of rooms, objects, receivers and calibration points above the map. Advanced mode shows People in building at the top and, under the map, cards for Rooms, Objects, Bluetooth receivers and Calibration; their buttons (View rooms list, All objects, View receivers list) open full lists. Click a row for its details."), svg: _svgKpiCards },
       { title: () => t("The Map — What's Where"),                 text: () => t("Once rooms are drawn, the map is a 3D stack of your floors. Green rings are receivers (a red blinking inner ring means that receiver uses active scanning). Devices you follow are amber markers with a percentage; turn Pins on to show your other named devices too. Before any rooms are drawn, Who's where now lists each room and who is in it instead."), svg: _svgRoomGrid },
-      { title: () => t("2D Overhead Map"),                        text: () => t("Prefer a flat view? Press ▣ Overhead on the 3D map, or turn on Settings → Appearance → 2D Map Mode. The overhead map (marked experimental) zooms with the mouse wheel and pans by dragging; ◈ 3D view goes back."), svg: _svg2dMode },
+      { title: () => t("2D Overhead Map"),                        text: () => t("Prefer a flat view? Press ▣ Overhead on the 3D map, or turn on Settings → Appearance → 2D Map Mode. The overhead map (marked experimental) zooms with Ctrl + mouse wheel and pans by dragging; ◈ 3D view goes back."), svg: _svg2dMode },
       { title: () => t("Follow — Track a Specific Tag"),          text: () => t("Open Follow and pick a device in the search box. You'll see its room, its floor and when it was last heard, and a room map with a pulsing dot. Advanced mode adds which receivers hear it and a movement log."), svg: _svgFollowTab },
     ],
   },
@@ -1782,7 +1782,7 @@ const MANUAL_SECTIONS = [
     icon: "💡",
     paragraphs: () => [
       t("Bluetooth (BLE) — Bluetooth Low Energy, the low-power radio that phones, AirTags, Tile trackers, key fobs and watches use. They keep sending short signals that receivers nearby can hear."),
-      t("Receiver (also called scanner or radio) — something that hears those signals and passes them to Home Assistant: an ESPHome Bluetooth proxy, a Shelly with Bluetooth, or the Home Assistant machine's own Bluetooth. Put one in each room you want told apart. The Receivers page lists them all. (Bermuda is a separate integration, not a receiver.)"),
+      t("Receiver — something that hears those signals and passes them to Home Assistant: an ESPHome Bluetooth proxy, a Shelly with Bluetooth, or the Home Assistant machine's own Bluetooth. Put one in each room you want told apart. The Receivers page lists them all. (Bermuda is a separate integration, not a receiver.)"),
       t("Signal strength — how loudly a receiver hears a device, in dBm: −55 is louder, so nearer, than −80. Experts call it RSSI."),
       t("Room (area) — your rooms are your Home Assistant areas, and each receiver belongs to the area you give it. Add or rename rooms in HA Settings → Areas, labels & zones."),
       t("Device (object) — anything PadSpan hears: a phone, an AirTag, a tag, or an unnamed signal."),
@@ -1964,19 +1964,19 @@ const MANUAL_SECTIONS = [
   },
   {
     id: "bluetooth_section",
-    title: () => t("Bluetooth & Scanners"),
+    title: () => t("Bluetooth & Receivers"),
     icon: "📡",
     helpKeys: ["bluetooth_overview"],
     paragraphs: () => [
-      t("Scanner placement matters — scanners in the centre of a room perform better than those in corners. Avoid placing scanners behind large metal objects, inside cabinets, or directly against exterior walls. One scanner per room is the minimum; two per room gives significantly better accuracy for larger rooms."),
+      t("Receiver placement matters — receivers in the centre of a room perform better than those in corners. Avoid placing receivers behind large metal objects, inside cabinets, or directly against exterior walls. One receiver per room is the minimum; two per room gives significantly better accuracy for larger rooms."),
     ],
   },
   {
     id: "hardware_section",
-    title: () => t("Scanner Hardware"),
+    title: () => t("Receiver Hardware"),
     icon: "🔧",
     paragraphs: () => [
-      t("The full story, with the boards that worked and what to avoid, is the \"Choosing Scanner Hardware\" walkthrough (Training → Walkthroughs). In short: the antenna matters more than the chip, and an ESP32-S3 or ESP32-C3 with a full-size external antenna works well."),
+      t("The full story, with the boards that worked and what to avoid, is the \"Choosing Receiver Hardware\" walkthrough (Training → Walkthroughs). In short: the antenna matters more than the chip, and an ESP32-S3 or ESP32-C3 with a full-size external antenna works well."),
     ],
   },
   {
@@ -2027,7 +2027,7 @@ const MANUAL_SECTIONS = [
     paragraphs: () => [
       t("The Overview draws your house in two ways:"),
       t("3D view (the default) — your floors stacked in a tilted 3D drawing, with rooms, receivers and devices. Its buttons focus one floor, space the floors apart and show outdoor areas: see 3D map controls under Overview Tab."),
-      t("Overhead (2D) view, experimental — a flat top-down map that zooms with the mouse wheel and pans by dragging. Press ▣ Overhead on the 3D map or turn on Settings → Appearance → 2D Map Mode; ◈ 3D view goes back. Handy on small screens or with one floor: see 2D overhead map controls under Overview Tab."),
+      t("Overhead (2D) view, experimental — a flat top-down map that zooms with Ctrl + mouse wheel and pans by dragging. Press ▣ Overhead on the 3D map or turn on Settings → Appearance → 2D Map Mode; ◈ 3D view goes back. Handy on small screens or with one floor: see 2D overhead map controls under Overview Tab."),
     ],
   },
   {
@@ -2038,14 +2038,14 @@ const MANUAL_SECTIONS = [
       t("No live Bluetooth data after install — HA needs a full restart (not just integration reload) after first install via HACS. Go to HA Settings → System → Restart."),
       t("The status dot in the top bar is amber or red — click it to open Health, which says what is wrong. Amber: a receiver is silent or hearing less than usual, or learning is suspended. Red: PadSpan isn't answering, positioning has stopped, or no receiver is reporting. Training → Full Manual → Health → The status dot explains when it shows."),
       t("A receiver shows Silent or Hearing less (Receivers page, Health) — restart it; on ESPHome, also check its version and Wi-Fi. Rooms near it can be wrong until it recovers."),
-      t("Devices not appearing — the device must be in range of at least one receiver and sending Bluetooth. Check first that your receivers are reporting: the Receivers page shows each one's status, and Bluetooth → Scanners shows what each one hears."),
-      t("Location seems wrong (device in wrong room) — signal strength can be affected by walls, interference, or receiver placement, and more receivers improve accuracy. Health → Problems found often names the cause. Make sure each receiver is in the right room: set it in Overview → View radios list → Assign or Change, or in Mapping → Edit → Receivers → Room (Advanced and Development modes). If one receiver reads consistently stronger or weaker, give it a signal adjustment on the Receivers page (the same value as Settings → Tracking → Receivers and Bluetooth → Scanners → RSSI offset)."),
+      t("Devices not appearing — the device must be in range of at least one receiver and sending Bluetooth. Check first that your receivers are reporting: the Receivers page shows each one's status, and Bluetooth → Receivers shows what each one hears."),
+      t("Location seems wrong (device in wrong room) — signal strength can be affected by walls, interference, or receiver placement, and more receivers improve accuracy. Health → Problems found often names the cause. Make sure each receiver is in the right room: set it in Overview → View receivers list → Assign or Change, or in Mapping → Edit → Receivers → Room (Advanced and Development modes). If one receiver reads consistently stronger or weaker, give it a signal adjustment on the Receivers page (the same value as Settings → Tracking → Receivers and Bluetooth → Receivers → RSSI offset)."),
       t("Device keeps flickering between two rooms — raise the Room Change Delay in Settings → Tracking. 20–60 seconds is usually enough to stabilise a device on a room boundary."),
       t("device_tracker shows not_home too quickly — raise the Home/Away Timeout in Settings → Tracking. If a device is briefly out of range in a thick-walled room, try 10–30 minutes."),
       t("device_tracker shows not_home too slowly — lower the timeout. The minimum is 1 minute."),
-      t("iBeacon not appearing or keeps splitting into multiple objects — make sure your BLE scanner integration is forwarding the full manufacturer data. PadSpan looks for company ID 0x004C with an iBeacon payload. ESPresense and Bermuda both support this. An AirTag or other Find My tag turning into a new object from time to time is expected: it changes its address (every 15 minutes near its owner, once a day away) — turn on MAC Rotation Bridging in Settings → Features to keep a named one."),
+      t("iBeacon not appearing or keeps splitting into multiple objects — make sure your BLE receiver integration is forwarding the full manufacturer data. PadSpan looks for company ID 0x004C with an iBeacon payload. ESPresense and Bermuda both support this. An AirTag or other Find My tag turning into a new object from time to time is expected: it changes its address (every 15 minutes near its owner, once a day away) — turn on MAC Rotation Bridging in Settings → Features to keep a named one."),
       t("iBeacon tag name disappeared after MAC rotation — this should not happen (the UUID key is stable). If it does, check that the UUID in the new advertisement matches the original — some third-party trackers change their UUID."),
-      t("Phone tracking says 'Waiting for signal' — the Companion App's BLE Transmitter may not be enabled. In the Companion App, open Settings → Companion app → Manage sensors → BLE Transmitter and ensure it's toggled on. Walk near a Bluetooth scanner to be detected. Check that the phone's Bluetooth is turned on."),
+      t("Phone tracking says 'Waiting for signal' — the Companion App's BLE Transmitter may not be enabled. In the Companion App, open Settings → Companion app → Manage sensors → BLE Transmitter and ensure it's toggled on. Walk near a Bluetooth receiver to be detected. Check that the phone's Bluetooth is turned on."),
       t("Phone tracked but shows 'BLE off' — the command to enable the transmitter didn't reach the app. Open the Companion App manually and enable BLE Transmitter in Settings → Companion app → Manage sensors. The phone must have an active connection to your HA instance for the notification command to work."),
       t("iPhone not appearing despite being added as Private BLE — check your IRK format. PadSpan accepts plain hex (32 characters), colon-separated, and base64; Bluetooth → IRK Manager → Test only checks a key without saving it. Check the Home Assistant log for details."),
       t("iPhone shows as many unknown devices — add the phone's IRK in Bluetooth → IRK Manager → Add an IRK. Without the IRK, each address change creates a new entry. With the IRK, they all merge into one object."),
@@ -2241,7 +2241,7 @@ const QUICKSTART_SECTIONS = [
     paragraphs: () => [
       t("Settings is in the menu in every mode. Basic shows the Appearance settings, with buttons for the usage report and guest tags; Advanced and Development mode have these tabs:"),
       t("Appearance — room colours, Panel Style, Theme and 2D Map Mode. Floors come from Home Assistant (shown as \"Floor (HA)\" beside each room): add or change them in HA Settings → Areas, labels & zones."),
-      t("Scanner Map — where PadSpan estimates each scanner is, from your calibration points. Clear one map's calibration points here if you need to start that map again."),
+      t("Receiver Map — where PadSpan estimates each receiver is, from your calibration points. Clear one map's calibration points here if you need to start that map again."),
       t("Tracking — Room Change Delay (how long before PadSpan confirms a room switch), Home/Away Timeout (how long before a missing device is marked away), guest tags, Phone Tracking (Private BLE) for an iPhone's or Apple Watch's IRK, positioning, receivers, performance and privacy."),
       t("Features — your PadSpan licence, the experimental switches and Forensics."),
       t("AI — the Home Assistant AI Task PadSpan can use to read photos and floor plans."),

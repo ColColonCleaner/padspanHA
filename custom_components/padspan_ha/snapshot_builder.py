@@ -57,6 +57,7 @@ from .device_detail import (
     apply_detail as _apply_detail,
     broadcast_name as _broadcast_name,
     scrub_apple_hex as _scrub_apple_hex,
+    takes_address as _takes_address,
 )
 from . import device_tables as _device_tables
 from . import low_memory as _low_memory
@@ -1190,12 +1191,16 @@ async def _build_live_snapshot(hass: HomeAssistant) -> dict:
             try:
                 for (ctype, cid) in (dev.connections or set()):
                     if str(ctype) == "bluetooth" and isinstance(cid, str):
-                        addr_to_device[cid.upper()] = {
+                        _bt_entry = {
                             "device_id": dev.id,
                             "name": dev.name_by_user or dev.name or dev.model or "",
                             "manufacturer": dev.manufacturer or "",
                             "model": dev.model or "",
                         }
+                        # PadSpan's own device for the address never replaces
+                        # another integration's (device_detail.takes_address).
+                        if _takes_address(addr_to_device.get(cid.upper()), _bt_entry):
+                            addr_to_device[cid.upper()] = _bt_entry
             except Exception:
                 _quiet_error("snapshot:device_connections")
                 continue

@@ -6,7 +6,7 @@
 "For example, x 50.0%, y 25.0% means the beacon is centered horizontally and one-quarter of the way down from the top of the map image.": "Bijvoorbeeld x 50,0%, y 25,0% betekent dat het baken horizontaal in het midden ligt en op een kwart van de bovenkant van de kaartafbeelding naar beneden.",
 "Why this matters:": "Waarom dit belangrijk is:",
 "Calibration reference": "Referentie voor kalibratie",
-"PadSpan records which Bluetooth scanners can see this beacon at this position, and how strong the signal is. Over time, this builds a radio fingerprint database that maps signal strengths to physical locations.": "PadSpan legt vast welke Bluetooth-ontvangers dit baken op deze plek zien en hoe sterk het signaal is. Na verloop van tijd ontstaat zo een database met radiovingerafdrukken die signaalsterktes aan echte plekken koppelt.",
+"PadSpan records which Bluetooth receivers can see this beacon at this position, and how strong the signal is. Over time, this builds a radio fingerprint database that maps signal strengths to physical locations.": "PadSpan legt vast welke Bluetooth-ontvangers dit baken op deze plek zien en hoe sterk het signaal is. Na verloop van tijd ontstaat zo een database met radiovingerafdrukken die signaalsterktes aan echte plekken koppelt.",
 "Matching to calibration points": "Vergelijken met kalibratiepunten",
 "When PadSpan sees a device with similar signal readings to a known calibration point, it estimates the device's position using k-Nearest Neighbors (k-NN). More pinned beacons at accurate positions = better positioning accuracy.": "Ziet PadSpan een apparaat met vergelijkbare signaalwaarden als een bekend kalibratiepunt, dan schat het de positie met k-Nearest Neighbors (k-NN). Meer vastgezette bakens op nauwkeurige plekken = nauwkeuriger plaatsbepaling.",
 "Sub-room tracking": "Volgen binnen de kamer",
@@ -17,13 +17,13 @@
 "Multiple beacons spread across different rooms and positions give PadSpan more reference points, dramatically improving positioning accuracy.": "Meerdere bakens verspreid over verschillende kamers en plekken geven PadSpan meer referentiepunten en maken de plaatsbepaling veel nauwkeuriger.",
 "After placing, PadSpan automatically collects calibration data every 10 minutes by recording RSSI readings at the pinned position.": "Na het plaatsen verzamelt PadSpan elke 10 minuten vanzelf kalibratiegegevens door RSSI-metingen op de vastgezette plek vast te leggen.",
 "RSSI (Received Signal Strength Indicator)": "RSSI (ontvangen signaalsterkte)",
-"RSSI is measured in dBm (decibel-milliwatts) and is always a negative number. It tells you how strong the Bluetooth signal is when it reaches a scanner.": "RSSI wordt gemeten in dBm (decibel-milliwatt) en is altijd negatief. Het zegt hoe sterk het Bluetooth-signaal is als het een ontvanger bereikt.",
-"strong signal, device is close to the scanner. This is good.": "sterk signaal, het apparaat is dicht bij de ontvanger. Dit is goed.",
+"RSSI is measured in dBm (decibel-milliwatts) and is always a negative number. It tells you how strong the Bluetooth signal is when it reaches a receiver.": "RSSI wordt gemeten in dBm (decibel-milliwatt) en is altijd negatief. Het zegt hoe sterk het Bluetooth-signaal is als het een ontvanger bereikt.",
+"strong signal, device is close to the receiver. This is good.": "sterk signaal, het apparaat is dicht bij de ontvanger. Dit is goed.",
 "moderate signal, typical for a device one or two rooms away.": "middelmatig signaal, normaal voor een apparaat een of twee kamers verder.",
 "weak signal, device is far away or obstructed by walls/floors.": "zwak signaal, het apparaat is ver weg of zit achter muren/vloeren.",
 "Lower numbers (closer to zero) = stronger signal = better.": "Lagere getallen (dichter bij nul) = sterker signaal = beter.",
 "Think of it as a score where −40 is excellent and −100 is barely detectable.": "Zie het als een score waarbij −40 uitstekend is en −100 nauwelijks te meten.",
-"PadSpan uses RSSI from multiple scanners simultaneously to triangulate a device's position. The pattern of strong vs. weak signals across your scanners creates a unique radio fingerprint for each location in your home. This is why calibration data from accurately placed beacons is so valuable — it teaches the system what those fingerprints look like at known positions.": "PadSpan gebruikt de RSSI van meerdere ontvangers tegelijk om de positie van een apparaat te bepalen. Het patroon van sterke en zwakke signalen over je ontvangers vormt voor elke plek in je huis een eigen radiovingerafdruk. Daarom zijn kalibratiegegevens van nauwkeurig geplaatste bakens zo waardevol — ze leren het systeem hoe die vingerafdrukken er op bekende plekken uitzien.",
+"PadSpan uses RSSI from multiple receivers simultaneously to triangulate a device's position. The pattern of strong vs. weak signals across your receivers creates a unique radio fingerprint for each location in your home. This is why calibration data from accurately placed beacons is so valuable — it teaches the system what those fingerprints look like at known positions.": "PadSpan gebruikt de RSSI van meerdere ontvangers tegelijk om de positie van een apparaat te bepalen. Het patroon van sterke en zwakke signalen over je ontvangers vormt voor elke plek in je huis een eigen radiovingerafdruk. Daarom zijn kalibratiegegevens van nauwkeurig geplaatste bakens zo waardevol — ze leren het systeem hoe die vingerafdrukken er op bekende plekken uitzien.",
 "Tip: Place at least 2–3 beacons per room for best results. Beacons near walls or corners are especially useful for triangulation.": "Tip: zet voor het beste resultaat minstens 2–3 bakens per kamer. Bakens bij muren of hoeken helpen extra bij het bepalen van de positie.",
 "Position Percentages": "Positiepercentages",
 "Beacon Tune · Place Beacons": "Bakens afstellen · Bakens plaatsen",
@@ -31,7 +31,7 @@
 "Upload floor plan images in Mapping first, then return here to mark beacon reference positions.": "Upload eerst afbeeldingen van plattegronden bij Kaarten en kom dan hier terug om de referentieposities van bakens te markeren.",
 "EXPERIMENTAL": "EXPERIMENTEEL",
 "Beacon Tune": "Bakens afstellen",
-"Mark where beacons (AirTags, Tiles, key fobs) are right now on the 3D floor stack. Drag a beacon to reposition it — a 60-second capture of what the receivers hear starts automatically. After the timer finishes, calibration data is saved. A beacon you place from the list is pinned there as a fixed beacon, unless PadSpan knows it moves (a phone with its IRK, a Find My tag it has followed across an address change, anything you follow): that one goes back to live tracking after the capture, as does a labelled device shown at its room's centre. Moving a beacon that is already pinned moves its pin. Follow a tag that moves before placing it. Green circles show scanner positions for reference.": "Markeer op de 3D-stapel van verdiepingen waar bakens (AirTags, Tiles, sleutelhangers) nu zijn. Sleep een baken naar een nieuwe plek — een opname van 60 seconden van wat de ontvangers horen, start vanzelf. Als de timer afloopt, worden de kalibratiegegevens opgeslagen. Een baken dat je uit de lijst plaatst, wordt daar vastgezet als vast baken, tenzij PadSpan weet dat het beweegt (een telefoon met zijn IRK, een Find My-tag die het volgde over een adreswissel heen, alles wat je volgt): dat gaat na de opname terug naar live volgen, net als een benoemd apparaat dat in het midden van zijn kamer staat. Een al vastgezet baken verschuiven verschuift zijn speld. Volg een tag die beweegt voordat je hem plaatst. Groene cirkels tonen ter oriëntatie de posities van ontvangers.",
+"Mark where beacons (AirTags, Tiles, key fobs) are right now on the 3D floor stack. Drag a beacon to reposition it — a 60-second capture of what the receivers hear starts automatically. After the timer finishes, calibration data is saved. A beacon you place from the list is pinned there as a fixed beacon, unless PadSpan knows it moves (a phone with its IRK, a Find My tag it has followed across an address change, anything you follow): that one goes back to live tracking after the capture, as does a labelled device shown at its room's centre. Moving a beacon that is already pinned moves its pin. Follow a tag that moves before placing it. Green circles show receiver positions for reference.": "Markeer op de 3D-stapel van verdiepingen waar bakens (AirTags, Tiles, sleutelhangers) nu zijn. Sleep een baken naar een nieuwe plek — een opname van 60 seconden van wat de ontvangers horen, start vanzelf. Als de timer afloopt, worden de kalibratiegegevens opgeslagen. Een baken dat je uit de lijst plaatst, wordt daar vastgezet als vast baken, tenzij PadSpan weet dat het beweegt (een telefoon met zijn IRK, een Find My-tag die het volgde over een adreswissel heen, alles wat je volgt): dat gaat na de opname terug naar live volgen, net als een benoemd apparaat dat in het midden van zijn kamer staat. Een al vastgezet baken verschuiven verschuift zijn speld. Volg een tag die beweegt voordat je hem plaatst. Groene cirkels tonen ter oriëntatie de posities van ontvangers.",
 "All floors": "Alle verdiepingen",
 "All layers hidden": "Alle lagen verborgen",
 "Receiver: {name}": "Ontvanger: {name}",
@@ -74,7 +74,7 @@
 "Auto-Cal:": "Auto-kal.:",
 "ON": "AAN",
 "OFF": "UIT",
-"Reset zoom (or press 0). Scroll to zoom, drag the map to pan.": "Zoom herstellen (of druk op 0). Scroll om te zoomen, sleep de kaart om te verschuiven.",
+"Reset zoom (or press 0). Ctrl + scroll to zoom, drag the map to pan.": "Zoom herstellen (of druk op 0). Ctrl + scroll om te zoomen, sleep de kaart om te verschuiven.",
 "{name} was dropped outside the map - put back where it was": "{name} is buiten de kaart losgelaten - teruggezet waar het was",
 "Which map is it on right now?": "Op welke kaart is het nu?",
 "Floor {n}": "Verdieping {n}",
@@ -159,9 +159,9 @@
 "RSSI:": "RSSI:",
 "Seen:": "Gezien:",
 "Conf:": "Zek.:",
-"Radios:": "Ontvangers:",
+"Receivers:": "Ontvangers:",
 "+{n} more": "+{n} meer",
-"No radio data available": "Geen ontvangergegevens beschikbaar",
+"No receiver data available": "Geen ontvangergegevens beschikbaar",
 "Calibration Guide": "Kalibratiegids",
 "Guided beacon placement for maximum accuracy.": "Begeleid plaatsen van bakens voor de hoogste nauwkeurigheid.",
 "Start Guide": "Gids starten",
@@ -218,10 +218,6 @@
 "one": "1 kaart niet opgeslagen",
 "other": "{n} kaarten niet opgeslagen"
 },
-"{n} radios": {
-"one": "{n} radio",
-"other": "{n} radio's"
-},
 "Purged {n} calibration points for {name}": {
 "one": "1 kalibratiepunt gewist voor {name}",
 "other": "{n} kalibratiepunten gewist voor {name}"
@@ -237,5 +233,11 @@
 "{n} samples": {
 "one": "1 meting",
 "other": "{n} metingen"
-}
+},
+"That didn't work: {why}": "Dat lukte niet: {why}",
+"Hide": "Verbergen",
+"Hidden devices": "Verborgen apparaten",
+"Show again": "Weer tonen",
+"Receivers as beacons:": "Ontvangers als bakens:",
+"Each placed receiver that sends PadSpan's receiver iBeacon counts as a beacon pinned at that receiver. The other receivers then calibrate against it.": "Elke geplaatste ontvanger die het ontvanger-iBeacon van PadSpan uitzendt, telt als een baken dat op die ontvanger is vastgezet. De andere ontvangers kalibreren zich daar dan op."
 }

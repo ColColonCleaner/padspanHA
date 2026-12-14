@@ -94,7 +94,7 @@ Since Home Assistant 2026.4, repeat readings from passive receivers (Shellys and
 listen) can be held back. PadSpan fetches them again on a timer: **Settings → Tracking → Receivers
 → Bluetooth refresh interval**, 5 seconds on a new install. If a Shelly hears devices but shows no
 signal during calibration, check that interval is 5 seconds, or tick
-**Refresh every 5 s for passive proxy scanners** on the same card, which keeps it at 5 seconds even
+**Refresh every 5 s for passive proxy receivers** on the same card, which keeps it at 5 seconds even
 when the interval is longer. It uses slightly more processor time.
 
 ## Where to put them
@@ -140,7 +140,7 @@ The figure beside each box is only a suggestion: it is not applied until you typ
 - **Health → Hearing less than usual**: shown only when a receiver has heard far fewer Bluetooth
   messages than normal for over 10 minutes while the others are fine. Rooms near it can be wrong.
   Restarting it often helps.
-- **Health → Scanner Health**: for each receiver, how often it agrees with the room the others
+- **Health → Receiver Health**: for each receiver, how often it agrees with the room the others
   point to. The **Reliability** figure is only shown: a low one doesn't make that receiver count for
   less.
 - **Health → Scanner → Room Mappings**: every receiver by its Bluetooth address, with its room.

@@ -129,10 +129,6 @@
 "Build": "Construire",
 "Could not build: {why}": "Création impossible : {why}",
 "Cancel": "Annuler",
-"{n} radios": {
-"one": "{n} radio",
-"other": "{n} radios"
-},
 "{n} devices registered": {
 "one": "1 appareil enregistré",
 "other": "{n} appareils enregistrés"
@@ -156,7 +152,6 @@
 "Name / Address": "Nom / adresse",
 "Signal": "Signal",
 "Last seen": "Vu pour la dernière fois",
-"Scanner": "Scanner",
 "Follow": "Suivre",
 "✓ Following": "✓ Suivi",
 "Relabel": "Renommer",
@@ -193,13 +188,13 @@
 "Unidentified ({n})": "Non identifiés ({n})",
 "These Bluetooth devices haven't been named yet. Click Tag to give one a friendly name.": "Ces appareils Bluetooth n’ont pas encore de nom. Cliquez sur « Nommer » pour en nommer un.",
 "Click to filter": "Cliquez pour filtrer",
-"BLE Scanner Detections": "Détections des récepteurs BLE",
+"BLE Receiver Detections": "Détections des récepteurs BLE",
 "Quiet Mode": "Mode discret",
 "{n} unidentified": "{n} non identifiés",
 "{n} entities": "{n} entités",
 "{n} away": "{n} absents",
 "Error": "Erreur",
-"Waiting for scanner data…": "En attente des données des récepteurs…",
+"Waiting for receiver data…": "En attente des données des récepteurs…",
 "Switch to Live mode to see real BLE detections.": "Passez en mode « En direct » pour voir les vraies détections BLE.",
 "No room data yet.": "Pas encore de données de pièce.",
 "All Rooms": "Toutes les pièces",

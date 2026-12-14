@@ -56,6 +56,16 @@ def is_own_device(device: Any) -> bool:
     return isinstance(device, dict) and device.get("manufacturer") == _OWN_MAKER
 
 
+def takes_address(held: Any, new: dict[str, Any]) -> bool:
+    """Whether the device `new` takes a Bluetooth address from the device `held`,
+    in the map of address to Home Assistant device. From Home Assistant 2026.8
+    PadSpan's own device for a tracked address lists the same Bluetooth connection
+    as the device it tracks (sensor.py _bt_connections). It never takes the address
+    from another integration's device: apply_detail drops PadSpan's own device, so
+    the object would lose that device's name and read as its maker."""
+    return held is None or not is_own_device(new) or is_own_device(held)
+
+
 @lru_cache(maxsize=4096)
 def _clean_text(raw: str) -> str:
     name = _NAME_TAIL_RE.sub("", _CONTROL_RE.sub("", raw)).strip()

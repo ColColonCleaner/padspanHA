@@ -392,8 +392,8 @@ export async function openLiveAboardWizard(ctx, step) {
       ]);
       out.push(shown("Show people", set.atlas_3d_people === true,
         `Optional. Everyone PadSpan can place (${s.people} ${s.people === 1 ? "person" : "people"} in Home Assistant) as a figure in their room. Furnish → People & devices says who carries what.`));
-      out.push(shown("Show tags & scanners", set.atlas_3d_tags === true,
-        "Optional. Every placed tag with its name, and every scanner at its height."));
+      out.push(shown("Show tags & receivers", set.atlas_3d_tags === true,
+        "Optional. Every placed tag with its name, and every receiver at its height."));
       out.push(first ? select("Back to home view", String(set.atlas_3d_home_idle_s ?? 60), IDLE, (v, n) => save({ atlas_3d_home_idle_s: Number(v) }, n),
         "On the sidebar Atlas: how long it waits untouched before flying back to its home view.")
         : setting("Back to home view", OPT(IDLE, set.atlas_3d_home_idle_s ?? 60)));

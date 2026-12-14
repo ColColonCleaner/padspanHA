@@ -104,7 +104,7 @@ folding heading on that tab.
 | Card: control | Default | Range or choices | What it does | Key |
 |---|---|---|---|---|
 | Bluetooth refresh interval: Refresh interval | 5 | 1 to 60 | Seconds between PadSpan's reads of every receiver's list. | `ble_reseed_interval_s` |
-| Bluetooth refresh interval: Refresh every 5 s for passive proxy scanners | off | on or off | Reads every 5 seconds whatever the interval, for Shelly and other passive receivers. | `aggressive_ble_reseed` |
+| Bluetooth refresh interval: Refresh every 5 s for passive proxy receivers | off | on or off | Reads every 5 seconds whatever the interval, for Shelly and other passive receivers. | `aggressive_ble_reseed` |
 | Receiver signal adjustments | empty |  | A trim in dB for each receiver's readings. | `scanner_offsets` |
 
 ### Settings → Tracking → Performance
@@ -204,7 +204,7 @@ folding heading on that tab.
 | Live Aboard: Look | `atlas` | `atlas`, `own`, `studio` | The same look as the Atlas, Live Aboard's own colours, or Studio. | `atlas_3d_look` |
 | Live Aboard: Back to home view | 60 | `0`, `30`, `60`, `300` | Seconds untouched before the sidebar's Live Aboard goes back to its home view. 0: never. | `atlas_3d_home_idle_s` |
 | Live Aboard: Show people | off | on or off | People in the 3D house. | `atlas_3d_people` |
-| Live Aboard: Show tags & scanners | off | on or off | Every placed tag and receiver in the 3D house. | `atlas_3d_tags` |
+| Live Aboard: Show tags & receivers | off | on or off | Every placed tag and receiver in the 3D house. | `atlas_3d_tags` |
 | Live Aboard: Rain and snow | on | on or off | Rain and snow in Live Aboard, while Outdoor weather is on too. | `atlas_3d_weather` |
 | Live Aboard: Fly to when it goes off | empty |  | Doorbells, doors, sensors or alarms the view flies to when they go off. | `atlas_3d_director` |
 | Live Aboard: Fly to when they arrive | empty |  | People and tags the view flies to when they come into a room. | `atlas_3d_director_people` |
@@ -247,9 +247,10 @@ Settings PadSpan keeps for a control on another screen. Each is saved when you u
 | Overview | Heat: Source | 0 | 0 to 100 | Which readings the Radio Map overlay draws from. | `heatmap_source` |
 | Follow | Follow | empty |  | The devices you follow. Following a device with no name gives it one. | `followed_addrs` |
 | Locate | Locate: You | empty |  | Pro or the Presence insights add-on: which device is you, for directions. | `locate_self_key` |
-| Bluetooth | Scanners: Exclude | empty |  | Receivers left out of positioning. Nothing they recorded is deleted. | `excluded_scanners` |
-| Bluetooth | Scanners: Min signal: off | empty |  | For each receiver, readings weaker than this are ignored. | `scanner_min_rssi` |
+| Bluetooth | Receivers: Exclude | empty |  | Receivers left out of positioning. Nothing they recorded is deleted. | `excluded_scanners` |
+| Bluetooth | Receivers: Min signal: off | empty |  | For each receiver, readings weaker than this are ignored. | `scanner_min_rssi` |
 | Calibration | Beacon Tune: Auto-Cal | on | on or off | Pinned beacons add calibration points by themselves. | `beacon_auto_calibrate` |
+| Calibration | Beacon Tune: Receivers as beacons | off | on or off | Each placed receiver that sends PadSpan's receiver iBeacon counts as a beacon pinned at that receiver. | `receiver_beacons` |
 | Devices | Door Openers | empty |  | Entities marked as door or window openers. | `door_opener_ids` |
 | Devices | Door Openers | empty |  | What each opener built from relays made in Home Assistant, so Remove deletes exactly that. | `door_composites` |
 | Traceback | Full house activity | 0 | 0 to 64 | The floor Full house activity opens on. | `traceback_house_focus` |

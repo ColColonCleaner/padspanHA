@@ -2112,7 +2112,7 @@ export function render(ctx) {
     if (!tb.discoResults.length) {
       const empty = document.createElement("div");
       empty.style.cssText = "text-align:center;padding:16px;color:#64748b;font-size:13px";
-      empty.textContent = t("No new objects discovered in this time window. Try a wider range or check that objects are within scanner range.");
+      empty.textContent = t("No new objects discovered in this time window. Try a wider range or check that objects are within receiver range.");
       discoCard.appendChild(empty);
       return;
     }
@@ -2718,7 +2718,7 @@ export function render(ctx) {
                   updated = existing.filter(s => s.toUpperCase() !== String(key).toUpperCase());
                   ctx.toast(t("{name} removed as reference", { name: od.label || key }));
                 } else {
-                  if (!confirm(t("Mark \"{name}\" as a stationary reference?\n\nStationary references are devices you KNOW don't move (TVs, fixed beacons). Their phantom distance reveals BLE positioning jitter — high distance on a stationary device means your scanner setup needs attention.\n\nThe device stays visible with a reference badge.", { name: od.label || key }))) return;
+                  if (!confirm(t("Mark \"{name}\" as a stationary reference?\n\nStationary references are devices you KNOW don't move (TVs, fixed beacons). Their phantom distance reveals BLE positioning jitter — high distance on a stationary device means your receiver setup needs attention.\n\nThe device stays visible with a reference badge.", { name: od.label || key }))) return;
                   updated = [...new Set([...existing, key])];
                   ctx.toast(t("{name} marked as stationary reference", { name: od.label || key }));
                 }
@@ -2745,7 +2745,7 @@ export function render(ctx) {
             const jitterColor = refJitter < 10 ? "#52b788" : refJitter < 50 ? "#5eead4" : refJitter < 200 ? "#f59e0b" : "#f87171";
             tblDiv.appendChild(el("div",{style:`margin-top:6px;padding:6px 8px;background:${jitterColor}11;border:1px solid ${jitterColor}33;border-radius:6px;font-size:10px`}, [
               el("span",{style:`color:${jitterColor};font-weight:700`}, t("BLE Accuracy: {quality}", { quality: jitterQuality })),
-              el("span",{style:"color:#94a3b8;margin-left:6px"}, tn(refDevices.length, "{n} stationary ref show {dist} phantom distance (lower = better scanner positioning)", "{n} stationary refs show {dist} phantom distance (lower = better scanner positioning)", { dist: refStr })),
+              el("span",{style:"color:#94a3b8;margin-left:6px"}, tn(refDevices.length, "{n} stationary ref show {dist} phantom distance (lower = better receiver positioning)", "{n} stationary refs show {dist} phantom distance (lower = better receiver positioning)", { dist: refStr })),
             ]));
           }
         }

@@ -223,9 +223,9 @@
 "Rooms come in as a candidate for this floor — review and edit below before committing.": "De kamers komen binnen als voorstel voor deze verdieping — controleer en bewerk ze hieronder voordat je ze vastlegt.",
 "File level for this floor:": "Niveau in het bestand voor deze verdieping:",
 "Import notes: {notes}": "Opmerkingen bij het importeren: {notes}",
-"🔮 What-if scanner: ON": "🔮 Wat-als-ontvanger: AAN",
-"🔮 What-if scanner": "🔮 Wat-als-ontvanger",
-"Drag a hypothetical scanner to see how much it would help tell adjacent rooms apart — nothing is placed until you Add it for real.": "Sleep een denkbeeldige ontvanger om te zien hoeveel hij zou helpen om naburige kamers uit elkaar te houden — er wordt niets geplaatst tot je hem echt toevoegt.",
+"🔮 What-if receiver: ON": "🔮 Wat-als-ontvanger: AAN",
+"🔮 What-if receiver": "🔮 Wat-als-ontvanger",
+"Drag a hypothetical receiver to see how much it would help tell adjacent rooms apart — nothing is placed until you Add it for real.": "Sleep een denkbeeldige ontvanger om te zien hoeveel hij zou helpen om naburige kamers uit elkaar te houden — er wordt niets geplaatst tot je hem echt toevoegt.",
 "👤 Occupancy: ON": "👤 Bezetting: AAN",
 "👤 Show occupancy": "👤 Bezetting tonen",
 "Per-room person/phone count and whether BLE and Home Assistant's own occupancy/motion sensors agree there is someone there.": "Aantal personen en telefoons per kamer en of BLE en de aanwezigheids- en bewegingssensoren van Home Assistant het eens zijn dat er iemand is.",
@@ -260,7 +260,7 @@
 "Reset View": "Weergave herstellen",
 "Room-discrimination score: ": "Score voor het onderscheiden van kamers: ",
 "No adjacent-room pairs on this floor to score.": "Geen naburige kamerparen op deze verdieping om te scoren.",
-"What-if scanner": "Wat-als-ontvanger",
+"What-if receiver": "Wat-als-ontvanger",
 "{x}, {y} m — drag to test a position": "{x}, {y} m — sleep om een plek te testen",
 "{wall} — drag to reshape": "{wall} — sleep om de vorm te wijzigen",
 "Barrier": "Muur",
@@ -446,5 +446,7 @@
 "{n} layout-only rooms stay untouched.": {
 "one": "1 kamer die alleen in de indeling bestaat, blijft onaangeroerd.",
 "other": "{n} kamers die alleen in de indeling bestaan, blijven onaangeroerd."
-}
+},
+"Remove": "Verwijderen",
+"That didn't work: {why}": "Dat lukte niet: {why}"
 }

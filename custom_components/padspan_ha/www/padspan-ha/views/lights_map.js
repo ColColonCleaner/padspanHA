@@ -4254,8 +4254,8 @@ export function buildLightsMapCard(hostIn){
     view.turn = turn; view.place = place; view.roomPlates = !!fit;
     return !same;
   };
-  const frameOfView = () => fabricFrame(host.model, floors, view.floorGap, view.horizGap, view.turn || 0, view.place || null);
-  const placeKey = () => `${view.floorGap}|${view.horizGap}|${view.turn || 0}|${JSON.stringify(view.place || null)}`;
+  const frameOfView = () => fabricFrame(host.model, floors, view.floorGap, view.horizGap, view.turn || 0, view.place || null, !!host.flat);
+  const placeKey = () => `${view.floorGap}|${view.horizGap}|${view.turn || 0}|${JSON.stringify(view.place || null)}|${!!host.flat}`;
   let _frame = frameOfView();                   // the view as the last card left it; each drawing works it out again
   const sortedLevels = _frame.levels;
 
@@ -5111,6 +5111,8 @@ export function buildLightsMapCard(hostIn){
     const abDrawn = abData ? _AB.drawnWith(host.lightsByEid, host.byRoom, _AB.kindShapes(abData, host.lightsByEid, h3.settings.light_shapes)) : null;
     const isoOpts =
       { showcase: !!host.showcase, showcaseTheme: host.showcaseTheme || "classic",
+        // host.flat: 2D Map Mode, top-down (fabricFrame flatMode). frameOfView reads the same flag.
+        flat: !!host.flat,
         // Puzzle pieces (puzzleView): the house turned, every floor a piece the shape of its rooms, set where it fits.
         ...(view.place ? { turn: view.turn || 0, place: view.place, roomPlates: true } : {}),
         ...(forestOn() ? { outsideBehind: true } : {}),

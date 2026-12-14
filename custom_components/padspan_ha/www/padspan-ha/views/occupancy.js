@@ -180,7 +180,7 @@ async function _loadOccupancy(ctx, el, container) {
 
     tuneCard.appendChild(H(t("Phone clustering")));
     tuneCard.appendChild(el("div", { style: "font-size:11px;color:#64748b;margin-bottom:10px" },
-      t("Phones heard with nearly the same signal at every scanner are one person (a phone and its watch, or a phone across an address rotation). Lower = stricter grouping, higher = looser.")));
+      t("Phones heard with nearly the same signal at every receiver are one person (a phone and its watch, or a phone across an address rotation). Lower = stricter grouping, higher = looser.")));
     const threshRow = el("div", { style: "display:flex;align-items:center;gap:8px" });
     const threshVal = res.cluster_threshold || 8;
     const threshSlider = document.createElement("input");

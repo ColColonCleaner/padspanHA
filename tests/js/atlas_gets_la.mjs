@@ -10,7 +10,7 @@
 //           on (they lie over the drawing, never in it), Live Aboard on with
 //           a file that sets no kind and Show furniture off — on a realistic
 //           house, and on a real one when its export is on this PC
-//   off     with Show people, Show tags & scanners and Live Aboard off (or
+//   off     with Show people, Show tags & receivers and Live Aboard off (or
 //           below Pro): atlas_aboard.js is never fetched and nothing is read
 //   alone   the map alone on the flat map: zoomed in past the whole house the
 //           bars step aside (the stage covers the panel), ☰ / Escape / zooming

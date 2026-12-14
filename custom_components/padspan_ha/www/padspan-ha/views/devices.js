@@ -266,7 +266,7 @@ function _renderAll(ctx) {
     if (d.rssi != null) sub.push(`RSSI ${d.rssi}`);
     if (d.age_s != null) sub.push(ago(d.age_s));
     const nSrc = d.sources ? d.sources.length : 0;
-    if (nSrc) sub.push(tn(nSrc, "{n} radio", "{n} radios"));
+    if (nSrc) sub.push(tn(nSrc, "{n} receiver", "{n} receivers"));
     if (d.type === "entity" && d.stateRaw) sub.push(t("state: {state}", { state: d.stateRaw }));
 
     // Buttons

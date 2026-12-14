@@ -14,7 +14,7 @@ places a person whatever the names say, and a thing picked for two stays with
 the first, the other told; someone known only by their room stands in its
 middle, nudged apart and dimmed, "room only" on their card, in Live Aboard
 and on the flat map alike; a pinned tag stands at its pin; Show people and
-Show tags & scanners in Views ▾ save (an admin's) or show on or off; Follow
+Show tags & receivers in Views ▾ save (an admin's) or show on or off; Follow
 glides on the capped clock and a touch lets go; the People chip goes to each
 person in turn, changing floor; at rest, no frames and no timer.
 

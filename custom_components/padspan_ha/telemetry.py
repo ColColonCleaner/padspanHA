@@ -808,6 +808,8 @@ UI_ERROR_HELPERS: frozenset[str] = frozenset({
     "wled_tab_leds", "wled_tab_look", "wled_tab_presets", "wled_tab_settings",
     "wled_tab_sync", "wled_ui", "trial_offer", "release_notes", "pro_invite",
     "aboard_wizard",                                # the Live Aboard setup wizard (Settings, Mapping → Atlas builder)
+    "flat_projection",                              # 2D Map Mode: the Calibration maps drawn top-down
+    "side_by_side",                                 # a map beside its list on a wide panel (Calibration)
     "i18n",                                         # the panel's translations helper (t / tn)
     "status_dot",                                   # the top bar's status dot (what is wrong, from the live poll)
     "dialog_keys",                                  # Escape, Tab and the focus for the panel's cards, sheets and dialogs

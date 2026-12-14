@@ -938,7 +938,7 @@ function _haBleReseedSection(ctx, el, settings){
   card.appendChild(header);
 
   card.appendChild(el("div",{style:"font-size:12px;color:#94a3b8;line-height:1.5;margin-bottom:10px"},
-    t("Enable this if Shelly BLE proxies or other passive Bluetooth relay scanners aren't showing RSSI values during calibration. This increases the BLE data reseed frequency from every 30 seconds to every 5 seconds, working around a deduplication change in HA 2026.4.")
+    t("Enable this if Shelly BLE proxies or other passive Bluetooth relay receivers aren't showing RSSI values during calibration. This increases the BLE data reseed frequency from every 30 seconds to every 5 seconds, working around a deduplication change in HA 2026.4.")
   ));
 
   const go = el("button",{class:"btn inline","data-goto":"settings-receivers"},t("Open Settings"));
@@ -959,7 +959,7 @@ function _haBleReseedSection(ctx, el, settings){
 
   if(settings.aggressive_ble_reseed){
     card.appendChild(el("div",{style:"font-size:11px;color:#26c6da;margin-top:6px"},
-      t("Active — reseeding from HA Bluetooth discovery every 5 seconds. This uses slightly more CPU but ensures Shelly and passive scanner data stays fresh.")
+      t("Active — reseeding from HA Bluetooth discovery every 5 seconds. This uses slightly more CPU but ensures Shelly and passive receiver data stays fresh.")
     ));
   }
 
@@ -997,8 +997,8 @@ function _haEntityControls(ctx, el, settings){
   const types = [
     {key:"ha_entity_tracker_enabled", label:"device_tracker.{label}", desc:t("Person-linkable tracker (home/room state)")},
     {key:"ha_entity_area_enabled", label:"sensor.{label}_area", desc:t("Primary room sensor with confidence attributes")},
-    {key:"ha_entity_distance_enabled", label:"sensor.{label}_distance", desc:t("Distance to nearest scanner (metres)")},
-    {key:"ha_entity_scanner_distance_enabled", label:"sensor.{label}_distance_{scanner}", desc:t("Per-scanner distance for hyper-local triggers")},
+    {key:"ha_entity_distance_enabled", label:"sensor.{label}_distance", desc:t("Distance to nearest receiver (metres)")},
+    {key:"ha_entity_scanner_distance_enabled", label:"sensor.{label}_distance_{scanner}", desc:t("Per-receiver distance for hyper-local triggers")},
     {key:"ha_entity_occupancy_enabled", label:"sensor.padspan_occupancy_occupancy", desc:t("Building occupancy estimate (min/estimate/max) — requires integration reload")},
     {key:"subzones_enabled", label:"binary_sensor.padspan_{sub-zone}_occupied", desc:t("Sub-zones: a bed, couch or desk drawn with the Sub-zones tool in Mapping → Edit; each gets an occupied and a who sensor (off: they go unavailable)")},
   ];
@@ -1078,7 +1078,7 @@ function _haEntityAudit(ctx, el){
     const bt = res.by_type || {};
     const typeBar = el("div",{style:"display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px"});
     const _typeColors = {tracker:"#8b5cf6", area:"#10b981", distance:"#f59e0b", scanner_distance:"#06b6d4"};
-    const _typeLabels = {tracker:"device_tracker", area:t("area sensor"), distance:t("distance sensor"), scanner_distance:t("scanner distance")};
+    const _typeLabels = {tracker:"device_tracker", area:t("area sensor"), distance:t("distance sensor"), scanner_distance:t("receiver distance")};
     for(const [ty, c] of Object.entries(bt)){
       typeBar.appendChild(el("div",{style:`font-size:10px;padding:2px 8px;border-radius:10px;border:1px solid ${_typeColors[ty]||"#64748b"};color:${_typeColors[ty]||"#64748b"}`},
         `${c} ${_typeLabels[ty]||ty}`
@@ -1201,7 +1201,7 @@ function _haEntityAudit(ctx, el){
       insights.push({color:"#fbbf24", text:tn(unusedCount, "{n} entity is not used in any automation or script. Check the hints column for ideas.", "{n} entities are not used in any automation or script. Check the hints column for ideas.")});
     }
     if(staleCount > 0){
-      insights.push({color:"#f59e0b", text:tn(staleCount, "{n} entity hasn't changed state in 24+ hours — likely away or out of scanner range.", "{n} entities haven't changed state in 24+ hours — likely away or out of scanner range.")});
+      insights.push({color:"#f59e0b", text:tn(staleCount, "{n} entity hasn't changed state in 24+ hours — likely away or out of receiver range.", "{n} entities haven't changed state in 24+ hours — likely away or out of receiver range.")});
     }
     if(unavailCount > 0){
       insights.push({color:"#f87171", text:tn(unavailCount, "{n} entity is unavailable. Try reloading the integration from the Data tab.", "{n} entities are unavailable. Try reloading the integration from the Data tab.")});
@@ -1289,7 +1289,7 @@ function _haEntityLibrary(ctx, el){
       ["address", t("BLE MAC address")],
       ["rssi", t("Kalman-smoothed RSSI (dBm), null when away")],
       ["age_s", t("Seconds since last BLE advertisement")],
-      ["sources", t("List of scanner names currently hearing this device")],
+      ["sources", t("List of receiver names currently hearing this device")],
       ["home", t("Boolean — true when within away timeout")],
       ["ibeacon_uuid", t("iBeacon UUID (only for iBeacon devices)")],
       ["all_addresses", t("All MAC addresses seen for this device (rotating BLE)")],
@@ -1411,7 +1411,7 @@ content: >-
     id: "sensor.{label}_distance",
     badge: t("Proximity metre"),
     badgeColor: "#f59e0b",
-    state: t("Distance in metres to nearest scanner (float, e.g. 2.3). Unavailable when away."),
+    state: t("Distance in metres to nearest receiver (float, e.g. 2.3). Unavailable when away."),
     attrs: [
       ["rssi", t("Kalman-smoothed RSSI used for distance calculation")],
       ["tx_power", t("Advertised TX power (dBm) from the BLE device, if available")],
@@ -1439,7 +1439,7 @@ content: >-
       },
       {
         title: t("Occupant counter — people within 3 m"),
-        desc: t("Template sensor counting how many tracked people are within 3 metres of any scanner."),
+        desc: t("Template sensor counting how many tracked people are within 3 metres of any receiver."),
         yaml: `template:
   - sensor:
       - name: "Nearby people"
@@ -1460,19 +1460,19 @@ content: >-
   // ── 4. sensor._distance_{scanner} — per-scanner micro-zone distance ────
   wrap.appendChild(_entityCard(el, {
     id: "sensor.{label}_distance_{scanner}",
-    badge: t("Per-scanner hyper-local"),
+    badge: t("Per-receiver hyper-local"),
     badgeColor: "#06b6d4",
-    state: t("Distance in metres from this specific scanner to the device. Unavailable when not heard."),
+    state: t("Distance in metres from this specific receiver to the device. Unavailable when not heard."),
     attrs: [
       ["scanner", t("Name of the ESPresense / Bluetooth Proxy node")],
-      ["rssi", t("Kalman-smoothed RSSI from this specific scanner")],
-      ["age_s", t("Seconds since this scanner last heard the device")],
-      ["room", t("Current room assignment (from global scoring, not this scanner alone)")],
+      ["rssi", t("Kalman-smoothed RSSI from this specific receiver")],
+      ["age_s", t("Seconds since this receiver last heard the device")],
+      ["room", t("Current room assignment (from global scoring, not this receiver alone)")],
     ],
     examples: [
       {
         title: t("Bedside lamp — zone within a room"),
-        desc: t("Fire when you're within 1.2 m of the bedroom proxy. This creates a micro-zone inside a room — unique to per-scanner distance."),
+        desc: t("Fire when you're within 1.2 m of the bedroom proxy. This creates a micro-zone inside a room — unique to per-receiver distance."),
         yaml: `automation:
   - alias: "Bedside lamp on approach"
     trigger:
@@ -1498,11 +1498,11 @@ content: >-
           entity_id: light.bedside_lamp`,
       },
       {
-        title: t("Closest scanner template"),
-        desc: t("Template sensor that reports which scanner is nearest. Useful for room override logic or debugging."),
+        title: t("Closest receiver template"),
+        desc: t("Template sensor that reports which receiver is nearest. Useful for room override logic or debugging."),
         yaml: `template:
   - sensor:
-      - name: "Alice closest scanner"
+      - name: "Alice closest receiver"
         state: >-
           {% set ns = namespace(best='unknown', dist=999) %}
           {% for s in states.sensor
@@ -1692,14 +1692,14 @@ function _haTasmotaSection(ctx, el, settings){
     el("span",{style:"font-size:10px;padding:2px 8px;border-radius:10px;border:1px solid #8b5cf6;color:#8b5cf6"},t("Experimental")),
   ]));
   card.appendChild(el("div",{style:"font-size:12px;color:#94a3b8;line-height:1.5;margin-bottom:10px"},
-    t("Use Tasmota devices on ESP32 (smart plugs, Sonoff switches) as Bluetooth scanners. PadSpan reads the device list each one publishes on {topic} over MQTT, and after a Tasmota restart it sends that device BLEDevices to start the list again. Requires HA's MQTT integration.", { topic: "tele/<topic>/BLE" })
+    t("Use Tasmota devices on ESP32 (smart plugs, Sonoff switches) as Bluetooth receivers. PadSpan reads the device list each one publishes on {topic} over MQTT, and after a Tasmota restart it sends that device BLEDevices to start the list again. Requires HA's MQTT integration.", { topic: "tele/<topic>/BLE" })
   ));
   const chk = el("input",{type:"checkbox"});
   chk.checked = settings.tasmota_ble_enabled === true;
   chk.addEventListener("change", async()=>{
     try {
       await ctx.actions.settingsSet({tasmota_ble_enabled: chk.checked});
-      ctx.toast(chk.checked ? t("Tasmota BLE enabled — each device appears as a scanner when it next reports.") : t("Tasmota BLE disabled."));
+      ctx.toast(chk.checked ? t("Tasmota BLE enabled — each device appears as a receiver when it next reports.") : t("Tasmota BLE disabled."));
       ctx.actions.renderRooms();
     } catch(e){ ctx.toast(t("Failed: {why}", { why: ctx.helpers.errorText(e) }), true); chk.checked = !chk.checked; }
   });
@@ -1718,7 +1718,7 @@ function _haTasmotaSection(ctx, el, settings){
   ]));
   if(settings.tasmota_ble_enabled){
     card.appendChild(el("div",{style:"font-size:11px;color:#64748b;padding:6px 8px;margin-top:8px;background:#0f0a1a;border:1px solid #2d1b4e;border-radius:6px"},
-      t("Topics: tele/+/BLE \u2022 stat/+/BLE. Place each Tasmota scanner in its room (Mapping) like any other.")
+      t("Topics: tele/+/BLE \u2022 stat/+/BLE. Place each Tasmota receiver in its room (Mapping) like any other.")
     ));
   }
   return card;
@@ -1733,7 +1733,7 @@ function _haEspresenseSection(ctx, el, settings){
   card.appendChild(header);
 
   card.appendChild(el("div",{style:"font-size:12px;color:#94a3b8;line-height:1.5;margin-bottom:10px"},
-    t("Subscribe to ESPresense MQTT topics to receive BLE scanner data. Enable this if your ESP32 nodes run ESPresense firmware and publish to MQTT. Requires HA's MQTT integration to be configured.")
+    t("Subscribe to ESPresense MQTT topics to receive BLE receiver data. Enable this if your ESP32 nodes run ESPresense firmware and publish to MQTT. Requires HA's MQTT integration to be configured.")
   ));
 
   // Enable toggle
@@ -1742,7 +1742,7 @@ function _haEspresenseSection(ctx, el, settings){
   chk.addEventListener("change", async()=>{
     try {
       await ctx.actions.settingsSet({espresense_mqtt_enabled: chk.checked});
-      ctx.toast(chk.checked ? t("ESPresense MQTT enabled — scanners should appear within 10 seconds.") : t("ESPresense MQTT disabled."));
+      ctx.toast(chk.checked ? t("ESPresense MQTT enabled — receivers should appear within 10 seconds.") : t("ESPresense MQTT disabled."));
       ctx.actions.renderRooms();
     } catch(e){ ctx.toast(t("Failed: {why}", { why: ctx.helpers.errorText(e) }), true); chk.checked = !chk.checked; }
   });
@@ -1751,7 +1751,7 @@ function _haEspresenseSection(ctx, el, settings){
   ]));
 
   if(settings.espresense_mqtt_enabled){
-    card.appendChild(el("div",{style:"font-size:12px;color:#8b5cf6;margin-bottom:8px"},t("ESPresense MQTT is active. Your ESPresense nodes should appear as scanners in the Bluetooth and Overview views.")));
+    card.appendChild(el("div",{style:"font-size:12px;color:#8b5cf6;margin-bottom:8px"},t("ESPresense MQTT is active. Your ESPresense nodes should appear as receivers in the Bluetooth and Overview views.")));
 
     // Topic prefix
     const prefixRow = el("div",{style:"display:flex;align-items:center;gap:8px;margin-bottom:10px"});
@@ -1790,7 +1790,7 @@ function _haEspresenseSection(ctx, el, settings){
     ctx.helpers.helpBtn("manage_espresense_import"),
   ]));
   card.appendChild(el("div",{style:"font-size:11px;color:#94a3b8;line-height:1.5;margin-bottom:8px"},
-    t("Import floor layouts, room boundaries, and scanner/node positions from ESPresense Companion. Coordinates are in metres — PadSpan imports them directly into its room and receiver layout. This is a merge — existing PadSpan data is preserved.")
+    t("Import floor layouts, room boundaries, and receiver/node positions from ESPresense Companion. Coordinates are in metres — PadSpan imports them directly into its room and receiver layout. This is a merge — existing PadSpan data is preserved.")
   ));
 
   const urlRow = el("div",{style:"display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap"});
@@ -1828,7 +1828,7 @@ function _haEspresenseSection(ctx, el, settings){
     try {
       const r = await ctx.actions.wsCall("padspan_ha/espresense_companion_import", {});
       importStatus.style.color = "#52b788";
-      importStatus.textContent = "\u2714 " + t("Imported: {floors} floors, {rooms} rooms, {scanners} scanners", { floors: r.floors||0, rooms: r.rooms||0, scanners: r.scanners||0 })
+      importStatus.textContent = "\u2714 " + t("Imported: {floors} floors, {rooms} rooms, {scanners} receivers", { floors: r.floors||0, rooms: r.rooms||0, scanners: r.scanners||0 })
         + (r.skipped ? " " + t("({n} skipped)", { n: r.skipped }) : "");
       ctx.toast(t("ESPresense Companion import complete!"));
     } catch(e){
@@ -2547,15 +2547,15 @@ function _beaconChars(ctx, el){
     const defaults = el("div",{style:"display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:#cbd5e1;margin-bottom:10px;padding:6px 8px;background:rgba(59,130,246,.06);border-radius:6px"});
     if (mData.default_avg_rssi != null) defaults.appendChild(el("span",{},t("Avg RSSI: {v} dBm", { v: mData.default_avg_rssi })));
     if (mData.default_avg_std != null) defaults.appendChild(el("span",{},t("Variance: ±{v}", { v: mData.default_avg_std })));
-    if (mData.default_scanner_reach != null) defaults.appendChild(el("span",{},t("Reach: {v} scanners", { v: mData.default_scanner_reach })));
-    if (mData.default_multi_radio_pct != null) defaults.appendChild(el("span",{},t("Multi-radio: {v}%", { v: Math.round(mData.default_multi_radio_pct*100) })));
+    if (mData.default_scanner_reach != null) defaults.appendChild(el("span",{},t("Reach: {v} receivers", { v: mData.default_scanner_reach })));
+    if (mData.default_multi_radio_pct != null) defaults.appendChild(el("span",{},t("Multi-receiver: {v}%", { v: Math.round(mData.default_multi_radio_pct*100) })));
     if (mData.default_tx_power != null) defaults.appendChild(el("span",{},t("TX Power: {v} dBm", { v: mData.default_tx_power })));
     card.appendChild(defaults);
 
     // Per-beacon table
     const tbl = el("table",{style:"width:100%;border-collapse:collapse;font-size:11px"});
     const thead = el("tr",{style:"color:#94a3b8;text-align:left;border-bottom:1px solid #2d4a38"});
-    for (const h of [t("Beacon"),t("Points"),t("Scanners"),t("Avg Reach"),t("Multi%"),t("Avg RSSI"),t("Variance"),t("Cells"),t("Group")]) {
+    for (const h of [t("Beacon"),t("Points"),t("Receivers"),t("Avg Reach"),t("Multi%"),t("Avg RSSI"),t("Variance"),t("Cells"),t("Group")]) {
       thead.appendChild(el("th",{style:"padding:4px 6px;font-weight:600"},h));
     }
     tbl.appendChild(thead);
@@ -2626,13 +2626,13 @@ function _beaconChars(ctx, el){
     // Per-scanner breakdown (collapsed by default)
     const detailBtn = el("button",{
       style:"font-size:11px;color:#60a5fa;background:none;border:none;cursor:pointer;margin-top:6px;padding:2px 0",
-    },t("Show per-scanner details ▸"));
+    },t("Show per-receiver details ▸"));
     const detailDiv = el("div",{style:"display:none;margin-top:8px"});
 
     detailBtn.addEventListener("click", () => {
       const vis = detailDiv.style.display !== "none";
       detailDiv.style.display = vis ? "none" : "block";
-      detailBtn.textContent = vis ? t("Show per-scanner details ▸") : t("Hide per-scanner details ▾");
+      detailBtn.textContent = vis ? t("Show per-receiver details ▸") : t("Hide per-receiver details ▾");
     });
     card.appendChild(detailBtn);
 
@@ -2721,7 +2721,7 @@ function _factoryReset(ctx, el){
       el("li",{},t("All follow alerts and notification settings")),
       el("li",{},t("Movement history and traceback data")),
       el("li",{},t("Adaptive learning fingerprints")),
-      el("li",{},t("All integration settings and scanner offsets")),
+      el("li",{},t("All integration settings and receiver offsets")),
       el("li",{},t("All backups stored within PadSpan")),
     ]),
   ]));
@@ -2925,7 +2925,7 @@ function _factoryReset(ctx, el){
           _logStep("WARNING: labelled objects remain in snapshot", false);
         }
       } else {
-        _logStep(t("Snapshot empty (BLE cache was cleared — objects will return as scanners detect them)"));
+        _logStep(t("Snapshot empty (BLE cache was cleared — objects will return as receivers detect them)"));
       }
     } catch(e){
       _logStep(t("Snapshot fetch failed: {why}", { why: e.message }), false);

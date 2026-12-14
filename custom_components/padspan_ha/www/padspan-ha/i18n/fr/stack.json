@@ -223,9 +223,9 @@
 "Rooms come in as a candidate for this floor — review and edit below before committing.": "Les pièces arrivent comme proposition pour cet étage — vérifiez et modifiez-les ci-dessous avant de valider.",
 "File level for this floor:": "Niveau du fichier pour cet étage :",
 "Import notes: {notes}": "Remarques d’import : {notes}",
-"🔮 What-if scanner: ON": "🔮 Récepteur hypothétique : ACTIVÉ",
-"🔮 What-if scanner": "🔮 Récepteur hypothétique",
-"Drag a hypothetical scanner to see how much it would help tell adjacent rooms apart — nothing is placed until you Add it for real.": "Faites glisser un récepteur hypothétique pour voir à quel point il aiderait à distinguer les pièces voisines — rien n’est placé tant que vous ne l’ajoutez pas pour de vrai.",
+"🔮 What-if receiver: ON": "🔮 Récepteur hypothétique : ACTIVÉ",
+"🔮 What-if receiver": "🔮 Récepteur hypothétique",
+"Drag a hypothetical receiver to see how much it would help tell adjacent rooms apart — nothing is placed until you Add it for real.": "Faites glisser un récepteur hypothétique pour voir à quel point il aiderait à distinguer les pièces voisines — rien n’est placé tant que vous ne l’ajoutez pas pour de vrai.",
 "👤 Occupancy: ON": "👤 Occupation : ACTIVÉE",
 "👤 Show occupancy": "👤 Afficher l’occupation",
 "Per-room person/phone count and whether BLE and Home Assistant's own occupancy/motion sensors agree there is someone there.": "Nombre de personnes et de téléphones par pièce, et si BLE et les capteurs de présence et de mouvement de Home Assistant s’accordent sur une présence.",
@@ -260,7 +260,7 @@
 "Reset View": "Réinitialiser la vue",
 "Room-discrimination score: ": "Score de distinction des pièces : ",
 "No adjacent-room pairs on this floor to score.": "Aucune paire de pièces voisines à évaluer sur cet étage.",
-"What-if scanner": "Récepteur hypothétique",
+"What-if receiver": "Récepteur hypothétique",
 "{x}, {y} m — drag to test a position": "{x}, {y} m — faites glisser pour tester un emplacement",
 "{wall} — drag to reshape": "{wall} — faites glisser pour changer sa forme",
 "Barrier": "Mur",
@@ -446,5 +446,7 @@
 "{n} layout-only rooms stay untouched.": {
 "one": "1 pièce propre à la disposition reste intacte.",
 "other": "{n} pièces propres à la disposition restent intactes."
-}
+},
+"Remove": "Retirer",
+"That didn't work: {why}": "Cela n’a pas marché : {why}"
 }

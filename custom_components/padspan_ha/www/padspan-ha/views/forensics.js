@@ -152,7 +152,7 @@ export function render(ctx){
   root.appendChild(el("div",{class:"card"},[
     el("div",{class:"h2"},"Seen between"),
     el("div",{class:"muted",style:"font-size:12px;margin-bottom:10px"},
-      "Find every Bluetooth device your scanners heard during a time window. Times are local."),
+      "Find every Bluetooth device your receivers heard during a time window. Times are local."),
     el("div",{style:"display:flex;align-items:center;gap:8px;flex-wrap:wrap"},[
       startInput,
       el("span",{style:"font-size:12px;color:#64748b"},"to"),

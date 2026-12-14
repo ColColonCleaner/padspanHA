@@ -361,6 +361,7 @@ presence:poll_interval
 presence:poll_model_geometry
 presence:poll_path_loss_fits
 presence:poll_pinned_beacons
+presence:poll_receiver_beacons
 presence:poll_scanner_offsets
 presence:poll_tag_events
 presence:poll_tag_events_held

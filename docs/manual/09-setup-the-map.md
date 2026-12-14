@@ -167,7 +167,7 @@ later, in Calibration's first step, **Check receiver positions**.
 
 **A receiver with no room.** Where a receiver has no Home Assistant area, this step lists it with a
 room list and **Set room**, the room its name points to already chosen. That gives the receiver's
-device the area in Home Assistant, as the Overview's **View radios list → Assign** does.
+device the area in Home Assistant, as the Overview's **View receivers list → Assign** does.
 
 **A receiver in the wrong room.** Once you have calibration points, this step can say **Signals say
 Kitchen Proxy is in Dining Room, not Kitchen: 4 of the 5 calibration points it hears best are

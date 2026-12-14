@@ -8,7 +8,7 @@ they carry, then runs the real 3D view under the DOM shim: with both layers
 off the snapshot is never read and no tag and no one is drawn (a scanner with
 a look still stands); Show people draws each person as their figure (or a
 soft marker), walking to where they are now on the capped clock and still at
-rest; Show tags & scanners draws every tag the flat Atlas shows with no look
+rest; Show tags & receivers draws every tag the flat Atlas shows with no look
 needed (named, a ring as wide as its spot is unsure, its look when it has
 one) and every scanner at its own height, and a tapped tag says its room,
 when it was seen and which scanners hear it; the snapshot is read through
@@ -95,7 +95,7 @@ def _run(coro):
 
 
 def test_the_tags_layer_is_its_own_switch_off_by_default() -> None:
-    """Show tags & scanners (atlas_3d_tags): off by default, in the schema,
+    """Show tags & receivers (atlas_3d_tags): off by default, in the schema,
     stored as a bool, with its row saying exactly what shows."""
     assert DEFAULT_SETTINGS["atlas_3d_tags"] is False
     keys = {str(getattr(k, "schema", k)) for k in WS.ws_settings_set.ws_schema}
@@ -106,10 +106,10 @@ def test_the_tags_layer_is_its_own_switch_off_by_default() -> None:
     assert '"atlas_3d_tags"' in loop, "stored as a bool"
     sec = _js(_VIEWS / "settings.js")
     sec = sec[sec.index("function _atlas3dSection("):]
-    assert 'tick("atlas_3d_tags", t("Show tags & scanners"), settings.atlas_3d_tags === true,' in sec
+    assert 'tick("atlas_3d_tags", t("Show tags & receivers"), settings.atlas_3d_tags === true,' in sec
     row = sec[sec.index('tick("atlas_3d_tags"'):]
     row = row[:row.index(");")]
-    for words in ("Every tag", "its name", "every scanner at its height", "Tap a tag"):
+    for words in ("Every tag", "its name", "every receiver at its height", "Tap a tag"):
         assert words in row, words
 
 
@@ -134,7 +134,7 @@ def test_the_snapshot_is_handed_over_only_while_show_people_is_on() -> None:
     lm = _js(_VIEWS / "lights_map.js")
     mount = lm[lm.index("const mount3d = () => {"):lm.index("const pick3d = (on) => {")]
     assert "people: h3.settings.atlas_3d_people === true && h3.people ? abReader(h3.people) : null," in mount
-    # Show tags & scanners: the same reader, only while it is on.
+    # Show tags & receivers: the same reader, only while it is on.
     assert "tags: h3.settings.atlas_3d_tags === true && h3.people ? abReader(h3.people) : null," in mount
     maps = _js(_VIEWS / "maps.js")
     mblock = maps[maps.index("house3d: ctx.state.settings && ctx.state.settings.atlas_3d_enabled !== undefined ?"):]
@@ -206,7 +206,7 @@ def test_a_tag_name_is_drawn_over_room_names_and_chips_as_presses_take_it() -> N
 def test_the_view_reads_by_its_own_clock_only_while_it_shows() -> None:
     """Mapping rebuilds no card every 5 s, so the view keeps its own clock for
     the live read: one timer, only for a host's read() with Show people or
-    Show tags & scanners on, while the view shows; it stops by itself (hidden,
+    Show tags & receivers on, while the view shows; it stops by itself (hidden,
     off, the card gone) and goes with the view."""
     la = _code(_VIEWS / "live_aboard.js")
     assert la.count("setTimeout(") == 1 and la.count("clearTimeout(") == 2

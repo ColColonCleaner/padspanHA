@@ -159,7 +159,7 @@ export function render(ctx){
     el("div",{class:"card"},[
       el("div",{style:"font-weight:700"},t("Live Discovery (best-effort)")),
       el("div",{class:"mono"}, t("Rooms: {n}", { n: count(rooms) })),
-      el("div",{class:"mono"}, t("Radios: {n}", { n: count(radios) })),
+      el("div",{class:"mono"}, t("Receivers: {n}", { n: count(radios) })),
       el("div",{class:"mono"}, t("Tags/Objects: {n}", { n: count(tags) })),
       el("div",{class:"muted", style:"margin-top:8px"},t("To send details to support, open Diagnostics and email its report to hello@traks.ca, or attach it to a GitHub issue (issues are public: remove personal details first).")),
       el("button",{class:"btn inline","data-open-diagnostics":"health",style:"margin-top:6px",onclick:()=>goThere(ctx, { to: "diagnostics" })},t("Open Diagnostics")),
@@ -174,7 +174,7 @@ export function render(ctx){
       el("div",{style:"font-weight:700;margin-bottom:4px"},t("Hearing less than usual")),
       el("div",{}, deaf.map(r => r.display_name || r.name || r.source).join(", ")),
       el("div",{class:"muted",style:"margin-top:4px"},
-        t("For over 10 minutes this scanner has heard far fewer Bluetooth advertisements than it usually does, while the others are normal. Rooms near it can be wrong. Restarting it often helps; on ESPHome, check its version and Wi-Fi.")),
+        t("For over 10 minutes this receiver has heard far fewer Bluetooth advertisements than it usually does, while the others are normal. Rooms near it can be wrong. Restarting it often helps; on ESPHome, check its version and Wi-Fi.")),
     ]));
   }
 
@@ -195,12 +195,12 @@ export function render(ctx){
     const entries = Object.entries(sh).sort((a,b) => a[1].reliability - b[1].reliability);
     const shCard = el("div",{class:"card",style:"margin-top:12px"});
     shCard.appendChild(el("div",{style:"display:flex;align-items:center;gap:8px;margin-bottom:8px"},[
-      el("div",{style:"font-weight:700"},t("Scanner Health")),
+      el("div",{style:"font-weight:700"},t("Receiver Health")),
       ctx.actions.openReceivers && (!ctx.actions.canOpen || ctx.actions.canOpen("receivers")) ? el("button",{class:"btn inline","data-all-receivers":"health",style:"font-size:11px;padding:2px 10px;margin:0",onclick:()=>ctx.actions.openReceivers()},t("All receivers")) : null,
     ].filter(Boolean)));
     const tbl = el("div",{style:"display:grid;grid-template-columns:auto 1fr auto auto auto;gap:4px 10px;font-size:11px;align-items:center"});
     // Header
-    for(const h of ["",t("Scanner"),t("Room"),t("Agreement"),t("Reliability")]){
+    for(const h of ["",t("Receiver"),t("Room"),t("Agreement"),t("Reliability")]){
       tbl.appendChild(el("div",{style:"font-weight:600;color:#94a3b8;font-size:10px;text-transform:uppercase"},h));
     }
     for(const [src, d] of entries){
@@ -360,7 +360,7 @@ function _renderFabric(ctx, container, data) {
       el("span",{style:"color:#52b788;font-size:13px"},"✅"),
       el("span",{style:"font-size:12px;color:#52b788;font-weight:600"},t("Layout active")),
       el("span",{style:"font-size:11px;color:#94a3b8"},
-        tn(scanner_positions_m?.length || 0, "{n} scanner", "{n} scanners") + " · " + tn(room_geometry_m?.length || 0, "{n} room", "{n} rooms")),
+        tn(scanner_positions_m?.length || 0, "{n} receiver", "{n} receivers") + " · " + tn(room_geometry_m?.length || 0, "{n} room", "{n} rooms")),
     ]));
   }
 
@@ -436,7 +436,7 @@ function _renderFabric(ctx, container, data) {
   if (scanner_positions_m && scanner_positions_m.length) {
     const card = el("div",{class:"card",style:"margin-bottom:8px;padding:12px"});
     card.appendChild(el("div",{style:"font-weight:700;font-size:12px;color:#94a3b8;text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px"},
-      t("Scanner Positions in Metres ({n})", { n: scanner_positions_m.length })));
+      t("Receiver Positions in Metres ({n})", { n: scanner_positions_m.length })));
     const tbl = el("div",{style:"display:grid;grid-template-columns:1fr auto auto auto auto auto;gap:3px 8px;font-size:10px;align-items:center"});
     for (const h of [t("Source"),"X","Y","Z",t("Floor"),t("Origin")]) {
       tbl.appendChild(el("div",{style:"font-weight:600;color:#64748b;text-transform:uppercase"},h));
@@ -496,7 +496,7 @@ function _renderFabric(ctx, container, data) {
   if (scanners && scanners.length) {
     const card = el("div",{class:"card",style:"margin-bottom:8px;padding:12px"});
     card.appendChild(el("div",{style:"font-weight:700;font-size:12px;color:#94a3b8;text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px"},
-      t("Scanner → Room Mappings ({n})", { n: scanners.length })));
+      t("Receiver → Room Mappings ({n})", { n: scanners.length })));
     const tbl = el("div",{style:"display:grid;grid-template-columns:1fr 1fr auto auto;gap:3px 8px;font-size:10px;align-items:center"});
     for (const h of [t("Source"),t("Room"),t("Floor"),t("Type")]) {
       tbl.appendChild(el("div",{style:"font-weight:600;color:#64748b;text-transform:uppercase"},h));
@@ -534,14 +534,14 @@ function _renderFabric(ctx, container, data) {
 
     // Resync scanners (fix room/floor assignments)
     const resyncBtn = el("button",{class:"btn",style:"width:auto;padding:4px 14px;font-size:11px"},
-      t("Resync Scanners"));
+      t("Resync Receivers"));
     resyncBtn.addEventListener("click", async () => {
       resyncBtn.disabled = true; resyncBtn.textContent = t("Resyncing…");
       try {
         const r = await ctx.actions.callWS({type:"padspan_ha/fabric_resync"});
-        ctx.toast(t("Resync: removed {removed}, added {added}, pruned {pruned} → {n} scanners", { removed: r.removed, added: r.added, pruned: r.pruned, n: r.final_count }));
+        ctx.toast(t("Resync: removed {removed}, added {added}, pruned {pruned} → {n} receivers", { removed: r.removed, added: r.added, pruned: r.pruned, n: r.final_count }));
         _fabricCache = null; _fabricFetchTs = 0; _fetchAndRenderFabric(ctx, container);
-      } catch(e) { ctx.toast(t("Failed: {why}", { why: ctx.helpers.errorText(e) })); resyncBtn.disabled = false; resyncBtn.textContent = t("Resync Scanners"); }
+      } catch(e) { ctx.toast(t("Failed: {why}", { why: ctx.helpers.errorText(e) })); resyncBtn.disabled = false; resyncBtn.textContent = t("Resync Receivers"); }
     });
     actCard.appendChild(resyncBtn);
 
@@ -549,13 +549,13 @@ function _renderFabric(ctx, container, data) {
     const resetBtn = el("button",{class:"btn",style:"width:auto;padding:4px 14px;font-size:11px;border-color:#f8717144;color:#fca5a5"},
       t("Reset Spatial Model"));
     resetBtn.addEventListener("click", async () => {
-      if (!confirm(t("Clear every scanner position, beacon position and barrier? A backup is taken first (Manage → Backup & Restore). Room shapes, lights, map placements and calibration points are NOT touched."))) return;
+      if (!confirm(t("Clear every receiver position, beacon position and barrier? A backup is taken first (Manage → Backup & Restore). Room shapes, lights, map placements and calibration points are NOT touched."))) return;
       resetBtn.disabled = true; resetBtn.textContent = t("Resetting…");
       try {
         const r = await ctx.actions.callWS({type:"padspan_ha/fabric_reset_spatial"});
         ctx.toast(r.backup_id
-          ? t("Reset: {n} scanner/beacon positions and barriers cleared (backup taken first)", { n: r.removed })
-          : t("Nothing to reset: no scanner/beacon positions or barriers"));
+          ? t("Reset: {n} receiver/beacon positions and barriers cleared (backup taken first)", { n: r.removed })
+          : t("Nothing to reset: no receiver/beacon positions or barriers"));
         _fabricCache = null; _fabricFetchTs = 0; _fetchAndRenderFabric(ctx, container);
       } catch(e) { ctx.toast(t("Failed: {why}", { why: ctx.helpers.errorText(e) })); resetBtn.disabled = false; resetBtn.textContent = t("Reset Spatial Model"); }
     });
@@ -614,18 +614,18 @@ function _renderFabric(ctx, container, data) {
   // ── Radio Audit ─────────────────────────────────────────────────────────
   const auditContainer = el("div",{id:"health-radio-audit"});
   container.appendChild(auditContainer);
-  const auditBtn = el("button",{class:"btn",style:"margin-top:8px;width:auto;padding:6px 16px"},t("Run Radio Audit"));
+  const auditBtn = el("button",{class:"btn",style:"margin-top:8px;width:auto;padding:6px 16px"},t("Run Receiver Audit"));
   auditBtn.addEventListener("click", async () => {
     auditBtn.disabled = true; auditBtn.textContent = t("Auditing…");
     try {
       const res = await ctx.actions.callWS({type:"padspan_ha/radio_audit"});
       _renderRadioAudit(ctx, auditContainer, res);
-      auditBtn.textContent = t("Run Radio Audit");
+      auditBtn.textContent = t("Run Receiver Audit");
       auditBtn.disabled = false;
     } catch(e) {
       auditContainer.innerHTML = "";
       auditContainer.appendChild(el("div",{class:"card",style:"color:#fca5a5"},t("Audit failed: {why}", { why: ctx.helpers.errorText(e) })));
-      auditBtn.textContent = t("Run Radio Audit"); auditBtn.disabled = false;
+      auditBtn.textContent = t("Run Receiver Audit"); auditBtn.disabled = false;
     }
   });
   container.appendChild(auditBtn);
@@ -648,9 +648,9 @@ function _renderRadioAudit(ctx, container, data) {
   const color = total_mismatches === 0 ? "#52b788" : "#f87171";
   const card = el("div",{class:"card",style:`margin-top:12px;border:1px solid ${color}33;padding:12px`});
   card.appendChild(el("div",{style:`display:flex;align-items:center;gap:8px;margin-bottom:8px`},[
-    el("div",{style:`font-weight:800;font-size:14px;color:${color}`},t("Radio Audit")),
+    el("div",{style:`font-weight:800;font-size:14px;color:${color}`},t("Receiver Audit")),
     el("div",{class:"pill",style:`background:${color}22;color:${color};font-size:10px;padding:2px 8px`},
-      total_mismatches === 0 ? t("{n} RADIOS OK", { n: total_radios }) : tn(total_mismatches, "{n} MISMATCH", "{n} MISMATCHES")),
+      total_mismatches === 0 ? t("{n} RECEIVERS OK", { n: total_radios }) : tn(total_mismatches, "{n} MISMATCH", "{n} MISMATCHES")),
   ]));
 
   // Per-radio detail
@@ -705,7 +705,7 @@ function _renderRadioAudit(ctx, container, data) {
       rCard.appendChild(grid);
     } else {
       rCard.appendChild(el("div",{style:"font-size:10px;color:#f87171;margin-bottom:4px"},
-        t("No matching HA device found for this radio source")));
+        t("No matching HA device found for this receiver source")));
     }
 
     // Fabric info
@@ -955,7 +955,7 @@ function _renderCapture(ctx, container) {
   card.appendChild(el("div", {style:"font-weight:700;font-size:12px;color:#94a3b8;text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px"},
     t("RSSI Vector Capture")));
   card.appendChild(el("div", {style:"font-size:11px;color:#64748b;margin-bottom:10px"},
-    t("Record what every scanner heard, walk the house marking the room you are actually in, then export the trace. Nothing is recorded until you press Record.")));
+    t("Record what every receiver heard, walk the house marking the room you are actually in, then export the trace. Nothing is recorded until you press Record.")));
 
   const status = el("div", {style:"font-size:11px;color:#94a3b8;margin-bottom:8px"}, "…");
   const row = el("div", {style:"display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px"});
@@ -1022,7 +1022,7 @@ function _renderCapture(ctx, container) {
         if (!mins) { recBtn.disabled = false; return; }
         const label = prompt(t("Label for this session (optional)"), "") || "";
         const r = await ctx.actions.callWS({type:"padspan_ha/capture_start", minutes:mins, label});
-        ctx.toast(t("Recording {id} — {minutes} min, {n} scanners", { id: r.session_id, minutes: r.minutes, n: r.sources }));
+        ctx.toast(t("Recording {id} — {minutes} min, {n} receivers", { id: r.session_id, minutes: r.minutes, n: r.sources }));
       }
     } catch(e) { ctx.toast(t("Failed: {why}", { why: ctx.helpers.errorText(e) }), true); }
     await refresh();

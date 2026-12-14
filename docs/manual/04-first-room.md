@@ -46,7 +46,7 @@ also:
 
 - set the area on the device in Home Assistant: **Settings → Devices & services → Devices**, open
   the receiver, edit its area;
-- in PadSpan, on the Overview's **Bluetooth radios** card (Advanced mode), choose **View radios
+- in PadSpan, on the Overview's **Bluetooth receivers** card (Advanced mode), choose **View radios
   list**, then **Assign** beside the receiver (or **Change**, if it has an area already).
 
 A Shelly's Bluetooth scanner is a device of its own in Home Assistant: give that device the area.

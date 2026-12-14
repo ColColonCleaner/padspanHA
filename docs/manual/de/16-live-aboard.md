@@ -28,7 +28,7 @@ Dieselbe Karte hat:
   auf einer Bühne unter einem Himmel, der der Sonne folgt, mit weichem Licht und Schatten).
 - **Back to home view**: wie lange der Atlas der Seitenleiste unberührt wartet, bevor er zu seiner
   Startansicht zurückfliegt (Off, 30 s, 1 min, 5 min).
-- **Show people** und **Show tags & scanners**, auf der Karte und in Live Aboard (PadSpan Pro).
+- **Show people** und **Show tags & receivers**, auf der Karte und in Live Aboard (PadSpan Pro).
 
 **Set it up step by step** auf dieser Karte (oder **Set up Live Aboard** oben im Atlas-Editor;
 PadSpan Pro) öffnet einen Assistenten, der das Haus mit dir baut: Etagenhöhen, Räume, Geräte, Höhen, Türen und

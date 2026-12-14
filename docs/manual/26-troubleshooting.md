@@ -117,7 +117,7 @@ change is never sent twice running. More on how PadSpan keeps rooms steady:
 2. **Check it is still a receiver in Home Assistant**: Settings → Devices & services → its integration
    (ESPHome, Shelly and so on). A proxy that lost its Bluetooth setting stops reporting.
 3. **A passive receiver (Shelly, an ESPHome proxy set to passive) heard only now and then**: turn on
-   **Refresh every 5 s for passive proxy scanners** in Settings → Tracking → Receivers.
+   **Refresh every 5 s for passive proxy receivers** in Settings → Tracking → Receivers.
 4. **A receiver you took away for good**: choose **Mark as Lost** in its details, or **Exclude** it in
    Bluetooth → Scanners, so it stops counting as silent. Either keeps what it recorded, and **Restore
    Radio** or **Include** brings it back.

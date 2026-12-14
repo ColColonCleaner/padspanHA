@@ -266,13 +266,13 @@ export function seenText(age){
 }
 /** A scanner's name: the one name the panel gives it everywhere (the live
  *  radio's display_name), else its room on the map and the end of its
- *  address ("Living Room scanner (D7:1E)"). */
+ *  address ("Living Room receiver (D7:1E)"). */
 export function scannerName(addr, model, radios){
   const live = Array.isArray(radios) ? radios.find(r => r && String(r.source || "") === String(addr || "")) : null;
   if (live && live.display_name) return live.display_name;
   const info = model && model.scanners && typeof model.scanners === "object" ? model.scanners[addr] : null;
   const end = String(addr || "").slice(-5);
-  return info && info.room ? t("{room} scanner ({end})", { room: info.room, end }) : t("Scanner {id}", { id: addr });
+  return info && info.room ? t("{room} receiver ({end})", { room: info.room, end }) : t("Receiver {id}", { id: addr });
 }
 /** What a tapped tag says: {title, lines}. Its room, when last heard, and
  *  which scanners hear it, the strongest first; pinned, that it is, and how
@@ -287,9 +287,9 @@ export function tagCard(o, model, pin, radios){
   if (seen) lines.push(seen);
   const heard = (o.heard || []).slice().sort((a, b) => (b.rssi ?? -999) - (a.rssi ?? -999));
   if (heard.length) {
-    const names = heard.slice(0, HEARD_MAX).map(s => scannerName(s.source, model, radios).replace(/ scanner \(/, " ("));
+    const names = heard.slice(0, HEARD_MAX).map(s => scannerName(s.source, model, radios).replace(/ receiver \(/, " ("));
     lines.push(t("Heard by: {names}", { names: names.join(", ") + (heard.length > HEARD_MAX ? " " + t("and {n} more", { n: heard.length - HEARD_MAX }) : "") }));
-  } else lines.push(t("No scanner hears it right now"));
+  } else lines.push(t("No receiver hears it right now"));
   // A guest's tag: the guest's name leads, the tag's own label right under it.
   if (o.guest) { lines.unshift(t("Guest tag: {name}", { name: o.label || "Tag" })); return { title: t("{name} (Guest)", { name: o.guest }), lines }; }
   return { title: o.label || "Tag", lines };

@@ -541,8 +541,8 @@ function renderUnlocked(ctx, root) {
         ...(Object.keys(s.usage || {}).some(k => /^stairs_/.test(k)) ? [pairCard(el, "Stairs at work (page loads)", "Each time Live Aboard drew a house with stairs: whether they land in a room, what they reach, their shapes and styles",
           Object.fromEntries(Object.entries(s.usage || {}).filter(([k]) => /^stairs_/.test(k))), "count", 12, "usage")] : []),
         ...(s.fixes ? [kvCard(el, "Recent fixes at work (installs)", "Homes where a fix from the last betas made a difference", [
-          ["A Shelly's scanner found by its MAC (0.38.175)", s.fixes.shelly_mac, n],
-          ["A scanner's room taken from its Shelly (0.38.176)", s.fixes.shelly_area_via, n],
+          ["A Shelly's receiver found by its MAC (0.38.175)", s.fixes.shelly_mac, n],
+          ["A receiver's room taken from its Shelly (0.38.176)", s.fixes.shelly_area_via, n],
           ["Forensics on", s.fixes.forensics_on, n],
           ["  ↳ paused: the licence no longer reaches Pro (0.38.191)", s.fixes.forensics_paused_licence, s.fixes.forensics_on],
         ])] : []),

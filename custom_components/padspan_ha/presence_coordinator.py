@@ -1924,6 +1924,17 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         except Exception:
             _QUIET_COUNTS["presence:poll_pinned_beacons"] += 1
             pass
+        # Receivers as pinned beacons (receiver_beacons.py): each placed receiver's own
+        # iBeacon pinned at the receiver, unless the owner pinned that key already.
+        try:
+            _st_rb = self.hass.data.get(DOMAIN, {}).get(DATA_SETTINGS)
+            if _model and _st_rb and _st_rb.data.get("receiver_beacons", False):
+                from .receiver_beacons import receiver_beacon_pins  # noqa: PLC0415
+                for _rb_key, _rb_pin in receiver_beacon_pins(
+                        _model.scanner_positions_m(), _pinned, _model.beacon_room_from_geometry).items():
+                    _pinned[_rb_key] = {k: _rb_pin[k] for k in ("room", "floor_id", "x_m", "y_m")}
+        except Exception:
+            _QUIET_COUNTS["presence:poll_receiver_beacons"] += 1
 
         # Floor-based room set from fabric geometry, and each room's floor —
         # the fabric is the one place that relationship is authoritative.

@@ -197,13 +197,13 @@ export function render(ctx){
       }
 
       root.appendChild(el("div",{class:"card"},[
-        el("div",{class:"muted"},"BLE Objects by Scanner (live)"),
-        el("div",{class:"muted", style:"margin-bottom:8px"}, "Objects visible to each scanner, sorted by signal strength. Use Tag to label unknown devices."),
+        el("div",{class:"muted"},"BLE Objects by Receiver (live)"),
+        el("div",{class:"muted", style:"margin-bottom:8px"}, "Objects visible to each receiver, sorted by signal strength. Use Tag to label unknown devices."),
       ]));
       root.appendChild(scannerCards);
     } else {
       root.appendChild(el("div",{class:"card"},[
-        el("div",{class:"muted"},"No BLE scanner data yet. Ensure Bluetooth is enabled in HA."),
+        el("div",{class:"muted"},"No BLE receiver data yet. Ensure Bluetooth is enabled in HA."),
       ]));
     }
   }

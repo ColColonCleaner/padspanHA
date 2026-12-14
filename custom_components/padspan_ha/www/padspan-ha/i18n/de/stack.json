@@ -223,9 +223,9 @@
 "Rooms come in as a candidate for this floor — review and edit below before committing.": "Die Räume kommen als Vorschlag für diese Etage herein — prüfe und bearbeite sie unten, bevor du sie übernimmst.",
 "File level for this floor:": "Ebene der Datei für diese Etage:",
 "Import notes: {notes}": "Hinweise zum Import: {notes}",
-"🔮 What-if scanner: ON": "🔮 Was-wäre-wenn-Empfänger: AN",
-"🔮 What-if scanner": "🔮 Was-wäre-wenn-Empfänger",
-"Drag a hypothetical scanner to see how much it would help tell adjacent rooms apart — nothing is placed until you Add it for real.": "Zieh einen gedachten Empfänger, um zu sehen, wie sehr er helfen würde, Nachbarräume zu unterscheiden — es wird nichts platziert, bis du ihn wirklich hinzufügst.",
+"🔮 What-if receiver: ON": "🔮 Was-wäre-wenn-Empfänger: AN",
+"🔮 What-if receiver": "🔮 Was-wäre-wenn-Empfänger",
+"Drag a hypothetical receiver to see how much it would help tell adjacent rooms apart — nothing is placed until you Add it for real.": "Zieh einen gedachten Empfänger, um zu sehen, wie sehr er helfen würde, Nachbarräume zu unterscheiden — es wird nichts platziert, bis du ihn wirklich hinzufügst.",
 "👤 Occupancy: ON": "👤 Belegung: AN",
 "👤 Show occupancy": "👤 Belegung zeigen",
 "Per-room person/phone count and whether BLE and Home Assistant's own occupancy/motion sensors agree there is someone there.": "Personen und Handys pro Raum und ob BLE und die Präsenz- und Bewegungssensoren von Home Assistant übereinstimmen, dass jemand da ist.",
@@ -260,7 +260,7 @@
 "Reset View": "Ansicht zurücksetzen",
 "Room-discrimination score: ": "Wert für das Unterscheiden der Räume: ",
 "No adjacent-room pairs on this floor to score.": "Auf dieser Etage gibt es keine Nachbarräume zu bewerten.",
-"What-if scanner": "Was-wäre-wenn-Empfänger",
+"What-if receiver": "Was-wäre-wenn-Empfänger",
 "{x}, {y} m — drag to test a position": "{x}, {y} m — ziehen, um eine Stelle zu testen",
 "{wall} — drag to reshape": "{wall} — ziehen, um die Form zu ändern",
 "Barrier": "Wand",
@@ -446,5 +446,7 @@
 "{n} layout-only rooms stay untouched.": {
 "one": "1 Raum, den es nur in der Anordnung gibt, bleibt unberührt.",
 "other": "{n} Räume, die es nur in der Anordnung gibt, bleiben unberührt."
-}
+},
+"Remove": "Entfernen",
+"That didn't work: {why}": "Das hat nicht geklappt: {why}"
 }

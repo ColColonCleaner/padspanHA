@@ -588,10 +588,15 @@ class ModelStore:
         await self.store.async_save(self.data)
 
     async def async_remove_scanner(self, source: str) -> None:
-        """Remove a scanner from the fabric."""
+        """Remove a scanner from the fabric: its metadata and its placed
+        position. With the position left in the fabric, the Mapping page kept
+        drawing a receiver that was turned off or gone (T0389)."""
         scanners = self.data.get("scanners") or {}
         scanners.pop(str(source), None)
         await self.store.async_save(self.data)
+        fab = getattr(self, "fabric", None)
+        if fab and str(source) in (fab.scanner_positions_m() or {}):
+            await fab.async_spatial_update(remove_scanners=[str(source)], op="scanner_remove")
 
     async def async_set_adjacency(self, room: str, neighbors: list[str]) -> None:
         """Set room neighbors (replaces existing list for this room)."""

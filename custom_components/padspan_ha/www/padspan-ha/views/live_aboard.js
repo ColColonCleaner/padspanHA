@@ -6673,7 +6673,7 @@ function createSlot(slotKey){
   }
   /** In the Views menu just opened, the people or tags switch stands out. */
   function markSwitch(which){
-    const words = which === "people" ? t("Show people") : t("Show tags & scanners");
+    const words = which === "people" ? t("Show people") : t("Show tags & receivers");
     const b = menuEl ? [...menuEl.querySelectorAll("button")].find(x => x.textContent.startsWith(words)) : null;
     if (!b) return;
     b.style.outline = "2px solid #fbbf24"; b.style.background = "rgba(251,191,36,.14)";

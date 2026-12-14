@@ -454,7 +454,7 @@ const { mapXform, fabricWorldRooms, worldGauge } =
     const sep2d = document.createElement("span");
     sep2d.style.cssText = "width:1px;height:16px;background:#334155;margin:0 2px";
     filterBar.appendChild(sep2d);
-    filterBar.appendChild(makeFilterBtn("scanners", t("Scanners"), "#52b788"));
+    filterBar.appendChild(makeFilterBtn("scanners", t("Receivers"), "#52b788"));
     filterBar.appendChild(makeFilterBtn("tagged", t("Tagged"), "#5eead4"));
     filterBar.appendChild(makeFilterBtn("unknown", t("Unknown"), "#f59e0b"));
 
@@ -479,7 +479,7 @@ const { mapXform, fabricWorldRooms, worldGauge } =
         scannerBar.innerHTML = "";
         const lbl = document.createElement("span");
         lbl.style.cssText = "font-size:11px;color:#94a3b8";
-        lbl.textContent = t("Scanner:");
+        lbl.textContent = t("Receiver:");
         scannerBar.appendChild(lbl);
         // "Combined" button
         const combBtn = document.createElement("button");
@@ -709,7 +709,10 @@ const { mapXform, fabricWorldRooms, worldGauge } =
     };
     applyTransform();
 
+    // The wheel zooms only with Ctrl or Cmd held, as in pan_zoom.js. A plain
+    // wheel scrolls the page, and a trackpad pinch sets ctrlKey.
     svgWrap.addEventListener("wheel", (e) => {
+      if (!e.ctrlKey && !e.metaKey) return;
       e.preventDefault();
       const rect = svgWrap.getBoundingClientRect();
       const mx = e.clientX - rect.left;

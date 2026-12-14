@@ -56,7 +56,7 @@ export function render(ctx){
       label: "Receivers on maps",
       pass: maps.some(m => (m.receivers || []).length > 0),
       detail: maps.some(m => (m.receivers || []).length > 0) ? "At least one map has receivers" : "No receivers placed on maps",
-      fix: "Place receivers on your floor plan in Mapping \u2192 Edit \u2192 Radios.",
+      fix: "Place receivers on your floor plan in Mapping \u2192 Edit \u2192 Receivers.",
       fixView: "maps",
     },
     {
@@ -66,11 +66,11 @@ export function render(ctx){
       fix: "Create areas in HA Settings \u2192 Areas, labels & zones.",
     },
     {
-      label: "BLE scanners active",
+      label: "BLE receivers active",
       pass: bleScannersPass,
       warn: bleScannersWarn,
-      detail: hasRadios ? `${radios.length} scanner${radios.length>1?"s":""}` : hasAds ? `${bleAds.length} advertisements (radios not enumerated)` : "No BLE radios detected",
-      fix: hasAds ? "BLE data is flowing but radio list unavailable \u2014 this is usually fine." : "Add Bluetooth scanner integrations to HA.",
+      detail: hasRadios ? `${radios.length} receiver${radios.length>1?"s":""}` : hasAds ? `${bleAds.length} advertisements (receivers not enumerated)` : "No BLE receivers detected",
+      fix: hasAds ? "BLE data is flowing but receiver list unavailable \u2014 this is usually fine." : "Add Bluetooth receiver integrations to HA.",
     },
     {
       label: "BLE feed healthy",
@@ -167,7 +167,7 @@ export function render(ctx){
         chips.appendChild(chip);
       }
       issues.push(el("div",{style:"font-size:12px;margin-bottom:6px"},[
-        el("span",{style:"color:#ffd54f;font-weight:600"}, `${unmapped.length} unmapped scanner${unmapped.length>1?"s":""}:`),
+        el("span",{style:"color:#ffd54f;font-weight:600"}, `${unmapped.length} unmapped receiver${unmapped.length>1?"s":""}:`),
         chips,
       ]));
     }
@@ -183,7 +183,7 @@ export function render(ctx){
         chips.appendChild(chip);
       }
       issues.push(el("div",{style:"font-size:12px;margin-bottom:6px"},[
-        el("span",{style:"color:#90caf9;font-weight:600"}, `${uncovered.length} room${uncovered.length>1?"s":""} without scanner:`),
+        el("span",{style:"color:#90caf9;font-weight:600"}, `${uncovered.length} room${uncovered.length>1?"s":""} without receiver:`),
         chips,
       ]));
     }
@@ -369,7 +369,7 @@ export function render(ctx){
       }
       // Per-scanner path-loss table
       if(ph.per_scanner_pl && ph.per_scanner_pl.length > 0){
-        detailDiv.appendChild(el("div",{style:"font-weight:600;font-size:12px;margin:12px 0 6px;color:#94a3b8"},"Per-Scanner Path-Loss Model"));
+        detailDiv.appendChild(el("div",{style:"font-weight:600;font-size:12px;margin:12px 0 6px;color:#94a3b8"},"Per-Receiver Path-Loss Model"));
         const tbl2 = el("div",{style:"font-size:11px;overflow-x:auto"});
         tbl2.appendChild(el("div",{style:"display:grid;grid-template-columns:1fr 50px 55px 45px 55px;gap:4px;padding:4px 0;border-bottom:1px solid #1b3526;font-weight:600;color:#94a3b8"},
           ["Scanner","n","RSSI@1m","R\u00b2","Quality"].map(h=>el("span",{},h))));
@@ -520,14 +520,14 @@ export function render(ctx){
   // ── Radio Analysis ── (full width)
   const radioCard = el("div",{class:"card",style:"grid-column:1/-1"});
   radioCard.appendChild(el("div",{style:"display:flex;align-items:center;gap:8px;margin-bottom:10px"},[
-    el("div",{style:"font-weight:700"},"Radio Analysis"),
+    el("div",{style:"font-weight:700"},"Receiver Analysis"),
     helpBtn("qa_radio_analysis"),
   ]));
 
   const ads = bleAds;
 
   if(radios.length === 0){
-    radioCard.appendChild(el("div",{class:"muted"},"No radios detected."));
+    radioCard.appendChild(el("div",{class:"muted"},"No receivers detected."));
   } else {
     // Build per-radio device sets and ad lists from advertisements
     const radioDevSets = {};
@@ -589,15 +589,15 @@ export function render(ctx){
       if(!r.scanning || r.lost || r.disabled){
         // Hard failure: radio is definitively not working
         health = "Unhealthy"; healthColor = "#ef5350"; healthIcon = "\uD83D\uDD34";
-        reason = r.lost ? "Radio marked as lost" : r.disabled ? "Radio is disabled" : "Not scanning";
+        reason = r.lost ? "Receiver marked as lost" : r.disabled ? "Receiver is disabled" : "Not scanning";
       } else if(totalDevices === 0 && overlaps.length === 0){
         // No overlap with any other radio — could be too far away, not enough data yet
         health = "Unknown"; healthColor = "#94a3b8"; healthIcon = "\u2753";
-        reason = "No advertisements yet \u2014 may be out of range of other radios";
+        reason = "No advertisements yet \u2014 may be out of range of other receivers";
       } else if(totalDevices === 0 && radios.filter(rx => rx.source !== src && (radioDevSets[rx.source]||new Set()).size > 0).length > 0){
         // Has nearby radios with data but hears nothing — likely a problem
         health = "Unhealthy"; healthColor = "#ef5350"; healthIcon = "\uD83D\uDD34";
-        reason = "No advertisements while nearby radios are active";
+        reason = "No advertisements while nearby receivers are active";
       } else if(totalDevices === 0){
         // No ads but no other radios to compare against
         health = "Unknown"; healthColor = "#94a3b8"; healthIcon = "\u2753";
@@ -843,8 +843,8 @@ export function render(ctx){
             const delta = hwRaw[a.src] - hwRaw[bestNeighbor.src];
             if(Math.abs(delta) >= 2){
               const note = delta > 0
-                ? `This radio's hardware outperforms ${bestNeighbor.radio.display_name||bestNeighbor.radio.name||bestNeighbor.src} by ~${Math.abs(delta).toFixed(1)} dBm on average for shared devices, suggesting a better antenna or Bluetooth chipset.`
-                : `${bestNeighbor.radio.display_name||bestNeighbor.radio.name||bestNeighbor.src} outperforms this radio by ~${Math.abs(delta).toFixed(1)} dBm on shared devices \u2014 may have a better antenna or chipset.`;
+                ? `This receiver's hardware outperforms ${bestNeighbor.radio.display_name||bestNeighbor.radio.name||bestNeighbor.src} by ~${Math.abs(delta).toFixed(1)} dBm on average for shared devices, suggesting a better antenna or Bluetooth chipset.`
+                : `${bestNeighbor.radio.display_name||bestNeighbor.radio.name||bestNeighbor.src} outperforms this receiver by ~${Math.abs(delta).toFixed(1)} dBm on shared devices \u2014 may have a better antenna or chipset.`;
               rankGrid.appendChild(el("div",{class:"muted",style:"font-size:11px;margin-top:4px;font-style:italic"}, note));
             }
           }
@@ -889,7 +889,7 @@ export function render(ctx){
         detail.appendChild(actGrid);
 
         // Cross-Scanner Comparison
-        detail.appendChild(el("div",{style:"font-weight:600;font-size:12px;margin:10px 0 6px;color:#94a3b8"},"Cross-Scanner Comparison"));
+        detail.appendChild(el("div",{style:"font-weight:600;font-size:12px;margin:10px 0 6px;color:#94a3b8"},"Cross-Receiver Comparison"));
         if(a.overlaps.length > 0){
           for(const ov of a.overlaps.slice(0, 5)){
             detail.appendChild(el("div",{style:"font-size:12px;padding:2px 0"},[
@@ -901,9 +901,9 @@ export function render(ctx){
             ]));
           }
         } else {
-          detail.appendChild(el("div",{class:"muted",style:"font-size:12px"},"No device overlap with other scanners."));
+          detail.appendChild(el("div",{class:"muted",style:"font-size:12px"},"No device overlap with other receivers."));
         }
-        detail.appendChild(kv("Unique devices (only this scanner)", a.uniqueDevices));
+        detail.appendChild(kv("Unique devices (only this receiver)", a.uniqueDevices));
 
         // Health Verdict
         detail.appendChild(el("div",{style:"font-weight:600;font-size:12px;margin:10px 0 6px;color:#94a3b8"},"Health Verdict"));

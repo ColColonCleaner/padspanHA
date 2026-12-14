@@ -234,7 +234,7 @@ await tryCase("lists: people, beacons and scanners", async () => {
   const [m] = await loaded();
   check("lists: Home Assistant's people", JSON.stringify(m.people) === JSON.stringify([{ id: "person.alex", name: "Alex" }, { id: "person.jordan", name: "Jordan" }]));
   check("lists: the beacons the Atlas shows", JSON.stringify(m.beacons.map(b => b.id)) === JSON.stringify(["ble:AA:BB:CC:DD:EE:FF", "ble:11:22:33:44:55:66"]), m.beacons);
-  check("lists: the scanners on the map", m.scanners.length === 2 && m.scanners.some(s => s.label === "Living Room scanner"));
+  check("lists: the scanners on the map", m.scanners.length === 2 && m.scanners.some(s => s.label === "Living Room receiver"));
   check("lists: a figure whose person is gone is not linked", JSON.stringify(m.unlinked()) === JSON.stringify(["person.gone"]));
   const n = PP.peopleMachine({ F, callWS: peopleWS(() => null), hass: { states: STATES } });
   await n.load();

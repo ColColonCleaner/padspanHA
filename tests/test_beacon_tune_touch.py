@@ -77,6 +77,16 @@ class TestPanZoomTouch:
         assert out["handle"]["transform"] == "translate(25px, 5px) scale(1)"
         assert out["noDblReset"]["transform"] == "translate(30px, 0px) scale(1)"
 
+    def test_the_wheel_zooms_only_with_ctrl_or_meta(self):
+        """A plain wheel scrolls the page. Ctrl or Cmd with the wheel zooms, and
+        a trackpad pinch arrives as a wheel with ctrlKey set, so it still zooms.
+        A touch pinch uses the touch events, which test_pinch_keeps_its_centre covers."""
+        out = _run("pan_zoom_touch.mjs")
+        assert out["plainWheel"]["scale"] == pytest.approx(1)
+        assert out["plainWheel"]["prevented"] is False
+        assert out["wheel"]["scale"] == pytest.approx(1.12)
+        assert out["metaWheel"]["scale"] == pytest.approx(1.12)
+
     def test_callers_unchanged(self):
         cal = (_VIEWS / "calibration.js").read_text(encoding="utf-8")
         maps = (_VIEWS / "maps.js").read_text(encoding="utf-8")

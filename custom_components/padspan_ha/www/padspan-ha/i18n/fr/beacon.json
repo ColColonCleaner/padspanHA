@@ -6,7 +6,7 @@
 "For example, x 50.0%, y 25.0% means the beacon is centered horizontally and one-quarter of the way down from the top of the map image.": "Par exemple, x 50,0 %, y 25,0 % signifie que la balise est centrée horizontalement et au quart de la hauteur depuis le haut de l’image du plan.",
 "Why this matters:": "Pourquoi c’est important :",
 "Calibration reference": "Référence d’étalonnage",
-"PadSpan records which Bluetooth scanners can see this beacon at this position, and how strong the signal is. Over time, this builds a radio fingerprint database that maps signal strengths to physical locations.": "PadSpan enregistre quels récepteurs Bluetooth voient cette balise à cette position, et avec quelle force. Avec le temps, cela construit une base d’empreintes radio qui relie les forces de signal à des lieux réels.",
+"PadSpan records which Bluetooth receivers can see this beacon at this position, and how strong the signal is. Over time, this builds a radio fingerprint database that maps signal strengths to physical locations.": "PadSpan enregistre quels récepteurs Bluetooth voient cette balise à cette position, et avec quelle force. Avec le temps, cela construit une base d’empreintes radio qui relie les forces de signal à des lieux réels.",
 "Matching to calibration points": "Rapprochement avec les points d’étalonnage",
 "When PadSpan sees a device with similar signal readings to a known calibration point, it estimates the device's position using k-Nearest Neighbors (k-NN). More pinned beacons at accurate positions = better positioning accuracy.": "Quand PadSpan voit un appareil aux mesures proches d’un point d’étalonnage connu, il estime sa position avec les k plus proches voisins (k-NN). Plus de balises épinglées à des positions justes = une meilleure précision.",
 "Sub-room tracking": "Suivi à l’intérieur des pièces",
@@ -17,13 +17,13 @@
 "Multiple beacons spread across different rooms and positions give PadSpan more reference points, dramatically improving positioning accuracy.": "Plusieurs balises réparties dans différentes pièces et positions donnent à PadSpan plus de points de référence, ce qui améliore nettement la précision.",
 "After placing, PadSpan automatically collects calibration data every 10 minutes by recording RSSI readings at the pinned position.": "Après le placement, PadSpan collecte de lui-même des données d’étalonnage toutes les 10 minutes en enregistrant les mesures RSSI à la position épinglée.",
 "RSSI (Received Signal Strength Indicator)": "RSSI (indicateur de force du signal reçu)",
-"RSSI is measured in dBm (decibel-milliwatts) and is always a negative number. It tells you how strong the Bluetooth signal is when it reaches a scanner.": "Le RSSI se mesure en dBm (décibels-milliwatts) et est toujours négatif. Il indique la force du signal Bluetooth quand il atteint un récepteur.",
-"strong signal, device is close to the scanner. This is good.": "signal fort, l’appareil est près du récepteur. C’est bien.",
+"RSSI is measured in dBm (decibel-milliwatts) and is always a negative number. It tells you how strong the Bluetooth signal is when it reaches a receiver.": "Le RSSI se mesure en dBm (décibels-milliwatts) et est toujours négatif. Il indique la force du signal Bluetooth quand il atteint un récepteur.",
+"strong signal, device is close to the receiver. This is good.": "signal fort, l’appareil est près du récepteur. C’est bien.",
 "moderate signal, typical for a device one or two rooms away.": "signal moyen, typique d’un appareil à une ou deux pièces.",
 "weak signal, device is far away or obstructed by walls/floors.": "signal faible, l’appareil est loin ou gêné par des murs/planchers.",
 "Lower numbers (closer to zero) = stronger signal = better.": "Des nombres plus petits (plus près de zéro) = signal plus fort = mieux.",
 "Think of it as a score where −40 is excellent and −100 is barely detectable.": "Voyez-le comme une note où −40 est excellent et −100 à peine détectable.",
-"PadSpan uses RSSI from multiple scanners simultaneously to triangulate a device's position. The pattern of strong vs. weak signals across your scanners creates a unique radio fingerprint for each location in your home. This is why calibration data from accurately placed beacons is so valuable — it teaches the system what those fingerprints look like at known positions.": "PadSpan utilise en même temps le RSSI de plusieurs récepteurs pour trianguler la position d’un appareil. Le motif de signaux forts et faibles sur vos récepteurs forme une empreinte radio unique pour chaque endroit de votre maison. C’est pourquoi les données d’étalonnage de balises bien placées sont si précieuses — elles apprennent au système à quoi ressemblent ces empreintes à des positions connues.",
+"PadSpan uses RSSI from multiple receivers simultaneously to triangulate a device's position. The pattern of strong vs. weak signals across your receivers creates a unique radio fingerprint for each location in your home. This is why calibration data from accurately placed beacons is so valuable — it teaches the system what those fingerprints look like at known positions.": "PadSpan utilise en même temps le RSSI de plusieurs récepteurs pour trianguler la position d’un appareil. Le motif de signaux forts et faibles sur vos récepteurs forme une empreinte radio unique pour chaque endroit de votre maison. C’est pourquoi les données d’étalonnage de balises bien placées sont si précieuses — elles apprennent au système à quoi ressemblent ces empreintes à des positions connues.",
 "Tip: Place at least 2–3 beacons per room for best results. Beacons near walls or corners are especially useful for triangulation.": "Conseil : placez au moins 2–3 balises par pièce pour de meilleurs résultats. Les balises près des murs ou des coins sont particulièrement utiles à la triangulation.",
 "Position Percentages": "Pourcentages de position",
 "Beacon Tune · Place Beacons": "Réglage des balises · Placer les balises",
@@ -31,7 +31,7 @@
 "Upload floor plan images in Mapping first, then return here to mark beacon reference positions.": "Téléversez d’abord des images de plans dans Plans, puis revenez ici pour marquer la position de référence des balises.",
 "EXPERIMENTAL": "EXPÉRIMENTAL",
 "Beacon Tune": "Réglage des balises",
-"Mark where beacons (AirTags, Tiles, key fobs) are right now on the 3D floor stack. Drag a beacon to reposition it — a 60-second capture of what the receivers hear starts automatically. After the timer finishes, calibration data is saved. A beacon you place from the list is pinned there as a fixed beacon, unless PadSpan knows it moves (a phone with its IRK, a Find My tag it has followed across an address change, anything you follow): that one goes back to live tracking after the capture, as does a labelled device shown at its room's centre. Moving a beacon that is already pinned moves its pin. Follow a tag that moves before placing it. Green circles show scanner positions for reference.": "Marquez sur la pile 3D des étages où se trouvent les balises (AirTags, Tiles, porte-clés) en ce moment. Faites glisser une balise pour la déplacer — une capture de 60 secondes de ce qu’entendent les récepteurs démarre d’elle-même. À la fin du minuteur, les données d’étalonnage sont enregistrées. Une balise placée depuis la liste y est épinglée comme balise fixe, sauf si PadSpan sait qu’elle bouge (un téléphone avec son IRK, une balise Find My suivie à travers un changement d’adresse, tout ce que vous suivez) : celle-ci revient au suivi en direct après la capture, comme un appareil nommé montré au centre de sa pièce. Déplacer une balise déjà épinglée déplace son repère. Suivez une balise qui bouge avant de la placer. Les cercles verts montrent la position des récepteurs pour repère.",
+"Mark where beacons (AirTags, Tiles, key fobs) are right now on the 3D floor stack. Drag a beacon to reposition it — a 60-second capture of what the receivers hear starts automatically. After the timer finishes, calibration data is saved. A beacon you place from the list is pinned there as a fixed beacon, unless PadSpan knows it moves (a phone with its IRK, a Find My tag it has followed across an address change, anything you follow): that one goes back to live tracking after the capture, as does a labelled device shown at its room's centre. Moving a beacon that is already pinned moves its pin. Follow a tag that moves before placing it. Green circles show receiver positions for reference.": "Marquez sur la pile 3D des étages où se trouvent les balises (AirTags, Tiles, porte-clés) en ce moment. Faites glisser une balise pour la déplacer — une capture de 60 secondes de ce qu’entendent les récepteurs démarre d’elle-même. À la fin du minuteur, les données d’étalonnage sont enregistrées. Une balise placée depuis la liste y est épinglée comme balise fixe, sauf si PadSpan sait qu’elle bouge (un téléphone avec son IRK, une balise Find My suivie à travers un changement d’adresse, tout ce que vous suivez) : celle-ci revient au suivi en direct après la capture, comme un appareil nommé montré au centre de sa pièce. Déplacer une balise déjà épinglée déplace son repère. Suivez une balise qui bouge avant de la placer. Les cercles verts montrent la position des récepteurs pour repère.",
 "All floors": "Tous les étages",
 "All layers hidden": "Tous les calques sont masqués",
 "Receiver: {name}": "Récepteur : {name}",
@@ -74,7 +74,7 @@
 "Auto-Cal:": "Étal. auto :",
 "ON": "ACTIVÉ",
 "OFF": "DÉSACTIVÉ",
-"Reset zoom (or press 0). Scroll to zoom, drag the map to pan.": "Réinitialiser le zoom (ou appuyez sur 0). Faites défiler pour zoomer, faites glisser le plan pour le déplacer.",
+"Reset zoom (or press 0). Ctrl + scroll to zoom, drag the map to pan.": "Réinitialiser le zoom (ou appuyez sur 0). Ctrl + défilement pour zoomer, faites glisser le plan pour le déplacer.",
 "{name} was dropped outside the map - put back where it was": "{name} a été lâchée hors du plan - remise à sa place",
 "Which map is it on right now?": "Sur quel plan est-elle en ce moment ?",
 "Floor {n}": "Étage {n}",
@@ -159,9 +159,9 @@
 "RSSI:": "RSSI :",
 "Seen:": "Vu :",
 "Conf:": "Conf. :",
-"Radios:": "Récepteurs :",
+"Receivers:": "Récepteurs :",
 "+{n} more": "+{n} autres",
-"No radio data available": "Aucune donnée de récepteur disponible",
+"No receiver data available": "Aucune donnée de récepteur disponible",
 "Calibration Guide": "Guide d’étalonnage",
 "Guided beacon placement for maximum accuracy.": "Placement guidé des balises pour une précision maximale.",
 "Start Guide": "Lancer le guide",
@@ -218,10 +218,6 @@
 "one": "1 plan non enregistré",
 "other": "{n} plans non enregistrés"
 },
-"{n} radios": {
-"one": "{n} radio",
-"other": "{n} radios"
-},
 "Purged {n} calibration points for {name}": {
 "one": "1 point d’étalonnage purgé pour {name}",
 "other": "{n} points d’étalonnage purgés pour {name}"
@@ -237,5 +233,11 @@
 "{n} samples": {
 "one": "1 échantillon",
 "other": "{n} échantillons"
-}
+},
+"That didn't work: {why}": "Cela n’a pas marché : {why}",
+"Hide": "Masquer",
+"Hidden devices": "Appareils masqués",
+"Show again": "Afficher à nouveau",
+"Receivers as beacons:": "Récepteurs comme balises :",
+"Each placed receiver that sends PadSpan's receiver iBeacon counts as a beacon pinned at that receiver. The other receivers then calibrate against it.": "Chaque récepteur placé qui émet l’iBeacon récepteur de PadSpan compte comme une balise épinglée à ce récepteur. Les autres récepteurs s’étalonnent alors sur elle."
 }

@@ -2445,7 +2445,7 @@
    "live": null
   },
   "scanner": {
-   "name": "Scanner",
+   "name": "Receiver",
    "group": "scanner",
    "category": "device",
    "params": [

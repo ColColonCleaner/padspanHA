@@ -293,17 +293,17 @@ export function render(ctx) {
         ctx.helpers.helpBtn("bluetooth_overview"),
       ]),
       el("div", { class: "bt-head-sub" },
-        t("Every scanner this install can see, and every advertisement they have heard recently.")),
+        t("Every receiver this install can see, and every advertisement they have heard recently.")),
     ]),
     el("div", { class: "bt-kpis" }, [
-      stat(radios.length, t("Scanners"), { title: t("BLE scanners reporting to this install") }),
+      stat(radios.length, t("Receivers"), { title: t("BLE receivers reporting to this install") }),
       // Active vs passive. ACTIVE transmits — it sends SCAN_REQ and reads the
       // SCAN_RSP that comes back; PASSIVE only listens. Read from `scan_mode`,
       // which bleak-esphome sets from the proxy's own firmware state report.
       // "auto" is shown separately rather than folded in: HA promotes an auto
       // scanner to active in short windows, so it is neither one nor the other.
       stat(_scanModeLabel(radios), t("Active / passive"),
-        { title: t("Active radios transmit scan requests and read the replies; passive radios only listen. Set per device in Settings → Devices & Services → ESPHome → Configure → Bluetooth scanning mode.") }),
+        { title: t("Active receivers transmit scan requests and read the replies; passive receivers only listen. Set per device in Settings → Devices & Services → ESPHome → Configure → Bluetooth scanning mode.") }),
       stat(adsAll.length, t("Recent ads"), { title: t("Advertisements in the current window") }),
       stat(diag.unique_cached || 0, t("Unique MACs"), { title: t("Distinct addresses cached") }),
       stat(_res.irk_devices || 0, t("Private BLE IRKs"),
@@ -542,7 +542,7 @@ export function render(ctx) {
           el("div", { class: "bt-notice-body" }, [
             el("div", { class: "bt-notice-title" }, t("The Bluetooth feed looks unhealthy")),
             el("div", { class: "bt-notice-sub" },
-              t("Usually the HA Bluetooth integration is not enabled, or the scanner API callback failed. The page still renders; the data may be empty.")),
+              t("Usually the HA Bluetooth integration is not enabled, or the receiver API callback failed. The page still renders; the data may be empty.")),
           ]),
           el("pre", { class: "pre", style: "width:100%;margin:8px 0 0" }, JSON.stringify(diag, null, 2)),
         ])
@@ -569,7 +569,7 @@ export function render(ctx) {
   const tabs = el("div", { class: "bt-seg", role: "tablist" }, [
     tabButton("visualization", t("Visualisation")),
     tabButton("monitor", t("Advertisements")),
-    tabButton("scanners", t("Scanners")),
+    tabButton("scanners", t("Receivers")),
     tabButton("irk_panel", t("IRK Manager")),
     tabButton("esphome_configs", t("ESPHome Configs")),
   ]);
@@ -581,7 +581,7 @@ export function render(ctx) {
       el("div", { class: "label" }, t("Search")),
       el("input", {
         class: "input",
-        placeholder: t("Name, address or scanner…"),
+        placeholder: t("Name, address or receiver…"),
         value: ctx.state.btFilter,
         oninput: e => {
           ctx.state.btFilter = e.target.value;
@@ -600,7 +600,7 @@ export function render(ctx) {
             ctx.actions.renderRooms();
           },
         },
-        sources.map(s => el("option", { value: s, ...(s === sourceSel ? { selected: "selected" } : {}) }, s === "all" ? t("All scanners") : s))
+        sources.map(s => el("option", { value: s, ...(s === sourceSel ? { selected: "selected" } : {}) }, s === "all" ? t("All receivers") : s))
       ),
     ]),
     el("div", { class: "field", style: "flex:0 0 90px" }, [
@@ -676,8 +676,8 @@ function renderScanners(ctx, radios, sources, adsAll) {
     Array.isArray(ctx.state.settings?.excluded_scanners) ? ctx.state.settings.excluded_scanners : []);
 
   if (!radios.length) {
-    return emptyState(el, "\u25CC", t("No scanners reported"),
-      t("If you expected scanners, check that Settings \u2192 Devices & services \u2192 Bluetooth is enabled in Home Assistant, and that your ESPHome proxies are online."));
+    return emptyState(el, "\u25CC", t("No receivers reported"),
+      t("If you expected receivers, check that Settings \u2192 Devices & services \u2192 Bluetooth is enabled in Home Assistant, and that your ESPHome proxies are online."));
   }
 
   const row = r => {
@@ -691,7 +691,7 @@ function renderScanners(ctx, radios, sources, adsAll) {
 
     const nameRow = el("div", { style: "display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0" }, [
       sid ? chip(el, sid, "sid", (name ? name + " \u00b7 " : "") + src) : null,
-      el("div", { class: "bt-scanner-name" }, name || src || t("Scanner")),
+      el("div", { class: "bt-scanner-name" }, name || src || t("Receiver")),
       r.lost     ? chip(el, t("lost"), "ok", t("Not heard from recently")) : null,
       r.disabled ? chip(el, t("disabled"), "violet") : null,
       excludedSrcs.has(src)
@@ -711,7 +711,7 @@ function renderScanners(ctx, radios, sources, adsAll) {
     const offsetInput = el("input", {
       type: "number", min: "-20", max: "20", step: "1",
       value: String(currentOffset),
-      title: t("RSSI offset in dBm — positive = scanner reads weaker than reality; negative = reads stronger"),
+      title: t("RSSI offset in dBm — positive = receiver reads weaker than reality; negative = reads stronger"),
       "aria-label": t("RSSI offset in dBm"),
     });
     const offsetSaveBtn = el("button", { class: "btn tiny" }, t("Set"));
@@ -802,7 +802,7 @@ function renderScanners(ctx, radios, sources, adsAll) {
       const rb = document.createElement("button");
       rb.className = "btn tiny bt-btn-danger";
       rb.textContent = t("Reset");
-      rb.title = t("Clear all stored data for this radio (calibration, placement, offsets, fingerprints)");
+      rb.title = t("Clear all stored data for this receiver (calibration, placement, offsets, fingerprints)");
       rb.addEventListener("click", (ev) => {
         ev.stopPropagation();
         resetWrap.innerHTML = "";
@@ -831,7 +831,7 @@ function renderScanners(ctx, radios, sources, adsAll) {
             if (sm.calibration?.readings_removed) parts.push(t("{n} cal reading(s)", { n: sm.calibration.readings_removed }));
             if (sm.adaptive?.room_pairs_removed) parts.push(t("{n} fingerprint(s)", { n: sm.adaptive.room_pairs_removed }));
             if (sm.settings?.offset_cleared) parts.push(t("offset cleared"));
-            ctx.toast(parts.length ? t("Radio reset: {what}", { what: parts.join(", ") }) : t("Radio reset"));
+            ctx.toast(parts.length ? t("Receiver reset: {what}", { what: parts.join(", ") }) : t("Receiver reset"));
             ctx.actions.renderRooms();
           } catch (e) {
             ctx.toast(t("Reset failed: {why}", { why: ctx.helpers.errorText(e) }), true);
@@ -924,7 +924,7 @@ function renderScanners(ctx, radios, sources, adsAll) {
       // Agreement is a proportion, so it is drawn as one: a filled track says
       // "how much" at a glance, and the numbers stay for the people who want them.
       healthBadge = el("div", { class: "bt-health", title:
-        t("How often this scanner agrees with the consensus room. Low agreement means placement, antenna or offset needs attention.") }, [
+        t("How often this receiver agrees with the consensus room. Low agreement means placement, antenna or offset needs attention.") }, [
         el("span", { class: "bt-health-dot", style: `background:${hColor}` }, ""),
         el("span", { style: `color:${hColor};font-weight:700` }, hLabel),
         el("span", { class: "bt-health-track" },
@@ -978,7 +978,7 @@ function renderScanners(ctx, radios, sources, adsAll) {
       ].filter(Boolean)),
     ]);
     div.style.cursor = "pointer";
-    div.title = t("Click to see devices heard by this scanner");
+    div.title = t("Click to see devices heard by this receiver");
     return div;
   };
 
@@ -1075,7 +1075,7 @@ function renderScanners(ctx, radios, sources, adsAll) {
   detailCard.appendChild(el("div", { class: "bt-panel-head" }, [
     _sid ? chip(el, _sid, "sid", selSrc) : null,
     el("div", { class: "bt-panel-title", style: "font-size:14px" }, selName),
-    el("div", { class: "bt-panel-sub" }, t("Everything this scanner can hear, strongest first.")),
+    el("div", { class: "bt-panel-sub" }, t("Everything this receiver can hear, strongest first.")),
     chip(el, `${_filteredAds.length} ${_quietMode ? "tracked" : "devices"}`, "quiet"),
     quietHiddenNote(el, _quietMode, uniqueAds.length - _filteredAds.length),
   ].filter(Boolean)));
@@ -1129,7 +1129,7 @@ function renderScanners(ctx, radios, sources, adsAll) {
       _quietMode ? t("No tracked devices here") : t("Nothing heard yet"),
       _quietMode
         ? t("Quiet mode only shows devices you have labelled, identified or followed.")
-        : t("This scanner has not reported an advertisement in the current window.")));
+        : t("This receiver has not reported an advertisement in the current window.")));
   } else {
     const tbody = el("tbody");
     for (const a of _filteredAds) {
@@ -1167,8 +1167,8 @@ function renderScanners(ctx, radios, sources, adsAll) {
   return el("div", { class: "grid-2" }, [
     el("div", { class: "bt-panel" }, [
       el("div", { class: "bt-panel-head" }, [
-        el("div", { class: "bt-panel-title" }, t("Scanners")),
-        el("div", { class: "bt-panel-sub" }, t("Pick one to see what it hears. Each row carries that scanner's own controls.")),
+        el("div", { class: "bt-panel-title" }, t("Receivers")),
+        el("div", { class: "bt-panel-sub" }, t("Pick one to see what it hears. Each row carries that receiver's own controls.")),
         chip(el, `${radios.length}`, "quiet"),
         ctx.actions.openReceivers && (!ctx.actions.canOpen || ctx.actions.canOpen("receivers")) ? el("button", { class: "btn tiny", "data-all-receivers": "bluetooth", onclick: () => ctx.actions.openReceivers() }, t("All receivers")) : null,
       ].filter(Boolean)),
@@ -1193,7 +1193,7 @@ function renderMonitor(ctx, ads, radios, objIndex) {
 
   if (!ads.length) {
     return emptyState(el, "\u25CC", t("No advertisements in this window"),
-      t("Widen Max rows, clear the filters, or give the scanners a moment — BLE devices advertise every few seconds."));
+      t("Widen Max rows, clear the filters, or give the receivers a moment — BLE devices advertise every few seconds."));
   }
 
   // ── Display helpers ────────────────────────────────────────────────────────
@@ -1364,7 +1364,7 @@ function renderMonitor(ctx, ads, radios, objIndex) {
       ["RSSI", a.rssi != null ? `${a.rssi} dBm` : "\u2014"],
       [t("TX Power"), a.tx_power != null ? `${a.tx_power} dBm` : "\u2014"],
       [t("Age"), ageText(a.age_s)],
-      [t("Scanner"), (_rsid(a.source) ? _rsid(a.source) + " " : "") + (a.source || "\u2014")],
+      [t("Receiver"), (_rsid(a.source) ? _rsid(a.source) + " " : "") + (a.source || "\u2014")],
       [t("Connectable"), a.connectable === true ? t("Yes") : a.connectable === false ? t("No") : t("Unknown")],
     ];
     card.appendChild(section(t("Signal"), sigRows));
@@ -1464,7 +1464,7 @@ function renderMonitor(ctx, ads, radios, objIndex) {
         ? el("div", { class: "bt-list bt-adv-list list-scroll" }, _monitorAds.map(row))
         : emptyState(el, "\u25CC", t("Nothing matches"),
             _qm ? t("Quiet mode hides everything untracked. Turn it off in the top bar to see the rest.")
-                : t("No advertisement matches the current search and scanner filter.")),
+                : t("No advertisement matches the current search and receiver filter.")),
     ]),
     details || el("div", { class: "bt-panel" }, [
       el("div", { class: "bt-panel-head" }, [el("div", { class: "bt-panel-title" }, t("Details"))]),
@@ -1520,7 +1520,7 @@ function renderVisualization(ctx, radios, ads, objIndex) {
 
   if (!radios.length && !ads.length) {
     return emptyState(el, "\u25CC", t("Nothing to draw yet"),
-      t("Waiting for the scanner list and the first advertisements. If this stays empty, the Health tab will say why."));
+      t("Waiting for the receiver list and the first advertisements. If this stays empty, the Health tab will say why."));
   }
 
   // ── SVG coordinate system ─────────────────────────────────────────────────
@@ -1818,7 +1818,7 @@ function renderVisualization(ctx, radios, ads, objIndex) {
     }
 
     // Column titles at the top of the SVG
-    s += `<text x="${sx - S_GAP}" y="${pad}" class="bt-viz-title" text-anchor="end" dominant-baseline="middle">${_escSvg(t("Scanners"))}</text>`;
+    s += `<text x="${sx - S_GAP}" y="${pad}" class="bt-viz-title" text-anchor="end" dominant-baseline="middle">${_escSvg(t("Receivers"))}</text>`;
     s += `<text x="${dx + D_GAP}" y="${pad}" class="bt-viz-title" text-anchor="start" dominant-baseline="middle">${_escSvg(t("Devices"))}</text>`;
 
     return s + `</svg>`;
@@ -1895,12 +1895,12 @@ function renderVisualization(ctx, radios, ads, objIndex) {
     el("div", { class: "bt-panel-head" }, [
       el("div", { class: "bt-panel-title" }, t("Who hears what")),
       el("div", { class: "bt-panel-sub" },
-        t("Each line is one scanner hearing one device; its colour is how strongly. Click either end for details.")),
+        t("Each line is one receiver hearing one device; its colour is how strongly. Click either end for details.")),
       el("span", { class: "bt-chip quiet" }, `${scannerNodes.length} \u00d7 ${deviceNodes.length}`),
     ]),
     svgWrap,
     el("div", { class: "muted", style: "margin-top:10px;font-size:12px" },
-      t("Narrow it with the scanner and search filters above.")),
+      t("Narrow it with the receiver and search filters above.")),
   ]);
 }
 
@@ -1917,7 +1917,7 @@ const ESPHOME_CONFIGS = [
     connection: "Ethernet",
     get badge() { return t("Maximum performance"); },
     badgeColor: "#06b6d4",
-    get description() { return t("Dual-core S3 with wired Ethernet. No WiFi means the radio is 100% available for BLE. Highest possible scan duty at 93.75%. Best for dedicated scanner deployments."); },
+    get description() { return t("Dual-core S3 with wired Ethernet. No WiFi means the radio is 100% available for BLE. Highest possible scan duty at 93.75%. Best for dedicated receiver deployments."); },
     get notes() {
       return [
         t("Scan duty 93.75% (300 ms window / 320 ms interval) — the maximum"),
@@ -2125,7 +2125,7 @@ text_sensor:
     connection: "WiFi",
     get badge() { return t("Dual-core — best WiFi"); },
     badgeColor: "#10b981",
-    get description() { return t("Dual-core Xtensa with PSRAM. BLE runs on core 1 while WiFi runs on core 0, so continuous scanning is safe. Best general-purpose WiFi scanner."); },
+    get description() { return t("Dual-core Xtensa with PSRAM. BLE runs on core 1 while WiFi runs on core 0, so continuous scanning is safe. Best general-purpose WiFi receiver."); },
     get notes() {
       return [
         t("Scan duty ~31% (100 ms window / 320 ms interval) — WiFi still needs airtime"),
@@ -2231,7 +2231,7 @@ text_sensor:
     connection: "WiFi",
     get badge() { return t("Minimal / passive"); },
     badgeColor: "#94a3b8",
-    get description() { return t("A stripped-down passive-only scanner that works on any ESP32 variant. Good starting point if you are unsure which board you have."); },
+    get description() { return t("A stripped-down passive-only receiver that works on any ESP32 variant. Good starting point if you are unsure which board you have."); },
     get notes() {
       return [
         t("Works on C3, C6, S3, and original ESP32"),
@@ -2244,7 +2244,7 @@ text_sensor:
 
 esphome:
   name: padspan-scanner
-  friendly_name: "PadSpan Scanner"
+  friendly_name: "PadSpan Receiver"
 
 esp32:
   board: esp32dev                 # change to your board
@@ -2810,7 +2810,7 @@ function renderIrkPanel(ctx, snap) {
     issues.push({ tone: "", text: t("The Private BLE Device integration is not installed. PadSpan resolves IRKs on its own regardless; installing it adds HA device entities you can automate on.") });
   }
   if (devices.length > 0 && rpaCount === 0) {
-    issues.push({ tone: "ok", text: t("IRKs are registered but nothing rotating is being heard. Check that the scanners are online and the devices are in range.") });
+    issues.push({ tone: "ok", text: t("IRKs are registered but nothing rotating is being heard. Check that the receivers are online and the devices are in range.") });
   }
   if (issues.length === 0) {
     issues.push({ tone: "good", text: t("Everything is working: the keys are loaded and rotating addresses are resolving.") });
@@ -2901,13 +2901,13 @@ function renderEsphomeConfigs(ctx) {
       el("div", { style: "flex:1;min-width:200px;background:var(--bt-inset);border:1px solid var(--bt-line);border-radius:10px;padding:11px 13px" }, [
         el("div", { class: "bt-kv-title", style: "margin:0 0 5px;border:none;padding:0" }, t("Scan parameters")),
         el("div", { class: "muted", style: "font-size:11px;line-height:1.5" },
-          t("interval and window must be multiples of 0.625 ms (one BLE time slot). 320 ms interval is the standard. WiFi scanners: window = 100 ms (31% duty). Ethernet scanners: window = 300 ms (93.75% duty).")
+          t("interval and window must be multiples of 0.625 ms (one BLE time slot). 320 ms interval is the standard. WiFi receivers: window = 100 ms (31% duty). Ethernet receivers: window = 300 ms (93.75% duty).")
         ),
       ]),
       el("div", { style: "flex:1;min-width:200px;background:var(--bt-inset);border:1px solid var(--bt-line);border-radius:10px;padding:11px 13px" }, [
         el("div", { class: "bt-kv-title", style: "margin:0 0 5px;border:none;padding:0" }, t("Why passive scanning")),
         el("div", { class: "muted", style: "font-size:11px;line-height:1.5" },
-          t("active: false means the scanner only listens — it never sends scan requests. This reduces RF contention, saves power, and is all PadSpan needs for RSSI-based presence. Active scanning is only needed if you want to connect to BLE devices.")
+          t("active: false means the receiver only listens — it never sends scan requests. This reduces RF contention, saves power, and is all PadSpan needs for RSSI-based presence. Active scanning is only needed if you want to connect to BLE devices.")
         ),
       ]),
     ]),
@@ -2924,10 +2924,10 @@ function renderEsphomeConfigs(ctx) {
           el("span", { class: "bt-chip ok" }, "#1 upgrade"),
         ]),
         el("div", { class: "muted", style: "font-size:12px;line-height:1.7;max-width:650px" },
-          "Adding an external antenna to your ESP32 scanner is the most impactful upgrade you can make. " +
+          "Adding an external antenna to your ESP32 receiver is the most impactful upgrade you can make. " +
           "The tiny PCB antennas on most boards have limited range and are easily blocked by enclosures. " +
           "An external antenna dramatically improves RSSI consistency, range, and positioning accuracy — " +
-          "often doubling effective coverage per scanner."
+          "often doubling effective coverage per receiver."
         ),
       ]),
     ]),
@@ -3102,7 +3102,7 @@ button:
     ),
     el("div", { class: "bt-notes" }, [
       el("div", { class: "bt-note" }, t("For iPhones and Apple Watches. Not for Android phones: they don't keep sending this key in the background; track them with the Companion app's BLE Transmitter")),
-      el("div", { class: "bt-note" }, t("Flash any spare ESP32 \u2014 only needed once per device, then reflash back to scanner duty")),
+      el("div", { class: "bt-note" }, t("Flash any spare ESP32 \u2014 only needed once per device, then reflash back to receiver duty")),
       el("div", { class: "bt-note ok" }, t("Third-party community project \u2014 not maintained by PadSpan")),
     ]),
     (() => {
@@ -3123,7 +3123,7 @@ button:
   const chipTable = Date.now() < _chipExpiry ? el("div", { class: "bt-panel" }, [
     el("div", { class: "bt-panel-head" }, [
       el("div", { class: "bt-panel-title" }, t("Which chip")),
-      el("div", { class: "bt-panel-sub" }, t("Scan duty is what decides how much a scanner actually hears.")),
+      el("div", { class: "bt-panel-sub" }, t("Scan duty is what decides how much a receiver actually hears.")),
     ]),
     (() => {
       const wrap = document.createElement("div");
@@ -3253,9 +3253,9 @@ button:
   const tips = el("div", { class: "bt-panel" }, [
     el("div", { style: "font-weight:700;margin-bottom:6px" }, t("Tips for Best Results")),
     el("div", { class: "muted", style: "display:flex;flex-direction:column;gap:6px;font-size:12px;line-height:1.55" }, [
-      el("div", {}, t("1. Use Ethernet S3 boards for dedicated rooms — 3x the scan coverage of WiFi scanners.")),
-      el("div", {}, t("2. Place scanners at chest height (1.2 m) for best RSSI consistency with carried devices.")),
-      el("div", {}, t("3. After flashing, check Bluetooth → Scanners tab — PadSpan shows IP, WiFi signal, and SSID automatically from these configs.")),
+      el("div", {}, t("1. Use Ethernet S3 boards for dedicated rooms — 3x the scan coverage of WiFi receivers.")),
+      el("div", {}, t("2. Place receivers at chest height (1.2 m) for best RSSI consistency with carried devices.")),
+      el("div", {}, t("3. After flashing, check Bluetooth → Receivers tab — PadSpan shows IP, WiFi signal, and SSID automatically from these configs.")),
       el("div", {}, t("4. The diagnostic sensors (IP, signal, temp) appear in HA as entities and PadSpan reads them with zero extra setup.")),
       el("div", {}, t("5. For Ethernet boards: adjust the ethernet: section pins to match your specific board (W5500, LAN8720, etc).")),
       el("div", {}, t("6. All configs use active: false (passive scanning). PadSpan only needs RSSI — active scanning adds no benefit and wastes airtime.")),

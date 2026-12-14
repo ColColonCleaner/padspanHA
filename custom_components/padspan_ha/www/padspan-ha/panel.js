@@ -2010,7 +2010,7 @@ class PadSpanHaApp extends HTMLElement {
     card.appendChild(el("div", { style: "font-size:12px;color:#cbd5e1;line-height:1.55;margin-bottom:8px" },
       [t("PadSpan shows your whole house on one screen: who's in which room, your floor plan in 3D and every light in its place."),
        t("It gets better with every release. It is developed against one house, so the biggest help is seeing what other houses look like."),
-       t("Opt in and once a day it sends counts only: scanners, floors, rooms, calibration points, which features are on, whether positioning and identity resolution are actually working, how hard the machine works and what class of machine it is, and how many warnings each part logged."),
+       t("Opt in and once a day it sends counts only: receivers, floors, rooms, calibration points, which features are on, whether positioning and identity resolution are actually working, how hard the machine works and what class of machine it is, and how many warnings each part logged."),
        t("Never addresses, keys, names, coordinates or timestamps. Off until you say yes, and Settings → Tracking turns it off again any time."),
        t("Now and then the developer invites houses that report to try something, like a free year of Pro. You can say no.")].join(" ")));
     const out = el("pre", { class: "pre", style: "display:none;margin:0 0 8px;max-height:260px;overflow:auto;font-size:11px" });
@@ -3328,7 +3328,7 @@ class PadSpanHaApp extends HTMLElement {
       // Only when the server made the switch, not someone's own click or
       // another tab.
       if(this.state.settings?.onboarding?.live_first === "switched")
-        this._toast(t("PadSpan found your Bluetooth scanners: this is your own house now."));
+        this._toast(t("PadSpan found your Bluetooth receivers: this is your own house now."));
       await this._refreshAll(false);
       this._startPolling();
       this._scheduleRender();
@@ -5010,7 +5010,7 @@ class PadSpanHaApp extends HTMLElement {
       // Unsure (positioning_unsure, off by default): the room is kept on thin evidence
       if (obj.room_unsure) {
         statusItems.push(el("div", {class:"muted", style:"font-size:11px"},
-          obj.room_unsure === "few_scanners" ? t("Room unsure: fewer than 3 scanners hear it") : t("Room unsure: no calibration point matches it well")));
+          obj.room_unsure === "few_scanners" ? t("Room unsure: fewer than 3 receivers hear it") : t("Room unsure: no calibration point matches it well")));
       }
       // KNN calibration confidence
       if (obj.knn_confidence > 0) {
@@ -5118,7 +5118,7 @@ class PadSpanHaApp extends HTMLElement {
       const diagWrap = el("div", {});
       diagWrap.innerHTML = evidenceSvg;
       body.appendChild(el("div", {}, [
-        el("div", {style:"font-weight:600;margin-bottom:6px"}, t("Evidence — distance from each scanner")),
+        el("div", {style:"font-weight:600;margin-bottom:6px"}, t("Evidence — distance from each receiver")),
         diagWrap,
       ]));
     }
@@ -5383,11 +5383,11 @@ class PadSpanHaApp extends HTMLElement {
 
     // Radios in room
     const radioSection = el("div", {}, [
-      el("div", {style:"font-weight:600;margin-bottom:6px"}, t("Bluetooth scanners ({n})", { n: radios.length })),
+      el("div", {style:"font-weight:600;margin-bottom:6px"}, t("Bluetooth receivers ({n})", { n: radios.length })),
     ]);
     if(radios.length){
       for(const r of radios){
-        const rName = r.display_name || r.name || r.source || t("Scanner");
+        const rName = r.display_name || r.name || r.source || t("Receiver");
         const sid = radioShortId(r.source || "");
         const rRow = el("div", {style:"display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #0d1f12"}, [
           el("span", {style:"font-family:monospace;font-weight:700;font-size:12px;letter-spacing:.04em;color:#52b788;flex-shrink:0"}, sid),
@@ -5401,7 +5401,7 @@ class PadSpanHaApp extends HTMLElement {
         radioSection.appendChild(rRow);
       }
     } else {
-      radioSection.appendChild(el("div", {class:"muted", style:"font-size:12px"}, t("No Bluetooth scanners assigned to this room.")));
+      radioSection.appendChild(el("div", {class:"muted", style:"font-size:12px"}, t("No Bluetooth receivers assigned to this room.")));
     }
     body.appendChild(radioSection);
 
@@ -5431,7 +5431,7 @@ class PadSpanHaApp extends HTMLElement {
       };
     }).sort((a,b) => (b.srcRssi ?? -999) - (a.srcRssi ?? -999));
 
-    const name = scanner.display_name || scanner.name || scanner.source || t("Scanner");
+    const name = scanner.display_name || scanner.name || scanner.source || t("Receiver");
     const sid  = radioShortId(scanner.source || "");
     const body = el("div", {style:"display:flex;flex-direction:column;gap:14px"});
 
@@ -5467,13 +5467,13 @@ class PadSpanHaApp extends HTMLElement {
     // Lost toggle button
     const lostBtn = el("button", {class:"btn tiny"+(scanner.lost?" primary":""),
       style: scanner.lost ? "border-color:#f59e0b;color:#f59e0b" : "border-color:#7d5c2b"
-    }, scanner.lost ? t("Restore Radio") : t("Mark as Lost"));
+    }, scanner.lost ? t("Restore Receiver") : t("Mark as Lost"));
     lostBtn.addEventListener("click", async ()=>{
       lostBtn.disabled = true;
       try {
         await this._callWS({ type:"padspan_ha/radio_lost_set", source: scanner.source||"", lost: !scanner.lost });
         this._closeModal();
-        this._toast(scanner.lost ? t("Radio restored.") : t("Radio marked as Lost."));
+        this._toast(scanner.lost ? t("Receiver restored.") : t("Receiver marked as Lost."));
         await this._getLiveSnapshot();
         this._scheduleRender();
       } catch(e) {
@@ -5485,13 +5485,13 @@ class PadSpanHaApp extends HTMLElement {
     // Disabled toggle button
     const disabledBtn = el("button", {class:"btn tiny"+(scanner.disabled?" primary":""),
       style: scanner.disabled ? "border-color:#c084fc;color:#c084fc" : "border-color:#5b3b7a"
-    }, scanner.disabled ? t("Re-enable Radio") : t("Mark as Disabled"));
+    }, scanner.disabled ? t("Re-enable Receiver") : t("Mark as Disabled"));
     disabledBtn.addEventListener("click", async ()=>{
       disabledBtn.disabled = true;
       try {
         await this._callWS({ type:"padspan_ha/radio_disabled_set", source: scanner.source||"", disabled: !scanner.disabled });
         this._closeModal();
-        this._toast(scanner.disabled ? t("Radio re-enabled.") : t("Radio marked as Disabled."));
+        this._toast(scanner.disabled ? t("Receiver re-enabled.") : t("Receiver marked as Disabled."));
         await this._getLiveSnapshot();
         this._scheduleRender();
       } catch(e) {
@@ -5537,7 +5537,7 @@ class PadSpanHaApp extends HTMLElement {
         devSection.appendChild(dRow);
       }
     } else {
-      devSection.appendChild(el("div", {class:"muted", style:"font-size:12px"}, t("No objects currently visible from this scanner.")));
+      devSection.appendChild(el("div", {class:"muted", style:"font-size:12px"}, t("No objects currently visible from this receiver.")));
     }
     body.appendChild(devSection);
 
@@ -5547,7 +5547,7 @@ class PadSpanHaApp extends HTMLElement {
       el("span", {style:"font-family:monospace;font-size:11px;color:#94a3b8"}, scanner.source || "—"),
     ]));
 
-    this._openModal(name, body, t("Bluetooth scanner · {area}", { area: scanner.area_name || t("unassigned") }));
+    this._openModal(name, body, t("Bluetooth receiver · {area}", { area: scanner.area_name || t("unassigned") }));
   }
 
   // ── View Rendering & Re-render Guards ────────────────────────────────────────
@@ -5834,7 +5834,7 @@ class PadSpanHaApp extends HTMLElement {
         msg.style.cssText = "flex:1;font-size:12px;color:#fca5a5;line-height:1.5";
         // Plain text through t() (no markup in a translation): the heading, then the sentence.
         msg.appendChild(el("b", { style: "font-size:13px;display:block" }, t("Bluetooth feed unavailable")));
-        msg.appendChild(document.createTextNode(t("PadSpan™ can't see BLE scanners. This usually means Home Assistant needs a full restart (Settings → System → Restart) — a reload isn't enough after first install.")));
+        msg.appendChild(document.createTextNode(t("PadSpan™ can't see BLE receivers. This usually means Home Assistant needs a full restart (Settings → System → Restart) — a reload isn't enough after first install.")));
         const dismissBtn = document.createElement("button");
         dismissBtn.className = "btn inline";
         dismissBtn.style.cssText = "padding:2px 8px;font-size:11px;color:#fca5a5;border-color:#7f1d1d;flex-shrink:0";

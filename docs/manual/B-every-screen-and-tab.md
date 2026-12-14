@@ -14,14 +14,14 @@ button explains it in the panel.
 | **Live Tracker** | The live map on its own, full screen, for a wall tablet or a second screen. | – |
 | **Follow** | One person or thing: its room now, its movements, Locate (Pro or Presence insights) and alerts when it moves. | – |
 | **Devices** | Every device PadSpan tracks or hears, in four lists, and the device registry. | – |
-| **Bluetooth** | What each receiver hears, and the IRK Manager for phones and watches. | **Visualisation**, **Advertisements**, **Scanners**, **IRK Manager**, **ESPHome Configs** |
+| **Bluetooth** | What each receiver hears, and the IRK Manager for phones and watches. | **Visualisation**, **Advertisements**, **Receivers**, **IRK Manager**, **ESPHome Configs** |
 | **Presence** | For experts: which rooms each device has been seen in, and what each receiver hears. | – |
 | **Monitor** | What PadSpan hears, in numbers, and Export for support. | – |
 | **Setup** | The steps from a floor plan to a calibrated map, in order. | – |
 | **Mapping** | Floor plans, their scale, rooms, receivers, floors, and the Atlas builder. | **Library**, **Upload**, **Edit**, **3D Stack**, **Layout**, **Atlas builder**, **Export**, **Help**, **Furnish (with Live Aboard on)** |
 | **Rooms** | Every room's settings in one place: colour, outline, ceiling height, receivers, who is in it. | – |
 | **Receivers** | Every receiver in one table: room, floor, height, signal adjustment, status. | – |
-| **Settings** | Every setting, in tabs. | **Appearance**, **Scanner Map**, **Tracking**, **Features**, **AI**, **Atlas**, **UI Structure**. **Tracking** is in sections: Rooms and timing, Phones and guest tags, What the panel shows, Positioning and calibration, Receivers, Performance, Home Assistant and integrations, Privacy, updates and feedback |
+| **Settings** | Every setting, in tabs. | **Appearance**, **Receiver Map**, **Tracking**, **Features**, **AI**, **Atlas**, **UI Structure**. **Tracking** is in sections: Rooms and timing, Phones and guest tags, What the panel shows, Positioning and calibration, Receivers, Performance, Home Assistant and integrations, Privacy, updates and feedback |
 | **Manage** | Data clean-ups, backups, Home Assistant entities, alerts by email or phone, logs, Factory Reset. | **Data**, **HA Entities**, **Beacon Characteristics**, **History**, **Events**, **Logs**, **Factory Reset** |
 | **Training** | Animated walkthroughs and the Full Manual, inside the panel. | – |
 | **Calibration** | Teach PadSpan what each spot sounds like, and see how accurate it is. | **Results**, **Tune**, **Beacon Tune**, **Beacon and floor**, **Pin & Listen**, **Roam**, **Model**, **Accuracy by spot** |

@@ -284,7 +284,7 @@ export function render(ctx){
       el("th",{},t("Name / Address")),
       el("th",{},t("Signal")),
       el("th",{},t("Last seen")),
-      el("th",{},t("Scanner")),
+      el("th",{},t("Receiver")),
       el("th",{},t("Follow")),
       el("th",{},t("Tag")),
     ])),
@@ -861,7 +861,7 @@ export function render(ctx){
 
   const inventorySection = el("div",{class:"card"},[
     el("div",{class:"row",style:"margin-bottom:8px"},[
-      el("div",{class:"h2",style:"flex:1"}, _quietMode ? t("Tracked Objects") : t("BLE Scanner Detections")),
+      el("div",{class:"h2",style:"flex:1"}, _quietMode ? t("Tracked Objects") : t("BLE Receiver Detections")),
       helpBtn("objects"),
       _quietMode
         ? el("span",{class:"badge",style:"background:#0a2a1a;color:#52b788;border-color:#166534;font-weight:700"}, t("Quiet Mode"))
@@ -899,7 +899,7 @@ export function render(ctx){
       })()]),
     allObjects.length
       ? el("div",{class:"table-scroll"}, objTable)
-      : el("div",{class:"muted"}, isLive ? t("Waiting for scanner data…") : t("Switch to Live mode to see real BLE detections.")),
+      : el("div",{class:"muted"}, isLive ? t("Waiting for receiver data…") : t("Switch to Live mode to see real BLE detections.")),
   ]);
 
   // ── Walk-to-Identify bar (advanced/dev mode) ─────────────────────────────

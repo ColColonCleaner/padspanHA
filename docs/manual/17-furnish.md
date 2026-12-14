@@ -162,7 +162,7 @@ renamed, the piece follows it; if it is deleted, the piece shows **Unlinked** an
 - People are never shared: figures live only in this house's 3D file. Deleting a person in Home
   Assistant takes their figure with it.
 
-**Show people** and **Show tags & scanners**, in Settings or in Live Aboard's **Views ▾**, show or
+**Show people** and **Show tags & receivers**, in Settings or in Live Aboard's **Views ▾**, show or
 hide them.
 
 ## Sharing a piece

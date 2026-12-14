@@ -74,7 +74,7 @@ class Outside:
         """checks("v1", Tests="failure"): every check, success unless said.
         A word that is a status (in_progress, queued) is a run not finished;
         None leaves the check out, as one GitHub has not started."""
-        names = {"Tests": "Tests", "RealHA": "Real Home Assistant", "Hassfest": "Hassfest Validation", "HACS": "HACS Validation"}
+        names = {"Tests": "Tests", "Hassfest": "Hassfest Validation", "HACS": "HACS Validation"}
         assert tuple(names.values()) == R.TAG_CHECKS and not set(words) - set(names)
         runs = []
         for key, name in names.items():
@@ -288,7 +288,7 @@ def test_a_timeout_leaves_the_draft_and_says_it_timed_out(monkeypatch, outside, 
 
 
 def test_the_wait_says_each_change_and_ends_when_all_are_done(capsys):
-    polls = [{"Tests": "queued", "RealHA": None, "Hassfest": None, "HACS": None},
+    polls = [{"Tests": "queued", "Hassfest": None, "HACS": None},
              {"Tests": "in_progress", "Hassfest": "in_progress", "HACS": "success"},
              {"Tests": "in_progress", "Hassfest": "success", "HACS": "success"},
              {"Tests": "success", "Hassfest": "success", "HACS": "success"}]
@@ -305,8 +305,8 @@ def test_the_wait_says_each_change_and_ends_when_all_are_done(capsys):
                          sleep=lambda s: clock.__setitem__("t", clock["t"] + s)) is True
     assert asked == [SHA] * 4 and clock["t"] == 3 * R.CI_POLL_S
     out = capsys.readouterr().out
-    assert ("waiting for Tests, Real Home Assistant, Hassfest Validation, HACS Validation  "
-            "[Tests: queued; Real Home Assistant: not started; ") in out
+    assert ("waiting for Tests, Hassfest Validation, HACS Validation  "
+            "[Tests: queued; Hassfest Validation: not started; ") in out
     assert "waiting for Tests, Hassfest Validation  [" in out and "waiting for Tests  [" in out
     assert out.count("ok ") == len(R.TAG_CHECKS) and "!!" not in out
 

@@ -85,7 +85,7 @@ export function tuneRadioSig(state) {
 export function tuneWriteBlock(state) {
   const phase = tuneLivePhase(state);
   if (phase === "live") return null;
-  if (phase === "sample") return "Sample mode shows demo radios — switch to Live mode to place or save receivers.";
+  if (phase === "sample") return "Sample mode shows demo receivers — switch to Live mode to place or save receivers.";
   return "Waiting for live data from Home Assistant — try again in a moment.";
 }
 

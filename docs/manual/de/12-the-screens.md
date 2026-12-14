@@ -110,7 +110,7 @@ hierher.
 Die Live-Karte für sich allein, so groß, wie der Bildschirm es zulässt: gut für ein Wand-Tablet oder
 einen zweiten Bildschirm.
 
-- Zieh, um die Karte zu verschieben; das Mausrad oder zwei Finger zoomen; **+**, **−** und **⌂** in
+- Zieh, um die Karte zu verschieben; Strg mit dem Mausrad oder zwei Finger zoomen (das Mausrad allein blättert die Seite); **+**, **−** und **⌂** in
   der Ecke tun dasselbe, und ⌂ setzt die Ansicht zurück. **Search objects, rooms, scanners…** findet
   eines und bewegt die Karte dorthin.
 - Oben links: die Zahl der Räume, der benannten Geräte (Tracked) und der Empfänger (Radios). Oben

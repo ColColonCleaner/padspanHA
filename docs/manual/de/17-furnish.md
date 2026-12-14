@@ -182,7 +182,7 @@ bleibt, wo es ist.
 - Personen werden nie geteilt: Figuren liegen nur in der 3D-Datei dieses Hauses. Löschst du eine
   Person in Home Assistant, verschwindet ihre Figur mit ihr.
 
-**Show people** und **Show tags & scanners**, in den Einstellungen oder in **Views ▾** von Live
+**Show people** und **Show tags & receivers**, in den Einstellungen oder in **Views ▾** von Live
 Aboard, blenden sie ein oder aus.
 
 ## Ein Stück teilen

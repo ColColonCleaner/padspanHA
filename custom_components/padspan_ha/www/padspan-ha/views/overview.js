@@ -355,7 +355,7 @@ export function renderClassic(ctx){
     const r = radios || [];
     const areas = (liveSnap && Array.isArray(liveSnap.rooms_discovered)) ? liveSnap.rooms_discovered : [];
     body.appendChild(el("div",{class:"controls"},[
-      el("span",{class:"badge"}, tn(r.length, "{n} radio", "{n} radios")),
+      el("span",{class:"badge"}, tn(r.length, "{n} receiver", "{n} receivers")),
       el("span",{class:"badge"}, t("Areas read from HA device registry")),
     ]));
     const rows = r.map((x)=>{
@@ -403,9 +403,9 @@ export function renderClassic(ctx){
         el("th",{}, t("Area")),
         el("th",{}, ""),
       ])),
-      el("tbody",{}, rows.length?rows:el("tr",{}, el("td",{colspan:8}, t("No radios found. (Switch to Live mode + ensure Bluetooth is enabled in HA.)"))))
+      el("tbody",{}, rows.length?rows:el("tr",{}, el("td",{colspan:8}, t("No receivers found. (Switch to Live mode + ensure Bluetooth is enabled in HA.)"))))
     ])));
-    ctx.actions.openModal(t("Bluetooth Radios"), body, t("ID = 3-letter label code · Areas read from HA device registry"));
+    ctx.actions.openModal(t("Bluetooth Receivers"), body, t("ID = 3-letter label code · Areas read from HA device registry"));
   }
 
   // The area-picker sub-modal opened from a radio's Assign/Change button.
@@ -482,7 +482,7 @@ export function renderClassic(ctx){
     });
     const radioLabel = [sid, radio.display_name || radio.name || radio.source].filter(Boolean).join("  ·  ");
     const body = el("div",{},[
-      el("div",{class:"muted", style:"margin-bottom:8px"}, t("Radio: {name}", { name: radioLabel })),
+      el("div",{class:"muted", style:"margin-bottom:8px"}, t("Receiver: {name}", { name: radioLabel })),
       radio.lost     ? el("div",{style:"color:#f59e0b;font-size:12px;margin-bottom:8px"}, t("⚠ Currently marked as Lost. Select a room to restore it.")) : null,
       radio.disabled ? el("div",{style:"color:#c084fc;font-size:12px;margin-bottom:8px"}, t("⊘ Currently Disabled. Select a room to re-enable it.")) : null,
       el("div",{style:"color:#94a3b8;font-size:12px;margin-bottom:10px"}, areas.length ? t("Select an HA area for this receiver:") : t("No HA areas found. Add areas in HA Settings → Areas, labels & zones.")),
@@ -2923,14 +2923,14 @@ export function renderClassic(ctx){
 
       // Bottom summary
       const rc = roomRadios.length, oc = roomObjs.length;
-      const sumTxt = [rc ? tn(rc, "{n} radio", "{n} radios") : "", oc ? tn(oc, "{n} obj", "{n} objs") : ""].filter(Boolean).join(" · ") || t("no devices");
+      const sumTxt = [rc ? tn(rc, "{n} receiver", "{n} receivers") : "", oc ? tn(oc, "{n} obj", "{n} objs") : ""].filter(Boolean).join(" · ") || t("no devices");
       s += `<text x="${x + BW - 8}" y="${y + BH - 7}" text-anchor="end" fill="${color}77" font-size="10">${_esc(sumTxt)}</text>`;
     });
 
     // Unassigned radios row
     if(unassignedRadios.length){
       const uy = svgH + GAP;
-      s += `<text x="${PX}" y="${uy + 14}" fill="#94a3b8" font-size="12" font-weight="600">${_esc(t("Radios not yet assigned to an HA area"))}</text>`;
+      s += `<text x="${PX}" y="${uy + 14}" fill="#94a3b8" font-size="12" font-weight="600">${_esc(t("Receivers not yet assigned to an HA area"))}</text>`;
       unassignedRadios.slice(0,6).forEach((r, ri) => {
         const rx = PX + 20 + ri * 140, ry = uy + 42;
         const rName = (r.display_name || r.name || r.source || t("Unknown")).substring(0, 16);
@@ -3086,8 +3086,8 @@ export function renderClassic(ctx){
         const ag = res.all_room_geometry || {};
         const agKeys = Object.keys(ag);
         lines.push(`=== PadSpan Positioning Diagnostics ===`);
-        lines.push(`BLE: ${seed.method||"?"} | ${seed.scanner_count||0} scanners | ${st.active||0} active devices of ${st.total||0}`);
-        lines.push(`Scanner positions: ${res.scanner_positions||0} | Room polygons: ${agKeys.length} | Spatial OK: ${st.spatial_ok||0} | OUTSIDE_ALL: ${st.outside_all||0}`);
+        lines.push(`BLE: ${seed.method||"?"} | ${seed.scanner_count||0} receivers | ${st.active||0} active devices of ${st.total||0}`);
+        lines.push(`Receiver positions: ${res.scanner_positions||0} | Room polygons: ${agKeys.length} | Spatial OK: ${st.spatial_ok||0} | OUTSIDE_ALL: ${st.outside_all||0}`);
         if (seed.error) lines.push(`BLE ERROR: ${seed.error}`);
         lines.push("");
         // Per device: decision chain
@@ -3107,7 +3107,7 @@ export function renderClassic(ctx){
           }
           // Line 4: top scanners
           const top = (d.scanners || []).map(s => `${s.room}=${s.rssi}[${s.floor}]`).join(", ");
-          lines.push(`  scanners(${d.ema_count}/${d.ema_with_pos}pos): ${top}`);
+          lines.push(`  receivers(${d.ema_count}/${d.ema_with_pos}pos): ${top}`);
           // Line 5: vote window
           if (d.votes && d.votes.length) {
             // Abbreviate room names for compactness
@@ -3548,16 +3548,16 @@ export function renderClassic(ctx){
     ]),
     el("div",{class:"card"},[
       el("div",{class:"kpi"},[
-        el("div",{class:"k"}, t("Bluetooth radios")),
+        el("div",{class:"k"}, t("Bluetooth receivers")),
         el("div",{class:"v"}, liveLoading ? "--" : String(radiosCount)),
       ]),
       (!liveLoading && radioModeLabel)
         ? el("div",{style:"margin-top:-2px;color:#94a3b8;font-size:12px",
-             title:t("Active radios transmit scan requests and read the replies. Passive radios only listen. Set per device in Settings → Devices & Services → ESPHome → Configure.")},
+             title:t("Active receivers transmit scan requests and read the replies. Passive receivers only listen. Set per device in Settings → Devices & Services → ESPHome → Configure.")},
             radioModeLabel)
         : null,
       el("div",{class:"row"},[
-        el("button",{class:"btn", style:"width:auto", onclick: openRadiosList}, t("View radios list")),
+        el("button",{class:"btn", style:"width:auto", onclick: openRadiosList}, t("View receivers list")),
       ]),
       el("div",{style:"margin-top:8px;color:#94a3b8;font-size:12px"}, dataMode==="live" ? t("Live snapshot") : !modeKnown ? t("Connecting to Home Assistant…") : t("Sample data — switch to Live to see your real devices"))
     ]),
@@ -3587,7 +3587,7 @@ export function renderClassic(ctx){
           el("div",{class:"v",style:`color:${color}`}, t("{n} pts", { n: usable })),
         ]),
         el("div",{style:"font-size:11px;color:#94a3b8;margin-top:4px"},
-          parts.join(" · ") + (cs.scanners ? " · " + tn(cs.scanners, "{n} scanner", "{n} scanners") : "") + (cs.maps ? " · " + tn(cs.maps, "{n} map", "{n} maps") : "")),
+          parts.join(" · ") + (cs.scanners ? " · " + tn(cs.scanners, "{n} receiver", "{n} receivers") : "") + (cs.maps ? " · " + tn(cs.maps, "{n} map", "{n} maps") : "")),
         el("div",{style:`font-size:11px;margin-top:4px;color:${color}`,title:algoTech},
           t("Positioning: {status}", { status: statusText })),
         !storeOk ? el("div",{style:"font-size:11px;margin-top:4px;color:#f87171;font-weight:600"},
@@ -3605,7 +3605,7 @@ export function renderClassic(ctx){
           const diagBody = el("div",{style:"display:none;margin-top:4px"});
           diagBody.appendChild(el("div",{}, t("Cal sources: {cal} · Live signal sources: {live} · Overlap: {both}", { cal: (cs.cal_sources||[]).length, live: (cs.ema_sources||[]).length, both: cs.source_overlap })));
           if (cs.source_overlap === 0) diagBody.appendChild(el("div",{style:"color:#f87171;font-weight:600;margin-top:3px"},
-            t("No scanner overlap between calibration data and live objects — cannot match!")));
+            t("No receiver overlap between calibration data and live objects — cannot match!")));
           if (cs.source_overlap === 0 && (cs.cal_sources||[]).length > 0 && (cs.ema_sources||[]).length > 0)
             diagBody.appendChild(el("div",{style:"color:#f59e0b;margin-top:3px"},
               `Cal: ${(cs.cal_sources||[]).slice(0,3).join(", ")} · Live: ${(cs.ema_sources||[]).slice(0,3).join(", ")}`));
@@ -3614,7 +3614,7 @@ export function renderClassic(ctx){
               el("div",{}, t("{key}: {n} smoothed, {shared} overlap cal", { key: d.key, n: d.ema_scanners, shared: d.shared_with_cal })),
               d.knn_result ? el("div",{style:"color:#52b788"},
                 `→ conf=${(d.knn_result.confidence*100).toFixed(0)}% room=${d.knn_result.room} k=${d.knn_result.k_used} shared=${d.knn_result.shared_scanners||"?"}`) :
-                el("div",{style:"color:#f87171"}, "→ " + (d.shared_with_cal > 0 ? t("locate returned null") : t("no shared scanners"))),
+                el("div",{style:"color:#f87171"}, "→ " + (d.shared_with_cal > 0 ? t("locate returned null") : t("no shared receivers"))),
             ]));
           });
           diagWrap.appendChild(diagBody);

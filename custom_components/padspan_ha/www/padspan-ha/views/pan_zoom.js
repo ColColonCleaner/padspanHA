@@ -74,7 +74,11 @@ export function attachPanZoom(viewport, inner, opts = {}) {
     (opts.exclude ? "," + opts.exclude : "");
   const isExcluded = (t) => t.closest && t.closest(_excludeSel);
 
+  // The wheel zooms only with Ctrl or Cmd held. A plain wheel scrolls the
+  // page past the map. A trackpad pinch arrives as a wheel with ctrlKey set,
+  // so it still zooms, and a touch pinch uses the touch path below.
   viewport.addEventListener("wheel", (e) => {
+    if (!e.ctrlKey && !e.metaKey) return;
     e.preventDefault();
     const r = viewport.getBoundingClientRect();
     zoomAt(e.clientX - r.left, e.clientY - r.top, e.deltaY < 0 ? 1.12 : 0.89);

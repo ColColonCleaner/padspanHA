@@ -30,7 +30,7 @@
 //              nudged apart from another there, dimmed, "room only" on their
 //              card, in Live Aboard and on the flat map alike
 //   pinned     a tag pinned on the map stands at its pin whatever it reads
-//   switches   Show people and Show tags & scanners in Views ▾: an admin's
+//   switches   Show people and Show tags & receivers in Views ▾: an admin's
 //              tap saves the setting; anyone else sees it on or off
 //   follow     Follow keeps the camera on someone as they walk, on the
 //              capped clock; a touch lets go
@@ -429,10 +429,10 @@ await tryCase("pinned: a tag pinned on the map stands at its pin, reading after 
 });
 
 // ── the switches in Views ▾ ─────────────────────────────────────────────────
-await tryCase("switches: Show people and Show tags & scanners in Views ▾, saved by an admin, shown on or off to anyone else", async () => {
+await tryCase("switches: Show people and Show tags & receivers in Views ▾, saved by an admin, shown on or off to anyone else", async () => {
   H.settings = SET({ atlas_3d_tags: false }); H.admin = true; H.saved.length = 0; poll();
   click(btnByText("Views ▾"));
-  const people = btnByText("Show people: On"), tags = btnByText("Show tags & scanners: Off");
+  const people = btnByText("Show people: On"), tags = btnByText("Show tags & receivers: Off");
   const admin = { people: !!people && people.getAttribute("aria-checked") === "true" && !people.disabled, tags: !!tags && tags.getAttribute("aria-checked") === "false" };
   click(tags);
   await settle();
@@ -443,7 +443,7 @@ await tryCase("switches: Show people and Show tags & scanners in Views ▾, save
   if (ro && !ro.disabled) click(ro);
   await settle();
   H.admin = true; H.settings = SET(); poll();
-  check("switches: Show people and Show tags & scanners in Views ▾, saved by an admin, shown on or off to anyone else",
+  check("switches: Show people and Show tags & receivers in Views ▾, saved by an admin, shown on or off to anyone else",
     admin.people && admin.tags && JSON.stringify(saved) === JSON.stringify([["atlas_3d_tags", true]]) && ro && ro.disabled && H.saved.length === 0,
     { admin, saved, ro: ro && ro.disabled, after: H.saved });
 });

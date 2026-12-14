@@ -270,7 +270,7 @@ Once you have calibration points, Setup's **Place receivers and set their height
 > best are there.
 
 - **Use Dining Room** gives the receiver's device that area in Home Assistant, as the Overview's
-  **View radios list → Assign** does.
+  **View receivers list → Assign** does.
 - **Keep Kitchen** leaves it, and the suggestion isn't shown again until the page is loaded again.
 
 PadSpan suggests this only when it is fairly sure: the receiver heard at least 3 points, at least

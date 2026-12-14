@@ -400,10 +400,10 @@ export function createPanel(v){
     if (!s) return out;
     const h = host(), may = h.admin === true && typeof h.saveSetting === "function";
     out.push(null);
-    for (const [key, words] of [["atlas_3d_people", t("Show people")], ["atlas_3d_tags", t("Show tags & scanners")]]) {
+    for (const [key, words] of [["atlas_3d_people", t("Show people")], ["atlas_3d_tags", t("Show tags & receivers")]]) {
       const on = s[key] === true;
       out.push({ text: `${words}: ${on ? t("On") : t("Off")}`, on, disabled: !may,
-                 title: may ? (key === "atlas_3d_people" ? (on ? t("Turn show people off (Settings \u2192 Atlas shows it; this is its switch while Live Aboard is on)") : t("Turn show people on (Settings \u2192 Atlas shows it; this is its switch while Live Aboard is on)")) : (on ? t("Turn show tags & scanners off (Settings \u2192 Atlas shows it; this is its switch while Live Aboard is on)") : t("Turn show tags & scanners on (Settings \u2192 Atlas shows it; this is its switch while Live Aboard is on)"))) : t("Only an administrator can change this"),
+                 title: may ? (key === "atlas_3d_people" ? (on ? t("Turn show people off (Settings \u2192 Atlas shows it; this is its switch while Live Aboard is on)") : t("Turn show people on (Settings \u2192 Atlas shows it; this is its switch while Live Aboard is on)")) : (on ? t("Turn show tags & receivers off (Settings \u2192 Atlas shows it; this is its switch while Live Aboard is on)") : t("Turn show tags & receivers on (Settings \u2192 Atlas shows it; this is its switch while Live Aboard is on)"))) : t("Only an administrator can change this"),
                  act: () => { if (may) Promise.resolve().then(() => h.saveSetting(key, !on)).catch(e => v.toast(t("Could not save: {why}", { why: errorText(e) }))); } });
     }
     return out;

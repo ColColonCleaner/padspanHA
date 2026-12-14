@@ -166,7 +166,7 @@ def test_aggressive_reseed_is_switched_only_in_settings_beside_the_interval():
     card_start = src.rindex('put("', 0, i)
     assert src.startswith('put("receivers"', card_start)
     assert "aggressiveReseedRow," in src[card_start:i + 2000]
-    assert "Refresh every 5 s for passive proxy scanners" in src
+    assert "Refresh every 5 s for passive proxy receivers" in src
     manage = (VIEWS / "manage.js").read_text(encoding="utf-8")
     assert "Set it in Settings → Tracking → Receivers (Bluetooth refresh interval)." in manage
     assert 'ctx.state._presenceReveal = "receivers";' in manage

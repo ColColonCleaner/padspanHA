@@ -92,7 +92,7 @@ export const SHOW_ITEMS = [
   // Windows"): everyone's, offered where the host hands them (roomLines). Per screen, off unless ticked.
   { key: "room_shades", group: "openings", get words() { return t("Shades"); }, get hint() { return t("Open, Stop and Close for the room's blinds and shades in the room's panel"); }, flat: true, dflt: false },
   { key: "railings", group: "openings", get words() { return t("Railings"); }, get hint() { return t("Deck rails, stair rails and the rails on open edges"); }, link: "walls" },
-  { key: "radios", group: "tracked", get words() { return t("Receivers (radios)"); }, get hint() { return t("The Bluetooth receivers (scanners) where they are placed"); }, link: "receivers" },
+  { key: "radios", group: "tracked", get words() { return t("Receivers"); }, get hint() { return t("The Bluetooth receivers where they are placed"); }, link: "receivers" },
   // People and tags are switched for the house in Views ▾ while Live Aboard is on (settings.js says so): no Settings link.
   { key: "tags", group: "tracked", get words() { return t("Beacons and tags"); }, get hint() { return t("Every tag PadSpan places, with its name"); } },
   { key: "people", group: "tracked", get words() { return t("People"); }, get hint() { return t("Each person where their phone or tag is"); } },
@@ -304,7 +304,7 @@ export function setupLine(key, admin, canGo = true, why = null, kiosk = false){
   if (key === "people" || key === "tags") {
     return { text: key === "people"
                ? (admin ? t("People are off for the whole house. Turn them on?") : t("People are off for the whole house: an administrator turns them on (Views ▾ → Show people)."))
-               : (admin ? t("Beacons and tags are off for the whole house. Turn them on?") : t("Beacons and tags are off for the whole house: an administrator turns them on (Views ▾ → Show tags & scanners).")),
+               : (admin ? t("Beacons and tags are off for the whole house. Turn them on?") : t("Beacons and tags are off for the whole house: an administrator turns them on (Views ▾ → Show tags & receivers).")),
              go: null, perm: key, button: admin ? t("Show me the switch ›") : null };
   }
   const SAYS = {

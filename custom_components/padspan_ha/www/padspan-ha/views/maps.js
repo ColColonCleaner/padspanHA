@@ -5,7 +5,29 @@
 
 // Shared stack transform (P2-5); query inherited from our own module URL so
 // the ?b= cache-buster propagates (see docs/06_UI_CACHE_BUSTING.md).
-const { deviceName } = await import(`./device_name.js${new URL(import.meta.url).search}`);
+const { deviceName, pickName } = await import(`./device_name.js${new URL(import.meta.url).search}`);
+
+// A receiver's name as every screen shows it (snapshot_builder radio_display),
+// else the saved name, else its address (T0389).
+function _rxName(ctx, source, saved) {
+  const s = String(source || "").toUpperCase();
+  const r = (ctx.state.live?.snapshot?.ble?.radios || []).find(x => String(x.source || "").toUpperCase() === s);
+  return (r && r.display_name) || saved || source || "";
+}
+// Whether the live snapshot lists the receiver. With no snapshot yet every
+// receiver counts as listed, so nothing is offered for removal by mistake.
+function _rxListed(ctx, source) {
+  const radios = ctx.state.live?.snapshot?.ble?.radios;
+  if (!Array.isArray(radios)) return true;
+  const s = String(source || "").toUpperCase();
+  return radios.some(x => String(x.source || "").toUpperCase() === s);
+}
+// The live object behind a beacon pin, or null; undefined with no snapshot yet.
+function _pinObject(ctx, key) {
+  const list = ctx.state.live?.snapshot?.objects?.list;
+  if (!Array.isArray(list)) return undefined;
+  return list.find(o => o.key === key) || null;
+}
 // Escape, Tab and the focus for the builder's guide and the Point Align
 // window (dialog_keys.js). Optional: missing, they close as they did.
 const KEYS = await import(`./dialog_keys.js${new URL(import.meta.url).search}`).catch(() => null);
@@ -2183,14 +2205,14 @@ function _rxHeightRow(ctx, sel, rerender){
   const fab = src ? ((ctx.state.model && ctx.state.model.scanner_positions_m) || {})[src] : null;
   if(!fab){
     return el("div",{class:"muted", style:"font-size:11px;margin-top:8px", "data-rx-height":"none"},
-      t("Height: set once this radio has a position (Save Layout, then Calibration → Tune → Save)."));
+      t("Height: set once this receiver has a position (Save Layout, then Calibration → Tune → Save)."));
   }
   const zInp = el("input",{type:"number", min:"0", max:"100", step:"0.1",
     style:"width:72px;background:#071008;border:1px solid #2d4a38;color:#e2e8f0;padding:6px 8px;border-radius:8px;font-size:12px"});
   zInp.value = String(fab.z_m != null ? fab.z_m : 2.4);
   zInp.setAttribute("aria-label", t("Height above floor (m)"));
   const zBtn = el("button",{class:"btn inline", style:"margin-top:0",
-    title:t("Mounting height above this radio's own floor. Used for 3D distance; survives map syncs. Same value as Calibration → Tune.")}, t("Save height"));
+    title:t("Mounting height above this receiver's own floor. Used for 3D distance; survives map syncs. Same value as Calibration → Tune.")}, t("Save height"));
   zBtn.addEventListener("click", async ()=>{
     const v = parseFloat(zInp.value);
     if(!Number.isFinite(v) || v < 0 || v > 100){
@@ -3305,7 +3327,7 @@ function _edit(ctx, map, allMaps, opts){
           }}, t("Delete receiver")),
         ]));
       } else {
-        right.appendChild(el("div",{class:"muted", style:"margin-top:10px;font-size:12px"}, t("Tip: tap or click a radio marker to edit its room assignment, or use Edit next to a placed radio below.")));
+        right.appendChild(el("div",{class:"muted", style:"margin-top:10px;font-size:12px"}, t("Tip: tap or click a receiver marker to edit its room assignment, or use Edit next to a placed receiver below.")));
       }
 
       // Live BLE Radios panel — shows actual HA BLE scanners for placement
@@ -5128,7 +5150,7 @@ function _export(ctx, active, maps_list){
   // ── 2: Room Drawing SVG ───────────────────────────────────────────────────
   const sec2 = el("div",{class:"card",style:"margin-top:10px"});
   sec2.appendChild(el("div",{style:"font-weight:600;margin-bottom:4px"},"2 · Room Drawing (SVG)"));
-  sec2.appendChild(el("div",{class:"muted",style:"font-size:12px;margin-bottom:8px"},"Scalable SVG of room boundaries and radio positions."));
+  sec2.appendChild(el("div",{class:"muted",style:"font-size:12px;margin-bottom:8px"},"Scalable SVG of room boundaries and receiver positions."));
   const dlSvgBtn = el("button",{class:"btn inline", onclick:()=>{
     const svgStr = _buildRoomBoundsSVG(exportMap, ctx, false);
     _downloadBlob(new Blob([svgStr], {type:"image/svg+xml"}), (exportMap.name||exportMap.id||"map")+"_rooms.svg");
@@ -5956,7 +5978,7 @@ function _buildDemoSVG(fp){
   // Title in top-right corner
   s += `<rect x="620" y="375" width="175" height="46" fill="#0a150e" stroke="#1b3526" stroke-width="1" rx="4"/>`;
   s += `<text x="632" y="391" fill="#52b788" font-size="10" font-weight="700">Smith Residence (Demo)</text>`;
-  s += `<text x="632" y="404" fill="#94a3b8" font-size="8">3 scanners · 5 objects · 5 rooms</text>`;
+  s += `<text x="632" y="404" fill="#94a3b8" font-size="8">3 receivers · 5 objects · 5 rooms</text>`;
   s += `<text x="632" y="415" fill="#52b78870" font-size="8">PadSpan™ HA Sample Mode</text>`;
 
   s += `</svg>`;
@@ -11819,6 +11841,8 @@ function _lightsTab(ctx, maps, active) {
         .catch((e) => ctx.toast("Could not reset: " + ctx.helpers.errorText(e), true));
     },
     onNotLeakSensor: ctx.hass?.user?.is_admin ? (eid) => markNotLeakSensor(ctx, eid) : null,
+    // 2D Map Mode: this tab places devices, so it draws top-down when the setting is on.
+    flat: !!(ctx.state.settings && ctx.state.settings.overview_2d_mode),
   };
   const mapCardEl = buildLightsMapCard(host);
   // Mapping → Furnish (P2): the same card, its 3D house in the Furnish tool;
@@ -12612,7 +12636,7 @@ function _roomsTab(ctx, maps) {
   {
     const whatIfBtn = el("button", {
       class: "btn inline" + (mapState._whatIfGhost ? " primary" : ""),
-    }, mapState._whatIfGhost ? t("🔮 What-if scanner: ON") : t("🔮 What-if scanner"));
+    }, mapState._whatIfGhost ? t("🔮 What-if receiver: ON") : t("🔮 What-if receiver"));
     whatIfBtn.addEventListener("click", () => {
       if (mapState._whatIfGhost) {
         mapState._whatIfGhost = null;
@@ -12629,7 +12653,7 @@ function _roomsTab(ctx, maps) {
     card.appendChild(el("div", { style: "display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px" }, [
       whatIfBtn,
       el("span", { class: "muted", style: "font-size:11px" },
-        t("Drag a hypothetical scanner to see how much it would help tell adjacent rooms apart — nothing is placed until you Add it for real.")),
+        t("Drag a hypothetical receiver to see how much it would help tell adjacent rooms apart — nothing is placed until you Add it for real.")),
     ]));
     card.appendChild(whatIfScore);
   }
@@ -13269,7 +13293,7 @@ function _roomsTab(ctx, maps) {
     // writes real-world coordinates straight to the fabric; the floor plan
     // photo is not consulted and does not need to exist.
     for (const [src, p] of Object.entries(scanDraft)) {
-      const label = (ctx.state.model?.scanners?.[src]?.name) || src;
+      const label = _rxName(ctx, src, ctx.state.model?.scanners?.[src]?.name);
       const moved = _scanMoved(src);
       const pin = el("div", {
         title: `${label}
@@ -13302,6 +13326,30 @@ ${p.x_m.toFixed(2)}, ${p.y_m.toFixed(2)} m — drag to place`,
       pin.addEventListener("touchstart", onDown, { passive: false });
       pinLayer.appendChild(pin);
       pinLayer.appendChild(cap);
+      // A receiver the live snapshot no longer lists (a scanner turned off or
+      // gone) gets a Remove button: its saved position and its metadata go
+      // (model_store.async_remove_scanner). A listed receiver gets none (T0389).
+      if (!_rxListed(ctx, src)) {
+        pin.style.opacity = "0.45";
+        const rm = el("button", {
+          type: "button", class: "btn inline",
+          title: t("Remove"),
+          style: `position:absolute;left:${((p.x_m - bbox.minX) / bbox.width * 100).toFixed(3)}%;` +
+            `top:${((p.y_m - bbox.minY) / bbox.height * 100).toFixed(3)}%;` +
+            `transform:translate(-50%,24px);font-size:10px;padding:0 6px;color:#f87171;border-color:#7f1d1d;` +
+            `pointer-events:auto;z-index:5`,
+          onclick: async (ev) => {
+            ev.stopPropagation();
+            try {
+              await ctx.actions.callWS({ type: "padspan_ha/fabric_scanner_remove", source: src });
+              delete scanDraft[src];
+              await ctx.actions.modelRefresh();
+            } catch (e) { ctx.toast(t("That didn't work: {why}", { why: ctx.helpers.errorText(e) }), true); }
+            ctx.actions.renderRooms();
+          },
+        }, t("Remove"));
+        pinLayer.appendChild(rm);
+      }
     }
 
     // ── What-if scanner: the draggable ghost + its live score ────────────
@@ -13346,7 +13394,7 @@ ${p.x_m.toFixed(2)}, ${p.y_m.toFixed(2)} m — drag to place`,
       const gx = ((ghost.x_m - bbox.minX) / bbox.width * 100).toFixed(3);
       const gy = ((ghost.y_m - bbox.minY) / bbox.height * 100).toFixed(3);
       const ghostPin = el("div", {
-        title: t("What-if scanner") + "\n" + t("{x}, {y} m — drag to test a position", { x: ghost.x_m.toFixed(2), y: ghost.y_m.toFixed(2) }),
+        title: t("What-if receiver") + "\n" + t("{x}, {y} m — drag to test a position", { x: ghost.x_m.toFixed(2), y: ghost.y_m.toFixed(2) }),
         style: `position:absolute;left:${gx}%;top:${gy}%;transform:translate(-50%,-50%);` +
           `width:18px;height:18px;border-radius:50%;background:transparent;` +
           `border:2px dashed #c084fc;box-shadow:0 0 8px #c084fc99;` +
@@ -13425,7 +13473,9 @@ ${p.x_m.toFixed(2)}, ${p.y_m.toFixed(2)} m — drag to place`,
 
     // ── Beacon pins — draggable, in metres ───────────────────────────────
     for (const [key, p] of Object.entries(bkDraft)) {
-      const label = p.label || p.kind || key;
+      const pinObj = _pinObject(ctx, key);
+      // Its name as every screen shows it, never a bare address (T0389).
+      const label = pinObj ? pickName(pinObj, key) : (p.label || p.kind || key);
       const moved = _bkMoved(key);
       const pin = el("div", {
         title: `${label}
@@ -13457,6 +13507,30 @@ ${p.x_m.toFixed(2)}, ${p.y_m.toFixed(2)} m — drag to pin`,
       pin.addEventListener("touchstart", onDown, { passive: false });
       pinLayer.appendChild(pin);
       pinLayer.appendChild(cap);
+      // A pin whose device no object in the live snapshot lists gets a Remove
+      // button: the pin and its automatic calibration points go, after a
+      // backup (ws_fabric.ws_fabric_beacon_remove). A listed one gets none (T0389).
+      if (pinObj === null) {
+        pin.style.opacity = "0.45";
+        const rm = el("button", {
+          type: "button", class: "btn inline",
+          title: t("Remove"),
+          style: `position:absolute;left:${((p.x_m - bbox.minX) / bbox.width * 100).toFixed(3)}%;` +
+            `top:${((p.y_m - bbox.minY) / bbox.height * 100).toFixed(3)}%;` +
+            `transform:translate(-50%,24px);font-size:10px;padding:0 6px;color:#f87171;border-color:#7f1d1d;` +
+            `pointer-events:auto;z-index:5`,
+          onclick: async (ev) => {
+            ev.stopPropagation();
+            try {
+              await ctx.actions.callWS({ type: "padspan_ha/fabric_beacon_remove", key });
+              delete bkDraft[key];
+              await ctx.actions.modelRefresh();
+            } catch (e) { ctx.toast(t("That didn't work: {why}", { why: ctx.helpers.errorText(e) }), true); }
+            ctx.actions.renderRooms();
+          },
+        }, t("Remove"));
+        pinLayer.appendChild(rm);
+      }
     }
 
     // Vertex / circle handles — only in single-selection (precision mode)
