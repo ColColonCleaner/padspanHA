@@ -368,6 +368,7 @@ presence:poll_tag_events_held
 presence:poll_traceback
 presence:poll_vote_settings
 presence:prefer_knn_now
+presence:radio_names
 presence:record_movement
 presence:resolve_door_attenuation
 presence:room_corroborated

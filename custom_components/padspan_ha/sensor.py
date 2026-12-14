@@ -46,6 +46,7 @@ from .presence_rules import away_timeout_s, calc_distance as _calc_distance, dev
 from .entity_identity import alternates_of, kept_device_info, pick_uid_key, registry_ready, uid_safe
 from .subzones import SubzoneEntityMixin, async_setup_entities as _subzone_entities
 from .quiet_errors import note as _quiet_error
+from .device_detail import own_device_name
 
 # A PadSpan device names its Bluetooth address as a device connection. Before
 # Home Assistant 2026.8 the device registry matched connections across ALL
@@ -269,7 +270,7 @@ class PadSpanAreaSensor(CoordinatorEntity[PresenceCoordinator], SensorEntity):
         super().__init__(coordinator)
         self._key = key
         obj = (coordinator.data or {}).get(key, {})
-        self._init_label = str(obj.get("user_label") or obj.get("name") or key)
+        self._init_label = own_device_name(obj, key)
         self._init_uid = _device_uid(obj) or key
         # Snapshot at creation: unique_id must never follow _key migrations
         self._uid_key = uid_key or _stable_uid_key(coordinator.hass, key, obj)
@@ -282,7 +283,7 @@ class PadSpanAreaSensor(CoordinatorEntity[PresenceCoordinator], SensorEntity):
 
     def _label(self) -> str:
         obj = self._obj
-        return str(obj.get("user_label") or obj.get("name") or self._init_label)
+        return own_device_name(obj, self._init_label)
 
     def _away_after_s(self) -> float:
         """The away timeout. With the things' time set (off by default), that
@@ -418,7 +419,7 @@ class PadSpanDistanceSensor(CoordinatorEntity[PresenceCoordinator], SensorEntity
         super().__init__(coordinator)
         self._key = key
         obj = (coordinator.data or {}).get(key, {})
-        self._init_label = str(obj.get("user_label") or obj.get("name") or key)
+        self._init_label = own_device_name(obj, key)
         self._init_uid = _device_uid(obj) or key
         # Snapshot at creation: unique_id must never follow _key migrations
         self._uid_key = uid_key or _stable_uid_key(coordinator.hass, key, obj)
@@ -429,7 +430,7 @@ class PadSpanDistanceSensor(CoordinatorEntity[PresenceCoordinator], SensorEntity
 
     def _label(self) -> str:
         obj = self._obj
-        return str(obj.get("user_label") or obj.get("name") or self._init_label)
+        return own_device_name(obj, self._init_label)
 
     @property
     def unique_id(self) -> str:
@@ -508,7 +509,7 @@ class PadSpanScannerDistanceSensor(CoordinatorEntity[PresenceCoordinator], Senso
         self._key = key
         self._source = source
         obj = (coordinator.data or {}).get(key, {})
-        self._init_label = str(obj.get("user_label") or obj.get("name") or key)
+        self._init_label = own_device_name(obj, key)
         self._init_uid = _device_uid(obj) or key
         # Snapshot at creation: unique_id must never follow _key migrations
         self._uid_key = uid_key or _stable_uid_key(coordinator.hass, key, obj)
@@ -519,7 +520,7 @@ class PadSpanScannerDistanceSensor(CoordinatorEntity[PresenceCoordinator], Senso
 
     def _label(self) -> str:
         obj = self._obj
-        return str(obj.get("user_label") or obj.get("name") or self._init_label)
+        return own_device_name(obj, self._init_label)
 
     @property
     def unique_id(self) -> str:
@@ -529,7 +530,10 @@ class PadSpanScannerDistanceSensor(CoordinatorEntity[PresenceCoordinator], Senso
 
     @property
     def name(self) -> str:
-        return f"Distance {self._source}"
+        # The receiver's display name (PresenceCoordinator.radio_names), and
+        # its source while no name is known.
+        names = getattr(self.coordinator, "radio_names", None) or {}
+        return f"Distance {names.get(self._source) or self._source}"
 
     @property
     def device_info(self) -> dict[str, Any]:

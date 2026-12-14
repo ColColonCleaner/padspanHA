@@ -1154,6 +1154,8 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._known_objs: dict[str, dict[str, Any]] = {}
         # {key: int}  — consecutive polls the object has been absent
         self._away_miss: dict[str, int] = {}
+        # {source: receiver display name}, from each poll's snapshot
+        self.radio_names: dict[str, str] = {}
 
         # ── Kalman smoothing state (keyed by addr/key) ───────────────────────
         # {addr: {source: filtered_rssi}}  — Kalman state estimate x
@@ -1623,6 +1625,14 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             snap = await _live_snapshot(self.hass)
         except Exception as err:
             raise UpdateFailed(f"PadSpan snapshot error: {err}") from err
+
+        # Each receiver's display name by source, for the per-receiver
+        # distance sensors' names (sensor.PadSpanScannerDistanceSensor).
+        try:
+            from .ws_common import radio_names_by_source  # noqa: PLC0415
+            self.radio_names = radio_names_by_source((snap.get("ble") or {}).get("radios"))
+        except Exception:
+            _QUIET_COUNTS["presence:radio_names"] += 1
 
         now = time.monotonic()
 

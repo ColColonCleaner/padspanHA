@@ -15,6 +15,7 @@ assign a human-readable label to any raw BLE advertisement address.
 """
 
 import logging
+import re
 from typing import Any
 
 from homeassistant.core import HomeAssistant
@@ -25,6 +26,15 @@ from .const import OBJECT_STORE_KEY
 from .safe_store import async_load_readable
 
 _LOGGER = logging.getLogger(__name__)
+
+_ADDRESS_RE = re.compile(r"^(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$")
+
+
+def is_address_label(label: Any) -> bool:
+    """Whether a label is only a Bluetooth address. Such a label names nothing,
+    and it hid the Home Assistant name of each device that held one, so neither
+    label store saves it (ObjectStore.async_set, DeviceRegistry.async_set_label)."""
+    return isinstance(label, str) and bool(_ADDRESS_RE.match(label.strip()))
 
 
 class ObjectStore:
@@ -45,7 +55,10 @@ class ObjectStore:
         _LOGGER.debug("ObjectStore loaded (%d labels)", len(self._data))
 
     async def async_set(self, mac: str, label: str) -> None:
-        """Assign a label to a MAC address and persist."""
+        """Assign a label to a MAC address and persist. A label that is only an
+        address is skipped with no error, and the old label stays."""
+        if is_address_label(label):
+            return
         self._data[mac.upper()] = {
             "label": label,
             "tagged_at": dt_util.utcnow().isoformat(),

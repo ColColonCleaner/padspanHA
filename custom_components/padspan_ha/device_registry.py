@@ -29,6 +29,7 @@ from homeassistant.helpers.storage import Store
 
 from .const import DOMAIN
 from .safe_store import async_load_readable
+from .object_store import is_address_label
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -257,7 +258,10 @@ class DeviceRegistry:
         return self.get_label(pid) if pid else None
 
     async def async_set_label(self, padspan_id: str, label: str) -> None:
-        """Set a device's label. Promotes from ephemeral if needed."""
+        """Set a device's label. Promotes from ephemeral if needed. A label that
+        is only an address is skipped with no error, and the old label stays."""
+        if is_address_label(label):
+            return
         dev = self._devices.get(padspan_id)
         if not dev:
             # Try promoting from ephemeral
@@ -445,8 +449,9 @@ class DeviceRegistry:
             self._devices[pid] = {
                 "padspan_id": pid,
                 "created_at": created_at or _now_iso(),
-                "label": label,
-                "labeled_at": created_at or _now_iso(),
+                # An address is no label (object_store.is_address_label).
+                "label": None if is_address_label(label) else label,
+                "labeled_at": None if is_address_label(label) else (created_at or _now_iso()),
                 "device_type": "unknown",
                 "identities": identities,
                 "merged_from": [],

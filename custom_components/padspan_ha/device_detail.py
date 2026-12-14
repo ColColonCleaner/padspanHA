@@ -89,6 +89,26 @@ def broadcast_name(obj: dict[str, Any]) -> str:
     return "" if _BEACON_NAME_RE.match(name) else name
 
 
+# The name sources of describe() that name the device itself: a label, a Home
+# Assistant device, a phone's resolved name, a broadcast name, a beacon name.
+# "maker" and "service" name only who made it, so they stay off.
+_OWN_NAME_SOURCES = frozenset({"label", "device", "broadcast", "beacon"})
+
+
+def own_device_name(obj: dict[str, Any], fallback: str) -> str:
+    """The name of PadSpan's own Home Assistant device for `obj` (sensor.py,
+    device_tracker.py). A label that holds only an address carries no name: a
+    stored label of that form put the address on each tracked SwitchBot meter,
+    while best_name held the meter's Home Assistant name (apply_detail)."""
+    label = str(obj.get("user_label") or "").strip()
+    if label and not _MAC_RE.match(label):
+        return label
+    best = str(obj.get("best_name") or "").strip()
+    if best and obj.get("name_source") in _OWN_NAME_SOURCES:
+        return best
+    return str(obj.get("name") or label or fallback)
+
+
 def _best_name(obj: dict[str, Any], maker: str | None, guess: str | None, owner: str | None) -> tuple[str, str]:
     label = clean_name(obj.get("user_label"))
     if label and not _BEACON_NAME_RE.match(label):

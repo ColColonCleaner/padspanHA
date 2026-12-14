@@ -85,6 +85,7 @@ STATE_LEFT_OUT = {
     "hass": "the stand-in for Home Assistant",
     "logger": "logging", "name": "a constant", "data": "set by Home Assistant, not by the poll",
     "update_interval": "recorded as poll_s",
+    "radio_names": "receiver names read from each snapshot, for entity names only",
     "_compute_executor": "the worker thread", "_compute_executor_mode": "the worker thread",
     "_loop_off_event_loop": "the worker thread", "_cycle_running": "between polls always False",
     # The house as the poll reads it from the model each time: an input, the
