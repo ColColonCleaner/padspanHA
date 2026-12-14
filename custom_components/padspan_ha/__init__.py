@@ -855,6 +855,29 @@ async def _async_flush_history(hass: HomeAssistant) -> None:
     except Exception as err:
         _quiet_error("setup:flush_traceback")
         _LOGGER.debug("Traceback flush at stop failed: %s", err)
+    await _async_flush_adaptive(hass)
+
+
+async def _async_flush_adaptive(hass: HomeAssistant) -> None:
+    """Write adaptive learning's unsaved observations to disk (T0389).
+
+    The coordinator saves the store each 20 observations, so a stop or a reload
+    between two saves lost up to 19. The store enters hass.data only after its
+    load, so this write never puts an empty store over a full one. Nothing is
+    written when the coordinator counts no unsaved observation.
+    """
+    dom = hass.data.get(DOMAIN, {})
+    try:
+        _ad = dom.get(DATA_ADAPTIVE)
+        _co = dom.get("presence_coordinator")
+        if _ad is None or getattr(_co, "_adaptive_save_counter", 1) <= 0:
+            return
+        await _ad.async_save_periodic()
+        if _co is not None:
+            _co._adaptive_save_counter = 0
+    except Exception as err:
+        _quiet_error("setup:flush_adaptive")
+        _LOGGER.debug("Adaptive learning flush failed: %s", err)
 
 
 async def async_remove_config_entry_device(hass: HomeAssistant, entry: ConfigEntry, device: Any) -> bool:
@@ -960,6 +983,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     except Exception as err:
         _quiet_error("setup:unload_forensics")
         _LOGGER.debug("Forensics teardown error: %s", err)
+
+    # Adaptive learning's observations since its last save (T0389).
+    await _async_flush_adaptive(hass)
 
     try:
         from .area_rename import async_stop_area_rename

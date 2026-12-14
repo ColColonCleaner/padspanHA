@@ -28,9 +28,18 @@ function _pinObject(ctx, key) {
   if (!Array.isArray(list)) return undefined;
   return list.find(o => o.key === key) || null;
 }
+// Whether a pin's label is only an address: empty, a Bluetooth address, or the
+// pin's own key because no name was found for it (T0389).
+const _ADDR_RE = /^(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$/;
+function _onlyAddress(label, key) {
+  const s = String(label || "").trim();
+  return !s || _ADDR_RE.test(s) || s.toUpperCase() === String(key || "").trim().toUpperCase();
+}
 // Escape, Tab and the focus for the builder's guide and the Point Align
 // window (dialog_keys.js). Optional: missing, they close as they did.
 const KEYS = await import(`./dialog_keys.js${new URL(import.meta.url).search}`).catch(() => null);
+// The browser's question before a reload throws a draft away (unsaved.js, T0389).
+const UNSAVED = await import(`./unsaved.js${new URL(import.meta.url).search}`).catch(() => ({ watchUnsaved: () => {} }));
 const { buyUrl: _licBuyUrl, proPrice: _licPrice, LICENCE_PATH: _LIC_PATH, tierAtLeast: _tierAtLeast,
         surfacesForEdition: _surfacesForEdition, addonAllowed: _addonAllowed, addonPrice: _addonPrice, addonGate: _addonGate, vacuumAllowed: _vacuumAllowed,
         placementTier: _placementTier, freeBasics: _freeBasics, addonOfferSeen: _addonOfferSeen } =
@@ -159,6 +168,7 @@ const TIPS = await import(`./tips.js${new URL(import.meta.url).search}`).catch((
 // Dispatches to the active tab. Called every 5s by the poll cycle and on
 // user-initiated state changes.
 export function render(ctx){
+  _watchMapsDrafts(ctx);
   const { el, esc, pill, helpBtn } = ctx.helpers;
   const isBasic = ctx.state.complexity === "basic";
   const root = el("section",{id:"maps"});
@@ -1768,6 +1778,36 @@ async function _saveLayout(ctx, map){
   return (ms.list||[]).find(m => m.id === map.id) || null;
 }
 const _layoutKey = (rooms, rx) => JSON.stringify([rooms||{}, (rx||[]).map(r=>[r.x,r.y,r.source,r.room])]);
+
+// The Mapping drafts that a reload or a closed tab would throw away (T0389):
+// Edit's outlines and pins before Save Layout, Layout's rooms, pins and walls
+// before their save or commit, and the Atlas builder's light placements before
+// Save placements. Each check reads the draft when the page unloads.
+function _editUnsaved(ctx){
+  const ms = ctx.state.maps || {};
+  if(ctx.state.dataMode !== "live" || !ms._draftMapId || ms._draftRoomBounds == null) return false;
+  const map = (ms.list||[]).find(m => m.id === ms._draftMapId);
+  return !!map && _layoutKey(map.room_bounds, map.receivers) !== _layoutKey(ms._draftRoomBounds, ms._draftReceivers);
+}
+export function _layoutUnsaved(ms, mdl){
+  ms = ms || {}; mdl = mdl || {};
+  const geom = (g) => !g ? null : g.type === "circle" ? [g.cx_m, g.cy_m, g.r_m] : g.points_m;
+  const roomsDiffer = (d, o) => Object.keys(d || {}).some(rn => JSON.stringify(geom(d[rn])) !== JSON.stringify(geom((o || {})[rn])));
+  if(roomsDiffer(ms._roomsDraft, ms._roomsOrig)) return true;
+  if(ms._roomsCandDraft && roomsDiffer(ms._roomsCandDraft.rooms, ms._roomsCandDraft.orig)) return true;
+  const moved = (draft, saved) => Object.entries(draft || {}).some(([k, p]) => {
+    const s = (saved || {})[k];
+    return !!s && (Math.abs(p.x_m - s.x_m) > 0.001 || Math.abs(p.y_m - s.y_m) > 0.001);
+  });
+  if(moved(ms._roomsScannerDraft, mdl.scanner_positions_m) || moved(ms._roomsBeaconDraft, mdl.beacon_positions_m)) return true;
+  const walls = new Map((mdl.rf_barriers_m || []).map(b => [b.id, b]));
+  return (ms._roomsBarrierDraft || []).some(b => walls.has(b.id) && JSON.stringify(b.points_m) !== JSON.stringify(walls.get(b.id).points_m));
+}
+function _watchMapsDrafts(ctx){
+  UNSAVED.watchUnsaved("maps-edit", () => _editUnsaved(ctx));
+  UNSAVED.watchUnsaved("maps-layout", () => ctx.state.dataMode === "live" && _layoutUnsaved(ctx.state.maps, ctx.state.model));
+  UNSAVED.watchUnsaved("maps-lights", () => ctx.state.dataMode === "live" && Object.keys((ctx.state.maps || {})._lightsDraftM || {}).length > 0);
+}
 /** In the Setup Wizard nothing drawn waits for Save Layout (2026-11-15: a room drawn there, then Next and Finish, was
  *  never saved, and the house ended with a plan and no rooms). A finished outline, and any step left, saves what the
  *  draft holds; one write at a time, each taking the draft as it is then. Nothing on the demo house or outside the wizard. */
@@ -12144,6 +12184,52 @@ function _lightsTab(ctx, maps, active) {
 // report counted them and nobody was told which. Edit and Layout ask the server's one check (padspan_ha/rooms_overlap,
 // setup_checks.overlapping_pairs) about the outlines on screen, drafts included ({room: [[x, y], ...]}, metres, one
 // floor); asked again only when they change, the lines filled in when it answers. Empty while there is nothing to say.
+// The Layout pins that are not drawn because their only name is an address
+// (T0389): one line each, and Remove for each that the live snapshot no longer
+// lists. Remove makes the same calls that the drawn pins' Remove buttons make.
+// With no snapshot yet, nothing is offered for removal.
+function _hiddenPinsNote(ctx, rxKeys, bkKeys, scanDraft, bkDraft) {
+  const { el } = ctx.helpers;
+  const rows = [
+    ...rxKeys.map(src => ({ id: src, kind: t("Receiver"), gone: !_rxListed(ctx, src),
+      remove: () => ctx.actions.callWS({ type: "padspan_ha/fabric_scanner_remove", source: src }),
+      drop: () => { delete scanDraft[src]; } })),
+    ...bkKeys.map(key => ({ id: key, kind: t("Beacon"), gone: _pinObject(ctx, key) === null,
+      remove: () => ctx.actions.callWS({ type: "padspan_ha/fabric_beacon_remove", key }),
+      drop: () => { delete bkDraft[key]; } })),
+  ];
+  const gone = rows.filter(r => r.gone);
+  let busy = false;
+  const run = async (list) => {
+    if (busy) return;
+    busy = true;
+    try {
+      for (const r of list) { await r.remove(); r.drop(); }
+    } catch (e) { ctx.toast(t("That didn't work: {why}", { why: ctx.helpers.errorText(e) }), true); }
+    try { await ctx.actions.modelRefresh(); } finally { busy = false; }
+    ctx.actions.renderRooms();
+  };
+  const box = el("details", { "data-hidden-pins": "",
+    style: "margin-top:8px;padding:6px 10px;border-radius:6px;background:#1a1f2a;border:1px solid #475569;font-size:12px;color:#cbd5e1;line-height:1.5" });
+  box.appendChild(el("summary", { style: "cursor:pointer" },
+    tn(rows.length, "{n} pin with only an address is not drawn", "{n} pins with only an address are not drawn")));
+  box.appendChild(el("div", { style: "color:#94a3b8;margin:4px 0" },
+    t("No name is known for these, so nobody can tell where they belong. Remove takes away the saved place of one that Home Assistant no longer lists.")));
+  for (const r of rows) {
+    box.appendChild(el("div", { style: "display:flex;align-items:center;gap:8px;flex-wrap:wrap" }, [
+      el("span", { class: "mono" }, r.id),
+      el("span", { class: "muted" }, r.kind),
+      r.gone ? el("button", { type: "button", class: "btn inline", style: "font-size:10px;padding:0 6px;color:#f87171;border-color:#7f1d1d",
+        onclick: (ev) => { ev.stopPropagation(); run([r]); } }, t("Remove")) : null,
+    ].filter(Boolean)));
+  }
+  if (gone.length > 1) {
+    box.appendChild(el("button", { type: "button", class: "btn inline", style: "margin-top:6px;font-size:11px;color:#f87171;border-color:#7f1d1d",
+      onclick: (ev) => { ev.stopPropagation(); run(gone); } }, t("Remove all {n}", { n: gone.length })));
+  }
+  return box;
+}
+
 function _overlapNote(ctx, roomsM, hint) {
   const { el } = ctx.helpers;
   const box = el("div", { "data-room-overlap": "" });
@@ -12749,6 +12835,18 @@ function _roomsTab(ctx, maps) {
     return a && b && (Math.abs(a.x_m - b.x_m) > 0.001 || Math.abs(a.y_m - b.y_m) > 0.001);
   };
   const movedBeacons = Object.keys(bkDraft).filter(_bkMoved);
+  // A pin whose only name is an address is not drawn: with no name, nobody can
+  // tell which device it is or where it belongs (T0389). _hiddenPinsNote lists
+  // each one under the readout, with Remove for each that the live snapshot no
+  // longer lists. Positioning still reads the saved place until it is removed.
+  const hiddenRx = new Set(Object.keys(scanDraft).filter(src =>
+    _onlyAddress(_rxName(ctx, src, ctx.state.model?.scanners?.[src]?.name), src)));
+  const hiddenBk = new Set(Object.keys(bkDraft).filter(k => {
+    const o = _pinObject(ctx, k);
+    return _onlyAddress(o ? pickName(o, k) : (bkDraft[k].label || bkDraft[k].kind || k), k);
+  }));
+  const shownRx = Object.keys(scanDraft).filter(src => !hiddenRx.has(src));
+  const shownBk = Object.keys(bkDraft).filter(k => !hiddenBk.has(k));
 
   const allBarriers = (ctx.state.model?.rf_barriers_m || []).filter(
     b => String(b.floor_id || "main") === String(floorId) && (b.points_m || []).length >= 2);
@@ -13007,15 +13105,15 @@ function _roomsTab(ctx, maps) {
   const bbox = _roomGeomBBoxM([
     ...geoms,
     ...alignRects.map((r, i) => ["__align" + i, { type: "poly", points_m: r.pts }]),
-    ...Object.entries(scanDraft).map(([src, p]) => ["__rx" + src, {
-      type: "circle", cx_m: p.x_m, cy_m: p.y_m, r_m: 0.6,
+    ...shownRx.map(src => ["__rx" + src, {
+      type: "circle", cx_m: scanDraft[src].x_m, cy_m: scanDraft[src].y_m, r_m: 0.6,
     }]),
-    ...Object.entries(bkDraft).map(([k, p]) => ["__bk" + k, {
-      type: "circle", cx_m: p.x_m, cy_m: p.y_m, r_m: 0.6,
+    ...shownBk.map(k => ["__bk" + k, {
+      type: "circle", cx_m: bkDraft[k].x_m, cy_m: bkDraft[k].y_m, r_m: 0.6,
     }]),
     ...barDraft.map((b, i) => ["__bar" + i, { type: "poly", points_m: b.points_m }]),
   ]);
-  const clusters = _roomClusterCount(geoms), rxCount = Object.keys(scanDraft).length;
+  const clusters = _roomClusterCount(geoms), rxCount = shownRx.length;
   const readout = el("div", { style: "display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;font-size:12px" });
   if (previewing) {
     readout.appendChild(el("span", {
@@ -13044,6 +13142,7 @@ function _roomsTab(ctx, maps) {
   if (sel.size) readout.appendChild(el("span", { class: "mono", style: "color:#e879f9" }, t("{n} selected", { n: sel.size })));
   if (changedRooms.length) readout.appendChild(el("span", { class: "mono", style: "color:#fbbf24" }, t("{n} unsaved", { n: changedRooms.length })));
   card.appendChild(readout);
+  if (hiddenRx.size || hiddenBk.size) card.appendChild(_hiddenPinsNote(ctx, [...hiddenRx], [...hiddenBk], scanDraft, bkDraft));
   // Rooms of this floor drawn over each other, as they stand in the draft on screen (the report's own check).
   if (!blendStacked) {
     card.appendChild(_overlapNote(ctx, Object.fromEntries(geoms.filter(([, g]) => g && g.type === "poly" && Array.isArray(g.points_m) && g.points_m.length >= 3)
@@ -13053,7 +13152,7 @@ function _roomsTab(ctx, maps) {
   // ── Canvas ──────────────────────────────────────────────────────────────
   // Rooms OR scanners is enough to draw: a floor with radios and no floor
   // plan is a legitimate starting point, not an empty state.
-  if (geoms.length || Object.keys(scanDraft).length || Object.keys(bkDraft).length || barDraft.length) {
+  if (geoms.length || shownRx.length || shownBk.length || barDraft.length) {
     const stage = el("div", {
       class: "mapstage",
       style: "margin-top:0;height:calc(100vh - 260px);min-height:480px;display:flex;align-items:center;justify-content:center;position:relative;cursor:grab;touch-action:none",
@@ -13293,6 +13392,7 @@ function _roomsTab(ctx, maps) {
     // writes real-world coordinates straight to the fabric; the floor plan
     // photo is not consulted and does not need to exist.
     for (const [src, p] of Object.entries(scanDraft)) {
+      if (hiddenRx.has(src)) continue;
       const label = _rxName(ctx, src, ctx.state.model?.scanners?.[src]?.name);
       const moved = _scanMoved(src);
       const pin = el("div", {
@@ -13473,6 +13573,7 @@ ${p.x_m.toFixed(2)}, ${p.y_m.toFixed(2)} m — drag to place`,
 
     // ── Beacon pins — draggable, in metres ───────────────────────────────
     for (const [key, p] of Object.entries(bkDraft)) {
+      if (hiddenBk.has(key)) continue;
       const pinObj = _pinObject(ctx, key);
       // Its name as every screen shows it, never a bare address (T0389).
       const label = pinObj ? pickName(pinObj, key) : (p.label || p.kind || key);

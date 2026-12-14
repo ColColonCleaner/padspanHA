@@ -495,6 +495,7 @@ setup:feeds_bluetooth
 setup:feeds_espresense
 setup:feeds_tags
 setup:feeds_tasmota
+setup:flush_adaptive
 setup:flush_forensics
 setup:flush_traceback
 setup:init_model

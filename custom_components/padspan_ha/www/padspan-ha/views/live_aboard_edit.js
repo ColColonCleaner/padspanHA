@@ -57,8 +57,7 @@ const PICK_OPENING = 8;                           // px round an opening's own o
 // {placeholders} filled.
 const _fill = (s, v) => s.replace(/\{(\w+)\}/g, (m, k) => (v && Object.prototype.hasOwnProperty.call(v, k) ? String(v[k]) : m));
 const { t, tn } = await import(`./i18n.js${new URL(import.meta.url).search}`)
-  .catch(() => ({ t: _fill, tn: (n, one, other, v) => _fill(n === 1 ? one : other, { n, ...v }) }));
-const COL = { window: "#60a5fa", door: "#f59e0b", doorway: "#c084fc", stop: "#ef4444", map: "#a3e635", arc: "#fbbf24" };
+  .catch(() => ({ t: _fill, tn: (n, one, other, v) => _fill(n === 1 ? one : other, { n, ...v }) }));const COL = { window: "#60a5fa", door: "#f59e0b", doorway: "#c084fc", stop: "#ef4444", map: "#a3e635", arc: "#fbbf24" };
 // What each kind drawn on a wall is called, and the words for drawing one.
 const NAME = { get door() { return t("Door"); }, get window() { return t("Window"); }, get doorway() { return t("Doorway"); } };
 const DRAW_HINT = () => t("Door, Window or Doorway: draw along a wall. Heights: tap a device. Tap a door or window to change it. No wall between two rooms? Mark that edge open in Mapping → Edit → Signal walls.");
@@ -662,6 +661,9 @@ export function createEditor(ctx){
       if (!mayBegin()) return;
     }
     draft = DRAFT.createDraft(f);
+    // A Furnish draft that is not saved yet makes the browser ask before a reload (unsaved.js
+    // through the host's ctx, T0389). A host without it asks nothing, as before.
+    if (typeof ctx.watchUnsaved === "function") ctx.watchUnsaved("furnish", () => editing && !!draft && draft.dirty);
     editing = true; tool = startWith === "furnish" && fur ? "furnish" : null; sel = null; gesture = null; pending = null;
     keys(true);
     ctx.clearUse();

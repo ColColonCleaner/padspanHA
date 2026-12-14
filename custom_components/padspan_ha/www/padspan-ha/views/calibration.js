@@ -5,6 +5,8 @@
 const { deviceName, pickName } = await import(`./device_name.js${new URL(import.meta.url).search}`);
 const { estimateDistanceM, formatDistanceM } = await import(`./path_loss.js${new URL(import.meta.url).search}`);
 const { buildCalibrationMatrix, errorColor } = await import(`./calibration_matrix.js${new URL(import.meta.url).search}`);
+// The browser's question before a reload throws a draft away (T0389). Missing, nothing asks, as before.
+const UNSAVED = await import(`./unsaved.js${new URL(import.meta.url).search}`).catch(() => ({ watchUnsaved: () => {} }));
 const { attachPanZoom } = await import(`./pan_zoom.js${new URL(import.meta.url).search}`);
 // Its words in the panel's language (views/i18n.js; English is the key).
 const { t, tn } = await import(`./i18n.js${new URL(import.meta.url).search}`);
@@ -2720,6 +2722,9 @@ function _tuneTab(ctx, el, cs, calData) {
     _mapsStamp: null,     // tracks when maps data last changed
   };
   const ts = ctx.state._calibTune;
+  // A Tune draft that is not saved yet makes the browser ask before a reload (unsaved.js, T0389).
+  UNSAVED.watchUnsaved("calib-tune", () => ctx.state.dataMode === "live"
+    && Object.values((ctx.state._calibTune || {}).dirtyMaps || {}).some(Boolean));
 
   // The radio list and map below are drawn once, from this snapshot, and
   // the poll does not rebuild this view (a rebuild every 5 s would fight

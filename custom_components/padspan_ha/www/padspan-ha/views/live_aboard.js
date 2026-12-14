@@ -41,6 +41,8 @@ const { t, tn } = await import(`./i18n.js${new URL(import.meta.url).search}`);
 // Part C: the 3D file's rules (doors and windows drawn in 3D, a barrier's
 // hinge, swing, sill and head, device heights), read through the host.
 const DRAFT = await import(`./live_aboard_draft.js${new URL(import.meta.url).search}`);
+// The browser's question before a reload throws the editor's draft away (T0389). Missing, nothing asks, as before.
+const UNSAVED = await import(`./unsaved.js${new URL(import.meta.url).search}`).catch(() => ({ watchUnsaved: () => {} }));
 // The 3D editor (Door, Window, Heights), for those who may place lights.
 const EDIT = await import(`./live_aboard_edit.js${new URL(import.meta.url).search}`);
 const HEIGHTS = await import(`./atlas_heights.js${new URL(import.meta.url).search}`);
@@ -1804,6 +1806,7 @@ function createSlot(slotKey){
     // presses handed over by wirePointer while it is open.
     editor = EDIT.createEditor({
       THREE, HOUSE, DRAFT, root, canvas, bar, guard,
+      watchUnsaved: (key, check) => UNSAVED.watchUnsaved(key, check),
       camera: () => camera, scene: () => scene, floors: () => floorsUi, shellGen: () => shellGen,
       pick: (x, y) => pickAt(x, y), blocked: (v, own) => blocked(v, own), device: (eid) => deviceInfo(eid),
       // Heights' "Move it": the room floor under a point of the screen, and the host's write of a device's new spot

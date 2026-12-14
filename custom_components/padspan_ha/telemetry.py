@@ -799,6 +799,7 @@ UI_ERROR_HELPERS: frozenset[str] = frozenset({
     "door_types",                                   # doors: which way one swings, its type, its panels (the flat Atlas and Live Aboard)
     "outdoor_space",                                # outdoor rooms by name, and an outdoor room's surface (every look)
     "atlas_heights",                                # Mapping's Height row and Heights list (Live Aboard's heights)
+    "unsaved",                                      # the browser's question before a reload throws a draft away
     "wall_scale", "wall_card",                      # wall screens: the scale, and Settings' Wall screens card
     "busy_times", "calibration_matrix", "editions", "evidence_diagram", "house_activity",
     "insights", "iso_lights", "iso_motion", "light_codes", "lights_map", "locate",
