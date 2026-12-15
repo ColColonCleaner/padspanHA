@@ -23,7 +23,9 @@ from pathlib import Path
 _ROOT = Path(__file__).resolve().parents[1]
 _WWW = _ROOT / "custom_components" / "padspan_ha" / "www" / "padspan-ha"
 _ID = r"(?:[A-Za-z_][\w.?]*\.)?(?:key|address|addr|mac|bkKey|hideKey|tagAddr|canonical_id)"
-_FALLBACK = re.compile(r"(?:label|name|user_label)\s*\|\|\s*" + _ID + r"\b(?!\s*\|\|)")
+# Also a chain that goes on after the key, such as `bk.label || bk.key || "B"`, which the Beacon Tune
+# map used (T0389): the key still shows when no label is saved.
+_FALLBACK = re.compile(r"(?:label|name|user_label)\s*\|\|\s*" + _ID + r"\b")
 # A bare key or address put on screen as a text or a tooltip, as the Ignored devices list did.
 _BARE = re.compile(r"(?:textContent|innerText|title)\s*=\s*\(?\s*" + _ID + r"\s*\)?\s*[;,]")
 
@@ -37,9 +39,21 @@ _ALLOWED = {
         # The address on purpose, in a second line under the device's name.
         "addrSub.textContent = obj.address;",
     },
+    "panel.js": {
+        # Only while views/device_name.js has not loaded; deviceName gives the name after that.
+        'const dName = DEVICE_NAME ? DEVICE_NAME.deviceName(d, t("Unknown")) : (d.best_name || d.user_label || d.name || d.address || t("Unknown"));',
+    },
+    "views/maps.js": {
+        # A plan migration matches each beacon by its key or saved label; nothing shows it.
+        'const newBk = _strip(m.beacons||[], b => b.key || "", b => b.label || b.key || "", mig.beacons, mig.beacon_keys);',
+    },
     "views/calibration.js": {
         # Ignored devices: the key as the tooltip of a row whose text is the name.
         "if (nm.textContent !== key) nm.title = key;",
+        # A new placement's saved label, and a calibration point's label, which Erase calibration points
+        # matches. The screen shows both through _bkName.
+        'label: pd.label || pd.key || "",',
+        'label: entry.bk.label || entry.bk.key || "",',
         # The label a new draft placement stores; the screen shows it through _bkName.
         "const bkLabel = obj.user_label || obj.name || obj.key;",
         "const bkLabel = bkObj.user_label || bkObj.name || bkKey;",

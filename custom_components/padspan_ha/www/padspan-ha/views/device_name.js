@@ -58,7 +58,9 @@ export function nameOfKey(ctx, key, label = ""){
   const u = k.toUpperCase();
   const o = list.find(x => x && [x.key, x.address, x.canonical_id].some(v => String(v || "").toUpperCase() === u));
   if(o) return pickName(o, lab || k);
-  return lab && lab.toUpperCase() !== u && !MAC_RE.test(lab) ? lab : k;
+  if(lab && lab.toUpperCase() !== u && !MAC_RE.test(lab)) return lab;
+  // An address with no name shows as the address alone: some keys carry a "ble:" prefix (T0389).
+  return /^ble:/i.test(k) ? k.slice(4) : k;
 }
 
 const HOW_FIELDS = ["kind", "name", "broadcast_name", "company_name", "maker_source", "service_owner", "maker_guess",

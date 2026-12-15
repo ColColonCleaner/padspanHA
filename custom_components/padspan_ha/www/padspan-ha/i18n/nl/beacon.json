@@ -39,7 +39,6 @@
 "Room: {room}": "Kamer: {room}",
 "(offline)": "(offline)",
 "Beacon": "Baken",
-"Pinned: x {x}% y {y}%": "Vastgezet: x {x}% y {y}%",
 "Server: {x}, {y} m": "Server-schatting: {x}, {y} m",
 "Confidence: {pct}%": "Zekerheid: {pct}%",
 "LIVE": "LIVE",
@@ -241,5 +240,7 @@
 },
 "{n} erased": "{n} gewist",
 "{n} placed": "{n} geplaatst",
-"Every BLE object here is placed. Placed Beacons below lists each one.": "Elk BLE-object hier is geplaatst. Geplaatste bakens hieronder toont ze allemaal."
+"Every BLE object here is placed. Placed Beacons below lists each one.": "Elk BLE-object hier is geplaatst. Geplaatste bakens hieronder toont ze allemaal.",
+"{name}'s beacon, server: {x}, {y} m": "Baken van {name}, server: {x}, {y} m",
+"Pos: {pos}": "Pos.: {pos}"
 }

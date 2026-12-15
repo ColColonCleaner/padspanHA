@@ -19,6 +19,33 @@ function _bkName(ctx, bk, fallback = "") {
   return (key ? nameOfKey(ctx, key, bk.label) : (bk && bk.label)) || fallback;
 }
 
+// A receiver's own iBeacon as PadSpan keys its object, in lower case, as receiver_beacons.py
+// receiver_beacon_key gives it: the UUID, a major of 0x0100 plus the address's third octet from the
+// end, and a minor of its last two octets. Null for a source that is no Bluetooth address (T0389).
+function _receiverBeaconKey(source) {
+  const s = String(source || "").trim();
+  if (!/^([0-9a-f]{2}[:-]){5}[0-9a-f]{2}$/i.test(s)) return null;
+  const o = s.split(/[:-]/);
+  return `ibeacon:fde3b150-2f64-43ba-aee9-867f75ee4a6f:${0x0100 + parseInt(o[3], 16)}:${parseInt(o[4] + o[5], 16)}`;
+}
+
+// A placed beacon's place as text, in metres as the server works in (T0389): its pin in metres when it
+// has one, else its spot on the plan through the plan's transform, two decimals. A plan with no scale
+// has no metres, so its spot shows as a percent across and down the plan.
+function _bkPosText(ctx, bk, mapId) {
+  const mdl = ctx.state.model || {};
+  const fab = (mdl.beacon_positions_m || {})[bk.key];
+  let p = fab && Number.isFinite(fab.x_m) && Number.isFinite(fab.y_m) ? [fab.x_m, fab.y_m] : null;
+  if (!p) {
+    const tf = (mdl.map_transforms || {})[mapId];
+    try {
+      const m = tf && Number.isFinite(bk.x) && Number.isFinite(bk.y) ? mapFracToMetres(tf, bk.x, bk.y) : null;
+      if (m && Number.isFinite(m[0]) && Number.isFinite(m[1])) p = m;
+    } catch (_) { p = null; /* an unreadable transform: the percent below */ }
+  }
+  return p ? `${p[0].toFixed(2)}, ${p[1].toFixed(2)} m` : `${(bk.x * 100).toFixed(1)}%, ${(bk.y * 100).toFixed(1)}%`;
+}
+
 // The rows a save held back, each with its shown name for tune_save_plan.js's text (T0389).
 function _heldNamed(ctx, held) {
   return (held || []).map(h => ({ ...h, label: _bkName(ctx, h, h.key) }));
@@ -2324,7 +2351,7 @@ function _matrixTab(ctx, el, cs, calData) {
   const anchorPoints = anchors.map(o => ({
     id: "anchor:" + (o.key || o.address || o.entity_id || ""),
     x_m: o.anchor_true_x_m, y_m: o.anchor_true_y_m, floor_id: o.anchor_true_floor_id,
-    room: o.room, label: (o.user_label || o.name || o.key || "anchor"),
+    room: o.room, label: pickName(o, o.key || "anchor"),
     scanner_readings: Object.entries(o._source_rssi || {}).map(([source, mean_rssi]) => ({ source, mean_rssi })),
   }));
 
@@ -4471,6 +4498,24 @@ function _beaconTuneTab(ctx, el, cs, calData) {
           s += `<rect x="${rx - lblW / 2}" y="${ry + 12}" width="${lblW}" height="11" rx="3" fill="#071008" opacity="0.7"/>`;
           s += `<text x="${rx}" y="${ry + 21}" text-anchor="middle" fill="${_rxCol}" font-size="7" opacity="0.7">${_esc(lbl)}</text>`;
           s += `</g>`;
+          // Receivers as beacons on: where the server places this receiver's own beacon, drawn as a
+          // pinned beacon's server mark, so the feature shows that it works (T0389).
+          if (ctx.state.settings?.receiver_beacons === true) {
+            const rbKey = _receiverBeaconKey(r.source);
+            const rbObj = rbKey ? (snap?.objects?.list || []).find(o => String(o.key || "").toLowerCase() === rbKey) : null;
+            const rbSrv = rbObj ? _metresToFrac(rbObj, m) : null;
+            if (rbSrv && Math.hypot(rbSrv[0] - (r.x || 0), rbSrv[1] - (r.y || 0)) > 0.03) {
+              const [gwx, gwy] = xf.mapPt(rbSrv[0], rbSrv[1]);
+              const [gpx, gpy] = iso(gwx, gwy, z);
+              const gx = Math.round(gpx), gy = Math.round(gpy);
+              const rbTip = t("{name}'s beacon, server: {x}, {y} m", { name: _full, x: rbObj.x_m.toFixed(2), y: rbObj.y_m.toFixed(2) });
+              s += `<g data-tip="${_esc(rbTip)}" data-receiver-beacon="${_esc(rbKey)}">`;
+              s += `<line x1="${rx}" y1="${ry}" x2="${gx}" y2="${gy}" stroke="#f59e0b" stroke-width="1" stroke-dasharray="4,3" opacity="0.5"/>`;
+              s += `<rect x="${gx - 5}" y="${gy - 5}" width="10" height="10" rx="1" transform="rotate(45 ${gx} ${gy})" fill="none" stroke="#f59e0b" stroke-width="1" stroke-dasharray="3,2" opacity="0.5"/>`;
+              s += `<text x="${gx}" y="${gy + 16}" text-anchor="middle" fill="#f59e0b" font-size="7" opacity="0.6">${_esc(t("server"))}</text>`;
+              s += `</g>`;
+            }
+          }
         }
 
         // Beacon markers (draggable teal diamonds, or live-tracking green diamonds)
@@ -4493,14 +4538,16 @@ function _beaconTuneTab(ctx, el, cs, calData) {
           const [px, py] = iso(wx, wy, z);
           const isSel = bs.selectedBk && bs.selectedBk.mapId === m.id && bs.selectedBk.bkId === bk.id;
           const bx = Math.round(px), by = Math.round(py);
-          // The whole name, never cut (T0389).
-          const lbl = liveObj ? deviceName(liveObj, "B") : (bk.label || bk.key || "B");
+          // The whole name, never cut, as its card shows it (_bkName). The live object above is read only
+          // while the beacon is live and not capturing, so a newly placed beacon showed its address (T0389).
+          const lbl = _bkName(ctx, bk, "B");
           const detectedRoom = isLive && liveObj?.room ? liveObj.room : _detectRoom(useX, useY, m);
           const fillColor = isLive && !isTimerActive ? "#52b788" : "#5eead4";
           const confidence = liveObj?.knn_confidence;
-          const tipParts = [liveObj ? deviceName(liveObj, t("Beacon")) : (bk.label || bk.key || t("Beacon"))];
+          const tipParts = [lbl];
           if (detectedRoom) tipParts.push(t("Room: {room}", { room: detectedRoom }));
-          tipParts.push(t("Pinned: x {x}% y {y}%", { x: (useX * 100).toFixed(1), y: (useY * 100).toFixed(1) }));
+          // In metres, as the server line below, not as a plan percent (T0389).
+          tipParts.push(t("Pos: {pos}", { pos: _bkPosText(ctx, bk, m.id) }));
           // Show server estimate in tooltip if available
           // The server answers in metres. Turning that into a spot on this
           // photo is drawing, and it happens here, at the last moment.
@@ -5796,7 +5843,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
     infoLine.style.cssText = "display:flex;align-items:center;gap:0;flex-wrap:wrap";
     const _bkFloor = (() => { const fid = mapObj?.floor_id || "main"; const f = (ctx.state.model?.floors||[]).find(f2=>f2.id===fid); return f ? f.name : fid; })();
     const _bkFab = (ctx.state.model?.beacon_positions_m || {})[bk.key];
-    const _bkPos = _bkFab ? `${_bkFab.x_m?.toFixed(1)}m, ${_bkFab.y_m?.toFixed(1)}m` : `${(bk.x*100).toFixed(1)}%, ${(bk.y*100).toFixed(1)}%`;
+    const _bkPos = _bkPosText(ctx, bk, mapObj?.id);
     const _bkRoom = _bkFab?.room || detectedRoom;
     const lines = [
       `<b style="color:#5eead4">${_esc(_bkName(ctx, bk))}</b>`,
@@ -5971,6 +6018,40 @@ function _beaconTuneTab(ctx, el, cs, calData) {
   const _entityOnlyCount = _allTracked.filter(o => !_hasBlePresence(o)).length;
   const availCard = document.createElement("div");
   availCard.className = "card";
+  // Ignore device: the device leaves every plan's draft, and the map and both lists are drawn again at
+  // once, before the save. The save then strips its places on the server (ignored_strip.py), and the
+  // plans and the model are read again. It stayed on the map until the next click (T0389).
+  const _ignoreNorm = (k) => { const u = String(k || "").trim().toUpperCase(); return u.startsWith("BLE:") ? u.slice(4) : u; };
+  function _dropIgnored(key) {
+    const n = _ignoreNorm(key);
+    (bs._ignoring = bs._ignoring || new Set()).add(n);
+    for (const mid of Object.keys(bs.draftBeacons)) {
+      const before = bs.draftBeacons[mid] || [];
+      const keep = before.filter(b => _ignoreNorm(b.key) !== n);
+      if (keep.length === before.length) continue;
+      if (bs.selectedBk && bs.selectedBk.mapId === mid && !keep.some(b => b.id === bs.selectedBk.bkId)) bs.selectedBk = null;
+      bs.draftBeacons[mid] = keep;
+    }
+    if (bs.pendingPlace && _ignoreNorm(bs.pendingPlace.key) === n) { bs.pendingPlace = null; _refreshPlaceBanner(); }
+    _refreshSVG();
+    _refreshInfo();
+    _refreshAvailable();
+    _refreshBeaconList();
+  }
+  async function _ignoreDevice(key) {
+    const list = [...new Set([...((ctx.state.settings && ctx.state.settings.excluded_objects) || []), key])];
+    _dropIgnored(key);
+    try {
+      await ctx.actions.settingsSet({ excluded_objects: list });
+    } catch (err) {
+      ctx.toast(t("That didn't work: {why}", { why: ctx.helpers.errorText(err) }), true);
+      return;
+    }
+    try {
+      if (ctx.actions.mapsRefreshQuiet) await ctx.actions.mapsRefreshQuiet();
+      if (ctx.actions.modelRefresh) await ctx.actions.modelRefresh();
+    } catch (_) { /* the next load reads them */ }
+  }
   function _refreshAvailable() {
     availCard.innerHTML = "";
     // The objects already placed on a plan: Placed Beacons below lists each one,
@@ -5981,8 +6062,8 @@ function _beaconTuneTab(ctx, el, cs, calData) {
     }
     // Recompute with latest hidden set
     // An ignored device leaves the list at once: the snapshot drops it only at its next build.
-    const ignored = new Set((ctx.state.settings && ctx.state.settings.excluded_objects) || []);
-    const bleObjs = _allTracked.filter(o => _hasBlePresence(o) && !bs._hiddenObjKeys.has(o.key) && !ignored.has(o.key));
+    const ignored = new Set([...((ctx.state.settings && ctx.state.settings.excluded_objects) || []), ...(bs._ignoring || [])].map(_ignoreNorm));
+    const bleObjs = _allTracked.filter(o => _hasBlePresence(o) && !bs._hiddenObjKeys.has(o.key) && !ignored.has(_ignoreNorm(o.key)));
     const placedN = bleObjs.filter(o => pinnedKeys.has(o.key)).length;
     const visibleObjs = bleObjs.filter(o => !pinnedKeys.has(o.key));
     // By name, so the order stays put between polls: the kind order above only
@@ -6101,16 +6182,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
       ignoreBtn.setAttribute("data-ignore-device", obj.key || "");
       ignoreBtn.addEventListener("click", async (ev) => {
         ev.stopPropagation();
-        const list = [...new Set([...((ctx.state.settings && ctx.state.settings.excluded_objects) || []), obj.key])];
-        try {
-          await ctx.actions.settingsSet({ excluded_objects: list });
-        } catch (err) {
-          ctx.toast(t("That didn't work: {why}", { why: ctx.helpers.errorText(err) }), true);
-          return;
-        }
-        if (bs.pendingPlace && bs.pendingPlace.key === obj.key) { bs.pendingPlace = null; _refreshPlaceBanner(); }
-        _refreshAvailable();
-        _refreshBeaconList();
+        await _ignoreDevice(obj.key);
       });
       row.appendChild(ignoreBtn);
 
@@ -6394,15 +6466,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
         hideBtn.textContent = t("Ignore device");
         hideBtn.addEventListener("click", async (ev) => {
           ev.stopPropagation();
-          const hideKey = (obj && obj.key) || bk.key;
-          const list = [...new Set([...((ctx.state.settings && ctx.state.settings.excluded_objects) || []), hideKey])];
-          try {
-            await ctx.actions.settingsSet({ excluded_objects: list });
-          } catch (err) {
-            ctx.toast(t("That didn't work: {why}", { why: ctx.helpers.errorText(err) }), true);
-            return;
-          }
-          rmBtn.click();
+          await _ignoreDevice((obj && obj.key) || bk.key);
         });
         actRow.appendChild(hideBtn);
       }
@@ -6535,13 +6599,15 @@ function _beaconTuneTab(ctx, el, cs, calData) {
       // Position metric with help button
       const posMetric = document.createElement("span");
       posMetric.style.cssText = "white-space:nowrap;display:inline-flex;align-items:center;gap:3px";
-      posMetric.innerHTML = `<span style="color:#64748b">${_esc(t("Pos:"))}</span> <span style="color:#d1d5db">${_esc(`${(bk.x*100).toFixed(1)}%, ${(bk.y*100).toFixed(1)}%`)}</span>`;
+      const _posTxt = _bkPosText(ctx, bk, map.id);
+      posMetric.innerHTML = `<span style="color:#64748b">${_esc(t("Pos:"))}</span> <span style="color:#d1d5db">${_esc(_posTxt)}</span>`;
       const posHelp2 = document.createElement("button");
       posHelp2.style.cssText = "background:none;border:1px solid #4a6052;color:#94a3b8;cursor:pointer;font-size:10px;font-weight:700;width:14px;height:14px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;padding:0;flex-shrink:0;line-height:1";
       posHelp2.textContent = "?";
       posHelp2.title = t("What do these percentages mean?");
       posHelp2.addEventListener("click", (ev) => { ev.stopPropagation(); _showPosHelp(ctx); });
-      posMetric.appendChild(posHelp2);
+      // The percent help only beside a percent: a plan with no scale.
+      if (_posTxt.endsWith("%")) posMetric.appendChild(posHelp2);
       metricsRow.appendChild(posMetric);
       if (obj?.rssi != null) addMetric(t("RSSI:"), `${obj.rssi} dBm`, obj.rssi > -70 ? "#52b788" : obj.rssi > -85 ? "#f59e0b" : "#f87171");
       if (obj?.age_s != null) addMetric(t("Seen:"), t("{n}s ago", { n: Math.round(obj.age_s) }), obj.age_s < 30 ? "#52b788" : obj.age_s < 120 ? "#f59e0b" : "#f87171");

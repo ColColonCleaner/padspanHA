@@ -2696,7 +2696,8 @@ class PadSpanHaApp extends HTMLElement {
     if(stored) return stored;
     if(stored === undefined) this._askNames(k);
     if(lab && lab.toUpperCase() !== up && !/^(?:BLE:)?(?:[0-9A-F]{2}[:-]){5}[0-9A-F]{2}$/i.test(lab)) return lab;
-    return k;
+    // An address with no name shows as the address alone: some keys carry a "ble:" prefix (T0389).
+    return /^ble:/i.test(k) ? k.slice(4) : k;
   }
 
   /** The live object for a key: an index over the snapshot's objects, built once per snapshot. */

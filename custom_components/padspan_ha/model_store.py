@@ -1996,7 +1996,9 @@ class ModelStore:
             fracs = self.metres_to_map_frac(float(bm["x_m"]), float(bm["y_m"]), map_id)
             if fracs and 0.0 <= fracs[0] <= 1.0 and 0.0 <= fracs[1] <= 1.0:
                 existing_beacons.append({
-                    "id": f"bk_{bk_key[:12]}",
+                    # The whole key: its first 12 characters gave Washing Machine (ble:40:CA:63:B4:A7:7A) and
+                    # Dryer (ble:40:CA:63:6C:BA:70) one id, and selecting one selected both (T0389).
+                    "id": f"bk_{bk_key}"[:80],
                     "key": bk_key,
                     "label": bm.get("label", ""),
                     "kind": bm.get("kind", ""),
@@ -2004,6 +2006,17 @@ class ModelStore:
                     "y": round(fracs[1], 4),
                 })
                 count += 1
+        # A beacon whose id an earlier beacon on this plan already holds takes the id of its own whole key,
+        # so a plan saved with the shorter ids heals at the next re-derive (T0389).
+        seen_ids: set[str] = set()
+        for bk in existing_beacons:
+            bid = str(bk.get("id") or "")
+            if not bid or bid in seen_ids:
+                bk["id"] = f"bk_{bk.get('key') or len(seen_ids)}"[:80]
+                if bk["id"] in seen_ids:
+                    bk["id"] = f"{bk['id'][:70]}_{len(seen_ids)}"
+                count += 1     # the caller saves a plan only when something changed
+            seen_ids.add(str(bk["id"]))
         map_dict["beacons"] = existing_beacons
 
         return count

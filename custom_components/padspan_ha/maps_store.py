@@ -46,6 +46,7 @@ import zlib
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
+from collections.abc import Callable
 from typing import Any
 
 from homeassistant.core import HomeAssistant
@@ -709,6 +710,22 @@ class MapsStore:
     def receiver_key(rx: dict) -> str:
         """A plan receiver's source: `source`, or `id` on the older records (as the migrations read them)."""
         return str((rx or {}).get("source") or (rx or {}).get("id") or "")
+
+    async def async_remove_beacons(self, matches: Callable[[dict[str, Any]], bool]) -> int:
+        """Remove each beacon that `matches` accepts from every plan, in one save (ignored_strip.py, T0389).
+        Returns how many went."""
+        removed = 0
+        for m in self.data.get("maps", []):
+            bks = m.get("beacons")
+            if not isinstance(bks, list) or not bks:
+                continue
+            keep = [b for b in bks if not (isinstance(b, dict) and matches(b))]
+            if len(keep) != len(bks):
+                removed += len(bks) - len(keep)
+                m["beacons"] = keep
+        if removed:
+            await self.store.async_save(self.data)
+        return removed
 
     async def async_remove_receiver_by_source(self, source: str) -> int:
         """Remove receivers matching a specific source from all maps.

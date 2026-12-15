@@ -500,6 +500,7 @@ setup:flush_forensics
 setup:flush_traceback
 setup:init_model
 setup:redraw_plan_pins
+setup:strip_ignored
 setup:room_walk_default
 setup:unload_area_rename
 setup:unload_bluetooth
@@ -871,6 +872,7 @@ ws_objects:label_set_registry
 ws_objects:label_set_resolver
 ws_objects:object_label_list
 ws_objects:object_names
+ws_objects:object_names_ha
 ws_occupancy:entity_area_name
 ws_plan_ai:anthropic_set_up
 ws_plan_ai:candidates
@@ -889,6 +891,7 @@ ws_robot_atlas:rooms
 ws_robot_beacon:results
 ws_robot_tighten:status
 ws_settings:free_basics_3d_once
+ws_settings:strip_ignored
 ws_settings:set_espresense
 ws_settings:set_excluded_scanners
 ws_settings:set_follow_auto_label

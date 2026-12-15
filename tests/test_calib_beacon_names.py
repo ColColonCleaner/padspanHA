@@ -78,8 +78,8 @@ def test_a_device_that_is_not_placed_can_be_ignored() -> None:
     at = src.index("  function _refreshAvailable() {")
     avail = src[at: src.index("\n  _refreshAvailable();\n", at)]
     assert 'ignoreBtn.textContent = t("Ignore device");' in avail
-    assert "await ctx.actions.settingsSet({ excluded_objects: list });" in avail
-    assert "!ignored.has(o.key)" in avail
+    assert "await _ignoreDevice(obj.key);" in avail
+    assert "!ignored.has(_ignoreNorm(o.key))" in avail
 
 
 def test_a_map_tap_refreshes_the_beacon_list() -> None:

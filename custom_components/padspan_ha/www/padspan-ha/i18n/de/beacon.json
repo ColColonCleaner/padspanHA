@@ -39,7 +39,6 @@
 "Room: {room}": "Raum: {room}",
 "(offline)": "(offline)",
 "Beacon": "Beacon",
-"Pinned: x {x}% y {y}%": "Gepinnt: x {x} % y {y} %",
 "Server: {x}, {y} m": "Serverwert: {x}, {y} m",
 "Confidence: {pct}%": "Sicherheit: {pct} %",
 "LIVE": "LIVE",
@@ -241,5 +240,7 @@
 },
 "{n} erased": "{n} gelöscht",
 "{n} placed": "{n} platziert",
-"Every BLE object here is placed. Placed Beacons below lists each one.": "Jedes BLE-Objekt hier ist platziert. Platzierte Beacons unten listet jedes auf."
+"Every BLE object here is placed. Placed Beacons below lists each one.": "Jedes BLE-Objekt hier ist platziert. Platzierte Beacons unten listet jedes auf.",
+"{name}'s beacon, server: {x}, {y} m": "Beacon von {name}, Server: {x}, {y} m",
+"Pos: {pos}": "Pos.: {pos}"
 }

@@ -40,7 +40,7 @@ check("a live device's name wins over an address label",
 check("with no live device, the saved label",
   _bkName(ctx, { key: "BLE:F0:D5:7D:76:56:09", label: "Climate - Deck" }), "Climate - Deck");
 check("with no live device and no label, the key",
-  _bkName(ctx, { key: "BLE:F0:D5:7D:76:56:09" }), "BLE:F0:D5:7D:76:56:09");
+  _bkName(ctx, { key: "BLE:F0:D5:7D:76:56:09" }), "F0:D5:7D:76:56:09");
 check("nothing known gives the fallback", _bkName({ state: {} }, null, "beacon"), "beacon");
 check("no snapshot yet gives the saved label",
   _bkName({ state: {} }, { key: fridge.key, label: "Fridge" }), "Fridge");
@@ -48,7 +48,8 @@ check("no snapshot yet gives the saved label",
 // nameOfKey (device_name.js): the panel's nameOf when there is one, else the live list.
 check("the panel's nameOf answers when present",
   nameOfKey({ helpers: { nameOf: (k, l) => `named:${k}:${l}` } }, "K", "L"), "named:K:L");
-check("an address label is not a name", nameOfKey({ state: {} }, "BLE:F0:D5:7D:76:56:09", "F0:D5:7D:76:56:09"), "BLE:F0:D5:7D:76:56:09");
+check("an address label is not a name, and the key shows with no ble: prefix",
+  nameOfKey({ state: {} }, "BLE:F0:D5:7D:76:56:09", "F0:D5:7D:76:56:09"), "F0:D5:7D:76:56:09");
 check("a live device found by its address", nameOfKey(ctx, "e2:4c:58:25:de:d3"), "Climate - Refrigerator Level 1");
 
 // The list's order: by name, whatever order the snapshot sends.

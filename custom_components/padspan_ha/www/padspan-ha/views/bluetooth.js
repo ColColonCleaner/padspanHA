@@ -16,7 +16,7 @@
 // The iPhone setup path (#69), behind iphone_irk_guide; query inherited from
 // our own module URL so the ?b= cache-buster propagates.
 // If it can't load, the page goes on as it always was (the guide reads as off).
-const { deviceName, deviceWhat, listWhat, addressBadge, serviceWords, serviceHow, fillHowKnown } = await import(`./device_name.js${new URL(import.meta.url).search}`);
+const { deviceName, deviceWhat, listWhat, addressBadge, serviceWords, serviceHow, fillHowKnown, nameOfKey } = await import(`./device_name.js${new URL(import.meta.url).search}`);
 // renderCaptureSteps: the IRK Capture ESP32's steps in the phone wizard.
 const { iphoneGuideOn, isApplePhone, renderIphonePath, renderCaptureSteps, phoneConsent } =
   await import(`./iphone_irk.js${new URL(import.meta.url).search}`)
@@ -1806,7 +1806,7 @@ function renderVisualization(ctx, radios, ads, objIndex) {
           if (ad) {
             ctx.actions.showObjectDetail({
               address: ad.address || d.id,
-              name: ad.name || ad.address || d.id,
+              name: nameOfKey(ctx, ad.address || d.id, ad.name),
               kind: "ble",
               room: ad.area_name || "",
               rssi: ad.rssi,

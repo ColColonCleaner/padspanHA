@@ -243,6 +243,31 @@ function Stats({ rooms, objects, radios, loading }) {
   `;
 }
 
+// Each receiver's devices heard in the last 60 s, counted as the Receivers page counts them
+// (receivers.js HEARD_NOW_S): its distinct addresses in the snapshot's advertisements. Only
+// ESPresense and Tasmota scanners carry device_count, so each Home Assistant Bluetooth proxy
+// showed 0 (T0389). The counts are built once for each advertisement list.
+const HEARD_NOW_S = 60;
+const _heardBySource = new WeakMap();
+export function heardCount(ctx, r) {
+  if (typeof r.device_count === "number") return r.device_count;
+  const snap = ctx.state.live && ctx.state.live.snapshot;
+  const ads = (snap && snap.ble && snap.ble.advertisements) || [];
+  let counts = _heardBySource.get(ads);
+  if (!counts) {
+    const sets = new Map();
+    for (const a of ads) {
+      if (!a || !a.source || !a.address || (typeof a.age_s === "number" && a.age_s > HEARD_NOW_S)) continue;
+      let set = sets.get(a.source);
+      if (!set) sets.set(a.source, set = new Set());
+      set.add(String(a.address).toUpperCase());
+    }
+    counts = new Map([...sets].map(([s, set]) => [s, set.size]));
+    _heardBySource.set(ads, counts);
+  }
+  return counts.get(String(r.source || "")) || 0;
+}
+
 // ── Scanners Overlay ─────────────────────────────────────────────────────────
 function Scanners({ radios, ctx }) {
   if (!radios.length) return null;
@@ -253,10 +278,10 @@ function Scanners({ radios, ctx }) {
         const online = r.scanning !== false;
         return html`
           <div key=${r.source} className="pl-scanner"
-               title="${r.source}\n${r.area || ""}\n${r.device_count ?? 0} devices"
+               title="${r.source}\n${r.area || ""}\n${heardCount(ctx, r)} devices"
                onClick=${() => ctx.actions.showScannerDetail?.(r)}>
             <div className="pl-scanner-id" style="color:${online ? "#52b788" : "#f87171"}">${sid}</div>
-            <div className="pl-scanner-cnt">${r.device_count ?? 0}</div>
+            <div className="pl-scanner-cnt">${heardCount(ctx, r)}</div>
             <div className="pl-sonar ${online ? "" : "offline"}" style="--sonar-color:${online ? "#52b788" : "#f87171"}">
               <div className="pl-scanner-dot" style="background:${online ? "#52b788" : "#f87171"}"></div>
             </div>
@@ -629,7 +654,9 @@ function IsoMap({ ctx }) {
     if (!ov) return;
 
     try {
-      const section = ov.render(ctx);
+      // The classic Overview's map: with "Overview shows the Atlas" on, ov.render gives the Atlas,
+      // which holds no [data-padspan-map], and Pure Live drew nothing (T0389).
+      const section = (typeof ov.renderClassic === "function" ? ov.renderClassic : ov.render)(ctx);
       if (!section) return;
       const map = section.querySelector("[data-padspan-map]");
       if (!map) return;
@@ -659,7 +686,7 @@ function RadioStrip({ radios, ctx }) {
         const sid = ctx.helpers.radioShortId ? ctx.helpers.radioShortId(r.source || "") : "?";
         const online = r.scanning !== false;
         const area = r.area || r.area_name || "";
-        const devs = r.device_count ?? 0;
+        const devs = heardCount(ctx, r);
         const color = online ? "#52b788" : "#f87171";
         return html`
           <div key=${r.source} style="flex-shrink:0;display:flex;align-items:center;gap:6px;padding:4px 10px;border-radius:8px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.05);cursor:pointer;font-size:11px"
