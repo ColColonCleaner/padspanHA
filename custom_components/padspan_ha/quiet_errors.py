@@ -277,6 +277,7 @@ model_store:put_map_transform
 model_store:reanchor_map
 model_store:sync_floors
 model_store:sync_from_snapshot
+occupancy:companion_phones
 onboarding:note_snapshot
 panel:remove_panels
 panel:setup_panel
