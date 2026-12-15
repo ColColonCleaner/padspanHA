@@ -3324,7 +3324,7 @@ function _tuneTab(ctx, el, cs, calData) {
   });
   const spacingLbl = document.createElement("span");
   spacingLbl.style.cssText = "font-size:12px;color:#94a3b8;margin-left:8px";
-  spacingLbl.textContent = t("Spacing:");
+  spacingLbl.textContent = t("Floor spacing:");
   ctrlRow.appendChild(spacingLbl);
   ctrlRow.appendChild(gapSlider);
   ctrlRow.appendChild(gapLbl);
@@ -4851,7 +4851,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
   });
   const spacingLbl = document.createElement("span");
   spacingLbl.style.cssText = "font-size:12px;color:#94a3b8;margin-left:8px";
-  spacingLbl.textContent = t("Spacing:");
+  spacingLbl.textContent = t("Floor spacing:");
   ctrlRow.appendChild(spacingLbl);
   ctrlRow.appendChild(gapSlider);
   ctrlRow.appendChild(gapLbl);
@@ -6237,16 +6237,16 @@ function _beaconTuneTab(ctx, el, cs, calData) {
       || String(a.map.id).localeCompare(String(b.map.id)) || String(a.bk.id).localeCompare(String(b.bk.id)));
     // The devices ignored with Ignore device (settings excluded_objects), each with
     // "Stop ignoring", which takes it off the list (T0389).
-    const hiddenKeys = (ctx.state.settings && ctx.state.settings.excluded_objects) || [];
-    const _appendHidden = () => {
-      if (!hiddenKeys.length) return;
+    const ignoredKeys = (ctx.state.settings && ctx.state.settings.excluded_objects) || [];
+    const _appendIgnored = () => {
+      if (!ignoredKeys.length) return;
       const box = document.createElement("div");
       box.style.cssText = "margin-top:12px;padding-top:8px;border-top:1px solid #1b3526";
       const h = document.createElement("div");
       h.style.cssText = "font-weight:700;font-size:12px;margin-bottom:6px;color:#fbbf24";
       h.textContent = t("Ignored devices");
       box.appendChild(h);
-      for (const key of hiddenKeys) {
+      for (const key of ignoredKeys) {
         const line = document.createElement("div");
         line.style.cssText = "display:flex;align-items:center;gap:8px;font-size:11px;margin:2px 0";
         const nm = document.createElement("span");
@@ -6260,7 +6260,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
         showBtn.addEventListener("click", async (ev) => {
           ev.stopPropagation();
           try {
-            await ctx.actions.settingsSet({ excluded_objects: hiddenKeys.filter(k => k !== key) });
+            await ctx.actions.settingsSet({ excluded_objects: ignoredKeys.filter(k => k !== key) });
           } catch (err) {
             ctx.toast(t("That didn't work: {why}", { why: ctx.helpers.errorText(err) }), true);
           }
@@ -6273,8 +6273,8 @@ function _beaconTuneTab(ctx, el, cs, calData) {
       beaconListCard.appendChild(box);
     };
     if (!totalCount) {
-      beaconListCard.style.display = hiddenKeys.length ? "" : "none";
-      _appendHidden();
+      beaconListCard.style.display = ignoredKeys.length ? "" : "none";
+      _appendIgnored();
       return;
     }
     beaconListCard.style.display = "";
@@ -6658,7 +6658,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
       });
       beaconListCard.appendChild(row);
     }
-    _appendHidden();
+    _appendIgnored();
   }
   _refreshBeaconList();
 

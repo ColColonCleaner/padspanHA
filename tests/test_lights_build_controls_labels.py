@@ -134,12 +134,12 @@ def test_related_sliders_are_visually_grouped_not_a_flat_run(tmp_path):
     ))
     assert out["count"] >= 2, out
     automorphGroup = next((t for t in out["texts"] if "Room %" in t), None)
-    layoutGroup = next((t for t in out["texts"] if "Spacing" in t), None)
+    layoutGroup = next((t for t in out["texts"] if "Floor spacing" in t), None)
     assert automorphGroup is not None, "no shaded group holds the Automorph sliders"
     for label in ("Room %", "Hardness", "Style", "Subtlety"):
         assert label in automorphGroup, (label, automorphGroup)
     assert layoutGroup is not None, "no shaded group holds the Floor/Spacing/L-R sliders"
-    for label in ("Floor", "Spacing", "L / R"):
+    for label in ("Floor", "Floor spacing", "L / R"):
         assert label in layoutGroup, (label, layoutGroup)
     # The two sets are DIFFERENT groups, not one blob everything landed in.
     assert automorphGroup != layoutGroup, "Automorph and Floor/Spacing/L-R must be separate groups"
@@ -358,10 +358,10 @@ def test_help_content_has_a_complete_entry_for_every_control_in_the_row(tmp_path
     a = help_src.index("lights_build_controls: {")
     entry = help_src[a: help_src.index("\n  },", a)]
 
-    row_labels = ["Room %", "Hardness", "Style", "Subtlety", "Floor", "Spacing", "L / R", "Zoom", "Save view", "Reset view"]
+    row_labels = ["Room %", "Hardness", "Style", "Subtlety", "Floor", "Floor spacing", "L / R", "Zoom", "Save view", "Reset view"]
     for label in row_labels:
         assert label in row_text, f"test fixture sanity: {label!r} not even rendered"
-    for label in ["ROOM %", "HARDNESS", "STYLE", "SUBTLETY", "FLOOR", "SPACING", "L / R", "ZOOM", "SAVE VIEW", "RESET VIEW",
+    for label in ["ROOM %", "HARDNESS", "STYLE", "SUBTLETY", "FLOOR", "FLOOR SPACING", "L / R", "ZOOM", "SAVE VIEW", "RESET VIEW",
                   "SHOWCASE", "UNTOUCHED", "CODES"]:
         assert label in entry, f"lights_build_controls never mentions {label!r}, but the row renders it"
 

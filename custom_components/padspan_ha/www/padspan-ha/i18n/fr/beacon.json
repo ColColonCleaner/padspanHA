@@ -52,7 +52,7 @@
 "[round {n}]": "[tour {n}]",
 "✓ {name} live": "✓ {name} en direct",
 "Floor:": "Étage :",
-"Spacing:": "Espacement :",
+"Floor spacing:": "Espacement :",
 "💾 Save": "💾 Enregistrer",
 "Save": "Enregistrer",
 "Save beacon reference positions": "Enregistrer la position de référence des balises",

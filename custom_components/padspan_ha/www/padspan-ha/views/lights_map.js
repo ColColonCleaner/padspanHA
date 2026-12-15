@@ -5503,7 +5503,7 @@ export function buildLightsMapCard(hostIn){
   // Reset needs to put the focus control back too — see resetFocusCtl below.
   let resetFocusCtl = () => {};
 
-  // Floor / Spacing / L-R are the other slider set — where the storeys sit,
+  // Floor / Floor spacing / L-R are the other slider set — where the storeys sit,
   // not what's drawn on them — grouped in their own shaded pill for the
   // same reason Automorph's own three are (2026-09-09: "put sliders
   // in sets with a slight shading change to differentiate").
@@ -5545,7 +5545,7 @@ export function buildLightsMapCard(hostIn){
     gapLbl.textContent = String(view.floorGap);
     rebuildISO();
   });
-  const gapName = el("span", { class: "lv-lbl" }, t("Spacing"));
+  const gapName = el("span", { class: "lv-lbl" }, t("Floor spacing"));
   layoutGroup.appendChild(gapName);
   layoutGroup.appendChild(gapSlider);
   layoutGroup.appendChild(gapLbl);
@@ -5737,7 +5737,7 @@ export function buildLightsMapCard(hostIn){
 
     const presetSel = document.createElement("select");
     presetSel.className = "lv-select";
-    presetSel.title = t("A saved combination of Theme, Automorph, the other Showcase controls, and the Floor / Spacing / L-R layout");
+    presetSel.title = t("A saved combination of Theme, Automorph, the other Showcase controls, and the Floor / Floor spacing / L-R layout");
     // "▾" in the option text, because this select and the name box beside it
     // are styled as the same dark pill (lv-select / lv-preset-name) and read
     // as two typing fields — 2026-09-16: "you are asking for typing in
@@ -5752,7 +5752,7 @@ export function buildLightsMapCard(hostIn){
 
     presetBar.appendChild(el("button", {
       class: "lv-act primary",
-      title: t("Apply this preset's Theme, Automorph, other Showcase settings and layout (Floor / Spacing / L-R)"),
+      title: t("Apply this preset's Theme, Automorph, other Showcase settings and layout (Floor / Floor spacing / L-R)"),
       onclick: async () => {
         const p = presets.find((x) => x.name === presetSel.value);
         if (!p) { flashPreset(t("Pick a preset first")); return; }
@@ -5771,7 +5771,7 @@ export function buildLightsMapCard(hostIn){
 
       presetBar.appendChild(el("button", {
         class: "lv-act",
-        title: t("Save the current Theme, Automorph, other Showcase settings and layout (Floor / Spacing / L-R) under this name — overwrites a saved look with the same name"),
+        title: t("Save the current Theme, Automorph, other Showcase settings and layout (Floor / Floor spacing / L-R) under this name — overwrites a saved look with the same name"),
         onclick: async () => {
           const name = nameInput.value.trim();
           if (!name) { flashPreset(t("Type a name first")); return; }

@@ -52,7 +52,7 @@
 "[round {n}]": "[Runde {n}]",
 "✓ {name} live": "✓ {name} live",
 "Floor:": "Etage:",
-"Spacing:": "Abstand:",
+"Floor spacing:": "Abstand:",
 "💾 Save": "💾 Speichern",
 "Save": "Speichern",
 "Save beacon reference positions": "Referenzpositionen der Beacons speichern",

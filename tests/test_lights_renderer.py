@@ -1476,7 +1476,7 @@ def test_every_control_keeps_its_label():
         "appendChild called with more than one node — everything after the "
         "first argument is silently dropped: {}".format(multi[:3])
     )
-    for caption in ('"Floor"', '"Spacing"', '"L / R"', '"Zoom"'):
+    for caption in ('"Floor"', '"Floor spacing"', '"L / R"', '"Zoom"'):
         assert caption in src, "the {} control lost its label".format(caption)
 
 

@@ -8283,7 +8283,7 @@ function _stack(ctx, maps, helpBtn){
     el("span",{class:"muted",style:"font-size:12px"},t("Floor:")),
     focusSlider,
     focusLbl,
-    el("span",{class:"muted",style:"font-size:12px;margin-left:12px"},t("Spacing:")),
+    el("span",{class:"muted",style:"font-size:12px;margin-left:12px"},t("Floor spacing:")),
     gapSlider,
     gapLbl,
     el("span",{class:"muted",style:"font-size:12px;margin-left:12px"},t("L/R:")),
@@ -8545,7 +8545,7 @@ function _stackIsoSVG(maps, ctx, levelOptions, focusLevel=null, floorGap=200, ho
   }
 
   // slabWZ is chosen so slabWZ*FLOOR_GAP cancels to a constant ~10px on-screen
-  // slab thickness, independent of the user's Floor Gap/Spacing slider value (60-340).
+  // slab thickness, whatever value (60-340) the Floor spacing slider holds.
   const slabWZ = 10/FLOOR_GAP;
 
   for(const [z, group] of [...byLevel.entries()].sort((a,b)=>a[0]-b[0])){

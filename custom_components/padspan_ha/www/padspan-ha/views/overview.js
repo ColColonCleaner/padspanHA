@@ -2483,7 +2483,7 @@ export function renderClassic(ctx){
     // Spacing
     const ovSpacingLbl = document.createElement("span");
     ovSpacingLbl.style.cssText = "color:#94a3b8;margin-left:4px";
-    ovSpacingLbl.textContent = t("Gap:");
+    ovSpacingLbl.textContent = t("Floor spacing:");
     const gapUnit = _ctrlUnit();
     gapUnit.appendChild(ovSpacingLbl);
     ovGapSlider.style.cssText = "width:70px;accent-color:#52b788;vertical-align:middle;cursor:pointer";
@@ -3239,7 +3239,7 @@ export function renderClassic(ctx){
             return;
           }
 
-          _bLoadMsg.textContent = t("Phones with the HA Companion App. Track or unfollow below.");
+          _bLoadMsg.textContent = t("Phones with the HA Companion App. Track or stop tracking below.");
 
           for (const phone of phones) {
             const row = document.createElement("div");
@@ -3391,7 +3391,7 @@ export function renderClassic(ctx){
               };
             };
             const _setUnfollow = () => {
-              btn.textContent = t("Unfollow");
+              btn.textContent = t("Stop tracking");
               btn.style.color = "#f87171";
               btn.style.borderColor = "#7f1d1d";
               btn.disabled = false;
@@ -3846,7 +3846,7 @@ export function renderClassic(ctx){
             const unBtn = document.createElement("button");
             unBtn.className = "btn inline";
             unBtn.style.cssText = "font-size:11px;padding:3px 10px;color:#f87171;border-color:#7f1d1d";
-            unBtn.textContent = t("Untrack");
+            unBtn.textContent = t("Stop tracking");
             unBtn.addEventListener("click", async () => {
               if (!confirm(phone.device_name ? t("Stop tracking {name} and remove its label?", { name: phone.device_name }) : t("Stop tracking this phone and remove its label?"))) return;
               unBtn.disabled = true;

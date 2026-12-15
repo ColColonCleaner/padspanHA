@@ -1789,7 +1789,7 @@ export function render(ctx) {
     ctrlCard.appendChild(scrubberWrap);
   }
 
-  // ── Iso controls (Floor / Spacing / L/R / Save / Reset) ────────────────
+  // ── Iso controls (Floor / Floor spacing / L/R / Save / Reset) ──────────
   const isoCtrlRow = document.createElement("div");
   isoCtrlRow.style.cssText = "display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px";
 
@@ -1854,7 +1854,7 @@ export function render(ctx) {
   // Spacing slider
   const ovSpacingLbl = document.createElement("span");
   ovSpacingLbl.style.cssText = "font-size:12px;color:#94a3b8;margin-left:8px";
-  ovSpacingLbl.textContent = t("Spacing:");
+  ovSpacingLbl.textContent = t("Floor spacing:");
   const gapUnit = _ctrlUnit();
   gapUnit.appendChild(ovSpacingLbl);
 

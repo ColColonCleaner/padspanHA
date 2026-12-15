@@ -456,7 +456,7 @@ class TagIntegration:
                 return  # already tracked
 
             # Auto-follow
-            device_name = device.name or device.name_by_user or "Phone"
+            device_name = device.name_by_user or device.name or "Phone"
             obj_store = self.hass.data.get(DOMAIN, {}).get(DATA_OBJECTS)
             if obj_store:
                 await obj_store.async_set(ibeacon_key, device_name)

@@ -259,7 +259,7 @@ async def ws_companion_discover(hass: HomeAssistant, connection, msg) -> None:
                     dev_reg = dr.async_get(hass)
                     device = dev_reg.async_get(entity.device_id)
                     if device:
-                        device_name = device.name or device.name_by_user or ""
+                        device_name = device.name_by_user or device.name or ""
                 if not device_name:
                     device_name = eid.replace("sensor.", "").replace("_ble_transmitter", "").replace("_", " ").title()
                 phones.append({
@@ -307,7 +307,7 @@ async def ws_companion_discover(hass: HomeAssistant, connection, msg) -> None:
                 dev_reg = dr.async_get(hass)
                 device = dev_reg.async_get(entity.device_id)
                 if device:
-                    device_name = device.name or device.name_by_user or ""
+                    device_name = device.name_by_user or device.name or ""
 
             if not device_name:
                 device_name = eid.replace("sensor.", "").replace("_ble_transmitter", "").replace("_", " ").title()
@@ -411,7 +411,7 @@ async def ws_companion_discover(hass: HomeAssistant, connection, msg) -> None:
             dev_reg = dr.async_get(hass)
             for entry in hass.config_entries.async_entries("mobile_app"):
                 for device in dr.async_entries_for_config_entry(dev_reg, entry.entry_id):
-                    device_name = device.name or device.name_by_user or ""
+                    device_name = device.name_by_user or device.name or ""
                     _debug_devices.append({
                         "device_id": device.id,
                         "name": device_name,
@@ -497,7 +497,7 @@ async def ws_companion_discover(hass: HomeAssistant, connection, msg) -> None:
                         dev_reg = dr.async_get(hass)
                         for device in ha_devices(dev_reg):
                             if _alnum(dev_slug) in {_alnum(device.name), _alnum(device.name_by_user)} - {""}:
-                                dev_name = device.name or device.name_by_user or dev_name
+                                dev_name = device.name_by_user or device.name or dev_name
                                 _dev_model = device.model or ""
                                 _dev_manufacturer = device.manufacturer or ""
                                 _dev_id = device.id
@@ -550,7 +550,7 @@ async def ws_companion_discover(hass: HomeAssistant, connection, msg) -> None:
                     dev_reg = dr.async_get(hass)
                     device = dev_reg.async_get(entity.device_id)
                     if device:
-                        dev_name = device.name or device.name_by_user or ""
+                        dev_name = device.name_by_user or device.name or ""
                 if not dev_name:
                     dev_name = entity.entity_id.replace("device_tracker.", "").replace("_", " ").title()
                 if dev_name.lower() in _phones_names_lc:

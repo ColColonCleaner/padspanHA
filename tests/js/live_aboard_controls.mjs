@@ -852,7 +852,7 @@ await tryCase("card: ⚙ Zoom, ◎ Find active and the layout bar drive Live Abo
   const fit = { pct: slot.zoomPct(), lbl: mid.textContent };
   zoomBtns.children[0].click();
   const minus = { pct: slot.zoomPct(), lbl: mid.textContent, flatZoom: view.zoom };
-  const layout = { spacing: lbl(a.c, "Spacing").style.display, lr: lbl(a.c, "L / R").style.display, floor: (lbl(a.c, "Floor") || { style: {} }).style.display };
+  const layout = { spacing: lbl(a.c, "Floor spacing").style.display, lr: lbl(a.c, "L / R").style.display, floor: (lbl(a.c, "Floor") || { style: {} }).style.display };
   const saves0 = saves;
   btn(a.c, "Save view").click();
   await settle();
@@ -875,7 +875,7 @@ await tryCase("card: ⚙ Zoom, ◎ Find active and the layout bar drive Live Abo
   btn(a.c, "Map").click();
   await settle(4);
   const b = atlasCard("ctl-card", { view: { floorGap: 150, horizGap: 0, focusIdx: 0, zoom: 1 } });
-  const flat = { spacing: lbl(b.c, "Spacing").style.display, lr: lbl(b.c, "L / R").style.display };
+  const flat = { spacing: lbl(b.c, "Floor spacing").style.display, lr: lbl(b.c, "L / R").style.display };
   const zb = all(b.c).find(n => n.className === "lv-zoomseg" && !("data-la3d-switch" in n.attributes));
   zb.children[2].click();
   flat.zoom = b.view.zoom; flat.lbl = zb.children[1].textContent;
