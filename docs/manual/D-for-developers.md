@@ -125,7 +125,7 @@ between versions. For automations, use the entities, services and events in
 [chapter 14](14-home-assistant-reference.md). More: [Websocket API](../02_WEBSOCKET_API.md).
 
 <!-- generated:websocket (scripts/build_manual_reference.py) -->
-319 commands. Each takes `id` and `type` as well; a field marked (optional) may be left out.
+318 commands. Each takes `id` and `type` as well; a field marked (optional) may be left out.
 
 | Command | Fields | Administrator | Module | What it does (its handler's first sentence, or a line written for this table) |
 |---|---|---|---|---|
@@ -196,7 +196,6 @@ between versions. For automations, use the entities, services and events in
 | `padspan_ha/fabric_beacon_remove` | `key` | with Enhanced security | `ws_fabric.py` | Un-pin a beacon from the positioning fabric. |
 | `padspan_ha/fabric_correct_room` | `floor_id`, `room`, `geometry`, `source_map_id` (optional) | with Enhanced security | `ws_fabric.py` | Directly correct one room's real-world shape in the FabricStore. |
 | `padspan_ha/fabric_floor_elevations_set` | `floors` | with Enhanced security | `ws_fabric.py` | Upsert per-floor elevation data (floor-to-floor height / base elevation). |
-| `padspan_ha/fabric_floor_finalize` | `floor_id`, `committed` | always | `ws_fabric.py` | Finalize (lock) or unlock a floor's fabric. |
 | `padspan_ha/fabric_health` | – | – | `ws_fabric.py` | Runs the checks on the house layout (floors, rooms, receivers, calibration). |
 | `padspan_ha/fabric_light_height_set` | `entity_id` (optional), `z_m` (optional), `heights` (optional) | with Enhanced security | `ws_fabric.py` | Set only the height of a placed device (any placement record: a light, a fan, a sensor, a lock), x/y untouched: {entity_id, z_m} or {height… |
 | `padspan_ha/fabric_light_position_set` | `entity_id`, `x_m`, `y_m`, `floor_id` (optional), `color` (optional), `shape` (optional), `rotation` (optional), `width_cm` (optional), `height_cm` (optional), `margin_cm` (optional), `label` (optional), `z_m` (optional) | with Enhanced security | `ws_fabric.py` | Place a light in real-world metres. |

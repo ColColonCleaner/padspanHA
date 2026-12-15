@@ -113,7 +113,6 @@
 "Collecting — hold still!": "Bezig met verzamelen — stil blijven staan!",
 "Poll #{n}": "Meting #{n}",
 "Per-radio RSSI (updating live):": "RSSI per ontvanger (live bijgewerkt):",
-"Stop & Discard": "Stoppen en verwerpen",
 "Sample mode shows demo receivers — switch to Live mode to collect calibration points.": "De voorbeeldmodus toont demo-ontvangers — schakel over naar “Live” om kalibratiepunten te verzamelen.",
 "Waiting for live data from Home Assistant — try again in a moment.": "Wachten op live gegevens van Home Assistant — probeer het zo opnieuw.",
 "Beacon not detected yet. Make sure Bluetooth is on and device is near a receiver.": "Baken nog niet gezien. Controleer of Bluetooth aanstaat en het apparaat bij een ontvanger is.",
@@ -172,10 +171,7 @@
 "❌ Parse error: {why}": "❌ Leesfout: {why}",
 "Importing {i}/{n}…": "Importeren {i}/{n}…",
 "Choose File…": "Bestand kiezen…",
-"Clear All ({n})": "Alles wissen ({n})",
-"Yes, delete all {n} points": "Ja, alle {n} punten verwijderen",
 "Cancel": "Annuleren",
-"All calibration data cleared.": "Alle kalibratiegegevens gewist.",
 "Failed: {why}": "Mislukt: {why}",
 "No calibration points yet. Use Tune, Beacon Tune, Pin & Listen, or Roam to collect data.": "Nog geen kalibratiepunten. Gebruik Fijnafstelling, Bakens afstellen, Prikken & luisteren of Rondlopen om gegevens te verzamelen.",
 "Summary": "Samenvatting",
@@ -200,10 +196,8 @@
 "Mean RSSI": "Gemiddelde RSSI",
 "Std": "Std.afw.",
 "Unlabeled": "Zonder label",
-"Delete": "Verwijderen",
 "Yes": "Ja",
 "No": "Nee",
-"Delete failed: {why}": "Verwijderen mislukt: {why}",
 "Per-Room Accuracy": "Nauwkeurigheid per kamer",
 "Leave-one-out room prediction, grouped by the room each point was actually collected in.": "Kamervoorspelling met telkens één punt weggelaten, gegroepeerd naar de kamer waar elk punt echt is verzameld.",
 "Confused With": "Verward met",
@@ -251,7 +245,6 @@
 "Saved {ok}; edits changed during save — review before re-saving": "{ok} opgeslagen; wijzigingen veranderden tijdens het opslaan — controleer voordat je opnieuw opslaat",
 "Receiver positions saved": "Ontvangerposities opgeslagen",
 "Error saving": "Fout bij opslaan",
-"Reset": "Resetten",
 "Discard unsaved changes and reload receiver positions": "Niet-opgeslagen wijzigingen verwerpen en de ontvangerposities opnieuw laden",
 "Reset ✓": "Gereset ✓",
 "Click a receiver marker to select it, then drag to reposition.": "Klik op een ontvangermarkering om hem te kiezen en sleep hem dan naar zijn plek.",
@@ -264,11 +257,6 @@
 "Height must be 0–100 m": "De hoogte moet 0–100 m zijn",
 "Save failed: height not stored": "Opslaan mislukt: hoogte niet bewaard",
 "{name}: height set to {m} m": "{name}: hoogte ingesteld op {m} m",
-"Remove from floor": "Van de verdieping halen",
-"Remove this receiver from {floor}": "Deze ontvanger van {floor} halen",
-"Remove failed: map not found": "Weghalen mislukt: kaart niet gevonden",
-"Remove failed: receiver not removed": "Weghalen mislukt: ontvanger niet weggehaald",
-"Receiver removed": "Ontvanger weggehaald",
 "Remove failed: {why}": "Weghalen mislukt: {why}",
 "receiver": "ontvanger",
 "Double-click": "Dubbelklik",
@@ -280,14 +268,9 @@
 "Unknown": "Onbekend",
 "Double-click map…": "Dubbelklik op de kaart…",
 "Not placed": "Niet geplaatst",
-"Remove this receiver from all maps and clear all its stored data": "Deze ontvanger van alle kaarten halen en al zijn opgeslagen gegevens wissen",
-"Delete all data? ": "Alle gegevens verwijderen? ",
-"Deleting…": "Verwijderen…",
 "{n} map(s)": "{n} kaart(en)",
 "{n} cal reading(s)": "{n} kalibratiemeting(en)",
 "{n} fingerprint(s)": "{n} vingerafdruk(ken)",
-"Receiver deleted — removed {what}": "Ontvanger verwijderd — weggehaald: {what}",
-"Receiver deleted": "Ontvanger verwijderd",
 "{n} points on this floor, {total} total across the house.": {
 "one": "1 punt op deze verdieping, {total} in het hele huis.",
 "other": "{n} punten op deze verdieping, {total} in het hele huis."
@@ -479,15 +462,9 @@
 "It is worked out again by itself after calibration, a receiver or a wall changes.": "Het wordt vanzelf opnieuw berekend als de kalibratie, een ontvanger of een muur verandert.",
 "Points left by beacons that are no longer pinned": "Punten van beacons die niet meer zijn vastgezet",
 "PadSpan took them by itself at the spot each beacon was pinned at. PadSpan still uses them, though nothing says those beacons are there now. The points you collected yourself are not touched.": "PadSpan nam ze zelf op de plek waar elk beacon was vastgezet. PadSpan gebruikt ze nog, terwijl niets zegt dat die beacons daar nu zijn. De punten die je zelf hebt verzameld blijven onaangeroerd.",
-"Remove them": "Verwijderen",
-"Nothing was removed: {why}": "Er is niets verwijderd: {why}",
 "{n} automatic points are from {b} beacons that are no longer pinned.": {
 "one": "1 automatisch punt is van een beacon dat niet meer is vastgezet.",
 "other": "{n} automatische punten zijn van {b} beacons die niet meer zijn vastgezet."
-},
-"Remove {n} automatic points? Calibration is backed up first.": {
-"one": "1 automatisch punt verwijderen? Er wordt eerst een back-up van de kalibratie gemaakt.",
-"other": "{n} automatische punten verwijderen? Er wordt eerst een back-up van de kalibratie gemaakt."
 },
 "Removed {n} automatic points. A backup was made first.": {
 "one": "1 automatisch punt verwijderd. Er is eerst een back-up gemaakt.",
@@ -496,5 +473,31 @@
 "Unpinned. Its {n} automatic calibration points went with it; a backup was made first.": {
 "one": "Losgemaakt. Het automatische kalibratiepunt ging mee; er is eerst een back-up gemaakt.",
 "other": "Losgemaakt. De {n} automatische kalibratiepunten gingen mee; er is eerst een back-up gemaakt."
-}
+},
+"Stop & discard changes": "Stoppen en wijzigingen verwerpen",
+"Discard changes": "Wijzigingen verwerpen",
+"Erase them": "Ze wissen",
+"Erase {n} automatic points? Calibration is backed up first.": {
+"one": "{n} automatisch punt wissen? De kalibratie wordt eerst geback-upt.",
+"other": "{n} automatische punten wissen? De kalibratie wordt eerst geback-upt."
+},
+"Nothing was erased: {why}": "Niets gewist: {why}",
+"Erase all points ({n})": "Alle punten wissen ({n})",
+"Yes, erase all {n} points": "Ja, alle {n} punten wissen",
+"All calibration points erased.": "Alle kalibratiepunten gewist.",
+"Erase point": "Punt wissen",
+"Erase failed: {why}": "Wissen mislukt: {why}",
+"Unplace": "Van het plan halen",
+"Take this receiver off its plan on {floor}": "Deze ontvanger van zijn plan op {floor} halen",
+"Unplace failed: plan not found": "Van het plan halen mislukt: plan niet gevonden",
+"Unplace failed: the receiver is still on the plan": "Van het plan halen mislukt: de ontvanger staat nog op het plan",
+"Receiver unplaced": "Ontvanger van het plan gehaald",
+"Unplace failed: {why}": "Van het plan halen mislukt: {why}",
+"Reset receiver": "Ontvanger resetten",
+"Erases this receiver's places on every plan, its offset, its calibration readings and its learned room data": "Wist de plaatsen van deze ontvanger op alle plannen, zijn offset, zijn kalibratiemetingen en zijn geleerde ruimtegegevens",
+"Reset this receiver? ": "Deze ontvanger resetten? ",
+"Resetting…": "Resetten…",
+"Receiver reset: {what}": "Ontvanger gereset: {what}",
+"Receiver reset": "Ontvanger gereset",
+"Reset failed: {why}": "Resetten mislukt: {why}"
 }

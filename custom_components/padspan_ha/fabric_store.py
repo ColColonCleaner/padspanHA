@@ -34,14 +34,11 @@ through the one writer below rather than beside it.
 Exactly one method writes room geometry — nothing else may touch it:
   async_correct_room    per-room direct correction (always allowed);
                         the reconcile persists through this same method.
-async_set_floor_committed flips only the committed flag, never geometry.
 
 Data layout in .storage/padspan_ha.fabric:
   {
     "floors": {
       "<floor_id>": {
-        "committed": bool,          # finalized (metadata only)
-        "committed_at": iso | None,
         "rooms": {
           "<room>": {
             "type": "poly"|"circle",
@@ -126,8 +123,6 @@ _HISTORY_CAP = 200
 
 def _default_floor() -> dict[str, Any]:
     return {
-        "committed": False,
-        "committed_at": None,
         "rooms": {},
         "frame_offset_m": {"dx_m": 0.0, "dy_m": 0.0, "rotation_rad": 0.0},
     }
@@ -239,6 +234,7 @@ class FabricStore:
                 self.data["history"] = []
             changed = self._import_legacy_spatial(legacy_spatial)
             changed = self._check_legacy_drift(legacy_geometry, legacy_spatial) or changed
+            changed = self._drop_floor_lock() or changed
             if changed:
                 await self.store.async_save(self.data)
             return
@@ -397,21 +393,30 @@ class FabricStore:
         """[{name, material, attenuation_dbm, floor_id, points_m, ...}] — canonical."""
         return list(self.data.get("rf_barriers_m") or [])
 
-    def floor_committed(self, floor_id: str) -> bool:
-        floor = (self.data.get("floors") or {}).get(str(floor_id))
-        return bool(isinstance(floor, dict) and floor.get("committed"))
-
     def floors_status(self) -> dict[str, dict[str, Any]]:
-        """{floor_id: {committed, committed_at, rooms}} for UI/health."""
+        """{floor_id: {rooms}} for UI/health."""
         out: dict[str, dict[str, Any]] = {}
         for fl, floor in (self.data.get("floors") or {}).items():
             if isinstance(floor, dict):
-                out[str(fl)] = {
-                    "committed": bool(floor.get("committed")),
-                    "committed_at": floor.get("committed_at"),
-                    "rooms": len(floor.get("rooms") or {}),
-                }
+                out[str(fl)] = {"rooms": len(floor.get("rooms") or {})}
         return out
+
+    def _drop_floor_lock(self) -> bool:
+        """Drop each floor's Finalize floor flag, `committed` and `committed_at` (T0389).
+
+        The flag guarded the bulk builder async_commit_floor, which upstream deleted in 5824f0484
+        (2026-08-12); no code read it after that, and the fork removed its button and its command.
+        A room's own committed_at stays: it is the time that room's shape was written.
+        True when a key went, so the load saves the file.
+        """
+        changed = False
+        for floor in (self.data.get("floors") or {}).values():
+            if isinstance(floor, dict):
+                for key in ("committed", "committed_at"):
+                    if key in floor:
+                        del floor[key]
+                        changed = True
+        return changed
 
     def _find_room_floor(self, room: str) -> str | None:
         for fl, floor in (self.data.get("floors") or {}).items():
@@ -524,18 +529,6 @@ class FabricStore:
         self._log_history(fl, room, "remove", revision)
         await self.store.async_save(self.data)
         return {"ok": True, "room": room, "floor_id": fl, "removed": True}
-
-    # ── Committed flag (metadata only — never geometry) ──────────────────────
-
-    async def async_set_floor_committed(self, floor_id: str, committed: bool) -> dict[str, Any]:
-        """Finalize (lock) or unlock a floor.  Touches only the flag."""
-        fl = str(floor_id or DEFAULT_FLOOR_ID)
-        floor = self.data.setdefault("floors", {}).setdefault(fl, _default_floor())
-        floor["committed"] = bool(committed)
-        floor["committed_at"] = dt_util.utcnow().isoformat() if committed else None
-        self._log_history(fl, "", "finalize" if committed else "unlock", 0)
-        await self.store.async_save(self.data)
-        return {"ok": True, "floor_id": fl, "committed": floor["committed"]}
 
     # ── Pass 2 writer: spatial ground truth (scanners/beacons/barriers) ──────
     #

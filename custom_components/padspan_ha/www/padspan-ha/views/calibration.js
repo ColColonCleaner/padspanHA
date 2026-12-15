@@ -1357,7 +1357,7 @@ function _buildCollectionUI(ctx, el, cs) {
   const stopBtn = el("button", {
     class: "btn inline",
     style: "margin-top:14px;width:100%",
-  }, t("Stop & Discard"));
+  }, t("Stop & discard changes"));
   stopBtn.addEventListener("click", () => {
     cs.stopFlag = true;
     cs.collecting = false;
@@ -1534,7 +1534,7 @@ function _buildSavePanel(ctx, el, cs, calData, mapData) {
     btnRow.appendChild(saveBtn);
   }
 
-  const discardBtn = el("button", { class: "btn inline", style: "flex:1" }, t("Discard"));
+  const discardBtn = el("button", { class: "btn inline", style: "flex:1" }, t("Discard changes"));
   discardBtn.addEventListener("click", () => {
     cs.readings = null;
     cs.pinX     = null;
@@ -1777,16 +1777,16 @@ function _unpinnedAutoCard(ctx, el, calData) {
   card.appendChild(el("div", { class: "muted", style: "font-size:12px;margin-bottom:10px;line-height:1.5" },
     tn(u.points, "{n} automatic point is from a beacon that is no longer pinned.", "{n} automatic points are from {b} beacons that are no longer pinned.", { b: u.beacons })
     + " " + t("PadSpan took them by itself at the spot each beacon was pinned at. PadSpan still uses them, though nothing says those beacons are there now. The points you collected yourself are not touched.")));
-  const btn = el("button", { class: "btn", "data-unpinned-auto": "remove" }, t("Remove them"));
+  const btn = el("button", { class: "btn", "data-unpinned-auto": "remove" }, t("Erase them"));
   btn.addEventListener("click", async () => {
-    if (!confirm(tn(u.points, "Remove {n} automatic point? Calibration is backed up first.", "Remove {n} automatic points? Calibration is backed up first."))) return;
+    if (!confirm(tn(u.points, "Erase {n} automatic point? Calibration is backed up first.", "Erase {n} automatic points? Calibration is backed up first."))) return;
     btn.disabled = true;
     try {
       const r = await ctx.actions.callWS({ type: "padspan_ha/calibration_unpinned_auto_remove" });
       ctx.state.calibration = await ctx.actions.calibrationGet();
       ctx.toast(tn(r.removed || 0, "Removed {n} automatic point. A backup was made first.", "Removed {n} automatic points. A backup was made first."));
     } catch (e) {
-      ctx.toast(t("Nothing was removed: {why}", { why: ctx.helpers.errorText(e) }), true);
+      ctx.toast(t("Nothing was erased: {why}", { why: ctx.helpers.errorText(e) }), true);
     }
     ctx.actions.renderRooms();
   });
@@ -1940,18 +1940,18 @@ function _modelTab(ctx, el, cs, calData) {
     const clearWrap = el("div", { style: "margin-top:10px;display:flex;gap:8px;align-items:center" });
     const makeClearBtn = () => {
       const b = el("button", { class: "btn inline", style: "border-color:#dc2626;color:#fca5a5" },
-        t("Clear All ({n})", { n: pts.length }));
+        t("Erase all points ({n})", { n: pts.length }));
       b.addEventListener("click", () => {
         clearWrap.innerHTML = "";
         const yes = el("button", { class: "btn", style: "background:#7f1d1d;border-color:#dc2626" },
-          t("Yes, delete all {n} points", { n: pts.length }));
+          t("Yes, erase all {n} points", { n: pts.length }));
         const no  = el("button", { class: "btn inline" }, t("Cancel"));
         yes.addEventListener("click", async () => {
           clearWrap.innerHTML = "";
           try {
             await ctx.actions.calibrationClear();
             ctx.state.calibration = { points: [], model: {} };
-            ctx.toast(t("All calibration data cleared."));
+            ctx.toast(t("All calibration points erased."));
             ctx.actions.renderRooms();
           } catch (e) {
             ctx.toast(t("Failed: {why}", { why: ctx.helpers.errorText(e) }), true);
@@ -2193,7 +2193,7 @@ function _modelTab(ctx, el, cs, calData) {
     ]));
     const delWrap = el("div");
     const makeDelBtn = () => {
-      const b = el("button", { class: "btn tiny" }, t("Delete"));
+      const b = el("button", { class: "btn tiny" }, t("Erase point"));
       b.addEventListener("click", () => {
         delWrap.innerHTML = "";
         const yes = el("button", { class: "btn tiny", style: "background:#7f1d1d;border-color:#dc2626" }, t("Yes"));
@@ -2205,7 +2205,7 @@ function _modelTab(ctx, el, cs, calData) {
             ctx.state.calibration = await ctx.actions.calibrationGet();
             ctx.actions.renderRooms();
           } catch (e) {
-            ctx.toast(t("Delete failed: {why}", { why: ctx.helpers.errorText(e) }), true);
+            ctx.toast(t("Erase failed: {why}", { why: ctx.helpers.errorText(e) }), true);
             delWrap.appendChild(makeDelBtn());
           }
         });
@@ -3503,7 +3503,7 @@ function _tuneTab(ctx, el, cs, calData) {
   const resetBtn = document.createElement("button");
   resetBtn.className = "btn inline";
   resetBtn.style.cssText = "padding:2px 10px;font-size:12px";
-  resetBtn.textContent = t("Reset");
+  resetBtn.textContent = t("Discard changes");
   resetBtn.title = t("Discard unsaved changes and reload receiver positions");
   resetBtn.addEventListener("click", () => {
     // Guard first: a Reset landing mid-save must not tear down the
@@ -3662,8 +3662,8 @@ function _tuneTab(ctx, el, cs, calData) {
     const removeBtn = document.createElement("button");
     removeBtn.className = "btn inline";
     removeBtn.style.cssText = "font-size:10px;padding:2px 10px;color:#f87171;border-color:#f8717140;margin-top:6px";
-    removeBtn.textContent = t("Remove from floor");
-    removeBtn.title = t("Remove this receiver from {floor}", { floor: _floorName });
+    removeBtn.textContent = t("Unplace");
+    removeBtn.title = t("Take this receiver off its plan on {floor}", { floor: _floorName });
     removeBtn.addEventListener("click", async () => {
       // The lock is acquired BEFORE any mutation: a busy session returns
       // with everything unchanged. The request is pessimistic — the draft
@@ -3679,7 +3679,7 @@ function _tuneTab(ctx, el, cs, calData) {
         if (!_rmSrc) return;
         const origMap = maps_list.find(m => m.id === _selMapId);
         if (!origMap) {
-          ctx.toast(t("Remove failed: map not found"), true);
+          ctx.toast(t("Unplace failed: plan not found"), true);
           return;
         }
         // Drop it from the backend FIRST. NOTE (pre-existing backend
@@ -3695,7 +3695,7 @@ function _tuneTab(ctx, el, cs, calData) {
           _rres = { ok: false };
         }
         if (_rres && _rres.ok === false) {
-          ctx.toast(t("Remove failed: receiver not removed"), true);
+          ctx.toast(t("Unplace failed: the receiver is still on the plan"), true);
           return;
         }
         // After ack: targeted cleanup ONLY. Unrelated edits — including
@@ -3715,11 +3715,11 @@ function _tuneTab(ctx, el, cs, calData) {
             delete _mdl.scanners[_rmSrc];
           }
         } catch (_e) { /* publication is best-effort */ }
-        ctx.toast(t("Receiver removed"));
+        ctx.toast(t("Receiver unplaced"));
         await ctx.actions.mapsRefresh();
         if (ctx.actions.modelRefresh) await ctx.actions.modelRefresh();
       } catch (e) {
-        ctx.toast(t("Remove failed: {why}", { why: ctx.helpers.errorText(e) }), true);
+        ctx.toast(t("Unplace failed: {why}", { why: ctx.helpers.errorText(e) }), true);
       } finally {
         tuneRelease(ts);
       }
@@ -3869,8 +3869,8 @@ function _tuneTab(ctx, el, cs, calData) {
         const db = document.createElement("button");
         db.className = "btn inline";
         db.style.cssText = "font-size:10px;padding:2px 8px;color:#f87171;border-color:#f8717140";
-        db.textContent = t("Delete");
-        db.title = t("Remove this receiver from all maps and clear all its stored data");
+        db.textContent = t("Reset receiver");
+        db.title = t("Erases this receiver's places on every plan, its offset, its calibration readings and its learned room data");
         db.addEventListener("click", (ev) => {
           ev.stopPropagation();
           // Block 5s poll from destroying the confirmation dialog
@@ -3878,7 +3878,7 @@ function _tuneTab(ctx, el, cs, calData) {
           actWrap.innerHTML = "";
           const prompt = document.createElement("span");
           prompt.style.cssText = "font-size:10px;color:#fca5a5";
-          prompt.textContent = t("Delete all data? ");
+          prompt.textContent = t("Reset this receiver? ");
           const yesBtn = document.createElement("button");
           yesBtn.className = "btn inline";
           yesBtn.style.cssText = "font-size:10px;padding:2px 8px;background:#7f1d1d;border-color:#dc2626;color:#fca5a5";
@@ -3893,7 +3893,7 @@ function _tuneTab(ctx, el, cs, calData) {
             actWrap.innerHTML = "";
             const spin = document.createElement("span");
             spin.style.cssText = "font-size:10px;color:#94a3b8";
-            spin.textContent = t("Deleting…");
+            spin.textContent = t("Resetting…");
             actWrap.appendChild(spin);
             try {
               // 1. Remove from local drafts (match by source — the stable key)
@@ -3923,12 +3923,12 @@ function _tuneTab(ctx, el, cs, calData) {
               if (removedMaps.length) parts.push(t("{n} map(s)", { n: removedMaps.length }));
               if (sm.calibration?.readings_removed) parts.push(t("{n} cal reading(s)", { n: sm.calibration.readings_removed }));
               if (sm.adaptive?.room_pairs_removed) parts.push(t("{n} fingerprint(s)", { n: sm.adaptive.room_pairs_removed }));
-              ctx.toast(parts.length ? t("Receiver deleted — removed {what}", { what: parts.join(", ") }) : t("Receiver deleted"));
+              ctx.toast(parts.length ? t("Receiver reset: {what}", { what: parts.join(", ") }) : t("Receiver reset"));
               // 5. Refresh maps data + re-render once (rebuilds entire Tune tab cleanly)
               await ctx.actions.mapsRefresh();
             } catch (e) {
               ts._confirming = false;
-              ctx.toast(t("Delete failed: {why}", { why: ctx.helpers.errorText(e) }), true);
+              ctx.toast(t("Reset failed: {why}", { why: ctx.helpers.errorText(e) }), true);
               _refreshRadiosList();
             }
           });
@@ -4702,8 +4702,8 @@ function _beaconTuneTab(ctx, el, cs, calData) {
       const delBtn = document.createElement("button");
       delBtn.className = "btn inline";
       delBtn.style.cssText = "padding:1px 6px;font-size:10px;color:#f87171;border-color:#f87171;margin-left:4px";
-      delBtn.textContent = t("✖ Delete");
-      delBtn.title = t("Remove this beacon from all maps");
+      delBtn.textContent = t("✖ Unplace from all plans");
+      delBtn.title = t("Take this beacon off every plan");
       delBtn.addEventListener("click", async () => {
         // Stop timer
         if (tm.timer) clearTimeout(tm.timer);
@@ -4729,7 +4729,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
         }
         _refreshTimerRow();
         _refreshSVG();
-        ctx.toast(t("Beacon removed"));
+        ctx.toast(t("Beacon unplaced"));
       });
       row.appendChild(delBtn);
       timerArea.appendChild(row);
@@ -4920,7 +4920,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
   const resetBtn = document.createElement("button");
   resetBtn.className = "btn inline";
   resetBtn.style.cssText = "padding:2px 10px;font-size:12px";
-  resetBtn.textContent = t("Reset");
+  resetBtn.textContent = t("Discard changes");
   resetBtn.title = t("Discard changes and reload beacon reference positions");
   resetBtn.addEventListener("click", () => {
     // Stop all live timers
@@ -5585,7 +5585,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
         if (doRelocation) {
           const confirmPurge = confirm(
             t("This is the 3rd consecutive calibration for \"{name}\" within a few minutes.", { name: entry.bk.label || bkKey }) + "\n\n" +
-            t("OK deletes this beacon's earlier Beacon Tune points (and its automatic [auto] points) and keeps the new readings. Points you collected by carrying it (Pin & Listen, Roam, Walk a room) and Calibration Guide points are kept, except Guide points saved by 0.38.209 to 0.38.217, which count as Beacon Tune points. If it keeps showing at the old spot, delete the kept points by hand on the Model tab.") + "\n\n" +
+            t("OK erases this beacon's earlier Beacon Tune points (and its automatic [auto] points) and keeps the new readings. Points you collected by carrying it (Pin & Listen, Roam, Walk a room) and Calibration Guide points are kept, except Guide points saved by 0.38.209 to 0.38.217, which count as Beacon Tune points. If it keeps showing at the old spot, erase the kept points by hand on the Model tab.") + "\n\n" +
             t("Choose OK to replace them (hard relocation).") + "\n" +
             t("Choose Cancel to keep them and just add this as another data point.")
           );
@@ -5853,7 +5853,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
         const relocBanner = document.createElement("div");
         relocBanner.style.cssText = "margin-top:8px;background:#3b1219;border:2px solid #f87171;border-radius:8px;padding:8px 12px;font-size:12px;color:#fecaca";
         const ago = elapsed < 60000 ? t("just now") : t("{n}m ago", { n: Math.floor(elapsed / 60000) });
-        relocBanner.innerHTML = `<b style="color:#f87171">${_esc(t("HARD RELOCATION"))}</b> &mdash; ${_esc(t("The earlier Beacon Tune points for {name} were deleted ({ago}); points collected by carrying it were kept. The new position is locked at 5.0× weight. If the beacon still appears in the wrong location, wait 10–15 seconds for the server to recalculate.", { ago })).replace("{name}", `<b style="color:#5eead4">${_esc(bs._lastRelocation.label)}</b>`)}`;
+        relocBanner.innerHTML = `<b style="color:#f87171">${_esc(t("HARD RELOCATION"))}</b> &mdash; ${_esc(t("The earlier Beacon Tune points for {name} were erased ({ago}); points collected by carrying it were kept. The new position is locked at 5.0× weight. If the beacon still appears in the wrong location, wait 10–15 seconds for the server to recalculate.", { ago })).replace("{name}", `<b style="color:#5eead4">${_esc(bs._lastRelocation.label)}</b>`)}`;
         infoCard.appendChild(relocBanner);
       }
     }
@@ -5863,8 +5863,8 @@ function _beaconTuneTab(ctx, el, cs, calData) {
     const delBtn = document.createElement("button");
     delBtn.className = "btn";
     delBtn.style.cssText = "font-size:11px;padding:3px 10px;background:#3b1219;border-color:#f87171;color:#f87171";
-    delBtn.textContent = t("Delete");
-    delBtn.title = t("Remove this beacon from the map");
+    delBtn.textContent = t("Unplace");
+    delBtn.title = t("Take this beacon off this plan");
     delBtn.addEventListener("click", async () => {
       const mapId = bs.selectedBk.mapId;
       const bkId = bs.selectedBk.bkId;
@@ -5903,7 +5903,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
     delRow.appendChild(delBtn);
     const delHint = document.createElement("span");
     delHint.style.cssText = "font-size:11px;color:#94a3b8";
-    delHint.textContent = t("Remove this beacon placement from the map");
+    delHint.textContent = t("Take this beacon off this plan");
     delRow.appendChild(delHint);
     infoCard.appendChild(delRow);
   }
@@ -6158,7 +6158,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
       box.style.cssText = "margin-top:12px;padding-top:8px;border-top:1px solid #1b3526";
       const h = document.createElement("div");
       h.style.cssText = "font-weight:700;font-size:12px;margin-bottom:6px;color:#fbbf24";
-      h.textContent = t("Hidden devices");
+      h.textContent = t("Ignored devices");
       box.appendChild(h);
       for (const key of hiddenKeys) {
         const line = document.createElement("div");
@@ -6169,7 +6169,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
         const showBtn = document.createElement("button");
         showBtn.className = "btn inline";
         showBtn.style.cssText = "font-size:10px;padding:1px 6px";
-        showBtn.textContent = t("Show again");
+        showBtn.textContent = t("Stop ignoring");
         showBtn.addEventListener("click", async (ev) => {
           ev.stopPropagation();
           try {
@@ -6321,7 +6321,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
       const rmBtn = document.createElement("button");
       rmBtn.className = "btn inline";
       rmBtn.style.cssText = "font-size:10px;padding:1px 6px;color:#f87171;border-color:#7f1d1d";
-      rmBtn.textContent = t("Remove");
+      rmBtn.textContent = t("Unplace");
       rmBtn.addEventListener("click", async (ev) => {
         ev.stopPropagation();
         bs.draftBeacons[map.id] = (bs.draftBeacons[map.id] || []).filter(b => b.id !== bk.id);
@@ -6353,7 +6353,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
         const hideBtn = document.createElement("button");
         hideBtn.className = "btn inline";
         hideBtn.style.cssText = "font-size:10px;padding:1px 6px;color:#fbbf24;border-color:#78350f";
-        hideBtn.textContent = t("Hide");
+        hideBtn.textContent = t("Ignore device");
         hideBtn.addEventListener("click", async (ev) => {
           ev.stopPropagation();
           const hideKey = (obj && obj.key) || bk.key;
@@ -6394,15 +6394,15 @@ function _beaconTuneTab(ctx, el, cs, calData) {
       const purgeBtn = document.createElement("button");
       purgeBtn.className = "btn inline";
       purgeBtn.style.cssText = "font-size:10px;padding:1px 6px;color:#f87171;border-color:#7f1d1d";
-      purgeBtn.textContent = t("Purge Data");
-      purgeBtn.title = t("Delete all calibration data points for this beacon");
+      purgeBtn.textContent = t("Erase calibration points");
+      purgeBtn.title = t("Erase every calibration point of this beacon");
       purgeBtn.addEventListener("click", async (ev) => {
         ev.stopPropagation();
         // Only the confirm and the toast read this name; the purge matches points by bk.label and bk.key below (T0389).
         const bkLabel = _bkName(ctx, bk);
-        if (!confirm(t("Delete ALL calibration data for \"{name}\"?", { name: bkLabel }) + "\n\n" + t("This removes every data point collected for this beacon across all maps. The beacon marker stays on the map — only the RSSI training data is erased.") + "\n\n" + t("This cannot be undone."))) return;
+        if (!confirm(t("Erase every calibration point of \"{name}\"?", { name: bkLabel }) + "\n\n" + t("This erases every data point collected for this beacon on every plan. The beacon stays where it is placed; only its RSSI training data is erased.") + "\n\n" + t("This cannot be undone."))) return;
         purgeBtn.disabled = true;
-        purgeBtn.textContent = t("Purging...");
+        purgeBtn.textContent = t("Erasing…");
         try {
           const calData = await ctx.actions.calibrationGet();
           const allPts = calData?.points || [];
@@ -6424,16 +6424,16 @@ function _beaconTuneTab(ctx, el, cs, calData) {
               purged++;
             } catch (_) { /**/ }
           }
-          ctx.toast(tn(purged, "Purged 1 calibration point for {name}", "Purged {n} calibration points for {name}", { name: bkLabel }));
+          ctx.toast(tn(purged, "Erased 1 calibration point of {name}", "Erased {n} calibration points of {name}", { name: bkLabel }));
           // Refresh calibration data
           try { ctx.state.calibration = await ctx.actions.calibrationGet(); } catch(_) {}
-          purgeBtn.textContent = t("{n} purged", { n: purged });
+          purgeBtn.textContent = t("{n} erased", { n: purged });
           purgeBtn.style.color = "#52b788";
           bs._calibRounds[bk.key] = 0;
         } catch (e) {
           purgeBtn.textContent = t("Error");
           purgeBtn.disabled = false;
-          ctx.toast(t("Purge failed: {why}", { why: ctx.helpers.errorText(e) }), true);
+          ctx.toast(t("Erase failed: {why}", { why: ctx.helpers.errorText(e) }), true);
         }
       });
       actRow.appendChild(purgeBtn);

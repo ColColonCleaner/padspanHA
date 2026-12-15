@@ -364,14 +364,14 @@ function _renderFabric(ctx, container, data) {
     ]));
   }
 
-  // ── Per-floor room fabric: committed state + coherence ─────────────────
+  // ── Per-floor room fabric: coherence ───────────────────────────────────
   const _fabricFloors = data.fabric_floors || {};
   if (Object.keys(_fabricFloors).length) {
     const _ffCard = el("div",{class:"card",style:"margin-bottom:8px;padding:12px"});
     _ffCard.appendChild(el("div",{style:"font-weight:700;font-size:12px;color:#94a3b8;text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px"},
       t("Room layout by floor")));
-    const _ffTbl = el("div",{style:"display:grid;grid-template-columns:1fr auto auto auto auto;gap:3px 10px;font-size:10px;align-items:center"});
-    for (const h of [t("Floor"),t("Rooms"),t("Footprint"),t("Clusters"),t("Status")]) {
+    const _ffTbl = el("div",{style:"display:grid;grid-template-columns:1fr auto auto auto;gap:3px 10px;font-size:10px;align-items:center"});
+    for (const h of [t("Floor"),t("Rooms"),t("Footprint"),t("Clusters")]) {
       _ffTbl.appendChild(el("div",{style:"font-weight:600;color:#64748b;text-transform:uppercase"},h));
     }
     for (const [fid, f] of Object.entries(_fabricFloors).sort()) {
@@ -383,8 +383,6 @@ function _renderFabric(ctx, container, data) {
         f.bbox_w_m != null ? `${f.bbox_w_m}m × ${f.bbox_h_m}m` : "—"));
       _ffTbl.appendChild(el("div",{class:"mono",style:`color:${_clBad?"#f87171":"#52b788"};font-weight:${_clBad?"700":"400"}`},
         _clBad ? `⚠ ${_cl}` : String(_cl ?? "—")));
-      _ffTbl.appendChild(el("div",{style:`color:${f.committed?"#52b788":"#f59e0b"};font-weight:600`},
-        f.committed ? "🔒 " + t("committed") : t("not committed")));
     }
     _ffCard.appendChild(_ffTbl);
     container.appendChild(_ffCard);

@@ -12523,7 +12523,6 @@ function _roomsTab(ctx, maps) {
   const card = el("div", { class: "card" });
   const mapState = ctx.state.maps;
   const allGeo = ctx.state.model?.room_geometry_m || {};
-  const fabricFloors = ctx.state.model?.fabric_floors || {};
 
   card.appendChild(el("div", { class: "card-head", style: "margin-bottom:4px" }, [
     el("div", { style: "display:flex;align-items:center;gap:8px" }, [
@@ -12965,9 +12964,6 @@ function _roomsTab(ctx, maps) {
     }
     geoms = Object.entries(union);
   }
-  const floorInfo = fabricFloors[floorId] || { committed: false, rooms: Object.keys(fabricDraft).length };
-  const committed = !!floorInfo.committed;
-
   const _geomPayload = (g) => g.type === "circle"
     ? { type: "circle", cx_m: g.cx_m, cy_m: g.cy_m, r_m: g.r_m }
     : { type: "poly", points_m: g.points_m };
@@ -13122,10 +13118,6 @@ function _roomsTab(ctx, maps) {
       ? t("◫ Stacked comparison ({layouts}) — solid/dashed/dotted per layout", { layouts: _blendLabeledSets().map(s => s.label).join(" + ") })
       : t("👁 {layout} — editable; nothing saved until you commit", { layout: candidates[truth].label })));
   }
-  readout.appendChild(el("span", {
-    class: "pill",
-    style: committed ? "background:#14331f;color:#52b788;font-weight:700" : "background:#332714;color:#f59e0b;font-weight:700",
-  }, committed ? t("🔒 Committed") : t("Not committed")));
   readout.appendChild(el("span", { class: "mono", style: "color:#94a3b8" },
     tn(geoms.length, "1 room", "{n} rooms") + " · " + tn(rxCount, "1 receiver", "{n} receivers") + " · " + t("footprint {w}m × {h}m", { w: (bbox.width).toFixed(1), h: (bbox.height).toFixed(1) })));
   const movedCount = movedScanners.length + movedBeacons.length + movedBarriers.length;
@@ -14026,47 +14018,6 @@ ${p.x_m.toFixed(2)}, ${p.y_m.toFixed(2)} m — drag to pin`,
         ? t("No room shapes saved for this floor yet. Switch Layout above to Map placements, then Commit this layout or Load into the layout editor.")
         : t("Nothing on this floor yet. Receivers appear here as soon as Home Assistant sees them — drag one to place it in metres. Room shapes are optional; trace them on a photo in the Edit tab if you want them.")));
   }
-
-  // ── Finalize controls ───────────────────────────────────────────────────
-  const admin = el("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;padding-top:10px;border-top:1px solid #1b3526" });
-  const refreshAfter = async () => {
-    mapState._roomsDraftFloorId = null;
-    mapState._roomsTruthCache = null;
-    await ctx.actions.modelRefresh();
-  };
-
-  if (!committed) {
-    if (Object.keys(draft).length) {
-      admin.appendChild(el("button", {
-        class: "btn inline",
-        style: "border-color:#52b788;color:#52b788",
-        onclick: async () => {
-          if (!confirm(t("Finalize \"{floor}\"? The floor's room shapes become locked ground truth: bulk rebuilds from maps are refused (individual corrections stay possible).", { floor: floorLabel }))) return;
-          try {
-            await ctx.actions.wsCall("padspan_ha/fabric_floor_finalize", { floor_id: floorId, committed: true });
-            ctx.toast(t("🔒 Floor \"{floor}\" finalized", { floor: floorLabel }));
-            await refreshAfter();
-          } catch (err) { ctx.toast(t("Finalize failed: {why}", { why: ctx.helpers.errorText(err) }), true); }
-        },
-      }, t("🔒 Finalize floor")));
-    }
-  } else {
-    admin.appendChild(el("span", { class: "muted", style: "font-size:12px" },
-      t("Committed {date} — shapes are locked ground truth. Corrections above still work.", { date: floorInfo.committed_at ? new Date(floorInfo.committed_at).toLocaleDateString() : "" })));
-    admin.appendChild(el("button", {
-      class: "btn inline",
-      style: "font-size:11px",
-      onclick: async () => {
-        if (!confirm(t("Unlock \"{floor}\"? This re-allows bulk rebuilds from maps. Only needed if you intend to rebuild the whole floor.", { floor: floorLabel }))) return;
-        try {
-          await ctx.actions.wsCall("padspan_ha/fabric_floor_finalize", { floor_id: floorId, committed: false });
-          ctx.toast(t("Floor \"{floor}\" unlocked", { floor: floorLabel }));
-          await refreshAfter();
-        } catch (err) { ctx.toast(t("Unlock failed: {why}", { why: ctx.helpers.errorText(err) }), true); }
-      },
-    }, t("Unlock…")));
-  }
-  card.appendChild(admin);
 
   // ── Map placements ─────────────────────────────────────────────────────
   // Where each map on this floor sits, in metres. It was "system calibration

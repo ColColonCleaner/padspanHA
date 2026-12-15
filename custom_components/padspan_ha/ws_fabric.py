@@ -987,27 +987,6 @@ async def ws_fabric_rooms_reconcile(hass: HomeAssistant, connection, msg) -> Non
 
 @websocket_api.websocket_command(
     {
-        "type": "padspan_ha/fabric_floor_finalize",
-        "floor_id": id_text,
-        "committed": bool,
-    }
-)
-@websocket_api.require_admin
-@websocket_api.async_response
-async def ws_fabric_floor_finalize(hass: HomeAssistant, connection, msg) -> None:
-    """Finalize (lock) or unlock a floor's fabric. Flips only the flag."""
-    fab = hass.data.get(DOMAIN, {}).get(DATA_FABRIC)
-    if not fab:
-        connection.send_error(msg["id"], "no_fabric", NOT_LOADED_MESSAGE)
-        return
-    res = await fab.async_set_floor_committed(
-        msg.get("floor_id") or DEFAULT_FLOOR_ID, bool(msg.get("committed"))
-    )
-    connection.send_result(msg["id"], res)
-
-
-@websocket_api.websocket_command(
-    {
         "type": "padspan_ha/fabric_rf_barrier_set",
         "barrier": vol.All(dict, shallow),
     }
@@ -1444,7 +1423,7 @@ async def ws_fabric_health(hass: HomeAssistant, connection, msg) -> None:
                     _by_floor.setdefault(str(_geo.get("floor_id", "?")), []).append(_bb)
         for _fl, _bbs in _by_floor.items():
             _clusters = _cluster_count(_bbs)
-            _entry = fabric_floors.setdefault(_fl, {"committed": False, "committed_at": None, "rooms": len(_bbs)})
+            _entry = fabric_floors.setdefault(_fl, {"rooms": len(_bbs)})
             _entry["clusters"] = _clusters
             _entry["bbox_w_m"] = round(max(b[2] for b in _bbs) - min(b[0] for b in _bbs), 1)
             _entry["bbox_h_m"] = round(max(b[3] for b in _bbs) - min(b[1] for b in _bbs), 1)

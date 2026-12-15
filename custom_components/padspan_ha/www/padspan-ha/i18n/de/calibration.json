@@ -113,7 +113,6 @@
 "Collecting — hold still!": "Aufnahme läuft — still halten!",
 "Poll #{n}": "Abfrage #{n}",
 "Per-radio RSSI (updating live):": "RSSI je Empfänger (live aktualisiert):",
-"Stop & Discard": "Stoppen und verwerfen",
 "Sample mode shows demo receivers — switch to Live mode to collect calibration points.": "Der Beispielmodus zeigt Demo-Empfänger — wechsle zu „Live“, um Kalibrierpunkte zu sammeln.",
 "Waiting for live data from Home Assistant — try again in a moment.": "Warte auf Live-Daten von Home Assistant — versuch es gleich noch einmal.",
 "Beacon not detected yet. Make sure Bluetooth is on and device is near a receiver.": "Beacon noch nicht erkannt. Prüfe, ob Bluetooth an ist und das Gerät in der Nähe eines Empfängers ist.",
@@ -172,10 +171,7 @@
 "❌ Parse error: {why}": "❌ Lesefehler: {why}",
 "Importing {i}/{n}…": "Importiere {i}/{n}…",
 "Choose File…": "Datei wählen…",
-"Clear All ({n})": "Alles löschen ({n})",
-"Yes, delete all {n} points": "Ja, alle {n} Punkte löschen",
 "Cancel": "Abbrechen",
-"All calibration data cleared.": "Alle Kalibrierdaten gelöscht.",
 "Failed: {why}": "Fehlgeschlagen: {why}",
 "No calibration points yet. Use Tune, Beacon Tune, Pin & Listen, or Roam to collect data.": "Noch keine Kalibrierpunkte. Sammle Daten mit Feinabgleich, Beacon-Abgleich, Pinnen & Hören oder Umhergehen.",
 "Summary": "Übersicht",
@@ -200,10 +196,8 @@
 "Mean RSSI": "Mittlerer RSSI",
 "Std": "Std.-Abw.",
 "Unlabeled": "Ohne Namen",
-"Delete": "Löschen",
 "Yes": "Ja",
 "No": "Nein",
-"Delete failed: {why}": "Löschen fehlgeschlagen: {why}",
 "Per-Room Accuracy": "Genauigkeit je Raum",
 "Leave-one-out room prediction, grouped by the room each point was actually collected in.": "Raumvorhersage mit je einem ausgelassenen Punkt, gruppiert nach dem Raum, in dem jeder Punkt wirklich aufgenommen wurde.",
 "Confused With": "Verwechselt mit",
@@ -251,7 +245,6 @@
 "Saved {ok}; edits changed during save — review before re-saving": "{ok} gespeichert; Änderungen kamen während des Speicherns — prüfe vor dem erneuten Speichern",
 "Receiver positions saved": "Empfänger-Positionen gespeichert",
 "Error saving": "Fehler beim Speichern",
-"Reset": "Zurücksetzen",
 "Discard unsaved changes and reload receiver positions": "Ungespeicherte Änderungen verwerfen und die Empfänger-Positionen neu laden",
 "Reset ✓": "Zurückgesetzt ✓",
 "Click a receiver marker to select it, then drag to reposition.": "Klicke auf eine Empfänger-Markierung, um sie zu wählen, und zieh sie dann an ihren Platz.",
@@ -264,11 +257,6 @@
 "Height must be 0–100 m": "Die Höhe muss 0–100 m sein",
 "Save failed: height not stored": "Speichern fehlgeschlagen: Höhe nicht gespeichert",
 "{name}: height set to {m} m": "{name}: Höhe auf {m} m gesetzt",
-"Remove from floor": "Von der Etage entfernen",
-"Remove this receiver from {floor}": "Diesen Empfänger von {floor} entfernen",
-"Remove failed: map not found": "Entfernen fehlgeschlagen: Karte nicht gefunden",
-"Remove failed: receiver not removed": "Entfernen fehlgeschlagen: Empfänger nicht entfernt",
-"Receiver removed": "Empfänger entfernt",
 "Remove failed: {why}": "Entfernen fehlgeschlagen: {why}",
 "receiver": "Empfänger",
 "Double-click": "Doppelklick",
@@ -280,14 +268,9 @@
 "Unknown": "Unbekannt",
 "Double-click map…": "Doppelklick auf die Karte…",
 "Not placed": "Nicht platziert",
-"Remove this receiver from all maps and clear all its stored data": "Diesen Empfänger von allen Karten entfernen und alle seine gespeicherten Daten löschen",
-"Delete all data? ": "Alle Daten löschen? ",
-"Deleting…": "Wird gelöscht…",
 "{n} map(s)": "Karten: {n}",
 "{n} cal reading(s)": "Kalibriermessungen: {n}",
 "{n} fingerprint(s)": "Fingerabdrücke: {n}",
-"Receiver deleted — removed {what}": "Empfänger gelöscht — entfernt: {what}",
-"Receiver deleted": "Empfänger gelöscht",
 "{n} points on this floor, {total} total across the house.": {
 "one": "1 Punkt auf dieser Etage, {total} im ganzen Haus.",
 "other": "{n} Punkte auf dieser Etage, {total} im ganzen Haus."
@@ -479,15 +462,9 @@
 "It is worked out again by itself after calibration, a receiver or a wall changes.": "Es wird von selbst neu berechnet, wenn sich die Kalibrierung, ein Empfänger oder eine Wand ändert.",
 "Points left by beacons that are no longer pinned": "Punkte von Beacons, die nicht mehr gepinnt sind",
 "PadSpan took them by itself at the spot each beacon was pinned at. PadSpan still uses them, though nothing says those beacons are there now. The points you collected yourself are not touched.": "PadSpan hat sie selbst an der Stelle genommen, an der der jeweilige Beacon gepinnt war. PadSpan verwendet sie noch, obwohl nichts sagt, dass diese Beacons jetzt dort sind. Die Punkte, die du selbst gesammelt hast, bleiben unberührt.",
-"Remove them": "Entfernen",
-"Nothing was removed: {why}": "Nichts wurde entfernt: {why}",
 "{n} automatic points are from {b} beacons that are no longer pinned.": {
 "one": "1 automatischer Punkt stammt von einem Beacon, der nicht mehr gepinnt ist.",
 "other": "{n} automatische Punkte stammen von {b} Beacons, die nicht mehr gepinnt sind."
-},
-"Remove {n} automatic points? Calibration is backed up first.": {
-"one": "1 automatischen Punkt entfernen? Die Kalibrierung wird zuerst gesichert.",
-"other": "{n} automatische Punkte entfernen? Die Kalibrierung wird zuerst gesichert."
 },
 "Removed {n} automatic points. A backup was made first.": {
 "one": "1 automatischer Punkt entfernt. Zuerst wurde eine Sicherung erstellt.",
@@ -496,5 +473,31 @@
 "Unpinned. Its {n} automatic calibration points went with it; a backup was made first.": {
 "one": "Nicht mehr gepinnt. Sein automatischer Kalibrierpunkt wurde mit entfernt; zuerst wurde eine Sicherung erstellt.",
 "other": "Nicht mehr gepinnt. Seine {n} automatischen Kalibrierpunkte wurden mit entfernt; zuerst wurde eine Sicherung erstellt."
-}
+},
+"Stop & discard changes": "Stoppen und Änderungen verwerfen",
+"Discard changes": "Änderungen verwerfen",
+"Erase them": "Diese löschen",
+"Erase {n} automatic points? Calibration is backed up first.": {
+"one": "{n} automatischen Punkt löschen? Die Kalibrierung wird vorher gesichert.",
+"other": "{n} automatische Punkte löschen? Die Kalibrierung wird vorher gesichert."
+},
+"Nothing was erased: {why}": "Nichts gelöscht: {why}",
+"Erase all points ({n})": "Alle Punkte löschen ({n})",
+"Yes, erase all {n} points": "Ja, alle {n} Punkte löschen",
+"All calibration points erased.": "Alle Kalibrierpunkte gelöscht.",
+"Erase point": "Punkt löschen",
+"Erase failed: {why}": "Löschen fehlgeschlagen: {why}",
+"Unplace": "Vom Plan nehmen",
+"Take this receiver off its plan on {floor}": "Diesen Empfänger von seinem Plan auf {floor} nehmen",
+"Unplace failed: plan not found": "Vom Plan nehmen fehlgeschlagen: Plan nicht gefunden",
+"Unplace failed: the receiver is still on the plan": "Vom Plan nehmen fehlgeschlagen: Der Empfänger ist noch auf dem Plan",
+"Receiver unplaced": "Empfänger vom Plan genommen",
+"Unplace failed: {why}": "Vom Plan nehmen fehlgeschlagen: {why}",
+"Reset receiver": "Empfänger zurücksetzen",
+"Erases this receiver's places on every plan, its offset, its calibration readings and its learned room data": "Löscht die Plätze dieses Empfängers auf allen Plänen, seinen Versatz, seine Kalibrierwerte und seine gelernten Raumdaten",
+"Reset this receiver? ": "Diesen Empfänger zurücksetzen? ",
+"Resetting…": "Wird zurückgesetzt…",
+"Receiver reset: {what}": "Empfänger zurückgesetzt: {what}",
+"Receiver reset": "Empfänger zurückgesetzt",
+"Reset failed: {why}": "Zurücksetzen fehlgeschlagen: {why}"
 }

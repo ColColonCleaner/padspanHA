@@ -262,7 +262,6 @@ from .ws_fabric import (  # noqa: F401  (re-exported: registration, tests, calle
     ws_fabric_correct_room,
     ws_fabric_rooms_merge,
     ws_fabric_floor_elevations_set,
-    ws_fabric_floor_finalize,
     ws_fabric_health,
     ws_fabric_light_height_set,
     ws_fabric_light_position_set,
@@ -569,7 +568,6 @@ def async_register_websockets(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_fabric_correct_room)
     websocket_api.async_register_command(hass, ws_fabric_rooms_merge)
     websocket_api.async_register_command(hass, ws_fabric_rooms_reconcile)
-    websocket_api.async_register_command(hass, ws_fabric_floor_finalize)
     websocket_api.async_register_command(hass, ws_fabric_truth_candidates)
     websocket_api.async_register_command(hass, ws_fabric_rf_barrier_set)
     websocket_api.async_register_command(hass, ws_fabric_rf_barrier_remove)

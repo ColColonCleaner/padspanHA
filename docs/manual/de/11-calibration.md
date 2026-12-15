@@ -138,8 +138,8 @@ gespeichert hast.
 ### Die Stellen selbst wählen: Pinnen & Hören
 
 Tipp im Reiter **Pinnen & Hören** auf den Grundriss, wo du stehst, wähle **Aufnahme starten** und
-bleib still stehen, bis die Zeit um ist. Dann behält **Punkt speichern** ihn, oder **Verwerfen**.
-**Stoppen und verwerfen** bricht eine Aufnahme ab. **Umhergehen** ist dasselbe Aufnehmen, nur wählt
+bleib still stehen, bis die Zeit um ist. Dann behält **Punkt speichern** ihn, oder **Änderungen verwerfen**.
+**Stoppen und Änderungen verwerfen** bricht eine Aufnahme ab. **Umhergehen** ist dasselbe Aufnehmen, nur wählt
 PadSpan die Stelle, wie in Schritt 3 der Anleitung.
 
 Sagt der Bildschirm **Beacon wird gerade von keinem Empfänger erkannt**, wird das Handy oder der Tag
@@ -246,9 +246,9 @@ woraus es berechnet wurde und wie es abgeschnitten hat. Kein Kalibrierpunkt wird
 - **Genauigkeit je Raum**, jeweils mit dem Raum, mit dem er am häufigsten verwechselt wird
   (**Verwechselt mit**).
 - **Abdeckung je Empfänger**: wie stark jeder Empfänger deine Punkte hört.
-- Jeder Kalibrierpunkt, jeder mit seinem eigenen Löschen.
+- Jeder Kalibrierpunkt, jeder mit seinem eigenen **Punkt löschen**.
 - **JSON exportieren** speichert alle deine Punkte in eine Datei. **Importieren** liest eine wieder
-  ein und überspringt Punkte, die du schon hast. **Alles löschen** löscht nach einer weiteren
+  ein und überspringt Punkte, die du schon hast. **Alle Punkte löschen** löscht nach einer weiteren
   Bestätigung jeden Punkt im Haus. Das lässt sich nicht rückgängig machen: Exportier vorher.
 
 ## Genauigkeit je Stelle
