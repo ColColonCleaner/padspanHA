@@ -238,5 +238,6 @@
 "{n} MISMATCHES": {
 "one": "{n} ÉCART",
 "other": "{n} ÉCARTS"
-}
+},
+"The live poll failed {n} times in a row. Last error: {message} ({where})": "L’interrogation en direct a échoué {n} fois de suite. Dernière erreur : {message} ({where})"
 }

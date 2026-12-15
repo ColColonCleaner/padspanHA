@@ -238,5 +238,6 @@
 "{n} MISMATCHES": {
 "one": "{n} ABWEICHUNG",
 "other": "{n} ABWEICHUNGEN"
-}
+},
+"The live poll failed {n} times in a row. Last error: {message} ({where})": "Die Live-Abfrage schlug {n} Mal in Folge fehl. Letzter Fehler: {message} ({where})"
 }

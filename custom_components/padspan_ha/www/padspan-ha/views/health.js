@@ -155,6 +155,15 @@ export function render(ctx){
       el("div",{class:"mono"}, t("UI v{version} • build {build}", { version: ctx.state.version, build: ctx.state.buildId })),
       el("div",{class:"mono"}, t("Data mode: {mode}", { mode: ctx.state._dataModeKnown ? (ctx.state.dataMode === "live" ? t("Live") : t("Sample")).toUpperCase() : "…" })),
       el("div",{class:"mono"}, refreshMs === null ? t("Refresh: loading…") : t("Refresh: {ms}ms", { ms: refreshMs })),
+      // The live poll's failure (panel.js _notePollError), while polls fail in a row (T0389).
+      (ctx.state.timing.pollFailStreak && ctx.state.timing.lastPollError)
+        ? el("div",{class:"mono","data-poll-error":"",style:"color:#f87171;overflow-wrap:anywhere"},
+          t("The live poll failed {n} times in a row. Last error: {message} ({where})", {
+            n: ctx.state.timing.pollFailStreak,
+            message: ctx.state.timing.lastPollError.message,
+            where: ctx.state.timing.lastPollError.where || "?",
+          }))
+        : null,
     ]),
     el("div",{class:"card"},[
       el("div",{style:"font-weight:700"},t("Live Discovery (best-effort)")),

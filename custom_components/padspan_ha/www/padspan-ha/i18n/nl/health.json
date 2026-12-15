@@ -238,5 +238,6 @@
 "{n} MISMATCHES": {
 "one": "{n} AFWIJKING",
 "other": "{n} AFWIJKINGEN"
-}
+},
+"The live poll failed {n} times in a row. Last error: {message} ({where})": "De live-opvraging mislukte {n} keer op rij. Laatste fout: {message} ({where})"
 }

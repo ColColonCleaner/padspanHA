@@ -2507,6 +2507,11 @@ class PadSpanHaApp extends HTMLElement {
     this._pollInFlight = true;
     this._pollStartedAt = performance.now();
     const t0 = this._pollStartedAt;
+    // The views the poll draws again: Overview and PureLive update in place,
+    // Follow, Monitor and Receivers rebuild on a throttle. Every other view is
+    // drawn once from the snapshot and is left alone by the poll.
+    const _fastViews = new Set(["overview","purelive"]);  // efficient partial update
+    const _slowViews = new Set(["follow","monitor","receivers"]);     // full rebuild — throttle
     let _pollOk = false;
     try{
       // Race WS calls against a 15s timeout to prevent indefinite hangs
@@ -2556,8 +2561,7 @@ class PadSpanHaApp extends HTMLElement {
       // so it can safely update every 5s.  Other live views (follow, monitor) do
       // a full DOM rebuild which causes flicker — throttle those to every 35s.
       const _view = this.state.view;
-      const _fastViews = new Set(["overview","purelive"]);  // efficient partial update
-      const _slowViews = new Set(["follow","monitor","receivers"]);     // full rebuild — throttle
+      this.state.timing.pollFailStreak = 0;
       const _SLOW_INTERVAL = 20_000;   // the ~20 s cadence Follow/Monitor have always had in practice
 
       if(_fastViews.has(_view)){
@@ -2592,10 +2596,16 @@ class PadSpanHaApp extends HTMLElement {
         if(changed) this._scheduleRender(true);
       }
     } catch(e){
-      // Non-fatal — snapshot is preserved from last good fetch.
-      // Only re-render if screen might be stale (> 10s since last good render).
-      if(!this._lastGoodRender || (performance.now() - this._lastGoodRender > 10_000)){
-        try { this._scheduleRender(); } catch(e2){}
+      // Non-fatal: the snapshot from the last good fetch stays. The failure is
+      // kept for Health and logged once per message (_notePollError). A view the
+      // poll draws again is redrawn when more than 10 s old, through the poll's
+      // own path (one animation frame, the drag, focus and click guards). A view
+      // drawn once is not: a silent failure on each poll rebuilt the whole of
+      // Calibration → Beacon Tune every 10 s, up to 1.5 s each (T0389).
+      try { this._notePollError(e); } catch(e2){}
+      const _redraws = _fastViews.has(this.state.view) || _slowViews.has(this.state.view);
+      if(_redraws && (!this._lastGoodRender || (performance.now() - this._lastGoodRender > 10_000))){
+        try { this._scheduleRender(true); } catch(e2){}
       }
     } finally {
       this._pollInFlight = false;
@@ -2614,6 +2624,21 @@ class PadSpanHaApp extends HTMLElement {
 
   _wsCount(type){
     this.state.wsCounts[type] = (this.state.wsCounts[type]||0)+1;
+  }
+
+  /** The live poll's failure, kept in state.timing for Health: how many polls in a
+   *  row failed, the error's text, and the first frame of its stack. The console
+   *  gets each distinct message once, not every 5 s (T0389). */
+  _notePollError(e){
+    const message = String((e && e.message) || e || "unknown");
+    const where = String((e && e.stack) || "").split("\n").map(l => l.trim()).find(l => /@|^at /.test(l)) || "";
+    const tm = this.state.timing;
+    tm.pollFailStreak = (tm.pollFailStreak || 0) + 1;
+    tm.lastPollError = { message, where, at: Date.now() };
+    if(this._pollErrorLogged !== message){
+      this._pollErrorLogged = message;
+      console.warn("PadSpan: the live poll failed", e);
+    }
   }
 
   _logEvent(type, detail){
