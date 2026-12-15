@@ -6149,8 +6149,12 @@ function _beaconTuneTab(ctx, el, cs, calData) {
         totalCount++;
       }
     }
-    // The devices hidden with Hide (settings excluded_objects), each with
-    // "Show again", which takes it off the list (T0389).
+    // By the name each card shows, so the order stays put; a plan's own order said nothing to a reader (T0389).
+    const _cardName = (e) => String(_bkName(ctx, e.bk) || "");
+    allEntries.sort((a, b) => _cardName(a).localeCompare(_cardName(b), undefined, { sensitivity: "base", numeric: true })
+      || String(a.map.id).localeCompare(String(b.map.id)) || String(a.bk.id).localeCompare(String(b.bk.id)));
+    // The devices ignored with Ignore device (settings excluded_objects), each with
+    // "Stop ignoring", which takes it off the list (T0389).
     const hiddenKeys = (ctx.state.settings && ctx.state.settings.excluded_objects) || [];
     const _appendHidden = () => {
       if (!hiddenKeys.length) return;

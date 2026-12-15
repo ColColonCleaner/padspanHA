@@ -48,6 +48,14 @@ def test_no_beacon_text_falls_back_to_label_or_key_alone() -> None:
     assert not bare, bare
 
 
+def test_the_placed_beacon_list_sorts_by_its_card_names() -> None:
+    """The operator: 'This list is still not sorted by name.' The beacon cards follow _bkName order (T0389)."""
+    src = _CAL.read_text(encoding="utf-8")
+    at = src.index("  function _refreshBeaconList() {")
+    body = src[at: src.index("for (const { bk, map } of allEntries)", at)]
+    assert "allEntries.sort(" in body and "_bkName(ctx, e.bk)" in body
+
+
 def test_a_map_tap_refreshes_the_beacon_list() -> None:
     src = _CAL.read_text(encoding="utf-8")
     at = src.index("_autoSaveAndStartTimer(bkObj, mapId);")
