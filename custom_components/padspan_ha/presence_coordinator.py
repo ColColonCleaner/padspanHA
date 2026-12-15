@@ -128,8 +128,19 @@ from .presence_rules import (
     outside_by_coverage, away_timeout_s, is_away,
 )
 from .quiet_errors import COUNTS as _QUIET_COUNTS, note as _quiet_error
+from .receiver_beacons import RECEIVER_BEACON_UUID as _RECEIVER_BEACON_UUID
 
 _LOGGER = logging.getLogger(__name__)
+
+# The object key of each receiver's own iBeacon starts with this (receiver_beacons.py), whatever its major.
+_RECEIVER_BEACON_PREFIX = f"ibeacon:{_RECEIVER_BEACON_UUID}:"
+
+
+def is_receiver_beacon(key: object) -> bool:
+    """The key is a receiver's own iBeacon. A receiver never hears its own advertisement (T0389: no kiosk is
+    among the hearers of its own beacon), so the receiver that hears such a beacon loudest always sits
+    elsewhere, and the beacon says nothing about whether that receiver points to the right room."""
+    return str(key or "").lower().startswith(_RECEIVER_BEACON_PREFIX)
 
 _SCAN_INTERVAL = timedelta(seconds=10)
 # The per-object loop runs on Home Assistant's event loop in cpu_mode
@@ -4115,8 +4126,10 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # This prevents the negative feedback loop where a wrong room assignment
         # poisons scanner reliability scores, making it impossible to recover.
         # Skip when suspended — don't pollute reliability with potentially wrong data.
+        # A receiver's own beacon judges no receiver (is_receiver_beacon).
         _spatial_agrees = (_spatial_candidate == confirmed) if _spatial_candidate else False
-        if confirmed and confidence >= 0.9 and _spatial_agrees and ema and not self.suspended:
+        if (confirmed and confidence >= 0.9 and _spatial_agrees and ema and not self.suspended
+                and not is_receiver_beacon(key)):
             # Only the scanner that hears the object best is judged: it is the
             # one whose reading says "in my room". Every scanner that heard
             # the object at all used to be marked, and marked wrong unless the
