@@ -21,7 +21,8 @@ globalThis.window = {
 const ROOT = { parentNode: null, _root: true, l: {} };
 
 class El {
-  constructor(parent, attrs = {}) { this.parentNode = parent; this.attrs = attrs; this.l = {}; this.style = {};
+  constructor(parent, attrs = {}) { this.parentNode = parent; this.attrs = attrs; this.l = {};
+    this.style = { setProperty(k, v) { this[k] = v; } };
     this.offsetLeft = 0; this.offsetTop = 0; this.tabIndex = -1; }
   addEventListener(t, f) { (this.l[t] = this.l[t] || []).push(f); }
   removeEventListener(t, f) { this.l[t] = (this.l[t] || []).filter(x => x !== f); }
@@ -120,6 +121,8 @@ const out = {};
   out.plainWheel = { ...T.st(), prevented: plain.defaultPrevented };
   fire(T.svg, "wheel", { deltaY: -1, ctrlKey: true, ...pt(108, 58) });
   out.wheel = T.st();
+  // Markers keep their size on screen: the zoom writes 1 / scale (keepSize, T0389).
+  out.wheelInv = { inv: T.inner.style["--pz-inv"], scale: T.pz.getState().scale };
   const meta = setup();
   fire(meta.svg, "wheel", { deltaY: -1, metaKey: true, ...pt(108, 58) });
   out.metaWheel = meta.st();

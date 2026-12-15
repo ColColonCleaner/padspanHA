@@ -7,7 +7,7 @@ const { estimateDistanceM, formatDistanceM } = await import(`./path_loss.js${new
 const { buildCalibrationMatrix, errorColor } = await import(`./calibration_matrix.js${new URL(import.meta.url).search}`);
 // The browser's question before a reload throws a draft away (T0389). Missing, nothing asks, as before.
 const UNSAVED = await import(`./unsaved.js${new URL(import.meta.url).search}`).catch(() => ({ watchUnsaved: () => {} }));
-const { attachPanZoom } = await import(`./pan_zoom.js${new URL(import.meta.url).search}`);
+const { attachPanZoom, keepSize } = await import(`./pan_zoom.js${new URL(import.meta.url).search}`);
 // Its words in the panel's language (views/i18n.js; English is the key).
 const { t, tn } = await import(`./i18n.js${new URL(import.meta.url).search}`);
 
@@ -1223,7 +1223,7 @@ function _pinAndListen(ctx, el, cs, calData) {
     const px = p.x_frac * 100;
     const py = p.y_frac * vbH;
     const sc = (p.scanner_readings || []).length;
-    return `<circle cx="${px}" cy="${py}" r="3.5" fill="#52b788" stroke="white" stroke-width="1" opacity="0.85"/>
+    return `<circle cx="${px}" cy="${py}" r="3.5" fill="#52b788" stroke="white" stroke-width="1" opacity="0.85" style="${keepSize(px, py)}"/>
             <title>${ctx.helpers.esc(p.room || p.label || "")} (${ctx.helpers.esc(tn(sc, "1 receiver", "{n} receivers"))})</title>`;
   }).join("");
 
@@ -1232,10 +1232,10 @@ function _pinAndListen(ctx, el, cs, calData) {
   if (cs.pinX !== null) {
     const px = cs.pinX * 100;
     const py = cs.pinY * vbH;
-    pinSvg = `
+    pinSvg = `<g style="${keepSize(px, py)}">
       <circle cx="${px}" cy="${py}" r="10" fill="none" stroke="#f59e0b" stroke-width="2" stroke-dasharray="3 2" opacity="0.8"/>
       <circle cx="${px}" cy="${py}" r="4" fill="#f59e0b" stroke="white" stroke-width="1.5"/>
-      <line x1="${px}" y1="${py - 10}" x2="${px}" y2="${py - 16}" stroke="#f59e0b" stroke-width="1.5"/>`;
+      <line x1="${px}" y1="${py - 10}" x2="${px}" y2="${py - 16}" stroke="#f59e0b" stroke-width="1.5"/></g>`;
   }
 
   const svgStr = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 ${vbH}"
@@ -1672,19 +1672,19 @@ function _roam(ctx, el, cs, calData) {
 
   // Existing calibration dots
   const dotsSvg = mapPts.map(p =>
-    `<circle cx="${(p.x_frac * 100).toFixed(2)}" cy="${(p.y_frac * vbH).toFixed(2)}" r="2.5" fill="#52b788" stroke="white" stroke-width="0.8" opacity="0.9"/>`
+    `<circle cx="${(p.x_frac * 100).toFixed(2)}" cy="${(p.y_frac * vbH).toFixed(2)}" r="2.5" fill="#52b788" stroke="white" stroke-width="0.8" opacity="0.9" style="${keepSize((p.x_frac * 100).toFixed(2), (p.y_frac * vbH).toFixed(2))}"/>`
   ).join("");
 
   // Next target crosshair
   const tx = (target.x_frac * 100).toFixed(2);
   const ty = (target.y_frac * vbH).toFixed(2);
-  const targetSvg = `
+  const targetSvg = `<g style="${keepSize(tx, ty)}">
     <circle cx="${tx}" cy="${ty}" r="7" fill="none" stroke="#60a5fa" stroke-width="2" stroke-dasharray="3 2"/>
     <circle cx="${tx}" cy="${ty}" r="2.5" fill="#60a5fa"/>
     <line x1="${tx}" y1="${(parseFloat(ty) - 7)}" x2="${tx}" y2="${(parseFloat(ty) - 13)}" stroke="#60a5fa" stroke-width="1.5"/>
     <line x1="${tx}" y1="${(parseFloat(ty) + 7)}" x2="${tx}" y2="${(parseFloat(ty) + 13)}" stroke="#60a5fa" stroke-width="1.5"/>
     <line x1="${(parseFloat(tx) - 7)}" y1="${ty}" x2="${(parseFloat(tx) - 13)}" y2="${ty}" stroke="#60a5fa" stroke-width="1.5"/>
-    <line x1="${(parseFloat(tx) + 7)}" y1="${ty}" x2="${(parseFloat(tx) + 13)}" y2="${ty}" stroke="#60a5fa" stroke-width="1.5"/>`;
+    <line x1="${(parseFloat(tx) + 7)}" y1="${ty}" x2="${(parseFloat(tx) + 13)}" y2="${ty}" stroke="#60a5fa" stroke-width="1.5"/></g>`;
 
   // mapWrap is the pan/zoom viewport (gap #11, best-in-class roadmap — Pin
   // & Listen already got this; Roam is this map's own direct sibling, same
@@ -2945,7 +2945,7 @@ function _tuneTab(ctx, el, cs, calData) {
           const cy2 = b.points.reduce((a, p) => a + p[1], 0) / b.points.length;
           const [lwx, lwy] = xf.mapPt(cx2, cy2);
           const [lix, liy] = iso(lwx, lwy, z);
-          s += `<text x="${Math.round(lix)}" y="${Math.round(liy) + lidx * 2}" text-anchor="middle" dominant-baseline="middle" fill="${color}" font-size="7" pointer-events="none">${_esc(room)}</text>`;
+          s += `<text x="${Math.round(lix)}" y="${Math.round(liy) + lidx * 2}" text-anchor="middle" dominant-baseline="middle" fill="${color}" font-size="7" pointer-events="none" style="${keepSize(Math.round(lix), Math.round(liy) + lidx * 2)}">${_esc(room)}</text>`;
         }
       }
 
@@ -4476,7 +4476,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
           const rcy = b.points.reduce((a, p) => a + p[1], 0) / b.points.length;
           const [lwx, lwy] = xf.mapPt(rcx, rcy);
           const [lix, liy] = iso(lwx, lwy, z);
-          s += `<text x="${Math.round(lix)}" y="${Math.round(liy) + lidx * 2}" text-anchor="middle" dominant-baseline="middle" fill="${color}" font-size="7" pointer-events="none">${_esc(room)}</text>`;
+          s += `<text x="${Math.round(lix)}" y="${Math.round(liy) + lidx * 2}" text-anchor="middle" dominant-baseline="middle" fill="${color}" font-size="7" pointer-events="none" style="${keepSize(Math.round(lix), Math.round(liy) + lidx * 2)}">${_esc(room)}</text>`;
         }
 
         // Receiver markers (non-draggable green reference) — show all, dim offline
@@ -4491,7 +4491,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
           const lbl = _full;  // the whole name, never cut (T0389)
           const tip = `${t("Receiver: {name}", { name: _rxShown(ctx, r.source, r.label || r.id) || t("Receiver") })}${r.room ? " | " + t("Room: {room}", { room: r.room }) : ""}${!_isLive ? " " + t("(offline)") : ""}`;
           const _rxCol = _isLive ? "#52b788" : "#4a6052";
-          s += `<g data-tip="${_esc(tip)}" style="cursor:default;opacity:${_isLive ? 0.6 : 0.3}">`;
+          s += `<g data-tip="${_esc(tip)}" style="cursor:default;opacity:${_isLive ? 0.6 : 0.3};${keepSize(rx, ry)}">`;
           s += `<circle cx="${rx}" cy="${ry}" r="10" fill="none" stroke="${_rxCol}" stroke-width="1.2" opacity="0.5"/>`;
           s += `<circle cx="${rx}" cy="${ry}" r="5" fill="${_rxCol}" opacity="0.6"/>`;
           const lblW = lbl.length * 4.4 + 8;
@@ -4511,9 +4511,10 @@ function _beaconTuneTab(ctx, el, cs, calData) {
               const rbTip = t("{name}'s beacon, server: {x}, {y} m", { name: _full, x: rbObj.x_m.toFixed(2), y: rbObj.y_m.toFixed(2) });
               s += `<g data-tip="${_esc(rbTip)}" data-receiver-beacon="${_esc(rbKey)}">`;
               s += `<line x1="${rx}" y1="${ry}" x2="${gx}" y2="${gy}" stroke="#f59e0b" stroke-width="1" stroke-dasharray="4,3" opacity="0.5"/>`;
+              s += `<g style="${keepSize(gx, gy)}">`;
               s += `<rect x="${gx - 5}" y="${gy - 5}" width="10" height="10" rx="1" transform="rotate(45 ${gx} ${gy})" fill="none" stroke="#f59e0b" stroke-width="1" stroke-dasharray="3,2" opacity="0.5"/>`;
               s += `<text x="${gx}" y="${gy + 16}" text-anchor="middle" fill="#f59e0b" font-size="7" opacity="0.6">${_esc(t("server"))}</text>`;
-              s += `</g>`;
+              s += `</g></g>`;
             }
           }
         }
@@ -4562,6 +4563,9 @@ function _beaconTuneTab(ctx, el, cs, calData) {
           const tip = tipParts.join(" | ");
 
           s += `<g data-bk-id="${_esc(bk.id)}" data-map-id="${_esc(m.id)}" data-z="${z}" data-tip="${_esc(tip)}" style="cursor:grab">`;
+          // The marker keeps its size on screen while the map zooms. The scale sits on an inner group, because
+          // the drag writes its translate on the outer one (keepSize, pan_zoom.js).
+          s += `<g data-bk-keep style="${keepSize(bx, by)}">`;
           // Transparent hit area for easier clicking/dragging
           s += `<circle cx="${bx}" cy="${by}" r="22" fill="transparent" stroke="none"/>`;
           // Selection highlight
@@ -4589,7 +4593,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
             s += `</circle>`;
             s += `<text x="${bx}" y="${by + 42}" text-anchor="middle" fill="#f59e0b" font-size="10" font-weight="700">${rem}s</text>`;
           }
-          s += `</g>`;
+          s += `</g></g>`;
 
           // Ghost marker: show server's k-NN estimated position (if on this map and differs from pinned)
           if (isLive && !isTimerActive && liveObj && serverX != null && serverY != null) {
@@ -4602,8 +4606,10 @@ function _beaconTuneTab(ctx, el, cs, calData) {
                 // Dashed line from pinned to server estimate
                 s += `<line x1="${bx}" y1="${by}" x2="${gx}" y2="${gy}" stroke="#f59e0b" stroke-width="1" stroke-dasharray="4,3" opacity="0.5"/>`;
                 // Small ghost diamond at server position
+                s += `<g style="${keepSize(gx, gy)}">`;
                 s += `<rect x="${gx - 5}" y="${gy - 5}" width="10" height="10" rx="1" transform="rotate(45 ${gx} ${gy})" fill="none" stroke="#f59e0b" stroke-width="1" stroke-dasharray="3,2" opacity="0.5"/>`;
                 s += `<text x="${gx}" y="${gy + 16}" text-anchor="middle" fill="#f59e0b" font-size="7" opacity="0.6">${_esc(t("server"))}</text>`;
+                s += `</g>`;
               }
             }
           }

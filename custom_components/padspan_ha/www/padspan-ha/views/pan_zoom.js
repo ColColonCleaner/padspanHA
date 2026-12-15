@@ -32,6 +32,14 @@ const MIN_SCALE = 0.3, MAX_SCALE = 5;
 const KEY_PAN_PX = 48;
 const KEY_ZOOM_FACTOR = 1.2;
 
+/** The style for an SVG element that keeps its size on screen while the map zooms: scaled by --pz-inv about the
+ *  point (x, y) in the SVG's own units, so a marker and its label stay one size and only the distances between
+ *  markers grow (T0389). Put it on an element that holds no drag transform: the CSS scale composes with a
+ *  transform attribute on the same element, so a drag's translate on it would shrink with the zoom. */
+export function keepSize(x, y) {
+  return `transform-box:view-box;transform-origin:${Number(x)}px ${Number(y)}px;scale:var(--pz-inv,1)`;
+}
+
 // One live pan/zoom per `opts.slot`. A view that redraws builds a new
 // viewport and attaches again; the attachment before it in the same slot
 // gives up its window listeners then, so they do not pile up redraw after
@@ -48,7 +56,11 @@ export function attachPanZoom(viewport, inner, opts = {}) {
     signal = mine.signal;
   }
   const s = { scale: 1, tx: 0, ty: 0, dragging: false, startX: 0, startY: 0, startTx: 0, startTy: 0, pinchDist: 0, pinchScale: 1 };
-  const apply = () => { inner.style.transform = `translate(${s.tx}px, ${s.ty}px) scale(${s.scale})`; };
+  // --pz-inv, 1 / scale, lets a marker keep its size on screen (keepSize below) while the plan under it grows.
+  const apply = () => {
+    inner.style.transform = `translate(${s.tx}px, ${s.ty}px) scale(${s.scale})`;
+    inner.style.setProperty("--pz-inv", String(1 / s.scale));
+  };
   const zoomAt = (cx, cy, factor) => {
     const newScale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, s.scale * factor));
     const ratio = newScale / s.scale;
