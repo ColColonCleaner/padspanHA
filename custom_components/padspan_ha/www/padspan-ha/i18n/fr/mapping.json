@@ -497,5 +497,7 @@
 "one": "{n} épingle avec seulement une adresse n’est pas dessinée",
 "other": "{n} épingles avec seulement une adresse ne sont pas dessinées"
 },
-"No name is known for these, so nobody can tell where they belong. Remove takes away the saved place of one that Home Assistant no longer lists.": "Aucun nom n’est connu pour ceux-ci, donc personne ne peut dire où ils vont. Retirer efface la position enregistrée d’un élément que Home Assistant ne liste plus."
+"No name is known for these, so nobody can tell where they belong. Remove takes away the saved place of one that Home Assistant no longer lists.": "Aucun nom n’est connu pour ceux-ci, donc personne ne peut dire où ils vont. Retirer efface la position enregistrée d’un élément que Home Assistant ne liste plus.",
+"Moves in Mapping → Layout": "Se déplace dans Plans → Disposition",
+"This receiver has its place on the map of your house. Move it in Mapping → Layout: this plan's pin follows.": "Ce récepteur a sa place sur la carte de votre maison. Déplacez-le dans Plans → Disposition : la punaise de ce plan suit."
 }

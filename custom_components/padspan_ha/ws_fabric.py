@@ -520,7 +520,31 @@ async def ws_fabric_scanner_position_set(hass: HomeAssistant, connection, msg) -
         float(msg.get("z_m", 2.4)),
         (msg.get("floor_id") or "").strip() or DEFAULT_FLOOR_ID,
     )
+    await _redraw_plan_pins(hass, mdl)
     connection.send_result(msg["id"], {"ok": True, "source": source})
+
+
+async def _redraw_plan_pins(hass: HomeAssistant, mdl: Any) -> None:
+    """Redraw each placed plan's pins from the metres, after a receiver's metres change (T0389).
+
+    A plan keeps its own pins in padspan_ha.maps: Calibration → Tune starts its draft from them, and Put it on the
+    map, the setup counts and the AI plan tools read them. model_store.async_rederive_map_fracs redrew them only when
+    a plan's placement changed, so a move in Mapping → Layout left them behind, and a later Tune save could write
+    the old place back. Display only, as that function is: nothing here writes the metres or a room outline.
+    """
+    ms = hass.data.get(DOMAIN, {}).get(DATA_MAPS)
+    if ms is None or mdl is None:
+        return
+    try:
+        changed = 0
+        for m in ms.data.get("maps", []):
+            if isinstance(m, dict) and m.get("id") and mdl.map_transform(m["id"]):
+                changed += await mdl.async_rederive_map_fracs(m["id"], m)
+        if changed:
+            await ms.store.async_save(ms.data)
+    except Exception as err:
+        _quiet_error("ws_fabric:redraw_plan_pins")
+        _LOGGER.debug("Plan pins not redrawn from metres: %s", err)
 
 
 def plan_rooms_m(maps_list: list[dict], mdl: Any) -> tuple[dict[str, dict], dict[str, str], dict[str, dict[str, dict]]]:
@@ -654,6 +678,7 @@ async def ws_receivers_to_rooms(hass: HomeAssistant, connection, msg) -> None:
             connection.send_error(msg["id"], "backup_failed", "The safety backup couldn't be made, so no receiver was moved.")
             return
         await fab.async_spatial_update(set_scanners=pos, op="receivers_to_rooms")
+        await _redraw_plan_pins(hass, mdl)
         _invalidate_snapshot_cache(hass)
         await async_mark(hass, "receivers_placed", placed={s: [p["x_m"], p["y_m"], p["z_m"], p["floor_id"]] for s, p in pos.items()})
     _bump(hass, "setup_receivers_rooms:pressed")

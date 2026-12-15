@@ -497,5 +497,7 @@
 "one": "{n} pin met alleen een adres wordt niet getekend",
 "other": "{n} pins met alleen een adres worden niet getekend"
 },
-"No name is known for these, so nobody can tell where they belong. Remove takes away the saved place of one that Home Assistant no longer lists.": "Voor deze is geen naam bekend, dus niemand kan zeggen waar ze horen. Verwijderen wist de opgeslagen plek van een item dat Home Assistant niet meer vermeldt."
+"No name is known for these, so nobody can tell where they belong. Remove takes away the saved place of one that Home Assistant no longer lists.": "Voor deze is geen naam bekend, dus niemand kan zeggen waar ze horen. Verwijderen wist de opgeslagen plek van een item dat Home Assistant niet meer vermeldt.",
+"Moves in Mapping → Layout": "Verplaatsen in Kaarten → Indeling",
+"This receiver has its place on the map of your house. Move it in Mapping → Layout: this plan's pin follows.": "Deze ontvanger heeft zijn plek op de kaart van je huis. Verplaats hem in Kaarten → Indeling: de punaise van deze plattegrond volgt."
 }

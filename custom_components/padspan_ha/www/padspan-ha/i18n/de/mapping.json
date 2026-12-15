@@ -497,5 +497,7 @@
 "one": "{n} Pin mit nur einer Adresse wird nicht gezeichnet",
 "other": "{n} Pins mit nur einer Adresse werden nicht gezeichnet"
 },
-"No name is known for these, so nobody can tell where they belong. Remove takes away the saved place of one that Home Assistant no longer lists.": "Für diese ist kein Name bekannt, also kann niemand sagen, wohin sie gehören. Entfernen löscht den gespeicherten Platz eines Eintrags, den Home Assistant nicht mehr führt."
+"No name is known for these, so nobody can tell where they belong. Remove takes away the saved place of one that Home Assistant no longer lists.": "Für diese ist kein Name bekannt, also kann niemand sagen, wohin sie gehören. Entfernen löscht den gespeicherten Platz eines Eintrags, den Home Assistant nicht mehr führt.",
+"Moves in Mapping → Layout": "Wird in Karten → Aufteilung verschoben",
+"This receiver has its place on the map of your house. Move it in Mapping → Layout: this plan's pin follows.": "Dieser Empfänger hat seinen Platz auf der Karte deines Hauses. Verschieb ihn in Karten → Aufteilung: Der Pin dieses Grundrisses folgt."
 }

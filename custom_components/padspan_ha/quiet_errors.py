@@ -499,6 +499,7 @@ setup:flush_adaptive
 setup:flush_forensics
 setup:flush_traceback
 setup:init_model
+setup:redraw_plan_pins
 setup:room_walk_default
 setup:unload_area_rename
 setup:unload_bluetooth
@@ -797,6 +798,7 @@ ws_fabric:health_recorder
 ws_fabric:measured_transform_calibration
 ws_fabric:measured_transform_old
 ws_fabric:measured_transform_refs
+ws_fabric:redraw_plan_pins
 ws_fabric:resync_prune
 ws_fabric:resync_snapshot
 ws_fabric:rooms_merge

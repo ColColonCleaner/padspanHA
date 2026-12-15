@@ -160,6 +160,10 @@ Use **Add** in this list. The step's own text says you can double-click the map,
 does the same, but those make a blank "Receiver N" tied to no real receiver, and **Put it on the
 map** leaves it out.
 
+**Once a receiver is on the map of your house**, its pin on a plan is locked. Move it in
+**Mapping → Layout**, or in Calibration's first step, **Check receiver positions**. The pin on each
+plan follows.
+
 **Or let PadSpan do it.** **Put my receivers in their rooms** puts each receiver whose room has an
 outline in the middle of that room, on the map of your house. It says what it placed, what it
 couldn't, and why. **Undo the … placed last** takes them back. Drag each one to where it is mounted

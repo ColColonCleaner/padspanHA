@@ -2458,6 +2458,21 @@ function _edit(ctx, map, allMaps, opts){
   // The image sha is the picture's identity, so the draft lives exactly
   // as long as the picture it was traced against.
   const _draftImgSha = (map.image && map.image.sha256) || null;
+  // The plan's saved pins follow the metres (ws_fabric._redraw_plan_pins), so a receiver moved in Mapping → Layout
+  // moves its saved pin too. A draft whose pins nobody moved since it was made takes the saved pins. Its outlines
+  // and its other parts stay (T0389).
+  const _pinKey = (rs) => JSON.stringify((rs||[]).map(r=>[r.id||r.source||"", Number(r.x||0), Number(r.y||0)]));
+  if(ctx.state.maps._draftReceivers && ctx.state.maps._draftMapId === map.id
+     && ctx.state.maps._draftImageSha === _draftImgSha
+     && ctx.state.maps._draftRxBase !== undefined && ctx.state.maps._draftRxBase !== _pinKey(map.receivers)
+     && _pinKey(ctx.state.maps._draftReceivers) === ctx.state.maps._draftRxBase){
+    const _src = new Map(ctx.state.maps._draftReceivers.map(r=>[r.id, r.source]));
+    ctx.state.maps._draftReceivers = (map.receivers||[]).map(r=>({
+      id: r.id||"", label: r.label||"", x: Number(r.x||0), y: Number(r.y||0), room: r.room || "",
+      source: r.source || _src.get(r.id||"") || "",
+    }));
+    ctx.state.maps._draftRxBase = _pinKey(map.receivers);
+  }
   if(!ctx.state.maps._draftReceivers || ctx.state.maps._draftMapId !== map.id
      || ctx.state.maps._draftImageSha !== _draftImgSha){
     ctx.state.maps._draftReceivers = (map.receivers||[]).map(r=>({
@@ -2485,6 +2500,7 @@ function _edit(ctx, map, allMaps, opts){
     }
     ctx.state.maps._draftRoomBounds = JSON.parse(JSON.stringify(map.room_bounds||{}));
     ctx.state.maps._draftFloorId = map.floor_id || (floors[0] && floors[0].id) || "main";
+    ctx.state.maps._draftRxBase = _pinKey(map.receivers);
     ctx.state.maps._draftMapId = map.id;
     ctx.state.maps._draftImageSha = _draftImgSha;
     ctx.state.maps._selectedRxId = null;
@@ -3208,7 +3224,11 @@ function _edit(ctx, map, allMaps, opts){
         ev.stopPropagation();
         _selectRx();
       });
-      _makeDraggable(mk, r, overlay, ()=>{ renderAll(); refreshList(); }, ()=>ctx.state.maps._mode==="receivers", (v)=>{ if(ctx.state.maps) ctx.state.maps._editDragging=v; }, _selectRx);
+      // A receiver with a place in metres moves in Mapping → Layout only. A move here changed only this plan's pin,
+      // which positioning never reads; the pin now follows the metres (ws_fabric._redraw_plan_pins, T0389).
+      const _locked = _rxPlacedInMetres(ctx, r);
+      if(_locked){ mk.style.cursor = "default"; mk.title += " • " + t("Moves in Mapping → Layout"); }
+      _makeDraggable(mk, r, overlay, ()=>{ renderAll(); refreshList(); }, ()=>ctx.state.maps._mode==="receivers" && !_locked, (v)=>{ if(ctx.state.maps) ctx.state.maps._editDragging=v; }, _selectRx);
       overlay.appendChild(mk);
     }
 
@@ -3356,6 +3376,10 @@ function _edit(ctx, map, allMaps, opts){
             el("div",{class:"pill"}, sel.id),
             el("div",{class:"muted", style:"font-size:12px"}, `x=${(sel.x||0).toFixed(3)} y=${(sel.y||0).toFixed(3)}`),
           ]),
+          _rxPlacedInMetres(ctx, sel)
+            ? el("div",{class:"muted", style:"font-size:12px;margin-top:6px", "data-rx-locked":""},
+                t("This receiver has its place on the map of your house. Move it in Mapping → Layout: this plan's pin follows."))
+            : null,
           lbl,
           roomLbl,
           roomSel,
@@ -4809,6 +4833,13 @@ function _layoutText(receivers, roomBounds){
 // real drag never selects mid-gesture; movement below it is never applied, so
 // a tap never moves the receiver. The drag/commit path itself is
 // untouched by this change (see companion PR #74 for the touch-drag fix).
+// Whether a plan's receiver pin has a place in metres in the house's own map (scanner_positions_m), so that
+// Mapping → Edit locks it and Mapping → Layout moves it (T0389).
+export function _rxPlacedInMetres(ctx, r){
+  const src = r && (r.source || r.id);
+  return !!(src && ((ctx.state.model && ctx.state.model.scanner_positions_m) || {})[src]);
+}
+
 function _makeDraggable(node, receiver, container, onMoved=null, isEnabled=null, onDragState=null, onTap=null){
   let dragging = false;
   let rect = null;
@@ -13883,6 +13914,9 @@ ${p.x_m.toFixed(2)}, ${p.y_m.toFixed(2)} m — drag to pin`,
               ok++;
             } catch (err) { fail++; console.warn("fabric_scanner_position_set failed", src, err); }
           }
+          // The server redrew each plan's pins from the new metres (ws_fabric._redraw_plan_pins): Mapping → Edit
+          // and Mapping → Library show them without a reload (T0389).
+          if (movedScanners.length) { try { await ctx.actions.mapsRefreshQuiet(); } catch (_) { /* the next load shows them */ } }
           for (const key of movedBeacons) {
             const p = bkDraft[key];
             try {
