@@ -4630,6 +4630,8 @@ class PadSpanHaApp extends HTMLElement {
         openReceivers: ()=>this._openCountedView("receivers"),
         // The Rooms page (views/rooms.js), from the screens' "All rooms" links: the same.
         openRooms: ()=>this._openCountedView("rooms"),
+        // A page with its tab and Settings part, { view, tab, part }, with no page load (_openPage).
+        openPage: (p)=>this._openPage(p),
         // Whether this build's menu has a screen (a Bright install has no
         // Rooms or Receivers): its links are left out where it hasn't.
         canOpen: (id)=>this._getVisibleTabs().has(id),
@@ -5779,6 +5781,29 @@ class PadSpanHaApp extends HTMLElement {
     try { this._openCountedView(v); } finally { this._addressPopping = false; }
   }
 
+  /** A page, its tab and a Settings part, opened inside the panel with no page load, as a menu click does: the
+   *  Atlas's links on Overview (lights_panel.js goTo) and a route change to ?view= (_urlLinks), T0389. False when
+   *  the view is unknown. */
+  _openPage(p){
+    const v = String((p && p.view) || "");
+    if(!v || !_VIEW_PATHS[v]) return false;
+    const tab = String((p && p.tab) || ""), part = String((p && p.part) || "");
+    if(tab && /^[a-z]+$/.test(tab)){
+      if(v === "maps") this.state.mapsTab = tab;
+      else if(v === "calibration") this.state._calibTabRequest = tab;
+      else if(v === "settings") this.state._settingsTab = tab;
+    }
+    if(v === "settings" && part && /^[a-z0-9_]+$/.test(part)) this.state._settingsPart = part;
+    // A light chosen on Mapping, as ?light= at a page load does.
+    const light = String((p && p.light) || "");
+    if(v === "maps" && /^(light|fan|binary_sensor|sensor)\.[a-z0-9_]+$/.test(light)){
+      this.state.maps._selLight = { eid: light, mapId: null };
+      this.state.maps._focusRow = light;
+    }
+    this._openCountedView(v);
+    return true;
+  }
+
   /** A link followed while PadSpan is already open (a notification's tap):
    *  Home Assistant only changes the route, so ?follow=, ?room= and
    *  ?robot=refit are read again here, once per new link. */
@@ -5808,6 +5833,16 @@ class PadSpanHaApp extends HTMLElement {
       if(tab && /^[a-z]+$/.test(tab)) this.state.mapsTab = tab;
       this._urlPinnedView = "maps";
       this._openCountedView("maps");
+      return;
+    }
+    // Any other ?view= that a route change brings (the sidebar Atlas's links, lights_panel.js goTo): that page, its
+    // tab and its Settings part, as at a page load (T0389).
+    const v = q.get("view");
+    if(!f && v && v !== "traceback" && _VIEW_PATHS[v]){
+      const pre = (this.route && this.route.prefix) || "/padspan-ha";
+      if(window.location.pathname !== pre && !window.location.pathname.startsWith(pre + "/")) return;
+      this._urlPinnedView = v;
+      this._openPage({ view: v, tab: q.get("tab") || "", part: q.get("part") || "", light: q.get("light") || "" });
     }
   }
 

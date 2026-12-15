@@ -121,6 +121,8 @@ function _renderAtlasHome(ctx){
     // Inside the panel: the panel owns the wall-screen count and the build
     // check, so the Atlas skips its own (set before hass, which boots it).
     app._embedded = true;
+    // Its links to Settings and Mapping open the page in this panel, with no page load (lights_panel.js goTo, T0389).
+    app._panelGo = (where) => !!(ctx.actions.openPage && ctx.actions.openPage(where));
     import(`../lights_panel.js${new URL(import.meta.url).search}`)
       .catch(() => { if (ctx.toast) ctx.toast(t("The Atlas could not load. Turn \"Show the Atlas as Overview\" off in Settings → Atlas."), true); });
   }

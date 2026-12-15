@@ -1233,10 +1233,7 @@ class PadSpanLightsApp extends HTMLElement {
     const go = !wall ? (t)=>{
       if (t.atlas === "emergency") { this._openEmergencyCard(); return; }
       if (!panel) return;
-      const q = new URLSearchParams({ view: String(t.view) });
-      if (t.tab) q.set("tab", String(t.tab));
-      if (t.part) q.set("part", String(t.part));
-      try { window.location.assign(`/padspan-ha?${q.toString()}`); } catch (_) { /* stays here */ }
+      this._goPanel(t);
     } : null;
     return {
       settings: s, admin, basic, kiosk: wall, live: s.data_mode !== "sample",
@@ -1277,9 +1274,21 @@ class PadSpanLightsApp extends HTMLElement {
   // Deep-link into the builder: the panel reads ?view= (existing), ?tab= and
   // ?light= (panel.js) and lands on Mapping → Lights with the light selected.
   _gotoBuilder(eid){
-    const q=new URLSearchParams({view:"maps", tab:"lights"});
-    if(eid) q.set("light", eid);
-    try{ window.location.assign(`/padspan-ha?${q.toString()}`); }catch(_){}
+    this._goPanel({ view: "maps", tab: "lights", light: eid || "" });
+  }
+
+  // A PadSpan panel page, { view, tab, part, light }, with no page load (T0389). Inside the PadSpan panel
+  // (Overview), the panel opens it (_panelGo, panel.js _openPage). From the sidebar, Home Assistant's own route
+  // change, as openHa does, which panel.js reads at its start or in _urlLinks.
+  _goPanel(t){
+    if (this._embedded && typeof this._panelGo === "function" && this._panelGo(t)) return;
+    const q = new URLSearchParams({ view: String(t.view) });
+    if (t.tab) q.set("tab", String(t.tab));
+    if (t.part) q.set("part", String(t.part));
+    if (t.light) q.set("light", String(t.light));
+    const path = `/padspan-ha?${q.toString()}`;
+    try { history.pushState(null, "", path); window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } })); }
+    catch (_) { try { window.location.assign(path); } catch (__) { /* stays here */ } }
   }
 
   // The api the shared use surface and sheets act through — the sidebar's
@@ -1769,11 +1778,8 @@ class PadSpanLightsApp extends HTMLElement {
         // the PadSpan panel on that tab, its card scrolled to (panel.js reads
         // ?view=, ?tab= and ?part=). Not in Basic, where those are expert
         // screens, and never on a wall (kiosk), which would be left there.
-        goTo: this._basicMode() || kiosk ? null : (t)=>{
-          const q = new URLSearchParams({ view: String(t.view), tab: String(t.tab) });
-          if (t.part) q.set("part", String(t.part));
-          try { window.location.assign(`/padspan-ha?${q.toString()}`); } catch (_) { /* stays here */ }
-        },
+        // _goPanel opens it with no page load (T0389).
+        goTo: this._basicMode() || kiosk ? null : (t)=>this._goPanel(t),
         kiosk,
         // Furniture that is a device (P5): renames followed through the
         // registry already read above, and the emergency lights while a
@@ -1945,6 +1951,9 @@ class PadSpanLightsApp extends HTMLElement {
       onTableSort: (next)=>{ this.state._tableSort=next; this._render(); },
       tableHealthFilter: !!this.state._tableHealthFilter,
       onTableHealthFilter: (on)=>{ this.state._tableHealthFilter=on; this._render(); },
+      // The index leaves a device hidden from the map out until "Show hidden" (T0389).
+      tableShowHidden: !!this.state._tableShowHidden,
+      onTableShowHidden: (on)=>{ this.state._tableShowHidden=on; this._render(); },
       zigbeeTwins,
       floodLatches: this.state._floodLatches || {},
       onFloodReset: (eid)=>{

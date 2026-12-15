@@ -11949,6 +11949,9 @@ function _lightsTab(ctx, maps, active) {
     onTableSort: (next) => { mapState._tableSort = next; ctx.actions.renderRooms(); },
     tableHealthFilter: !!mapState._tableHealthFilter,
     onTableHealthFilter: (on) => { mapState._tableHealthFilter = on; ctx.actions.renderRooms(); },
+    // The index leaves a device hidden from the map out until "Show hidden" (T0389).
+    tableShowHidden: !!mapState._tableShowHidden,
+    onTableShowHidden: (on) => { mapState._tableShowHidden = on; ctx.actions.renderRooms(); },
     floodLatches: (ctx.state.settings && ctx.state.settings.flood_latches) || {},
     onFloodReset: (eid) => {
       ctx.actions.wsCall("padspan_ha/flood_reset", { entity_id: eid })

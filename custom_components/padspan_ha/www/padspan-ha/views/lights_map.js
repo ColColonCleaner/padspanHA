@@ -6332,8 +6332,8 @@ export const TABLE_HOST_KEYS = ["afterAssign", "callWS", "classFilter", "doorCir
   "floodLatches", "focusRowEid", "hiddenEids", "keepFocused", "keepTable", "lightsLoading", "lockCandidates", "model",
   "onBuildFromRelays", "onConfigureDoor", "onFloodReset", "onLinkDoorLock", "onLinkDoorOpener", "onNotLeakSensor", "onPlaceRow",
   "onRevertUntouched", "onRowClick", "onRowLongPress", "onRowMore", "onSelectForPlacement", "onTableClassFilter",
-  "onTableHealthFilter", "onTableSort", "onToggleDoorInvert", "onToggleDoorSteel", "onToggleHidden", "onTypeOverride",
-  "onUnlinkDoor", "onUseTwin", "placeQueue", "selectedEids", "tableClassFilter", "tableHealthFilter", "tableSort", "toast", "typeOverrides",
+  "onTableHealthFilter", "onTableShowHidden", "onTableSort", "onToggleDoorInvert", "onToggleDoorSteel", "onToggleHidden", "onTypeOverride",
+  "onUnlinkDoor", "onUseTwin", "placeQueue", "selectedEids", "tableClassFilter", "tableHealthFilter", "tableShowHidden", "tableSort", "toast", "typeOverrides",
   "zigbeeTwins"];
 const _TABLE_SIG_SKIP = new Set(["keepFocused", "keepTable", "model"]);
 // What the card is built from, besides the devices: a function as "fn" (only
@@ -6395,13 +6395,22 @@ export function buildLightsTable(hostIn, lights){
   }
   const tableFilter = host.tableClassFilter || "all";
   const healthFilter = !!host.tableHealthFilter;
-  const byClass = tableFilter === "all" ? lights : lights.filter(l => lightClassOf(l) === tableFilter);
+  // The list leaves a device hidden from the map out, unless the host's "Show hidden" is on: no row is built for
+  // it and no state word is read for it (T0389). A host with no switch for it lists them, as before.
+  const showHidden = !!host.tableShowHidden || typeof host.onTableShowHidden !== "function";
+  const listed = showHidden ? lights : lights.filter(l => !hidden.has(l.entity_id));
+  const byClass = tableFilter === "all" ? listed : listed.filter(l => lightClassOf(l) === tableFilter);
   const filtered = healthFilter ? byClass.filter(l => !l.healthy) : byClass;
-  const unhealthyCount = lights.filter(l => !l.healthy).length;
+  const unhealthyCount = listed.filter(l => !l.healthy).length;
   top.push(el("div", { class: "lv-tbl-head" }, [
     el("span", { class: "lv-tbl-title" }, t("Light Index")),
-    el("span", { class: "lv-count" }, (tableFilter === "all" && !healthFilter) ? String(lights.length) : `${filtered.length} / ${lights.length}`),
-    hiddenCount ? el("span", { class: "lv-hint" }, t("{n} hidden from map", { n: hiddenCount })) : null,
+    el("span", { class: "lv-count" }, filtered.length === lights.length ? String(lights.length) : `${filtered.length} / ${lights.length}`),
+    hiddenCount && typeof host.onTableShowHidden === "function"
+      ? el("button", { class: "lv-act" + (showHidden ? " primary" : ""),
+          title: t("{n} hidden from map", { n: hiddenCount }),
+          onclick: () => host.onTableShowHidden(!showHidden) },
+          showHidden ? t("Showing hidden ✕") : t("Show hidden ({n})", { n: hiddenCount }))
+      : hiddenCount ? el("span", { class: "lv-hint" }, t("{n} hidden from map", { n: hiddenCount })) : null,
     host.zigbeeTwins && host.zigbeeTwins.hidden ? el("span", { class: "lv-hint", "data-zigbee-hidden": String(host.zigbeeTwins.hidden) }, host.zigbeeTwins.note) : null,
     ...(host.onTableHealthFilter ? [(() => {
       const btn = el("button", {
