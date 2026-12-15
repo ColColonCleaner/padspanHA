@@ -12869,10 +12869,14 @@ function _roomsTab(ctx, maps) {
   // tell which device it is or where it belongs (T0389). _hiddenPinsNote lists
   // each one under the readout, with Remove for each that the live snapshot no
   // longer lists. Positioning still reads the saved place until it is removed.
-  const hiddenRx = new Set(Object.keys(scanDraft).filter(src =>
+  // Before the first live snapshot no name is known yet, so nothing hides: a pin that hid then flashed out and
+  // back in after a restart (T0389).
+  const _liveRadios = Array.isArray(ctx.state.live?.snapshot?.ble?.radios);
+  const hiddenRx = new Set(!_liveRadios ? [] : Object.keys(scanDraft).filter(src =>
     _onlyAddress(_rxName(ctx, src, ctx.state.model?.scanners?.[src]?.name), src)));
   const hiddenBk = new Set(Object.keys(bkDraft).filter(k => {
     const o = _pinObject(ctx, k);
+    if (o === undefined) return false;
     return _onlyAddress(o ? pickName(o, k) : (bkDraft[k].label || bkDraft[k].kind || k), k);
   }));
   const shownRx = Object.keys(scanDraft).filter(src => !hiddenRx.has(src));

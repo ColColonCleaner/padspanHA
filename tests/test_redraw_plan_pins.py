@@ -80,6 +80,13 @@ def test_layout_reloads_the_plans_after_moving_a_receiver_and_edit_takes_unmoved
     assert "_pinKey(ctx.state.maps._draftReceivers) === ctx.state.maps._draftRxBase" in src
 
 
+def test_layout_hides_no_pin_before_the_first_live_snapshot():
+    """After a restart, Layout drew '8 pins with only an address are not drawn' until the live snapshot came."""
+    src = _MAPS_JS.read_text(encoding="utf-8")
+    assert "const hiddenRx = new Set(!_liveRadios ? [] :" in src
+    assert "if (o === undefined) return false;" in src
+
+
 def test_edit_locks_a_pin_that_has_metres():
     src = _MAPS_JS.read_text(encoding="utf-8")
     assert "export function _rxPlacedInMetres(ctx, r){" in src
