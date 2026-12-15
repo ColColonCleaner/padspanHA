@@ -437,5 +437,7 @@
 "other": "{n} kamers die alleen in de indeling bestaan, blijven onaangeroerd."
 },
 "Remove": "Verwijderen",
-"That didn't work: {why}": "Dat lukte niet: {why}"
+"That didn't work: {why}": "Dat lukte niet: {why}",
+"Receivers with no place yet:": "Ontvangers zonder plek:",
+"Add a receiver": "Ontvanger toevoegen"
 }

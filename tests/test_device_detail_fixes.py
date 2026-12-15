@@ -204,7 +204,8 @@ async def test_the_window_asks_for_how_known(house) -> None:  # noqa: F811
     ("follow.js", "const name = pickName(o, id);"),
     ("calibration.js", 'const label = pickName(o, stableId) + '),
     ("calibration.js", "opt.textContent = pickName(o, o.key) + "),
-    ("presence.js", "const label = o ? pickName(o, d.addr) : (d.name || d.addr);"),
+    # nameOfKey (device_name.js) gives a live device's pickName (T0389).
+    ("presence.js", "const label = nameOfKey(ctx, d.addr, d.name);"),
     ("monitor.js", 'const label = pickName(o, "Unknown");'),
     ("locate.js", 'label: pickName(o, "?"), room: o.room,'),
     ("../panel.js", 'DEVICE_NAME.pickName(o, t("Unknown"))'),   # through t() (views/i18n.js), the English source

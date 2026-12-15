@@ -16,7 +16,7 @@ if (!ROOT) { console.error("usage: calib_beacon_names.mjs <repo-root>"); process
 const { install } = await import(pathToFileURL(ROOT + "/tests/js/dom_shim.mjs").href);
 install(globalThis);
 const VIEWS = ROOT + "/custom_components/padspan_ha/www/padspan-ha/views/";
-const { pickName } = await import(pathToFileURL(VIEWS + "device_name.js").href);
+const { pickName, nameOfKey } = await import(pathToFileURL(VIEWS + "device_name.js").href);
 
 const cases = {}, failures = [];
 const check = (name, got, want) => {
@@ -29,7 +29,7 @@ const src = readFileSync(VIEWS + "calibration.js", "utf-8").replace(/\r\n/g, "\n
 const a = src.indexOf("function _bkName(ctx, bk, fallback = \"\") {");
 const b = src.indexOf("\n}\n", a);
 if (a < 0 || b < 0) throw new Error("calibration.js has no _bkName");
-const _bkName = new Function("pickName", src.slice(a, b + 2) + "\nreturn _bkName;")(pickName);
+const _bkName = new Function("nameOfKey", src.slice(a, b + 2) + "\nreturn _bkName;")(nameOfKey);
 
 const fridge = { key: "BLE:E2:4C:58:25:DE:D3", address: "E2:4C:58:25:DE:D3", best_name: "Climate - Refrigerator Level 1", name_source: "user" };
 const ctx = { state: { live: { snapshot: { objects: { list: [fridge] } } } } };
@@ -44,6 +44,12 @@ check("with no live device and no label, the key",
 check("nothing known gives the fallback", _bkName({ state: {} }, null, "beacon"), "beacon");
 check("no snapshot yet gives the saved label",
   _bkName({ state: {} }, { key: fridge.key, label: "Fridge" }), "Fridge");
+
+// nameOfKey (device_name.js): the panel's nameOf when there is one, else the live list.
+check("the panel's nameOf answers when present",
+  nameOfKey({ helpers: { nameOf: (k, l) => `named:${k}:${l}` } }, "K", "L"), "named:K:L");
+check("an address label is not a name", nameOfKey({ state: {} }, "BLE:F0:D5:7D:76:56:09", "F0:D5:7D:76:56:09"), "BLE:F0:D5:7D:76:56:09");
+check("a live device found by its address", nameOfKey(ctx, "e2:4c:58:25:de:d3"), "Climate - Refrigerator Level 1");
 
 // The list's order: by name, whatever order the snapshot sends.
 const line = src.split("\n").find(l => l.includes("visibleObjs.sort("));

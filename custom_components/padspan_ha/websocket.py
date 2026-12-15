@@ -178,6 +178,7 @@ from .ws_objects import (  # noqa: F401  (re-exported: registration, tests, call
     ws_label_link_hint_off,
     ws_object_label_delete,
     ws_object_label_list,
+    ws_object_names,
     ws_object_label_set,
     ws_objects_clear_history,
 )
@@ -352,6 +353,7 @@ def async_register_websockets(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_object_label_set)
     websocket_api.async_register_command(hass, ws_object_label_delete)
     websocket_api.async_register_command(hass, ws_object_label_list)
+    websocket_api.async_register_command(hass, ws_object_names)
     websocket_api.async_register_command(hass, ws_radio_area_set)
     websocket_api.async_register_command(hass, ws_radio_lost_set)
     websocket_api.async_register_command(hass, ws_radio_disabled_set)

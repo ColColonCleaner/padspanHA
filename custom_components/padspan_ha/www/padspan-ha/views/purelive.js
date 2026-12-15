@@ -11,6 +11,7 @@
 
 const { h, render: preactRender, html } = await import(`../lib/preact-bundle.js${new URL(import.meta.url).search}`);
 const { useState, useEffect, useRef, useMemo } = await import(`../lib/preact-bundle.js${new URL(import.meta.url).search}`);
+const { nameOfKey } = await import(`./device_name.js${new URL(import.meta.url).search}`);
 
 // Same metric frame Overview's own iso map is built from (gap #16, best-in-
 // class roadmap: search + fly-to). Pure Live never draws its own copy of the
@@ -892,7 +893,7 @@ function FollowedTracker({ ctx, snap }) {
     if (!isFollowed) continue;
     devices.push({
       key: addr,
-      label: o.best_name || o.user_label || o.private_ble_name || o.name || addr.substring(0, 12),
+      label: nameOfKey(ctx, o.key || addr, o.user_label || o.name),
       room: o.room || "Unknown",
       rssi: o.rssi,
       age: o.age_s,

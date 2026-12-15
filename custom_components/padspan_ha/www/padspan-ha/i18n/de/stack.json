@@ -437,5 +437,7 @@
 "other": "{n} Räume, die es nur in der Anordnung gibt, bleiben unberührt."
 },
 "Remove": "Entfernen",
-"That didn't work: {why}": "Das hat nicht geklappt: {why}"
+"That didn't work: {why}": "Das hat nicht geklappt: {why}",
+"Receivers with no place yet:": "Empfänger ohne Platz:",
+"Add a receiver": "Empfänger hinzufügen"
 }

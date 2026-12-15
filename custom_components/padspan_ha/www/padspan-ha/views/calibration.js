@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Garry Broeckling
 // Licensed under the GNU General Public License v3.0
 // See LICENSE file or https://www.gnu.org/licenses/gpl-3.0.html
-const { deviceName, pickName } = await import(`./device_name.js${new URL(import.meta.url).search}`);
+const { deviceName, pickName, nameOfKey } = await import(`./device_name.js${new URL(import.meta.url).search}`);
 const { estimateDistanceM, formatDistanceM } = await import(`./path_loss.js${new URL(import.meta.url).search}`);
 const { buildCalibrationMatrix, errorColor } = await import(`./calibration_matrix.js${new URL(import.meta.url).search}`);
 // The browser's question before a reload throws a draft away (T0389). Missing, nothing asks, as before.
@@ -11,16 +11,17 @@ const { attachPanZoom } = await import(`./pan_zoom.js${new URL(import.meta.url).
 // Its words in the panel's language (views/i18n.js; English is the key).
 const { t, tn } = await import(`./i18n.js${new URL(import.meta.url).search}`);
 
-// A placed beacon's name as the beacon list's rows show it (T0389): the live
-// device's name through pickName, else the placement's saved label, else its
-// key. An address shows only when no name is known for the device.
+// A placed beacon's name as the beacon list's rows show it (T0389): the panel's
+// one name method (device_name.js nameOfKey: the live device, the stored name,
+// the placement's label, the key).
 function _bkName(ctx, bk, fallback = "") {
   const key = (bk && bk.key) || "";
-  const list = (ctx.state.live && ctx.state.live.snapshot && ctx.state.live.snapshot.objects
-    && ctx.state.live.snapshot.objects.list) || [];
-  const obj = key ? list.find(o => o.key === key) : null;
-  if (obj) return pickName(obj, (bk && bk.label) || key || fallback);
-  return (bk && (bk.label || bk.key)) || fallback;
+  return (key ? nameOfKey(ctx, key, bk.label) : (bk && bk.label)) || fallback;
+}
+
+// The rows a save held back, each with its shown name for tune_save_plan.js's text (T0389).
+function _heldNamed(ctx, held) {
+  return (held || []).map(h => ({ ...h, label: _bkName(ctx, h, h.key) }));
 }
 
 // A tall plan fits the window instead of filling the card. Only the box's size
@@ -785,7 +786,7 @@ function _setupDevices(ctx, snap) {
     if (!addr) continue;
     if (_setupScannerAddrs.has(addr)) continue;
     if (!adAddrMap[addr]) {
-      adAddrMap[addr] = { address: addr, name: ad.name || addr, rssi: ad.rssi };
+      adAddrMap[addr] = { address: addr, name: nameOfKey(ctx, addr, ad.name), rssi: ad.rssi };
     } else if ((ad.rssi || -200) > (adAddrMap[addr].rssi || -200)) {
       adAddrMap[addr].rssi = ad.rssi;
     }
@@ -4896,7 +4897,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
         statusLbl.textContent = tn(failN, "Saved {ok}, failed 1 map", "Saved {ok}, failed {n} maps", { ok: res.ok });
         ctx.toast(tn(failN, "Saved {ok} beacon(s); 1 map could not be saved — kept unsaved", "Saved {ok} beacon(s); {n} maps could not be saved — kept unsaved", { ok: res.ok }) +
           (res.refused.length ? ". " + t("A map that isn't placed in metres yet must be placed in Mapping first.") : "") +
-          (res.held.length ? `. ${tuneBeaconHeldText(res.held, false)}` : ""), true);
+          (res.held.length ? `. ${tuneBeaconHeldText(_heldNamed(ctx, res.held), false)}` : ""), true);
         _refreshDirtyLabel();
         saveBtn.disabled = false;
         return;
@@ -4904,7 +4905,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
       bs.selectedBk = null;
       await ctx.actions.mapsRefresh();
       if (ctx.actions.modelRefresh) await ctx.actions.modelRefresh();
-      const heldText = tuneBeaconHeldText(res.held, false);
+      const heldText = tuneBeaconHeldText(_heldNamed(ctx, res.held), false);
       ctx.toast(res.ok ? t("Saved {n} beacon position(s)", { n: res.ok }) + (heldText ? `. ${heldText}` : "")
         : (heldText || t("No beacon positions changed")));
       saveBtn.disabled = false;
@@ -5394,7 +5395,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
       // This one known to move, and not pinned: say so, not nothing.
       const mine = res.busy ? [] : res.held.filter(h => h.key === bkObj.key);
       if (res.busy) ctx.toast(t("Beacon position not saved yet - press Save"), true);
-      else if (mine.length) ctx.toast(tuneBeaconHeldText(mine, ctx.state.settings?.beacon_auto_calibrate !== false));
+      else if (mine.length) ctx.toast(tuneBeaconHeldText(_heldNamed(ctx, mine), ctx.state.settings?.beacon_auto_calibrate !== false));
       else if (res.refused.length) ctx.toast(t("Beacon position not saved: this map isn't placed in metres yet. Place it in Mapping first."), true);
       else if (res.failed.length) ctx.toast(t("Beacon position not saved — press Save to retry"), true);
       _refreshDirtyLabel();
@@ -5539,7 +5540,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
       // Save calibration point — weight increases with each round
       const readingCount = Object.keys(entry.readings).length;
       if (readingCount === 0) {
-        ctx.toast(t("No signal: {name} — no receivers detected this beacon during 60s capture", { name: entry.bk.label || entry.bk.key }), "warning");
+        ctx.toast(t("No signal: {name} — no receivers detected this beacon during 60s capture", { name: _bkName(ctx, entry.bk) }), "warning");
       }
       if (readingCount > 0) {
         const bkKey = entry.bk.key;
@@ -5584,7 +5585,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
 
         if (doRelocation) {
           const confirmPurge = confirm(
-            t("This is the 3rd consecutive calibration for \"{name}\" within a few minutes.", { name: entry.bk.label || bkKey }) + "\n\n" +
+            t("This is the 3rd consecutive calibration for \"{name}\" within a few minutes.", { name: _bkName(ctx, entry.bk, bkKey) }) + "\n\n" +
             t("OK erases this beacon's earlier Beacon Tune points (and its automatic [auto] points) and keeps the new readings. Points you collected by carrying it (Pin & Listen, Roam, Walk a room) and Calibration Guide points are kept, except Guide points saved by 0.38.209 to 0.38.217, which count as Beacon Tune points. If it keeps showing at the old spot, erase the kept points by hand on the Model tab.") + "\n\n" +
             t("Choose OK to replace them (hard relocation).") + "\n" +
             t("Choose Cancel to keep them and just add this as another data point.")
@@ -5647,7 +5648,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
             bs._relocSavedIds[bkKey].push(saved.id);
           }
           if (doRelocation) await _purgeOldPoints(new Set(bs._relocSavedIds[bkKey]));
-          const _bkName = entry.bk.label || entry.bk.key;
+          const _savedName = _bkName(ctx, entry.bk);
           const _scanInfo = t("{rx} receiver(s), {n} samples", { rx: _tActiveRadios.length, n: _tTotalSamples });
           const _roomInfo = ", " + (room ? t("room: {room}", { room }) : t("room: (undetected)"));
           const _warns = [];
@@ -5656,16 +5657,16 @@ function _beaconTuneTab(ctx, el, cs, calData) {
           if (!room) _warns.push(t("no room detected"));
           const _warnStr = _warns.length ? " | " + _warns.join(", ") : "";
           if (doRelocation) {
-            ctx.toast(t("HARD RELOCATION: {name} — earlier Beacon Tune points replaced.", { name: _bkName }) + ` ${_scanInfo}${_roomInfo}${_warnStr}`);
+            ctx.toast(t("HARD RELOCATION: {name} — earlier Beacon Tune points replaced.", { name: _savedName }) + ` ${_scanInfo}${_roomInfo}${_warnStr}`);
           } else {
             const weightLabel = round > 1 ? " " + t("(round {n}, {w}x)", { n: round, w: weight.toFixed(1) }) : "";
-            ctx.toast(t("Saved: {name}", { name: _bkName }) + `${weightLabel} — ${_scanInfo}${_roomInfo}${_warnStr}`);
+            ctx.toast(t("Saved: {name}", { name: _savedName }) + `${weightLabel} — ${_scanInfo}${_roomInfo}${_warnStr}`);
           }
         } catch (e) {
           const _errMsg = (e && e.message) || String(e);
           const _kept = doRelocation ? " " + t("(old data kept)") : "";
           doRelocation = false;
-          ctx.toast(t("SAVE FAILED: {name} — {why}", { name: entry.bk.label || entry.bk.key, why: _errMsg }) + _kept, "error");
+          ctx.toast(t("SAVE FAILED: {name} — {why}", { name: _bkName(ctx, entry.bk), why: _errMsg }) + _kept, "error");
           console.error("[PadSpan] live timer save failed:", e);
         }
         if (doRelocation) {
@@ -5678,7 +5679,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
           }
           bs._lastRelocation = {
             key: bkKey,
-            label: entry.bk.label || bkKey,
+            label: _bkName(ctx, entry.bk, bkKey),
             time: Date.now(),
           };
           _refreshInfo();
@@ -5962,7 +5963,9 @@ function _beaconTuneTab(ctx, el, cs, calData) {
       for (const bk of recs) { if (bk.key) pinnedKeys.add(bk.key); }
     }
     // Recompute with latest hidden set
-    const bleObjs = _allTracked.filter(o => _hasBlePresence(o) && !bs._hiddenObjKeys.has(o.key));
+    // An ignored device leaves the list at once: the snapshot drops it only at its next build.
+    const ignored = new Set((ctx.state.settings && ctx.state.settings.excluded_objects) || []);
+    const bleObjs = _allTracked.filter(o => _hasBlePresence(o) && !bs._hiddenObjKeys.has(o.key) && !ignored.has(o.key));
     const placedN = bleObjs.filter(o => pinnedKeys.has(o.key)).length;
     const visibleObjs = bleObjs.filter(o => !pinnedKeys.has(o.key));
     // By name, so the order stays put between polls: the kind order above only
@@ -6071,6 +6074,29 @@ function _beaconTuneTab(ctx, el, cs, calData) {
       });
       row.appendChild(detailBtn);
 
+      // Ignore device: the device goes on the settings list excluded_objects, as
+      // on a placed card, so a device need not be placed first (T0389). The ×
+      // below only hides the row in this browser until a reload.
+      const ignoreBtn = document.createElement("button");
+      ignoreBtn.className = "btn inline";
+      ignoreBtn.style.cssText = "font-size:10px;padding:1px 6px;color:#fbbf24;border-color:#78350f;flex-shrink:0";
+      ignoreBtn.textContent = t("Ignore device");
+      ignoreBtn.setAttribute("data-ignore-device", obj.key || "");
+      ignoreBtn.addEventListener("click", async (ev) => {
+        ev.stopPropagation();
+        const list = [...new Set([...((ctx.state.settings && ctx.state.settings.excluded_objects) || []), obj.key])];
+        try {
+          await ctx.actions.settingsSet({ excluded_objects: list });
+        } catch (err) {
+          ctx.toast(t("That didn't work: {why}", { why: ctx.helpers.errorText(err) }), true);
+          return;
+        }
+        if (bs.pendingPlace && bs.pendingPlace.key === obj.key) { bs.pendingPlace = null; _refreshPlaceBanner(); }
+        _refreshAvailable();
+        _refreshBeaconList();
+      });
+      row.appendChild(ignoreBtn);
+
       // Hide button
       const hideBtn = document.createElement("button");
       hideBtn.style.cssText = "background:none;border:none;color:#64748b;cursor:pointer;font-size:14px;padding:0 4px;line-height:1;flex-shrink:0";
@@ -6130,7 +6156,8 @@ function _beaconTuneTab(ctx, el, cs, calData) {
         line.style.cssText = "display:flex;align-items:center;gap:8px;font-size:11px;margin:2px 0";
         const nm = document.createElement("span");
         nm.style.cssText = "overflow-wrap:anywhere;color:#cbd5e1";
-        nm.textContent = key;
+        nm.textContent = nameOfKey(ctx, key);
+        if (nm.textContent !== key) nm.title = key;
         const showBtn = document.createElement("button");
         showBtn.className = "btn inline";
         showBtn.style.cssText = "font-size:10px;padding:1px 6px";
@@ -6197,8 +6224,8 @@ function _beaconTuneTab(ctx, el, cs, calData) {
       const nameEl = document.createElement("span");
       // The whole name, wrapped, never cut (T0389).
       nameEl.style.cssText = "font-size:12px;font-weight:600;color:#e2e8f0;white-space:normal;overflow-wrap:anywhere";
-      nameEl.textContent = obj ? pickName(obj, bk.key) : (bk.label || bk.key);
-      nameEl.title = obj ? pickName(obj, bk.key) : (bk.label || bk.key);
+      nameEl.textContent = _bkName(ctx, bk);
+      nameEl.title = nameEl.textContent;
       nameRow.appendChild(nameEl);
       leftCol.appendChild(nameRow);
 

@@ -388,6 +388,7 @@ export function createSampleHouse(q = new URLSearchParams(), { now = Date.now } 
       // Read-only here: Live Aboard offers no edits (writable: false).
       case "padspan_ha/house3d_get": return { enabled: true, data: clone(house3d), writable: false, sample: true, counts: {} };
       case "padspan_ha/object_label_list": return { labels: {}, registry_labels: {} };
+      case "padspan_ha/object_names": return { names: {} };
       case "padspan_ha/private_ble_status": return {};
       case "padspan_ha/setup_tips": return { tips: [] };
       // Setup's phone step: the people's phones, tracked (setup_checks.phones_tracked).

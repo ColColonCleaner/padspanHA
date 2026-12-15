@@ -93,6 +93,9 @@ function makeCtx(over = {}) {
     el, asButton, esc: (s) => String(s ?? ""), pill: (t) => el("span", {}, String(t ?? "")), helpBtn: () => el("button", {}, "?"),
     radioShortId: (s) => String(s || "").slice(-2), radioName: () => "", roomColor: () => "#52b788", mapImageUrl: () => "/x.png",
     scannerStatus: () => "ok", isAway: () => false, awayTimeoutS: () => 120, isScanner: () => false, scannerAddrs: () => new Set(), HELP: {},
+    // No panel here: device_name.js nameOfKey then takes the live device's name itself (T0389).
+    // An unknown helper would get a quiet stand-in that names nothing.
+    nameOf: undefined,
   }, { get: (t, k) => (k in t ? t[k] : quiet()) });
   return { state, calls, hass: { states: {}, user: { is_admin: true } }, helpers, actions, toast: () => {} };
 }

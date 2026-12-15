@@ -341,4 +341,5 @@ def test_a_held_row_is_never_written_later_from_where_it_was_held():
     src = (_VIEWS / "calibration.js").read_text(encoding="utf-8")
     assert "for (const h of plan.held) (bs.editBaseline[mapId] = bs.editBaseline[mapId] || {})[h.key] = { x: h.x, y: h.y };" in src
     # Save starts no capture, so its held toast doesn't promise one.
-    assert src.count("tuneBeaconHeldText(res.held, false)") == 2
+    # Each held row carries its shown name (_heldNamed, T0389).
+    assert src.count("tuneBeaconHeldText(_heldNamed(ctx, res.held), false)") == 2

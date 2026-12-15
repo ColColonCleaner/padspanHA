@@ -406,7 +406,7 @@ function _sampleKind(payload){
     + "emergency_status fabric_health fabric_truth_candidates follow_alert_get forensics_query forensics_stats guests_get ha_entities_audit "
     + "house3d_get house3d_import_preview house3d_library_get house3d_library_search house3d_stairs_plans house3d_stairs_read plan_ai_plans plan_ai_status plan_ai_sessions_get plan_build_info plan_build_status plan_build_rooms_status plan_build_rooms_check ai_usage_get insights_get "
     + "install_base licence_homes live_snapshot logs_get lost_and_found_get maps_image_urls maps_list model_get movement_history_get "
-    + "notify_services_list object_label_list occupancy_estimate positioning_diag private_ble_status propagation_health radio_audit "
+    + "notify_services_list object_label_list object_names occupancy_estimate positioning_diag private_ble_status propagation_health radio_audit "
     + "room_tags rooms_overlap setup_phones setup_tips status store_backup_list subzones_list system_critics tags_status tester_preview tester_status traceback_get "
     + "traceback_objects vacation_log_get vacation_preview vacuum_cal_pending_list vacuum_robot_status vacuum_status wled_backups wled_devices "
     + "wled_exact_list wled_get wled_look_get wled_teams_get power_teams_get lights_follow_get motion_reconnects vacuum_import_preview irk_validate "
@@ -2641,6 +2641,78 @@ class PadSpanHaApp extends HTMLElement {
     }
   }
 
+  /** A device's one name from its key (ctx.helpers.nameOf), in this order:
+   *  1. the live object with that key, address, canonical id or used address: pickName;
+   *  2. the name PadSpan stores for the key (padspan_ha/object_names), asked once per key;
+   *  3. `label`, when it is not an address and not the key;
+   *  4. the key.
+   *  A key with no live object and no stored name yet is asked for in one batch, and
+   *  the view is drawn again when a name comes back (T0389). */
+  _nameOf(key, label){
+    const k = String(key || "").trim();
+    const lab = String(label || "").trim();
+    if(!k) return lab;
+    const obj = this._liveObjectFor(k);
+    if(obj) return DEVICE_NAME ? DEVICE_NAME.pickName(obj, lab || k) : (obj.best_name || obj.user_label || obj.name || lab || k);
+    this._storedNames = this._storedNames || new Map();
+    const up = k.toUpperCase();
+    const stored = this._storedNames.get(up);
+    if(stored) return stored;
+    if(stored === undefined) this._askNames(k);
+    if(lab && lab.toUpperCase() !== up && !/^(?:BLE:)?(?:[0-9A-F]{2}[:-]){5}[0-9A-F]{2}$/i.test(lab)) return lab;
+    return k;
+  }
+
+  /** The live object for a key: an index over the snapshot's objects, built once per snapshot. */
+  _liveObjectFor(key){
+    const snap = this.state.live && this.state.live.snapshot;
+    const list = (snap && snap.objects && snap.objects.list) || [];
+    if(!this._liveIndex || this._liveIndex.list !== list){
+      const map = new Map();
+      const put = (k, o) => {
+        const u = String(k || "").trim().toUpperCase();
+        if(!u) return;
+        if(!map.has(u)) map.set(u, o);
+        if(u.startsWith("BLE:") && !map.has(u.slice(4))) map.set(u.slice(4), o);
+      };
+      for(const o of list){
+        if(!o) continue;
+        put(o.key, o); put(o.address, o); put(o.canonical_id, o); put(o.entity_id, o);
+        for(const a of (o.all_addresses || [])) put(a, o);
+      }
+      this._liveIndex = { list, map };
+    }
+    const u = key.toUpperCase();
+    return this._liveIndex.map.get(u) || (u.startsWith("BLE:") ? this._liveIndex.map.get(u.slice(4)) : null) || null;
+  }
+
+  /** Ask the server for stored names in one batch at the end of this turn. A key the
+   *  server does not name is kept as null, so it is not asked for again until a reload. */
+  _askNames(key){
+    this._namesWanted = this._namesWanted || new Set();
+    this._namesWanted.add(key);
+    if(this._namesTimer) return;
+    this._namesTimer = setTimeout(async () => {
+      this._namesTimer = null;
+      const keys = [...this._namesWanted].slice(0, 500);
+      for(const k of keys) this._namesWanted.delete(k);
+      for(const k of keys) this._storedNames.set(k.toUpperCase(), null);
+      let names = {};
+      try { names = ((await this._callWS({ type: "padspan_ha/object_names", keys })) || {}).names || {}; }
+      catch(e){ for(const k of keys) this._storedNames.delete(k.toUpperCase()); return; }
+      let any = false;
+      for(const [k, n] of Object.entries(names)){
+        if(n){ this._storedNames.set(k.toUpperCase(), String(n)); any = true; }
+      }
+      if(any) this._scheduleRender(true);
+    }, 0);
+  }
+
+  /** A name was set or removed: every stored name is asked for again. */
+  _forgetStoredNames(){
+    if(this._storedNames) this._storedNames.clear();
+  }
+
   _logEvent(type, detail){
     this.state._sessionEvents.push({ ts: Date.now(), type, detail: detail || "" });
     if(this.state._sessionEvents.length > 500) this.state._sessionEvents.shift();
@@ -2651,7 +2723,10 @@ class PadSpanHaApp extends HTMLElement {
     this._wsCount(payload.type);
     this._logEvent("ws_call", payload.type);
     try {
-      return await this._hass.callWS(payload);
+      const res = await this._hass.callWS(payload);
+      // A name set, removed or merged: _nameOf asks for each stored name again (T0389).
+      if(/^padspan_ha\/(?:object_label_set|object_label_delete|device_registry_label_set|device_registry_merge|device_registry_delete)$/.test(payload.type)) this._forgetStoredNames();
+      return res;
     } catch (err) {
       // Enhanced security is on and this person is not an admin
       // (ws_common.require_admin_if_enhanced): say so plainly, and keep that
@@ -4469,6 +4544,10 @@ class PadSpanHaApp extends HTMLElement {
           return (n && n !== s) ? n : "";
         },
         scannerStatus,
+        /** A device's one name from its key, on every screen (_nameOf): the live
+         *  device's name, else the name PadSpan stores for the key, else `label`
+         *  when it is not an address, else the key itself (T0389). */
+        nameOf: (key, label) => self._nameOf(key, label),
         /** The words a toast shows for a failure (views/ui_error.js errorText): PadSpan's own
          *  refusal as it is, a plain line for Home Assistant's machinery or a bug on the page. */
         errorText: (e) => self._errorText(e),

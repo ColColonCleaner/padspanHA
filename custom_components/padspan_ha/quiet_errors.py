@@ -870,6 +870,7 @@ ws_objects:label_set_cross_keys
 ws_objects:label_set_registry
 ws_objects:label_set_resolver
 ws_objects:object_label_list
+ws_objects:object_names
 ws_occupancy:entity_area_name
 ws_plan_ai:anthropic_set_up
 ws_plan_ai:candidates

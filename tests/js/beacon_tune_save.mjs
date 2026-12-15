@@ -75,6 +75,8 @@ function tab({ maps, objects = [], pins = {}, follows = [] }) {
     "const _refreshDirtyLabel = () => {}, _refreshSVG = () => {}, _refreshInfo = () => {},",
     "  _refreshBeaconList = () => {}, _refreshAvailable = () => {}, _refreshPlaceBanner = () => {};",
     "const _startLiveTimer = (bk, mapId) => captures.push(bk.key);",
+    // calibration.js _heldNamed gives each held row its shown name; here the rows keep their labels.
+    "const _heldNamed = (c, held) => (held || []);",
     ROOM_CENTROID, IS_FOLLOWED, AUTO_PIN, SAVE_BEACONS, SAVE_BUTTON, AUTO_SAVE, PLACE,
     "return { _autoPinTracked, _placeBeaconOnMap, _autoSaveAndStartTimer };",
   ].join("\n");

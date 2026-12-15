@@ -9,7 +9,7 @@
  * verifying that objects are detected where expected.
  */
 
-const { pickName } = await import(`./device_name.js${new URL(import.meta.url).search}`);
+const { pickName, nameOfKey } = await import(`./device_name.js${new URL(import.meta.url).search}`);
 export function render(ctx){
   const { el, radioShortId } = ctx.helpers;
   const _sid = (source) => radioShortId ? radioShortId(source || "") : "";
@@ -109,7 +109,7 @@ export function render(ctx){
 
         const devRow = d => {
           const o = objIndex.get(d.addr);
-          const label = o ? pickName(o, d.addr) : (d.name || d.addr);
+          const label = nameOfKey(ctx, d.addr, d.name);
           const rssiStr = d.rssi!=null ? `RSSI ${d.rssi}` : "";
 
           // Use stable identifier for private_ble/ibeacon — their raw BLE
@@ -144,7 +144,7 @@ export function render(ctx){
           // Clickable label for drill-down
           const labelEl = el("span",{style:"cursor:pointer"}, label);
           labelEl.addEventListener("click",()=>{
-            const detailObj = o || { address: d.addr, name: d.name || d.addr, kind: "ble" };
+            const detailObj = o || { address: d.addr, name: nameOfKey(ctx, d.addr, d.name), kind: "ble" };
             ctx.actions.showObjectDetail(detailObj);
           });
 
@@ -157,7 +157,7 @@ export function render(ctx){
               // The RSSI is a box of its own (inline-block) so it can go to
               // the next line whole: no space separates the two in the page.
               el("div",{style:"font-size:12px;overflow:hidden"},[
-                (() => { const s = el("span",{...ctx.helpers.asButton, style:"cursor:pointer;font-size:12px;margin-right:6px"}, label); s.addEventListener("click",()=>{ const detailObj = o || { address: d.addr, name: d.name || d.addr, kind: "ble" }; ctx.actions.showObjectDetail(detailObj); }); return s; })(),
+                (() => { const s = el("span",{...ctx.helpers.asButton, style:"cursor:pointer;font-size:12px;margin-right:6px"}, label); s.addEventListener("click",()=>{ const detailObj = o || { address: d.addr, name: nameOfKey(ctx, d.addr, d.name), kind: "ble" }; ctx.actions.showObjectDetail(detailObj); }); return s; })(),
                 rssiStr ? el("span",{class:"muted", style:"display:inline-block;white-space:nowrap;font-size:11px"}, rssiStr) : null,
               ].filter(Boolean)),
             ]),

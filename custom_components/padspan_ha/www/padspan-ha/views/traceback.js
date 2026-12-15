@@ -9,7 +9,7 @@
 
 // Shared stack transform (P2-5); query inherited from our own module URL so
 // the ?b= cache-buster propagates (see docs/06_UI_CACHE_BUSTING.md).
-const { deviceName } = await import(`./device_name.js${new URL(import.meta.url).search}`);
+const { deviceName, nameOfKey } = await import(`./device_name.js${new URL(import.meta.url).search}`);
 // Its words in the panel's language (views/i18n.js; English is the key).
 const { t, tn } = await import(`./i18n.js${new URL(import.meta.url).search}`);
 const { mapXform, fabricWorldRooms, worldGauge, metresToWorld } =
@@ -289,7 +289,7 @@ export function render(ctx) {
       tb.frameIdx = 0;
       tb.house.on = false;
       tb.filterKey = _preset.key ? String(_preset.key) : null;
-      tb.filterName = _preset.key ? String(_preset.name || _preset.key) : t("All objects");
+      tb.filterName = _preset.key ? String(nameOfKey(ctx, _preset.key, _preset.name)) : t("All objects");
       tb.startTs = Math.min(s0, s1) / 1000;
       tb.endTs = Math.max(s0, s1) / 1000;
       tb.rangePreset = Math.round(tb.endTs - tb.startTs);
@@ -1589,7 +1589,7 @@ export function render(ctx) {
       for (const item of items.sort((a, b) => (a.name || "").localeCompare(b.name || ""))) {
         const opt = document.createElement("option");
         opt.value = item.key;
-        opt.textContent = _cleanName(item.name || item.key);
+        opt.textContent = _cleanName(nameOfKey(ctx, item.key, item.name));
         if (tb.filterKey === item.key) opt.selected = true;
         grp.appendChild(opt);
       }
@@ -2640,7 +2640,7 @@ export function render(ctx) {
         filterSel.appendChild(allOpt);
         for (const [key, od] of sorted) {
           const opt = document.createElement("option");
-          opt.value = key; opt.textContent = od.label || key;
+          opt.value = key; opt.textContent = nameOfKey(ctx, key, od.label);
           if (ctx.state._distFilter === key) opt.selected = true;
           filterSel.appendChild(opt);
         }
@@ -2672,7 +2672,7 @@ export function render(ctx) {
             const reliability = Math.round((goodSteps / totalSteps) * 100);
             const relColor = reliability > 80 ? "#52b788" : reliability > 50 ? "#f59e0b" : "#f87171";
             const nameDiv = el("div",{style:"overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#e2e8f0"});
-            nameDiv.textContent = od.label || key;
+            nameDiv.textContent = nameOfKey(ctx, key, od.label);
             if (od.isRef) {
               const refBadge = el("span",{style:"font-size:8px;padding:0 4px;margin-left:4px;border-radius:3px;background:#f59e0b22;color:#f59e0b;border:1px solid #f59e0b44;vertical-align:middle"}, "REF");
               nameDiv.appendChild(refBadge);
@@ -2694,7 +2694,7 @@ export function render(ctx) {
             invBtn.title = t("Investigate: {steps} steps, {jitter} filtered as jitter, max step {max}m", { steps: totalSteps, jitter: od.jitter_steps||0, max: od.max_step?.toFixed(1)||0 });
             invBtn.addEventListener("click", () => {
               const msg = [
-                `\ud83d\udd0d ${od.label || key}`,
+                `\ud83d\udd0d ${nameOfKey(ctx, key, od.label)}`,
                 t("Total steps: {n}", { n: totalSteps }),
                 t("Good steps: {n} ({pct}%)", { n: goodSteps, pct: reliability }),
                 t("Jitter filtered: {n}", { n: od.jitter_steps||0 }),
@@ -2716,11 +2716,11 @@ export function render(ctx) {
                 let updated;
                 if (isStationary) {
                   updated = existing.filter(s => s.toUpperCase() !== String(key).toUpperCase());
-                  ctx.toast(t("{name} removed as reference", { name: od.label || key }));
+                  ctx.toast(t("{name} removed as reference", { name: nameOfKey(ctx, key, od.label) }));
                 } else {
-                  if (!confirm(t("Mark \"{name}\" as a stationary reference?\n\nStationary references are devices you KNOW don't move (TVs, fixed beacons). Their phantom distance reveals BLE positioning jitter — high distance on a stationary device means your receiver setup needs attention.\n\nThe device stays visible with a reference badge.", { name: od.label || key }))) return;
+                  if (!confirm(t("Mark \"{name}\" as a stationary reference?\n\nStationary references are devices you KNOW don't move (TVs, fixed beacons). Their phantom distance reveals BLE positioning jitter — high distance on a stationary device means your receiver setup needs attention.\n\nThe device stays visible with a reference badge.", { name: nameOfKey(ctx, key, od.label) }))) return;
                   updated = [...new Set([...existing, key])];
-                  ctx.toast(t("{name} marked as stationary reference", { name: od.label || key }));
+                  ctx.toast(t("{name} marked as stationary reference", { name: nameOfKey(ctx, key, od.label) }));
                 }
                 await ctx.actions.settingsSet({ distance_stationary_devices: updated });
                 _loadDist();

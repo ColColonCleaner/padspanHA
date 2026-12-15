@@ -27,6 +27,7 @@
 const FOCUS = await import(`./focus.js${new URL(import.meta.url).search}`);
 // Its words in the panel's language (views/i18n.js; English is the key).
 const { t, tn } = await import(`./i18n.js${new URL(import.meta.url).search}`);
+const { nameOfKey } = await import(`./device_name.js${new URL(import.meta.url).search}`);
 
 export function render(ctx){
   const { el } = ctx.helpers;
@@ -2141,7 +2142,7 @@ function _buildNotifications(ctx, el){
   for(const obj of trackable){
     const addr = obj.address || obj.entity_id || "";
     if(!addr) continue;
-    const name = obj.user_label || obj.name || addr;
+    const name = nameOfKey(ctx, addr, obj.user_label || obj.name);
     const cfg = configs[addr] || {on_room_change: true};
     if(!configs[addr]) configs[addr] = cfg;
     const isActive = !!(cfg.on_room_change && cfg.email);

@@ -9,6 +9,8 @@
  * Provides a quick at-a-glance summary of system readiness.
  */
 
+const { nameOfKey } = await import(`./device_name.js${new URL(import.meta.url).search}`);
+
 export function render(ctx){
   const { el, helpBtn, radioShortId } = ctx.helpers;
   const _sid = (source) => radioShortId ? radioShortId(source || "") : "";
@@ -142,7 +144,7 @@ export function render(ctx){
     if(orphaned.length > 0){
       const chips = el("div",{style:"display:flex;flex-wrap:wrap;gap:4px;margin-top:4px"});
       for(const o of orphaned.slice(0, 5)){
-        const name = o.user_label || o.name || o.address;
+        const name = nameOfKey(ctx, o.key || o.address, o.user_label || o.name);
         const chip = el("span",{...ctx.helpers.asButton, style:"font-size:11px;color:#ffd54f;cursor:pointer;text-decoration:underline;text-decoration-style:dotted"}, name);
         chip.addEventListener("click", ()=>ctx.actions.showObjectDetail(o));
         chips.appendChild(chip);

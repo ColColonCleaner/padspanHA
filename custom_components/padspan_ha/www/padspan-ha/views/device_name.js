@@ -42,6 +42,25 @@ export function pickName(o, fallback = UNNAMED){
   return mac ? `${name} · ${String(mac).slice(-8).toUpperCase()}` : name;
 }
 
+/** A device's one name from its key, for a screen that holds a key and maybe a
+ *  saved label but not the live object (T0389). The panel's ctx.helpers.nameOf
+ *  answers: the live device's pickName, else the name PadSpan stores for the key,
+ *  else the label when it is not an address, else the key. Without the panel, as in
+ *  a test: the live device's pickName, else that label, else the key. */
+export function nameOfKey(ctx, key, label = ""){
+  const k = String(key || "").trim();
+  const lab = String(label || "").trim();
+  const h = ctx && ctx.helpers;
+  if(h && typeof h.nameOf === "function") return h.nameOf(k, lab);
+  if(!k) return lab;
+  const list = (ctx && ctx.state && ctx.state.live && ctx.state.live.snapshot && ctx.state.live.snapshot.objects
+    && ctx.state.live.snapshot.objects.list) || [];
+  const u = k.toUpperCase();
+  const o = list.find(x => x && [x.key, x.address, x.canonical_id].some(v => String(v || "").toUpperCase() === u));
+  if(o) return pickName(o, lab || k);
+  return lab && lab.toUpperCase() !== u && !MAC_RE.test(lab) ? lab : k;
+}
+
 const HOW_FIELDS = ["kind", "name", "broadcast_name", "company_name", "maker_source", "service_owner", "maker_guess",
   "manufacturer_data", "service_uuids", "service_data", "espresense_id"];
 const howAsked = new Map();

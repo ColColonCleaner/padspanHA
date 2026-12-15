@@ -5,7 +5,7 @@
 
 // Shared stack transform (P2-5); query inherited from our own module URL so
 // the ?b= cache-buster propagates (see docs/06_UI_CACHE_BUSTING.md).
-const { deviceName, pickName } = await import(`./device_name.js${new URL(import.meta.url).search}`);
+const { deviceName, pickName, nameOfKey } = await import(`./device_name.js${new URL(import.meta.url).search}`);
 
 // A receiver's name as every screen shows it (snapshot_builder radio_display),
 // else the saved name, else its address (T0389).
@@ -1775,7 +1775,49 @@ async function _saveLayout(ctx, map){
   await ctx.actions.mapsUpdateQuiet({ map_id: map.id, calibration: map.calibration||{}, notes: map.notes||"", floor_id: ms._draftFloorId,
     room_bounds: ms._draftRoomBounds, receivers: ms._draftReceivers });
   await ctx.actions.mapsRefreshQuiet();
-  return (ms.list||[]).find(m => m.id === map.id) || null;
+  const saved = (ms.list||[]).find(m => m.id === map.id) || null;
+  await _metresForNewReceivers(ctx, saved);
+  return saved;
+}
+
+/** Each receiver pinned on the plan with no place in metres yet gets one from its pin (T0389). A pin alone kept a
+ *  receiver off Layout and out of positioning, and the Receivers page said "No position yet". The Tune planner
+ *  converts, as the Setup Wizard's "Put it on the map" does (wizard_build.js). A plan with no readable scale
+ *  converts nothing. After the write, the pin follows the metres (ws_fabric._redraw_plan_pins). */
+export async function _metresForNewReceivers(ctx, map){
+  if(!TSP || !map || ctx.state.dataMode !== "live") return 0;
+  const mdl = ctx.state.model || {};
+  const spm = mdl.scanner_positions_m || {};
+  const rows = (map.receivers || []).filter(r => r && r.source && !spm[r.source]);
+  if(!rows.length) return 0;
+  const base = Object.fromEntries(rows.map(r => [r.source, { x: r.x, y: r.y }]));
+  const p = TSP.tuneDiffMapDraft(map, rows, spm, mdl.map_transforms || {}, base, true);
+  if(!p || p.refused) return 0;
+  let n = 0;
+  for(const w of p.writes || []){
+    try {
+      await ctx.actions.wsCall("padspan_ha/fabric_scanner_position_set", {
+        source: w.source, x_m: w.x_m, y_m: w.y_m, floor_id: w.floor_id,
+        ...(w.z_m !== undefined ? { z_m: w.z_m } : {}),
+      });
+      n++;
+    } catch(e){ console.warn("PadSpan: a receiver's place from its pin failed", w.source, e); }
+  }
+  if(n){ try { await ctx.actions.modelRefresh(); } catch(_){ /* the next load shows it */ } }
+  return n;
+}
+/** The middle of a floor's rooms in metres, [x, y]: the box around every outline, at its centre, or [0, 0] with
+ *  no outline. Where Layout's Add a receiver puts a new receiver to be dragged (T0389). */
+export function _roomsMiddle(rooms){
+  const xs = [], ys = [];
+  for(const g of Object.values(rooms || {})){
+    if(!g) continue;
+    if(g.type === "circle" && isFinite(g.cx_m) && isFinite(g.cy_m)){ xs.push(g.cx_m); ys.push(g.cy_m); continue; }
+    for(const p of (g.points_m || [])){ if(p && isFinite(p[0]) && isFinite(p[1])){ xs.push(p[0]); ys.push(p[1]); } }
+  }
+  if(!xs.length) return [0, 0];
+  const r = (v) => Math.round(v * 1000) / 1000;
+  return [r((Math.min(...xs) + Math.max(...xs)) / 2), r((Math.min(...ys) + Math.max(...ys)) / 2)];
 }
 const _layoutKey = (rooms, rx) => JSON.stringify([rooms||{}, (rx||[]).map(r=>[r.x,r.y,r.source,r.room])]);
 
@@ -1800,6 +1842,8 @@ export function _layoutUnsaved(ms, mdl){
     return !!s && (Math.abs(p.x_m - s.x_m) > 0.001 || Math.abs(p.y_m - s.y_m) > 0.001);
   });
   if(moved(ms._roomsScannerDraft, mdl.scanner_positions_m) || moved(ms._roomsBeaconDraft, mdl.beacon_positions_m)) return true;
+  // A receiver added with Add a receiver and not saved yet (T0389).
+  if(Object.entries(ms._roomsScannerDraft || {}).some(([k, p]) => p && p._added && !(mdl.scanner_positions_m || {})[k])) return true;
   const walls = new Map((mdl.rf_barriers_m || []).map(b => [b.id, b]));
   return (ms._roomsBarrierDraft || []).some(b => walls.has(b.id) && JSON.stringify(b.points_m) !== JSON.stringify(walls.get(b.id).points_m));
 }
@@ -12849,7 +12893,9 @@ function _roomsTab(ctx, maps) {
     const a = scanDraft[src], b = floorScanners[src];
     return a && b && (Math.abs(a.x_m - b.x_m) > 0.001 || Math.abs(a.y_m - b.y_m) > 0.001);
   };
-  const movedScanners = Object.keys(scanDraft).filter(_scanMoved);
+  // Moved, or added here with Add a receiver (_added, no saved place on this floor yet). A draft receiver that the
+  // house no longer holds has no _added mark, so it is not written back.
+  const movedScanners = Object.keys(scanDraft).filter(src => _scanMoved(src) || (scanDraft[src]._added && !floorScanners[src]));
 
   const allBeacons = ctx.state.model?.beacon_positions_m || {};
   const floorBeacons = {};
@@ -13603,7 +13649,7 @@ ${p.x_m.toFixed(2)}, ${p.y_m.toFixed(2)} m — drag to place`,
       if (hiddenBk.has(key)) continue;
       const pinObj = _pinObject(ctx, key);
       // Its name as every screen shows it, never a bare address (T0389).
-      const label = pinObj ? pickName(pinObj, key) : (p.label || p.kind || key);
+      const label = pinObj ? pickName(pinObj, key) : nameOfKey(ctx, key, p.label);
       const moved = _bkMoved(key);
       const pin = el("div", {
         title: `${label}
@@ -13883,8 +13929,33 @@ ${p.x_m.toFixed(2)}, ${p.y_m.toFixed(2)} m — drag to pin`,
     }
 
     if (!previewing) {
+      // ── Add a receiver ──────────────────────────────────────────────────
+      // A receiver Home Assistant reports with no place in metres on any floor
+      // (T0389). It lands in the middle of this floor's rooms, to be dragged into
+      // place; Save corrections writes it as it writes a moved one.
+      const _ex = new Set(ctx.state.settings?.excluded_scanners || []);
+      const _unplaced = ((ctx.state.live?.snapshot?.ble?.radios) || [])
+        .map(r => String((r && r.source) || ""))
+        .filter(src => src && !allScanners[src] && !scanDraft[src] && !_ex.has(src));
+      if (_unplaced.length) {
+        const addRow = el("div", { "data-layout-add-receiver": "", style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px" });
+        const pick = el("select", { style: "font-size:12px;padding:2px 6px" });
+        const named = _unplaced.map(src => [src, _rxName(ctx, src, ctx.state.model?.scanners?.[src]?.name) || src])
+          .sort((a, b) => a[1].localeCompare(b[1], undefined, { sensitivity: "base", numeric: true }));
+        for (const [src, name] of named) pick.appendChild(el("option", { value: src }, name));
+        addRow.appendChild(el("span", { class: "muted", style: "font-size:12px" }, t("Receivers with no place yet:")));
+        addRow.appendChild(pick);
+        addRow.appendChild(el("button", { class: "btn inline", onclick: () => {
+          const src = pick.value;
+          if (!src) return;
+          const mid = _roomsMiddle(draft);
+          scanDraft[src] = { x_m: mid[0], y_m: mid[1], z_m: 2.4, floor_id: floorId, _added: true };
+          ctx.actions.renderRooms();
+        } }, t("Add a receiver")));
+        card.appendChild(addRow);
+      }
       // ── Save / discard ──────────────────────────────────────────────────
-      const saveRow = el("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px" });
+      const saveRow =el("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px" });
       const saveBtn = el("button", {
         class: "btn inline primary",
         onclick: async (e) => {
