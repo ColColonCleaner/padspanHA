@@ -5955,15 +5955,23 @@ function _beaconTuneTab(ctx, el, cs, calData) {
   availCard.className = "card";
   function _refreshAvailable() {
     availCard.innerHTML = "";
+    // The objects already placed on a plan: Placed Beacons below lists each one,
+    // with its Details and Relocate, so this list leaves them out (T0389).
+    const pinnedKeys = new Set();
+    for (const recs of Object.values(bs.draftBeacons)) {
+      for (const bk of recs) { if (bk.key) pinnedKeys.add(bk.key); }
+    }
     // Recompute with latest hidden set
-    const visibleObjs = _allTracked.filter(o => _hasBlePresence(o) && !bs._hiddenObjKeys.has(o.key));
+    const bleObjs = _allTracked.filter(o => _hasBlePresence(o) && !bs._hiddenObjKeys.has(o.key));
+    const placedN = bleObjs.filter(o => pinnedKeys.has(o.key)).length;
+    const visibleObjs = bleObjs.filter(o => !pinnedKeys.has(o.key));
     // By name, so the order stays put between polls: the kind order above only
     // picks which copy of a device the dedup keeps (T0389).
     visibleObjs.sort((a, b) => String(pickName(a, a.key || "")).localeCompare(String(pickName(b, b.key || "")), undefined, { sensitivity: "base", numeric: true })
       || String(a.key || "").localeCompare(String(b.key || "")));
     const hiddenN = _allTracked.filter(o => bs._hiddenObjKeys.has(o.key)).length;
     const entityOnlyN = _allTracked.filter(o => !_hasBlePresence(o)).length;
-    const filteredN = hiddenN + entityOnlyN;
+    const filteredN = hiddenN + entityOnlyN + placedN;
 
     // Header row
     const hdrRow = document.createElement("div");
@@ -5978,6 +5986,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
       const parts = [];
       if (entityOnlyN) parts.push(t("{n} entity-only", { n: entityOnlyN }));
       if (hiddenN) parts.push(t("{n} hidden", { n: hiddenN }));
+      if (placedN) parts.push(t("{n} placed", { n: placedN }));
       filterNote.textContent = t("{what} filtered", { what: parts.join(", ") });
       hdrRow.appendChild(filterNote);
     }
@@ -5998,7 +6007,9 @@ function _beaconTuneTab(ctx, el, cs, calData) {
     if (!visibleObjs.length) {
       const msg = document.createElement("div");
       msg.style.cssText = "font-size:12px;color:#94a3b8";
-      msg.textContent = t("No BLE objects available. Name them in Devices → By Room or follow them on Follow.");
+      msg.textContent = placedN
+        ? t("Every BLE object here is placed. Placed Beacons below lists each one.")
+        : t("No BLE objects available. Name them in Devices → By Room or follow them on Follow.");
       availCard.appendChild(msg);
       return;
     }
@@ -6008,14 +6019,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
     hint0.textContent = t("Click to select for placement, then double-click on the 3D map. Hide irrelevant objects with ×.");
     availCard.appendChild(hint0);
 
-    // Build lookup: which objects are already pinned
-    const pinnedKeys = new Set();
-    for (const recs of Object.values(bs.draftBeacons)) {
-      for (const bk of recs) { if (bk.key) pinnedKeys.add(bk.key); }
-    }
-
     for (const obj of visibleObjs) {
-      const isPinned = pinnedKeys.has(obj.key);
       const isPending = bs.pendingPlace && bs.pendingPlace.key === obj.key;
       const row = document.createElement("div");
       row.style.cssText = `display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:6px;cursor:pointer;transition:background 0.15s;${isPending ? "background:#1a200e;border:1px solid #f59e0b;" : ""}`;
@@ -6024,11 +6028,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
 
       // Icon
       const icon = document.createElement("div");
-      if (isPinned) {
-        icon.style.cssText = "width:10px;height:10px;background:#5eead4;transform:rotate(45deg);border-radius:2px;flex-shrink:0";
-      } else {
-        icon.style.cssText = "width:10px;height:10px;border:2px solid #94a3b8;transform:rotate(45deg);border-radius:2px;flex-shrink:0;background:transparent";
-      }
+      icon.style.cssText = "width:10px;height:10px;border:2px solid #94a3b8;transform:rotate(45deg);border-radius:2px;flex-shrink:0;background:transparent";
       row.appendChild(icon);
 
       // Name + kind
@@ -6036,7 +6036,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
       nameCol.style.cssText = "flex:1;min-width:0;display:flex;flex-direction:column;gap:1px";
       const nameEl = document.createElement("span");
       // The whole name, wrapped, never cut (T0389).
-      nameEl.style.cssText = `font-size:12px;white-space:normal;overflow-wrap:anywhere;color:${isPinned ? "#d1d5db" : "#e2e8f0"};${isPinned ? "" : "font-weight:600"}`;
+      nameEl.style.cssText = "font-size:12px;white-space:normal;overflow-wrap:anywhere;color:#e2e8f0;font-weight:600";
       nameEl.textContent = pickName(obj, obj.key);
       nameCol.appendChild(nameEl);
       // Detail line: kind + RSSI + room
@@ -6055,40 +6055,10 @@ function _beaconTuneTab(ctx, el, cs, calData) {
       row.appendChild(nameCol);
 
       // Status badge
-      if (isPinned) {
-        const tag = document.createElement("span");
-        tag.style.cssText = "font-size:10px;color:#5eead4;background:#5eead418;padding:1px 6px;border-radius:4px;white-space:nowrap";
-        tag.textContent = t("Placed");
-        row.appendChild(tag);
-        // Relocate button — re-place at a new position via double-click
-        const relocBtn = document.createElement("button");
-        relocBtn.className = "btn inline";
-        relocBtn.style.cssText = "font-size:10px;padding:1px 6px;color:#f59e0b;border-color:#92400e;flex-shrink:0";
-        relocBtn.textContent = t("Relocate");
-        relocBtn.title = t("Move this beacon to a new spot and re-calibrate");
-        relocBtn.addEventListener("click", (ev) => {
-          ev.stopPropagation();
-          // Find the draft beacon entry for this object
-          let foundBk = null, foundMapId = null;
-          for (const [mid, bks] of Object.entries(bs.draftBeacons)) {
-            const bk = bks.find(b => b.key === obj.key);
-            if (bk) { foundBk = bk; foundMapId = mid; break; }
-          }
-          if (!foundBk) return;
-          // Set relocating state so _placeBeaconOnMap removes the old entry
-          bs._relocating = { bkId: foundBk.id, mapId: foundMapId };
-          // Enter pending-place mode (same as clicking an unplaced beacon)
-          bs.pendingPlace = { key: obj.key, label: obj.user_label || obj.name || "", kind: obj.kind || "ble" };
-          _refreshAvailable();
-          _refreshPlaceBanner();
-        });
-        row.appendChild(relocBtn);
-      } else {
-        const tag = document.createElement("span");
-        tag.style.cssText = `font-size:10px;padding:1px 6px;border-radius:4px;white-space:nowrap;${isPending ? "color:#fbbf24;background:#fbbf2418;font-weight:600" : "color:#94a3b8;background:#94a3b818"}`;
-        tag.textContent = isPending ? t("Double-click map…") : t("Not placed");
-        row.appendChild(tag);
-      }
+      const tag = document.createElement("span");
+      tag.style.cssText = `font-size:10px;padding:1px 6px;border-radius:4px;white-space:nowrap;${isPending ? "color:#fbbf24;background:#fbbf2418;font-weight:600" : "color:#94a3b8;background:#94a3b818"}`;
+      tag.textContent = isPending ? t("Double-click map…") : t("Not placed");
+      row.appendChild(tag);
 
       // Detail button — opens the object detail modal (rename, delete, etc.)
       const detailBtn = document.createElement("button");
@@ -6101,33 +6071,24 @@ function _beaconTuneTab(ctx, el, cs, calData) {
       });
       row.appendChild(detailBtn);
 
-      // Hide button (only for non-pinned)
-      if (!isPinned) {
-        const hideBtn = document.createElement("button");
-        hideBtn.style.cssText = "background:none;border:none;color:#64748b;cursor:pointer;font-size:14px;padding:0 4px;line-height:1;flex-shrink:0";
-        hideBtn.textContent = "\u00d7";
-        hideBtn.title = t("Hide from this list");
-        hideBtn.addEventListener("click", (ev) => {
-          ev.stopPropagation();
-          bs._hiddenObjKeys.add(obj.key);
-          _refreshAvailable();
-        });
-        row.appendChild(hideBtn);
-      }
+      // Hide button
+      const hideBtn = document.createElement("button");
+      hideBtn.style.cssText = "background:none;border:none;color:#64748b;cursor:pointer;font-size:14px;padding:0 4px;line-height:1;flex-shrink:0";
+      hideBtn.textContent = "\u00d7";
+      hideBtn.title = t("Hide from this list");
+      hideBtn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        bs._hiddenObjKeys.add(obj.key);
+        _refreshAvailable();
+      });
+      row.appendChild(hideBtn);
 
-      if (isPinned) {
-        // Pinned: click row to open details
-        row.addEventListener("click", () => {
-          ctx.actions.showObjectDetail(obj);
-        });
-      } else {
-        // Not pinned: click row to enter placement mode
-        row.addEventListener("click", () => {
-          bs.pendingPlace = { key: obj.key, label: obj.user_label || obj.name || "", kind: obj.kind || "ble" };
-          _refreshAvailable();
-          _refreshPlaceBanner();
-        });
-      }
+      // Click the row to enter placement mode
+      row.addEventListener("click", () => {
+        bs.pendingPlace = { key: obj.key, label: obj.user_label || obj.name || "", kind: obj.kind || "ble" };
+        _refreshAvailable();
+        _refreshPlaceBanner();
+      });
 
       availCard.appendChild(row);
     }
@@ -6322,6 +6283,35 @@ function _beaconTuneTab(ctx, el, cs, calData) {
       // Actions row
       const actRow = document.createElement("div");
       actRow.style.cssText = "display:flex;gap:4px;padding-left:16px;flex-wrap:wrap";
+      // Details opens the device dialog. A beacon that is not live has no object
+      // in the snapshot, so the dialog gets what the plan holds (T0389).
+      const detailBtn = document.createElement("button");
+      detailBtn.className = "btn inline";
+      detailBtn.style.cssText = "font-size:10px;padding:1px 6px;color:#94a3b8;border-color:#94a3b840";
+      detailBtn.textContent = t("Details");
+      detailBtn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        ctx.actions.showObjectDetail(obj || { key: bk.key, address: bk.key, kind: bk.kind || "ble", user_label: bk.label || "" });
+      });
+      actRow.appendChild(detailBtn);
+      // Relocate: the next double-click on the map places this beacon again,
+      // and _placeBeaconOnMap removes its old entry (bs._relocating).
+      if (bk.key) {
+        const relocBtn = document.createElement("button");
+        relocBtn.className = "btn inline";
+        relocBtn.style.cssText = "font-size:10px;padding:1px 6px;color:#f59e0b;border-color:#92400e";
+        relocBtn.textContent = t("Relocate");
+        relocBtn.title = t("Move this beacon to a new spot and re-calibrate");
+        relocBtn.setAttribute("data-beacon-relocate", bk.key);
+        relocBtn.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          bs._relocating = { bkId: bk.id, mapId: map.id };
+          bs.pendingPlace = { key: bk.key, label: obj ? (obj.user_label || obj.name || "") : (bk.label || ""), kind: (obj && obj.kind) || bk.kind || "ble" };
+          _refreshAvailable();
+          _refreshPlaceBanner();
+        });
+        actRow.appendChild(relocBtn);
+      }
       const rmBtn = document.createElement("button");
       rmBtn.className = "btn inline";
       rmBtn.style.cssText = "font-size:10px;padding:1px 6px;color:#f87171;border-color:#7f1d1d";

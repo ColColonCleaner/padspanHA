@@ -123,7 +123,6 @@
 "No BLE objects available. Name them in Devices → By Room or follow them on Follow.": "Keine BLE-Objekte verfügbar. Benenne sie unter Geräte → By Room oder folge ihnen unter Follow.",
 "Click to select for placement, then double-click on the 3D map. Hide irrelevant objects with ×.": "Klicke, um zum Platzieren zu wählen, und doppelklicke dann auf die 3D-Karte. Blende unwichtige Objekte mit × aus.",
 "{n}s ago": "vor {n} s",
-"Placed": "Platziert",
 "Relocate": "Verlegen",
 "Move this beacon to a new spot and re-calibrate": "Dieses Beacon an eine neue Stelle verlegen und neu kalibrieren",
 "Double-click map…": "Doppelklick auf die Karte…",
@@ -240,5 +239,7 @@
 "one": "1 Kalibrierpunkt von {name} gelöscht",
 "other": "{n} Kalibrierpunkte von {name} gelöscht"
 },
-"{n} erased": "{n} gelöscht"
+"{n} erased": "{n} gelöscht",
+"{n} placed": "{n} platziert",
+"Every BLE object here is placed. Placed Beacons below lists each one.": "Jedes BLE-Objekt hier ist platziert. Platzierte Beacons unten listet jedes auf."
 }

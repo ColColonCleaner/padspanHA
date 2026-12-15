@@ -56,6 +56,21 @@ def test_the_placed_beacon_list_sorts_by_its_card_names() -> None:
     assert "allEntries.sort(" in body and "_bkName(ctx, e.bk)" in body
 
 
+def test_ble_objects_for_calibration_leaves_out_placed_beacons() -> None:
+    """The operator: Placed Beacons already lists each placed beacon, so BLE Objects for
+    Calibration shows only the others, and the placed cards get Details (T0389)."""
+    src = _CAL.read_text(encoding="utf-8")
+    at = src.index("  function _refreshAvailable() {")
+    avail = src[at: src.index("  _refreshAvailable();\n", at)]
+    assert "const visibleObjs = bleObjs.filter(o => !pinnedKeys.has(o.key));" in avail
+    assert 't("{n} placed"' in avail
+    assert "isPinned" not in avail and 't("Relocate")' not in avail and 't("Placed")' not in avail
+    at = src.index("  function _refreshBeaconList() {")
+    cards = src[at: src.index('rmBtn.textContent = t("Unplace");', at)]
+    assert 't("Details")' in cards and "ctx.actions.showObjectDetail(obj || { key: bk.key" in cards
+    assert 't("Relocate")' in cards and "bs._relocating = { bkId: bk.id, mapId: map.id };" in cards
+
+
 def test_a_map_tap_refreshes_the_beacon_list() -> None:
     src = _CAL.read_text(encoding="utf-8")
     at = src.index("_autoSaveAndStartTimer(bkObj, mapId);")
