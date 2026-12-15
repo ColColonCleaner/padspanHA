@@ -696,6 +696,42 @@ function rssiToPercent(rssi){
 }
 
 /**
+ * The receivers' sources and names in upper case, built once for each receiver list (T0389).
+ * isScanner runs for each object of a snapshot, and its old loop upper-cased every receiver's
+ * source and name again for each object: a Firefox profile showed that work inside each
+ * Calibration → Beacon Tune rebuild.
+ */
+const _SCANNER_INDEX = new WeakMap();
+function scannerIndex(radios){
+  let idx = _SCANNER_INDEX.get(radios);
+  if(idx) return idx;
+  const sources = new Set(), names = new Set();
+  for(const r of radios || []){
+    const rs = String((r && r.source) || "").toUpperCase();
+    const rn = String((r && r.name) || "").toUpperCase();
+    if(rs) sources.add(rs);
+    if(rn) names.add(rn);
+  }
+  idx = { sources, names };
+  if(radios && typeof radios === "object") _SCANNER_INDEX.set(radios, idx);
+  return idx;
+}
+/** True when the object is a receiver: its address, entity id or name is a receiver's source,
+ *  its address or name is a receiver's name, or one address it has used is a receiver's source. */
+function isScannerIn(idx, obj){
+  const addr = String(obj.address || "").toUpperCase();
+  const name = String(obj.name || "").toUpperCase();
+  const eid = String(obj.entity_id || "").toUpperCase();
+  const { sources, names } = idx;
+  if((addr && sources.has(addr)) || (eid && sources.has(eid)) || (name && sources.has(name))) return true;
+  if((addr && names.has(addr)) || (name && names.has(name))) return true;
+  if(sources.size && Array.isArray(obj.all_addresses)){
+    for(const a of obj.all_addresses){ if(a && sources.has(String(a).toUpperCase())) return true; }
+  }
+  return false;
+}
+
+/**
  * Deterministic short ID for a BLE radio: letter-number-letter (e.g. "A3B").
  * Derived from a djb2 hash of the source string so it's stable across sessions
  * and compact enough to display as a visual badge in scanner lists.
@@ -4578,23 +4614,7 @@ class PadSpanHaApp extends HTMLElement {
           return s;
         },
         /** Returns true if this object is a known scanner (not a trackable device). */
-        isScanner: (obj)=>{
-          const radios = (self.state.live?.snapshot?.ble?.radios) || [];
-          const addr = (obj.address || "").toUpperCase();
-          const name = (obj.name || "").toUpperCase();
-          const eid = (obj.entity_id || "").toUpperCase();
-          for(const r of radios){
-            const rs = (r.source || "").toUpperCase();
-            const rn = (r.name || "").toUpperCase();
-            if(rs && (rs === addr || rs === eid || rs === name)) return true;
-            if(rn && (rn === addr || rn === name)) return true;
-            // Match by MAC in source against any of the object's addresses
-            if(rs && Array.isArray(obj.all_addresses)){
-              for(const a of obj.all_addresses){ if(a && String(a).toUpperCase() === rs) return true; }
-            }
-          }
-          return false;
-        },
+        isScanner: (obj)=>isScannerIn(scannerIndex((self.state.live?.snapshot?.ble?.radios) || []), obj),
       },
       // ── Actions ──────────────────────────────────────────────────────────
       // All state mutations flow through these action methods.

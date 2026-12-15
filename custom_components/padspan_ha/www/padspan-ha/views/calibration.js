@@ -2440,6 +2440,26 @@ function _matrixTab(ctx, el, cs, calData) {
 // ── Find all BLE advertisements for the given device ID ───────────────────────
 // Returns { myAds, perRadio, targetAddr } where perRadio is {source→{name,rssi,age_s}}.
 // Handles MAC addresses, entity_id values, canonical_id (private_ble), and iBeacon keys.
+// Each advertisement with its address in upper case, and each private_ble object with its
+// upper-case addresses, built once for each snapshot (T0389). _findBeaconAds runs for each
+// beacon card on each rebuild and each second of a capture, and it upper-cased every address
+// again on each call: a Firefox profile showed that work inside each Beacon Tune rebuild.
+const _BEACON_ADS_INDEX = new WeakMap();
+function _beaconAdsIndex(snap) {
+  let ix = snap && typeof snap === "object" ? _BEACON_ADS_INDEX.get(snap) : null;
+  if (ix) return ix;
+  const ads = (snap?.ble?.advertisements || []).map(ad => ({ ad, up: (ad.address || "").toUpperCase() }));
+  const privateBle = (snap?.objects?.list || []).filter(o => o.kind === "private_ble").map(o => {
+    const addrs = new Set();
+    if (o.address) addrs.add(String(o.address).toUpperCase());
+    for (const a of (o.all_addresses || [])) { if (a) addrs.add(String(a).toUpperCase()); }
+    return { obj: o, addrs };
+  });
+  ix = { ads, privateBle };
+  if (snap && typeof snap === "object") _BEACON_ADS_INDEX.set(snap, ix);
+  return ix;
+}
+
 function _findBeaconAds(snap, deviceId) {
   if (!snap || !deviceId) return { myAds: [], perRadio: {}, targetAddr: "" };
   const rawId = String(deviceId).trim();
@@ -2508,26 +2528,23 @@ function _findBeaconAds(snap, deviceId) {
   }
 
   // For private_ble devices, also collect the canonical_id so we can match via _xref
+  const ix = _beaconAdsIndex(snap);
   let targetCanonical = "";
   if (targetAddrs.size > 0) {
-    const cObj = objects.find(o => o.kind === "private_ble" && (
-      (o.canonical_id || "") === rawId ||
-      targetAddrs.has((o.address || "").toUpperCase()) ||
-      (o.all_addresses || []).some(a => targetAddrs.has(String(a).toUpperCase()))
-    ));
-    if (cObj && cObj.canonical_id) targetCanonical = cObj.canonical_id;
+    const cObj = ix.privateBle.find(p => (p.obj.canonical_id || "") === rawId
+      || [...p.addrs].some(a => targetAddrs.has(a)));
+    if (cObj && cObj.obj.canonical_id) targetCanonical = cObj.obj.canonical_id;
   }
 
   // Filter raw advertisements by ANY known address for this device.
   // For private_ble (rotating MAC), also match via _xref.canonical_id on the ad
   // to catch addresses that rotated AFTER the object was built.
-  const myAds = (snap?.ble?.advertisements || []).filter(ad => {
-    const adAddr = (ad.address || "").toUpperCase();
+  const myAds = ix.ads.filter(({ ad, up: adAddr }) => {
     if (targetAddrs.size > 0 && targetAddrs.has(adAddr)) return true;
     if (targetCanonical && ad._xref && ad._xref.canonical_id === targetCanonical) return true;
     if (!targetAddrs.size && !targetCanonical && adAddr === upperId) return true;
     return false;
-  });
+  }).map(e => e.ad);
 
   // Build per-radio map — keep the FRESHEST reading per radio (lowest age_s),
   // falling back to strongest only when ages are equal/unknown. A stale cached
