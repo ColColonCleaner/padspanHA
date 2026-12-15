@@ -1,5 +1,6 @@
 """Receivers as pinned beacons (receiver_beacons.py). Each placed receiver that sends the receiver iBeacon
-becomes a pin at its own position. The beacon's minor holds the receiver's last two address octets."""
+becomes a pin at its own position. The beacon's major holds 0x0100 plus the receiver's third address octet
+from the end, and its minor the last two octets."""
 
 from __future__ import annotations
 
@@ -16,9 +17,15 @@ _spec.loader.exec_module(RB)
 UUID = "fde3b150-2f64-43ba-aee9-867f75ee4a6f"
 
 
-def test_the_key_takes_the_minor_from_the_last_two_octets() -> None:
-    assert RB.receiver_beacon_key("80:30:49:CD:E3:3A") == f"ibeacon:{UUID}:1:58170"
-    assert RB.receiver_beacon_key("80-30-49-cd-e3-3a") == f"ibeacon:{UUID}:1:58170"
+def test_the_key_takes_the_major_and_the_minor_from_the_last_three_octets() -> None:
+    assert RB.receiver_beacon_key("80:30:49:CD:E3:3A") == f"ibeacon:{UUID}:{0x01CD}:58170"
+    assert RB.receiver_beacon_key("80-30-49-cd-e3-3a") == f"ibeacon:{UUID}:{0x01CD}:58170"
+
+
+def test_two_kiosks_whose_addresses_end_in_the_same_two_octets_get_two_keys() -> None:
+    # LKiosk1 and LKiosk8 (Projects T0389).
+    one, two = RB.receiver_beacon_key("94:08:53:2A:FF:06"), RB.receiver_beacon_key("80:30:49:CD:FF:06")
+    assert one != two and one.endswith(":65286") and two.endswith(":65286")
 
 
 def test_a_source_that_is_no_address_has_no_key() -> None:
@@ -31,25 +38,25 @@ def test_each_placed_receiver_gets_a_pin_at_its_own_position() -> None:
     pos = {"80:30:49:CD:E3:3A": {"x_m": 1.5, "y_m": 2.0, "z_m": 1.2, "floor_id": "main"},
            "94:08:53:2A:F7:2A": {"x_m": 4.0, "y_m": 0.5, "floor_id": "basement"}}
     pins = RB.receiver_beacon_pins(pos, {}, room_of=lambda x, y, f: {"main": "Office"}.get(f, ""))
-    a = pins[f"ibeacon:{UUID}:1:58170"]
+    a = pins[f"ibeacon:{UUID}:{0x01CD}:58170"]
     assert (a["x_m"], a["y_m"], a["z_m"], a["floor_id"], a["room"]) == (1.5, 2.0, 1.2, "main", "Office")
     assert a["kind"] == "receiver_beacon" and a["receiver"] == "80:30:49:CD:E3:3A"
-    b = pins[f"ibeacon:{UUID}:1:{0xF72A}"]
+    b = pins[f"ibeacon:{UUID}:{0x012A}:{0xF72A}"]
     assert b["room"] == "" and "z_m" not in b
 
 
 def test_a_pin_that_the_owner_set_wins() -> None:
     pos = {"80:30:49:CD:E3:3A": {"x_m": 1.5, "y_m": 2.0, "floor_id": "main"}}
-    key = f"ibeacon:{UUID}:1:58170"
+    key = f"ibeacon:{UUID}:{0x01CD}:58170"
     assert RB.receiver_beacon_pins(pos, {key: {"x_m": 9, "y_m": 9}}) == {}
 
 
-def test_two_receivers_with_one_minor_get_no_pin() -> None:
-    pos = {"AA:AA:AA:AA:E3:3A": {"x_m": 1, "y_m": 1, "floor_id": "main"},
-           "BB:BB:BB:BB:E3:3A": {"x_m": 5, "y_m": 5, "floor_id": "main"},
+def test_two_receivers_with_one_key_get_no_pin() -> None:
+    pos = {"AA:AA:AA:CD:E3:3A": {"x_m": 1, "y_m": 1, "floor_id": "main"},
+           "BB:BB:BB:CD:E3:3A": {"x_m": 5, "y_m": 5, "floor_id": "main"},
            "CC:CC:CC:CC:00:01": {"x_m": 2, "y_m": 2, "floor_id": "main"}}
     pins = RB.receiver_beacon_pins(pos, {})
-    assert list(pins) == [f"ibeacon:{UUID}:1:1"]
+    assert list(pins) == [f"ibeacon:{UUID}:{0x01CC}:1"]
 
 
 def test_a_receiver_with_no_position_gets_no_pin() -> None:
@@ -61,9 +68,9 @@ def test_a_room_lookup_that_fails_leaves_the_pin_without_a_room() -> None:
     def boom(x, y, f):
         raise KeyError("no geometry")
     pos = {"80:30:49:CD:E3:3A": {"x_m": 1.5, "y_m": 2.0, "floor_id": "main"}}
-    assert RB.receiver_beacon_pins(pos, {}, room_of=boom)[f"ibeacon:{UUID}:1:58170"]["room"] == ""
+    assert RB.receiver_beacon_pins(pos, {}, room_of=boom)[f"ibeacon:{UUID}:{0x01CD}:58170"]["room"] == ""
 
 
 def test_the_advertising_data_is_the_ibeacon_that_the_key_names() -> None:
     adv = RB.receiver_beacon_adv_data("80:30:49:CD:E3:3A")
-    assert adv.hex() == "1aff4c000215fde3b1502f6443baaee9867f75ee4a6f0001e33ac5"
+    assert adv.hex() == "1aff4c000215fde3b1502f6443baaee9867f75ee4a6f01cde33ac5"

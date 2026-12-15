@@ -5,18 +5,20 @@
 """Receivers as pinned beacons (setting `receiver_beacons`).
 
 A receiver that also transmits gives every other receiver a fixed anchor. Each
-such receiver sends one iBeacon: RECEIVER_BEACON_UUID, major
-RECEIVER_BEACON_MAJOR, and a minor equal to the last two octets of its own
-Bluetooth address. The advertisement's own address cannot name the receiver:
+such receiver sends one iBeacon: RECEIVER_BEACON_UUID, a major equal to
+RECEIVER_BEACON_MAJOR_BASE plus the third octet from the end of its own
+Bluetooth address, and a minor equal to that address's last two octets. A
+fixed major of 1 gave two kiosks one beacon, because their addresses end in
+the same two octets (94:08:53:2A:FF:06 and 80:30:49:CD:FF:06, Projects T0389). The advertisement's own address cannot name the receiver:
 a non-connectable advertisement goes out from a non-resolvable random address
 (BlueZ doc/mgmt-api.txt, Add Advertising). PadSpan keys an iBeacon as
-`ibeacon:<uuid>:<major>:<minor>`, so the minor finds the receiver.
+`ibeacon:<uuid>:<major>:<minor>`, so the major and the minor find the receiver.
 
 Each placed receiver becomes a pin at its own position, as if pinned in Beacon
 Tune. The pins feed the same paths as an owner's pin: the room a pinned beacon
 holds, and the `[auto]` calibration points (presence_coordinator.py). A pin the
-owner set for the same key wins. Two receivers that share a minor give no pin,
-because the beacon could be either one.
+owner set for the same key wins. Two receivers that share a key, the last three
+octets of their addresses, give no pin, because the beacon could be either one.
 
 Pure: no Home Assistant dependency.
 """
@@ -29,7 +31,7 @@ from collections.abc import Callable
 from typing import Any
 
 RECEIVER_BEACON_UUID = "fde3b150-2f64-43ba-aee9-867f75ee4a6f"
-RECEIVER_BEACON_MAJOR = 1
+RECEIVER_BEACON_MAJOR_BASE = 0x0100
 RECEIVER_BEACON_TX_POWER = -59      # dBm at 1 m, the usual iBeacon calibration byte
 
 _MAC = re.compile(r"^([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$")
@@ -44,12 +46,21 @@ def receiver_minor(source: Any) -> int | None:
     return int(octets[4] + octets[5], 16)
 
 
+def receiver_major(source: Any) -> int | None:
+    """The iBeacon major for a receiver: RECEIVER_BEACON_MAJOR_BASE plus its address's third octet from the end,
+    or None for a source that is no address."""
+    s = str(source or "")
+    if not _MAC.match(s):
+        return None
+    return RECEIVER_BEACON_MAJOR_BASE + int(re.split(r"[:-]", s)[3], 16)
+
+
 def receiver_beacon_key(source: Any) -> str | None:
     """PadSpan's object key for the iBeacon that this receiver sends."""
     minor = receiver_minor(source)
     if minor is None:
         return None
-    return f"ibeacon:{RECEIVER_BEACON_UUID}:{RECEIVER_BEACON_MAJOR}:{minor}"
+    return f"ibeacon:{RECEIVER_BEACON_UUID}:{receiver_major(source)}:{minor}"
 
 
 def receiver_beacon_adv_data(source: Any) -> bytes:
@@ -58,7 +69,7 @@ def receiver_beacon_adv_data(source: Any) -> bytes:
     if minor is None:
         raise ValueError(f"not a Bluetooth address: {source!r}")
     body = (bytes([0x4C, 0x00, 0x02, 0x15]) + bytes.fromhex(RECEIVER_BEACON_UUID.replace("-", ""))
-            + struct.pack(">HHb", RECEIVER_BEACON_MAJOR, minor, RECEIVER_BEACON_TX_POWER))
+            + struct.pack(">HHb", receiver_major(source), minor, RECEIVER_BEACON_TX_POWER))
     return bytes([len(body) + 1, 0xFF]) + body
 
 
