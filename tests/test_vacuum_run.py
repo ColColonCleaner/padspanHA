@@ -1155,10 +1155,18 @@ def test_a_big_house_is_searched_coarse_then_fine():
 
 
 def test_robot_points_are_never_held_out_test_spots():
-    src = (CC / "heldout.py").read_text(encoding="utf-8").replace("\r\n", "\n")
-    loop = src[src.index("    for i, p in enumerate(pts):\n        # A room walk is training data only"):]
-    loop = loop[:loop.index("spots.append(i)")]
-    assert "if _is_robot(p):\n            continue" in loop
+    """Run (heldout.evaluate), where this test read heldout.py as text before (T0389): a robot run's points train
+    the match and are never scored as test spots, while the same points taken by hand would be."""
+    from custom_components.padspan_ha import heldout as H
+    from tests.test_heldout_fair import _pt, _spread, room_at
+    base = _spread("West", 0.0, 4.0, 6) + _spread("East", 4.5, 9.5, 9)
+    spots = [(1.2, 7.0), (3.1, 7.4), (6.0, 7.2), (8.2, 6.8)]
+    robot = [{**_pt(x, y, "", 70 + i), "label": f"[robot] rr_abc123 Spot {i} (tag 0.1 m above the floor)"}
+             for i, (x, y) in enumerate(spots)]
+    by_hand = [_pt(x, y, room_at(x, y, "f"), 80 + i) for i, (x, y) in enumerate(spots)]
+    without = H.evaluate(base, room_at=room_at)["knn"]["spots"]
+    assert H.evaluate(base + robot, room_at=room_at)["knn"]["spots"] == without
+    assert H.evaluate(base + by_hand, room_at=room_at)["knn"]["spots"] == without + len(spots)
 
 
 # ── phase 3 (2026-11-24): the owner's choice, and the research fixes ───────
