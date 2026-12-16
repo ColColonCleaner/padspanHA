@@ -298,7 +298,11 @@ export function install(globalObj = globalThis) {
   globalObj.clearTimeout = (id) => { if (timerQueue[id - 1]) timerQueue[id - 1] = null; };
   globalObj.setInterval = () => 0;          // nothing here runs long enough to need one
   globalObj.clearInterval = () => {};
-  globalObj._realSetTimeout = realSetTimeout;
+  // A harness yields one turn of the event loop with _realSetTimeout(r, 0). On Windows a real timer of 0 ms waits
+  // for the system clock's tick, about 15.6 ms: atlas_keep_card.mjs made 7662 such calls and took 111 s, and 26 s
+  // under a profiler, which raises the clock's resolution (T0389). A delay of 0 takes setImmediate, one turn with no
+  // clock; a real delay keeps the real timer.
+  globalObj._realSetTimeout = (fn, ms = 0, ...a) => (Number(ms) > 0 ? realSetTimeout(fn, ms, ...a) : setImmediate(fn, ...a));
 
   globalObj.getComputedStyle = () => ({ getPropertyValue: () => "", width: "800px", height: "600px" });
   globalObj.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} });
@@ -353,6 +357,8 @@ export async function flush(rounds = 8, maxMs = Infinity) {
     if (!rafs.length && !timers.length) break;
     for (const fn of rafs) await fn(i * 16);
     for (const t of timers.sort((a, b) => a.ms - b.ms)) await t.fn(...t.a);
-    await new Promise(r => globalThis._realSetTimeout(r, 0));
+    // One turn of the event loop, so the promise chains that the timers started run on (setImmediate: see
+    // _realSetTimeout in install).
+    await new Promise(r => setImmediate(r));
   }
 }
