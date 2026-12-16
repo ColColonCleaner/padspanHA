@@ -3208,24 +3208,24 @@ button:
       el("div", { class: "bt-panel-sub" }, t("Scan duty is what decides how much a receiver actually hears.")),
     ]),
     (() => {
-      const wrap = document.createElement("div");
-      wrap.style.cssText = "overflow-x:auto";
-      // The shared table style; the only inline colour left is the verdict,
-      // and it comes from the same three tone tokens as everything else.
+      // The shared table with no sortable column: a fixed reference list, the best chip first. The only inline
+      // colour is the verdict, from the same tone tokens as everything else. Each cell is [text, style].
       const _g = "color:var(--bt-good)", _o = "color:var(--bt-ok)",
             _b = "color:var(--bt-bad)", _v = "color:var(--bt-violet)";
-      wrap.innerHTML = `<table class="table">
-        <thead><tr>
-          <th>${_escSvg(t("Chip"))}</th><th>${_escSvg(t("Cores"))}</th><th>BLE</th><th>WiFi</th><th>${_escSvg(t("Max scan duty"))}</th><th>${_escSvg(t("Best for"))}</th>
-        </tr></thead>
-        <tbody>
-          <tr><td style="font-weight:700;${_g}">ESP32-S3</td><td style="${_g}">2 (Xtensa)</td><td>5.0</td><td>4 (b/g/n)</td><td style="${_g}">~31% WiFi / 93.75% Eth</td><td style="${_g};font-weight:700">${_escSvg(t("Best overall"))}</td></tr>
-          <tr><td style="font-weight:700">ESP32-C6</td><td>1 (RISC-V)</td><td style="${_v}">5.3</td><td style="${_v}">6 (ax)</td><td style="${_o}">~31%</td><td>${_escSvg(t("Future-proof, Wi-Fi 6"))}</td></tr>
-          <tr><td style="font-weight:700">${_escSvg(t("ESP32 (original)"))}</td><td>2 (Xtensa)</td><td>4.2</td><td>4 (b/g/n)</td><td style="${_o}">~31%</td><td>${_escSvg(t("Legacy installs"))}</td></tr>
-          <tr><td style="font-weight:700;${_b}">ESP32-C3</td><td>1 (RISC-V)</td><td>5.0</td><td>4 (b/g/n)</td><td style="${_b}">~20-25%</td><td style="${_b}">${_escSvg(t("Not recommended \u2014 existing installs only"))}</td></tr>
-        </tbody>
-      </table>`;
-      return wrap;
+      const chips = [
+        [["ESP32-S3", `font-weight:700;${_g}`], ["2 (Xtensa)", _g], ["5.0"], ["4 (b/g/n)"], ["~31% WiFi / 93.75% Eth", _g], [t("Best overall"), `${_g};font-weight:700`]],
+        [["ESP32-C6", "font-weight:700"], ["1 (RISC-V)"], ["5.3", _v], ["6 (ax)", _v], ["~31%", _o], [t("Future-proof, Wi-Fi 6")]],
+        [[t("ESP32 (original)"), "font-weight:700"], ["2 (Xtensa)"], ["4.2"], ["4 (b/g/n)"], ["~31%", _o], [t("Legacy installs")]],
+        [["ESP32-C3", `font-weight:700;${_b}`], ["1 (RISC-V)"], ["5.0"], ["4 (b/g/n)"], ["~20-25%", _b], [t("Not recommended \u2014 existing installs only"), _b]],
+      ];
+      return el("div", { style: "overflow-x:auto" }, DT.sortableTable({
+        el, id: "bluetooth-chips", rows: chips,
+        columns: [
+          { key: "chip", label: t("Chip") }, { key: "cores", label: t("Cores") }, { key: "ble", label: "BLE" },
+          { key: "wifi", label: "WiFi" }, { key: "duty", label: t("Max scan duty") }, { key: "best", label: t("Best for") },
+        ],
+        row: (cells) => el("tr", {}, cells.map(([text, style]) => el("td", style ? { style } : {}, text))),
+      }));
     })(),
   ]) : null;
 
