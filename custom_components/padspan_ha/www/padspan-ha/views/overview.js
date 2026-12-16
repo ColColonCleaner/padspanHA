@@ -923,8 +923,14 @@ export function renderClassic(ctx){
     // replaces a projection that took world coordinates derived from where
     // someone had dragged a picture — which is why deleting a plan used to
     // move the house, and why an unmeasured install drew nothing at all.
-    const _fabF = fabricFrame(ctx.state.model, (ctx.state.model || {}).floors || [], _ovFG, _ovHG);
+    let _fabF = fabricFrame(ctx.state.model, (ctx.state.model || {}).floors || [], _ovFG, _ovHG);
     const _fabOK = !!(_fabF && !_fabF.empty && _fabF.levels && _fabF.levels.length);
+    // The frame's iso() holds the floor spacing and the L/R offset that it was built with. Each
+    // slider that changes one builds the frame again, or the map keeps the old spacing (T0389).
+    // The rooms, the levels and the ranks do not depend on either value.
+    const _refreshFrame = () => {
+      _fabF = fabricFrame(ctx.state.model, (ctx.state.model || {}).floors || [], _ovFG, _ovHG);
+    };
     // ── Fabric helpers ──────────────────────────────────────────────────────
     // The storey a floor is drawn at; undefined for a floor the fabric has no
     // rooms on, which cannot be drawn.
@@ -1175,7 +1181,7 @@ export function renderClassic(ctx){
       _refreshIsoObjects();
       // Deliberately cancels _ovFG's own multiplier in the iso projection, so
       // the room-slab extrusion keeps a fixed ~18px on-screen depth no matter
-      // where the Floor Gap slider is set.
+      // where the Floor spacing slider is set.
       const slabWZ = 18/_ovFG;
       // Dynamic viewBox: expand to fit all floors.
       // Vertical: expand upward for tall floor stacks.
@@ -1191,6 +1197,9 @@ export function renderClassic(ctx){
       // knows how far stitched-map geometry actually reaches.  Union of both
       // — framing never shrinks, content can no longer be clipped.
       _isoBB = {minX:Infinity,minY:Infinity,maxX:-Infinity,maxY:-Infinity};
+      // Each build tracks the building again: a frame frozen by the first build kept every
+      // later build's box empty, so a wider floor spacing was framed by the fallback box (T0389).
+      _isoBBFrozen = false;
       // The frame. Content decides, both axes: the tracked extent of what was
       // drawn plus a pad, the heuristic box only as the fallback for a build
       // that drew nothing. The legend is laid out from _isoBB.minX and sits
@@ -2369,10 +2378,10 @@ export function renderClassic(ctx){
       roomListPanel.style.display = ctx.state._overviewShowRoomList ? "block" : "none";
     });
 
-    // Spacing sliders (Gap, L/R below) share this debounce timer — see the
+    // The Floor spacing and L/R sliders share this debounce timer — see the
     // comment on ovGapSlider's own "input" handler.
     let _ovGapDebounce = null;
-    // Spacing slider
+    // Floor spacing slider
     const ovGapLbl = document.createElement("span");
     ovGapLbl.style.cssText = "font-size:12px;color:#94a3b8;min-width:36px;display:inline-block;text-align:right";
     ovGapLbl.textContent = String(ctx.state._overviewFloorGap);
@@ -2392,6 +2401,7 @@ export function renderClassic(ctx){
       ctx.state._overviewFloorGap = parseInt(ovGapSlider.value, 10);
       _ovFG = ctx.state._overviewFloorGap;
       ovGapLbl.textContent = String(ctx.state._overviewFloorGap);
+      _refreshFrame();
       _rebuildPositions();
       if (_ovGapDebounce) clearTimeout(_ovGapDebounce);
       _ovGapDebounce = setTimeout(() => { _rebuildIso(_getFocusZ(ctx.state._overviewIsoFocusIdx)); }, 150);  // _overviewIsoFocus was never set: every floor drew unfocused, at 10%
@@ -2409,6 +2419,7 @@ export function renderClassic(ctx){
       ctx.state._overviewHorizGap = parseInt(ovHorizSlider.value, 10);
       _ovHG = ctx.state._overviewHorizGap;
       ovHorizLbl.textContent = String(ctx.state._overviewHorizGap);
+      _refreshFrame();
       _rebuildPositions();
       if (_ovGapDebounce) clearTimeout(_ovGapDebounce);
       _ovGapDebounce = setTimeout(() => { _rebuildIso(_getFocusZ(ctx.state._overviewIsoFocusIdx)); }, 150);  // _overviewIsoFocus was never set: every floor drew unfocused, at 10%
@@ -2531,6 +2542,7 @@ export function renderClassic(ctx){
       ovGapSlider.value   = "150"; ovGapLbl.textContent   = "150";
       ovHorizSlider.value = "0";   ovHorizLbl.textContent = "0";
       focusSlider.value   = "0";   focusLbl.textContent   = t("All floors");
+      _refreshFrame();
       _rebuildPositions();
       _rebuildIso(null);
       ovResetBtn.disabled = true;

@@ -1,7 +1,8 @@
 """The control that sets how far apart the floors are drawn has one name, "Floor spacing".
 
 Overview named it "Gap:", and Calibration, Mapping, the Atlas and Traceback named
-it "Spacing". "Floor spacing" is the most descriptive name in use (T0389).
+it "Spacing". Pure Live's own slider said "Gap:" in its template text. "Floor
+spacing" is the most descriptive name in use (T0389).
 """
 from __future__ import annotations
 
@@ -26,6 +27,23 @@ def test_no_panel_string_names_the_control_gap_or_spacing() -> None:
             if _OLD_NAME.search(s):
                 found.append(f"{path.relative_to(_WWW)}: {s[:80]}")
     assert not found, found
+
+
+_RAW_LABEL = re.compile(r">\s*(?:Gap|Spacing|GAP|SPACING):?\s*<")
+
+
+def test_no_template_label_names_the_control_gap_or_spacing() -> None:
+    # Pure Live writes its labels as template text, not through t(): its slider said "Gap:".
+    found = []
+    for path in sorted(_WWW.rglob("*.js")):
+        for m in _RAW_LABEL.finditer(path.read_text(encoding="utf-8")):
+            found.append(f"{path.relative_to(_WWW)}: {m.group(0)}")
+    assert not found, found
+    assert _RAW_LABEL.search("<span>Gap:</span>") and not _RAW_LABEL.search("<span>Floor spacing:</span>")
+
+
+def test_pure_live_labels_its_slider_floor_spacing() -> None:
+    assert "<span>Floor spacing:</span>" in (_WWW / "views" / "purelive.js").read_text(encoding="utf-8")
 
 
 def test_each_floor_map_labels_its_slider_floor_spacing() -> None:

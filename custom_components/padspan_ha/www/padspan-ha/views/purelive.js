@@ -1050,7 +1050,7 @@ function MapControls({ ctx }) {
              style="width:70px;accent-color:#52b788"
              onInput=${e => { ctx.state._overviewIsoFocusIdx=+e.target.value; rebuild(); }} />
       <button title="Next floor" onClick=${() => stepFloor(1)}>▶</button>
-      <span>Gap:</span>
+      <span>Floor spacing:</span>
       <input type="range" min="60" max="340" step="10" value=${gap}
              style="width:60px;accent-color:#52b788"
              onInput=${e => { const v=+e.target.value; setGap(v); ctx.state._overviewFloorGap=v; rebuild(); }} />
