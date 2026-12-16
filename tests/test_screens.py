@@ -180,6 +180,13 @@ def test_page_shows_text_never_html_and_joins_only_when_on():
     assert "this._embedded" in sync and "this._screensOn === true" in sync
 
 
+def test_a_screens_open_time_counts_up():
+    # How long a screen is open counts up in the one age format (views/live_time.js, T0389), not a rounded word
+    # that stays fixed between loads.
+    card = (WWW / "views" / "screens_card.js").read_text(encoding="utf-8")
+    assert "LT.liveAge(Date.now() - Number(openS) * 1000" in card and "function ago(" not in card
+
+
 def test_registered():
     ws = (ROOT / "websocket.py").read_text(encoding="utf-8")
     assert "from .screens import register_ws" in ws

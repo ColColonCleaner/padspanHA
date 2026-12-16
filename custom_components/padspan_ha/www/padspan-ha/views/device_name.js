@@ -13,6 +13,8 @@ export const UNNAMED = "Unnamed device";
 // Its lines and badges in the panel's language (views/i18n.js; English is the key). A device's name stays as the
 // server made it ("Apple device", "Unnamed device"): the code compares those.
 const { t, tn } = await import(`./i18n.js${new URL(import.meta.url).search}`);
+// Live ages (views/live_time.js, T0389). Optional: a page or a test that loads this module without it shows no age.
+const LT = await import(`./live_time.js${new URL(import.meta.url).search}`).catch(() => null);
 
 /** The device's one name. */
 export function deviceName(o, fallback = UNNAMED){
@@ -210,9 +212,13 @@ export function groupDevices(entries, objOf, isKept){
   return out;
 }
 
-/** "45 s ago" / "12 min ago" / "3 h ago" / "56 days ago": how long since a device was heard. */
-export const ago = (s) => s == null ? "" : s < 90 ? t("{n} s ago", { n: Math.round(s) }) : s < 5400 ? t("{n} min ago", { n: Math.round(s / 60) })
-  : s < 172800 ? t("{n} h ago", { n: Math.round(s / 3600) }) : t("{n} days ago", { n: Math.round(s / 86400) });
+/** How long since a device was heard, as a live age that counts up (views/live_time.js): its age in seconds at the
+ *  newest snapshot, ctx for that snapshot's moment (without ctx, now), and the words around {age}. An empty text
+ *  for no age, or without live_time.js. */
+export function heardAge(ageS, ctx = null, tpl = t("{age} ago", { age: "{age}" })) {
+  if (ageS === null || ageS === undefined || !LT) return "";
+  return LT.liveAgeOf(ctx, ageS, tpl);
+}
 
 /** "169 Windows PC addresses", or "3 of 169 ..." while a search narrows them. */
 export function groupTitle(group, shown = group.entries.length){
@@ -223,7 +229,9 @@ export function groupTitle(group, shown = group.entries.length){
 /** A group's clickable head. makeShell(content) puts it in a row of the list's own kind. */
 export function groupHead(el, group, open, onToggle, makeShell){
   const title = el("span", { style: "font-weight:600" }, "");
-  const when = el("span", { class: "muted", style: "font-size:11px" }, group.newest == null ? "" : t("newest {ago}", { ago: ago(group.newest) }));
+  // Drawn right after a poll, so the moment is now less the newest age; the live-time ticker counts it up.
+  const when = el("span", { class: "muted", style: "font-size:11px" },
+    heardAge(group.newest, null, t("newest {ago}", { ago: t("{age} ago", { age: "{age}" }) })));
   const arrow = el("span", { "aria-hidden": "true", style: "display:inline-block;width:14px;font-size:15px;color:#52b788" }, open ? "▾" : "▸");
   const button = el("button", {
     type: "button",

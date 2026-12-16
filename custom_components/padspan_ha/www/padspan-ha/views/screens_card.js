@@ -15,13 +15,11 @@ const { t } = await import(`./i18n.js${new URL(import.meta.url).search}`).catch(
 const { ask, askText } = await import(`./ask.js${new URL(import.meta.url).search}`)
   .catch(() => ({ ask: async () => false, askText: async () => null }));
 
-function ago(s){
-  s = Math.max(0, Math.round(Number(s) || 0));
-  if (s < 90) return t("{n} s", { n: s });
-  if (s < 5400) return t("{n} min", { n: Math.round(s / 60) });
-  if (s < 129600) return t("{n} h", { n: Math.round(s / 3600) });
-  return t("{n} days", { n: Math.round(s / 86400) });
-}
+// Live ages (views/live_time.js, T0389). Optional: without it, a screen shows no open time.
+const LT = await import(`./live_time.js${new URL(import.meta.url).search}`).catch(() => null);
+/** How long a screen is open, counting up: drawn right after the list arrives, so its moment is now less open_s. */
+const openFor = (openS) => (LT && Number.isFinite(Number(openS))
+  ? LT.liveAge(Date.now() - Number(openS) * 1000, t("open {d}", { d: "{age}" })) : "");
 
 const PAGE_WORD = { panel: "Panel", atlas: "Atlas page" };
 
@@ -79,8 +77,8 @@ export function screensCard(ctx, el, settings, build){
       const name = s.name || s.device || "Unnamed screen";
       const old = build && s.build && s.build !== build;
       const facts = [PAGE_WORD[s.page] || s.page, s.view && s.page === "panel" ? s.view : "", s.kiosk ? "wall (?kiosk=1)" : "",
-                     s.device && s.name ? s.device : "", s.user ? t("as {u}", { u: s.user }) : "", t("open {d}", { d: ago(s.open_s) })]
-        .filter(Boolean).join(" · ");
+                     s.device && s.name ? s.device : "", s.user ? t("as {u}", { u: s.user }) : "", openFor(s.open_s)]
+        .filter(Boolean).flatMap((f, i) => (i ? [" · ", f] : [f]));
       body.appendChild(el("div", { style: "display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:6px 0;border-top:1px solid #1f3a2b;font-size:12px" }, [
         el("div", { style: "flex:1 1 240px;min-width:0" }, [
           el("div", { style: "color:#e2e8f0;font-size:13px;font-weight:600" }, name),

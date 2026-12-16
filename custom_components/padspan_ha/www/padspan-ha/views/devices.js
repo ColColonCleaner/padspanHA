@@ -11,7 +11,7 @@
  */
 
 // ── Sub-tab state ────────────────────────────────────────────────────────────
-const { deviceName, deviceWhat, listWhat, addressBadge, fadeFor, groupDevices, groupHead, groupTitle, ago } =
+const { deviceName, deviceWhat, listWhat, addressBadge, fadeFor, groupDevices, groupHead, groupTitle, heardAge } =
   await import(`./device_name.js${new URL(import.meta.url).search}`);
 // Its words in the panel's language (views/i18n.js; English is the key).
 const { t, tn } = await import(`./i18n.js${new URL(import.meta.url).search}`);
@@ -265,7 +265,7 @@ function _renderAll(ctx) {
     if (what) sub.unshift(what);
     if (d.padspan_id) sub.push(d.padspan_id);
     if (d.rssi != null) sub.push(`RSSI ${d.rssi}`);
-    if (d.age_s != null) sub.push(ago(d.age_s));
+    if (d.age_s != null) sub.push(heardAge(d.age_s, ctx));
     const nSrc = d.sources ? d.sources.length : 0;
     if (nSrc) sub.push(tn(nSrc, "{n} receiver", "{n} receivers"));
     if (d.type === "entity" && d.stateRaw) sub.push(t("state: {state}", { state: d.stateRaw }));
@@ -316,7 +316,8 @@ function _renderAll(ctx) {
     }}, [
       el("div", { class: "dev-tag-main" }, [
         el("div", { class: "dev-tag-name" }, d.name),
-        el("div", { class: "dev-tag-sub" }, sub.join(" \u00b7 ")),
+        // Text and the live age node, joined by " \u00b7 ".
+        el("div", { class: "dev-tag-sub" }, sub.filter(s => s !== "").flatMap((s, i) => (i ? [" \u00b7 ", s] : [s]))),
         ctx.actions.labelLines ? ctx.actions.labelLines(d.obj) : null,
       ]),
       el("div", { class: "dev-tag-right", style: "display:flex;align-items:center;gap:6px;flex-wrap:wrap" }, [

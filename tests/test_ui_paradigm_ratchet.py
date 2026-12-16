@@ -18,7 +18,7 @@ CAPS: dict[str, tuple[str, int]] = {
     # A table built by hand, not by views/data_table.js sortableTable.
     "hand-built tables": (r'el\(\s*"table"|createElement\(\s*"table"\s*\)|<table\b', 4),
     # An age formatter of a view's own, not views/live_time.js formatAge.
-    "own age formatters": (r'(?:function\s+(?:\w*[Aa]go\w*|fmtAge\w*|agoText|_ago)\s*\(|const\s+(?:\w*[Aa]go\w*|fmtAge\w*|agoText|_ago)\s*=\s*\()', 3),
+    "own age formatters": (r'(?:function\s+(?:\w*[Aa]go\w*|fmtAge\w*|agoText|_ago)\s*\(|const\s+(?:\w*[Aa]go\w*|fmtAge\w*|agoText|_ago)\s*=\s*\()', 1),
     # The browser's blocking dialogs.
     "browser dialogs": (r'(?<![\w.])(?:alert|confirm|prompt)\s*\(', 10),
     # A hex colour written in a view's code.
