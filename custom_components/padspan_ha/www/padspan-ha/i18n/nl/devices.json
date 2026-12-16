@@ -42,7 +42,6 @@
 "Total": "Totaal",
 "Entities": "Entiteiten",
 "Tagged": "Gelabeld",
-"Untagged": "Zonder label",
 "Missing": "Ontbreekt",
 "Search name, address, room…": "Zoek naam, adres, kamer…",
 "All": "Alle",
@@ -265,5 +264,6 @@
 "Failed to remove label.": "Label niet weggehaald.",
 "Delete": "Verwijderen",
 "Add label": "Label toevoegen",
-"Label": "Label"
+"Label": "Label",
+"Unnamed": "Zonder label"
 }

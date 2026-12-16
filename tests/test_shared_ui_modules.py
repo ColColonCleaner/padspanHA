@@ -230,7 +230,11 @@ def test_tag_is_a_noun_and_the_label_words_are_the_verbs() -> None:
             for p in list((_WWW / "views").glob("*.js")) + [_WWW / "panel.js"]}
     tags = {f: len(re.findall(r't\("Tag"\)', s)) for f, s in srcs.items()}
     assert {f: n for f, n in tags.items() if n} == {"views/follow.js": 2}, tags
-    assert not [f for f, s in srcs.items() if 't("Untag")' in s or 't("Untag, then Yes' in s]
+    # No words the panel shows name the old act, the help and the training texts included.
+    srcs["help_content.js"] = (_WWW / "help_content.js").read_text(encoding="utf-8")
+    texts = [m for s in srcs.values() for m in re.findall(r'\bt\("((?:[^"\\]|\\.)*)"', s)]
+    old = [w for w in texts if re.search(r"\bUntag|press Tag\b|Relabel or Rename|Update label", w)]
+    assert not old, old[:5]
 
 
 def test_the_panel_dialog_tells_its_opener_about_each_close() -> None:

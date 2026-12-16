@@ -153,7 +153,7 @@ export function helpTexts() { return {
     title: t("Devices — four lists of what PadSpan tracks"),
     body: [
       t("Devices is under More tools in every mode (in Advanced and Development mode, Settings → UI Structure can move it into the main list). It has four tabs."),
-      t("All Devices: your Home Assistant trackers and the Bluetooth devices PadSpan hears, in one list without duplicates. The counts at the top and the buttons All, Named, Untagged and Missing filter it; the search box finds a name, address or room. Each row has Details, Tag (or Rename) and, for a named device, Untag."),
+      t("All Devices: your Home Assistant trackers and the Bluetooth devices PadSpan hears, in one list without duplicates. The counts at the top and the buttons All, Named, Unnamed and Missing filter it; the search box finds a name, address or room. Each row has Details, Add label (or Relabel) and, for a named device, Remove label."),
       t("By Room: every device with its room, signal and history, where you name devices and use Walk-to-Identify. It has its own ? help."),
       t("Registry: PadSpan gives every device a fixed ID (padspan_id) that stays the same when its Bluetooth address, beacon ID or firmware changes. Tick two entries and press \"Merge Selected\" when one device shows up twice, delete an entry, or add an identity link by hand."),
       t("Door Openers (PadSpan Pro or the Alarm & security add-on): tick a cover, switch, button or script that opens a door, gate or garage, so Mapping → Atlas builder can link it to that door or window beside its sensor and lock."),
@@ -176,8 +176,8 @@ export function helpTexts() { return {
   objects_tag: {
     title: t("Naming (tagging) a device"),
     body: [
-      t("A device nobody has named shows its Bluetooth address, like AA:BB:CC:11:22:33. To name it, press Tag (in Devices → By Room or Devices → All Devices) or \"Name this tag\" on Follow. Type a name such as \"Car Keys\" and press \"Save label\". The name is kept in Home Assistant."),
-      t("To change a name, press Relabel or Rename: the box then says \"Update label\". To remove a name, press Untag, in that same box, in the device's Details or in Devices → All Devices. The device goes back to its address and is still tracked."),
+      t("A device nobody has named shows its Bluetooth address, like AA:BB:CC:11:22:33. To name it, press Add label (in Devices → By Room or Devices → All Devices) or \"Name this tag\" on Follow. Type a name such as \"Car Keys\" and press \"Save label\". The name is kept in Home Assistant."),
+      t("To change a name, press Relabel: the box opens with the name in it. To remove a name, press Remove label, in that same box, in the device's Details or in Devices → All Devices. The device goes back to its address and is still tracked."),
       t("A named device appears by name everywhere in PadSpan, and Home Assistant gets a device for it with a tracker (device_tracker.car_keys, its state is the room), a room sensor (sensor.car_keys_area), a distance sensor (metres to the nearest receiver) and a distance sensor for each receiver that hears it. See \"HA Entities & Automations\" in Training → Full Manual."),
       t("Some devices change their Bluetooth address. Whether the name stays with them: Tile and Chipolo tags and the Home Assistant Companion app's iBeacon always send the same ID, so the name stays. A phone keeps its name through its IRK (see the Phone Tracking (Private BLE) help). AirTags, other Apple Find My tags and Samsung SmartTags are the hard case: they change their address and everything else they send, so nothing stays the same to recognise them by. For Find My tags, turn on Settings → Features → MAC Rotation Bridging: a tag you've named or followed carries on to its next address when it's clear which one it is (same kind of tag, the old address stopped, heard in the same place). It won't guess: two tags lying together that change at once, or a tag out of range when it changed, need naming again."),
       t("A device you named or follow that changes its address and has no IRK or fixed ID can carry its name on to the new address, on screen only. It moves only when all of this holds: the new address started as the old one stopped, it sends the same name or the same data, from the same maker and of the same kind, at least two receivers hear it where they heard the old one, and nothing else fits. If one of those is missing, it asks instead, on the device's row and the new address's: \"This looks like Car Keys: same device?\" Yes moves the name. No means no more questions about that device for 7 days, though clear evidence can still move its name. Otherwise it asks at most once a day for each device. \"Now on ...\" on the device's row has Undo, which puts the name back on the first address. Its calibration, learning, alerts and Home Assistant stay on the address you named it by, whatever you answer. A device that keeps changing gets a pointer to its IRK (see the Phone Tracking (Private BLE) help), which makes it certain."),
@@ -285,9 +285,9 @@ export function helpTexts() { return {
     ],
   },
   settings_manage: {
-    title: t("Untagging devices and deleting rooms"),
+    title: t("Removing device names and deleting rooms"),
     body: [
-      t("Both are on the Manage screen, not in Settings: Manage → Data → \"BLE Device Labels\" (\"Untag\" removes a device's name) and \"HA Areas (Rooms)\" (deletes a room from Home Assistant). See \"Data Management\". Manage is in the main menu in Advanced and Development mode, and under More tools in Basic."),
+      t("Both are on the Manage screen, not in Settings: Manage → Data → \"BLE Device Labels\" (\"Remove label\" removes a device's name) and \"HA Areas (Rooms)\" (deletes a room from Home Assistant). See \"Data Management\". Manage is in the main menu in Advanced and Development mode, and under More tools in Basic."),
     ],
   },
 
@@ -888,7 +888,7 @@ export function helpTexts() { return {
     body: [
       t("Manage → Data changes your PadSpan and Home Assistant data directly, and most of it can't be undone. Its buttons work only in Live mode; in Sample mode they are greyed out. Each deletion asks first (\"Yes\" or \"No\"/\"Cancel\"); deleting a Home Assistant area, or another integration's entity, asks twice."),
       t("Orphan Room Polygons — shown only when there are some: room shapes drawn on a map whose room no longer exists in Home Assistant (often left over from the sample house). Delete them one at a time, or all at once with \"Delete ALL orphans\" (shown when there is more than one)."),
-      t("BLE Device Labels — every Bluetooth device you named, with its address, its name and when it was last seen. \"Untag\", then \"Yes\", removes the name: the device goes back to showing its address and is still tracked. \"Remove all labels\" removes every name."),
+      t("BLE Device Labels — every Bluetooth device you named, with its address, its name and when it was last seen. \"Remove label\", then the question's yes, removes the name: the device goes back to showing its address and is still tracked. \"Remove all labels\" removes every name."),
       t("Phantom Room Entries — shown only when there are some: entity IDs in PadSpan's room map that no longer exist in Home Assistant (left over from the sample house or an earlier install). \"Clear phantom room data\" removes them from PadSpan only; no Home Assistant entity is changed."),
       t("HA Entities — permanently deletes an entity from Home Assistant's entity registry, to tidy up old or duplicate trackers. Automations that use it will break. An entity that belongs to an integration that is still running (Bermuda, for example) comes back at that integration's next update; to stop that, disable the device or the integration in Home Assistant."),
       t("HA Areas (Rooms) — deletes an area from Home Assistant itself, not just from PadSpan: every device and entity in it becomes unassigned, for every integration, and its room colour is lost. Add it again in HA Settings → Areas, labels & zones if you need to."),

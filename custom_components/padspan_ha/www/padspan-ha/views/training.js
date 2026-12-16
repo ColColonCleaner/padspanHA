@@ -1595,7 +1595,7 @@ const WALKTHROUGHS = [
       { title: () => t("Open Devices → By Room"),                 text: () => t("Open Devices (under More tools at the bottom of the menu) and pick the By Room tab. It lists every Bluetooth device your receivers hear, including unnamed ones that show only an address like AA:BB:CC:11:22:33. (On Follow, Name this tag does the same for the tag you are following.)"), svg: _svgObjectsList },
       { title: () => t("Find an Unnamed Device"),                 text: () => t("In Basic mode, unnamed devices are in the Unidentified card. In Advanced mode, set the status filter to Unidentified or click the unidentified count; the search box finds one by address. Their badge ends in a question mark (BLE?)."), svg: _svgObjectsList },
       { title: () => t("Press Tag and Enter a Name"),             text: () => t("Press Tag next to the device. In the box that opens, type a name like 'Alice's AirTag' or 'Car Keys' and press Save label (or Enter). The name is kept in Home Assistant."), svg: _svgTagModal },
-      { title: () => t("Your Named Device Appears Everywhere"),   text: () => t("The name appears on Follow, the Overview, Devices and every other page, and Home Assistant gets a tracker and a room sensor for it (see HA Entities & Automations in the Full Manual). Relabel changes the name; Untag removes it."), svg: _svgTaggedDevice },
+      { title: () => t("Your Named Device Appears Everywhere"),   text: () => t("The name appears on Follow, the Overview, Devices and every other page, and Home Assistant gets a tracker and a room sensor for it (see HA Entities & Automations in the Full Manual). Relabel changes the name; Remove label removes it."), svg: _svgTaggedDevice },
     ],
   },
   {
@@ -1711,7 +1711,7 @@ const WALKTHROUGHS = [
     summary: () => t("Remove device names, clean up old map data, back up, and start again if you need to."),
     steps: [
       { title: () => t("The Manage Screen"),                      text: () => t("Manage is in the main menu in Advanced and Development mode, and under More tools in Basic. Its tabs are Data, HA Entities, Beacon Characteristics, History, Events, Logs and Factory Reset. Anything that changes or deletes data needs Live mode."), svg: _svgManageOverview },
-      { title: () => t("Untag a Device"),                         text: () => t("Manage → Data → BLE Device Labels lists every Bluetooth device you named, with its address and when it was last seen. Press \"Untag\", then \"Yes\": the name goes and the device shows its address again, but it is still tracked."), svg: _svgUntagDevice },
+      { title: () => t("Remove a Device's Label"),                         text: () => t("Manage → Data → BLE Device Labels lists every Bluetooth device you named, with its address and when it was last seen. Press \"Remove label\", then the question's yes: the name goes and the device shows its address again, but it is still tracked."), svg: _svgUntagDevice },
       { title: () => t("Clean Up Orphan Polygons"),               text: () => t("When a map has room shapes whose room no longer exists in Home Assistant (often left over from the sample house), Manage → Data shows an Orphan Room Polygons card. Delete them one at a time, or with \"Delete ALL orphans\" when there is more than one."), svg: _svgOrphanClean },
       { title: () => t("Factory Reset"),                          text: () => t("For a completely fresh start, use Manage → Factory Reset (Live mode, Home Assistant administrator). It erases all of PadSpan's data, backups included; your licence key is kept. Type FACTORY RESET, press \"Erase All Data & Reset\", confirm, then press \"Reload Page\" when it finishes. No Home Assistant restart is needed, and your receivers keep working."), svg: _svgFactoryReset },
     ],
@@ -2058,7 +2058,7 @@ const MANUAL_SECTIONS = [
       t("UI changes not showing — hard refresh your browser (Ctrl+F5 or Cmd+Shift+R). Health → System shows the panel's version and build; Diagnostics → Install Verification compares it with the server's."),
       t("Email alerts not sending — email is sent through Home Assistant's notify service. Confirm a notification integration (Gmail, SMTP, etc.) is set up in Home Assistant (Settings → Devices & services), then press Test Notification in Manage → Events."),
       t("Too many unknown devices cluttering the view — turn on Quiet mode (the Quiet switch on Overview) to hide unidentified devices, or use 'Clear unidentified' on Overview to remove them. Tagged and followed devices are always kept."),
-      t("Sample data lingering — in Manage → Data, use Untag on leftover names, or the Orphan Polygons cleaner, to remove sample-mode leftovers."),
+      t("Sample data lingering — in Manage → Data, use Remove label on leftover names, or the Orphan Polygons cleaner, to remove sample-mode leftovers."),
       t("3D floor alignment looks wrong — after setting alignment in Mapping → 3D Stack, click Save Alignment. The 3D preview will then use the correct reference aspect ratio. Re-open and re-save if alignment was set in an older version."),
       t("Asking support for help — open Diagnostics (QA → Go to Diagnostics) or Monitor → Export for support, copy the report and email it to hello@traks.ca, or attach it to a GitHub issue (issues are public: remove personal details first)."),
     ],
@@ -2262,7 +2262,7 @@ const QUICKSTART_SECTIONS = [
     icon: "🔧",
     paragraphs: () => [
       t("Manage is in the main menu in Advanced and Development mode, and under More tools in Basic."),
-      t("Data — remove device names (BLE Device Labels → \"Untag\"), clean up orphan room shapes and phantom entries, delete Home Assistant entities, areas or maps, Backup & Restore, and reload the integration. Live mode only."),
+      t("Data — remove device names (BLE Device Labels → \"Remove label\"), clean up orphan room shapes and phantom entries, delete Home Assistant entities, areas or maps, Backup & Restore, and reload the integration. Live mode only."),
       t("HA Entities — which entities PadSpan creates, and the MQTT, ESPresense (with the ESPresense Companion import) and Tasmota connections."),
       t("Beacon Characteristics — a report of how each beacon reads."),
       t("History — opens History → Movement, the saved room changes."),

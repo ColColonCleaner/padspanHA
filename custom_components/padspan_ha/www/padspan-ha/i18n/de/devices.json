@@ -42,7 +42,6 @@
 "Total": "Gesamt",
 "Entities": "Entitäten",
 "Tagged": "Benannt",
-"Untagged": "Unbenannt",
 "Missing": "Fehlt",
 "Search name, address, room…": "Name, Adresse, Raum suchen…",
 "All": "Alle",
@@ -265,5 +264,6 @@
 "Failed to remove label.": "Name nicht entfernt.",
 "Delete": "Löschen",
 "Add label": "Name hinzufügen",
-"Label": "Name"
+"Label": "Name",
+"Unnamed": "Unbenannt"
 }

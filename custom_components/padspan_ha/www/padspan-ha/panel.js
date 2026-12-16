@@ -4958,7 +4958,7 @@ class PadSpanHaApp extends HTMLElement {
 
     const status = el("div",{class:"muted", style:"min-height:20px;margin-top:6px"});
 
-    const saveBtn = el("button",{class:"btn"}, currentLabel ? t("Update label") : t("Save label"));
+    const saveBtn = el("button",{class:"btn"}, t("Save label"));   // the label words of every page (T0389)
     const clearBtn = el("button",{class:"btn"}, t("Remove label"));   // One name with Manage's label list (T0389).
     clearBtn.disabled = !currentLabel;
     clearBtn.title = currentLabel ? t("Remove label \"{label}\"", { label: currentLabel }) : t("No label to remove");

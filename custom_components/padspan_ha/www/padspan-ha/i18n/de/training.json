@@ -439,7 +439,6 @@
 "UI Structure — choose which extra tabs appear in the main menu in Advanced and Development mode instead of under More tools.": "UI-Struktur — wähle, welche zusätzlichen Tabs in Erweitert und Entwicklung im Hauptmenü erscheinen statt unter Weitere Werkzeuge.",
 "Quiet Mode — switched with the Quiet tick at the top of Overview. Hides unidentified devices to reduce clutter, so only tagged and followed ones show.": "Ruhiger Modus — geschaltet mit dem Häkchen Ruhig oben in der Übersicht. Blendet unerkannte Geräte aus, damit es übersichtlicher wird; nur benannte und verfolgte bleiben sichtbar.",
 "Manage is in the main menu in Advanced and Development mode, and under More tools in Basic.": "Verwalten ist in Erweitert und Entwicklung im Hauptmenü und in Einfach unter Weitere Werkzeuge.",
-"Data — remove device names (BLE Device Labels → \"Untag\"), clean up orphan room shapes and phantom entries, delete Home Assistant entities, areas or maps, Backup & Restore, and reload the integration. Live mode only.": "Daten — Gerätenamen entfernen (BLE-Gerätenamen → „Namen entfernen“), verwaiste Raumformen und Phantomeinträge aufräumen, Entitäten, Bereiche oder Karten von Home Assistant löschen, Sichern und Wiederherstellen und die Integration neu laden. Nur im Modus „Live“.",
 "HA Entities — which entities PadSpan creates, and the MQTT, ESPresense (with the ESPresense Companion import) and Tasmota connections.": "HA-Entitäten — welche Entitäten PadSpan anlegt, und die Anbindungen an MQTT, ESPresense (mit dem Import aus ESPresense Companion) und Tasmota.",
 "Beacon Characteristics — a report of how each beacon reads.": "Beacon-Eigenschaften — ein Bericht darüber, wie jedes Beacon gelesen wird.",
 "History — opens History → Movement, the saved room changes.": "Verlauf — öffnet Verlauf → Movement, die gespeicherten Raumwechsel.",
@@ -463,5 +462,6 @@
 "Add label": "Name hinzufügen",
 "Label": "Name",
 "Remove label": "Name entfernen",
-"Remove label, then the question's yes: two clicks prevent accidents.": "Namen entfernen, dann Ja in der Frage: Zwei Klicks verhindern Versehen."
+"Remove label, then the question's yes: two clicks prevent accidents.": "Namen entfernen, dann Ja in der Frage: Zwei Klicks verhindern Versehen.",
+"Data — remove device names (BLE Device Labels → \"Remove label\"), clean up orphan room shapes and phantom entries, delete Home Assistant entities, areas or maps, Backup & Restore, and reload the integration. Live mode only.": "Daten — Gerätenamen entfernen (BLE-Gerätenamen → „Name entfernen“), verwaiste Raumformen und Phantomeinträge aufräumen, Entitäten, Bereiche oder Karten von Home Assistant löschen, Sichern und Wiederherstellen und die Integration neu laden. Nur im Modus „Live“."
 }

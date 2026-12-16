@@ -439,7 +439,6 @@
 "UI Structure — choose which extra tabs appear in the main menu in Advanced and Development mode instead of under More tools.": "Structure de l’interface — choisissez quels onglets supplémentaires apparaissent dans le menu principal en modes Avancé et Développement plutôt que sous Plus d’outils.",
 "Quiet Mode — switched with the Quiet tick at the top of Overview. Hides unidentified devices to reduce clutter, so only tagged and followed ones show.": "Mode discret — activé par la case Discret en haut de l’Aperçu. Masque les appareils non identifiés pour alléger l’affichage : seuls ceux libellés ou suivis restent visibles.",
 "Manage is in the main menu in Advanced and Development mode, and under More tools in Basic.": "Gérer figure dans le menu principal en modes Avancé et Développement, et sous Plus d’outils en mode Simple.",
-"Data — remove device names (BLE Device Labels → \"Untag\"), clean up orphan room shapes and phantom entries, delete Home Assistant entities, areas or maps, Backup & Restore, and reload the integration. Live mode only.": "Données — retirer des noms d’appareils (Libellés des appareils BLE → « Retirer le libellé »), nettoyer les formes de pièces orphelines et les entrées fantômes, supprimer des entités, des pièces ou des plans de Home Assistant, Sauvegarde et restauration, et recharger l’intégration. Mode « En direct » uniquement.",
 "HA Entities — which entities PadSpan creates, and the MQTT, ESPresense (with the ESPresense Companion import) and Tasmota connections.": "Entités HA — les entités que crée PadSpan, et les connexions MQTT, ESPresense (avec l’import depuis ESPresense Companion) et Tasmota.",
 "Beacon Characteristics — a report of how each beacon reads.": "Caractéristiques des balises — un rapport sur la façon dont chaque balise est lue.",
 "History — opens History → Movement, the saved room changes.": "Historique — ouvre Historique → Movement, les changements de pièce enregistrés.",
@@ -463,5 +462,6 @@
 "Add label": "Ajouter un libellé",
 "Label": "Libellé",
 "Remove label": "Retirer le libellé",
-"Remove label, then the question's yes: two clicks prevent accidents.": "Retirer le libellé, puis Oui dans la question : deux clics évitent les accidents."
+"Remove label, then the question's yes: two clicks prevent accidents.": "Retirer le libellé, puis Oui dans la question : deux clics évitent les accidents.",
+"Data — remove device names (BLE Device Labels → \"Remove label\"), clean up orphan room shapes and phantom entries, delete Home Assistant entities, areas or maps, Backup & Restore, and reload the integration. Live mode only.": "Données — retirer des noms d’appareils (Libellés des appareils BLE → « Retirer le libellé »), nettoyer les formes de pièces orphelines et les entrées fantômes, supprimer des entités, des pièces ou des plans de Home Assistant, Sauvegarde et restauration, et recharger l’intégration. Mode « En direct » uniquement."
 }

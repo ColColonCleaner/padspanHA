@@ -42,7 +42,6 @@
 "Total": "Total",
 "Entities": "Entités",
 "Tagged": "Libellé",
-"Untagged": "Sans libellé",
 "Missing": "Manquant",
 "Search name, address, room…": "Chercher un nom, une adresse, une pièce…",
 "All": "Tous",
@@ -265,5 +264,6 @@
 "Failed to remove label.": "Libellé non retiré.",
 "Delete": "Supprimer",
 "Add label": "Ajouter un libellé",
-"Label": "Libellé"
+"Label": "Libellé",
+"Unnamed": "Sans libellé"
 }

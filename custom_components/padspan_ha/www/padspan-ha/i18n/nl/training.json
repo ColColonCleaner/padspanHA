@@ -439,7 +439,6 @@
 "UI Structure — choose which extra tabs appear in the main menu in Advanced and Development mode instead of under More tools.": "UI-structuur — kies welke extra tabbladen in Geavanceerd en Ontwikkeling in het hoofdmenu staan in plaats van onder Meer hulpmiddelen.",
 "Quiet Mode — switched with the Quiet tick at the top of Overview. Hides unidentified devices to reduce clutter, so only tagged and followed ones show.": "Stille modus — aan en uit met het vinkje Stil boven aan het Overzicht. Verbergt niet-herkende apparaten voor minder rommel, zodat alleen gelabelde en gevolgde zichtbaar blijven.",
 "Manage is in the main menu in Advanced and Development mode, and under More tools in Basic.": "Beheren staat in Geavanceerd en Ontwikkeling in het hoofdmenu en in Eenvoudig onder Meer hulpmiddelen.",
-"Data — remove device names (BLE Device Labels → \"Untag\"), clean up orphan room shapes and phantom entries, delete Home Assistant entities, areas or maps, Backup & Restore, and reload the integration. Live mode only.": "Gegevens — apparaatnamen verwijderen (Labels van BLE-apparaten → “Label weghalen”), verweesde kamervormen en spookvermeldingen opruimen, entiteiten, ruimtes of kaarten van Home Assistant verwijderen, Back-up en herstel, en de integratie herladen. Alleen in “Live”.",
 "HA Entities — which entities PadSpan creates, and the MQTT, ESPresense (with the ESPresense Companion import) and Tasmota connections.": "HA-entiteiten — welke entiteiten PadSpan aanmaakt, en de koppelingen met MQTT, ESPresense (met de import uit ESPresense Companion) en Tasmota.",
 "Beacon Characteristics — a report of how each beacon reads.": "Bakeneigenschappen — een rapport over hoe elk baken wordt gelezen.",
 "History — opens History → Movement, the saved room changes.": "Geschiedenis — opent Geschiedenis → Movement, de opgeslagen kamerwissels.",
@@ -463,5 +462,6 @@
 "Add label": "Label toevoegen",
 "Label": "Label",
 "Remove label": "Label weghalen",
-"Remove label, then the question's yes: two clicks prevent accidents.": "Label weghalen, dan Ja in de vraag: twee klikken voorkomen ongelukjes."
+"Remove label, then the question's yes: two clicks prevent accidents.": "Label weghalen, dan Ja in de vraag: twee klikken voorkomen ongelukjes.",
+"Data — remove device names (BLE Device Labels → \"Remove label\"), clean up orphan room shapes and phantom entries, delete Home Assistant entities, areas or maps, Backup & Restore, and reload the integration. Live mode only.": "Gegevens — apparaatnamen verwijderen (Labels van BLE-apparaten → “Label weghalen”), verweesde kamervormen en spookvermeldingen opruimen, entiteiten, ruimtes of kaarten van Home Assistant verwijderen, Back-up en herstel, en de integratie herladen. Alleen in “Live”."
 }

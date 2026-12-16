@@ -220,7 +220,7 @@ function _renderAll(ctx) {
       _mkDevKpi(String(allDevices.length), t("Total"), "all"),
       _mkDevKpi(String(entityCount), t("Entities"), "entity"),
       _mkDevKpi(String(taggedCount), t("Tagged"), "tagged"),
-      _mkDevKpi(String(untaggedCount), t("Untagged"), "untagged"),
+      _mkDevKpi(String(untaggedCount), t("Unnamed"), "untagged"),
       missingCount ? _mkDevKpi(String(missingCount), t("Missing"), "missing") : null,
     ].filter(Boolean)),
   ]);
@@ -241,7 +241,7 @@ function _renderAll(ctx) {
     }),
     filterBtn("all", t("All"), allDevices.length),
     filterBtn("tagged", t("Named"), entityCount + taggedCount),
-    filterBtn("untagged", t("Untagged"), untaggedCount),
+    filterBtn("untagged", t("Unnamed"), untaggedCount),
     missingCount > 0 ? filterBtn("missing", t("Missing"), missingCount) : null,
   ].filter(Boolean));
 
@@ -252,7 +252,7 @@ function _renderAll(ctx) {
                     : d.type === "private_ble"  ? el("span", { class: "badge", style: "font-size:10px;background:#1a2a3a;color:#7dd3fc;border-color:#1e4976" }, "Private BLE")
                     : d.type === "ibeacon"      ? el("span", { class: "badge", style: "font-size:10px;background:#2a1a3a;color:#c4b5fd;border-color:#5b21b6" }, "iBeacon")
                     : d.tagged                  ? el("span", { class: "badge", style: "font-size:10px" }, t("Tagged"))
-                    : el("span", { class: "badge warn", style: "font-size:10px" }, t("Untagged"));
+                    : el("span", { class: "badge warn", style: "font-size:10px" }, t("Unnamed"));
 
     const statusBadge = d.missing
       ? el("span", { class: "pill bad" }, t("MISSING"))
@@ -297,7 +297,7 @@ function _renderAll(ctx) {
       }}, label ? t("Relabel") : t("Add label")));
     }
 
-    // Delete/Untag button
+    // The Remove label button
     if (d.tagged && d.type !== "entity") {
       btns.push(el("button", { class: "btn tiny", style: "font-size:10px;padding:2px 6px;color:#f87171;border-color:#7f1d1d", onclick: async () => {
         if (!(await ask(ctx, { danger: true, yes: t("Remove label"), text: t("Remove tag \"{name}\" ({id})?", { name: d.name, id: d.id }) }))) return;
