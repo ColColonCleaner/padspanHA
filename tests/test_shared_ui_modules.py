@@ -30,7 +30,8 @@ def run() -> dict:
     return json.loads(lines[-1])
 
 
-@pytest.mark.parametrize("prefix", ["format:", "live:", "moment:", "sort:", "table:", "ask:", "calpoints:", "marks:"])
+@pytest.mark.parametrize("prefix", ["format:", "live:", "moment:", "sort:", "table:", "ask:", "calpoints:", "marks:",
+                                    "readings:"])
 def test_the_harness_covers_each_part(run, prefix) -> None:
     got = {k: v for k, v in run["cases"].items() if k.startswith(prefix)}
     assert got, f"no {prefix} case ran: {sorted(run['cases'])}"
@@ -200,6 +201,17 @@ def test_the_unlock_and_the_alarm_ask_in_the_one_box() -> None:
     fn = fn[:fn.index("\n}\n")]
     assert "return ASK.overlayAsk({ title: question, yes: yesLabel," in fn and "createElement" not in fn
     assert 'need: true } : null });' in fn
+
+
+def test_each_collection_list_stands_strongest_first() -> None:
+    """The order runs in node (the readings: cases). Here only that Pin & Listen's three lists of a collection's
+    receivers (the list when it starts, the live one, and Collection complete) take it, and none sorts or leaves
+    the order alone by itself: Collection complete stood in the order the receivers first answered (T0389)."""
+    cal = (_WWW / "views" / "calibration.js").read_text(encoding="utf-8")
+    assert cal.count("RD.strongestFirst(cs.readings)") == 3
+    # The save panel counts the samples and builds the saved point from its own entries; no row loop may.
+    assert not re.search(r"for \(const \[src, rd\] of (Object\.entries\(cs\.readings|readingsEntries)", cal), \
+        "a collection list draws the readings in their own order again"
 
 
 def test_every_2d_map_zooms_to_the_one_limit() -> None:

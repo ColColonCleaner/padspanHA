@@ -161,7 +161,9 @@ def test_a_quick_look_that_times_out_or_cant_reach_the_ai_is_not_followed_by_a_f
 def test_each_read_keeps_photo_timeout_s(monkeypatch, tmp_path, disk):
     """A slow quick look times out at PHOTO_TIMEOUT_S, plainly, and no full read
     makes the wait longer; a slow kind read the same."""
-    monkeypatch.setattr(P, "PHOTO_TIMEOUT_S", 0.05)
+    # 0.5 s, far from both the slow reads (5 s) and the quick ones (0.01 s): at 0.05 s a quick read under a full
+    # parallel run (a sleep waits for the system clock's tick on Windows) passed the limit now and then (T0389).
+    monkeypatch.setattr(P, "PHOTO_TIMEOUT_S", 0.5)
     monkeypatch.setattr(P, "PHOTO_BUDGET_S", 10.0)
     monkeypatch.setattr(P, "READ_MIN_S", 0.0)
     h, conn, ai, media, counted = _setup(monkeypatch, tmp_path, [dict(_FULL)], delays=[5])

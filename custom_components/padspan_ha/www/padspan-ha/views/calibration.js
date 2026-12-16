@@ -144,6 +144,7 @@ const FOCUS = await import(`./focus.js${new URL(import.meta.url).search}`);
 const CU = await import(`./cleanup_card.js${new URL(import.meta.url).search}`).catch(() => null);
 const { ask } = await import(`./ask.js${new URL(import.meta.url).search}`);
 const DT = await import(`./data_table.js${new URL(import.meta.url).search}`);
+const RD = await import(`./readings.js${new URL(import.meta.url).search}`);
 const LT = await import(`./live_time.js${new URL(import.meta.url).search}`);
 const CP = await import(`./cal_points.js${new URL(import.meta.url).search}`);
 const { isPinnedIn, beaconFill } = await import(`./map_marks.js${new URL(import.meta.url).search}`);
@@ -1382,9 +1383,8 @@ function _buildCollectionUI(ctx, el, cs) {
   cs._scanEl = scanDiv;     // store ref so loop can update without document.getElementById
   // Populate immediately from any readings already accumulated
   const { el: elHelper } = ctx.helpers;
-  for (const [src, rd] of Object.entries(cs.readings || {})) {
-    const mean = rd.samples.length ? rd.samples.reduce((a, b) => a + b, 0) / rd.samples.length : -100;
-    scanDiv.appendChild(_rssiRow(elHelper, _rxLine(ctx, src, rd.name), Math.round(mean), rd.samples.length, null, cs._txPower, _plOpts(ctx, src)));
+  for (const { src, rd, mean } of RD.strongestFirst(cs.readings)) {   // a list of signals: strongest first
+    scanDiv.appendChild(_rssiRow(elHelper, _rxLine(ctx, src, rd.name), Math.round(mean ?? -100), rd.samples.length, null, cs._txPower, _plOpts(ctx, src)));
   }
   wrap.appendChild(scanDiv);
 
@@ -1468,15 +1468,10 @@ function _startCollection(ctx, cs, _snap, _mapData) {
       t("Poll #{n}", { n: cs._pollCount }) + "  ·  " + tn(total, "1 sample collected", "{n} samples collected");
     if (cs._scanEl) {
       cs._scanEl.innerHTML = "";
-      const sorted = Object.entries(cs.readings).sort((a, b) => {
-        const ma = a[1].samples.length ? a[1].samples.reduce((x,y)=>x+y,0)/a[1].samples.length : -200;
-        const mb = b[1].samples.length ? b[1].samples.reduce((x,y)=>x+y,0)/b[1].samples.length : -200;
-        return mb - ma;
-      });
+      const sorted = RD.strongestFirst(cs.readings);
       if (sorted.length) {
-        for (const [src, rd] of sorted) {
-          const mean = rd.samples.reduce((a, b) => a + b, 0) / rd.samples.length;
-          cs._scanEl.appendChild(_rssiRow(el, _rxLine(ctx, src, rd.name), Math.round(mean), rd.samples.length, null, cs._txPower, _plOpts(ctx, src)));
+        for (const { src, rd, mean } of sorted) {
+          cs._scanEl.appendChild(_rssiRow(el, _rxLine(ctx, src, rd.name), Math.round(mean ?? -100), rd.samples.length, null, cs._txPower, _plOpts(ctx, src)));
         }
       } else {
         cs._scanEl.appendChild(el("div", { style: "font-size:12px;color:#f59e0b;text-align:center;padding:8px" },
@@ -1511,9 +1506,9 @@ function _buildSavePanel(ctx, el, cs, calData, mapData) {
 
   // Per-scanner summary
   if (readingsEntries.length) {
-    for (const [src, rd] of readingsEntries) {
-      const mean = rd.samples.length ? rd.samples.reduce((a, b) => a + b, 0) / rd.samples.length : -100;
-      wrap.appendChild(_rssiRow(el, _rxLine(ctx, src, rd.name), Math.round(mean), rd.samples.length, null, cs._txPower, _plOpts(ctx, src)));
+    // A list of signals: strongest first. It came in the order the receivers first answered (T0389).
+    for (const { src, rd, mean } of RD.strongestFirst(cs.readings)) {
+      wrap.appendChild(_rssiRow(el, _rxLine(ctx, src, rd.name), Math.round(mean ?? -100), rd.samples.length, null, cs._txPower, _plOpts(ctx, src)));
     }
   } else {
     wrap.appendChild(el("div", { style: "font-size:12px;color:#f59e0b;margin-bottom:8px" },

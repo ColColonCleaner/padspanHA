@@ -122,6 +122,22 @@ check("table: a redraw keeps the order the user chose", [...again.querySelectorA
     && ![MK.HEARD_FILL, MK.BEACON_FILL].includes(MK.PIN_FILL));
 }
 
+// ── readings ─────────────────────────────────────────────────────────────────
+// A collection's receivers as a list of signals (views/readings.js, T0389): Pin & Listen's "Collection complete"
+// showed the order they first answered, -34 dBm, -75 dBm, -65 dBm, -54 dBm ... (the owner's screenshot).
+{
+  const RD = await import(pathToFileURL(VIEWS + "readings.js").href);
+  const rd = (...s) => ({ name: "", samples: s });
+  const got = RD.strongestFirst({ gb: rd(-34, -34), hci0: rd(-75), b1: rd(-66, -64), off: rd(-54), ws: rd(-78), none: rd() });
+  check("readings: strongest mean first, as the screenshot's receivers should stand",
+    got.map(r => r.src).join(" ") === "gb off b1 hci0 ws none", got.map(r => `${r.src}:${r.mean}`));
+  check("readings: a receiver with no sample has no mean and stands last",
+    RD.meanRssi(rd()) === null && got[got.length - 1].src === "none");
+  const tie = RD.strongestFirst({ a: rd(-60), b: rd(-60), c: rd(-60) });
+  check("readings: equal means keep their order", tie.map(r => r.src).join("") === "abc");
+  check("readings: nothing collected is an empty list", RD.strongestFirst(null).length === 0 && RD.strongestFirst({}).length === 0);
+}
+
 // ── ask ──────────────────────────────────────────────────────────────────────
 // A dialog host like panel.js: openModal keeps the close callback, closeModal calls it once.
 const ASK = await import(pathToFileURL(VIEWS + "ask.js").href);
