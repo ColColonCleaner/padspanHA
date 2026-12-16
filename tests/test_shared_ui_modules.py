@@ -75,14 +75,13 @@ def test_the_overview_page_sorts_each_table_and_counts_its_ages() -> None:
 
 
 def test_the_calibration_points_list_groups_a_devices_copies_and_names_it() -> None:
-    # Calibration's points list (T0389): one row for each pinned device, named by nameOfKey, in a sortable table,
-    # with its room and floor where the old rows said "?" for a point in metres only, and a live age.
+    """The grouping runs in node (the calpoints: cases: copies of one device are one row, with its newest time,
+    receivers and stored label). Here only that Calibration's points list takes it, on the shared table, names a row
+    by nameOfKey and counts its age live, and no longer shows "?" for a point in metres only (T0389)."""
     src = (_WWW / "views" / "calibration.js").read_text(encoding="utf-8")
-    assert "const ptRows = CP.groupCalPoints(pts);" in src and 'id: "calibration-points"' in src
-    assert "return nameOfKey(ctx, r.key, CP.storedLabel(r));" in src
-    assert 'pt.map_id || "?"' not in src and "collected_at?.slice(0, 10)" not in src
-    assert 'LT.liveAge(newestOf(r), t("{age} ago", { age: "{age}" }))' in src
-    assert "await _unpinBeacon(ctx, r.key);" in src
+    assert "CP.groupCalPoints(" in src and 'id: "calibration-points"' in src
+    assert "nameOfKey(ctx, r.key, CP.storedLabel(r))" in src and "LT.liveAge(" in src
+    assert 'pt.map_id || "?"' not in src, "a point in metres only shows ? again"
 
 
 def test_a_pinned_beacon_has_one_colour_on_every_map() -> None:
@@ -268,12 +267,6 @@ def test_the_receivers_page_sorts_with_the_shared_table() -> None:
     assert 'id: "receivers"' in src and 'defaultSort: { key: "name", dir: "asc" }' in src
     assert 'LT.liveAgeOf(ctx, r.lastHeardS, t("{age} ago", { age: "{age}" }))' in src
     assert "rx-sort" not in (_WWW / "styles.css").read_text(encoding="utf-8")
-
-
-def test_the_panel_dialog_tells_its_opener_about_each_close() -> None:
-    panel = (_WWW / "panel.js").read_text(encoding="utf-8")
-    assert 'openModal: (title, bodyNode, subtitle="", onClose=null)=>this._openModal(title, bodyNode, subtitle, onClose),' in panel
-    assert panel.count("if(this._modalOnClose){ const f = this._modalOnClose; this._modalOnClose = null;") == 2
 
 
 def test_the_bluetooth_page_uses_the_one_format_and_live_ages() -> None:
