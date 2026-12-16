@@ -146,6 +146,38 @@ function host() {
   check("ask: askText answers the trimmed text, and Cancel answers null",
     (await p) === "Keys" && await (async () => { const q = ASK.askText(h.ctx, {}); h.btn("no").click(); return (await q) === null; })());
 }
+// With no panel dialog (the sidebar Atlas, a wall screen, the WLED workbench): the box over the page (overlayAsk), the
+// one that lights_map.js confirmAsk opens for an unlock and the alarm's code (T0389).
+{
+  const box = () => document.body.querySelector("[data-ask-box]");
+  const pick = (which) => box() && box().querySelector(`[data-ask="${which}"]`);
+  const p = ASK.ask({}, { text: "Delete preset 3?", yes: "Delete", danger: true });
+  const b = box();
+  check("ask: with no panel dialog, a box over the page asks, labelled by its question",
+    !!b && b.getAttribute("role") === "alertdialog" && b.getAttribute("aria-label") === "Delete preset 3?"
+      && txt(pick("yes")) === "Delete" && !!pick("no"), b && txt(b));
+  pick("yes").click();
+  check("ask: the box answers true for yes, and goes", (await p) === true && box() === null);
+  const q = ASK.ask(null, { text: "Sure?" });
+  pick("no").click();
+  check("ask: the box answers false for Cancel", (await q) === false && box() === null);
+  const r = ASK.askText({}, { text: "New name", value: "  Porch  " });
+  check("ask: the box's field holds the value given", pick("text") && pick("text").value === "  Porch  ");
+  pick("yes").click();
+  check("ask: askText in the box answers the trimmed text", (await r) === "Porch");
+  const s = ASK.tell({}, { text: "Saved" });
+  check("ask: tell in the box has one button", !!pick("yes") && !pick("no"));
+  pick("yes").click();
+  check("ask: tell in the box resolves once it closes", (await s) === undefined && box() === null);
+  // The alarm's code: yes does nothing until a code is typed, and the field is empty again once the box closes.
+  const c = ASK.overlayAsk({ title: "Disarm house?", yes: "Disarm", field: { type: "password", need: true } });
+  const f = pick("text");
+  pick("yes").click();
+  check("ask: a needed field keeps the box open while it is empty", !!box());
+  f.value = "1234";
+  pick("yes").click();
+  check("ask: the box answers the code typed, and keeps no copy of it", (await c) === "1234" && f.value === "" && box() === null);
+}
 
 // ── calpoints ────────────────────────────────────────────────────────────────
 // Calibration's points list (views/cal_points.js): a pinned device's automatic copies are one row (T0389).

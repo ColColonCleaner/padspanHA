@@ -29,6 +29,7 @@
 const _q = new URL(import.meta.url).search;
 const M = await import(`./wled_model.js${_q}`);
 const { C, S, h, check, select, numberBox, errText, reportCfg } = await import(`./wled_ui.js${_q}`);
+const { ask } = await import(`./ask.js${_q}`);   // a box over the page: the workbench has no panel dialog
 const { rememberLook } = await import(`./wled_tab_look.js${_q}`);
 
 const GROUPS = [1, 2, 3, 4, 5, 6, 7, 8];
@@ -174,10 +175,10 @@ function joinCard(ctx, host, x) {
 
 async function switchJoin(ctx, to) {
   const toPadspan = to === "padspan";
-  if (!confirm(toPadspan
+  if (!(await ask(ctx, { text: toPadspan
     ? "Let PadSpan give this light its instructions?\n\nWLED's own sync is switched off on this device — its sync settings are "
       + "kept, and a backup is taken first — and PadSpan sends the remembered look every time it turns the light on."
-    : "Give this light back to WLED sync?\n\nThe sync settings it had before PadSpan are put back.")) return;
+    : "Give this light back to WLED sync?\n\nThe sync settings it had before PadSpan are put back." }))) return;
   ctx.joinBusy = true;
   ctx.joinReport = null;
   ctx.repaint();
@@ -361,8 +362,8 @@ async function teamCard(ctx, host) {
     // Back to WLED sync: every member gets its sync from before PadSpan
     // (the backend), then the team's group is set on each, as for a new team.
     const runByWled = async () => {
-      if (!confirm(`Run "${mine.name}" by WLED sync again?\n\nEvery member gets back the sync settings it had before PadSpan, `
-        + `then the team's sync group ${mine.group} is set up on each device again.`)) return;
+      if (!(await ask(ctx, { text: `Run "${mine.name}" by WLED sync again?\n\nEvery member gets back the sync settings it had before PadSpan, `
+        + `then the team's sync group ${mine.group} is set up on each device again.` }))) return;
       const r = await teamMode(ctx, mine, "mirror");
       if (!r) { await failedSwitch(); return; }
       listHash = r.hash;
@@ -392,8 +393,8 @@ async function teamCard(ctx, host) {
       await ctx.reload();
     };
     const runByPadspan = async () => {
-      if (!confirm(`Run "${mine.name}" by PadSpan?\n\n${TEAM_PADSPAN_TEXT} Each is backed up first, and its sync settings `
-        + "are put back if the team goes back to WLED sync.")) return;
+      if (!(await ask(ctx, { text: `Run "${mine.name}" by PadSpan?\n\n${TEAM_PADSPAN_TEXT} Each is backed up first, and its sync settings `
+        + "are put back if the team goes back to WLED sync." }))) return;
       const r = await teamMode(ctx, mine, "padspan");
       if (!r) { await failedSwitch(); return; }
       const liveOnly = (r.members || []).filter(m => m.sync_off === "live");
@@ -420,7 +421,7 @@ async function teamCard(ctx, host) {
       row.appendChild(btn(S.btn + `;color:${C.red}`, incomplete ? "Break up (retry)" : "Break up the team", async () => {
         const held = await stuckNow();
         if (held.length) { ctx.toast(`Give ${held.map(nameOf).join(", ")} back to WLED sync first`, true); return; }
-        if (!confirm(`Break up "${mine.name}"? Each device gets back the sync settings it had before the team.`)) return;
+        if (!(await ask(ctx, { danger: true, text: `Break up "${mine.name}"? Each device gets back the sync settings it had before the team.` }))) return;
         // A team PadSpan runs goes back to WLED sync first (every member's
         // sync from before PadSpan), then breaks up as any team does.
         let team = mine;
@@ -443,10 +444,10 @@ async function teamCard(ctx, host) {
         } catch (e) { ctx.toast("Couldn't update the team list: " + errText(e), true); }
       }));
       row.appendChild(btn(S.btn, "Forget", async () => {
-        if (!confirm(`Forget "${mine.name}" without changing any device?\n\n` + (byPadspan
+        if (!(await ask(ctx, { yes: "Forget", text: `Forget "${mine.name}" without changing any device?\n\n` + (byPadspan
           ? "Their sync stays switched off by PadSpan and each keeps its own look; switch each back to WLED sync on its own Sync & team tab."
           : `Their sync settings stay as they are now, so they keep following sync group ${mine.group}. `
-            + "Setting up another team on that group would make them follow it."))) return;
+            + "Setting up another team on that group would make them follow it.") }))) return;
         try { await saveTeams(teams.filter(t => t !== mine)); ctx.toast("Team forgotten"); teamCard(ctx, ctx.teamHost || host); }
         catch (e) { ctx.toast("Couldn't update the team list: " + errText(e), true); }
       }, "Remove the team from PadSpan without touching the devices"));
@@ -526,11 +527,11 @@ async function teamCard(ctx, host) {
       } catch (e) { /* offline: can't tell */ }
     }
     status.remove();
-    if (!confirm(`Set up "${team.name}" on sync group ${team.group}?\n\n${me.name} will send only on group ${team.group}; `
+    if (!(await ask(ctx, { text: `Set up "${team.name}" on sync group ${team.group}?\n\n${me.name} will send only on group ${team.group}; `
       + `${team.followers.map(nameOf).join(", ")} will follow only group ${team.group} (they stop following any other group). `
       + "Each device is backed up first, and a break-up puts every device's sync settings back."
       + (listening.length ? `\n\n⚠ ${listening.join(", ")} already follow group ${team.group} and would follow ${me.name} too. `
-        + "Cancel and pick another group unless that's what you want." : ""))) return;
+        + "Cancel and pick another group unless that's what you want." : "") }))) return;
     // 3. Recorded before any device changes, as not finished on every
     //    member: a failure, a closed card or a reload leaves a team that a
     //    break-up can undo, never devices changed with nothing recorded.

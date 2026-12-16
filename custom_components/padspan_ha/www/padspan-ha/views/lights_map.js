@@ -49,6 +49,10 @@ const FIT = await import(`./atlas_fit.js${new URL(import.meta.url).search}`)
 // Escape, Tab and the focus for the cards and sheets below (dialog_keys.js):
 // Escape does what ✕ does, Tab stays in the card, and the focus goes back to
 // what opened it. Optional: missing, they close with ✕ or a tap outside, as before.
+// The one dialog of a view with no panel dialog (views/ask.js overlayAsk): confirmAsk below opens it. Where it cannot
+// load, each question answers no, so nothing unlocks, arms or changes.
+const ASK = await import(`./ask.js${new URL(import.meta.url).search}`)
+  .catch(err => { console.warn("PadSpan: ask failed to load", err); return { overlayAsk: async () => false }; });
 const KEYS = await import(`./dialog_keys.js${new URL(import.meta.url).search}`)
   .catch(err => { console.warn("PadSpan: dialog_keys failed to load", err); return null; });
 const _holdKeys = (box, o) => (KEYS ? KEYS.holdKeys(box, o) : () => {});
@@ -444,67 +448,10 @@ export function confirmUnlock(name){
 // (alarm_panel.js) asks here too, with a field for the panel's code when it
 // wants one (code: "number" or "text"): then it resolves the code typed, and
 // its button does nothing until there is one. The code is never kept.
+// The box is views/ask.js overlayAsk, the one dialog of every view with no panel dialog (T0389).
 export function confirmAsk(question, yesLabel, { code = null } = {}){
-  return new Promise((resolve) => {
-    const el = _mkEl;
-    const overlay = document.createElement("div");
-    overlay.style.cssText = "position:fixed;inset:0;background:rgba(3,8,5,.62);z-index:10002;"
-      + "display:flex;align-items:center;justify-content:center;"
-      + "backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)";
-    let done = false, release = () => {}, field = null;
-    const onKey = (e) => { if (e && e.key === "Escape") finish(false); };
-    const finish = (ok) => {
-      if (done) return;
-      done = true;
-      document.removeEventListener("keydown", onKey, true);
-      overlay.remove();
-      release();
-      if (field) field.value = "";
-      resolve(ok);
-    };
-    const yes = () => {
-      if (!field) { finish(true); return; }
-      const typed = String(field.value || "");
-      if (!typed) { try { field.focus(); } catch (_) { /* no focus to give */ } return; }
-      finish(typed);
-    };
-    overlay.addEventListener("click", e => { if (e.target === overlay) finish(false); });
-    const box = el("div", { role: "alertdialog", "aria-label": question, style:
-      "background:linear-gradient(180deg,#101f15,#0b1710);border:1px solid rgba(120,190,155,.26);"
-      + "border-radius:16px;padding:20px;width:300px;max-width:90vw;"
-      + "color:#e2e8f0;font-family:Inter,system-ui,sans-serif;"
-      + "box-shadow:0 20px 60px rgba(0,0,0,.65)" });
-    box.appendChild(el("div", { style: "font-weight:700;font-size:15px;margin-bottom:14px" }, question));
-    if (code) {
-      field = el("input", { type: "password", autocomplete: "off", "aria-label": t("Code"), placeholder: t("Code"),
-        inputmode: code === "number" ? "numeric" : "text",
-        style: "box-sizing:border-box;width:100%;margin-bottom:12px;padding:9px 10px;font-size:15px;border-radius:10px;"
-          + "background:#0a140e;color:#e2e8f0;border:1px solid rgba(120,190,155,.3)",
-        onkeydown: (e) => { if (e && e.key === "Enter") { e.preventDefault(); yes(); } } });
-      box.appendChild(field);
-    }
-    const no = el("button", {
-      style: "padding:9px 14px;font-size:13px;border-radius:10px;cursor:pointer;"
-        + "background:rgba(255,255,255,.04);border:1px solid rgba(120,190,155,.18);color:#94a3b8",
-      onclick: (e) => { e.stopPropagation(); finish(false); },
-    }, t("Cancel"));
-    box.appendChild(el("div", { style: "display:flex;gap:8px" }, [
-      el("button", {
-        style: "flex:1;padding:9px;font-weight:700;font-size:13px;border-radius:10px;cursor:pointer;"
-          + "background:#2d6a4f;color:#e2e8f0;border:1px solid #52b788",
-        onclick: (e) => { e.stopPropagation(); yes(); },
-      }, yesLabel),
-      no,
-    ]));
-    overlay.appendChild(box);
-    document.body.appendChild(overlay);
-    // Escape is Cancel (dialog_keys.js; without it, the listener here).
-    if (KEYS) release = _holdKeys(box, { close: () => finish(false), modal: true, focus: field || no });
-    else document.addEventListener("keydown", onKey, true);
-    // Enter on a keyboard must not say yes by itself: Cancel has the focus,
-    // or the code field, where Enter says yes only once a code is typed.
-    try { (field || no).focus(); } catch (_) { /* no focus to give */ }
-  });
+  return ASK.overlayAsk({ title: question, yes: yesLabel,
+    field: code ? { type: "password", inputmode: code === "number" ? "numeric" : "text", placeholder: t("Code"), label: t("Code"), need: true } : null });
 }
 
 // Home Assistant's own more-info dialog for an entity. Home Assistant listens

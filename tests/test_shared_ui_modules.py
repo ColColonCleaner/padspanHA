@@ -175,6 +175,26 @@ def test_these_pages_ask_in_the_panel_dialog(page) -> None:
     assert "await import(`./ask.js" in src
 
 
+@pytest.mark.parametrize("page", ["wled_advanced", "wled_tab_backup", "wled_tab_leds", "wled_tab_look", "wled_tab_presets",
+                                  "wled_tab_settings", "wled_tab_sync"])
+def test_the_wled_workbench_asks_in_the_box_over_the_page(page) -> None:
+    # The WLED workbench runs in the Lights popover with no panel dialog: views/ask.js opens its box over the page
+    # (overlayAsk), the same box as the unlock and the alarm's code (T0389).
+    import re
+    src = (_WWW / "views" / f"{page}.js").read_text(encoding="utf-8")
+    code = re.sub(r"(?m)^\s*//.*$|\s//[^\n\"'`]*$", "", src)
+    assert not re.search(r"(?<![\w.])(?:confirm|prompt|alert)\s*\(", code), "a browser dialog: use views/ask.js"
+    assert "await import(`./ask.js${_q}`)" in src
+
+
+def test_the_unlock_and_the_alarm_ask_in_the_one_box() -> None:
+    lm = (_WWW / "views" / "lights_map.js").read_text(encoding="utf-8")
+    fn = lm[lm.index("export function confirmAsk("):]
+    fn = fn[:fn.index("\n}\n")]
+    assert "return ASK.overlayAsk({ title: question, yes: yesLabel," in fn and "createElement" not in fn
+    assert 'need: true } : null });' in fn
+
+
 def test_the_panel_dialog_tells_its_opener_about_each_close() -> None:
     panel = (_WWW / "panel.js").read_text(encoding="utf-8")
     assert 'openModal: (title, bodyNode, subtitle="", onClose=null)=>this._openModal(title, bodyNode, subtitle, onClose),' in panel

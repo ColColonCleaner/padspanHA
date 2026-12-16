@@ -18,6 +18,7 @@
 const _q = new URL(import.meta.url).search;
 const M = await import(`./wled_model.js${_q}`);
 const { C, S, h, check, errText } = await import(`./wled_ui.js${_q}`);
+const { ask } = await import(`./ask.js${_q}`);   // a box over the page: the workbench has no panel dialog
 
 const when = (at) => {
   const d = new Date(Number(at) * 1000);
@@ -52,8 +53,8 @@ export async function rememberLook(ctx, { team = false } = {}) {
   const lines = (pre.looks || []).map(l => (team ? `${l.name}: ` : "") + M.lookSummary(l.look, ctx.effects).text
     + (l.warnings || []).map(w => `\n⚠ ${w}`).join(""));
   const warn = (pre.team_warnings || []).map(w => `\n\n⚠ ${w}`).join("");
-  if (!confirm(`Remember ${team ? "the team look" : "this look"}?\n\n${lines.join("\n\n")}${warn}\n\n`
-    + "PadSpan puts it back every time it turns this light on. The look it had before moves into the history.")) return false;
+  if (!(await ask(ctx, { text: `Remember ${team ? "the team look" : "this look"}?\n\n${lines.join("\n\n")}${warn}\n\n`
+    + "PadSpan puts it back every time it turns this light on. The look it had before moves into the history." }))) return false;
   try { await ctx.call("padspan_ha/wled_look_remember", { team }); }
   catch (e) { ctx.toast("Couldn't remember the look: " + errText(e), true); return false; }
   ctx.toast(team ? "Team look remembered" : "Look remembered");
@@ -184,7 +185,7 @@ function paintLook(ctx, root, x) {
           h("div", { style: `font-size:11px;color:${C.faint}` }, `Remembered at ${when(old.at)}${old.by ? ` by ${old.by}` : ""}`),
         ]),
         ctx.isAdmin ? h("button", { style: S.btn, onclick: async () => {
-          if (!confirm("Use this look instead? The one remembered now moves into the history.")) return;
+          if (!(await ask(ctx, { text: "Use this look instead? The one remembered now moves into the history." }))) return;
           try {
             await ctx.call("padspan_ha/wled_look_use_history", { index: old.index });
             ctx.toast("That's the remembered look now — the light gets it the next time it turns on");

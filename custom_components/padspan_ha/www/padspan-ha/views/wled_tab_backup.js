@@ -15,6 +15,7 @@
 
 const _q = new URL(import.meta.url).search;
 const { C, S, h, errText, downloadJson } = await import(`./wled_ui.js${_q}`);
+const { ask } = await import(`./ask.js${_q}`);   // a box over the page: the workbench has no panel dialog
 
 const stamp = (id) => `${id.slice(0, 4)}-${id.slice(4, 6)}-${id.slice(6, 8)} ${id.slice(9, 11)}:${id.slice(11, 13)}:${id.slice(13, 15)}`;
 
@@ -44,7 +45,7 @@ export function backupView(ctx) {
           } }, "Download"),
         ]);
         if (ctx.isAdmin && b.files.includes("presets.json")) row.appendChild(h("button", { style: S.btn, onclick: async () => {
-          if (!confirm(`Put back the presets from ${stamp(b.id)}?\n\nThe presets on the device now are backed up first.`)) return;
+          if (!(await ask(ctx, { yes: "Restore presets", text: `Put back the presets from ${stamp(b.id)}?\n\nThe presets on the device now are backed up first.` }))) return;
           try {
             const r = await run({ action: "restore_presets", backup_id: b.id });
             ctx.presets = null;
@@ -53,7 +54,7 @@ export function backupView(ctx) {
           } catch (e) { ctx.toast("Couldn't restore: " + errText(e), true); }
         } }, "Restore presets"));
         if (ctx.isAdmin && b.files.includes("cfg.json")) row.appendChild(h("button", { style: S.btn + `;color:${C.amber};border-color:rgba(251,191,36,.45)`, onclick: async () => {
-          if (!confirm(`Put back ALL settings from ${stamp(b.id)} — LED outputs, sync, Wi-Fi, everything?\n\nThe device reboots. Its settings now are backed up first.`)) return;
+          if (!(await ask(ctx, { danger: true, text: `Put back ALL settings from ${stamp(b.id)} — LED outputs, sync, Wi-Fi, everything?\n\nThe device reboots. Its settings now are backed up first.` }))) return;
           try { await run({ action: "restore_cfg", backup_id: b.id }); ctx.toast("Settings restored — the device is rebooting"); }
           catch (e) { ctx.toast("Couldn't restore: " + errText(e), true); }
         } }, "Restore all settings"));

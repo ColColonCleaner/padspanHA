@@ -46,6 +46,8 @@ _PRELUDE = """
 import { pathToFileURL } from 'node:url';
 const { install, flush } = await import(pathToFileURL(%(shim)s).href);
 install(globalThis);
+// The workbench asks in a box over the page (views/ask.js overlayAsk): answered as the confirm stub below says.
+(await import(pathToFileURL(%(answers)s).href)).answerOverlayAsks();
 const WA = await import(new URL("wled_advanced.js", pathToFileURL(%(views)s + "/")).href);
 const all = (n, acc = []) => { for (const c of n.children || []) { acc.push(c); all(c, acc); } return acc; };
 const texts = (n) => all(n).map(c => c.textContent || "");
@@ -119,7 +121,7 @@ const confirms = [];
 globalThis.confirm = (m) => { confirms.push(m); return true; };
 const out = {};
 """ % {"shim": json.dumps(str(_ROOT / "tests" / "js" / "dom_shim.mjs")), "views": json.dumps(str(_VIEWS)),
-       "look": json.dumps(_LOOK)}
+       "look": json.dumps(_LOOK), "answers": json.dumps(str(_ROOT / "tests" / "js" / "overlay_answers.mjs"))}
 
 
 def _run(script: str) -> dict:

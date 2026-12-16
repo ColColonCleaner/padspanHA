@@ -23,6 +23,7 @@
 const _q = new URL(import.meta.url).search;
 const M = await import(`./wled_model.js${_q}`);
 const { C, S, h, numberBox, check, select, field, errText, reportCfg } = await import(`./wled_ui.js${_q}`);
+const { ask } = await import(`./ask.js${_q}`);   // a box over the page: the workbench has no panel dialog
 // Escape is the wizard's Cancel, Tab stays in it, the focus goes back (dialog_keys.js). Optional.
 const KEYS = await import(`./dialog_keys.js${_q}`).catch(() => null);
 
@@ -88,8 +89,8 @@ function matrixCard(ctx, cfg) {
   paint();
   card.appendChild(body);
   if (!ro) card.appendChild(h("button", { style: S.btnPrimary + ";margin-top:8px", onclick: async () => {
-    if (!confirm((draft.enabled ? `Save this ${draft.panels.length}-panel matrix?` : "Turn the matrix off (a plain strip)?")
-      + "\n\nWLED rebuilds every segment after this — your segment layout starts over. The device is backed up first.")) return;
+    if (!(await ask(ctx, { text: (draft.enabled ? `Save this ${draft.panels.length}-panel matrix?` : "Turn the matrix off (a plain strip)?")
+      + "\n\nWLED rebuilds every segment after this — your segment layout starts over. The device is backed up first." }))) return;
     try {
       await ctx.call("padspan_ha/wled_matrix", { enabled: draft.enabled, panels: draft.panels });
       ctx.toast("Matrix saved — segments were rebuilt (backup taken first)");
@@ -192,7 +193,7 @@ function editor(ctx, cfg, hash, pins) {
     const summary = led.ins.map((b, i) => `${i + 1}: ${M.typeName(b.type)}, ${b.len} LEDs from ${b.start}, `
       + (M.busKind(b.type) === "network" ? `to ${(b.pin || []).join(".")}` : `GPIO ${(b.pin || []).slice(0, M.busPinCount(b.type)).join("+")}`)
       + `, ${M.orderName(b.order)}`).join("\n");
-    if (!confirm(`Save these LED outputs?\n\n${summary}${w.length ? "\n\n⚠ " + w.join("\n⚠ ") : ""}\n\nThe device is backed up first.`)) return;
+    if (!(await ask(ctx, { text: `Save these LED outputs?\n\n${summary}${w.length ? "\n\n⚠ " + w.join("\n⚠ ") : ""}\n\nThe device is backed up first.` }))) return;
     const patch = { hw: { led: { ...led, ins: led.ins.map(({ _i, ...b }) => b) } } };
     delete patch.hw.led.total;               // informational only
     try {
@@ -218,8 +219,8 @@ function busCard(ctx, led, b, i, perBus, ro, changed) {
   card.appendChild(h("div", { style: "display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px" }, [
     h("b", {}, `Output ${i + 1}`),
     h("span", { style: `font-size:11px;color:${C.dim}` }, `LEDs ${b.start || 0}–${(b.start || 0) + (Number(b.len) || 0) - 1}`),
-    ro ? null : h("button", { style: S.btn + `;margin-left:auto;color:${C.red}`, onclick: () => {
-      if (confirm(`Remove output ${i + 1}?`)) { led.ins.splice(i, 1); changed(); }
+    ro ? null : h("button", { style: S.btn + `;margin-left:auto;color:${C.red}`, onclick: async () => {
+      if (await ask(ctx, { danger: true, yes: "Remove", text: `Remove output ${i + 1}?` })) { led.ins.splice(i, 1); changed(); }
     } }, "Remove"),
   ].filter(Boolean)));
   const grid = h("div", { style: "display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px" });

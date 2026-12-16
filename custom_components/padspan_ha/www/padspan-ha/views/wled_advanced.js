@@ -21,6 +21,8 @@
 
 const _q = new URL(import.meta.url).search;
 const M = await import(`./wled_model.js${_q}`);
+// Questions in a box over the page: the workbench has no panel dialog (views/ask.js overlayAsk).
+const { ask } = await import(`./ask.js${_q}`);
 
 const { C, S, h, slider, numberBox, check, firstFreePreset, errText, reportCfg } = await import(`./wled_ui.js${_q}`);
 // Sections with their own module, loaded with the workbench.
@@ -222,15 +224,15 @@ function layoutView(ctx, refresh) {
     } }, "Split in half"));
     actions.appendChild(h("button", { style: S.btn, title: "Lights this segment white on the real strip for 10 seconds, then puts everything back",
       onclick: () => identify(ctx, sel) }, "💡 Identify"));
-    if (segs.length > 1) actions.appendChild(h("button", { style: S.btn + `;color:${C.red}`, onclick: () => {
-      if (!confirm(`Delete ${sel.n || "segment " + sel.id}? (LEDs ${sel.start}–${sel.stop - 1})`)) return;
+    if (segs.length > 1) actions.appendChild(h("button", { style: S.btn + `;color:${C.red}`, onclick: async () => {
+      if (!(await ask(ctx, { danger: true, yes: "Delete", text: `Delete ${sel.n || "segment " + sel.id}? (LEDs ${sel.start}–${sel.stop - 1})` }))) return;
       ctx.selSeg = null;
       ctx.write({ seg: [{ id: sel.id, stop: 0 }] }, "delete the segment");
     } }, "Delete"));
   }
   if (M.has(info, "resetSegs")) actions.appendChild(h("button", { style: S.btn + ";margin-left:auto",
     title: "WLED's automatic layout: one segment per LED output",
-    onclick: () => { if (confirm("Replace every segment with WLED's automatic layout?")) ctx.write({ rSeg: true }, "reset the segments"); } }, "Automatic layout"));
+    onclick: async () => { if (await ask(ctx, { yes: "Automatic layout", text: "Replace every segment with WLED's automatic layout?" })) ctx.write({ rSeg: true }, "reset the segments"); } }, "Automatic layout"));
   root.appendChild(actions);
 
   // Segment list + inspector
@@ -265,7 +267,7 @@ function liveView(ctx, count, matrix) {
   };
   const btn = h("button", { style: S.btn, onclick: async () => {
     if (ctx.liveUnsub) { stop(); canvas.style.display = "none"; btn.textContent = "▶ Live view"; return; }
-    if (/8266/i.test(String(ctx.info.arch || "")) && !confirm("This controller allows only 3 live connections and Home Assistant already uses one. Watch it live anyway?")) return;
+    if (/8266/i.test(String(ctx.info.arch || "")) && !(await ask(ctx, { yes: "Watch it live", text: "This controller allows only 3 live connections and Home Assistant already uses one. Watch it live anyway?" }))) return;
     const conn = ctx.hass.connection;
     if (!conn || !conn.subscribeMessage) { ctx.toast("Live view isn't available here", true); return; }
     try {
@@ -405,7 +407,7 @@ function bootPresetBar(ctx, segs) {
       bar.appendChild(h("button", { style: S.btnPrimary + ";margin-left:6px", onclick: async () => {
         const what = layoutPreset ? `update preset ${slot} ("${name}")` : `save it as new preset ${slot}`
           + (id ? ` — preset ${id} stays as it is, but the device will start with ${slot} instead` : "");
-        if (!confirm(`Keep this layout, with its colours and effects, after a restart: ${what}?`)) return;
+        if (!(await ask(ctx, { text: `Keep this layout, with its colours and effects, after a restart: ${what}?` }))) return;
         // An updated boot preset keeps its quick-load label and its own
         // choice about brightness (round 5).
         const body = { psave: slot, n: name, ib: layoutPreset ? boot.bri !== undefined : true, sb: true };
