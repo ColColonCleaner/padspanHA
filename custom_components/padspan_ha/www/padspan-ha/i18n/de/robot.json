@@ -216,9 +216,18 @@
 "Show the results map": "Ergebniskarte zeigen",
 "Download the readings": "Messungen herunterladen",
 "The readings stay on this Home Assistant: nothing is sent anywhere.": "Die Messungen bleiben in diesem Home Assistant: nichts wird irgendwohin geschickt.",
-"This clean so far: {n} beacon readings, +{time} ({pct} %)": {"one": "Diese Reinigung bisher: 1 Beacon-Messung, +{time} ({pct} %)", "other": "Diese Reinigung bisher: {n} Beacon-Messungen, +{time} ({pct} %)"},
-"Last clean: {n} beacon readings, +{time} ({pct} % of the clean)": {"one": "Letzte Reinigung: 1 Beacon-Messung, +{time} ({pct} % der Reinigung)", "other": "Letzte Reinigung: {n} Beacon-Messungen, +{time} ({pct} % der Reinigung)"},
-"{n} readings wait for your answer: is the tag still on the robot?": {"one": "1 Messung wartet auf deine Antwort: ist der Tag noch auf dem Roboter?", "other": "{n} Messungen warten auf deine Antwort: ist der Tag noch auf dem Roboter?"},
+"This clean so far: {n} beacon readings, +{time} ({pct} %)": {
+"one": "Diese Reinigung bisher: 1 Beacon-Messung, +{time} ({pct} %)",
+"other": "Diese Reinigung bisher: {n} Beacon-Messungen, +{time} ({pct} %)"
+},
+"Last clean: {n} beacon readings, +{time} ({pct} % of the clean)": {
+"one": "Letzte Reinigung: 1 Beacon-Messung, +{time} ({pct} % der Reinigung)",
+"other": "Letzte Reinigung: {n} Beacon-Messungen, +{time} ({pct} % der Reinigung)"
+},
+"{n} readings wait for your answer: is the tag still on the robot?": {
+"one": "1 Messung wartet auf deine Antwort: ist der Tag noch auf dem Roboter?",
+"other": "{n} Messungen warten auf deine Antwort: ist der Tag noch auf dem Roboter?"
+},
 "The beacon reading ended but the robot did not resume: tap Resume.": "Die Beacon-Messung ist vorbei, aber der Roboter hat nicht weitergemacht: tippe auf Fortsetzen.",
 "Paused for a beacon reading before Home Assistant restarted: resume it?": "Vor dem Neustart von Home Assistant für eine Beacon-Messung angehalten: fortsetzen?",
 "{s} s left · {room}": "noch {s} s · {room}",
@@ -269,9 +278,18 @@
 "Undo": "Rückgängig",
 "Both are off and the corrections are put away": "Beides ist aus und die Korrekturen sind weggelegt",
 "Undo turns both off and puts the corrections away (kept, not deleted). New ones are worked out from the next cleans, and used only once you turn them on again.": "Rückgängig schaltet beides aus und legt die Korrekturen weg (aufbewahrt, nicht gelöscht). Neue werden aus den nächsten Reinigungen berechnet und erst genutzt, wenn du sie wieder einschaltest.",
-"On {n} readings it had not seen: {m} m closer.": {"one": "Bei 1 Messung, die sie nicht kannte: {m} m näher.", "other": "Bei {n} Messungen, die sie nicht kannte: {m} m näher."},
-"On {n} readings it had not seen: {m} m further off.": {"one": "Bei 1 Messung, die sie nicht kannte: {m} m weiter daneben.", "other": "Bei {n} Messungen, die sie nicht kannte: {m} m weiter daneben."},
-"On {n} readings it had not seen: no closer.": {"one": "Bei 1 Messung, die sie nicht kannte: nicht näher.", "other": "Bei {n} Messungen, die sie nicht kannte: nicht näher."},
+"On {n} readings it had not seen: {m} m closer.": {
+"one": "Bei 1 Messung, die sie nicht kannte: {m} m näher.",
+"other": "Bei {n} Messungen, die sie nicht kannte: {m} m näher."
+},
+"On {n} readings it had not seen: {m} m further off.": {
+"one": "Bei 1 Messung, die sie nicht kannte: {m} m weiter daneben.",
+"other": "Bei {n} Messungen, die sie nicht kannte: {m} m weiter daneben."
+},
+"On {n} readings it had not seen: no closer.": {
+"one": "Bei 1 Messung, die sie nicht kannte: nicht näher.",
+"other": "Bei {n} Messungen, die sie nicht kannte: nicht näher."
+},
 "Cleaning {name}": "Saugt {name}",
 "The robot's rooms have changed since the list was drawn: check the list again.": "Die Räume des Roboters haben sich geändert, seit die Liste gezeigt wurde: Prüfe die Liste noch einmal.",
 "The robot has not shown that change on its map yet: open its card again in a minute, or make the change in its app.": "Der Roboter zeigt diese Änderung noch nicht auf seiner Karte: Öffne seine Karte in einer Minute noch einmal oder nimm die Änderung in seiner App vor.",
@@ -294,7 +312,10 @@
 "The robot drives here (about {area} m², {cleans} cleans) but no room is drawn here. Draw a room over it.": "Der Roboter fährt hier (etwa {area} m², {cleans} Reinigungen), aber hier ist kein Raum eingezeichnet. Zeichne hier einen Raum ein.",
 "The robot drives up to {past} m past this room's edge. Its wall is probably drawn too far in: move it out.": "Der Roboter fährt bis zu {past} m über den Rand dieses Raums hinaus. Seine Wand ist wahrscheinlich zu weit innen eingezeichnet: Verschiebe sie nach außen.",
 "Calibration points": "Kalibrierpunkte",
-"{n} calibration points are named {label} but lie in {drawn}, where the robot stood too: {ids}. Check them in Calibration; nothing here changes them.": {"one": "1 Kalibrierpunkt heißt {label}, liegt aber in {drawn}, wo auch der Roboter stand: {ids}. Prüfe ihn in der Kalibrierung; hier wird nichts an ihm geändert.", "other": "{n} Kalibrierpunkte heißen {label}, liegen aber in {drawn}, wo auch der Roboter stand: {ids}. Prüfe sie in der Kalibrierung; hier wird nichts an ihnen geändert."},
+"{n} calibration points are named {label} but lie in {drawn}, where the robot stood too: {ids}. Check them in Calibration; nothing here changes them.": {
+"one": "1 Kalibrierpunkt heißt {label}, liegt aber in {drawn}, wo auch der Roboter stand: {ids}. Prüfe ihn in der Kalibrierung; hier wird nichts an ihm geändert.",
+"other": "{n} Kalibrierpunkte heißen {label}, liegen aber in {drawn}, wo auch der Roboter stand: {ids}. Prüfe sie in der Kalibrierung; hier wird nichts an ihnen geändert."
+},
 "The robot goes through here between {a} and {b} ({n} times). Is this a door, an open space, or a wall?": "Der Roboter fährt hier zwischen {a} und {b} durch ({n}-mal). Ist das eine Tür, ein offener Bereich oder eine Wand?",
 "The robot goes through the wall \"{wall}\" between {a} and {b} ({n} times). Is there a door or an opening here?": "Der Roboter fährt durch die Wand „{wall}“ zwischen {a} und {b} ({n}-mal). Ist hier eine Tür oder eine Öffnung?",
 "The robot crosses freely between {a} and {b} along {span} m ({n} times). Is this one open space?": "Der Roboter fährt auf {span} m frei zwischen {a} und {b} hin und her ({n}-mal). Ist das ein einziger offener Bereich?",
@@ -372,11 +393,20 @@
 "Tie them in Home Assistant": "In Home Assistant zuordnen",
 "Tie these in Home Assistant?\n\n{list}\n\nHome Assistant keeps them with the robot, and you can change them there: open the robot, then Clean areas.": "Diese in Home Assistant zuordnen?\n\n{list}\n\nHome Assistant speichert sie beim Roboter, und du kannst sie dort ändern: öffne den Roboter, dann seine Reinigung nach Bereichen.",
 "Tie them": "Zuordnen",
-"Tied {n} rooms in Home Assistant": {"one": "1 Raum in Home Assistant zugeordnet", "other": "{n} Räume in Home Assistant zugeordnet"},
+"Tied {n} rooms in Home Assistant": {
+"one": "1 Raum in Home Assistant zugeordnet",
+"other": "{n} Räume in Home Assistant zugeordnet"
+},
 "That room is no longer one of the robot's rooms: the card shows its rooms as they are now.": "Diesen Raum hat der Roboter nicht mehr. Die Tasten zeigen jetzt seine Räume, wie sie gerade sind.",
 "Cleaning {n} rooms": "Saugt {n} Räume",
-"Go · {n} rooms": {"one": "Los · {n} Raum", "other": "Los · {n} Räume"},
-"{n} rooms": {"one": "{n} Raum", "other": "{n} Räume"},
+"Go · {n} rooms": {
+"one": "Los · {n} Raum",
+"other": "Los · {n} Räume"
+},
+"{n} rooms": {
+"one": "{n} Raum",
+"other": "{n} Räume"
+},
 "{list} and {last}": "{list} und {last}",
 "That is more rooms than the robot cleans at once: pick fewer, then Go.": "Das sind mehr Räume, als der Roboter auf einmal reinigt: wähle weniger aus, dann Los.",
 "One of the rooms picked is too small to clean from here: leave it out, then Go.": "Einer der ausgewählten Räume ist zu klein, um ihn von hier zu reinigen: lass ihn weg, dann Los.",
@@ -410,11 +440,21 @@
 "Nothing goes into calibration: the slider above is Off or not chosen yet.": "Nichts kommt in die Kalibrierung: Der Regler oben steht auf Aus oder ist noch nicht gewählt.",
 "Take this clean's calibration points out again? Nothing else in calibration changes.": "Die Kalibrierpunkte dieser Reinigung wieder entfernen? Sonst ändert sich nichts an der Kalibrierung.",
 "Yes: they count in the scores, and add calibration points by the slider. No: they are left out. With no answer for a week, they are left out.": "Ja: sie zählen in den Ergebnissen und fügen nach dem Regler Kalibrierpunkte hinzu. Nein: sie bleiben weg. Ohne Antwort binnen einer Woche bleiben sie weg.",
-"{when}: {n} points added, taken out again": {"one": "{when}: 1 Punkt hinzugefügt, wieder entfernt", "other": "{when}: {n} Punkte hinzugefügt, wieder entfernt"},
-"{when}: {n} calibration points added ({level})": {"one": "{when}: 1 Kalibrierpunkt hinzugefügt ({level})", "other": "{when}: {n} Kalibrierpunkte hinzugefügt ({level})"},
-"{n} points taken out": {"one": "1 Punkt entfernt", "other": "{n} Punkte entfernt"},
+"{when}: {n} points added, taken out again": {
+"one": "{when}: 1 Punkt hinzugefügt, wieder entfernt",
+"other": "{when}: {n} Punkte hinzugefügt, wieder entfernt"
+},
+"{when}: {n} calibration points added ({level})": {
+"one": "{when}: 1 Kalibrierpunkt hinzugefügt ({level})",
+"other": "{when}: {n} Kalibrierpunkte hinzugefügt ({level})"
+},
+"{n} points taken out": {
+"one": "1 Punkt entfernt",
+"other": "{n} Punkte entfernt"
+},
 "Put the tag back on the robot, then press It's back on.": "Setz den Tag wieder auf den Roboter und drück dann „Er ist wieder drauf“.",
 "The robot's readings on another floor match its points better than the points where it stood ({spots} spots). They may have been taken while it was somewhere else.": "Messungen des Roboters auf einem anderen Stockwerk passen besser zu diesen Punkten als die Punkte, an denen er stand ({spots} Stellen). Sie entstanden vielleicht, als der Beacon woanders war.",
 "The robot's readings {away} m away match its points better than the points where it stood ({spots} spots). They may have been taken while it was somewhere else.": "Messungen des Roboters in {away} m Entfernung passen besser zu diesen Punkten als die Punkte, an denen er stand ({spots} Stellen). Sie entstanden vielleicht, als der Beacon woanders war.",
-"Open Cleanup": "Aufräumen öffnen"
+"Open Cleanup": "Aufräumen öffnen",
+"OK": "OK"
 }

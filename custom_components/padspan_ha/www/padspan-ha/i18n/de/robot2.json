@@ -232,5 +232,6 @@
 "one": "1 Punkt von dieser Stelle",
 "other": "{n} Punkte von dieser Stelle"
 },
-"Nothing can be checked yet: the check compares your calibration with a robot vacuum's readings, and PadSpan has none.": "Noch nichts zu prüfen: Die Prüfung vergleicht deine Kalibrierung mit den Messungen eines Saugroboters, und PadSpan hat keine."
+"Nothing can be checked yet: the check compares your calibration with a robot vacuum's readings, and PadSpan has none.": "Noch nichts zu prüfen: Die Prüfung vergleicht deine Kalibrierung mit den Messungen eines Saugroboters, und PadSpan hat keine.",
+"Go ahead": "Fortfahren"
 }

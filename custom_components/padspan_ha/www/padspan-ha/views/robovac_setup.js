@@ -167,7 +167,7 @@ export function setupPart(kit, s, st) {
             + " " + t("While it maps, PadSpan lines the new map up from its dock and keeps your rooms.") : "")
         : t("Send the robot to map this floor? It drives through every room it can reach, then goes back to its dock and saves its map there. Open the doors of the rooms it should map.");
       const map = async () => {
-        if (!confirm(ask)) return null;
+        if ((await kit.ask(ask, t("Go ahead"))) !== true) return null;
         try { await call("robot_setup", { action: "map" }); } catch (e) { throw worded(e, MAP_REFUSED); }
         return true;
       };
@@ -392,7 +392,7 @@ function lineupPart(kit, box, line, lineUp, s, su, st, lu, saved, differs) {
     line(t("Your house has no rooms drawn yet. PadSpan can make this floor from the robot's saved map, its rooms with it."), C.muted);
     const make = send("make_floor", (r) => (r ? t("This floor is made from the robot's map, and the robot is linked to it.") : null),
       () => ({ floor_id: mem.floor }));
-    const ask = async () => (mem.floor && confirm(t("Make this floor from the robot's saved map? Its picture becomes the floor's plan and its rooms become your rooms (rectangles, to adjust in Mapping), and the robot is linked to it.")) ? make() : null);
+    const ask = async () => (mem.floor && (await kit.ask(t("Make this floor from the robot's saved map? Its picture becomes the floor's plan and its rooms become your rooms (rectangles, to adjust in Mapping), and the robot is linked to it."), t("Make this floor from the robot's map"))) === true ? make() : null);
     const row = mk("div", C.row);
     const go = button(t("Make this floor from the robot's map"), ask, true, !mem.floor);
     if (floors.length > 1) {
@@ -416,7 +416,7 @@ function lineupPart(kit, box, line, lineUp, s, su, st, lu, saved, differs) {
     if (lu.auto) {
       line(t("PadSpan lined it up by itself (score {score} %).", { score: Math.round((Number(lu.auto.score) || 0) * 100) }), C.muted);
       const undo = send("undo", (r) => (r ? t("Line-up undone.") : null));
-      const ask = async () => (confirm(t("Undo the line-up PadSpan made by itself? The robot's link goes back to what it was before (none, if this was its first). Your rooms stay as they are.")) ? undo() : null);
+      const ask = async () => ((await kit.ask(t("Undo the line-up PadSpan made by itself? The robot's link goes back to what it was before (none, if this was its first). Your rooms stay as they are."), t("Undo"))) === true ? undo() : null);
       const row = mk("div", C.row);
       row.appendChild(button(t("Undo"), ask, false));
       box.appendChild(row);
@@ -493,7 +493,7 @@ function mapKept(kit, box, line, lineUp, s, su, st, saved) {
     if (copy) {
       const date = copy.date ? when(copy.date) : "…";
       const restore = async () => {
-        if (!confirm(t("Restore {name} on the robot from its copy of {date}? The map it shows now is replaced by that copy. Leave the robot on its dock until it has done so.", { name, date }))) return null;
+        if ((await kit.ask(t("Restore {name} on the robot from its copy of {date}? The map it shows now is replaced by that copy. Leave the robot on its dock until it has done so.", { name, date }), t("Go ahead"))) !== true) return null;
         try { await call("robot_setup", { action: "restore", index: copy.index }); } catch (e) { throw worded(e, MAP_REFUSED); }
         st.rooms = null;   // its map and the card's map check are read again
         return true;
@@ -614,7 +614,7 @@ function namesPart(kit, box, line, names, su, mem, st, opt) {
     ask.push(tn(n, "Then name {n} room on the robot.", "Then name {n} rooms on the robot."));
     if (splits.length || merges.length) ask.push(t("Its cleaning presets made of these rooms may need setting up again."));
     if (undo && (splits.length || merges.length)) ask.push(undo);
-    if (!confirm(ask.join("\n\n"))) return null;
+    if ((await kit.ask(ask.join("\n\n"), t("Go ahead"))) !== true) return null;
     const msg = { action: "names", names: send };
     if (splits.length) msg.splits = splits;
     if (merges.length) msg.merges = merges;

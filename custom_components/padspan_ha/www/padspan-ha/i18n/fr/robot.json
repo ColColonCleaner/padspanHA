@@ -1,1 +1,29 @@
-{}
+{
+"Change": "Modifier",
+"Decide the room's floor on its own": "Décider à part l'étage de la pièce",
+"Delete": "Supprimer",
+"Error": "Erreur",
+"Light": "Clair",
+"Map": "Plan",
+"Medium": "Moyen",
+"No": "Non",
+"OK": "OK",
+"Off": "Désactivé",
+"On": "Activé",
+"Open": "Ouvrir",
+"Robot vacuum": "Robot aspirateur",
+"Rooms": "Pièces",
+"Set": "Régler",
+"Show me": "Montrez-moi",
+"Skip": "Passer",
+"Start": "Démarrer",
+"Undo": "Annuler",
+"Yes": "Oui",
+"no room": "aucune pièce",
+"{a} and {b}": "{a} et {b}",
+"{list} and {last}": "{list} et {last}",
+"{n} rooms": {
+"one": "{n} pièce",
+"other": "{n} pièces"
+}
+}

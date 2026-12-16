@@ -60,6 +60,9 @@ const { t, tn } = await import(`./i18n.js${new URL(import.meta.url).search}`)
 // A robot through Home Assistant, its words (group robot) and the Mapping block's picker. Optional: without it the
 // card is the one for a robot running Valetudo.
 const W = await import(`./robovac_works.js${new URL(import.meta.url).search}`).catch(() => null);
+// The box over the page (views/ask.js overlayAsk) for a host with no ask of its own. Where it cannot load, a question
+// answers no, so nothing is sent.
+const ASK = await import(`./ask.js${new URL(import.meta.url).search}`).catch(() => ({ overlayAsk: async () => false }));
 // The Set up step (map the floor, name its rooms from the floor plan, then presets), where the status has one.
 const S = await import(`./robovac_setup.js${new URL(import.meta.url).search}`).catch(() => null);
 // The Beacon improvement program (robovac_beacon.js; group robot). Optional: without it the card is as before.
@@ -330,9 +333,10 @@ export function openRobovacCard(api, info){
   const kit = { mk, button, doing, call, C, api, toast, close: closeRobovacCard, ask: (q, yes) => ask(q, yes), raw, robot,
     redraw: () => render() };
 
-  // A yes or no in the host's own box (a wall never freezes on the browser's), else the browser's confirm.
+  // A yes or no in the host's own box, else the box over the page (views/ask.js): a wall never freezes on either.
   const ask = async (q, yes) => {
-    try { return api && typeof api.ask === "function" ? await api.ask(q, yes) : confirm(q); } catch (_) { return false; }
+    try { return (api && typeof api.ask === "function" ? await api.ask(q, yes) : await ASK.overlayAsk({ title: q, yes })) === true; }
+    catch (_) { return false; }
   };
   // Its cleaning presets to start, as the Atlas's robot card offers them (robot_vacuum_atlas): Full house, then each
   // room the robot cleans from here, then each set up under Cleaning presets below. Full house asks first, in the
@@ -648,7 +652,7 @@ export function openRobovacCard(api, info){
         "{n} runs from an earlier version stay as they are: their spots were never checked for a tag come off the robot, so none of them is added now.")));
       const row = mk("div", C.row);
       row.append(button(t("Apply to earlier runs"), doing(async () => {
-        if (!confirm(t("Apply this level to the earlier runs? Calibration is backed up first, and you can undo it here."))) return null;
+        if (!(await ask(t("Apply this level to the earlier runs? Calibration is backed up first, and you can undo it here."), t("Apply to earlier runs")))) return null;
         return call("vacuum_robot_use_apply", {});
       }, (r) => (r ? t("Earlier runs changed: {added} points added, {removed} taken out.", r.done) : null)), true),
       button(t("Leave them as they are"), doing(() => call("vacuum_robot_use_apply", { leave: true }))));
@@ -755,9 +759,9 @@ export function openRobovacCard(api, info){
         { when, rooms: r.room || (r.rooms || []).join(", ") || t("All rooms") })));
       row.appendChild(button(r === last ? t("Undo this run") : t("Undo"), doing(async () => {
         // A spot averaged with another run's visit keeps that visit (vacuum_use.async_take_out).
-        if (!confirm(tn(r.points_kept, "Remove the {n} point this run added? Every other calibration point stays as it is.",
+        if (!(await ask(tn(r.points_kept, "Remove the {n} point this run added? Every other calibration point stays as it is.",
           "Remove the {n} points this run added? Every other calibration point stays as it is.")
-          + (r.averaged ? " " + t("Where it was averaged with another run's visit, that visit stays.") : ""))) return null;
+          + (r.averaged ? " " + t("Where it was averaged with another run's visit, that visit stays.") : ""), t("Undo")))) return null;
         return call("vacuum_run_undo", { run_id: r.id });
       }, (res) => (res ? tn(res.removed, "Removed {n} point", "Removed {n} points") : null))));
       sheet.appendChild(row);

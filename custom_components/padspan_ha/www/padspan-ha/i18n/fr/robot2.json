@@ -1,3 +1,15 @@
 {
-"Receivers": "Récepteurs"
+"Receivers": "Récepteurs",
+"Add": "Ajouter",
+"Apply": "Appliquer",
+"Cancel": "Annuler",
+"Check again": "Vérifier à nouveau",
+"Close": "Fermer",
+"Off": "Désactivé",
+"On": "Activé",
+"Remove": "Retirer",
+"Show me": "Montrez-moi",
+"Undo": "Annuler",
+"Which floor is it?": "Quel étage est-ce ?",
+"{list} and {last}": "{list} et {last}"
 }

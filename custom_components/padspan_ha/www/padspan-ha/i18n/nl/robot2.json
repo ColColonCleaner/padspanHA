@@ -1,3 +1,15 @@
 {
-"Receivers": "Ontvangers"
+"Receivers": "Ontvangers",
+"Add": "Toevoegen",
+"Apply": "Toepassen",
+"Cancel": "Annuleren",
+"Check again": "Opnieuw controleren",
+"Close": "Sluiten",
+"Off": "Uit",
+"On": "Aan",
+"Remove": "Verwijderen",
+"Show me": "Laat zien",
+"Undo": "Ongedaan maken",
+"Which floor is it?": "Welke verdieping is het?",
+"{list} and {last}": "{list} en {last}"
 }

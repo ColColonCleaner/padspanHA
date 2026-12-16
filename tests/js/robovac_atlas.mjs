@@ -22,6 +22,8 @@ import { install, timerQueue } from "./dom_shim.mjs";
 const WWW = process.argv[2];
 if (!WWW) { console.error("usage: robovac_atlas.mjs <www/padspan-ha dir>"); process.exit(2); }
 install(globalThis);
+// A host with no ask: the card asks in the box over the page (views/ask.js), answered as the confirm stubs say (T0389).
+(await import("./overlay_answers.mjs")).answerOverlayAsks();
 
 const failures = [];
 const cases = {};

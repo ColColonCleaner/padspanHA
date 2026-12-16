@@ -35,6 +35,7 @@ function _drawRoomsBtn(ctx) {
 const { t, tn } = await import(`./i18n.js${new URL(import.meta.url).search}`);
 const DT = await import(`./data_table.js${new URL(import.meta.url).search}`);
 const LT = await import(`./live_time.js${new URL(import.meta.url).search}`);
+const { ask } = await import(`./ask.js${new URL(import.meta.url).search}`);
 const { PIN_FILL } = await import(`./map_marks.js${new URL(import.meta.url).search}`);
 
 // "Who's where now" (whos_where.js): a house with no rooms drawn yet sees who
@@ -3250,7 +3251,7 @@ export function renderClassic(ctx){
       ].filter(Boolean)),
       unidentifiedCount > 0 ? el("div",{style:"margin-top:6px"},[
         el("button",{class:"btn inline",style:"font-size:11px;color:#f87171;border-color:#7f1d1d", onclick: async function(){
-          if(!confirm(t("Clear all unidentified objects? Tagged and followed devices will be kept."))) return;
+          if(!(await ask(ctx, { danger: true, yes: t("Clear unidentified"), text: t("Clear all unidentified objects? Tagged and followed devices will be kept.") }))) return;
           this.disabled = true; this.textContent = t("Clearing...");
           try {
             const r = await ctx.actions.wsCall("padspan_ha/objects_clear_history",{});

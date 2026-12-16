@@ -78,7 +78,10 @@ def test_the_card_asks_and_acts_only_through_its_host_and_imports_only_its_words
     for bad in ("location.", "history.", "window.open", "href", "location-changed", "hass-more-info"):
         assert bad not in src, bad
     # ...and, since 2026-12-01, the robots' shared helper (robovac_fleet.js: tabs, which robot), with no request either.
-    assert re.findall(r"import\(`\./([a-z0-9_]+\.js)", src) == ["i18n.js", "robovac_beacon_line.js", "robovac_fleet.js", "robovac_mode.js"]
+    # ...and, since T0389, the box over the page (views/ask.js overlayAsk) where the host gives no ask, with no request.
+    assert re.findall(r"import\(`\./([a-z0-9_]+\.js)", src) == ["i18n.js", "ask.js", "robovac_beacon_line.js", "robovac_fleet.js", "robovac_mode.js"]
+    box = _code("views/ask.js")
+    assert "padspan_ha/" not in box and "fetch(" not in box and "callWS" not in box and "callService" not in box and "location." not in box
     mode = _code("views/robovac_mode.js")
     assert "type:" not in mode and "fetch(" not in mode and "callWS" not in mode and "location." not in mode
     assert re.findall(r"callService\(([^)]*)\)", mode) == ['"select", "select_option", { entity_id: mode.eid, option: mode.opts[kind] }']

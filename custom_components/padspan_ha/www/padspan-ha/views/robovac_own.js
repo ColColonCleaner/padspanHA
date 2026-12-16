@@ -45,6 +45,8 @@
 const _fill = (s, v) => s.replace(/\{(\w+)\}/g, (m, k) => (v && Object.prototype.hasOwnProperty.call(v, k) ? String(v[k]) : m));
 const { t } = await import(`./i18n.js${new URL(import.meta.url).search}`)
   .catch(() => ({ t: _fill }));
+// The box over the page (views/ask.js overlayAsk) where the card gives no ask. Where it cannot load, the answer is no.
+const ASK = await import(`./ask.js${new URL(import.meta.url).search}`).catch(() => ({ overlayAsk: async () => false }));
 // The link's drawing and transforms (one path: the Mapping block's fit preview draws the same way).
 const L = await import(`./robovac_link.js${new URL(import.meta.url).search}`).catch(() => null);
 // The robot's vacuum or mop choice (robovac_mode.js): its setting leads the Mopping group. Optional.
@@ -375,9 +377,10 @@ function controls(kit, box, list) {
   const { mk, C } = kit;
   // A service call, then the card read again (its redraw shows the state Home Assistant has then).
   const svc = (dom, service, data) => kit.doing(() => liveHass(kit.api).callService(dom, service, data))();
-  // A yes or no in the card's own box (kit.ask: the host's, which never freezes a wall), else the browser's confirm.
+  // A yes or no in the card's own box (kit.ask: the host's), else the box over the page: a wall never freezes on either.
   const ask = async (q) => {
-    try { return typeof kit.ask === "function" ? (await kit.ask(q, t("Go ahead"))) === true : confirm(q); } catch (_) { return false; }
+    try { return (typeof kit.ask === "function" ? await kit.ask(q, t("Go ahead")) : await ASK.overlayAsk({ title: q, yes: t("Go ahead") })) === true; }
+    catch (_) { return false; }
   };
   // What changes the robot's map or its rooms' setup is asked first, in words that say what it touches.
   const setupAsk = (x) => ask(x.mapPick

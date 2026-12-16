@@ -163,8 +163,9 @@ def test_the_settings_page_keeps_none_of_the_old_paradigms() -> None:
     assert 'id: "settings-irk-keys"' in src and src.count("await askText(ctx,") == 3 and "await tell(ctx," in src
 
 
-@pytest.mark.parametrize("page", ["health", "devices", "objects", "traceback", "calibration_walk", "c4local", "guests",
-                                  "phone_card", "screens_card", "qa", "tester_signup"])
+@pytest.mark.parametrize("page", ["overview", "health", "devices", "objects", "traceback", "calibration_walk", "c4local", "guests",
+                                  "phone_card", "screens_card", "qa", "tester_signup", "vacuum_import",
+                                  "robovac_setup", "robovac_card", "robovac_works", "robovac_own", "robovac_atlas"])
 def test_these_pages_ask_in_the_panel_dialog(page) -> None:
     # Each question, text prompt and message on these pages goes through views/ask.js (T0389). Each of them renders
     # with the panel's context, so ctx.actions.openModal is there.
@@ -172,7 +173,8 @@ def test_these_pages_ask_in_the_panel_dialog(page) -> None:
     src = (_WWW / "views" / f"{page}.js").read_text(encoding="utf-8")
     code = re.sub(r"(?m)^\s*//.*$|\s//[^\n\"'`]*$", "", src)
     assert not re.search(r"(?<![\w.])(?:confirm|prompt|alert)\s*\(", code), "a browser dialog: use views/ask.js"
-    assert "await import(`./ask.js" in src
+    # The robot setup asks through its card's kit.ask, which opens the box over the page where the host gives no ask.
+    assert "await import(`./ask.js" in src or (page == "robovac_setup" and "await kit.ask(" in src)
 
 
 @pytest.mark.parametrize("page", ["wled_advanced", "wled_tab_backup", "wled_tab_leds", "wled_tab_look", "wled_tab_presets",

@@ -19,6 +19,8 @@ import { installStubGL } from "./stub_gl.mjs";
 const WWW = process.argv[2];
 if (!WWW) { console.error("usage: robovac_fleet.mjs <www/padspan-ha dir>"); process.exit(2); }
 install(globalThis);
+// A host with no ask: the card asks in the box over the page (views/ask.js), answered as the confirm stubs say (T0389).
+(await import("./overlay_answers.mjs")).answerOverlayAsks();
 installStubGL();
 globalThis.CustomEvent = class { constructor(type, o) { this.type = type; Object.assign(this, o || {}); } };
 const store = {};

@@ -16,8 +16,9 @@ const { t } = await import(`./i18n.js${new URL(import.meta.url).search}`);
 // Escape, Tab and the focus for the box over the page. Optional: missing, Escape still answers no.
 const KEYS = await import(`./dialog_keys.js${new URL(import.meta.url).search}`).catch(() => null);
 
-/** True when the view runs in the panel, whose own dialog is ctx.actions.openModal. */
-const _inPanel = (ctx) => !!(ctx && ctx.actions && typeof ctx.actions.openModal === "function");
+/** True when the view runs in the panel, whose own dialog is ctx.actions.openModal, built with ctx.helpers.el. */
+const _inPanel = (ctx) => !!(ctx && ctx.actions && typeof ctx.actions.openModal === "function"
+  && ctx.helpers && typeof ctx.helpers.el === "function");
 
 /**
  * Ask a yes-or-no question. Resolves true for yes, false for no or a closed dialog.

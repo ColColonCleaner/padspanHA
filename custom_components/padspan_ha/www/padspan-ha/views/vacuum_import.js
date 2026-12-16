@@ -34,6 +34,8 @@
 const _fill = (s, v) => s.replace(/\{(\w+)\}/g, (m, k) => (v && Object.prototype.hasOwnProperty.call(v, k) ? String(v[k]) : m));
 const { t } = await import(`./i18n.js${new URL(import.meta.url).search}`)
   .catch(() => ({ t: _fill }));
+// The panel's dialog (views/ask.js). Where it cannot load, a question answers no, so nothing is removed or unlinked.
+const { ask } = await import(`./ask.js${new URL(import.meta.url).search}`).catch(() => ({ ask: async () => false }));
 
 // Several robots in one house (robovac_fleet.js, group robot2; 2026-12-01): this block is for the robot last used in
 // this browser (its card sets it), with the robots' tabs while there are two or more. Optional: robot 1's, as before.
@@ -105,7 +107,7 @@ function pendingList(ctx, box, pend, accept){
   box.appendChild(el("div", { style: "font-size:12px" }, `${pend.length} candidate point${pend.length === 1 ? "" : "s"} waiting for review`));
   box.appendChild(list);
   box.appendChild(el("button", { class: "btn inline", "data-vacuum": "reject-all", style: "align-self:flex-start", onclick: async () => {
-    if (!confirm(`Reject all ${pend.length} candidate points? Calibration is not touched.`)) return;
+    if (!(await ask(ctx, { danger: true, text: `Reject all ${pend.length} candidate points? Calibration is not touched.` }))) return;
     await ctx.actions.wsCall("padspan_ha/vacuum_cal_pending_reject", { all: true }); refresh(ctx);
   } }, "Reject all"));
 }
@@ -140,16 +142,16 @@ function lockedPart(ctx, box, s, st){
     box.appendChild(el("div", { style: "display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:12px" }, [
       el("span", {}, `Run ${when} UTC, ${r.room || (r.rooms || []).join(", ") || "all rooms"}: ${n} point${n === 1 ? "" : "s"}` +
         (r.state === "interrupted" ? " (ended when PadSpan restarted)" : "")),
-      el("button", { class: "btn inline", "data-vacuum": "undo", onclick: () => {
-        if (!confirm(`Remove the ${n} point${n === 1 ? "" : "s"} this run added? Every other calibration point stays as it is.`)) return;
+      el("button", { class: "btn inline", "data-vacuum": "undo", onclick: async () => {
+        if (!(await ask(ctx, { danger: true, yes: "Undo", text: `Remove the ${n} point${n === 1 ? "" : "s"} this run added? Every other calibration point stays as it is.` }))) return;
         call("padspan_ha/vacuum_run_undo", { run_id: r.id }, (res) => {
           const k = (res && res.removed) || 0;
           return `Removed ${k} point${k === 1 ? "" : "s"}`;
         });
       } }, "Undo")]));
   }
-  if (lk) box.appendChild(el("button", { class: "btn inline", style: "align-self:flex-start", onclick: () => {
-    if (confirm("Unlink the robot? The imported map and rooms stay; the pending points stay too.")) set({ unlink: true, enabled: false, walker_enabled: false });
+  if (lk) box.appendChild(el("button", { class: "btn inline", style: "align-self:flex-start", onclick: async () => {
+    if (await ask(ctx, { yes: "Unlink robot", text: "Unlink the robot? The imported map and rooms stay; the pending points stay too." })) set({ unlink: true, enabled: false, walker_enabled: false });
   } }, "Unlink robot"));
 }
 
@@ -330,8 +332,8 @@ export function vacuumImportBlock(ctx, floorId, locked = null){
     box.appendChild(el("span", { class: "muted", style: "font-size:11px" },
       "Where the robot stands still, the tag's readings wait here. Nothing goes into calibration until you accept it."));
     pendingList(ctx, box, st.pending || [], true);
-    box.appendChild(el("button", { class: "btn inline", style: "align-self:flex-start", onclick: () => {
-      if (confirm("Unlink the robot? The imported map and rooms stay; the pending points stay too.")) set({ unlink: true, enabled: false, walker_enabled: false });
+    box.appendChild(el("button", { class: "btn inline", style: "align-self:flex-start", onclick: async () => {
+      if (await ask(ctx, { yes: "Unlink robot", text: "Unlink the robot? The imported map and rooms stay; the pending points stay too." })) set({ unlink: true, enabled: false, walker_enabled: false });
     } }, "Unlink robot"));
   } else if (s && s.error) {
     box.appendChild(el("span", { class: "muted", style: "font-size:11px" }, s.error));

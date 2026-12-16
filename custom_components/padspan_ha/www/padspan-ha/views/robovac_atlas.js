@@ -55,6 +55,8 @@
 const _fill = (s, v) => s.replace(/\{(\w+)\}/g, (m, k) => (v && Object.prototype.hasOwnProperty.call(v, k) ? String(v[k]) : m));
 const { t, tn } = await import(`./i18n.js${new URL(import.meta.url).search}`)
   .catch(() => ({ t: _fill, tn: (n, one, other, v) => _fill(n === 1 ? one : other, { n, ...(v || {}) }) }));
+// The box over the page (views/ask.js overlayAsk) where the host gives no ask. Where it cannot load, the answer is no.
+const ASK = await import(`./ask.js${new URL(import.meta.url).search}`).catch(() => ({ overlayAsk: async () => false }));
 // The Beacon improvement program's line and buttons (robovac_beacon_line.js, group robot). Optional.
 const BEACON = await import(`./robovac_beacon_line.js${new URL(import.meta.url).search}`).catch(() => null);
 // Several robots in one house (robovac_fleet.js, group robot2; 2026-12-01). Optional: without it, robot 1's card.
@@ -545,8 +547,8 @@ export function createRobotCard(o = {}){
       setTimeout(() => { drawn = ""; draw(); }, 1500);
     }
   }
-  // The yes-or-no: the host's in-page box (it does not freeze a wall), else the browser's.
-  const yes = (q, y) => (typeof ask === "function" ? ask(q, y) : confirm(q));
+  // The yes-or-no: the host's in-page box, else the box over the page (views/ask.js): neither freezes a wall.
+  const yes = (q, y) => (typeof ask === "function" ? ask(q, y) : ASK.overlayAsk({ title: q, yes: y }));
   // A preset. Full house is asked first (the owner, 2026-12-04: "Keep it on Full house only"); No: nothing is sent. A
   // group starts on its press, which is the screen's confirm: the server starts a preset only with confirm
   // (robot_vacuum_clean, contracts §24.4). The first group through Home Assistant's own room cleaning on a kind of

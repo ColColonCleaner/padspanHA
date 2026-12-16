@@ -1,1 +1,29 @@
-{}
+{
+"Change": "Wijzigen",
+"Decide the room's floor on its own": "De verdieping van de kamer apart bepalen",
+"Delete": "Verwijderen",
+"Error": "Fout",
+"Light": "Licht",
+"Map": "Kaart",
+"Medium": "Gemiddeld",
+"No": "Nee",
+"OK": "OK",
+"Off": "Uit",
+"On": "Aan",
+"Open": "Openen",
+"Robot vacuum": "Robotstofzuiger",
+"Rooms": "Kamers",
+"Set": "Instellen",
+"Show me": "Laat zien",
+"Skip": "Overslaan",
+"Start": "Start",
+"Undo": "Ongedaan maken",
+"Yes": "Ja",
+"no room": "geen kamer",
+"{a} and {b}": "{a} en {b}",
+"{list} and {last}": "{list} en {last}",
+"{n} rooms": {
+"one": "{n} kamer",
+"other": "{n} kamers"
+}
+}

@@ -871,6 +871,13 @@ if (Cls) {
     p.done();
     p = await open();
     roomCtl.offSvgSame = p.svg() === bareSvg && bareSvg.length > 0;
+    if (!roomCtl.offSvgSame) {
+      // Where the two drawings part, so that a failure names its cause (T0389: it failed once in three runs under load).
+      const now = p.svg();
+      let i = 0;
+      while (i < now.length && now[i] === bareSvg[i]) i++;
+      roomCtl.offSvgDiff = { at: i, bare: bareSvg.slice(Math.max(0, i - 60), i + 120), now: now.slice(Math.max(0, i - 60), i + 120) };
+    }
     roomCtl.offSheetSame = JSON.stringify(tree(p.sheet())) === bareSheet;
     roomCtl.offSent = p.sent.filter(e => e.startsWith("room_controls:"));
     p.done();
