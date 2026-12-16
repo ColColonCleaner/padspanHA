@@ -917,10 +917,13 @@ def test_the_ask_defaults_to_unanswered_and_the_report_to_off():
 
 
 def test_the_answer_is_a_setting_the_wire_accepts():
-    from pathlib import Path
-    ws = (Path(__file__).resolve().parents[1] / "custom_components" / "padspan_ha" / "ws_settings.py").read_text(encoding="utf-8")
-    assert 'vol.Optional("telemetry_asked"): bool' in ws
-    assert 'payload["telemetry_asked"] = bool(msg.get("telemetry_asked"))' in ws
+    # Run (ws_settings_set), where this test read the schema line and the store line as text before (T0389).
+    from custom_components.padspan_ha.ws_settings import ws_settings_set
+    from tests.settings_run import settings_set
+    assert "telemetry_asked" in ws_settings_set.ws_schema, "the command's schema does not take the answer"
+    for answer in (True, False):
+        got = settings_set({"telemetry_asked": answer})
+        assert got["error"] is None and got["saved"]["telemetry_asked"] is answer, got
 
 
 def test_the_panel_asks_in_both_places_and_only_until_answered():
