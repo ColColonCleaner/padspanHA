@@ -55,9 +55,6 @@
 "Rename": "Hernoemen",
 "Tag": "Labelen",
 "Remove tag \"{name}\" ({id})?": "Label “{name}” ({id}) weghalen?",
-"Tag removed.": "Label weggehaald.",
-"Failed to remove tag.": "Label weghalen mislukt.",
-"Untag": "Label weghalen",
 "No devices match the current filters.": "Geen apparaat past bij de huidige filters.",
 "{n} more here": "nog {n} hier",
 "{n} more here: search to find one": "nog {n} hier: zoek om er een te vinden",
@@ -264,5 +261,8 @@
 "one": "{n} vraagt aandacht",
 "other": "{n} vragen aandacht"
 },
-"Door Openers needs PadSpan Pro or the Alarm & security add-on ({price}). Enter the key in Settings → Features → PadSpan licence.": "Deuropeners vereisen PadSpan Pro of de add-on “Alarm en beveiliging” ({price}). Vul de sleutel in bij Instellingen → Functies → PadSpan-licentie."
+"Door Openers needs PadSpan Pro or the Alarm & security add-on ({price}). Enter the key in Settings → Features → PadSpan licence.": "Deuropeners vereisen PadSpan Pro of de add-on “Alarm en beveiliging” ({price}). Vul de sleutel in bij Instellingen → Functies → PadSpan-licentie.",
+"Remove label": "Label weghalen",
+"Label removed.": "Label weggehaald.",
+"Failed to remove label.": "Label niet weggehaald."
 }

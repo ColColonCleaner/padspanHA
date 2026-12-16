@@ -12,8 +12,6 @@
 "Orphan Room Polygons": "Verwaiste Raumpolygone",
 "These room polygons are in your map data but the room name does not exist in your HA area registry. They are likely ghost entries from sample mode.": "Diese Raumpolygone sind in deinen Kartendaten, aber der Raumname existiert nicht in deiner HA-Bereichsregistrierung. Wahrscheinlich sind es Geistereinträge aus dem Beispielmodus.",
 "Delete": "Löschen",
-"Yes, delete": "Ja, löschen",
-"No": "Nein",
 "Deleting…": "Wird gelöscht…",
 "map no longer exists": "die Karte gibt es nicht mehr",
 "Deleted orphan \"{room}\" from {map}": "Verwaistes „{room}“ aus {map} gelöscht",
@@ -29,9 +27,6 @@
 "Couldn't load the maps: {why}": "Karten konnten nicht geladen werden: {why}",
 "BLE Device Labels": "BLE-Gerätenamen",
 "Remove user-assigned labels from BLE devices. The device stays in the snapshot — it just loses its friendly name.": "Entfernt selbst vergebene Namen von BLE-Geräten. Das Gerät bleibt in der Momentaufnahme — es verliert nur seinen Anzeigenamen.",
-"{n}s ago": "vor {n} s",
-"Untag": "Namen entfernen",
-"Yes": "Ja",
 "Label removed.": "Name entfernt.",
 "Remove all labels": "Alle Namen entfernen",
 "Yes, remove all {n}": "Ja, alle {n} entfernen",
@@ -309,5 +304,27 @@
 "{n} beacons": {
 "one": "{n} Beacon",
 "other": "{n} Beacons"
+},
+"Remove label": "Name entfernen",
+"{age} ago": "vor {age}",
+"Delete orphan room": "Verwaisten Raum löschen",
+"Delete the room polygon \"{room}\" from the map \"{map}\"?": "Den Raum-Umriss „{room}“ aus der Karte „{map}“ löschen?",
+"Remove the label \"{label}\" from {address}?": "Den Namen „{label}“ von {address} entfernen?",
+"Delete entity": "Entität löschen",
+"Delete {id} from Home Assistant?": "{id} aus Home Assistant löschen?",
+"Delete area": "Bereich löschen",
+"Delete map": "Karte löschen",
+"Delete the floor plan \"{name}\"? Its room shapes go with it.": "Den Grundriss „{name}“ löschen? Seine Raumformen werden mit gelöscht.",
+"Delete backup": "Sicherung löschen",
+"Delete this backup? It cannot be restored afterwards.": "Diese Sicherung löschen? Sie kann danach nicht wiederhergestellt werden.",
+"Delete alert": "Warnung löschen",
+"Erase all PadSpan data": "Alle PadSpan-Daten löschen",
+"Delete {n} orphan room polygons from your maps?": {
+"one": "{n} verwaisten Raum-Umriss aus deinen Karten löschen?",
+"other": "{n} verwaiste Raum-Umrisse aus deinen Karten löschen?"
+},
+"Remove the labels from {n} devices?": {
+"one": "Den Namen von {n} Gerät entfernen?",
+"other": "Die Namen von {n} Geräten entfernen?"
 }
 }

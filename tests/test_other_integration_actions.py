@@ -59,14 +59,15 @@ async def test_admin_area_delete_still_deletes_the_area(monkeypatch):
 def test_manage_deletes_confirm_twice_naming_the_object_and_its_owner():
     m = (_VIEWS / "manage.js").read_text(encoding="utf-8")
     # Entity: the owner comes from HA's registry (hass.entities[...].platform);
-    # PadSpan's own entities keep the inline Yes, delete.
+    # PadSpan's own entities ask once. Each question is the panel's own dialog (views/ask.js, T0389).
     assert "ctx.hass.entities[o.entity_id]" in m and 'if(platform !== "padspan_ha"){' in m
-    assert 'if(!confirm(t("Delete {id}? {owner}; deleting it removes it from Home Assistant.", { id: o.entity_id, owner }))) return;' in m
+    first = m.index('text: t("Delete {id}? {owner}; deleting it removes it from Home Assistant.", { id: o.entity_id, owner }) }))) return;')
+    second = m.index('text: t("Are you sure? {id} will be deleted from Home Assistant.')
+    assert first < second < m.index("doDelete();", second)
     assert 't("It belongs to {name}, not PadSpan", { name: String(platform)' in m
-    assert 'if(!confirm(t("Are you sure? {id} will be deleted from Home Assistant.' in m
-    # Area: both confirms name it, before the delete is sent.
-    a = m.index('if(!confirm(t("Delete the area \\"{name}\\"?')
-    b = m.index('if(!confirm(t("Are you sure? \\"{name}\\" will be deleted from Home Assistant.", { name: area.name }))) return;')
+    # Area: both questions name it, before the delete is sent.
+    a = m.index('text: t("Delete the area \\"{name}\\"?')
+    b = m.index('text: t("Are you sure? \\"{name}\\" will be deleted from Home Assistant.", { name: area.name }) }))) return;')
     assert a < b < m.index("await ctx.actions.areaDelete(area.id);")
 
 

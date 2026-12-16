@@ -128,6 +128,15 @@ async def test_the_list_says_which_point_and_why(home):
     assert again["ts"] == out["ts"]                                         # kept until an input changes
 
 
+async def test_the_evidence_count_is_the_robot_vacuums_spots_alone(home):
+    # Calibration shows the card only when this count is above 0 (views/cleanup_card.js onlyWithEvidence, T0389).
+    n = (await cu.async_evidence(home.hass))["robot_spots"]
+    assert n == len(_house()[1]) > 0
+    assert (await cu.async_check(home.hass))["robot_spots"] == n
+    home.cal.data["points"] = [p for p in home.cal.data["points"] if p in _house()[0]]
+    assert (await cu.async_evidence(home.hass)) == {"robot_spots": 0}
+
+
 async def test_a_preview_says_what_a_delete_does_before_anything_is_written(home):
     before = copy.deepcopy(home.cal.data["points"])
     pv = await cu.async_preview(home.hass, "owner_bad", "delete")

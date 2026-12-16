@@ -40,11 +40,6 @@
 "Unavailable": "Nicht verfügbar",
 "Disabled": "Deaktiviert",
 "Unknown": "Unbekannt",
-"just now": "gerade eben",
-"{n}s ago": "vor {n} s",
-"{n}m ago": "vor {n} min",
-"{n}h ago": "vor {n} h",
-"{n}d ago": "vor {n} T.",
 "Health": "Zustand",
 "Entity": "Entität",
 "Type": "Typ",
@@ -181,5 +176,6 @@
 "{n} entities are actively used in automations — nice!": {
 "one": "{n} Entität wird aktiv in Automationen genutzt — prima!",
 "other": "{n} Entitäten werden aktiv in Automationen genutzt — prima!"
-}
+},
+"{age} ago": "vor {age}"
 }

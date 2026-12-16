@@ -87,6 +87,86 @@ th("s").click();
 check("table: a second click turns the order round", order().join("|") === "Kitchen|hci0|Bathroom" && th("s").getAttribute("aria-sort") === "descending", order());
 const again = DT.sortableTable({ el, id: "test-sources", columns: cols, rows: srcRows, row: r => el("tr", {}, [el("td", {}, r.s)]),
   defaultSort: { key: "r", dir: "desc" } });
+const none = DT.sortableTable({ el, id: "test-empty", columns: cols, rows: [], row: r => el("tr"), empty: "No sources." });
+check("table: an empty table shows its one empty row across every column",
+  none.querySelectorAll("tr").length === 2 && txt(none).includes("No sources.") && none.querySelector("td").getAttribute("colspan") === "3");
 check("table: a redraw keeps the order the user chose", [...again.querySelectorAll("td")].map(td => td.textContent).join("|") === "Kitchen|hci0|Bathroom");
+{
+  // A list that groups its rows (the Overview device list) forms its groups again after each sort.
+  const seen = [];
+  const nodes = new Map(srcRows.map(r => [r, el("tr", {}, [el("td", {}, r.s)])]));
+  const grouped = DT.sortableTable({ el, id: "test-after", columns: cols, rows: srcRows, row: r => nodes.get(r),
+    defaultSort: { key: "r", dir: "desc" }, after: (tb, sorted) => seen.push([tb.tagName, sorted.map(r => r.s).join("|")]) });
+  const before = nodes.get(srcRows[0]);
+  [...grouped.querySelectorAll("th")].find(n => n.getAttribute("data-sort-key") === "s").click();
+  check("table: after runs at each fill with the body and the rows in their new order",
+    seen.length === 2 && String(seen[0][0]).toLowerCase() === "tbody" && seen[0][1] === "Kitchen|Bathroom|hci0" && seen[1][1] === "Bathroom|hci0|Kitchen", seen);
+  // Row 0 is the header row. After the sort by Source, Bathroom (the same node as before) is the first body row.
+  const trs = [...grouped.querySelectorAll("tr")];
+  check("table: a sort moves the same row nodes, so a row keeps its filter state", trs.length === 4 && trs[1] === before, trs.length);
+}
+
+// ── ask ──────────────────────────────────────────────────────────────────────
+// A dialog host like panel.js: openModal keeps the close callback, closeModal calls it once.
+const ASK = await import(pathToFileURL(VIEWS + "ask.js").href);
+function host() {
+  const h = { body: null, title: "", onClose: null, opened: 0 };
+  h.ctx = { helpers: { el }, actions: {
+    openModal: (title, body, sub, onClose) => { if (h.onClose) { const f = h.onClose; h.onClose = null; f(); } h.title = title; h.body = body; h.onClose = onClose || null; h.opened++; },
+    closeModal: () => { h.body = null; if (h.onClose) { const f = h.onClose; h.onClose = null; f(); } },
+  } };
+  h.btn = (which) => h.body && h.body.querySelector(`[data-ask="${which}"]`);
+  return h;
+}
+{
+  const h = host();
+  const p = ASK.ask(h.ctx, { title: "Delete map", text: "Delete it?", yes: "Delete", danger: true });
+  const yes = h.btn("yes");
+  check("ask: the panel's own dialog opens with the title, the text and a danger yes",
+    h.opened === 1 && h.title === "Delete map" && !!yes && /danger/.test(yes.className) && txt(h.body).includes("Delete it?"), h.title);
+  yes.click();
+  check("ask: yes answers true and closes the dialog", (await p) === true && h.body === null);
+}
+{
+  const h = host();
+  const p = ASK.ask(h.ctx, { text: "Sure?" });
+  h.btn("no").click();
+  check("ask: no answers false", (await p) === false);
+}
+{
+  const h = host();
+  const p = ASK.ask(h.ctx, { text: "Sure?" });
+  h.ctx.actions.closeModal();   // Escape, a click outside, or another dialog over it
+  check("ask: a dialog closed any other way answers false", (await p) === false);
+}
+{
+  const h = host();
+  const p = ASK.askText(h.ctx, { title: "Name", value: "  Keys  " });
+  h.btn("yes").click();
+  check("ask: askText answers the trimmed text, and Cancel answers null",
+    (await p) === "Keys" && await (async () => { const q = ASK.askText(h.ctx, {}); h.btn("no").click(); return (await q) === null; })());
+}
+
+// ── calpoints ────────────────────────────────────────────────────────────────
+// Calibration's points list (views/cal_points.js): a pinned device's automatic copies are one row (T0389).
+{
+  const CP = await import(pathToFileURL(VIEWS + "cal_points.js").href);
+  const auto = (dev, at, n = 3) => ({ id: `${dev}-${at}`, label: `[auto] ${dev}`, device_id: dev, collected_at: at, room: "Office",
+    floor_id: "up", scanner_readings: Array.from({ length: n }, (_, i) => ({ source: `r${i}` })) });
+  const pts = [
+    { id: "own1", label: "By the desk", room: "Office", collected_at: "2026-12-01T10:00:00+00:00", scanner_readings: [{}, {}] },
+    auto("ble:AA", "2026-12-15T19:00:00+00:00"), auto("ble:AA", "2026-12-15T19:10:00+00:00", 9), auto("ble:BB", "2026-12-15T19:05:00+00:00"),
+    { id: "rob1", label: "[robot] run 3 stop 1", collected_at: "2026-12-02T10:00:00+00:00" },
+  ];
+  const rows = CP.groupCalPoints(pts);
+  check("calpoints: copies of one device are one row, every other point its own",
+    rows.map(r => `${r.kind}:${r.key || r.pts[0].id}:${r.pts.length}`).join() === "own:own1:1,auto:ble:AA:2,auto:ble:BB:1,own:rob1:1",
+    rows.map(r => `${r.kind}:${r.key || r.pts[0].id}:${r.pts.length}`));
+  const aa = rows[1];
+  check("calpoints: a row's newest time, newest point, receivers and stored label",
+    CP.newestOf(aa) === Date.parse("2026-12-15T19:10:00+00:00") && CP.lastOf(aa).id === "ble:AA-2026-12-15T19:10:00+00:00"
+    && CP.receiversOf(aa) === 9 && CP.storedLabel(aa) === "ble:AA" && CP.newestOf({ pts: [{}] }) === null,
+    [CP.newestOf(aa), CP.lastOf(aa).id, CP.receiversOf(aa), CP.storedLabel(aa)]);
+}
 
 console.log(JSON.stringify({ cases, failures }));

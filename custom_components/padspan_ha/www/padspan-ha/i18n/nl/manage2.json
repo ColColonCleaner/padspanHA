@@ -40,11 +40,6 @@
 "Unavailable": "Niet beschikbaar",
 "Disabled": "Uitgeschakeld",
 "Unknown": "Onbekend",
-"just now": "zojuist",
-"{n}s ago": "{n} s geleden",
-"{n}m ago": "{n} min geleden",
-"{n}h ago": "{n} u geleden",
-"{n}d ago": "{n} d geleden",
 "Health": "Gezondheid",
 "Entity": "Entiteit",
 "Type": "Type",
@@ -181,5 +176,6 @@
 "{n} entities are actively used in automations — nice!": {
 "one": "{n} entiteit wordt actief gebruikt in automatiseringen — mooi!",
 "other": "{n} entiteiten worden actief gebruikt in automatiseringen — mooi!"
-}
+},
+"{age} ago": "{age} geleden"
 }

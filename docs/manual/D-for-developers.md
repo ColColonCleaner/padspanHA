@@ -169,7 +169,7 @@ between versions. For automations, use the entities, services and events in
 | `padspan_ha/capture_status` | – | always | `ws_capture.py` | Live session state; polled by the Health tab while recording. |
 | `padspan_ha/capture_stop` | – | always | `ws_capture.py` | Close the running session. |
 | `padspan_ha/cleanup_act` | `point`, `action` | always | `ws_cleanup.py` | Keep, count less, move or delete a listed point, calibration backed up first. |
-| `padspan_ha/cleanup_get` | `force` (optional) | always | `ws_cleanup.py` | The Cleanup card's list: the receivers and the points its check suspects, and the changes made from it. |
+| `padspan_ha/cleanup_get` | `force` (optional), `evidence_only` (optional) | always | `ws_cleanup.py` | The Cleanup card's list: the receivers and the points its check suspects, and the changes made from it. |
 | `padspan_ha/cleanup_preview` | `point` (optional), `source` (optional), `action` (optional) | always | `ws_cleanup.py` | What a change on the Cleanup card would do, before it is made: to a listed point, or to a receiver (source). |
 | `padspan_ha/cleanup_radio_act` | `source`, `action` | always | `ws_cleanup.py` | A listed receiver: move it where its signal fits, set its older readings aside, or say it is placed right. |
 | `padspan_ha/cleanup_undo` | `undo` | always | `ws_cleanup.py` | Put back one change made on the Cleanup card, exactly as it was. |

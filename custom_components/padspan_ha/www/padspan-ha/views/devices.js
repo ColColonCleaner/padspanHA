@@ -302,10 +302,10 @@ function _renderAll(ctx) {
         if (!confirm(t("Remove tag \"{name}\" ({id})?", { name: d.name, id: d.id }))) return;
         try {
           await ctx.actions.objectLabelDelete(d.id);
-          ctx.toast(t("Tag removed."));
+          ctx.toast(t("Label removed."));
           await ctx.actions.refreshSnapshot();
-        } catch(e) { ctx.toast(t("Failed to remove tag."), true); }
-      }}, t("Untag")));
+        } catch(e) { ctx.toast(t("Failed to remove label."), true); }
+      }}, t("Remove label")));   // One name with the device dialog and Manage (T0389).
     }
 
     const hay = _devHay(d);

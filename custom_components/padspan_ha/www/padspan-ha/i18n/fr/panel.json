@@ -142,7 +142,6 @@
 "Enter a label…": "Saisir un libellé…",
 "Update label": "Modifier le libellé",
 "Save label": "Enregistrer le libellé",
-"Untag": "Retirer le libellé",
 "Remove label \"{label}\"": "Retirer le libellé « {label} »",
 "No label to remove": "Aucun libellé à retirer",
 "Cancel": "Annuler",
@@ -525,5 +524,7 @@
 "Turn on Help improve PadSpan": "Activer « Aidez à améliorer PadSpan »",
 "Your key is still valid.": "Votre clé est toujours valide.",
 "just now": "à l’instant",
-"Sort by this column": "Trier selon cette colonne"
+"Sort by this column": "Trier selon cette colonne",
+"Remove label": "Retirer le libellé",
+"OK": "OK"
 }

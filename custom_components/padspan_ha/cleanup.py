@@ -118,7 +118,19 @@ def _work(inp: dict, dismissed: dict, radios_ok: dict, site: Any, kind: str, exc
     pts = vf.cleanup_points(inp["points"], inp["runs"] + inp["pauses"], suspects, dismissed)
     for r in shown:
         r["explains"] = pts["by_radio"].get(r["source"], 0)
-    return {"radios": shown, "points": pts["points"], "spots": radios["spots"], "ts": time.time()}
+    return {"radios": shown, "points": pts["points"], "spots": radios["spots"], "ts": time.time(),
+            "robot_spots": robot_spots(inp)}
+
+
+def robot_spots(inp: dict) -> int:
+    """How many robot vacuum spots the check has as its evidence: with none, no point or receiver can be suspected."""
+    return len(inp.get("runs") or []) + len(inp.get("pauses") or [])
+
+
+async def async_evidence(hass) -> dict:
+    """{"robot_spots"}: the evidence count alone, without the check, so a page shows the card only for a house that
+    has robot vacuum readings (T0389)."""
+    return {"robot_spots": robot_spots(await _inputs(hass, _vs(hass)))}
 
 
 async def async_check(hass, force: bool = False) -> dict:

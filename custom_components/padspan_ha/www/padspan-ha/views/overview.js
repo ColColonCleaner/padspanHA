@@ -33,6 +33,8 @@ function _drawRoomsBtn(ctx) {
 }
 // The panel's words in its language (views/i18n.js; English is the key).
 const { t, tn } = await import(`./i18n.js${new URL(import.meta.url).search}`);
+const DT = await import(`./data_table.js${new URL(import.meta.url).search}`);
+const LT = await import(`./live_time.js${new URL(import.meta.url).search}`);
 
 // "Who's where now" (whos_where.js): a house with no rooms drawn yet sees who
 // is in which room from its scanners' Home Assistant areas. If it can't
@@ -203,17 +205,6 @@ export function renderClassic(ctx){
   const fmtNum = (n)=>{
     try{ return new Intl.NumberFormat().format(Number(n||0)); }catch(e){ return String(n||0); }
   };
-  const fmtAgo = (sec)=>{
-    if(sec==null || isNaN(sec)) return "";
-    const s = Math.max(0, Math.round(Number(sec)));
-    if(s < 60) return t("{n}s ago", { n: s });
-    const m = Math.round(s/60);
-    if(m < 60) return t("{n}m ago", { n: m });
-    const h = Math.round(m/60);
-    if(h < 48) return t("{n}h ago", { n: h });
-    const d = Math.round(h/24);
-    return t("{n}d ago", { n: d });
-  };
 
   const dataMode = ctx.state.dataMode || "sample";
   const liveSnap = ctx.state.live?.snapshot || null;
@@ -290,7 +281,8 @@ export function renderClassic(ctx){
   // here, not geometry.
   function openRoomsList(){
     const body = el("div",{});
-    const rows = Object.keys(roomTagMap).sort().map((room)=>{
+    // One row for each room, by room name (views/data_table.js, T0389).
+    const roomRow = (room)=>{
       const eids = roomTagMap[room] || [];
       const hasFollowed = eids.some(eid => ctx.actions.followedHas(String(eid)));
       const roomLabel = el("td",{},[
@@ -306,7 +298,7 @@ export function renderClassic(ctx){
       row.title = t("Click for room details");
       row.addEventListener("click", ()=>{ ctx.actions.closeModal(); ctx.actions.showRoomDetail(room); });
       return row;
-    });
+    };
 
     body.appendChild(el("div",{class:"controls"},[
       el("span",{class:"badge"}, tn(roomsCount, "{n} room", "{n} rooms")),
@@ -314,14 +306,13 @@ export function renderClassic(ctx){
     ]));
 
     // On a phone the table scrolls sideways in its own box (.table-scroll), not the whole sheet.
-    body.appendChild(el("div",{class:"table-scroll"}, el("table",{class:"table"},[
-      el("thead",{}, el("tr",{},[
-        el("th",{}, t("Room")),
-        el("th",{}, t("Mapped entities")),
-        el("th",{}, t("Entity IDs"))
-      ])),
-      el("tbody",{}, rows.length?rows:el("tr",{}, el("td",{colspan:3}, t("No rooms in current map."))))
-    ])));
+    body.appendChild(el("div",{class:"table-scroll"}, DT.sortableTable({ el, id: "overview-rooms", rows: Object.keys(roomTagMap), row: roomRow,
+      defaultSort: { key: "room", dir: "asc" }, empty: t("No rooms in current map."),
+      columns: [
+        { key: "room", label: t("Room"), get: room => room },
+        { key: "count", label: t("Mapped entities"), get: room => (roomTagMap[room] || []).length, type: "num" },
+        { key: "ids", label: t("Entity IDs") },
+      ] })));
 
     ctx.actions.openModal(t("Rooms"), body, t("Current room→entity map"));
   }
@@ -341,7 +332,8 @@ export function renderClassic(ctx){
       el("span",{class:"badge"}, tn(r.length, "{n} receiver", "{n} receivers")),
       el("span",{class:"badge"}, t("Areas read from HA device registry")),
     ]));
-    const rows = r.map((x)=>{
+    // One row for each receiver, by name (views/data_table.js, T0389).
+    const radioRow = (x)=>{
       const assignBtn = el("button",{class:"btn tiny"}, x.area_name ? t("Change") : t("Assign"));
       assignBtn.addEventListener("click",(e)=>{
         e.stopPropagation();
@@ -372,22 +364,22 @@ export function renderClassic(ctx){
         ctx.actions.closeModal(); ctx.actions.showScannerDetail(x);
       });
       return tr;
-    });
+    };
 
     // On a phone the table scrolls sideways in its own box (.table-scroll), not the whole sheet.
-    body.appendChild(el("div",{class:"table-scroll"}, el("table",{class:"table"},[
-      el("thead",{}, el("tr",{},[
-        el("th",{}, t("ID")),
-        el("th",{}, t("Name")),
-        el("th",{}, t("Source")),
-        el("th",{}, t("Adapter")),
-        el("th",{}, t("Scanning")),
-        el("th",{}, t("Connectable")),
-        el("th",{}, t("Area")),
-        el("th",{}, ""),
-      ])),
-      el("tbody",{}, rows.length?rows:el("tr",{}, el("td",{colspan:8}, t("No receivers found. (Switch to Live mode + ensure Bluetooth is enabled in HA.)"))))
-    ])));
+    body.appendChild(el("div",{class:"table-scroll"}, DT.sortableTable({ el, id: "overview-receivers", rows: r, row: radioRow,
+      defaultSort: { key: "name", dir: "asc" },
+      empty: t("No receivers found. (Switch to Live mode + ensure Bluetooth is enabled in HA.)"),
+      columns: [
+        { key: "id", label: t("ID"), get: x => _sid(x.source) },
+        { key: "name", label: t("Name"), get: x => x.display_name || x.name || "" },
+        { key: "source", label: t("Source"), get: x => x.source || "" },
+        { key: "adapter", label: t("Adapter"), get: x => (x.adapter != null ? String(x.adapter) : "") },
+        { key: "scanning", label: t("Scanning"), get: x => (x.scanning == null ? "" : String(x.scanning)) },
+        { key: "connectable", label: t("Connectable"), get: x => (x.connectable == null ? "" : String(x.connectable)) },
+        { key: "area", label: t("Area"), get: x => x.area_name || "" },
+        { key: "act", label: "" },
+      ] })));
     ctx.actions.openModal(t("Bluetooth Receivers"), body, t("ID = 3-letter label code · Areas read from HA device registry"));
   }
 
@@ -593,24 +585,7 @@ export function renderClassic(ctx){
       [el("span",{class:"muted",style:"font-size:12px;white-space:nowrap"}, t("History:")), ageSlider, ageLabel]));
     controls.appendChild(stats);
 
-    const table = el("table",{class:"table"});
-    const thead = el("thead",{}, el("tr",{},[
-      el("th",{}, t("Kind")),
-      el("th",{}, t("Name / Entity")),
-      el("th",{}, t("Address")),
-      el("th",{}, t("Room")),
-      el("th",{}, t("Signal")),
-      el("th",{}, t("Last seen")),
-      el("th",{}, t("OUI freq")),
-      el("th",{}, t("Follow")),
-      el("th",{}, t("Tag")),
-      el("th",{}, t("Maker")),
-    ]));
-    const tbody = el("tbody",{});
-    table.appendChild(thead);
-    table.appendChild(tbody);
-
-    // Build rows once, then filter by show/hide (fast, no re-render).
+    // Build rows once, then filter by show/hide (fast, no re-render). A sort moves the same row nodes.
     const _listRows = [];
     const rowEls = list.map((o)=>{
       // Skip entity rows that duplicate a BLE row for the same physical device
@@ -623,7 +598,7 @@ export function renderClassic(ctx){
       const name = deviceName(o, "");
       const room = o.room || "";
       const rssi = (o.rssi==null?"":String(o.rssi));
-      const lastSeen = o.age_s!=null ? fmtAgo(o.age_s) : (o.last_seen || "");
+      const lastSeen = o.age_s!=null ? LT.liveAgeOf(ctx, o.age_s, t("{age} ago", { age: "{age}" })) : (o.last_seen || "");
       const pfxCount = o.prefix_count || 0;
       const pfx = (o.prefix || "").toUpperCase();
       const isCommon = pfx && (commonPrefixes[pfx] || 0) >= 3;
@@ -739,14 +714,34 @@ export function renderClassic(ctx){
       return tr;
     }).filter(Boolean);
 
-    rowEls.forEach(tr=>tbody.appendChild(tr));
-
-    // Rotating addresses nobody named, gathered by kind: "169 Windows PC addresses".
-    const _listGroups = groupRows(el, _listRows, tbody, {
-      openKeys: new Set(),
-      isKept: (o) => ctx.actions.followedHas(o.address || ""),
-      makeShell: (content) => el("tr",{},[el("td",{colspan:"10"}, content)]),
-      reapply: () => apply(),
+    // Rotating addresses nobody named, gathered by kind: "169 Windows PC addresses". A sort draws the
+    // body again, so the groups form again after each fill, in the new order, with the same open groups.
+    const _openKeys = new Set();
+    let _listGroups = null;
+    // Newest first: the list answers "what is around now" (views/data_table.js, T0389).
+    const table = DT.sortableTable({ el, id: "overview-objects", rows: _listRows, row: (r) => r.node,
+      defaultSort: { key: "seen", dir: "asc" },
+      columns: [
+        { key: "kind", label: t("Kind"), get: (r) => r.obj.kind || "" },
+        { key: "name", label: t("Name / Entity"), get: (r) => deviceName(r.obj, "") },
+        { key: "address", label: t("Address"), get: (r) => r.obj.address || "" },
+        { key: "room", label: t("Room"), get: (r) => r.obj.room || r.obj.last_room || "" },
+        { key: "rssi", label: t("Signal"), get: (r) => r.obj.rssi, type: "num", first: "desc" },
+        { key: "seen", label: t("Last seen"), get: (r) => r.obj.age_s, type: "num", first: "asc" },
+        { key: "oui", label: t("OUI freq"), get: (r) => r.obj.prefix_count || 0, type: "num", first: "desc" },
+        { key: "follow", label: t("Follow") },
+        { key: "label", label: t("Tag"), get: (r) => r.obj.user_label || "" },
+        { key: "maker", label: t("Maker"), get: (r) => r.obj.company_name || r.obj.vendor || "" },
+      ],
+      after: (tb, sorted) => {
+        _listGroups = groupRows(el, sorted, tb, {
+          openKeys: _openKeys,
+          isKept: (o) => ctx.actions.followedHas(o.address || ""),
+          makeShell: (content) => el("tr",{},[el("td",{colspan:"10"}, content)]),
+          reapply: () => apply(),
+        });
+        apply();
+      },
     });
 
     function apply(){
@@ -2287,21 +2282,11 @@ export function renderClassic(ctx){
       const objsInRoom = allObjects.filter(o=>_presentInRoom(ctx,o,room));
       ovRoomRows.push({ room, floor: flLbl, count: objsInRoom.length, objects: objsInRoom });
     }
-    ovRoomRows.sort((a,b)=>a.room.localeCompare(b.room));
 
     if(ovRoomRows.length){
       const thStyle = "padding:5px 8px;color:#94a3b8;font-weight:500;text-align:left";
-      const tbl = el("table",{style:"width:100%;border-collapse:collapse;font-size:13px"},[
-        el("thead",{},el("tr",{style:"border-bottom:1px solid #1b3526"},[
-          el("th",{style:thStyle+";width:24px"}),
-          el("th",{style:thStyle},t("Room")),
-          el("th",{style:thStyle},t("Floor")),
-          el("th",{style:thStyle},t("Objects")),
-        ])),
-      ]);
-      const tbody2 = document.createElement("tbody");
       const roomColorFn2 = ctx.helpers.roomColor;
-      for(const rr of ovRoomRows){
+      const ovRoomRow = (rr)=>{
         const color = roomColorFn2(rr.room);
         const hasFollowed = rr.objects.some(o=> ctx.actions.followedHas(o.address||"") || ctx.actions.followedHas(o.entity_id||""));
         // Build object summary chips
@@ -2336,10 +2321,18 @@ export function renderClassic(ctx){
           ]),
         ]);
         tr2.addEventListener("click",()=>ctx.actions.showRoomDetail(rr.room));
-        tbody2.appendChild(tr2);
-      }
-      tbl.appendChild(tbody2);
-      roomListPanel.appendChild(tbl);
+        return tr2;
+      };
+      // By room name, as the room lists on other pages (views/data_table.js, T0389).
+      roomListPanel.appendChild(DT.sortableTable({ el, id: "overview-room-list", rows: ovRoomRows, row: ovRoomRow,
+        attrs: { style: "width:100%;border-collapse:collapse;font-size:13px" },
+        defaultSort: { key: "room", dir: "asc" },
+        columns: [
+          { key: "colour", label: "", attrs: { style: thStyle + ";width:24px" } },
+          { key: "room", label: t("Room"), get: (rr) => rr.room, attrs: { style: thStyle } },
+          { key: "floor", label: t("Floor"), get: (rr) => rr.floor, attrs: { style: thStyle } },
+          { key: "count", label: t("Objects"), get: (rr) => rr.count, type: "num", first: "desc", attrs: { style: thStyle } },
+        ] }));
     } else {
       const msg = document.createElement("div");
       msg.className = "muted"; msg.style.cssText = "font-size:12px;padding:8px";

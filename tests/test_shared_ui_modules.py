@@ -29,7 +29,7 @@ def run() -> dict:
     return json.loads(lines[-1])
 
 
-@pytest.mark.parametrize("prefix", ["format:", "live:", "moment:", "sort:", "table:"])
+@pytest.mark.parametrize("prefix", ["format:", "live:", "moment:", "sort:", "table:", "ask:", "calpoints:"])
 def test_the_harness_covers_each_part(run, prefix) -> None:
     got = {k: v for k, v in run["cases"].items() if k.startswith(prefix)}
     assert got, f"no {prefix} case ran: {sorted(run['cases'])}"
@@ -47,6 +47,46 @@ def test_the_panel_starts_one_timer_and_stamps_each_snapshot() -> None:
     assert panel.count("snap._receivedAt = Date.now();") == 2
     # The device dialog: its sources strongest first, and its ages live.
     assert 'id: "object-detail-sources"' in panel and 'defaultSort: { key: "rssi", dir: "desc" }' in panel
+
+
+def test_the_manage_page_keeps_none_of_the_old_paradigms() -> None:
+    # The pilot page (T0389 Plan): its tables, ages and questions all go through the shared modules.
+    src = (_WWW / "views" / "manage.js").read_text(encoding="utf-8")
+    assert 'el("table"' not in src, "a hand-built table: use DT.sortableTable or DT.keyValue"
+    import re
+    code = re.sub(r"(?m)^\s*//.*$|\s//[^\n\"'`]*$", "", src)   # comments may name a dialog, such as "an alert (no email)"
+    assert not re.search(r"(?<![\w.])(?:confirm|prompt|alert)\s*\(", code), "a browser dialog: use ask() from views/ask.js"
+    assert 't("Yes")' not in src and 't("Yes, delete")' not in src, "a hand-made Yes/No form: use ask()"
+    assert "const _ago" not in src and 't("{n}s ago"' not in src, "an own age format: use views/live_time.js"
+    assert src.count("DT.sortableTable(") == 8 and src.count("DT.keyValue(") == 1
+
+
+def test_the_overview_page_sorts_each_table_and_counts_its_ages() -> None:
+    src = (_WWW / "views" / "overview.js").read_text(encoding="utf-8")
+    assert 'el("table"' not in src, "a hand-built table: use DT.sortableTable or DT.keyValue"
+    assert "const fmtAgo" not in src and 't("{n}h ago"' not in src, "an own age format: use views/live_time.js"
+    assert src.count("DT.sortableTable(") == 4
+    # The device list: newest first, live ages, and its groups formed again after each sort.
+    assert 'id: "overview-objects"' in src and 'defaultSort: { key: "seen", dir: "asc" }' in src
+    assert 'LT.liveAgeOf(ctx, o.age_s, t("{age} ago", { age: "{age}" }))' in src
+    assert "_listGroups = groupRows(el, sorted, tb," in src
+
+
+def test_the_calibration_points_list_groups_a_devices_copies_and_names_it() -> None:
+    # Calibration's points list (T0389): one row for each pinned device, named by nameOfKey, in a sortable table,
+    # with its room and floor where the old rows said "?" for a point in metres only, and a live age.
+    src = (_WWW / "views" / "calibration.js").read_text(encoding="utf-8")
+    assert "const ptRows = CP.groupCalPoints(pts);" in src and 'id: "calibration-points"' in src
+    assert "return nameOfKey(ctx, r.key, CP.storedLabel(r));" in src
+    assert 'pt.map_id || "?"' not in src and "collected_at?.slice(0, 10)" not in src
+    assert 'LT.liveAge(newestOf(r), t("{age} ago", { age: "{age}" }))' in src
+    assert "await _unpinBeacon(ctx, r.key);" in src
+
+
+def test_the_panel_dialog_tells_its_opener_about_each_close() -> None:
+    panel = (_WWW / "panel.js").read_text(encoding="utf-8")
+    assert 'openModal: (title, bodyNode, subtitle="", onClose=null)=>this._openModal(title, bodyNode, subtitle, onClose),' in panel
+    assert panel.count("if(this._modalOnClose){ const f = this._modalOnClose; this._modalOnClose = null;") == 2
 
 
 def test_the_bluetooth_page_uses_the_one_format_and_live_ages() -> None:

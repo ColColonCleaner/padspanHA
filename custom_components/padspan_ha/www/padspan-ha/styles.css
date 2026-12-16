@@ -108,6 +108,13 @@ textarea.mono,input[type="text"]{box-sizing:border-box}
 .maprow.active{outline:2px solid #52b788}
 
 .btn.inline.danger{border-color:#7d2b2b;background:#2a1414}
+/* A list of labels and values (views/data_table.js keyValue, T0389). mono-keys: labels that are code, such as attributes. */
+.table.kv{width:100%;border-collapse:collapse;margin-bottom:10px}
+.table.kv th{text-align:left;font-weight:600;font-size:11px;color:#94a3b8;white-space:nowrap;padding:2px 12px 2px 0;vertical-align:top}
+.table.kv td{font-size:11px;color:#cbd5e1;padding:2px 0}
+.table.kv.mono-keys th{font-family:monospace;font-weight:400;color:#5eead4}
+/* A button whose action deletes or cannot be undone (views/ask.js, T0389). 21 buttons wrote this style inline. */
+.btn.danger:not(.inline){background:#7f1d1d;border-color:#dc2626}
 
 /* Unsaved changes pulse — subtle green glow on save buttons with pending data */
 @keyframes save-pulse{0%,100%{box-shadow:0 0 4px rgba(82,183,136,.3)}50%{box-shadow:0 0 14px rgba(82,183,136,.7),0 0 24px rgba(82,183,136,.2)}}

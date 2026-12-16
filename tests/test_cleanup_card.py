@@ -20,7 +20,7 @@ _ROOT = Path(__file__).resolve().parents[1]
 _WWW = _ROOT / "custom_components" / "padspan_ha" / "www" / "padspan-ha"
 _SCRIPT = Path(__file__).parent / "js" / "cleanup_card.mjs"
 _NODE = shutil.which("node")
-_CASES = ["closed", "list", "point", "undo", "worse", "radio", "german"]
+_CASES = ["closed", "list", "point", "undo", "worse", "radio", "evidence", "german"]
 
 
 @pytest.fixture(scope="module")
@@ -47,6 +47,9 @@ def test_it_is_mounted_in_both_places_for_an_administrator_only():
     assert "cleanup_card.js" in card and "CU.createCleanupCard(" in card
     assert "cleanup_card.js" in cal and "CU.createCleanupCard(" in cal
     assert re.search(r"if \(CU && ctx\.hass && ctx\.hass\.user && ctx\.hass\.user\.is_admin\)", cal)
+    # Calibration: only with robot vacuum readings, and its questions in the panel's own dialog (T0389).
+    assert "onlyWithEvidence: true" in cal and "ask: (q, yes) => ask(ctx, { text: q, yes })" in cal
+    assert "onlyWithEvidence" not in card
     # On the robot's card it sits after What the robot found, which is drawn only for an administrator off a wall.
     assert card.index("F.foundPart(") < card.index("sheet.appendChild(st.cleanup.node)") < card.index("B.beaconPart(")
     assert "kit.openCleanup" in card                          # What the robot found opens it

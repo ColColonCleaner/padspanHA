@@ -110,9 +110,18 @@
 "Its cleaning presets made of these rooms may need setting up again.": "Reinigungsvorgaben aus diesen Räumen müssen danach vielleicht neu eingerichtet werden.",
 "Name them on the robot": "Auf dem Roboter benennen",
 "Its rooms already have these names.": "Seine Räume haben diese Namen schon.",
-"{n} minutes so far": {"one": "1 Minute bisher", "other": "{n} Minuten bisher"},
-"Then name {n} rooms on the robot.": {"one": "Dann 1 Raum auf dem Roboter benennen.", "other": "Dann {n} Räume auf dem Roboter benennen."},
-"Named {n} rooms on the robot": {"one": "1 Raum auf dem Roboter benannt", "other": "{n} Räume auf dem Roboter benannt"},
+"{n} minutes so far": {
+"one": "1 Minute bisher",
+"other": "{n} Minuten bisher"
+},
+"Then name {n} rooms on the robot.": {
+"one": "Dann 1 Raum auf dem Roboter benennen.",
+"other": "Dann {n} Räume auf dem Roboter benennen."
+},
+"Named {n} rooms on the robot": {
+"one": "1 Raum auf dem Roboter benannt",
+"other": "{n} Räume auf dem Roboter benannt"
+},
 "The robot is mapping, cleaning or finishing a clean: line it up once it is back on its dock.": "Der Roboter kartiert, reinigt oder beendet gerade eine Reinigung: Richte die Karte aus, sobald er wieder in seiner Station ist.",
 "It doesn't agree with where the robot's link put its dock before, so PadSpan didn't link it by itself: check it.": "Sie stimmt nicht damit überein, wo die bisherige Verknüpfung die Station des Roboters hatte, darum hat PadSpan sie nicht selbst verknüpft: Prüfe sie.",
 "Some of your floors have no rooms drawn yet, so PadSpan can't be sure this is the robot's floor: check it.": "Auf einigen deiner Stockwerke sind noch keine Räume gezeichnet, darum kann PadSpan nicht sicher sein, dass dies das Stockwerk des Roboters ist: Prüfe es.",
@@ -149,7 +158,7 @@
 "The robot's map has no rooms of its own yet, so there is nothing to name: let it finish mapping in Valetudo.": "Die Karte des Roboters hat noch keine eigenen Räume, also gibt es nichts zu benennen: lass ihn in Valetudo fertig kartieren.",
 "placed by you": "von dir gesetzt",
 "a pinned beacon's": "von einem fest platzierten Beacon",
-"the robot's": "vom Roboter",
+"the robot vacuum's": "vom Saugroboter",
 "Seems placed in the wrong spot: its signal fits {m} m from where it is placed.": "Scheint falsch platziert: Sein Signal passt {m} m von der eingetragenen Stelle entfernt.",
 "Seems placed in the wrong spot.": "Scheint falsch platziert.",
 "Seems moved, swapped or re-powered between {after} and {before}: the points taken before then no longer match it.": "Scheint zwischen {after} und {before} versetzt, getauscht oder anders mit Strom versorgt worden zu sein: Die Punkte von davor passen nicht mehr zu ihm.",
@@ -158,8 +167,8 @@
 "a change since calibration": "eine Änderung seit der Kalibrierung",
 "Red: where it is placed. Green: where its signal fits.": "Rot: wo er eingetragen ist. Grün: wo sein Signal passt.",
 "Its weight goes from {a} to {b}: it counts less in positioning.": "Sein Gewicht sinkt von {a} auf {b}: Er zählt bei der Ortung weniger.",
-"It moves to where the robot's readings say it belongs ({m} m).": "Er wird dorthin verschoben, wo er laut den Messungen des Roboters hingehört ({m} m).",
-"No robot readings near it to check this change against.": "Keine Messungen des Roboters in seiner Nähe, um diese Änderung zu prüfen.",
+"It moves to where the robot vacuum's readings say it belongs ({m} m).": "Er wird dorthin verschoben, wo er laut den Messungen des Saugroboters hingehört ({m} m).",
+"No robot vacuum readings near it to check this change against.": "Keine Messungen des Saugroboters in seiner Nähe, um diese Änderung zu prüfen.",
 "You placed this point by hand.": "Diesen Punkt hast du von Hand gesetzt.",
 "Calibration is backed up first, and you can undo it below.": "Die Kalibrierung wird zuerst gesichert, und du kannst es unten rückgängig machen.",
 "Apply": "Anwenden",
@@ -180,11 +189,11 @@
 "Count it less": "Weniger zählen",
 "Delete it": "Löschen",
 "Cleanup": "Aufräumen",
-"Points in your older calibration that the robot's readings keep contradicting, and receivers that seem placed wrongly. Nothing changes unless you choose it.": "Punkte deiner älteren Kalibrierung, denen die Messungen des Roboters immer wieder widersprechen, und Empfänger, die falsch platziert scheinen. Nichts ändert sich, solange du es nicht wählst.",
+"Points in your older calibration that your robot vacuum's readings keep contradicting, and receivers that seem placed wrongly. Nothing changes unless you choose it.": "Punkte deiner älteren Kalibrierung, denen die Messungen deines Saugroboters immer wieder widersprechen, und Empfänger, die falsch platziert scheinen. Nichts ändert sich, solange du es nicht wählst.",
 "Review suspected bad points": "Verdächtige Punkte prüfen",
 "The list could not be worked out. Try again.": "Die Liste ließ sich nicht erstellen. Versuch es noch einmal.",
 "Working out the list…": "Liste wird erstellt…",
-"Nothing suspected: no point has been contradicted by the robot's readings 4 times, and no receiver seems placed wrongly.": "Nichts verdächtig: Keinem Punkt haben die Messungen des Roboters 4-mal widersprochen, und kein Empfänger scheint falsch platziert.",
+"Nothing suspected: no point has been contradicted by the robot vacuum's readings 4 times, and no receiver seems placed wrongly.": "Nichts verdächtig: Keinem Punkt haben die Messungen des Saugroboters 4-mal widersprochen, und kein Empfänger scheint falsch platziert.",
 "Receivers": "Empfänger",
 "Checked first: a receiver that moved makes good points near it look wrong.": "Zuerst geprüft: Ein versetzter Empfänger lässt gute Punkte in seiner Nähe falsch aussehen.",
 "Suspected bad points": "Verdächtige Punkte",
@@ -196,16 +205,32 @@
 "said to be placed right": "als richtig platziert bestätigt",
 "older readings set aside": "ältere Messungen beiseitegelegt",
 "Put back.": "Zurückgelegt.",
-"Each change is backed up first and can be undone here. Points are listed after the robot's readings contradict them 4 times.": "Jede Änderung wird zuerst gesichert und lässt sich hier rückgängig machen. Punkte erscheinen hier, nachdem ihnen die Messungen des Roboters 4-mal widersprochen haben.",
+"Each change is backed up first and can be undone here. Points are listed after the robot vacuum's readings contradict them 4 times.": "Jede Änderung wird zuerst gesichert und lässt sich hier rückgängig machen. Punkte erscheinen hier, nachdem ihnen die Messungen des Saugroboters 4-mal widersprochen haben.",
 "Check again": "Neu prüfen",
-"It explains {n} strikes against your points.": {"one": "Er erklärt 1 Widerspruch gegen deine Punkte.", "other": "Er erklärt {n} Widersprüche gegen deine Punkte."},
-"The robot's readings on another floor matched it better than the points where they stood, {n} times.": {"one": "Messungen des Roboters auf einer anderen Etage passten 1-mal besser zu ihm als zu den Punkten dort.", "other": "Messungen des Roboters auf einer anderen Etage passten {n}-mal besser zu ihm als zu den Punkten dort."},
-"The robot's readings {m} m away matched it better than the points where they stood, {n} times.": {"one": "Messungen des Roboters {m} m entfernt passten 1-mal besser zu ihm als zu den Punkten dort.", "other": "Messungen des Roboters {m} m entfernt passten {n}-mal besser zu ihm als zu den Punkten dort."},
+"It explains {n} strikes against your points.": {
+"one": "Er erklärt 1 Widerspruch gegen deine Punkte.",
+"other": "Er erklärt {n} Widersprüche gegen deine Punkte."
+},
+"The robot vacuum's readings on another floor matched it better than the points where they stood, {n} times.": {
+"one": "Messungen des Saugroboters auf einer anderen Etage passten 1-mal besser zu ihm als zu den Punkten dort.",
+"other": "Messungen des Saugroboters auf einer anderen Etage passten {n}-mal besser zu ihm als zu den Punkten dort."
+},
+"The robot vacuum's readings {m} m away matched it better than the points where they stood, {n} times.": {
+"one": "Messungen des Saugroboters {m} m entfernt passten 1-mal besser zu ihm als zu den Punkten dort.",
+"other": "Messungen des Saugroboters {m} m entfernt passten {n}-mal besser zu ihm als zu den Punkten dort."
+},
 "That did not work. Try again.": "Das hat nicht geklappt. Versuch es noch einmal.",
 "Show me": "Zeig es mir",
 "Live positions: {b} of {n} test spots in the right room now, {a} with this change.": "Live-Positionen: jetzt {b} von {n} Teststellen im richtigen Raum, mit dieser Änderung {a}.",
 "This change makes PadSpan's positions worse. You can still apply it.": "Diese Änderung verschlechtert die Positionen von PadSpan. Du kannst sie trotzdem übernehmen.",
-"Fingerprints: of the robot's {n} readings near it, {b} are matched within 1.5 m now, and {a} with this change.": "Fingerabdrücke: Von den {n} Messungen des Roboters in der Nähe werden jetzt {b} auf 1,5 m genau zugeordnet, mit dieser Änderung {a}.",
-"These {n} points are deleted from calibration.": {"one": "Dieser Punkt wird aus der Kalibrierung gelöscht.", "other": "Diese {n} Punkte werden aus der Kalibrierung gelöscht."},
-"{n} points from this spot": {"one": "1 Punkt von dieser Stelle", "other": "{n} Punkte von dieser Stelle"}
+"Fingerprints: of the robot vacuum's {n} readings near it, {b} are matched within 1.5 m now, and {a} with this change.": "Fingerabdrücke: Von den {n} Messungen des Saugroboters in der Nähe werden jetzt {b} auf 1,5 m genau zugeordnet, mit dieser Änderung {a}.",
+"These {n} points are deleted from calibration.": {
+"one": "Dieser Punkt wird aus der Kalibrierung gelöscht.",
+"other": "Diese {n} Punkte werden aus der Kalibrierung gelöscht."
+},
+"{n} points from this spot": {
+"one": "1 Punkt von dieser Stelle",
+"other": "{n} Punkte von dieser Stelle"
+},
+"Nothing can be checked yet: the check compares your calibration with a robot vacuum's readings, and PadSpan has none.": "Noch nichts zu prüfen: Die Prüfung vergleicht deine Kalibrierung mit den Messungen eines Saugroboters, und PadSpan hat keine."
 }

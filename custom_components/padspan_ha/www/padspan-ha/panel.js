@@ -4684,7 +4684,7 @@ class PadSpanHaApp extends HTMLElement {
         },
         renderDiag: ()=>this._scheduleRender(),
         // Modal used by Overview/Objects drilldowns
-        openModal: (title, bodyNode, subtitle="")=>this._openModal(title, bodyNode, subtitle),
+        openModal: (title, bodyNode, subtitle="", onClose=null)=>this._openModal(title, bodyNode, subtitle, onClose),
         closeModal: ()=>this._closeModal(),
         callWS: (payload)=>this._callWS(payload),
 
@@ -4878,8 +4878,11 @@ class PadSpanHaApp extends HTMLElement {
   // Overlay modal used by detail views (object detail, room detail, scanner detail)
   // and by the tag/rename prompt. Built with raw DOM — no framework dependency.
   // ESC key and clicking the overlay backdrop both close the modal.
-  _openModal(title, bodyNode, subtitle=""){
+  _openModal(title, bodyNode, subtitle="", onClose=null){
     if(!this.$modal) return;
+    // A dialog that this one replaces is closed: its opener hears it (views/ask.js answers "no").
+    if(this._modalOnClose){ const f = this._modalOnClose; this._modalOnClose = null; try { f(); } catch(e){ console.warn("PadSpan: dialog close", e); } }
+    this._modalOnClose = typeof onClose === "function" ? onClose : null;
     // One modal replacing another gives the focus back, on closing, to what
     // opened the first.
     const _from = this._modalHold ? this._modalHold.opener : undefined;
@@ -4932,6 +4935,8 @@ class PadSpanHaApp extends HTMLElement {
     this.$modal.classList.add("hidden");
     this.$modal.innerHTML = "";
     if(this._modalHold){ const h = this._modalHold; this._modalHold = null; h(); }
+    // The opener hears every close: a button, Escape or a click outside (views/ask.js, T0389).
+    if(this._modalOnClose){ const f = this._modalOnClose; this._modalOnClose = null; try { f(); } catch(e){ console.warn("PadSpan: dialog close", e); } }
   }
 
 
@@ -4947,7 +4952,7 @@ class PadSpanHaApp extends HTMLElement {
     const status = el("div",{class:"muted", style:"min-height:20px;margin-top:6px"});
 
     const saveBtn = el("button",{class:"btn"}, currentLabel ? t("Update label") : t("Save label"));
-    const clearBtn = el("button",{class:"btn"}, t("Untag"));
+    const clearBtn = el("button",{class:"btn"}, t("Remove label"));   // One name with Manage's label list (T0389).
     clearBtn.disabled = !currentLabel;
     clearBtn.title = currentLabel ? t("Remove label \"{label}\"", { label: currentLabel }) : t("No label to remove");
     const cancelBtn = el("button",{class:"btn inline"}, t("Cancel"));
@@ -5394,7 +5399,7 @@ class PadSpanHaApp extends HTMLElement {
       renameInput.addEventListener("keydown",(e)=>{ if(e.key==="Enter") saveRenameBtn.click(); });
       const renameRow = el("div",{style:"display:flex;gap:8px;flex-wrap:wrap;align-items:center"},[renameInput, saveRenameBtn]);
       if(userLabel){
-        const untagBtn = el("button",{class:"btn"}, t("Untag"));
+        const untagBtn = el("button",{class:"btn"}, t("Remove label"));
         untagBtn.addEventListener("click", async()=>{
           try {
             await this._callWS({ type:"padspan_ha/object_label_delete", address: tagAddr });

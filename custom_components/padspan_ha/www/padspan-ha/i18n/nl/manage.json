@@ -12,8 +12,6 @@
 "Orphan Room Polygons": "Verweesde kamerpolygonen",
 "These room polygons are in your map data but the room name does not exist in your HA area registry. They are likely ghost entries from sample mode.": "Deze kamerpolygonen staan in je kaartgegevens, maar de kamernaam bestaat niet in je HA-ruimteregister. Waarschijnlijk zijn het spookvermeldingen uit de voorbeeldmodus.",
 "Delete": "Verwijderen",
-"Yes, delete": "Ja, verwijderen",
-"No": "Nee",
 "Deleting…": "Verwijderen…",
 "map no longer exists": "de kaart bestaat niet meer",
 "Deleted orphan \"{room}\" from {map}": "Verweesde “{room}” verwijderd uit {map}",
@@ -29,9 +27,6 @@
 "Couldn't load the maps: {why}": "Kaarten konden niet worden geladen: {why}",
 "BLE Device Labels": "Labels van BLE-apparaten",
 "Remove user-assigned labels from BLE devices. The device stays in the snapshot — it just loses its friendly name.": "Verwijdert zelf toegekende labels van BLE-apparaten. Het apparaat blijft in de momentopname — het verliest alleen zijn weergavenaam.",
-"{n}s ago": "{n} s geleden",
-"Untag": "Label weghalen",
-"Yes": "Ja",
 "Label removed.": "Label weggehaald.",
 "Remove all labels": "Alle labels weghalen",
 "Yes, remove all {n}": "Ja, alle {n} weghalen",
@@ -309,5 +304,27 @@
 "{n} beacons": {
 "one": "{n} baken",
 "other": "{n} bakens"
+},
+"Remove label": "Label weghalen",
+"{age} ago": "{age} geleden",
+"Delete orphan room": "Verweesde kamer verwijderen",
+"Delete the room polygon \"{room}\" from the map \"{map}\"?": "De kamervorm “{room}” uit de kaart “{map}” verwijderen?",
+"Remove the label \"{label}\" from {address}?": "Het label “{label}” van {address} weghalen?",
+"Delete entity": "Entiteit verwijderen",
+"Delete {id} from Home Assistant?": "{id} uit Home Assistant verwijderen?",
+"Delete area": "Ruimte verwijderen",
+"Delete map": "Kaart verwijderen",
+"Delete the floor plan \"{name}\"? Its room shapes go with it.": "De plattegrond “{name}” verwijderen? De kamervormen gaan mee.",
+"Delete backup": "Back-up verwijderen",
+"Delete this backup? It cannot be restored afterwards.": "Deze back-up verwijderen? Hij kan daarna niet meer worden teruggezet.",
+"Delete alert": "Melding verwijderen",
+"Erase all PadSpan data": "Alle PadSpan-gegevens wissen",
+"Delete {n} orphan room polygons from your maps?": {
+"one": "{n} verweesde kamervorm uit je kaarten verwijderen?",
+"other": "{n} verweesde kamervormen uit je kaarten verwijderen?"
+},
+"Remove the labels from {n} devices?": {
+"one": "Het label van {n} apparaat weghalen?",
+"other": "De labels van {n} apparaten weghalen?"
 }
 }

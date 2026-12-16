@@ -499,5 +499,34 @@
 "Resetting…": "Wird zurückgesetzt…",
 "Receiver reset: {what}": "Empfänger zurückgesetzt: {what}",
 "Receiver reset": "Empfänger zurückgesetzt",
-"Reset failed: {why}": "Zurücksetzen fehlgeschlagen: {why}"
+"Reset failed: {why}": "Zurücksetzen fehlgeschlagen: {why}",
+"{name}'s own beacon": "Eigenes Beacon von {name}",
+"Robot vacuum run": "Saugroboter-Fahrt",
+"Taken by you": "Von dir aufgenommen",
+"Receiver's own beacon": "Eigenes Beacon des Empfängers",
+"Pinned device": "Gepinntes Gerät",
+"No longer pinned": "Nicht mehr gepinnt",
+"Erase the calibration point {name}?": "Den Kalibrierpunkt {name} löschen?",
+"Unpin": "Nicht mehr pinnen",
+"Unpin {name}? PadSpan stops adding calibration points for it, and erases its {n} automatic points after a backup.": {
+"one": "{name} nicht mehr pinnen? PadSpan fügt dafür keine Kalibrierpunkte mehr hinzu und löscht nach einer Sicherung seinen {n} automatischen Punkt.",
+"other": "{name} nicht mehr pinnen? PadSpan fügt dafür keine Kalibrierpunkte mehr hinzu und löscht nach einer Sicherung seine {n} automatischen Punkte."
+},
+"{n} points taken": {
+"one": "{n} Punkt aufgenommen",
+"other": "{n} Punkte aufgenommen"
+},
+"{n} devices add their own": {
+"one": "{n} Gerät fügt eigene hinzu",
+"other": "{n} Geräte fügen eigene hinzu"
+},
+"A pinned device adds an automatic point every 10 minutes while it is heard, and keeps its newest 50. The match counts them as one point at its pin.": "Ein gepinntes Gerät fügt alle 10 Minuten einen automatischen Punkt hinzu, solange es gehört wird, und behält seine neuesten 50. Der Abgleich zählt sie als einen Punkt an seinem Pin.",
+"No calibration points yet.": "Noch keine Kalibrierpunkte.",
+"Name": "Name",
+"Source": "Quelle",
+"Points": "Punkte",
+"Receivers": "Empfänger",
+"Newest": "Neuester",
+"{age} ago": "vor {age}",
+"That didn't work: {why}": "Das hat nicht geklappt: {why}"
 }

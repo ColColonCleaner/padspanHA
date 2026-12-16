@@ -142,7 +142,6 @@
 "Enter a label…": "Namen eingeben…",
 "Update label": "Namen ändern",
 "Save label": "Namen speichern",
-"Untag": "Namen entfernen",
 "Remove label \"{label}\"": "Namen „{label}“ entfernen",
 "No label to remove": "Kein Name zum Entfernen",
 "Cancel": "Abbrechen",
@@ -525,5 +524,7 @@
 "Turn on Help improve PadSpan": "„Hilf, PadSpan besser zu machen“ einschalten",
 "Your key is still valid.": "Dein Schlüssel ist weiterhin gültig.",
 "just now": "gerade eben",
-"Sort by this column": "Nach dieser Spalte sortieren"
+"Sort by this column": "Nach dieser Spalte sortieren",
+"Remove label": "Name entfernen",
+"OK": "OK"
 }

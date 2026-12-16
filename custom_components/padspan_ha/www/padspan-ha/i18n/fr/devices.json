@@ -55,9 +55,6 @@
 "Rename": "Renommer",
 "Tag": "Libeller",
 "Remove tag \"{name}\" ({id})?": "Retirer le libellé « {name} » ({id}) ?",
-"Tag removed.": "Libellé retiré.",
-"Failed to remove tag.": "Impossible de retirer le libellé.",
-"Untag": "Retirer le libellé",
 "No devices match the current filters.": "Aucun appareil ne correspond aux filtres actuels.",
 "{n} more here": "{n} de plus ici",
 "{n} more here: search to find one": "{n} de plus ici : cherchez pour en trouver un",
@@ -264,5 +261,8 @@
 "one": "{n} demande votre attention",
 "other": "{n} demandent votre attention"
 },
-"Door Openers needs PadSpan Pro or the Alarm & security add-on ({price}). Enter the key in Settings → Features → PadSpan licence.": "Les ouvre-portes nécessitent PadSpan Pro ou le module « Alarme et sécurité » ({price}). Saisissez la clé dans Paramètres → Fonctions → Licence PadSpan."
+"Door Openers needs PadSpan Pro or the Alarm & security add-on ({price}). Enter the key in Settings → Features → PadSpan licence.": "Les ouvre-portes nécessitent PadSpan Pro ou le module « Alarme et sécurité » ({price}). Saisissez la clé dans Paramètres → Fonctions → Licence PadSpan.",
+"Remove label": "Retirer le libellé",
+"Label removed.": "Libellé retiré.",
+"Failed to remove label.": "Libellé non retiré."
 }

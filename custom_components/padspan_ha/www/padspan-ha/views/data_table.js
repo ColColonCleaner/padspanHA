@@ -46,6 +46,21 @@ export function sortRows(rows, column, dir = "asc") {
 }
 
 /**
+ * A list of labels and values, such as a device's details: a table with no header and no sort.
+ *   el     the view's element helper (ctx.helpers.el)
+ *   rows   [[label, value]]: a value is text or a node; an empty value leaves its row out
+ *   attrs  attributes for the <table> (default class "table kv")
+ */
+export function keyValue({ el: mk, rows, attrs = { class: "table kv" } }) {
+  const tbody = mk("tbody");
+  for (const [k, v] of rows || []) {
+    if (v === null || v === undefined || v === "") continue;
+    tbody.appendChild(mk("tr", {}, [mk("th", { scope: "row" }, k), mk("td", {}, v)]));
+  }
+  return mk("table", { ...attrs, "data-table-kind": "key-value" }, [tbody]);
+}
+
+/**
  * A sortable table.
  *   el          the view's element helper (ctx.helpers.el)
  *   id          a stable name for this table, such as "object-detail-sources"
@@ -55,8 +70,11 @@ export function sortRows(rows, column, dir = "asc") {
  *   row         (row) -> a <tr>
  *   defaultSort { key, dir }: the order before any click
  *   attrs       attributes for the <table> (default class "table")
+ *   empty       the words that an empty table shows in its one row, already translated by the caller
+ *   after       (tbody, sortedRows) -> void, run after each fill: a list that groups or filters its rows
+ *               does that work again here, because a sort draws the body again
  */
-export function sortableTable({ el: mk, id, columns, rows, row, defaultSort = null, attrs = { class: "table" } }) {
+export function sortableTable({ el: mk, id, columns, rows, row, defaultSort = null, attrs = { class: "table" }, empty = "", after = null }) {
   // The caller's element helper arrives as `el` and is called `mk` here: tests/test_frontend_renders.py reads each
   // call by that name as ctx.helpers.el, which this module never takes from ctx.
   const table = mk("table", { ...attrs, "data-table-id": id });
@@ -66,12 +84,15 @@ export function sortableTable({ el: mk, id, columns, rows, row, defaultSort = nu
     const s = sortOf(id, defaultSort);
     const col = s && columns.find(c => c.key === s.key);
     tbody.innerHTML = "";
-    for (const r of (col ? sortRows(rows, col, s.dir) : rows)) tbody.appendChild(row(r));
+    const sorted = col ? sortRows(rows, col, s.dir) : [...(rows || [])];
+    for (const r of sorted) tbody.appendChild(row(r));
+    if (!(rows || []).length && empty) tbody.appendChild(mk("tr", { "data-table-empty": "" }, mk("td", { colspan: String(columns.length), class: "muted" }, empty)));
     for (const { c, th, mark } of heads) {
       const on = !!(s && s.key === c.key);
       th.setAttribute("aria-sort", on ? (s.dir === "desc" ? "descending" : "ascending") : "none");
       mark.textContent = on ? (s.dir === "desc" ? " ▼" : " ▲") : "";
     }
+    if (typeof after === "function") after(tbody, sorted);
   };
   const headRow = mk("tr");
   for (const c of columns) {

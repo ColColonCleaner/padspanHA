@@ -140,6 +140,10 @@ const { renderResults, calTips } = await import(`./calibration_results.js${new U
 const FOCUS = await import(`./focus.js${new URL(import.meta.url).search}`);
 // The Cleanup card (cleanup_card.js; group robot): the same card is on the robot's card. Optional: without it, none here.
 const CU = await import(`./cleanup_card.js${new URL(import.meta.url).search}`).catch(() => null);
+const { ask } = await import(`./ask.js${new URL(import.meta.url).search}`);
+const DT = await import(`./data_table.js${new URL(import.meta.url).search}`);
+const LT = await import(`./live_time.js${new URL(import.meta.url).search}`);
+const CP = await import(`./cal_points.js${new URL(import.meta.url).search}`);
 
 // The line to show when the snapshot holds no radios or devices (#88).
 // "Switch to Live mode" only when the server really said Sample; Live (or a
@@ -2201,59 +2205,105 @@ function _modelTab(ctx, el, cs, calData) {
     wrap.appendChild(ssCard);
   }
 
-  // Calibration points list
+  // Calibration points (views/cal_points.js): a pinned device's automatic copies are one row. Each row names its
+  // device by the one name method, never by the label stored at the time, which can be an address (T0389).
   const ptsCard = el("div", { class: "card" });
-  ptsCard.appendChild(el("div", { class: "row", style: "margin-bottom:10px" }, [
-    el("div", { style: "font-weight:700;font-size:14px" }, t("Calibration Points")),
-    el("span", { class: "badge", style: "margin-left:8px" }, pts.length),
-  ]));
-  const ptsList = el("div", { style: "display:flex;flex-direction:column;gap:4px;max-height:320px;overflow-y:auto" });
-  for (const pt of [...pts].reverse()) {
-    const mapName = maps.find(m => m.id === pt.map_id)?.name || pt.map_id || "?";
-    const sc = pt.scanner_readings?.length || 0;
-    const rowWrap = el("div", {
-      style: "display:flex;align-items:center;gap:8px;padding:6px 8px;background:#0a150e;border:1px solid #1b3526;border-radius:8px"
+  const ptRows = CP.groupCalPoints(pts);
+  const { newestOf, lastOf } = CP;
+  const pinsNow = (ctx.state.model && ctx.state.model.beacon_positions_m) || {};
+  const receiverOf = (key) => Object.keys((ctx.state.model && ctx.state.model.scanner_positions_m) || {})
+    .find(src => _receiverBeaconKey(src) === String(key).toLowerCase()) || "";
+  const ptName = (r) => {
+    if (r.kind === "own") return r.pts[0].label || r.pts[0].room || t("Unlabeled");
+    const rx = receiverOf(r.key);
+    if (rx) return t("{name}'s own beacon", { name: _rxShown(ctx, rx, rx) });
+    return nameOfKey(ctx, r.key, CP.storedLabel(r));
+  };
+  const ptKind = (r) => r.kind === "own"
+    ? (String(r.pts[0].label || "").startsWith(CP.ROBOT_LABEL) ? t("Robot vacuum run") : t("Taken by you"))
+    : receiverOf(r.key) ? t("Receiver's own beacon") : pinsNow[r.key] ? t("Pinned device") : t("No longer pinned");
+  // After an erase or an unpin: the stored points again, and the page drawn with them.
+  const reloadPoints = async () => {
+    ctx.state.calibration = await ctx.actions.calibrationGet();
+    ctx.actions.renderRooms();
+  };
+  const eraseOwn = (r) => {
+    const b = el("button", { class: "btn tiny" }, t("Erase point"));
+    b.addEventListener("click", async (e) => {
+      e.stopPropagation();
+      if (!(await ask(ctx, { title: t("Erase point"), text: t("Erase the calibration point {name}?", { name: ptName(r) }),
+        yes: t("Erase point"), danger: true }))) return;
+      try {
+        await ctx.actions.calibrationDeletePoint(r.pts[0].id);
+        await reloadPoints();
+      } catch (err) {
+        ctx.toast(t("Erase failed: {why}", { why: ctx.helpers.errorText(err) }), true);
+      }
     });
-    rowWrap.appendChild(el("div", { style: "flex:1;min-width:0" }, [
-      el("div", { style: "font-size:12px;font-weight:600" }, pt.label || pt.room || t("Unlabeled")),
-      el("div", { style: "font-size:11px;color:#78909c" },
-        `${mapName} · ${tn(sc, "1 receiver", "{n} receivers")} · ${pt.collected_at?.slice(0, 10) || ""}`),
-    ]));
-    const delWrap = el("div");
-    const makeDelBtn = () => {
-      const b = el("button", { class: "btn tiny" }, t("Erase point"));
-      b.addEventListener("click", () => {
-        delWrap.innerHTML = "";
-        const yes = el("button", { class: "btn tiny", style: "background:#7f1d1d;border-color:#dc2626" }, t("Yes"));
-        const no  = el("button", { class: "btn tiny" }, t("No"));
-        yes.addEventListener("click", async () => {
-          delWrap.innerHTML = "";
-          try {
-            await ctx.actions.calibrationDeletePoint(pt.id);
-            ctx.state.calibration = await ctx.actions.calibrationGet();
-            ctx.actions.renderRooms();
-          } catch (e) {
-            ctx.toast(t("Erase failed: {why}", { why: ctx.helpers.errorText(e) }), true);
-            delWrap.appendChild(makeDelBtn());
-          }
-        });
-        no.addEventListener("click", () => { delWrap.innerHTML = ""; delWrap.appendChild(makeDelBtn()); });
-        delWrap.appendChild(yes); delWrap.appendChild(no);
-      });
-      return b;
-    };
-    delWrap.appendChild(makeDelBtn());
-    rowWrap.appendChild(delWrap);
-    ptsList.appendChild(rowWrap);
-  }
-  ptsCard.appendChild(ptsList);
+    return b;
+  };
+  const unpinRow = (r) => {
+    const b = el("button", { class: "btn tiny" }, t("Unpin"));
+    b.addEventListener("click", async (e) => {
+      e.stopPropagation();
+      if (!(await ask(ctx, { title: t("Unpin"), yes: t("Unpin"), danger: true,
+        text: tn(r.pts.length, "Unpin {name}? PadSpan stops adding calibration points for it, and erases its {n} automatic point after a backup.",
+          "Unpin {name}? PadSpan stops adding calibration points for it, and erases its {n} automatic points after a backup.", { name: ptName(r) }) }))) return;
+      try {
+        await _unpinBeacon(ctx, r.key);
+        if (ctx.state.model && ctx.state.model.beacon_positions_m) delete ctx.state.model.beacon_positions_m[r.key];
+        await reloadPoints();
+      } catch (err) {
+        ctx.toast(t("That didn't work: {why}", { why: ctx.helpers.errorText(err) }), true);
+      }
+    });
+    return b;
+  };
+  const ptRow = (r) => {
+    const last = lastOf(r);
+    const sc = CP.receiversOf(r);
+    return el("tr", {}, [
+      el("td", { style: "font-weight:600" }, ptName(r)),
+      el("td", { class: "muted" }, ptKind(r)),
+      el("td", {}, last.room || "—"),
+      el("td", {}, last.floor_id ? floorName(last.floor_id) : "—"),
+      el("td", {}, String(r.pts.length)),
+      el("td", {}, String(sc)),
+      el("td", {}, LT.liveAge(newestOf(r), t("{age} ago", { age: "{age}" }))),
+      el("td", {}, r.kind === "own" ? eraseOwn(r) : pinsNow[r.key] ? unpinRow(r) : ""),
+    ]);
+  };
+  const nOwn = ptRows.filter(r => r.kind === "own").length;
+  const nAuto = ptRows.length - nOwn;
+  ptsCard.appendChild(el("div", { class: "row", style: "margin-bottom:10px;gap:8px;flex-wrap:wrap" }, [
+    el("div", { style: "font-weight:700;font-size:14px" }, t("Calibration Points")),
+    el("span", { class: "badge" }, tn(nOwn, "{n} point taken", "{n} points taken")),
+    el("span", { class: "badge" }, tn(nAuto, "{n} device adds its own", "{n} devices add their own")),
+  ]));
+  ptsCard.appendChild(el("div", { class: "muted", style: "font-size:12px;margin-bottom:8px" },
+    t("A pinned device adds an automatic point every 10 minutes while it is heard, and keeps its newest 50. The match counts them as one point at its pin.")));
+  // By name, as the other lists on this page.
+  ptsCard.appendChild(el("div", { class: "table-scroll", style: "max-height:360px;overflow-y:auto" }, DT.sortableTable({
+    el, id: "calibration-points", rows: ptRows, row: ptRow, defaultSort: { key: "name", dir: "asc" },
+    empty: t("No calibration points yet."),
+    columns: [
+      { key: "name", label: t("Name"), get: ptName },
+      { key: "kind", label: t("Source"), get: ptKind },
+      { key: "room", label: t("Room"), get: (r) => lastOf(r).room || "" },
+      { key: "floor", label: t("Floor"), get: (r) => (lastOf(r).floor_id ? floorName(lastOf(r).floor_id) : "") },
+      { key: "points", label: t("Points"), get: (r) => r.pts.length, type: "num", first: "desc" },
+      { key: "receivers", label: t("Receivers"), get: CP.receiversOf, type: "num", first: "desc" },
+      { key: "newest", label: t("Newest"), get: newestOf, type: "num", first: "desc" },
+      { key: "act", label: "" },
+    ] })));
   wrap.appendChild(ptsCard);
   // The Cleanup card (the owner, 2026-12-11: "Put that card in both locations"): suspected bad points and receivers,
   // each change careful and undoable; an administrator's. One card kept across redraws, so an open list stays open.
+  // Here it shows only for a house with robot vacuum readings, its only evidence (T0389).
   if (CU && ctx.hass && ctx.hass.user && ctx.hass.user.is_admin) {
     if (!ctx.state._cleanupCard) {
       ctx.state._cleanupCard = CU.createCleanupCard({ callWS: (m) => ctx.actions.callWS(m), toast: (m, bad) => ctx.toast(m, bad),
-        ask: async (q) => (typeof confirm === "function" ? confirm(q) : false), errorText: (e) => ctx.helpers.errorText(e) });
+        ask: (q, yes) => ask(ctx, { text: q, yes }), errorText: (e) => ctx.helpers.errorText(e), onlyWithEvidence: true });
     }
     wrap.appendChild(ctx.state._cleanupCard.node);
   }

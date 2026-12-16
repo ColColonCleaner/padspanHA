@@ -205,8 +205,6 @@
 "The classic Overview (the Overview tab shows the Atlas)": "L’Aperçu classique (l’onglet Aperçu affiche l’Atlas)",
 "Help: Live Tracker": "Aide : Suivi en direct",
 "Guest": "Invité",
-"{n}h ago": "il y a {n} h",
-"{n}d ago": "il y a {n} j",
 "You're looking at a sample house, with every feature set up.": "Vous regardez une maison d’exemple où toutes les fonctions sont configurées.",
 "Back to my house": "Retour à ma maison",
 "{active} active / {passive} passive": "{active} actifs / {passive} passifs",
@@ -615,5 +613,6 @@
 "No tag called \"{tag}\" to follow.": "Aucun tag nommé « {tag} » à suivre.",
 "Presence insights": "Analyses de présence",
 "{feature} needs PadSpan Pro or the {addon} add-on ({price})": "{feature} nécessite PadSpan Pro ou le module « {addon} » ({price})",
-"The {addon} add-on unlocks Busy Times and Locate; a PadSpan Pro key unlocks them and everything else gated.": "Le module « {addon} » débloque Busy Times et Localiser ; une clé PadSpan Pro les débloque, avec tout le reste."
+"The {addon} add-on unlocks Busy Times and Locate; a PadSpan Pro key unlocks them and everything else gated.": "Le module « {addon} » débloque Busy Times et Localiser ; une clé PadSpan Pro les débloque, avec tout le reste.",
+"{age} ago": "il y a {age}"
 }

@@ -28,6 +28,10 @@ const FOCUS = await import(`./focus.js${new URL(import.meta.url).search}`);
 // Its words in the panel's language (views/i18n.js; English is the key).
 const { t, tn } = await import(`./i18n.js${new URL(import.meta.url).search}`);
 const { nameOfKey } = await import(`./device_name.js${new URL(import.meta.url).search}`);
+// The shared UI modules (T0389): sortable tables, live ages, and one way to ask before an action.
+const DT = await import(`./data_table.js${new URL(import.meta.url).search}`);
+const LT = await import(`./live_time.js${new URL(import.meta.url).search}`);
+const { ask } = await import(`./ask.js${new URL(import.meta.url).search}`);
 
 export function render(ctx){
   const { el } = ctx.helpers;
@@ -124,21 +128,18 @@ export function render(ctx){
         t("These room polygons are in your map data but the room name does not exist in your HA area registry. They are likely ghost entries from sample mode.")
       ));
 
-      const tbody = el("tbody");
-      for(const {map, room, b} of orphans){
+      // One row for each orphan, by room name (views/data_table.js). Delete asks first (views/ask.js), then rebuilds
+      // the map's room_bounds without the orphan key and pushes the whole map back via mapsUpdate (the API expects
+      // the full room_bounds dict).
+      const orphanRow = ({map, room, b})=>{
         const bw = el("div",{style:"display:flex;gap:4px"});
-        // Each orphan row gets a Delete button that swaps to a Yes/No confirm
-      // pattern (inline confirmation — no modal). On confirm, we rebuild the
-      // map's room_bounds without the orphan key and push the whole map back
-      // via mapsUpdate (the API expects the full room_bounds dict).
-      const makeBtn = ()=>{
+        const makeBtn = ()=>{
           const btn = el("button",{class:"btn tiny"+(disabled?" disabled":"")},t("Delete"));
           if(disabled) btn.disabled = true;
-          btn.addEventListener("click", ()=>{
-            bw.innerHTML = "";
-            const yes = el("button",{class:"btn tiny",style:"background:#7f1d1d;border-color:#dc2626;white-space:nowrap"},t("Yes, delete"));
-            const no  = el("button",{class:"btn tiny"},t("No"));
-            yes.addEventListener("click", async()=>{
+          btn.addEventListener("click", async()=>{
+            if(!(await ask(ctx, { title: t("Delete orphan room"), danger: true, yes: t("Delete"),
+                text: t("Delete the room polygon \"{room}\" from the map \"{map}\"?", { room, map: map.name||map.id }) }))) return;
+            {
               bw.innerHTML = "";
               bw.appendChild(el("span",{class:"muted",style:"font-size:11px"},t("Deleting…")));
               try {
@@ -172,24 +173,26 @@ export function render(ctx){
                 ctx.toast(t("Deleted orphan \"{room}\" from {map}", { room, map: map.name||map.id }));
                 ctx.actions.renderRooms();
               } catch(e){ bw.innerHTML = ""; bw.appendChild(makeBtn()); ctx.toast(t("Failed: {why}", { why: ctx.helpers.errorText(e) }), true); }
-            });
-            no.addEventListener("click", ()=>{ bw.innerHTML = ""; bw.appendChild(makeBtn()); });
-            bw.appendChild(yes); bw.appendChild(no);
+            }
           });
           return btn;
         };
         bw.appendChild(makeBtn());
-        tbody.appendChild(el("tr",{},[
+        return el("tr",{},[
           el("td",{style:"font-weight:600;color:#f59e0b"},room),
           el("td",{class:"muted",style:"font-size:11px"},map.name||map.id),
           el("td",{class:"muted",style:"font-size:11px"},t("{n} pts", { n: (b.points||[]).length })),
           el("td",{},bw),
-        ]));
-      }
-      orphCard.appendChild(el("div",{class:"table-scroll"},el("table",{class:"table"},[
-        el("thead",{},el("tr",{},[el("th",{},t("Orphan room")),el("th",{},t("Map")),el("th",{},t("Points")),el("th",{},"")])),
-        tbody,
-      ])));
+        ]);
+      };
+      orphCard.appendChild(el("div",{class:"table-scroll"},DT.sortableTable({ el, id: "manage-orphan-rooms", rows: orphans, row: orphanRow,
+        defaultSort: { key: "room", dir: "asc" },
+        columns: [
+          { key: "room", label: t("Orphan room"), get: o => o.room },
+          { key: "map", label: t("Map"), get: o => o.map.name || o.map.id },
+          { key: "points", label: t("Points"), get: o => (o.b.points || []).length, type: "num" },
+          { key: "act", label: "" },
+        ] })));
 
       // Bulk delete: only shown when >1 orphan. Groups orphans by map to
     // minimise API calls — one mapsUpdate per affected map.
@@ -198,11 +201,10 @@ export function render(ctx){
         const makeDelAll = ()=>{
           const b = el("button",{class:"btn"+(disabled?" disabled":"")},t("Delete ALL orphans"));
           if(disabled) b.disabled = true;
-          b.addEventListener("click", ()=>{
-            delAllWrap.innerHTML = "";
-            const yes = el("button",{class:"btn",style:"background:#7f1d1d;border-color:#dc2626"},t("Yes, delete all {n}", { n: orphans.length }));
-            const no  = el("button",{class:"btn inline"},t("Cancel"));
-            yes.addEventListener("click", async()=>{
+          b.addEventListener("click", async()=>{
+            if(!(await ask(ctx, { title: t("Delete ALL orphans"), danger: true, yes: t("Yes, delete all {n}", { n: orphans.length }),
+                text: tn(orphans.length, "Delete {n} orphan room polygon from your maps?", "Delete {n} orphan room polygons from your maps?") }))) return;
+            {
               delAllWrap.innerHTML = "";
               delAllWrap.appendChild(el("span",{class:"muted",style:"font-size:12px"},t("Cleaning up…")));
               // Same stale-tab guard as the single delete: rebuild every
@@ -245,9 +247,7 @@ export function render(ctx){
               await ctx.actions.mapsRefresh();
               ctx.toast(tn(orphans.length, "Removed {n} orphan polygon", "Removed {n} orphan polygons") + (fail ? " " + tn(fail, "({n} map failed)", "({n} maps failed)") : "") + ".");
               ctx.actions.renderRooms();
-            });
-            no.addEventListener("click", ()=>{ delAllWrap.innerHTML = ""; delAllWrap.appendChild(makeDelAll()); });
-            delAllWrap.appendChild(yes); delAllWrap.appendChild(no);
+            }
           });
           return b;
         };
@@ -274,66 +274,60 @@ export function render(ctx){
     t("Remove user-assigned labels from BLE devices. The device stays in the snapshot — it just loses its friendly name.")
   ));
   if(taggedObjs.length){
-    const tbody = el("tbody");
-    for(const o of taggedObjs){
+    // One row for each label, by label (views/data_table.js), its age counting up (views/live_time.js). The button
+    // says "Remove label", as the card and "Remove all labels" do. It said "Untag" (T0389).
+    const labelRow = (o)=>{
       const addr = o.address || "";
-      const ageTxt = o.age_s != null ? t("{n}s ago", { n: Math.round(o.age_s) }) : "—";
       const untagBtnWrap = el("div",{style:"display:flex;gap:4px"});
       const makeUntagBtn = ()=>{
-        const b = el("button",{class:"btn tiny"+(disabled?" disabled":"")}, t("Untag"));
+        const b = el("button",{class:"btn tiny"+(disabled?" disabled":"")}, t("Remove label"));
         if(disabled) b.disabled = true;
-        b.addEventListener("click", ()=>{
+        b.addEventListener("click", async()=>{
+          if(!(await ask(ctx, { title: t("Remove label"), danger: true, yes: t("Remove label"),
+              text: t("Remove the label \"{label}\" from {address}?", { label: o.user_label, address: addr }) }))) return;
           untagBtnWrap.innerHTML = "";
-          const yes = el("button",{class:"btn tiny",style:"background:#7f1d1d;border-color:#dc2626"},t("Yes"));
-          const no  = el("button",{class:"btn tiny"},t("No"));
-          yes.addEventListener("click", async()=>{
-            untagBtnWrap.innerHTML = "";
-            try {
-              await ctx.actions.objectLabelDelete(addr);
-              ctx.toast(t("Label removed."));
-              await ctx.actions.refreshSnapshot();
-              ctx.actions.renderRooms();
-            } catch(e){ ctx.toast(t("Failed: {why}", { why: ctx.helpers.errorText(e) }), true); untagBtnWrap.appendChild(makeUntagBtn()); }
-          });
-          no.addEventListener("click", ()=>{ untagBtnWrap.innerHTML = ""; untagBtnWrap.appendChild(makeUntagBtn()); });
-          untagBtnWrap.appendChild(yes); untagBtnWrap.appendChild(no);
+          try {
+            await ctx.actions.objectLabelDelete(addr);
+            ctx.toast(t("Label removed."));
+            await ctx.actions.refreshSnapshot();
+            ctx.actions.renderRooms();
+          } catch(e){ ctx.toast(t("Failed: {why}", { why: ctx.helpers.errorText(e) }), true); untagBtnWrap.appendChild(makeUntagBtn()); }
         });
         return b;
       };
       untagBtnWrap.appendChild(makeUntagBtn());
-      tbody.appendChild(el("tr",{},[
+      return el("tr",{},[
         el("td",{style:"font-family:monospace;font-size:11px"},addr),
         el("td",{style:"font-weight:600"},o.user_label),
-        el("td",{class:"muted",style:"font-size:11px"},ageTxt),
+        el("td",{class:"muted",style:"font-size:11px"},LT.liveAgeOf(ctx, o.age_s, t("{age} ago", { age: "{age}" }))),
         el("td",{},untagBtnWrap),
-      ]));
-    }
+      ]);
+    };
     const clearAllWrap = el("div",{style:"margin-top:10px;display:flex;gap:8px;align-items:center"});
     const makeClearAllBtn = ()=>{
       const b = el("button",{class:"btn"+(disabled?" disabled":"")},t("Remove all labels"));
       if(disabled) b.disabled = true;
-      b.addEventListener("click", ()=>{
+      b.addEventListener("click", async()=>{
+        if(!(await ask(ctx, { title: t("Remove all labels"), danger: true, yes: t("Yes, remove all {n}", { n: taggedObjs.length }),
+            text: tn(taggedObjs.length, "Remove the label from {n} device?", "Remove the labels from {n} devices?") }))) return;
         clearAllWrap.innerHTML = "";
-        const yes = el("button",{class:"btn",style:"background:#7f1d1d;border-color:#dc2626"},t("Yes, remove all {n}", { n: taggedObjs.length }));
-        const no  = el("button",{class:"btn inline"},t("Cancel"));
-        yes.addEventListener("click", async()=>{
-          clearAllWrap.innerHTML = "";
-          let ok=0, fail=0;
-          for(const o of taggedObjs){ try { await ctx.actions.objectLabelDelete(o.address); ok++; } catch(e){ fail++; } }
-          ctx.toast(tn(ok, "Removed {n} label", "Removed {n} labels") + (fail ? " " + t("({n} failed)", { n: fail }) : "") + ".");
-          await ctx.actions.refreshSnapshot();
-          ctx.actions.renderRooms();
-        });
-        no.addEventListener("click", ()=>{ clearAllWrap.innerHTML = ""; clearAllWrap.appendChild(makeClearAllBtn()); });
-        clearAllWrap.appendChild(yes); clearAllWrap.appendChild(no);
+        let ok=0, fail=0;
+        for(const o of taggedObjs){ try { await ctx.actions.objectLabelDelete(o.address); ok++; } catch(e){ fail++; } }
+        ctx.toast(tn(ok, "Removed {n} label", "Removed {n} labels") + (fail ? " " + t("({n} failed)", { n: fail }) : "") + ".");
+        await ctx.actions.refreshSnapshot();
+        ctx.actions.renderRooms();
       });
       return b;
     };
     clearAllWrap.appendChild(makeClearAllBtn());
-    tagsCard.appendChild(el("div",{class:"table-scroll"},el("table",{class:"table"},[
-      el("thead",{},el("tr",{},[el("th",{},t("Address")),el("th",{},t("Label")),el("th",{},t("Last seen")),el("th",{},"")])),
-      tbody,
-    ])));
+    tagsCard.appendChild(el("div",{class:"table-scroll"},DT.sortableTable({ el, id: "manage-labels", rows: taggedObjs, row: labelRow,
+      defaultSort: { key: "label", dir: "asc" },
+      columns: [
+        { key: "address", label: t("Address"), get: o => o.address || "" },
+        { key: "label", label: t("Label"), get: o => o.user_label },
+        { key: "seen", label: t("Last seen"), get: o => (o.age_s == null ? null : Number(o.age_s)), type: "num", first: "asc" },
+        { key: "act", label: "" },
+      ] })));
     tagsCard.appendChild(clearAllWrap);
   } else {
     tagsCard.appendChild(el("div",{class:"muted",style:"font-size:12px"},t("No BLE devices have been tagged yet.")));
@@ -453,27 +447,26 @@ export function render(ctx){
         const makeDelBtn = ()=>{
           const btn = el("button",{class:"btn tiny"+(disabled?" disabled":"")},t("Delete"));
           if(disabled) btn.disabled = true;
-          btn.addEventListener("click", ()=>{
+          btn.addEventListener("click", async()=>{
             // Another integration's entity: the two-step confirm of the
             // Private BLE delete (issue #57), naming the entity and its owner.
+            // Both in the panel's own dialog (views/ask.js, T0389).
             const reg = ctx.hass && ctx.hass.entities && ctx.hass.entities[o.entity_id];
             const platform = reg && reg.platform;
             if(platform !== "padspan_ha"){
               const owner = platform
                 ? t("It belongs to {name}, not PadSpan", { name: String(platform).split("_").map(w=>w.charAt(0).toUpperCase()+w.slice(1)).join(" ") })
                 : t("PadSpan can't tell which integration it belongs to");
-              if(!confirm(t("Delete {id}? {owner}; deleting it removes it from Home Assistant.", { id: o.entity_id, owner }))) return;
-              if(!confirm(t("Are you sure? {id} will be deleted from Home Assistant. Automations that use it will break.", { id: o.entity_id }))) return;
+              if(!(await ask(ctx, { title: t("Delete entity"), danger: true, yes: t("Delete"),
+                  text: t("Delete {id}? {owner}; deleting it removes it from Home Assistant.", { id: o.entity_id, owner }) }))) return;
+              if(!(await ask(ctx, { title: t("Delete entity"), danger: true, yes: t("Delete"),
+                  text: t("Are you sure? {id} will be deleted from Home Assistant. Automations that use it will break.", { id: o.entity_id }) }))) return;
               doDelete();
               return;
             }
-            btnWrap.innerHTML = "";
-            const yesBtn = el("button",{class:"btn tiny",style:"background:#7f1d1d;border-color:#dc2626;white-space:nowrap"},t("Yes, delete"));
-            const noBtn  = el("button",{class:"btn tiny"},t("Cancel"));
-            yesBtn.addEventListener("click", doDelete);
-            noBtn.addEventListener("click", ()=>{ btnWrap.innerHTML = ""; btnWrap.appendChild(makeDelBtn()); });
-            btnWrap.appendChild(yesBtn);
-            btnWrap.appendChild(noBtn);
+            if(!(await ask(ctx, { title: t("Delete entity"), danger: true, yes: t("Delete"),
+                text: t("Delete {id} from Home Assistant?", { id: o.entity_id }) }))) return;
+            doDelete();
           });
           return btn;
         };
@@ -515,18 +508,20 @@ export function render(ctx){
     t("Delete areas from the HA Area Registry. All devices assigned to a deleted area will become unassigned. Room color settings for the area are also removed.")
   ));
   if(haAreas.length){
-    const tbody = el("tbody");
-    for(const area of haAreas){
-      const floor = haFloors.find(f=>f.id===area.floor_id);
-      const floorLabel = floor ? floor.name : (area.floor_id||"—");
+    // One row for each area, by name (views/data_table.js).
+    const floorLabelOf = (area)=>{ const floor = haFloors.find(f=>f.id===area.floor_id); return floor ? floor.name : (area.floor_id||"—"); };
+    const areaRow = (area)=>{
+      const floorLabel = floorLabelOf(area);
       const areaBtnWrap = el("div",{style:"display:flex;gap:4px"});
       const makeAreaDelBtn = ()=>{
         const b = el("button",{class:"btn tiny"+(disabled?" disabled":"")},t("Delete"));
         if(disabled) b.disabled = true;
         b.addEventListener("click", async()=>{
-          // The two-step confirm of the Private BLE delete (issue #57).
-          if(!confirm(t("Delete the area \"{name}\"? This deletes it from Home Assistant itself, not just PadSpan: every device and entity in it becomes unassigned.", { name: area.name }))) return;
-          if(!confirm(t("Are you sure? \"{name}\" will be deleted from Home Assistant.", { name: area.name }))) return;
+          // The two-step confirm of the Private BLE delete (issue #57), in the panel's own dialog (views/ask.js).
+          if(!(await ask(ctx, { title: t("Delete area"), danger: true, yes: t("Delete"),
+              text: t("Delete the area \"{name}\"? This deletes it from Home Assistant itself, not just PadSpan: every device and entity in it becomes unassigned.", { name: area.name }) }))) return;
+          if(!(await ask(ctx, { title: t("Delete area"), danger: true, yes: t("Delete"),
+              text: t("Are you sure? \"{name}\" will be deleted from Home Assistant.", { name: area.name }) }))) return;
           areaBtnWrap.innerHTML = "";
           areaBtnWrap.appendChild(el("span",{class:"muted",style:"font-size:11px"},t("Deleting…")));
           try {
@@ -541,19 +536,23 @@ export function render(ctx){
       areaBtnWrap.appendChild(makeAreaDelBtn());
       // A long ID may wrap after an underscore (a <wbr>, so copying it gives the plain ID).
       const idParts = String(area.id).split("_");
-      tbody.appendChild(el("tr",{},[
+      return el("tr",{},[
         el("td",{style:"font-weight:600"},area.name),
         el("td",{class:"muted"},floorLabel),
         el("td",{style:"font-family:monospace;font-size:11px;color:#94a3b8"},
           idParts.flatMap((part,i)=> i < idParts.length-1 ? [part+"_", el("wbr")] : [part])),
         el("td",{},areaBtnWrap),
-      ]));
-    }
+      ]);
+    };
     // min-width:0: on a phone a long ID wraps instead of pushing Delete off the edge.
-    areasCard.appendChild(el("div",{class:"table-scroll"},el("table",{class:"table",style:"min-width:0"},[
-      el("thead",{},el("tr",{},[el("th",{},t("Name")),el("th",{},t("Floor")),el("th",{},t("ID")),el("th",{},"")])),
-      tbody,
-    ])));
+    areasCard.appendChild(el("div",{class:"table-scroll"},DT.sortableTable({ el, id: "manage-areas", rows: haAreas, row: areaRow,
+      attrs: { class: "table", style: "min-width:0" }, defaultSort: { key: "name", dir: "asc" },
+      columns: [
+        { key: "name", label: t("Name"), get: a => a.name },
+        { key: "floor", label: t("Floor"), get: a => floorLabelOf(a) },
+        { key: "id", label: t("ID"), get: a => String(a.id) },
+        { key: "act", label: "" },
+      ] })));
   } else {
     areasCard.appendChild(el("div",{class:"muted",style:"font-size:12px"},t("No areas found.")));
   }
@@ -573,37 +572,35 @@ export function render(ctx){
       el("span",{class:"badge",style:"margin-left:4px"},tn(maps.length, "{n} map", "{n} maps")),
     ]));
     mapsCard.appendChild(el("div",{class:"muted",style:"font-size:12px;margin-bottom:10px"},t("Permanently delete uploaded floor plan images.")));
-    const tbody = el("tbody");
-    for(const m of maps){
+    // One row for each map, by name (views/data_table.js). Delete asks first (views/ask.js).
+    const mapRow = (m)=>{
       const mapBtnWrap = el("div",{style:"display:flex;gap:4px"});
       const makeMapDelBtn = ()=>{
         const b = el("button",{class:"btn tiny"+(disabled?" disabled":"")},t("Delete"));
         if(disabled) b.disabled = true;
-        b.addEventListener("click", ()=>{
+        b.addEventListener("click", async()=>{
+          if(!(await ask(ctx, { title: t("Delete map"), danger: true, yes: t("Delete"),
+              text: t("Delete the floor plan \"{name}\"? Its room shapes go with it.", { name: m.name || m.id }) }))) return;
           mapBtnWrap.innerHTML = "";
-          const yes = el("button",{class:"btn tiny",style:"background:#7f1d1d;border-color:#dc2626;white-space:nowrap"},t("Yes, delete"));
-          const no  = el("button",{class:"btn tiny"},t("No"));
-          yes.addEventListener("click", async()=>{
-            mapBtnWrap.innerHTML = "";
-            try { await ctx.actions.mapsDelete(m.id); ctx.toast(t("Map \"{name}\" deleted.", { name: m.name })); }
-            catch(e){ mapBtnWrap.appendChild(makeMapDelBtn()); ctx.toast(t("Failed: {why}", { why: ctx.helpers.errorText(e) }), true); }
-          });
-          no.addEventListener("click", ()=>{ mapBtnWrap.innerHTML = ""; mapBtnWrap.appendChild(makeMapDelBtn()); });
-          mapBtnWrap.appendChild(yes); mapBtnWrap.appendChild(no);
+          try { await ctx.actions.mapsDelete(m.id); ctx.toast(t("Map \"{name}\" deleted.", { name: m.name })); }
+          catch(e){ mapBtnWrap.appendChild(makeMapDelBtn()); ctx.toast(t("Failed: {why}", { why: ctx.helpers.errorText(e) }), true); }
         });
         return b;
       };
       mapBtnWrap.appendChild(makeMapDelBtn());
-      tbody.appendChild(el("tr",{},[
+      return el("tr",{},[
         el("td",{style:"font-weight:600"},m.name||m.id),
         el("td",{class:"muted",style:"font-size:11px"},m.image?.filename||""),
         el("td",{},mapBtnWrap),
-      ]));
-    }
-    mapsCard.appendChild(el("div",{class:"table-scroll"},el("table",{class:"table"},[
-      el("thead",{},el("tr",{},[el("th",{},t("Name")),el("th",{},t("File")),el("th",{},"")])),
-      tbody,
-    ])));
+      ]);
+    };
+    mapsCard.appendChild(el("div",{class:"table-scroll"},DT.sortableTable({ el, id: "manage-maps", rows: maps, row: mapRow,
+      defaultSort: { key: "name", dir: "asc" },
+      columns: [
+        { key: "name", label: t("Name"), get: m => m.name || m.id },
+        { key: "file", label: t("File"), get: m => (m.image && m.image.filename) || "" },
+        { key: "act", label: "" },
+      ] })));
     root.appendChild(mapsCard);
   }
 
@@ -783,20 +780,15 @@ export function render(ctx){
           const makeDelBtn = () => {
             const btn = el("button",{class:"btn tiny",style:"color:#f87171;border-color:#7f1d1d"+(disabled?" ;opacity:0.4":"")}, t("Delete"));
             if(disabled) btn.disabled = true;
-            btn.addEventListener("click", () => {
+            btn.addEventListener("click", async () => {
+              if(!(await ask(ctx, { title: t("Delete backup"), danger: true, yes: t("Delete"),
+                  text: t("Delete this backup? It cannot be restored afterwards.") }))) return;
               delWrap.innerHTML = "";
-              const yes = el("button",{class:"btn tiny",style:"background:#7f1d1d;border-color:#dc2626"},t("Yes, delete"));
-              const no = el("button",{class:"btn tiny"},t("No"));
-              yes.addEventListener("click", async()=>{
-                delWrap.innerHTML = "";
-                try {
-                  await ctx.actions.wsCall("padspan_ha/store_backup_delete", {backup_id: bk.id});
-                  ctx.toast(t("Backup deleted."));
-                  _renderBkList();
-                } catch(e){ ctx.toast(t("Delete failed: {why}", { why: ctx.helpers.errorText(e) }), true); delWrap.innerHTML=""; delWrap.appendChild(makeDelBtn()); }
-              });
-              no.addEventListener("click", ()=>{ delWrap.innerHTML=""; delWrap.appendChild(makeDelBtn()); });
-              delWrap.appendChild(yes); delWrap.appendChild(no);
+              try {
+                await ctx.actions.wsCall("padspan_ha/store_backup_delete", {backup_id: bk.id});
+                ctx.toast(t("Backup deleted."));
+                _renderBkList();
+              } catch(e){ ctx.toast(t("Delete failed: {why}", { why: ctx.helpers.errorText(e) }), true); delWrap.innerHTML=""; delWrap.appendChild(makeDelBtn()); }
             });
             return btn;
           };
@@ -847,18 +839,15 @@ export function render(ctx){
   const reloadWrap = el("div",{style:"display:flex;gap:8px;align-items:center"});
   const makeReloadBtn = ()=>{
     const b = el("button",{class:"btn"},t("Reload PadSpan™ HA integration"));
-    b.addEventListener("click", ()=>{
-      reloadWrap.innerHTML = "";
-      const yes = el("button",{class:"btn",style:"background:#7f1d1d;border-color:#dc2626"},t("Yes, reload"));
-      const no  = el("button",{class:"btn inline"},t("Cancel"));
-      yes.addEventListener("click", async()=>{
+    b.addEventListener("click", async()=>{
+      if(!(await ask(ctx, { title: t("Reload integration"), yes: t("Yes, reload"),
+          text: t("Forces HA to reinitialize PadSpan™ HA without a full HA restart. Useful after config changes.") }))) return;
+      {
         reloadWrap.innerHTML = "";
         reloadWrap.appendChild(el("span",{class:"muted",style:"font-size:12px"},t("Reloading…")));
         try { const res = await ctx.actions.integrationReload(); ctx.toast(tn(res?.reloaded??0, "Integration reloaded ({n} entry).", "Integration reloaded ({n} entries).")); reloadWrap.innerHTML = ""; reloadWrap.appendChild(makeReloadBtn()); }
         catch(e){ ctx.toast(t("Reload failed: {why}", { why: ctx.helpers.errorText(e) }), true); reloadWrap.innerHTML = ""; reloadWrap.appendChild(makeReloadBtn()); }
-      });
-      no.addEventListener("click", ()=>{ reloadWrap.innerHTML = ""; reloadWrap.appendChild(makeReloadBtn()); });
-      reloadWrap.appendChild(yes); reloadWrap.appendChild(no);
+      }
     });
     return b;
   };
@@ -872,17 +861,11 @@ export function render(ctx){
   const resetColorsWrap = el("div",{style:"display:flex;gap:8px;align-items:center"});
   const makeResetColorsBtn = ()=>{
     const b = el("button",{class:"btn"},t("Reset room color settings"));
-    b.addEventListener("click", ()=>{
-      resetColorsWrap.innerHTML = "";
-      const yes = el("button",{class:"btn",style:"background:#7f1d1d;border-color:#dc2626"},t("Yes, reset colors"));
-      const no  = el("button",{class:"btn inline"},t("Cancel"));
-      yes.addEventListener("click", async()=>{
-        resetColorsWrap.innerHTML = ""; resetColorsWrap.appendChild(makeResetColorsBtn());
-        try { await ctx.actions.modelUpdate({room_meta:{}}); ctx.toast(t("Room color settings cleared.")); ctx.actions.renderRooms(); }
-        catch(e){ ctx.toast(t("Failed: {why}", { why: ctx.helpers.errorText(e) }), true); }
-      });
-      no.addEventListener("click", ()=>{ resetColorsWrap.innerHTML = ""; resetColorsWrap.appendChild(makeResetColorsBtn()); });
-      resetColorsWrap.appendChild(yes); resetColorsWrap.appendChild(no);
+    b.addEventListener("click", async()=>{
+      if(!(await ask(ctx, { title: t("Reset room colors"), danger: true, yes: t("Yes, reset colors"),
+          text: t("Clears all custom room color picks. Colors regenerate from room names.") }))) return;
+      try { await ctx.actions.modelUpdate({room_meta:{}}); ctx.toast(t("Room color settings cleared.")); ctx.actions.renderRooms(); }
+      catch(e){ ctx.toast(t("Failed: {why}", { why: ctx.helpers.errorText(e) }), true); }
     });
     return b;
   };
@@ -1096,29 +1079,12 @@ function _haEntityAudit(ctx, el){
       if(h === "unknown")     return {dot:"#94a3b8", label:t("Unknown")};
       return {dot:"#64748b", label:h};
     };
-    const _ago = (iso) => {
-      if(!iso) return "—";
-      const d = new Date(iso);
-      const sec = Math.floor((Date.now() - d.getTime()) / 1000);
-      if(sec < 0) return t("just now");
-      if(sec < 60) return t("{n}s ago", { n: sec });
-      if(sec < 3600) return t("{n}m ago", { n: Math.floor(sec/60) });
-      if(sec < 86400) return t("{n}h ago", { n: Math.floor(sec/3600) });
-      return t("{n}d ago", { n: Math.floor(sec/86400) });
-    };
+    // A problem first: the order a sort by health takes (views/data_table.js).
+    const _healthRank = { unavailable: 0, stale: 1, unknown: 2, good: 3, disabled: 4 };
+    // When it last changed, counting up (views/live_time.js); its own formatter wrote "{n}s ago" fixed (T0389).
+    const _changedMs = (iso) => { const v = iso ? Date.parse(iso) : NaN; return Number.isFinite(v) ? v : null; };
 
-    const thead = el("thead",{},el("tr",{},[
-      el("th",{style:"text-align:left"},t("Health")),
-      el("th",{style:"text-align:left"},t("Entity")),
-      el("th",{style:"text-align:left"},t("Type")),
-      el("th",{style:"text-align:left"},t("State")),
-      el("th",{style:"text-align:left"},t("Last Changed")),
-      el("th",{style:"text-align:left"},t("Used By")),
-      el("th",{style:"text-align:left"},t("Hint")),
-    ]));
-    const tbody = el("tbody");
-
-    for(const ent of entities){
+    const entityRow = (ent)=>{
       const hi = _healthIcon(ent.health);
 
       // Health dot + label
@@ -1153,7 +1119,7 @@ function _haEntityAudit(ctx, el){
 
       // Last changed
       const changedCell = el("td",{},[
-        el("div",{style:"font-size:11px;color:#94a3b8;white-space:nowrap"},_ago(ent.last_changed)),
+        el("div",{style:"font-size:11px;color:#94a3b8;white-space:nowrap"},LT.liveAge(_changedMs(ent.last_changed), t("{age} ago", { age: "{age}" }))),
         ent.health === "stale" && ent.health_detail ? el("div",{style:"font-size:10px;color:#f59e0b"},ent.health_detail.replace(/— .*/,"")) : null,
       ].filter(Boolean));
 
@@ -1180,12 +1146,24 @@ function _haEntityAudit(ctx, el){
         hintCell.appendChild(el("div",{style:"font-size:10px;color:#fbbf24;max-width:180px;line-height:1.3"},ent.suggestion));
       }
 
-      tbody.appendChild(el("tr",{style:ent.health === "disabled" ? "opacity:0.45" : ""},[
+      return el("tr",{style:ent.health === "disabled" ? "opacity:0.45" : ""},[
         healthCell, idCell, typeCell, stateCell, changedCell, usedCell, hintCell,
-      ]));
-    }
+      ]);
+    };
 
-    const table = el("table",{class:"table",style:"font-size:12px"},[thead, tbody]);
+    // A problem first, then by entity (views/data_table.js).
+    const th = { style: "text-align:left" };
+    const table = DT.sortableTable({ el, id: "manage-entity-audit", rows: entities, row: entityRow,
+      attrs: { class: "table", style: "font-size:12px" }, defaultSort: { key: "health", dir: "asc" },
+      columns: [
+        { key: "health", label: t("Health"), get: e => (e.health in _healthRank ? _healthRank[e.health] : 5), type: "num", first: "asc", attrs: th },
+        { key: "entity", label: t("Entity"), get: e => e.entity_id, attrs: th },
+        { key: "type", label: t("Type"), get: e => _typeLabels[e.type] || e.type, attrs: th },
+        { key: "state", label: t("State"), get: e => e.state || "", attrs: th },
+        { key: "changed", label: t("Last Changed"), get: e => _changedMs(e.last_changed), type: "num", first: "desc", attrs: th },
+        { key: "used", label: t("Used By"), get: e => (e.automations || []).length + (e.scripts || []).length, type: "num", attrs: th },
+        { key: "hint", label: t("Hint"), attrs: th },
+      ] });
     const tableWrap = el("div",{style:"overflow-x:auto;max-height:500px;overflow-y:auto"});
     tableWrap.appendChild(table);
     body.appendChild(tableWrap);
@@ -1544,14 +1522,8 @@ function _entityCard(el, cfg){
   // Attributes table
   if(cfg.attrs && cfg.attrs.length){
     card.appendChild(el("div",{style:"font-weight:600;font-size:12px;margin-bottom:4px"},t("Attributes")));
-    const tbody = el("tbody");
-    for(const [name, desc] of cfg.attrs){
-      tbody.appendChild(el("tr",{},[
-        el("td",{style:"font-family:monospace;font-size:11px;color:#5eead4;white-space:nowrap;padding-right:12px"},name),
-        el("td",{style:"font-size:11px;color:#94a3b8"},desc),
-      ]));
-    }
-    card.appendChild(el("table",{style:"width:100%;margin-bottom:10px;border-collapse:collapse"},[tbody]));
+    // A list of names and what each holds (views/data_table.js keyValue, T0389).
+    card.appendChild(DT.keyValue({ el, rows: cfg.attrs, attrs: { class: "table kv mono-keys" } }));
   }
 
   // Examples
@@ -2018,26 +1990,23 @@ function _buildNotifications(ctx, el){
       t("No alerts configured yet. Tag a device on the Devices screen, then set up alerts below or in the Follow tab.")
     ));
   } else {
-    const thead = el("thead",{},el("tr",{},[
-      el("th",{},t("Device")),
-      el("th",{},t("Email")),
-      el("th",{},t("Service")),
-      el("th",{},t("Rooms")),
-      el("th",{},t("Status")),
-      el("th",{style:"width:50px"},""),
-    ]));
-    const tbody = el("tbody");
-    for(const [addr, cfg] of savedEntries){
-      // Try to find a friendly name from live objects
+    // A device's one name (device_name.js nameOfKey), as every other list names it. Its own lookup read
+    // user_label or name and could show an address where a Home Assistant name exists (T0389).
+    const labelOf = (addr)=>{
       const obj = allObjects.find(o => (o.address||o.entity_id||"") === addr);
-      const label = (obj && (obj.user_label || obj.name)) || addr;
+      return nameOfKey(ctx, addr, obj && (obj.user_label || obj.name));
+    };
+    // One row for each alert, by device name (views/data_table.js).
+    const alertRow = ([addr, cfg])=>{
+      const label = labelOf(addr);
       const svc = cfg.notify_service || "default";
       const rooms = (cfg.watch_rooms && cfg.watch_rooms.length) ? cfg.watch_rooms.join(", ") : "all";
       const active = cfg.on_room_change;
 
       const delBtn = el("button",{class:"btn tiny",style:"color:#ef5350;border-color:#7f1d1d;padding:2px 8px;font-size:11px"}, t("Delete"));
       delBtn.addEventListener("click", async ()=>{
-        if(!confirm(t("Delete alert for \"{name}\"?", { name: label }))) return;
+        if(!(await ask(ctx, { title: t("Delete alert"), danger: true, yes: t("Delete"),
+            text: t("Delete alert for \"{name}\"?", { name: label }) }))) return;
         delBtn.disabled = true; delBtn.textContent = "...";
         try {
           await ctx.actions.followAlertDelete(addr);
@@ -2049,7 +2018,7 @@ function _buildNotifications(ctx, el){
         }
       });
 
-      tbody.appendChild(el("tr",{},[
+      return el("tr",{},[
         el("td",{style:"font-weight:600;font-size:12px;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"},label),
         el("td",{style:"font-size:11px;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:monospace"},cfg.email || "—"),
         el("td",{class:"muted",style:"font-size:11px"},svc),
@@ -2060,9 +2029,18 @@ function _buildNotifications(ctx, el){
             : el("span",{style:"color:#64748b;font-size:11px"},t("Off"))
         ),
         el("td",{},[delBtn]),
-      ]));
-    }
-    savedCard.appendChild(el("table",{class:"table"},[thead, tbody]));
+      ]);
+    };
+    savedCard.appendChild(DT.sortableTable({ el, id: "manage-alerts", rows: savedEntries, row: alertRow,
+      defaultSort: { key: "device", dir: "asc" },
+      columns: [
+        { key: "device", label: t("Device"), get: ([addr]) => labelOf(addr) },
+        { key: "email", label: t("Email"), get: ([, cfg]) => cfg.email || "" },
+        { key: "service", label: t("Service"), get: ([, cfg]) => cfg.notify_service || "default" },
+        { key: "rooms", label: t("Rooms") },
+        { key: "status", label: t("Status"), get: ([, cfg]) => (cfg.on_room_change ? 0 : 1), type: "num", first: "asc" },
+        { key: "act", label: "", attrs: { style: "width:50px" } },
+      ] }));
   }
   wrap.appendChild(savedCard);
 
@@ -2553,18 +2531,12 @@ function _beaconChars(ctx, el){
     if (mData.default_tx_power != null) defaults.appendChild(el("span",{},t("TX Power: {v} dBm", { v: mData.default_tx_power })));
     card.appendChild(defaults);
 
-    // Per-beacon table
-    const tbl = el("table",{style:"width:100%;border-collapse:collapse;font-size:11px"});
-    const thead = el("tr",{style:"color:#94a3b8;text-align:left;border-bottom:1px solid #2d4a38"});
-    for (const h of [t("Beacon"),t("Points"),t("Receivers"),t("Avg Reach"),t("Multi%"),t("Avg RSSI"),t("Variance"),t("Cells"),t("Group")]) {
-      thead.appendChild(el("th",{style:"padding:4px 6px;font-weight:600"},h));
-    }
-    tbl.appendChild(thead);
-
-    for (const b of group) {
+    // Per-beacon table: the most calibration points first (views/data_table.js). Each beacon by its one name
+    // (device_name.js nameOfKey), whole: it was its label or its id cut to 16 characters (T0389).
+    const beaconName = (b) => nameOfKey(ctx, b.device_id, b.label);
+    const beaconRow = (b) => {
       const tr = el("tr",{style:"border-bottom:1px solid #1b3526"});
-      const lbl = b.label || b.device_id.substring(0,16);
-      tr.appendChild(el("td",{style:"padding:4px 6px;color:#e2e8f0;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap",title:b.device_id},lbl));
+      tr.appendChild(el("td",{style:"padding:4px 6px;color:#e2e8f0",title:b.device_id},beaconName(b)));
       tr.appendChild(el("td",{style:"padding:4px 6px"},String(b.cal_points)));
       tr.appendChild(el("td",{style:"padding:4px 6px"},String(b.scanners_total)));
       tr.appendChild(el("td",{style:"padding:4px 6px"},String(b.avg_scanner_reach)));
@@ -2620,9 +2592,23 @@ function _beaconChars(ctx, el){
         }
       }
       tr.appendChild(grpTd);
-      tbl.appendChild(tr);
-    }
-    card.appendChild(tbl);
+      return tr;
+    };
+    const _n = (v) => (v === null || v === undefined ? null : Number(v));
+    const bTh = { style: "padding:4px 6px;font-weight:600;text-align:left" };
+    card.appendChild(DT.sortableTable({ el, id: "manage-beacon-models", rows: group, row: beaconRow,
+      attrs: { style: "width:100%;border-collapse:collapse;font-size:11px" }, defaultSort: { key: "points", dir: "desc" },
+      columns: [
+        { key: "beacon", label: t("Beacon"), get: beaconName, attrs: bTh },
+        { key: "points", label: t("Points"), get: b => _n(b.cal_points), type: "num", attrs: bTh },
+        { key: "receivers", label: t("Receivers"), get: b => _n(b.scanners_total), type: "num", attrs: bTh },
+        { key: "reach", label: t("Avg Reach"), get: b => _n(b.avg_scanner_reach), type: "num", attrs: bTh },
+        { key: "multi", label: t("Multi%"), get: b => _n(b.multi_radio_pct), type: "num", attrs: bTh },
+        { key: "rssi", label: t("Avg RSSI"), get: b => _n(b.avg_rssi), type: "num", attrs: bTh },
+        { key: "std", label: t("Variance"), get: b => _n(b.avg_std), type: "num", first: "asc", attrs: bTh },
+        { key: "cells", label: t("Cells"), get: b => _n(b.grid_cells_hit), type: "num", attrs: bTh },
+        { key: "group", label: t("Group"), attrs: bTh },
+      ] }));
 
     // Per-scanner breakdown (collapsed by default)
     const detailBtn = el("button",{
@@ -2643,18 +2629,18 @@ function _beaconChars(ctx, el){
       for (const src of Object.keys(b.per_scanner || {})) allScanners.add(src);
     }
     if (allScanners.size > 0) {
-      const st = el("table",{style:"width:100%;border-collapse:collapse;font-size:10px;margin-top:4px"});
-      const sHead = el("tr",{style:"color:#94a3b8;text-align:left;border-bottom:1px solid #2d4a38"});
-      sHead.appendChild(el("th",{style:"padding:3px 5px"},t("Beacon")));
-      for (const src of allScanners) {
-        sHead.appendChild(el("th",{style:"padding:3px 5px;max-width:80px;overflow:hidden;text-overflow:ellipsis",title:src},
-          ctx.helpers.radioName(src) || scanner_names[src] || src.substring(0,12)));
-      }
-      st.appendChild(sHead);
-
-      for (const b of group) {
+      // By beacon name, and each receiver column sorts by its mean signal (views/data_table.js).
+      const sTh = (src) => ({ style: "padding:3px 5px;max-width:80px;overflow:hidden;text-overflow:ellipsis;text-align:left", title: src });
+      const st = DT.sortableTable({ el, id: "manage-beacon-receivers", rows: group, defaultSort: { key: "beacon", dir: "asc" },
+        attrs: { style: "width:100%;border-collapse:collapse;font-size:10px;margin-top:4px" },
+        columns: [
+          { key: "beacon", label: t("Beacon"), get: beaconName, attrs: { style: "padding:3px 5px;text-align:left" } },
+          ...[...allScanners].map(src => ({ key: "rx:" + src, label: ctx.helpers.radioName(src) || scanner_names[src] || src,
+            get: b => { const ps = (b.per_scanner || {})[src]; return ps ? Number(ps.mean_rssi) : null; }, type: "num", attrs: sTh(src) })),
+        ],
+        row: (b) => {
         const sr = el("tr",{style:"border-bottom:1px solid #1b3526"});
-        sr.appendChild(el("td",{style:"padding:3px 5px;color:#cbd5e1"},b.label||b.device_id.substring(0,12)));
+        sr.appendChild(el("td",{style:"padding:3px 5px;color:#cbd5e1"},beaconName(b)));
         for (const src of allScanners) {
           const ps = (b.per_scanner || {})[src];
           if (ps) {
@@ -2665,8 +2651,8 @@ function _beaconChars(ctx, el){
             sr.appendChild(el("td",{style:"padding:3px 5px;color:#64748b"},"—"));
           }
         }
-        st.appendChild(sr);
-      }
+        return sr;
+        } });
       detailDiv.appendChild(st);
     }
     card.appendChild(detailDiv);
@@ -2683,7 +2669,7 @@ function _beaconChars(ctx, el){
 // Guarded by three safety layers:
 //   1. Requires Live mode (disabled flag)
 //   2. User must type "FACTORY RESET" in a text input
-//   3. Browser confirm() dialog as final gate
+//   3. The panel's own dialog (views/ask.js) as final gate
 //
 // Reset sequence (shown as a progress bar):
 //   Step 1: Backend store_factory_reset — clears all 11 .storage JSON files
@@ -2803,9 +2789,9 @@ function _factoryReset(ctx, el){
   resetBtn.addEventListener("click", async ()=>{
     if(input.value.trim() !== "FACTORY RESET") return;
 
-    const sure = confirm(
-      t("FINAL WARNING\n\nYou are about to permanently erase ALL PadSpan data.\nThis cannot be undone.\n\nAre you absolutely sure?")
-    );
+    // The final gate, in the panel's own dialog (views/ask.js, T0389).
+    const sure = await ask(ctx, { title: t("Factory Reset"), danger: true, yes: t("Erase all PadSpan data"),
+      text: t("FINAL WARNING\n\nYou are about to permanently erase ALL PadSpan data.\nThis cannot be undone.\n\nAre you absolutely sure?") });
     if(!sure) return;
 
     resetBtn.disabled = true;

@@ -55,9 +55,6 @@
 "Rename": "Umbenennen",
 "Tag": "Benennen",
 "Remove tag \"{name}\" ({id})?": "Namen „{name}“ ({id}) entfernen?",
-"Tag removed.": "Name entfernt.",
-"Failed to remove tag.": "Name ließ sich nicht entfernen.",
-"Untag": "Namen entfernen",
 "No devices match the current filters.": "Kein Gerät passt zu den aktuellen Filtern.",
 "{n} more here": "{n} weitere hier",
 "{n} more here: search to find one": "{n} weitere hier: such, um eins zu finden",
@@ -264,5 +261,8 @@
 "one": "{n} braucht Aufmerksamkeit",
 "other": "{n} brauchen Aufmerksamkeit"
 },
-"Door Openers needs PadSpan Pro or the Alarm & security add-on ({price}). Enter the key in Settings → Features → PadSpan licence.": "Türöffner brauchen PadSpan Pro oder das Add-on „Alarm & Sicherheit“ ({price}). Gib den Schlüssel unter Einstellungen → Funktionen → PadSpan-Lizenz ein."
+"Door Openers needs PadSpan Pro or the Alarm & security add-on ({price}). Enter the key in Settings → Features → PadSpan licence.": "Türöffner brauchen PadSpan Pro oder das Add-on „Alarm & Sicherheit“ ({price}). Gib den Schlüssel unter Einstellungen → Funktionen → PadSpan-Lizenz ein.",
+"Remove label": "Name entfernen",
+"Label removed.": "Name entfernt.",
+"Failed to remove label.": "Name nicht entfernt."
 }

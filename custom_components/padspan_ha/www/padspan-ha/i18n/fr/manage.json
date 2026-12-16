@@ -12,8 +12,6 @@
 "Orphan Room Polygons": "Polygones de pièces orphelins",
 "These room polygons are in your map data but the room name does not exist in your HA area registry. They are likely ghost entries from sample mode.": "Ces polygones de pièces figurent dans les données de vos plans, mais le nom de la pièce n’existe pas dans le registre des pièces de HA. Ce sont probablement des entrées fantômes du mode Exemple.",
 "Delete": "Supprimer",
-"Yes, delete": "Oui, supprimer",
-"No": "Non",
 "Deleting…": "Suppression…",
 "map no longer exists": "le plan n’existe plus",
 "Deleted orphan \"{room}\" from {map}": "Orphelin « {room} » supprimé de {map}",
@@ -29,9 +27,6 @@
 "Couldn't load the maps: {why}": "Impossible de charger les plans : {why}",
 "BLE Device Labels": "Libellés des appareils BLE",
 "Remove user-assigned labels from BLE devices. The device stays in the snapshot — it just loses its friendly name.": "Retire les libellés attribués par l’utilisateur aux appareils BLE. L’appareil reste dans l’instantané — il perd seulement son nom convivial.",
-"{n}s ago": "il y a {n} s",
-"Untag": "Retirer le libellé",
-"Yes": "Oui",
 "Label removed.": "Libellé retiré.",
 "Remove all labels": "Retirer tous les libellés",
 "Yes, remove all {n}": "Oui, retirer les {n}",
@@ -309,5 +304,27 @@
 "{n} beacons": {
 "one": "{n} balise",
 "other": "{n} balises"
+},
+"Remove label": "Retirer le libellé",
+"{age} ago": "il y a {age}",
+"Delete orphan room": "Supprimer la pièce orpheline",
+"Delete the room polygon \"{room}\" from the map \"{map}\"?": "Supprimer le contour de pièce « {room} » du plan « {map} » ?",
+"Remove the label \"{label}\" from {address}?": "Retirer le libellé « {label} » de {address} ?",
+"Delete entity": "Supprimer l’entité",
+"Delete {id} from Home Assistant?": "Supprimer {id} de Home Assistant ?",
+"Delete area": "Supprimer la zone",
+"Delete map": "Supprimer le plan",
+"Delete the floor plan \"{name}\"? Its room shapes go with it.": "Supprimer le plan « {name} » ? Ses formes de pièces sont supprimées avec lui.",
+"Delete backup": "Supprimer la sauvegarde",
+"Delete this backup? It cannot be restored afterwards.": "Supprimer cette sauvegarde ? Elle ne pourra plus être restaurée.",
+"Delete alert": "Supprimer l’alerte",
+"Erase all PadSpan data": "Effacer toutes les données PadSpan",
+"Delete {n} orphan room polygons from your maps?": {
+"one": "Supprimer {n} contour de pièce orphelin de vos plans ?",
+"other": "Supprimer {n} contours de pièce orphelins de vos plans ?"
+},
+"Remove the labels from {n} devices?": {
+"one": "Retirer le libellé de {n} appareil ?",
+"other": "Retirer les libellés de {n} appareils ?"
 }
 }

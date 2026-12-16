@@ -499,5 +499,34 @@
 "Resetting…": "Réinitialisation…",
 "Receiver reset: {what}": "Récepteur réinitialisé : {what}",
 "Receiver reset": "Récepteur réinitialisé",
-"Reset failed: {why}": "Échec de la réinitialisation : {why}"
+"Reset failed: {why}": "Échec de la réinitialisation : {why}",
+"{name}'s own beacon": "Balise propre de {name}",
+"Robot vacuum run": "Passage du robot aspirateur",
+"Taken by you": "Pris par vous",
+"Receiver's own beacon": "Balise propre du récepteur",
+"Pinned device": "Appareil épinglé",
+"No longer pinned": "Plus épinglé",
+"Erase the calibration point {name}?": "Effacer le point d’étalonnage {name} ?",
+"Unpin": "Désépingler",
+"Unpin {name}? PadSpan stops adding calibration points for it, and erases its {n} automatic points after a backup.": {
+"one": "Désépingler {name} ? PadSpan n’ajoute plus de points d’étalonnage pour lui, et efface son {n} point automatique après une sauvegarde.",
+"other": "Désépingler {name} ? PadSpan n’ajoute plus de points d’étalonnage pour lui, et efface ses {n} points automatiques après une sauvegarde."
+},
+"{n} points taken": {
+"one": "{n} point pris",
+"other": "{n} points pris"
+},
+"{n} devices add their own": {
+"one": "{n} appareil ajoute les siens",
+"other": "{n} appareils ajoutent les leurs"
+},
+"A pinned device adds an automatic point every 10 minutes while it is heard, and keeps its newest 50. The match counts them as one point at its pin.": "Un appareil épinglé ajoute un point automatique toutes les 10 minutes tant qu’il est entendu, et garde ses 50 plus récents. La correspondance les compte comme un seul point à son épingle.",
+"No calibration points yet.": "Pas encore de points d’étalonnage.",
+"Name": "Nom",
+"Source": "Source",
+"Points": "Points",
+"Receivers": "Récepteurs",
+"Newest": "Plus récent",
+"{age} ago": "il y a {age}",
+"That didn't work: {why}": "Cela n’a pas marché : {why}"
 }

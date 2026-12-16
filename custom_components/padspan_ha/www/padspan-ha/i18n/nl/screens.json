@@ -205,8 +205,6 @@
 "The classic Overview (the Overview tab shows the Atlas)": "Het klassieke Overzicht (het tabblad Overzicht toont de Atlas)",
 "Help: Live Tracker": "Hulp: Live-tracker",
 "Guest": "Gast",
-"{n}h ago": "{n} u geleden",
-"{n}d ago": "{n} d geleden",
 "You're looking at a sample house, with every feature set up.": "Je kijkt naar een voorbeeldhuis waarin alles is ingesteld.",
 "Back to my house": "Terug naar mijn huis",
 "{active} active / {passive} passive": "{active} actief / {passive} passief",
@@ -615,5 +613,6 @@
 "No tag called \"{tag}\" to follow.": "Geen tag met de naam ‘{tag}’ om te volgen.",
 "Presence insights": "Aanwezigheidsinzichten",
 "{feature} needs PadSpan Pro or the {addon} add-on ({price})": "{feature} vereist PadSpan Pro of de add-on “{addon}” ({price})",
-"The {addon} add-on unlocks Busy Times and Locate; a PadSpan Pro key unlocks them and everything else gated.": "De add-on “{addon}” ontgrendelt Busy Times en Zoeken; een sleutel voor PadSpan Pro ontgrendelt ze, en al het andere dat op slot zit."
+"The {addon} add-on unlocks Busy Times and Locate; a PadSpan Pro key unlocks them and everything else gated.": "De add-on “{addon}” ontgrendelt Busy Times en Zoeken; een sleutel voor PadSpan Pro ontgrendelt ze, en al het andere dat op slot zit.",
+"{age} ago": "{age} geleden"
 }

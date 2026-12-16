@@ -499,5 +499,34 @@
 "Resetting…": "Resetten…",
 "Receiver reset: {what}": "Ontvanger gereset: {what}",
 "Receiver reset": "Ontvanger gereset",
-"Reset failed: {why}": "Resetten mislukt: {why}"
+"Reset failed: {why}": "Resetten mislukt: {why}",
+"{name}'s own beacon": "Eigen beacon van {name}",
+"Robot vacuum run": "Rit van de robotstofzuiger",
+"Taken by you": "Door jou genomen",
+"Receiver's own beacon": "Eigen beacon van de ontvanger",
+"Pinned device": "Vastgezet apparaat",
+"No longer pinned": "Niet meer vastgezet",
+"Erase the calibration point {name}?": "Het kalibratiepunt {name} wissen?",
+"Unpin": "Losmaken",
+"Unpin {name}? PadSpan stops adding calibration points for it, and erases its {n} automatic points after a backup.": {
+"one": "{name} losmaken? PadSpan voegt er geen kalibratiepunten meer voor toe, en wist na een back-up zijn {n} automatische punt.",
+"other": "{name} losmaken? PadSpan voegt er geen kalibratiepunten meer voor toe, en wist na een back-up zijn {n} automatische punten."
+},
+"{n} points taken": {
+"one": "{n} punt genomen",
+"other": "{n} punten genomen"
+},
+"{n} devices add their own": {
+"one": "{n} apparaat voegt eigen punten toe",
+"other": "{n} apparaten voegen eigen punten toe"
+},
+"A pinned device adds an automatic point every 10 minutes while it is heard, and keeps its newest 50. The match counts them as one point at its pin.": "Een vastgezet apparaat voegt elke 10 minuten een automatisch punt toe zolang het gehoord wordt, en houdt de nieuwste 50. De vergelijking telt ze als één punt op zijn plek.",
+"No calibration points yet.": "Nog geen kalibratiepunten.",
+"Name": "Naam",
+"Source": "Bron",
+"Points": "Punten",
+"Receivers": "Ontvangers",
+"Newest": "Nieuwste",
+"{age} ago": "{age} geleden",
+"That didn't work: {why}": "Dat lukte niet: {why}"
 }

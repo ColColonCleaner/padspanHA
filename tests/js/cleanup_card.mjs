@@ -83,7 +83,7 @@ const types = (h) => h.sent.map(m => m.type.replace("padspan_ha/", ""));
   const conf = byKey(c.node, "confirm");
   check("point", conf && conf.textContent.includes("This point is deleted from calibration.")
     && conf.textContent.includes("Live positions: 105 of 190 test spots in the right room now, 113 with this change.")
-    && conf.textContent.includes("Fingerprints: of the robot's 12 readings near it, 7 are matched within 1.5 m now, and 10 with this change.")
+    && conf.textContent.includes("Fingerprints: of the robot vacuum's 12 readings near it, 7 are matched within 1.5 m now, and 10 with this change.")
     && conf.textContent.includes("You placed this point by hand.") && !conf.textContent.includes("worse"), conf && conf.textContent);
   h.setYes(false);
   await press(byKey(c.node, "apply"));
@@ -131,6 +131,23 @@ const types = (h) => h.sent.map(m => m.type.replace("padspan_ha/", ""));
   await press(byKey(c.node, "radio-move"));
   await press(byKey(c.node, "cancel"));
   check("radio", h.sent.filter(m => m.type === "padspan_ha/cleanup_radio_act").length === 3, "No: nothing sent");
+}
+// Calibration's card (onlyWithEvidence): hidden in a house with no robot vacuum readings, shown in one with them.
+// Opened with none, it says that nothing can be checked, not that nothing is suspected (T0389).
+{
+  const none = host({ cleanup_get: (m) => (m.evidence_only ? { robot_spots: 0 } : { radios: [], points: [], spots: {}, robot_spots: 0, undo: [] }) });
+  const c0 = CU.createCleanupCard({ ...none, onlyWithEvidence: true });
+  for (let i = 0; i < 4; i++) await tick();
+  check("evidence", c0.node.hidden === true && none.sent.length === 1 && none.sent[0].evidence_only === true, none.sent);
+  const some = host({ cleanup_get: (m) => (m.evidence_only ? { robot_spots: 30 } : JSON.parse(JSON.stringify(LIST))) });
+  const c1 = CU.createCleanupCard({ ...some, onlyWithEvidence: true });
+  for (let i = 0; i < 4; i++) await tick();
+  check("evidence", c1.node.hidden === false && c1.node.textContent.includes("your robot vacuum's readings keep contradicting"), c1.node.textContent);
+  const robotCard = CU.createCleanupCard(host());
+  check("evidence", !robotCard.node.hidden, "the robot vacuum's own card shows the card at once");
+  const open0 = CU.createCleanupCard(none);
+  await press(byKey(open0.node, "open"));
+  check("evidence", open0.node.textContent.includes("Nothing can be checked yet") && !open0.node.textContent.includes("Nothing suspected"), open0.node.textContent);
 }
 // In German.
 {
