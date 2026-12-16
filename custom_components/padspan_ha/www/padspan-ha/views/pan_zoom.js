@@ -28,7 +28,8 @@
 // The event paths (touch, pinch, mouse, wheel, keys) are driven through a
 // small event-path DOM in tests/js/pan_zoom_touch.mjs (#90).
 
-const MIN_SCALE = 0.3, MAX_SCALE = 5;
+// Markers keep their size on screen (keepSize), so a close zoom spreads crowded markers apart: up to 20x (T0389).
+export const MIN_SCALE = 0.3, MAX_SCALE = 20;
 const KEY_PAN_PX = 48;
 const KEY_ZOOM_FACTOR = 1.2;
 
@@ -45,6 +46,12 @@ export function keepSize(x, y) {
 // gives up its window listeners then, so they do not pile up redraw after
 // redraw. A caller that draws one viewport at a time names its slot.
 const _slots = new Map();
+// The view of each slot ({scale, tx, ty}) until the page reloads. A redraw, from a poll, a data load or the tab
+// taking the focus back, attaches a new viewport and starts at this view, so only the user moves the map (T0389).
+const _views = new Map();
+
+/** Forget every slot's view (tests). */
+export function resetViews() { _views.clear(); }
 
 export function attachPanZoom(viewport, inner, opts = {}) {
   let signal;
@@ -55,12 +62,16 @@ export function attachPanZoom(viewport, inner, opts = {}) {
     _slots.set(opts.slot, mine);
     signal = mine.signal;
   }
-  const s = { scale: 1, tx: 0, ty: 0, dragging: false, startX: 0, startY: 0, startTx: 0, startTy: 0, pinchDist: 0, pinchScale: 1 };
+  const kept = opts.slot ? _views.get(opts.slot) : null;
+  const s = { scale: kept ? kept.scale : 1, tx: kept ? kept.tx : 0, ty: kept ? kept.ty : 0,
+              dragging: false, startX: 0, startY: 0, startTx: 0, startTy: 0, pinchDist: 0, pinchScale: 1 };
   // --pz-inv, 1 / scale, lets a marker keep its size on screen (keepSize below) while the plan under it grows.
   const apply = () => {
     inner.style.transform = `translate(${s.tx}px, ${s.ty}px) scale(${s.scale})`;
     inner.style.setProperty("--pz-inv", String(1 / s.scale));
+    if (opts.slot) _views.set(opts.slot, { scale: s.scale, tx: s.tx, ty: s.ty });
   };
+  if (kept) apply();
   const zoomAt = (cx, cy, factor) => {
     const newScale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, s.scale * factor));
     const ratio = newScale / s.scale;

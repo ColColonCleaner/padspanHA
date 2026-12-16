@@ -318,8 +318,10 @@ async def test_spatial_update_set_and_remove() -> None:
         remove_scanners=["good", "never-there"], remove_beacons=["bk"], op="test")
     assert counts["removed"] == 2
     assert fab.scanner_positions_m() == {} and fab.beacon_positions_m() == {}
-    # History carries one entry per call
+    # History carries one entry per call, with the keys it set or removed, so a pin that went can be traced to its
+    # device (T0389). A key asked for but not there is still named: the call asked for it.
     assert [h["op"] for h in fab.data["history"]] == ["test", "test"]
+    assert [h.get("keys") for h in fab.data["history"]] == [["bad", "bk", "good"], ["bk", "good", "never-there"]]
 
 
 @pytest.mark.asyncio

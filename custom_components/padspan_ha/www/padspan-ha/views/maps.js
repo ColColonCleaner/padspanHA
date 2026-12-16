@@ -6,6 +6,8 @@
 // Shared stack transform (P2-5); query inherited from our own module URL so
 // the ?b= cache-buster propagates (see docs/06_UI_CACHE_BUSTING.md).
 const { deviceName, pickName, nameOfKey } = await import(`./device_name.js${new URL(import.meta.url).search}`);
+// A pinned beacon's colour and a moved pin's, the same on every map (T0389).
+const { PIN_FILL, MOVED_FILL } = await import(`./map_marks.js${new URL(import.meta.url).search}`);
 
 // A receiver's name as every screen shows it (snapshot_builder radio_display),
 // else the saved name, else its address (T0389).
@@ -13660,7 +13662,7 @@ ${p.x_m.toFixed(2)}, ${p.y_m.toFixed(2)} m — drag to pin`,
         style: `position:absolute;left:${((p.x_m - bbox.minX) / bbox.width * 100).toFixed(3)}%;` +
           `top:${((p.y_m - bbox.minY) / bbox.height * 100).toFixed(3)}%;` +
           `transform:translate(-50%,-50%) rotate(45deg);width:13px;height:13px;` +
-          `background:${moved ? "#fbbf24" : "#e879f9"};border:2px solid #0a150e;` +
+          `background:${moved ? MOVED_FILL : PIN_FILL};border:2px solid #0a150e;` +
           `pointer-events:auto;cursor:grab;z-index:4;touch-action:none`,
       });
       const cap = el("div", {

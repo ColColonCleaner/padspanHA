@@ -100,7 +100,8 @@ Data layout in .storage/padspan_ha.fabric:
     # capped history, so it never ages out.
     "live_aboard_heights_backup": "<backup id>",
 
-    "history": [ {ts, floor_id, room, op, revision} ]   # append-only, capped
+    "history": [ {ts, floor_id, room, op, revision, keys?} ]   # append-only, capped; keys: the scanners and
+                                                                # beacons a spatial update set or removed
   }
 """
 
@@ -119,6 +120,7 @@ from .safe_store import async_load_readable, wrap_store
 _LOGGER = logging.getLogger(__name__)
 
 _HISTORY_CAP = 200
+_HISTORY_KEYS = 40   # the keys kept in one history entry; a whole-model reset lists only its first ones
 
 
 def _default_floor() -> dict[str, Any]:
@@ -424,15 +426,20 @@ class FabricStore:
                 return str(fl)
         return None
 
-    def _log_history(self, floor_id: str, room: str, op: str, revision: int) -> None:
+    def _log_history(self, floor_id: str, room: str, op: str, revision: int, keys: list[str] | None = None) -> None:
+        """One history entry. keys: the scanners and beacons the operation set or removed (at most
+        _HISTORY_KEYS), so a pin that went can be traced to its device and its operation (T0389)."""
         hist = self.data.setdefault("history", [])
-        hist.append({
+        entry: dict[str, Any] = {
             "ts": dt_util.utcnow().isoformat(),
             "floor_id": floor_id,
             "room": room,
             "op": op,
             "revision": revision,
-        })
+        }
+        if keys:
+            entry["keys"] = sorted({str(k) for k in keys})[:_HISTORY_KEYS]
+        hist.append(entry)
         if len(hist) > _HISTORY_CAP:
             del hist[:-_HISTORY_CAP]
 
@@ -794,6 +801,7 @@ class FabricStore:
         total = (counts["scanners"] + counts["beacons"] + counts["barriers"]
                  + counts["lights"] + counts["heights"] + counts["removed"])
         if total:
-            self._log_history("", "", op, total)
+            self._log_history("", "", op, total, keys=[*(set_scanners or {}), *(remove_scanners or []),
+                                                       *(set_beacons or {}), *(remove_beacons or [])])
             await self.store.async_save(self.data)
         return counts

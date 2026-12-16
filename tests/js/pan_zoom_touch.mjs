@@ -151,4 +151,27 @@ const out = {};
   out.noDblReset = T.st();
 }
 
+// A redraw attaches a new viewport in the same slot: it starts at the view the user left, not at scale 1 (T0389).
+// Reset in it, and the next redraw starts at scale 1. A view with no slot keeps nothing.
+{
+  const A = setup({ slot: "test-view" });
+  fire(A.svg, "wheel", { deltaY: -1, ctrlKey: true, ...pt(108, 58) });
+  fire(A.svg, "mousedown", { button: 0, ...pt(10, 10) });
+  for (const f of winL.mousemove) f(pt(40, 30));
+  for (const f of winL.mouseup) f({});
+  const left = A.pz.getState();
+  const B = setup({ slot: "test-view" });
+  const redrawn = { ...B.pz.getState(), transform: B.inner.style.transform };
+  B.pz.reset();
+  const C = setup({ slot: "test-view" });
+  const D = setup();
+  out.keptView = { left, redrawn, afterReset: C.pz.getState(), noSlot: D.pz.getState() };
+}
+// The zoom stops at 20x.
+{
+  const T = setup();
+  for (let i = 0; i < 60; i++) fire(T.svg, "wheel", { deltaY: -1, ctrlKey: true, ...pt(108, 58) });
+  out.maxZoom = T.pz.getState().scale;
+}
+
 console.log(JSON.stringify(out));

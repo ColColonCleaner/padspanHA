@@ -727,6 +727,7 @@ UI_ERROR_HELPERS: frozenset[str] = frozenset({
     "device_name",
     "ask",                                          # the panel's own yes/no and text questions (T0389)
     "cal_points",                                   # the rows of Calibration's points list (T0389)
+    "map_marks",                                    # the pin colours that every map shares (T0389)
     "cleanup_card",                                 # the Cleanup card, on the robot's card and in Calibration (2026-12-11)
     "screens_card", "screens_client",               # Open screens (screens.py): Settings' card, and the page as a screen
     "pdf_plan",                                     # a PDF floor plan drawn as a picture for Mapping → Upload (vendor/pdfjs)

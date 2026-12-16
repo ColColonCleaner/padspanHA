@@ -83,6 +83,18 @@ def test_the_calibration_points_list_groups_a_devices_copies_and_names_it() -> N
     assert "await _unpinBeacon(ctx, r.key);" in src
 
 
+def test_a_pinned_beacon_has_one_colour_on_every_map() -> None:
+    # views/map_marks.js holds the pin colour; Mapping → Layout and Calibration → Beacon Tune both draw with it, so a
+    # pinned beacon reads the same on both maps, and an unpinned one on Beacon Tune does not look pinned (T0389).
+    marks = (_WWW / "views" / "map_marks.js").read_text(encoding="utf-8")
+    assert 'export const PIN_FILL = "#e879f9";' in marks
+    cal = (_WWW / "views" / "calibration.js").read_text(encoding="utf-8")
+    maps = (_WWW / "views" / "maps.js").read_text(encoding="utf-8")
+    assert "const fillColor = isPinned ? PIN_FILL :" in cal
+    assert "ctx.state.model.beacon_positions_m[bk.key]" in cal
+    assert "background:${moved ? MOVED_FILL : PIN_FILL};" in maps
+
+
 def test_the_panel_dialog_tells_its_opener_about_each_close() -> None:
     panel = (_WWW / "panel.js").read_text(encoding="utf-8")
     assert 'openModal: (title, bodyNode, subtitle="", onClose=null)=>this._openModal(title, bodyNode, subtitle, onClose),' in panel

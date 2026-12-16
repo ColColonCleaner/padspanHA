@@ -87,6 +87,22 @@ class TestPanZoomTouch:
         assert out["wheel"]["scale"] == pytest.approx(1.12)
         assert out["metaWheel"]["scale"] == pytest.approx(1.12)
 
+    def test_a_redraw_keeps_the_view_the_user_left(self):
+        """A poll, a data load or the tab taking the focus back redraws the map and attaches a new viewport in the
+        same slot. It starts at the view the user left; only a reset (the button, double-click, 0) goes back to
+        scale 1, and a viewport with no slot keeps nothing (T0389)."""
+        out = _run("pan_zoom_touch.mjs")["keptView"]
+        left, redrawn = out["left"], out["redrawn"]
+        assert left["scale"] == pytest.approx(1.12) and left["tx"] != 0
+        assert (redrawn["scale"], redrawn["tx"], redrawn["ty"]) == (left["scale"], left["tx"], left["ty"])
+        assert redrawn["transform"] == f"translate({left['tx']}px, {left['ty']}px) scale({left['scale']})"
+        assert out["afterReset"] == {"scale": 1, "tx": 0, "ty": 0}
+        assert out["noSlot"] == {"scale": 1, "tx": 0, "ty": 0}
+
+    def test_the_zoom_goes_to_twenty_times(self):
+        # Markers keep their size on screen, so a close zoom spreads them apart (T0389).
+        assert _run("pan_zoom_touch.mjs")["maxZoom"] == pytest.approx(20)
+
     def test_callers_unchanged(self):
         cal = (_VIEWS / "calibration.js").read_text(encoding="utf-8")
         maps = (_VIEWS / "maps.js").read_text(encoding="utf-8")
