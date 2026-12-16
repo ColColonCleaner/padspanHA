@@ -344,6 +344,8 @@ def test_diag_export_cuts_the_long_lists_but_keeps_every_own_object(tmp_path: Pa
     (tmp_path / "device_name.js").write_text((_VIEWS / "device_name.js").read_text(encoding="utf-8"), encoding="utf-8")
     # device_name.js says its lines through views/i18n.js (English with nothing loaded).
     (tmp_path / "i18n.js").write_text((_VIEWS / "i18n.js").read_text(encoding="utf-8"), encoding="utf-8")
+    # monitor.js draws its receiver tables with the shared table (views/data_table.js).
+    (tmp_path / "data_table.js").write_text((_VIEWS / "data_table.js").read_text(encoding="utf-8"), encoding="utf-8")
     objs = [{"key": f"k{i}", "kind": "ble"} for i in range(5000)]
     objs[4000]["user_label"] = "Keys"
     objs[4500]["identified"] = True

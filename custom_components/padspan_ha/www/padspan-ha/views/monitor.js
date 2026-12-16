@@ -10,6 +10,8 @@
  */
 
 const { pickName, hideIrks } = await import(`./device_name.js${new URL(import.meta.url).search}`);
+// The shared sortable table (T0389).
+const DT = await import(`./data_table.js${new URL(import.meta.url).search}`);
 
 // Signal quality, per scanner (Diagnostics + Insights tabs).
 //
@@ -47,6 +49,51 @@ export function _qualityGrade(avg) {
   if (avg >= -70) return { label: "Good", color: "#81c784" };
   if (avg >= -80) return { label: "Fair", color: "#ffd54f" };
   return { label: "Poor", color: "#ef5350" };
+}
+
+/**
+ * One receiver table for Diagnostics' Per-Receiver Breakdown and Insights' Signal Quality, on the shared sortable
+ * table: the most devices first before any click, and a click on a row opens the receiver.
+ *   rows   [{ src, name, devs, radio }]
+ *   kind   the rows' data-table, "now" or "totals": with data-src, the focus finds the row again after a poll
+ *          redraw (dialog_keys.js)
+ *   pad    the cells' padding; widths  the five column widths; gradeLabel  the last column's heading
+ */
+function _receiverTable(ctx, _sid, { id, kind, rows, ads, pad, widths, gradeLabel }) {
+  const { el } = ctx.helpers;
+  const quality = _scannerQuality(ads);
+  const data = rows.map(r => {
+    const q = quality[r.src];
+    return { ...r, avg: q && q.count > 0 ? Math.round(q.rssiSum / q.count) : null };
+  });
+  const th = (w, align, extra = "") => ({ style: `text-align:${align};padding:${pad};color:#94a3b8;font-weight:600;width:${w};${extra}` });
+  const rssiTip = "Average RSSI of each device's OWN strongest receiver only — a device closer to another receiver doesn't count against this one.";
+  return DT.sortableTable({
+    el, id, rows: data,
+    attrs: { style: "width:100%;font-size:12px;border-collapse:collapse;table-layout:fixed" },
+    columns: [
+      { key: "id", label: "ID", get: r => _sid(r.src), attrs: th(widths[0], "left") },
+      { key: "scanner", label: "Scanner", get: r => r.name, attrs: th(widths[1], "left", "overflow:hidden;text-overflow:ellipsis") },
+      { key: "devices", label: "Devices", get: r => r.devs, type: "num", attrs: th(widths[2], "right") },
+      { key: "rssi", label: "Best-RSSI", get: r => r.avg, type: "num", attrs: { ...th(widths[3], "right"), title: rssiTip } },
+      { key: "grade", label: gradeLabel, get: r => r.avg, type: "num", attrs: th(widths[4], "left") },
+    ],
+    defaultSort: { key: "devices", dir: "desc" },
+    row: r => {
+      const { label: grade, color: gradeColor } = _qualityGrade(r.avg);
+      const tr = el("tr", { style: "cursor:pointer", "data-src": r.src, "data-table": kind });
+      tr.addEventListener("mouseenter", () => { tr.style.background = "rgba(255,255,255,0.04)"; });
+      tr.addEventListener("mouseleave", () => { tr.style.background = ""; });
+      tr.addEventListener("click", () => { if (r.radio) ctx.actions.showScannerDetail(r.radio); });
+      const rn = ctx.helpers.radioName(r.src);
+      tr.appendChild(el("td", { style: `padding:${pad};font-family:monospace;font-weight:700;font-size:11px;letter-spacing:.04em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#7dd3fc`, title: (rn ? rn + " · " : "") + r.src }, _sid(r.src)));
+      tr.appendChild(el("td", { style: `padding:${pad};overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#7dd3fc;text-decoration:underline;text-decoration-color:rgba(125,211,252,0.35);text-underline-offset:2px`, title: r.name }, r.name));
+      tr.appendChild(el("td", { style: `padding:${pad};text-align:right` }, String(r.devs)));
+      tr.appendChild(el("td", { style: `padding:${pad};text-align:right;font-family:monospace` }, r.avg !== null ? `${r.avg}` : "—"));
+      tr.appendChild(el("td", { style: `padding:${pad};color:${gradeColor};font-weight:600` }, grade));
+      return tr;
+    },
+  });
 }
 
 export function render(ctx){
@@ -169,37 +216,11 @@ export function render(ctx){
       if(!scannerData[src]) scannerData[src] = { name: src, devs: 0, radio: null };
       scannerData[src].devs++;
     }
-    const qualityBySrc = _scannerQuality(ads);
-
-    const tbl = el("table",{style:"width:100%;font-size:12px;border-collapse:collapse;table-layout:fixed"});
-    tbl.appendChild(el("tr",{},[
-      el("th",{style:"text-align:left;padding:4px 6px;color:#94a3b8;font-weight:600;width:15%"},"ID"),
-      el("th",{style:"text-align:left;padding:4px 6px;color:#94a3b8;font-weight:600;width:35%;overflow:hidden;text-overflow:ellipsis"},"Scanner"),
-      el("th",{style:"text-align:right;padding:4px 6px;color:#94a3b8;font-weight:600;width:14%"},"Devices"),
-      el("th",{style:"text-align:right;padding:4px 6px;color:#94a3b8;font-weight:600;width:16%",title:"Average RSSI of each device's OWN strongest receiver only \u2014 a device closer to another receiver doesn't count against this one."},"Best-RSSI"),
-      el("th",{style:"text-align:left;padding:4px 6px;color:#94a3b8;font-weight:600;width:20%"},"Quality"),
-    ]));
-    for(const [src, st] of Object.entries(scannerData).sort((a,b)=>b[1].devs-a[1].devs)){
-      const q = qualityBySrc[src];
-      const avg = q && q.count > 0 ? Math.round(q.rssiSum / q.count) : null;
-      const { label: quality, color: qColor } = _qualityGrade(avg);
-      // data-src: which receiver the row is (its numbers change every poll), so the focus finds it again (dialog_keys.js).
-      const tr = el("tr",{style:"cursor:pointer","data-src":src,"data-table":"now"});
-      tr.addEventListener("mouseenter", ()=>{ tr.style.background = "rgba(255,255,255,0.04)"; });
-      tr.addEventListener("mouseleave", ()=>{ tr.style.background = ""; });
-      tr.addEventListener("click", ()=>{
-        if(st.radio) ctx.actions.showScannerDetail(st.radio);
-      });
-      const _rn1 = ctx.helpers.radioName(src);
-      tr.appendChild(el("td",{style:"padding:4px 6px;font-family:monospace;font-weight:700;font-size:11px;letter-spacing:.04em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#7dd3fc",title:(_rn1?_rn1+" \u00b7 ":"")+src}, _sid(src)));
-      tr.appendChild(el("td",{style:"padding:4px 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#7dd3fc;text-decoration:underline;text-decoration-color:rgba(125,211,252,0.35);text-underline-offset:2px"}, st.name));
-      tr.appendChild(el("td",{style:"padding:4px 6px;text-align:right"}, String(st.devs)));
-      tr.appendChild(el("td",{style:"padding:4px 6px;text-align:right;font-family:monospace"}, avg !== null ? `${avg}` : "\u2014"));
-      tr.appendChild(el("td",{style:`padding:4px 6px;color:${qColor};font-weight:600`}, quality));
-      tbl.appendChild(tr);
-    }
     const tblWrap = el("div",{style:"overflow-x:auto"});
-    tblWrap.appendChild(tbl);
+    tblWrap.appendChild(_receiverTable(ctx, _sid, {
+      id: "monitor-receivers", kind: "now", ads, pad: "4px 6px", widths: ["15%", "35%", "14%", "16%", "20%"], gradeLabel: "Quality",
+      rows: Object.entries(scannerData).map(([src, st]) => ({ src, name: st.name, devs: st.devs, radio: st.radio })),
+    }));
     const scannerCard = el("div",{class:"card",style:"grid-column:1/-1"});
     scannerCard.appendChild(el("div",{style:"font-weight:700;margin-bottom:8px"},"Per-Receiver Breakdown"));
     scannerCard.appendChild(tblWrap);
@@ -475,42 +496,18 @@ function _insights(ctx, el, _sid){
     const src = ad.source || "unknown";
     scannerTotals[src] = (scannerTotals[src] || 0) + 1;
   }
-  const qualityBySrc2 = _scannerQuality(ads);
-
   const sigCard = el("div",{class:"card",style:"overflow:hidden"});
   sigCard.appendChild(el("div",{style:"font-weight:700;margin-bottom:10px"},"Signal Quality"));
   if(Object.keys(scannerTotals).length === 0){
     sigCard.appendChild(el("div",{class:"muted"},"No receiver data available."));
   } else {
-    const tbl = el("table",{style:"width:100%;font-size:12px;border-collapse:collapse;table-layout:fixed"});
-    tbl.appendChild(el("tr",{},[
-      el("th",{style:"text-align:left;padding:4px 4px;color:#94a3b8;font-weight:600;width:15%"},"ID"),
-      el("th",{style:"text-align:left;padding:4px 4px;color:#94a3b8;font-weight:600;width:32%;overflow:hidden;text-overflow:ellipsis"},"Scanner"),
-      el("th",{style:"text-align:right;padding:4px 4px;color:#94a3b8;font-weight:600;width:16%"},"Devices"),
-      el("th",{style:"text-align:right;padding:4px 4px;color:#94a3b8;font-weight:600;width:18%",title:"Average RSSI of each device's OWN strongest receiver only \u2014 a device closer to another receiver doesn't count against this one."},"Best-RSSI"),
-      el("th",{style:"text-align:left;padding:4px 4px;color:#94a3b8;font-weight:600;width:19%"},"Grade"),
-    ]));
-    for(const [src, total] of Object.entries(scannerTotals).sort((a,b)=>b[1]-a[1])){
-      const q = qualityBySrc2[src];
-      const avg = q && q.count > 0 ? Math.round(q.rssiSum / q.count) : null;
-      const { label: grade, color: gradeColor } = _qualityGrade(avg);
-      const radio = radios.find(r=>r.source===src);
-      const name = (radio && (radio.display_name || radio.name)) || src;
-      const tr = el("tr",{style:"cursor:pointer","data-src":src,"data-table":"totals"});
-      tr.addEventListener("mouseenter", ()=>{ tr.style.background = "rgba(255,255,255,0.04)"; });
-      tr.addEventListener("mouseleave", ()=>{ tr.style.background = ""; });
-      tr.addEventListener("click", ()=>{
-        if(radio) ctx.actions.showScannerDetail(radio);
-      });
-      const _rn2 = ctx.helpers.radioName(src);
-      tr.appendChild(el("td",{style:"padding:4px 4px;font-family:monospace;font-weight:700;font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#7dd3fc",title:(_rn2?_rn2+" \u00b7 ":"")+src}, _sid(src)));
-      tr.appendChild(el("td",{style:"padding:4px 4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#7dd3fc;text-decoration:underline;text-decoration-color:rgba(125,211,252,0.35);text-underline-offset:2px",title:name}, name));
-      tr.appendChild(el("td",{style:"padding:4px 4px;text-align:right"}, String(total)));
-      tr.appendChild(el("td",{style:"padding:4px 4px;text-align:right;font-family:monospace"}, avg !== null ? `${avg}` : "\u2014"));
-      tr.appendChild(el("td",{style:`padding:4px 4px;color:${gradeColor};font-weight:600`}, grade));
-      tbl.appendChild(tr);
-    }
-    sigCard.appendChild(tbl);
+    sigCard.appendChild(_receiverTable(ctx, _sid, {
+      id: "monitor-signal", kind: "totals", ads, pad: "4px 4px", widths: ["15%", "32%", "16%", "18%", "19%"], gradeLabel: "Grade",
+      rows: Object.entries(scannerTotals).map(([src, total]) => {
+        const radio = radios.find(r => r.source === src);
+        return { src, name: (radio && (radio.display_name || radio.name)) || src, devs: total, radio };
+      }),
+    }));
   }
   grid.appendChild(sigCard);
 

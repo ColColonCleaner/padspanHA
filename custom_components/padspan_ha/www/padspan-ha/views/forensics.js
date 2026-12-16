@@ -11,6 +11,8 @@
 //              (lower confidence: the device may have left and returned)
 
 const { deviceName, deviceWhat } = await import(`./device_name.js${new URL(import.meta.url).search}`);
+// The shared sortable table (T0389).
+const DT = await import(`./data_table.js${new URL(import.meta.url).search}`);
 
 /** The CSV export's lines. Its columns keep their meaning for anyone reading a file:
  *  name and device_type are what the device sent. PadSpan's one name and what it
@@ -235,15 +237,15 @@ export function render(ctx){
   if(!recorded.length){
     recCard.appendChild(el("div",{class:"muted"},"No recorded sessions in this window."));
   } else {
-    const tbody = el("tbody",{});
-    for(const r of recorded){
+    // The server sends the most time in the window first (forensics_store.py), the order before any click.
+    const recRow = (r) => {
       const name = deviceName(r, "");
       const sess = (r.sessions||[]);
       // Only the last 10 sessions ship; session_count is the true total.
       const total = Number(r.session_count) || sess.length;
       const sessStr = sess.slice(-4).map(s=>`${_fmtTs(s.start)}–${_fmtTs(s.end).split(" ").pop()}`).join(", ")
         + (total > 4 ? ` (+${total-4} more)` : "");
-      tbody.appendChild(el("tr",{},[
+      return el("tr",{},[
         el("td",{},[
           name ? el("div",{style:"font-weight:600"},name) : null,
           el("div",{style:"font-family:monospace;font-size:11px;color:#94a3b8"},r.address),
@@ -256,19 +258,20 @@ export function render(ctx){
         el("td",{},_fmtDwell(r.dwell_s)),
         el("td",{},r.max_rssi != null && r.max_rssi > -127 ? `${r.max_rssi} dBm` : "—"),
         el("td",{style:"font-size:11px"},(r.sources||[]).join(", ")),
-      ]));
-    }
+      ]);
+    };
     recCard.appendChild(el("div",{style:"overflow-x:auto"},
-      el("table",{class:"table"},[
-        el("thead",{}, el("tr",{},[
-          el("th",{},"Device"),
-          el("th",{},"Sessions in window"),
-          el("th",{},"Dwell"),
-          el("th",{},"Peak signal"),
-          el("th",{},"Scanners"),
-        ])),
-        tbody,
-      ])));
+      DT.sortableTable({
+        el, id:"forensics-recorded", rows: recorded, row: recRow,
+        columns: [
+          { key:"device", label:"Device", get: r => deviceName(r, "") || r.address },
+          { key:"sessions", label:"Sessions in window", get: r => Number(r.session_count) || (r.sessions||[]).length, type:"num" },
+          { key:"dwell", label:"Dwell", get: r => Number(r.dwell_s) || 0, type:"num" },
+          { key:"rssi", label:"Peak signal", get: r => (r.max_rssi != null && r.max_rssi > -127 ? r.max_rssi : null), type:"num" },
+          { key:"scanners", label:"Scanners", get: r => (r.sources||[]).length, type:"num" },
+        ],
+        defaultSort: { key:"dwell", dir:"desc" },
+      })));
   }
   root.appendChild(recCard);
 
@@ -289,10 +292,10 @@ export function render(ctx){
   } else if(!possible.length){
     posCard.appendChild(el("div",{class:"muted"},"None."));
   } else {
-    const tbody = el("tbody",{});
-    for(const p of possible.slice(0, 200)){
+    // The server sends the newest last-seen first (ws_forensics.py), the order before any click.
+    const posRow = (p) => {
       const name = deviceName(p, "");
-      tbody.appendChild(el("tr",{},[
+      return el("tr",{},[
         el("td",{},[
           name ? el("div",{style:"font-weight:600"},name) : null,
           el("div",{style:"font-family:monospace;font-size:11px;color:#94a3b8"},p.address || p.key),
@@ -302,22 +305,23 @@ export function render(ctx){
         el("td",{},p.kind || ""),
         el("td",{},_fmtTs(p.first_seen)),
         el("td",{},_fmtTs(p.last_seen)),
-      ]));
-    }
+      ]);
+    };
     if(possible.length > 200){
       posCard.appendChild(el("div",{class:"muted",style:"font-size:11px"},
         `Showing 200 of ${possible.length} — export CSV for the full list.`));
     }
     posCard.appendChild(el("div",{style:"overflow-x:auto"},
-      el("table",{class:"table"},[
-        el("thead",{}, el("tr",{},[
-          el("th",{},"Device"),
-          el("th",{},"Kind"),
-          el("th",{},"First seen"),
-          el("th",{},"Last seen"),
-        ])),
-        tbody,
-      ])));
+      DT.sortableTable({
+        el, id:"forensics-possible", rows: possible.slice(0, 200), row: posRow,
+        columns: [
+          { key:"device", label:"Device", get: p => deviceName(p, "") || p.address || p.key },
+          { key:"kind", label:"Kind", get: p => p.kind || "" },
+          { key:"first", label:"First seen", get: p => p.first_seen, type:"num" },
+          { key:"last", label:"Last seen", get: p => p.last_seen, type:"num" },
+        ],
+        defaultSort: { key:"last", dir:"desc" },
+      })));
   }
   root.appendChild(posCard);
 
