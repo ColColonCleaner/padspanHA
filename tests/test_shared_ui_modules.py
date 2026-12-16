@@ -247,6 +247,17 @@ def test_the_objects_page_sorts_its_list_and_counts_its_ages() -> None:
     assert "LT.liveAgeOf(ctx, o.age_s)" in src and "LT.formatAge(ageS)" in src
 
 
+def test_the_receivers_page_sorts_with_the_shared_table() -> None:
+    # Receivers (views/receivers.js): its own header buttons sorted through ctx.state and a page redraw for each
+    # click. The shared sortable table sorts in place and keeps the order until the page reloads, and the last-heard
+    # age counts up (T0389).
+    src = (_WWW / "views" / "receivers.js").read_text(encoding="utf-8")
+    assert 'el("table"' not in src and "agoText" not in src and "st.sort" not in src and "rx-sort" not in src
+    assert 'id: "receivers"' in src and 'defaultSort: { key: "name", dir: "asc" }' in src
+    assert 'LT.liveAgeOf(ctx, r.lastHeardS, t("{age} ago", { age: "{age}" }))' in src
+    assert "rx-sort" not in (_WWW / "styles.css").read_text(encoding="utf-8")
+
+
 def test_the_panel_dialog_tells_its_opener_about_each_close() -> None:
     panel = (_WWW / "panel.js").read_text(encoding="utf-8")
     assert 'openModal: (title, bodyNode, subtitle="", onClose=null)=>this._openModal(title, bodyNode, subtitle, onClose),' in panel

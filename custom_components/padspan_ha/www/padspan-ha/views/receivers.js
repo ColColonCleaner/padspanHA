@@ -32,6 +32,9 @@ const TSP = await import(`./tune_save_plan.js${new URL(import.meta.url).search}`
 const FOCUS = await import(`./focus.js${new URL(import.meta.url).search}`);
 // Its words in the panel's language (views/i18n.js; English is the key).
 const { t, tn } = await import(`./i18n.js${new URL(import.meta.url).search}`);
+// The shared sortable table and the ages that count up (T0389).
+const DT = await import(`./data_table.js${new URL(import.meta.url).search}`);
+const LT = await import(`./live_time.js${new URL(import.meta.url).search}`);
 
 // "Devices heard now": distinct addresses this receiver heard in the last minute.
 export const HEARD_NOW_S = 60;
@@ -54,14 +57,6 @@ function _placement(maps, radio) {
   return null;
 }
 
-/** "12 s ago" / "4 min ago" / "3 h ago"; null when never heard. */
-export function agoText(s) {
-  if (typeof s !== "number" || !Number.isFinite(s)) return null;
-  if (s < 60) return t("{n} s ago", { n: Math.max(0, Math.round(s)) });
-  if (s < 3600) return t("{n} min ago", { n: Math.floor(s / 60) });
-  if (s < 172800) return t("{n} h ago", { n: Math.floor(s / 3600) });
-  return t("{n} d ago", { n: Math.floor(s / 86400) });
-}
 
 /** One row per live receiver, from what the panel already holds (the live
  *  snapshot, the model, the maps list, settings). Pure: no requests. */
@@ -115,24 +110,25 @@ export function receiverRows(state) {
   });
 }
 
-const SORTS = {
-  name:   (a, b) => a.name.localeCompare(b.name),
-  room:   (a, b) => (a.room || "￿").localeCompare(b.room || "￿"),
-  floor:  (a, b) => (a.floor || "￿").localeCompare(b.floor || "￿"),
-  placed: (a, b) => (a.placed ? 0 : 1) - (b.placed ? 0 : 1),
-  height: (a, b) => (a.height ?? 1e9) - (b.height ?? 1e9),
-  offset: (a, b) => a.offset - b.offset,
-  status: (a, b) => (a.status.level === "amber" ? 0 : 1) - (b.status.level === "amber" ? 0 : 1),
-  devices: (a, b) => b.devices - a.devices,
-  heard:  (a, b) => (a.lastHeardS ?? 1e12) - (b.lastHeardS ?? 1e12),
-};
-
-/** Sorted (stable on name) and filtered rows. */
-export function viewRows(rows, { sort = "name", dir = 1, problems = false } = {}) {
-  const cmp = SORTS[sort] || SORTS.name;
-  const out = rows.filter(r => !problems || r.status.level !== "ok");
-  return out.sort((a, b) => (cmp(a, b) * dir) || a.name.localeCompare(b.name));
+/** The rows the table shows, by name: each receiver, or with Problems only, the ones that need attention. The table
+ *  sorts them (views/data_table.js), and a sort keeps this order among equal values. */
+export function viewRows(rows, { problems = false } = {}) {
+  return rows.filter(r => !problems || r.status.level !== "ok").sort((a, b) => a.name.localeCompare(b.name));
 }
+
+/** What each column sorts by (views/data_table.js): an empty value sorts last either way. The first click on
+ *  On a floor plan and Status brings the placed and the amber receivers first; on Devices now, the most first. */
+const SORT_GETS = {
+  name: { get: (r) => r.name },
+  room: { get: (r) => r.room || "" },
+  floor: { get: (r) => r.floor || "" },
+  placed: { get: (r) => (r.placed ? 0 : 1), type: "num", first: "asc" },
+  height: { get: (r) => r.height, type: "num", first: "asc" },
+  offset: { get: (r) => r.offset, type: "num", first: "asc" },
+  status: { get: (r) => (r.status.level === "amber" ? 0 : 1), type: "num", first: "asc" },
+  devices: { get: (r) => r.devices, type: "num", first: "desc" },
+  heard: { get: (r) => r.lastHeardS, type: "num", first: "asc" },
+};
 
 // Mapping's placement, opened on this radio: the map it is on (or the map of
 // its floor), Edit → Radios with it selected. In Basic only the Radios tool,
@@ -254,7 +250,8 @@ const COLS = () => [
 export function render(ctx) {
   const { el } = ctx.helpers;
   const root = el("section", { id: "receivers" });
-  const st = ctx.state._receivers || (ctx.state._receivers = { sort: "name", dir: 1, problems: false });
+  // The sort lives in the shared table (views/data_table.js, id "receivers"), kept until the page reloads.
+  const st = ctx.state._receivers || (ctx.state._receivers = { problems: false });
   const phase = TSP ? TSP.tuneLivePhase(ctx.state) : (ctx.state.dataMode === "live" ? "live" : "sample");
   const editable = phase === "live";
 
@@ -298,19 +295,7 @@ export function render(ctx) {
   ]);
 
   const cols = COLS(), col = Object.fromEntries(cols);
-  const head = el("tr", {}, cols.map(([key, label]) => {
-    const on = st.sort === key;
-    const b = el("button", { class: "rx-sort" + (on ? " on" : ""), "data-sort": key,
-      "aria-label": t("Sort by {column}", { column: label }), title: t("Sort by {column}", { column: label }) }, label + (on ? (st.dir > 0 ? " ▴" : " ▾") : ""));
-    b.addEventListener("click", () => {
-      if (st.sort === key) st.dir = -st.dir; else { st.sort = key; st.dir = 1; }
-      ctx.actions.renderRooms();
-    });
-    return el("th", { "aria-sort": on ? (st.dir > 0 ? "ascending" : "descending") : "none" }, b);
-  }));
-
-  const body = el("tbody", {});
-  for (const r of shown) {
+  const rowOf = (r) => {
     const place = el("button", { class: "btn inline rx-place", "data-place": r.source,
       title: r.placed ? t("On {plan}. Opens Mapping with this receiver selected.", { plan: r.placed.mapName || t("a floor plan") }) : t("Opens Mapping to put this receiver on a floor plan.") },
       r.placed ? t("Move") : t("Place"));
@@ -318,8 +303,9 @@ export function render(ctx) {
     const status = el("span", { class: "rx-status " + (r.status.level === "ok" ? "ok" : "warn"), title: r.status.title, "data-status": r.status.id }, [
       el("span", { class: "rx-dot", "aria-hidden": "true" }), r.status.label,
     ]);
-    const ago = agoText(r.lastHeardS);
-    const tr = el("tr", { "data-rx": r.source, class: r.status.level === "ok" ? "" : "rx-problem" }, [
+    // An age that counts up between snapshots (views/live_time.js); "—" or "Not yet" for a receiver never heard.
+    const ago = r.lastHeardS !== null ? LT.liveAgeOf(ctx, r.lastHeardS, t("{age} ago", { age: "{age}" })) : null;
+    return el("tr", { "data-rx": r.source, class: r.status.level === "ok" ? "" : "rx-problem" }, [
       el("td", { "data-label": col.name }, [
         el("div", { class: "rx-name" }, r.name),
         r.name !== r.source ? el("div", { class: "rx-src" }, r.source) : null,
@@ -336,16 +322,20 @@ export function render(ctx) {
       el("td", { "data-label": col.devices, class: "rx-num", title: t("Different devices heard in the last {n} seconds", { n: HEARD_NOW_S }) }, String(r.devices)),
       el("td", { "data-label": col.heard }, ago || el("span", { class: "muted" }, r.devices ? "—" : t("Not yet"))),
     ]);
-    body.appendChild(tr);
-  }
+  };
 
   const card = el("div", { class: "card" }, [bar]);
   if (!shown.length) {
     card.appendChild(el("div", { class: "muted", style: "font-size:12px;padding:10px 2px", "data-rx-none": "1" },
       t("No problems: every receiver is reporting normally.")));
   } else {
-    card.appendChild(el("div", { class: "table-wrap rx-wrap" },
-      el("table", { class: "table rx-table" }, [el("thead", {}, head), body])));
+    // The shared sortable table (T0389): a header click sorts the rows in place, with no page redraw, and the order
+    // stays until the page reloads. By name before any click, as before.
+    card.appendChild(el("div", { class: "table-wrap rx-wrap" }, DT.sortableTable({
+      el, id: "receivers", rows: shown, row: rowOf, attrs: { class: "table rx-table" },
+      defaultSort: { key: "name", dir: "asc" },
+      columns: cols.map(([key, label]) => ({ key, label, ...SORT_GETS[key] })),
+    })));
   }
   root.appendChild(card);
   return root;

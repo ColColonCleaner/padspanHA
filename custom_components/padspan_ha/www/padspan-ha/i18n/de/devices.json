@@ -206,7 +206,6 @@
 "one": "1 Kandidat wohl in {room}",
 "other": "{n} Kandidaten wohl in {room}"
 },
-"{n} d ago": "vor {n} T.",
 "Receiver": "Empfänger",
 "Move: {name}": "Verschieben: {name}",
 "Place: {name}": "Platzieren: {name}",
@@ -240,7 +239,6 @@
 "PadSpan isn't hearing from any Bluetooth receiver. Add an ESPHome Bluetooth proxy (or another receiver) in Home Assistant, and check that Home Assistant's Bluetooth integration is set up. They show here as soon as they report.": "PadSpan hört von keinem Bluetooth-Empfänger. Füge in Home Assistant einen ESPHome Bluetooth-Proxy (oder einen anderen Empfänger) hinzu und prüfe, ob die Bluetooth-Integration von Home Assistant eingerichtet ist. Sie erscheinen hier, sobald sie sich melden.",
 "all reporting normally": "alle melden sich normal",
 "Problems only": "Nur Probleme",
-"Sort by {column}": "Nach {column} sortieren",
 "On {plan}. Opens Mapping with this receiver selected.": "Auf {plan}. Öffnet Karten mit diesem Empfänger ausgewählt.",
 "a floor plan": "einem Grundriss",
 "Opens Mapping to put this receiver on a floor plan.": "Öffnet Karten, um diesen Empfänger auf einen Grundriss zu setzen.",
@@ -265,5 +263,6 @@
 "Delete": "Löschen",
 "Add label": "Name hinzufügen",
 "Label": "Name",
-"Unnamed": "Unbenannt"
+"Unnamed": "Unbenannt",
+"{age} ago": "vor {age}"
 }

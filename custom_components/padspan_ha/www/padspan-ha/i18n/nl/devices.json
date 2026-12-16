@@ -206,7 +206,6 @@
 "one": "1 kandidaat waarschijnlijk in {room}",
 "other": "{n} kandidaten waarschijnlijk in {room}"
 },
-"{n} d ago": "{n} d geleden",
 "Receiver": "Ontvanger",
 "Move: {name}": "Verplaatsen: {name}",
 "Place: {name}": "Plaatsen: {name}",
@@ -240,7 +239,6 @@
 "PadSpan isn't hearing from any Bluetooth receiver. Add an ESPHome Bluetooth proxy (or another receiver) in Home Assistant, and check that Home Assistant's Bluetooth integration is set up. They show here as soon as they report.": "PadSpan hoort geen enkele Bluetooth-ontvanger. Voeg in Home Assistant een ESPHome Bluetooth-proxy (of een andere ontvanger) toe en controleer of de Bluetooth-integratie van Home Assistant is ingesteld. Ze verschijnen hier zodra ze zich melden.",
 "all reporting normally": "allemaal normaal",
 "Problems only": "Alleen problemen",
-"Sort by {column}": "Sorteren op {column}",
 "On {plan}. Opens Mapping with this receiver selected.": "Op {plan}. Opent Kaarten met deze ontvanger geselecteerd.",
 "a floor plan": "een plattegrond",
 "Opens Mapping to put this receiver on a floor plan.": "Opent Kaarten om deze ontvanger op een plattegrond te zetten.",
@@ -265,5 +263,6 @@
 "Delete": "Verwijderen",
 "Add label": "Label toevoegen",
 "Label": "Label",
-"Unnamed": "Zonder label"
+"Unnamed": "Zonder label",
+"{age} ago": "{age} geleden"
 }

@@ -1795,11 +1795,6 @@ input.lv-preset-name:focus{border-color:rgba(196,181,253,.7);outline:none}
 #receivers .rx-note{font-size:12px;color:#a7f3d0;border-color:#2d4a38}
 #receivers .rx-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:12px;margin-bottom:8px}
 #receivers .rx-filter{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#e2e8f0;cursor:pointer}
-#receivers .rx-table th{padding:0;vertical-align:bottom}
-#receivers .rx-sort{all:unset;box-sizing:border-box;display:block;width:100%;padding:8px;cursor:pointer;
-  font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#94a3b8;white-space:nowrap}
-#receivers .rx-sort:hover,#receivers .rx-sort.on{color:#a7f3d0}
-#receivers .rx-sort:focus-visible{outline:2px solid #52b788;outline-offset:-2px;border-radius:4px}
 #receivers .rx-table td{vertical-align:middle}
 #receivers .rx-table tbody tr:hover{background:rgba(82,183,136,.05)}
 #receivers .rx-name{font-weight:600;color:#e2e8f0}
