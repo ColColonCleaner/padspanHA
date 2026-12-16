@@ -152,6 +152,17 @@ def test_the_mapping_page_asks_in_the_panel_dialog() -> None:
     assert 'id: "maps-stack-rooms"' in src
 
 
+def test_the_settings_page_keeps_none_of_the_old_paradigms() -> None:
+    # Settings (views/settings.js): its IRK table and its questions, prompts and message go through the shared
+    # modules (T0389). A browser prompt answered null for Cancel, and askText does too.
+    import re
+    src = (_WWW / "views" / "settings.js").read_text(encoding="utf-8")
+    assert 'el("table"' not in src, "a hand-built table: use DT.sortableTable"
+    code = re.sub(r"(?m)^\s*//.*$|\s//[^\n\"'`]*$", "", src)
+    assert not re.search(r"(?<![\w.])(?:confirm|prompt|alert)\s*\(", code), "a browser dialog: use views/ask.js"
+    assert 'id: "settings-irk-keys"' in src and src.count("await askText(ctx,") == 3 and "await tell(ctx," in src
+
+
 def test_the_panel_dialog_tells_its_opener_about_each_close() -> None:
     panel = (_WWW / "panel.js").read_text(encoding="utf-8")
     assert 'openModal: (title, bodyNode, subtitle="", onClose=null)=>this._openModal(title, bodyNode, subtitle, onClose),' in panel

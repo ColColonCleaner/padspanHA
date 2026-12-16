@@ -43,6 +43,18 @@ const TO = await import(pathToFileURL(join(VIEWS, "trial_offer.js")).href);
 const TE = await import(pathToFileURL(join(VIEWS, "trial_end.js")).href);
 const run = (name, fn) => { try { fn(); } catch (e) { failures.push(`${name}: ${e && e.stack || e}`); } };
 
+// The panel's own dialog (views/ask.js, T0389): a text question gets typedText and OK, or Cancel while typedText is
+// null; a yes-or-no question and a message get their first button's answer: no, or OK.
+let typedText = null;
+function openModal(title, body) {
+  if (!body || typeof body.querySelector !== "function") return;
+  const input = body.querySelector('[data-ask="text"]');
+  queueMicrotask(() => {
+    if (input && typedText !== null) { input.value = typedText; const b = body.querySelector('[data-ask="yes"]'); if (b) b.click(); return; }
+    const b = body.querySelector('[data-ask="no"]') || body.querySelector('[data-ask="ok"]');
+    if (b) b.click();
+  });
+}
 function ctxFor(settings, wsCall = async () => ({}), toasts = []) {
   return {
     hass: { user: { is_admin: true }, states: {} },
@@ -50,7 +62,8 @@ function ctxFor(settings, wsCall = async () => ({}), toasts = []) {
       settings: { telemetry_enabled: false, ...settings } },
     helpers: new Proxy({ el, esc: (s) => String(s), roomColor: () => "#52b788", helpBtn: noop, errorText: (e) => String(e) },
       { get: (t, k) => (k in t ? t[k] : noop) }),
-    actions: new Proxy({ wsCall, renderRooms() {}, renderNav() {} }, { get: (t, k) => (k in t ? t[k] : () => {}) }),
+    actions: new Proxy({ wsCall, renderRooms() {}, renderNav() {}, openModal, closeModal() {} },
+      { get: (t, k) => (k in t ? t[k] : () => {}) }),
     toast(m, isErr) { toasts.push({ m, isErr: !!isErr }); },
   };
 }
@@ -229,35 +242,31 @@ run("report", () => {
 
 // A refused activation: the panel's own line for a home the key doesn't count (the server's names "Settings → Presence"),
 // the server's message for any other refusal.
+// The key is typed into the panel's text dialog, which answers after a microtask, so the toasts come at the flush below.
+typedText = "PSPAN-AAAA-BBBB-CCCC-DDDD";
 run("refused", () => {
-  const realPrompt = globalThis.prompt;
-  globalThis.prompt = () => "PSPAN-AAAA-BBBB-CCCC-DDDD";
   out.refused = {};
-  try {
-    for (const status of ["needs_report", "needs_all_reports", "activation_rate", "removed", "activation_limit"]) {
-      const toasts = [];
-      const card = licenceCard(ctxFor({ tier: "free", pro_has_key: false }, async () => ({ ok: false, status,
-        message: "Server words for " + status + " (Settings → Presence → Help improve PadSpan)." }), toasts));
-      card._all().find(n => n.localName === "button" && /Enter licence key/.test(n.textContent)).click();
-      out.refused[status] = toasts;
-    }
-  } finally { globalThis.prompt = realPrompt; }
+  for (const status of ["needs_report", "needs_all_reports", "activation_rate", "removed", "activation_limit"]) {
+    const toasts = [];
+    const card = licenceCard(ctxFor({ tier: "free", pro_has_key: false }, async () => ({ ok: false, status,
+      message: "Server words for " + status + " (Settings → Presence → Help improve PadSpan)." }), toasts));
+    card._all().find(n => n.localName === "button" && /Enter licence key/.test(n.textContent)).click();
+    out.refused[status] = toasts;
+  }
 });
 
 run("busy", () => {
   const toasts = [];
   const sent = [];
-  const realPrompt = globalThis.prompt;
-  globalThis.prompt = () => "PSPAN-AAAA-BBBB-CCCC-DDDD";
-  try {
-    const card = licenceCard(ctxFor({ tier: "free", pro_has_key: false }, async (type, data) => {
-      sent.push(type); return { ok: false, status: "busy" };
-    }, toasts));
-    const btn = card._all().find(n => n.localName === "button" && /Enter licence key/.test(n.textContent));
-    btn.click();
-  } finally { globalThis.prompt = realPrompt; }
+  const card = licenceCard(ctxFor({ tier: "free", pro_has_key: false }, async (type, data) => {
+    sent.push(type); return { ok: false, status: "busy" };
+  }, toasts));
+  const btn = card._all().find(n => n.localName === "button" && /Enter licence key/.test(n.textContent));
+  btn.click();
   out.busy = { sent, toasts };
 });
+await flush();
+typedText = null;
 
 run("links", () => {
   const card = licenceCard(ctxFor({ tier: "free", pro_has_key: true, addon_key: true, pro_active: true, license_tier: "free",

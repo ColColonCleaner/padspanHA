@@ -43,13 +43,21 @@ const KEY = { tier: "pro", pro_has_key: true, pro_active: true, license_tier: "p
               forensics_license_expires: "2027-07-20", telemetry_enabled: true };
 const WARN = { warning: "reports_off", grace_until: "2026-11-06T19:05:43Z", off_labels: ["Cabin", "<b>Shop</b>"] };
 
+// The panel's own dialog (views/ask.js, T0389): it records each question's text and presses yes or no by `answer`.
+let asked = [], answer = false;
+function openModal(title, body) {
+  if (!body || typeof body.querySelector !== "function" || !body.querySelector("[data-ask]")) return;
+  asked.push(String((body.firstChild && body.firstChild.textContent) || ""));
+  const pick = answer;
+  queueMicrotask(() => { const b = body.querySelector(`[data-ask="${pick ? "yes" : "no"}"]`); if (b) b.click(); });
+}
 function makeCtx(settings, tab, sets, wsCall = async () => ({})) {
   return {
     hass: { user: { is_admin: true }, states: {} },
     state: { view: "settings", complexity: "advanced", _settingsTab: tab, model: { floors: [], areas: [] }, settings },
     helpers: new Proxy({ el, esc: (s) => String(s), roomColor: () => "#52b788", helpBtn: noop },
       { get: (t, k) => (k in t ? t[k] : noop) }),
-    actions: new Proxy({ wsCall, renderRooms() {}, renderNav() {},
+    actions: new Proxy({ wsCall, renderRooms() {}, renderNav() {}, openModal, closeModal() {},
                          settingsSet: async (p) => { sets.push(p); } },
       { get: (t, k) => (k in t ? t[k] : () => {}) }),
     toast() {},
@@ -62,15 +70,15 @@ function card(settings) {
   const w = c._all().find(n => (n.className || "") === "homes-reports-warning");
   return { warning: w ? w.textContent : null, text: c.textContent };
 }
-async function toggle(settings, answer) {
-  const sets = [], asked = [];
-  globalThis.confirm = (m) => { asked.push(m); return answer; };
+async function toggle(settings, yes) {
+  const sets = [];
+  asked = []; answer = yes;
   const root = S.render(makeCtx(settings, "presence", sets));
   const btn = root._all().find(n => n.localName === "button" && /^(Opted in|Not sharing)$/.test((n.textContent || "").trim()));
   if (!btn) throw new Error("no usage report button on Settings → Presence");
   btn.click();
   for (let i = 0; i < 10; i++) await Promise.resolve();
-  return { asked, sets };
+  return { asked: asked.slice(), sets };
 }
 
 // Open the homes list with the server answering `homes`; is the warning still there after?

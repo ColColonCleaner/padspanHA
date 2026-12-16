@@ -243,7 +243,6 @@
 "Delete \"{name}\" from Home Assistant? This removes the Private BLE Device integration entry itself — the device disappears from HA, not just from PadSpan.": "„{name}“ aus Home Assistant löschen? Das entfernt den Eintrag der Integration Private BLE Device selbst — das Gerät verschwindet aus HA, nicht nur aus PadSpan.",
 "device": "Gerät",
 "Are you sure? \"{name}\" will be deleted from Home Assistant. You would need its IRK to re-add it.": "Bist du sicher? „{name}“ wird aus Home Assistant gelöscht. Zum erneuten Hinzufügen bräuchtest du seinen IRK.",
-"Delete": "Löschen",
 "Managed by HA — delete from Settings → Devices & Services": "Von HA verwaltet — lösche es unter Einstellungen → Geräte & Dienste",
 "No IRKs registered and no rotating addresses detected.": "Keine IRKs eingetragen und keine wechselnden Adressen erkannt.",
 "Could not load status": "Status konnte nicht geladen werden",

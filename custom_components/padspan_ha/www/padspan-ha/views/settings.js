@@ -75,6 +75,9 @@ const TIPS = await import(`./tips.js${new URL(import.meta.url).search}`)
 const { t, tn, currentLanguage } = await import(`./i18n.js${new URL(import.meta.url).search}`);
 // The Companion app phones with Track this phone, on the Phone Tracking card (T0389).
 const { phoneTrackingList } = await import(`./phone_card.js${new URL(import.meta.url).search}`);
+// The panel's own questions and messages (T0389), in place of the browser's confirm(), prompt() and alert().
+const { ask, tell, askText } = await import(`./ask.js${new URL(import.meta.url).search}`);
+const DT = await import(`./data_table.js${new URL(import.meta.url).search}`);
 
 export function render(ctx){
   const { el, esc, roomColor, helpBtn } = ctx.helpers;
@@ -294,7 +297,7 @@ function _settingsAppearance(ctx, el, helpBtn, draft, haFloors, haAreas, roomCol
   const saveCard = el("div",{class:"card", style:"margin-top:12px"});
   const saveBtn = el("button",{class:"btn primary", onclick:async()=>{
     await ctx.actions.modelUpdate({floors: draft.floors || [], room_meta: draft.room_meta || {}});
-    alert(t("Saved ✔"));
+    await tell(ctx, { text: t("Saved ✔") });
   }}, t("Save floors & room settings"));
   saveCard.appendChild(el("div",{class:"muted"},t("These settings are stored locally in Home Assistant storage.")));
   saveCard.appendChild(el("div",{style:"margin-top:10px"}, saveBtn));
@@ -1000,7 +1003,7 @@ function _settingsPresence(ctx, el){
     const gToggle = el("input",{type:"checkbox",style:"width:16px;height:16px;accent-color:#fbbf24;cursor:pointer"});
     gToggle.checked = gOn;
     gToggle.addEventListener("change", async()=>{
-      if (gToggle.checked && !confirm(t("Turn on guest tags?\n\nA tag you lend to a guest (a house-sitter, a visitor, a cleaner) is followed room by room while they have it, and you can be told when they arrive, leave or go into a room you choose.\n\nTell your guests the tag is tracked."))) { gToggle.checked = false; return; }
+      if (gToggle.checked && !(await ask(ctx, { text: t("Turn on guest tags?\n\nA tag you lend to a guest (a house-sitter, a visitor, a cleaner) is followed room by room while they have it, and you can be told when they arrive, leave or go into a room you choose.\n\nTell your guests the tag is tracked.") }))) { gToggle.checked = false; return; }
       try {
         await ctx.actions.settingsSet({ guest_tags_enabled: gToggle.checked });
         ctx.toast(gToggle.checked ? t("Guest tags on — see the Guests tab") : t("Guest tags off"));
@@ -1426,7 +1429,7 @@ function _settingsPresence(ctx, el){
     ? "background:#0a2a1a;border-color:#52b788;color:#52b788;font-weight:700"
     : "color:#94a3b8" }, lowMemOn ? t("On") : t("Off"));
   lowMemBtn.addEventListener("click", async () => {
-    if (!lowMemOn && !confirm(t("Turn on low-memory mode?") + "\n\n" + lowMemLimits)) return;
+    if (!lowMemOn && !(await ask(ctx, { text: t("Turn on low-memory mode?") + "\n\n" + lowMemLimits }))) return;
     try {
       await ctx.actions.settingsSet({ low_memory_mode: !lowMemOn });
       ctx.toast(!lowMemOn ? t("Low-memory mode on") : t("Low-memory mode off"));
@@ -1578,7 +1581,7 @@ function _settingsPresence(ctx, el){
     if (telLocked) return;
     // Off, on a key used on more than two homes: what that means, first.
     const offWarn = telOn ? reportOffConfirmText(settings) : "";
-    if (offWarn && !confirm(offWarn)) return;
+    if (offWarn && !(await ask(ctx, { text: offWarn }))) return;
     try {
       await ctx.actions.settingsSet({ telemetry_enabled: !telOn });
       ctx.toast(!telOn ? t("Thank you — usage report on. Preview shows exactly what goes.") : t("Usage report off"));
@@ -1966,11 +1969,8 @@ function _settingsPresence(ctx, el){
         const rpas = st.rpa_count || 0;
         if (devices.length) {
           irkStatus.innerHTML = "";
-          const tbl = el("table", { class: "table", style: "font-size:12px;margin-bottom:8px" });
-          const thead = el("thead", {}, el("tr", {}, [el("th",{},t("Name")), el("th",{},t("Canonical ID")), el("th",{},t("Source")), el("th",{},"")]));
-          tbl.appendChild(thead);
-          const tbody = el("tbody", {});
-          for (const d of devices) {
+          // One row for each key, by name (views/data_table.js, T0389).
+          const keyRow = (d) => {
             const shortId = (d.canonical_id || "").replace(/^irk:/, "").substring(0, 12) + "...";
             const delBtn = el("button", {
               class: "btn inline",
@@ -1978,8 +1978,8 @@ function _settingsPresence(ctx, el){
             }, t("Delete from HA"));
             if (d.entry_id) {
               delBtn.addEventListener("click", async () => {
-                if (!confirm(t("Delete \"{name}\" from Home Assistant? This removes the Private BLE Device integration entry itself — the device disappears from HA, not just from PadSpan.", { name: d.name || t("device") }))) return;
-                if (!confirm(t("Are you sure? \"{name}\" will be deleted from Home Assistant. You would need its IRK to re-add it.", { name: d.name || t("device") }))) return;
+                if (!(await ask(ctx, { danger: true, yes: t("Delete from HA"), text: t("Delete \"{name}\" from Home Assistant? This removes the Private BLE Device integration entry itself — the device disappears from HA, not just from PadSpan.", { name: d.name || t("device") }) }))) return;
+                if (!(await ask(ctx, { danger: true, yes: t("Delete from HA"), text: t("Are you sure? \"{name}\" will be deleted from Home Assistant. You would need its IRK to re-add it.", { name: d.name || t("device") }) }))) return;
                 delBtn.disabled = true;
                 delBtn.textContent = "...";
                 try {
@@ -1987,22 +1987,29 @@ function _settingsPresence(ctx, el){
                   await _refreshIrkStatus();
                 } catch(e) {
                   delBtn.textContent = t("Error");
-                  setTimeout(() => { delBtn.textContent = t("Delete"); delBtn.disabled = false; }, 2000);
+                  setTimeout(() => { delBtn.textContent = t("Delete from HA"); delBtn.disabled = false; }, 2000);
                 }
               });
             } else {
               delBtn.disabled = true;
               delBtn.title = t("Managed by HA — delete from Settings → Devices & Services");
             }
-            tbody.appendChild(el("tr", {}, [
+            return el("tr", {}, [
               el("td", {}, d.name || "—"),
               el("td", { class: "muted", style: "font-family:monospace;font-size:11px" }, shortId),
               el("td", { class: "muted" }, d.source || "private_ble_device"),
               el("td", {}, delBtn),
-            ]));
-          }
-          tbl.appendChild(tbody);
-          irkStatus.appendChild(tbl);
+            ]);
+          };
+          irkStatus.appendChild(el("div", { class: "table-scroll" }, DT.sortableTable({ el, id: "settings-irk-keys",
+            rows: devices, row: keyRow, attrs: { class: "table", style: "font-size:12px;margin-bottom:8px" },
+            defaultSort: { key: "name", dir: "asc" },
+            columns: [
+              { key: "name", label: t("Name"), get: (d) => d.name || "" },
+              { key: "id", label: t("Canonical ID"), get: (d) => d.canonical_id || "" },
+              { key: "source", label: t("Source"), get: (d) => d.source || "private_ble_device" },
+              { key: "act", label: "" },
+            ] })));
           irkStatus.appendChild(el("div", { class: "muted", style: "font-size:11px" },
             tn(devices.length, "{n} IRK registered", "{n} IRKs registered") + (rpas > 0 ? " · " + tn(rpas, "{n} rotating address detected", "{n} rotating addresses detected") : "")));
         } else {
@@ -2918,7 +2925,7 @@ function _settingsPresence(ctx, el){
 
   const resetAdaptiveBtn = el("button",{class:"btn",style:"margin-top:8px;background:#991b1b;border-color:#991b1b"},t("Reset Learned Data"));
   resetAdaptiveBtn.addEventListener("click", async()=>{
-    if(!confirm(t("Clear all adaptive learning data? This cannot be undone."))) return;
+    if(!(await ask(ctx, { danger: true, yes: t("Reset Learned Data"), text: t("Clear all adaptive learning data? This cannot be undone.") }))) return;
     resetAdaptiveBtn.disabled=true; resetAdaptiveBtn.textContent=t("Resetting…");
     try {
       await ctx.actions.wsCall("padspan_ha/adaptive_reset");
@@ -3008,7 +3015,7 @@ function _settingsPresence(ctx, el){
         el("button",{style:"background:none;border:none;color:#f87171;cursor:pointer;font-size:11px",title:t("Delete")}, "\u2715"),
       ]);
       row.children[2].addEventListener("click", () => _toggleRule(idx));
-      row.children[3].addEventListener("click", () => { if(confirm(t("Delete this automation?"))) _deleteRule(idx); });
+      row.children[3].addEventListener("click", async () => { if(await ask(ctx, { danger: true, yes: t("Delete"), text: t("Delete this automation?") })) _deleteRule(idx); });
       return row;
     });
 
@@ -3122,7 +3129,7 @@ function _settingsPresence(ctx, el){
       // ── Inactive: show activate button ──
       const suspendBtn = el("button",{class:"btn",style:"background:#0369a1;border-color:#0369a1"},t("Suspend All Databases (60 min)"));
       suspendBtn.addEventListener("click", async()=>{
-        if(!confirm(t("Suspend all learned databases for 60 minutes?\n\nThis clears Kalman filters, vote windows, receiver reliability, and cached positions.\nOnly raw radio RSSI + spatial centroid positioning will be used.\n\nCalibration data and settings are NOT deleted."))) return;
+        if(!(await ask(ctx, { text: t("Suspend all learned databases for 60 minutes?\n\nThis clears Kalman filters, vote windows, receiver reliability, and cached positions.\nOnly raw radio RSSI + spatial centroid positioning will be used.\n\nCalibration data and settings are NOT deleted.") }))) return;
         suspendBtn.disabled=true; suspendBtn.textContent=t("Suspending\u2026");
         try {
           const r = await ctx.actions.wsCall("padspan_ha/suspend_databases",{minutes:60});
@@ -3762,16 +3769,16 @@ function _licenceHomes(ctx, el, s, fixShown){
         (c4 ? " \u00B7 " + C4LOCAL_HOME
           : padspanHomes > (L.homes_free || 2) ? " \u00B7 " + (h.reporting ? t("usage report on") : t("usage report off")) : "")));
       if (h.this) {
-        line.appendChild(el("button", { class: "btn inline", type: "button", style: "font-size:11px", onclick: () => {
-          const v = prompt(t("A name for this home (your other homes show it):"), h.label || "");
-          if (v !== null) load("label", { label: v.trim().slice(0, 60) });
+        line.appendChild(el("button", { class: "btn inline", type: "button", style: "font-size:11px", onclick: async () => {
+          const v = await askText(ctx, { title: t("Rename"), text: t("A name for this home (your other homes show it):"), value: h.label || "" });
+          if (v !== null) load("label", { label: v.slice(0, 60) });
         } }, t("Rename")));
       }
-      line.appendChild(el("button", { class: "btn inline", type: "button", style: "font-size:11px;margin-left:auto", onclick: () => {
+      line.appendChild(el("button", { class: "btn inline", type: "button", style: "font-size:11px;margin-left:auto", onclick: async () => {
         const what = h.this
           ? t("Remove this home? It stops being counted, and comes back at its next daily check if a place is free.")
           : t("Remove \"{name}\"? It stops being counted at its next check unless a place is free.", { name });
-        if (confirm(what)) load("remove", { home_id: h.id });
+        if (await ask(ctx, { danger: true, yes: t("Remove"), text: what })) load("remove", { home_id: h.id });
       } }, t("Remove")));
       list.appendChild(line);
     }
@@ -3916,7 +3923,7 @@ function _settingsLicence(ctx, el){
 
   const enterBtn = el("button", { class: "btn inline", style: "font-size:12px",
     onclick: async () => {
-      const key = prompt(t("Enter your PadSpan licence key (PSPAN-XXXX-XXXX-XXXX-XXXX):"));
+      const key = await askText(ctx, { text: t("Enter your PadSpan licence key (PSPAN-XXXX-XXXX-XXXX-XXXX):"), placeholder: "PSPAN-XXXX-XXXX-XXXX-XXXX" });
       if (!key || !key.trim()) return;
       enterBtn.disabled = true;
       try {
@@ -4186,13 +4193,13 @@ function _settingsFeatures(ctx, el){
       if(toggle.checked){
         let msg = t("Enable Forensics recording?\n\nPadSpan will continuously record the presence of ALL nearby Bluetooth devices — including neighbours' and passers-by's — on this Home Assistant instance.\n\nYou are responsible for using this lawfully in your jurisdiction.");
         if(!live) msg += "\n\n" + t("Note: data mode is currently Sample — nothing will be recorded until you switch data mode to Live.");
-        if(!confirm(msg)){
+        if(!(await ask(ctx, { text: msg }))){
           toggle.checked = false;
           return;
         }
         if(!hasKey){
           // Forensics needs PadSpan Pro or its add-on — ask for the licence key.
-          const key = prompt(t("Forensics needs {what}.\n\nEnter your licence key (PSPAN-XXXX-XXXX-XXXX-XXXX):", { what: proOrAddon("insights") }));
+          const key = await askText(ctx, { text: t("Forensics needs {what}.\n\nEnter your licence key (PSPAN-XXXX-XXXX-XXXX-XXXX):", { what: proOrAddon("insights") }), placeholder: "PSPAN-XXXX-XXXX-XXXX-XXXX" });
           if(!key || !key.trim()){
             toggle.checked = false;
             ctx.toast(t("Forensics needs {what}.", { what: proOrAddon("insights") }), true);
@@ -4325,8 +4332,8 @@ function _settingsFeatures(ctx, el){
 
     const delBtn = el("button",{class:"btn",style:"background:#991b1b;border-color:#991b1b"},t("Delete all recorded data"));
     delBtn.addEventListener("click", async()=>{
-      if(!confirm(t("Delete ALL recorded forensics sessions? This cannot be undone.\n\nNote: the 'Possible' tier in the Forensics tab comes from the device first/last-seen history (Devices → By Room) and is not affected by this delete."))) return;
-      if(!confirm(t("Are you sure? Every recorded presence session will be permanently deleted."))) return;
+      if(!(await ask(ctx, { danger: true, yes: t("Delete all recorded data"), text: t("Delete ALL recorded forensics sessions? This cannot be undone.\n\nNote: the 'Possible' tier in the Forensics tab comes from the device first/last-seen history (Devices → By Room) and is not affected by this delete.") }))) return;
+      if(!(await ask(ctx, { danger: true, yes: t("Delete all recorded data"), text: t("Are you sure? Every recorded presence session will be permanently deleted.") }))) return;
       delBtn.disabled = true; delBtn.textContent = t("Deleting…");
       try {
         const r = await ctx.actions.wsCall("padspan_ha/forensics_clear");
