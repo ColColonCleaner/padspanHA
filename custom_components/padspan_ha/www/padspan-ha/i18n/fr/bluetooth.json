@@ -1,6 +1,5 @@
 {
 "Signal {level}": "Signal {level}",
-"just now": "à l’instant",
 "From the company number in its broadcast": "D’après le numéro de fabricant dans son émission",
 "From ESPresense's id for this device": "D’après l’identifiant ESPresense de cet appareil",
 "From the built-in list of address makers. A receiver confirmed this address is fixed": "D’après la liste intégrée des fabricants d’adresses. Un récepteur a confirmé que cette adresse est fixe",
@@ -139,11 +138,6 @@
 "Louder": "Plus fort",
 "Quieter": "Plus faible",
 "Start": "Démarrer",
-"Went quiet since Start:": "Devenu silencieux depuis « Démarrer » :",
-"Got louder since Start:": "Devenu plus fort depuis « Démarrer » :",
-"Listening… {s} s": "Écoute… {s} s",
-"Nothing went quiet yet": "Rien n’est encore devenu silencieux",
-"Nothing got louder yet": "Rien n’est encore devenu plus fort",
 "Start again": "Recommencer",
 "Done": "Terminé",
 "gone quiet": "devenu silencieux",
@@ -391,5 +385,15 @@
 },
 "{n} of {total} receivers match the search": "{n} récepteurs sur {total} correspondent à la recherche",
 "No device here matches the search": "Aucun appareil ici ne correspond à la recherche",
-"This receiver hears {n} devices, and none of them matches the Search box.": "Ce récepteur entend {n} appareils, et aucun ne correspond au champ de recherche."
+"This receiver hears {n} devices, and none of them matches the Search box.": "Ce récepteur entend {n} appareils, et aucun ne correspond au champ de recherche.",
+"Listening… {age}": "Écoute… {age}",
+"{n} devices got louder": {
+"one": "{n} appareil devenu plus fort",
+"other": "{n} appareils devenus plus forts"
+},
+"{n} devices went quiet": {
+"one": "{n} appareil devenu silencieux",
+"other": "{n} appareils devenus silencieux"
+},
+"nothing yet": "rien pour l’instant"
 }

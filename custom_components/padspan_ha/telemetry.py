@@ -748,6 +748,7 @@ UI_ERROR_HELPERS: frozenset[str] = frozenset({
     "power_teams",                                  # Settings → Atlas → Power teams (power_team.py)
     "lights_follow",                                # Settings → Tracking → Lights follow people (lights_follow.py)
     "phone_card",                                   # Settings → Phone Tracking: the Companion app phones (T0389)
+    "live_time", "data_table",                      # one age format with live ages, and one sortable table (T0389)
     "power_team_card",                              # a power team on the map: its card (the dimmer and its bulbs as one)
     "calibration_results",                          # Calibration's Results tab (the one it opens on)
     "live_aboard_pieces", "live_aboard_furnish",   # Live Aboard P2 Furnish

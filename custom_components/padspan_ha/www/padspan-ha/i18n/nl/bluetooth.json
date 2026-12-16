@@ -1,6 +1,5 @@
 {
 "Signal {level}": "Signaal {level}",
-"just now": "zojuist",
 "From the company number in its broadcast": "Uit het bedrijfsnummer in zijn uitzending",
 "From ESPresense's id for this device": "Uit de ESPresense-id van dit apparaat",
 "From the built-in list of address makers. A receiver confirmed this address is fixed": "Uit de ingebouwde lijst van adresmakers. Een ontvanger heeft bevestigd dat dit adres vast is",
@@ -139,11 +138,6 @@
 "Louder": "Luider",
 "Quieter": "Stiller",
 "Start": "Start",
-"Went quiet since Start:": "Stil geworden sinds “Start”:",
-"Got louder since Start:": "Luider geworden sinds “Start”:",
-"Listening… {s} s": "Luisteren… {s} s",
-"Nothing went quiet yet": "Nog niets stil geworden",
-"Nothing got louder yet": "Nog niets luider geworden",
 "Start again": "Opnieuw starten",
 "Done": "Klaar",
 "gone quiet": "stil geworden",
@@ -391,5 +385,15 @@
 },
 "{n} of {total} receivers match the search": "{n} van {total} ontvangers passen bij de zoekopdracht",
 "No device here matches the search": "Geen apparaat hier past bij de zoekopdracht",
-"This receiver hears {n} devices, and none of them matches the Search box.": "Deze ontvanger hoort {n} apparaten, en geen ervan past bij het zoekveld."
+"This receiver hears {n} devices, and none of them matches the Search box.": "Deze ontvanger hoort {n} apparaten, en geen ervan past bij het zoekveld.",
+"Listening… {age}": "Luisteren… {age}",
+"{n} devices got louder": {
+"one": "{n} apparaat luider geworden",
+"other": "{n} apparaten luider geworden"
+},
+"{n} devices went quiet": {
+"one": "{n} apparaat stil geworden",
+"other": "{n} apparaten stil geworden"
+},
+"nothing yet": "nog niets"
 }

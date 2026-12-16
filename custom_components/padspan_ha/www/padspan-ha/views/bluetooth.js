@@ -24,6 +24,8 @@ const { iphoneGuideOn, isApplePhone, renderIphonePath, renderCaptureSteps, phone
 // The panel's words in its language (views/i18n.js; English is the key). So far
 // the phone wizard ("Track your phone"), one of the first-run screens.
 const { t, tn } = await import(`./i18n.js${new URL(import.meta.url).search}`);
+// One age format, and ages that count up between redraws (T0389).
+const LT = await import(`./live_time.js${new URL(import.meta.url).search}`);
 // Basic's focused views (views/focus.js): Setup's "Track your phone or watch" opens just the phone wizard.
 const FOCUS = await import(`./focus.js${new URL(import.meta.url).search}`);
 
@@ -156,17 +158,9 @@ export function holdNearRank(base, ads, mode = "louder") {
   return out.slice(0, HOLD_MAX);
 }
 
+// The one age format (views/live_time.js). Its own copy rounded the seconds and wrote "7m 60s" (T0389).
 export function btAgo(sec) {
-  const v = Number(sec);
-  if (!isFinite(v)) return "\u2014";
-  if (v < 1) return t("just now");
-  if (v < 60) return `${Math.round(v)}s`;
-  const m = Math.floor(v / 60);
-  if (m < 60) return `${m}m ${Math.round(v - m * 60)}s`;
-  const h = Math.floor(m / 60);
-  if (h < 24) return `${h}h ${m % 60}m`;
-  const d = Math.floor(h / 24);
-  return `${d}d ${h % 24}h`;
+  return LT.formatAge(sec);
 }
 
 // A chip. tone ∈ good | ok | bad | info | violet | accent | mono | sid | quiet
@@ -1163,9 +1157,14 @@ function renderScanners(ctx, radios, sources, adsAll, objIndex, filter = "") {
     ]));
   } else {
     const secs = Math.round((Date.now() - hold.at) / 1000);
+    // One heading in every state: the time since Start, counting each second (views/live_time.js), and what was
+    // found so far. It switched between five headings, and only one of them held a time, fixed at draw time (T0389).
+    const found = holdRows.length
+      ? (hold.mode === "quieter" ? tn(holdRows.length, "{n} device went quiet", "{n} devices went quiet")
+                                 : tn(holdRows.length, "{n} device got louder", "{n} devices got louder"))
+      : t("nothing yet");
     holdBox.appendChild(el("div", { style: "display:flex;align-items:center;gap:8px;flex-wrap:wrap" }, [
-      el("b", {}, holdRows.length ? (hold.mode === "quieter" ? t("Went quiet since Start:") : t("Got louder since Start:"))
-        : (secs < 20 ? t("Listening… {s} s", { s: secs }) : (hold.mode === "quieter" ? t("Nothing went quiet yet") : t("Nothing got louder yet")))),
+      el("b", { "data-hold-heading": "" }, [LT.liveAge(hold.at, t("Listening… {age}")), el("span", { style: "font-weight:400;color:#94a3b8" }, " · " + found)]),
       el("button", { class: "btn tiny", onclick: startHold }, t("Start again")),
       el("button", { class: "btn tiny", onclick: stopHold }, t("Done")),
     ]));
@@ -1221,7 +1220,7 @@ function renderScanners(ctx, radios, sources, adsAll, objIndex, filter = "") {
         // The same meter the advertisement rows use — one reading of "signal"
         // across the view, instead of a percentage bar here and a pill there.
         el("td", { style: "white-space:nowrap" }, sigEl(el, a.rssi)),
-        el("td", { class: "bt-age", style: "text-align:left" }, fmtAgo(a.age_s)),
+        el("td", { class: "bt-age", style: "text-align:left" }, LT.liveAgeOf(ctx, a.age_s)),
       ]);
       if (obj) {
         tr.addEventListener("click", () => ctx.actions.showObjectDetail(obj));
@@ -1350,7 +1349,7 @@ function renderMonitor(ctx, ads, radios, objIndex) {
       mainDiv,
       el("div", { class: "bt-adv-right" }, [
         sigEl(el, a.rssi),
-        el("span", { class: "bt-age", title: t("Last heard") }, ageText(a.age_s)),
+        el("span", { class: "bt-age", title: t("Last heard") }, LT.liveAgeOf(ctx, a.age_s)),
         tagBtn,
       ]),
     ]);
@@ -1433,7 +1432,7 @@ function renderMonitor(ctx, ads, radios, objIndex) {
     const sigRows = [
       ["RSSI", a.rssi != null ? `${a.rssi} dBm` : "\u2014"],
       [t("TX Power"), a.tx_power != null ? `${a.tx_power} dBm` : "\u2014"],
-      [t("Age"), ageText(a.age_s)],
+      [t("Age"), LT.liveAgeOf(ctx, a.age_s)],
       [t("Receiver"), (_rsid(a.source) ? _rsid(a.source) + " " : "") + (a.source || "\u2014")],
       [t("Connectable"), a.connectable === true ? t("Yes") : a.connectable === false ? t("No") : t("Unknown")],
     ];

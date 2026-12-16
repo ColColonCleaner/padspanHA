@@ -95,7 +95,7 @@ try {
   check("receivers: a receiver's own area matches", /hci0/.test(own) && !/LKiosk - Kitchen/.test(own), own.slice(0, 800));
   const held = draw("2d:9e:6f:0d", { src: "office", at: Date.now() - 25000, base: { "C9:8C:57:A6:1E:8D": -80 } });
   check("hold: Find the one in your hand still lists a device that the search hides",
-        /Got louder since Start/.test(held) && /Climate - Office 1/.test(held), held.slice(0, 1200));
+        /\d+ devices? got louder/.test(held) && /Climate - Office 1/.test(held), held.slice(held.indexOf("Listening"), held.indexOf("Listening") + 400));
 } catch (e) {
   failures.push({ name: "render", detail: String(e && e.stack || e).slice(0, 900) });
 }
@@ -122,7 +122,7 @@ try {
   const ser = (n) => { if (!n) return ""; let out = (n._html || "") + (n._text || "") + " "; for (const c of (n.children || n.childNodes || [])) out += " " + ser(c); return out; };
   state._holdNear.at = Date.now() - 1000;
   const after = ser(BT.render(ctx));
-  check("baseline: right after Start, nothing is listed as louder", /Listening/.test(after) && !/Got louder since Start/.test(after), after.slice(0, 600));
+  check("baseline: right after Start, nothing is listed as louder", /Listening/.test(after) && /nothing yet/.test(after) && !/got louder/.test(after), after.slice(0, 600));
 } catch (e) {
   failures.push({ name: "baseline", detail: String(e && e.stack || e).slice(0, 900) });
 }

@@ -228,6 +228,19 @@ import(`./views/dialog_keys.js?b=${BUILD_ID}`)
   .then(m => { DIALOG_KEYS = m; })
   .catch(err => console.warn("PadSpan: dialog_keys module failed to load", err));
 
+// Live times (views/live_time.js): one age format, and one 1 s timer for the panel's shadow root that counts every
+// drawn age up between redraws (T0389). Until it lands, ages stay as drawn, as they did without it.
+let LIVE_TIME = null;
+const _liveTimeReady = import(`./views/live_time.js?b=${BUILD_ID}`)
+  .then(m => { LIVE_TIME = m; return m; })
+  .catch(err => { console.warn("PadSpan: live_time module failed to load", err); return null; });
+
+// One sortable table (views/data_table.js): a default order for each table, and headers that sort (T0389).
+let DATA_TABLE = null;
+import(`./views/data_table.js?b=${BUILD_ID}`)
+  .then(m => { DATA_TABLE = m; })
+  .catch(err => console.warn("PadSpan: data_table module failed to load", err));
+
 // ── Dynamic view imports ─────────────────────────────────────────────────────
 // Two-phase loading for fast first paint:
 //   Phase 1 (critical): sample_data, help_content, overview, follow — enough to
@@ -591,6 +604,9 @@ function esc(s){
  * what both callers always assumed.
  */
 function fmtAgo(age_s){
+  // The one age format (views/live_time.js) once it has loaded. This copy rounded the seconds and could write
+  // "7m 60s" (T0389).
+  if (LIVE_TIME) return LIVE_TIME.formatAge(age_s);
   const s = Number(age_s);
   if(!isFinite(s)) return "—";
   if(s < 1) return "<1s";
@@ -998,6 +1014,8 @@ class PadSpanHaApp extends HTMLElement {
   // recovery" path by the watchdog when the DOM is irrecoverably corrupted.
   connectedCallback(){
     if(!this.shadowRoot) this.attachShadow({mode:"open"});
+    // One timer counts every drawn age up, once a second, while the panel is on the page (views/live_time.js).
+    _liveTimeReady.then(m => { if (m && this.shadowRoot) m.startTicker(this.shadowRoot, () => this.isConnected); });
     // The rebuild below drops the theme's stylesheets and the skin link:
     // forget them, so _applyTheme and _applySkin put them back on the new page.
     if (this._dayOff) { this._dayOff(); this._dayOff = null; }
@@ -3654,6 +3672,7 @@ class PadSpanHaApp extends HTMLElement {
         try { snap = (await this._callWS({ type: "padspan_ha/live_snapshot" }))?.snapshot || null; } catch(e) { snap = null; }
       }
       if(this.state.dataMode !== "live" && snap && typeof snap === "object"){
+        snap._receivedAt = Date.now();   // views/live_time.js counts ages from it (T0389)
         this.state.live.snapshot = snap;
         this.state.live.fromSample = true;
       }
@@ -3675,6 +3694,9 @@ class PadSpanHaApp extends HTMLElement {
       // Only replace the snapshot if we got a valid response.
       // Keep the last good snapshot on WS failure to prevent flickering.
       if(snap && typeof snap === "object"){
+        // The browser's time at arrival: every age_s in the snapshot counts from it (views/live_time.js), so a
+        // clock difference between Home Assistant and the browser never shows in an age (T0389).
+        snap._receivedAt = Date.now();
         this.state.live.snapshot = snap;
         this.state.live.error = null;
         this._recomputeDerived();
@@ -5086,9 +5108,12 @@ class PadSpanHaApp extends HTMLElement {
       if (obj.age_s != null) {
         const ageStr = fmtAgo(obj.age_s);
         const objIsAway = isAway(obj, awayTimeoutS(this.state.settings));
+        // Counts up each second while the dialog is open (views/live_time.js, T0389).
+        const ageNode = LIVE_TIME ? LIVE_TIME.liveAgeOf(this._ctx(), obj.age_s, t("{age} ago", { age: "{age}" }))
+          : el("span", {}, t("{age} ago", { age: ageStr }));
         statusItems.push(el("div", {style:"display:flex;align-items:center;gap:8px"}, [
           el("span", {style:"font-weight:600"}, t("Last seen:")),
-          el("span", {}, t("{age} ago", { age: ageStr })),
+          ageNode,
           objIsAway ? el("span", {class:"badge", style:"background:#3a0a0a;color:#f87171;border-color:#7f1d1d;font-size:10px"}, t("Away")) : null,
         ].filter(Boolean)));
       }
@@ -5198,27 +5223,36 @@ class PadSpanHaApp extends HTMLElement {
         el("td", {style:"font-size:11px;max-width:200px;overflow:hidden;text-overflow:ellipsis"}, _friendlySource(srcName)),
         el("td", {}, barWrap),
         el("td", {}, rssi != null ? `${rssi}` : "—"),
-        el("td", {class:"muted", style:"font-size:11px"}, fmtAgo(age_s)),
+        el("td", {class:"muted", style:"font-size:11px"}, LIVE_TIME ? LIVE_TIME.liveAgeOf(this._ctx(), age_s) : fmtAgo(age_s)),
       ]);
     };
     if(sources.length || obj.rssi != null){
-      const tbody = el("tbody");
-      if(sources.length){
-        for(const s of sources){
-          const srcName = typeof s === "string" ? s : (s.source || "");
-          const rssi = typeof s === "object" ? s.rssi : obj.rssi;
-          const age_s = typeof s === "object" ? s.age_s : obj.age_s;
-          tbody.appendChild(makeSourceRow(srcName, rssi, age_s));
-        }
-      } else {
-        tbody.appendChild(makeSourceRow(obj.source || "unknown", obj.rssi, obj.age_s));
-      }
+      // One row for each receiver, strongest signal first: the nearest receiver leads (T0389).
+      const srcRows = sources.length
+        ? sources.map(s => ({
+            src: typeof s === "string" ? s : (s.source || ""),
+            rssi: typeof s === "object" ? s.rssi : obj.rssi,
+            age_s: typeof s === "object" ? s.age_s : obj.age_s,
+          }))
+        : [{ src: obj.source || "unknown", rssi: obj.rssi, age_s: obj.age_s }];
+      const _num = (v) => (v === null || v === undefined || v === "" ? null : Number(v));
+      const srcColumns = [
+        { key: "source", label: t("Source"), get: r => _friendlySource(r.src) },
+        { key: "signal", label: t("Signal") },
+        { key: "rssi", label: "dBm", get: r => _num(r.rssi), type: "num", first: "desc" },
+        { key: "age", label: t("Age"), get: r => _num(r.age_s), type: "num", first: "asc" },
+      ];
+      const srcRow = (r) => makeSourceRow(r.src, r.rssi, r.age_s);
+      const srcTable = DATA_TABLE
+        ? DATA_TABLE.sortableTable({ el, id: "object-detail-sources", columns: srcColumns, rows: srcRows, row: srcRow,
+                                     defaultSort: { key: "rssi", dir: "desc" } })
+        : el("table", {class:"table"}, [
+            el("thead", {}, el("tr", {}, [el("th",{},t("Source")),el("th",{},t("Signal")),el("th",{},"dBm"),el("th",{},t("Age"))])),
+            el("tbody", {}, [...srcRows].sort((a, b) => (_num(b.rssi) ?? -999) - (_num(a.rssi) ?? -999)).map(srcRow)),
+          ]);
       const srcSection = el("div", {}, [
         el("div", {style:"font-weight:600;margin-bottom:6px"}, t("Detection sources")),
-        el("table", {class:"table"}, [
-          el("thead", {}, el("tr", {}, [el("th",{},t("Source")),el("th",{},t("Signal")),el("th",{},"dBm"),el("th",{},t("Age"))])),
-          tbody,
-        ]),
+        srcTable,
       ]);
       body.appendChild(srcSection);
     }
