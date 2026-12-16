@@ -106,6 +106,22 @@ check("table: a redraw keeps the order the user chose", [...again.querySelectorA
   check("table: a sort moves the same row nodes, so a row keeps its filter state", trs.length === 4 && trs[1] === before, trs.length);
 }
 
+// ── marks ────────────────────────────────────────────────────────────────────
+// One rule for a beacon's colour on every map (views/map_marks.js, T0389): only a fabric pin is "pinned".
+{
+  const MK = await import(pathToFileURL(VIEWS + "map_marks.js").href);
+  const model = { beacon_positions_m: { "ble:P": { x_m: 1, y_m: 2 } } };
+  check("marks: a key with a fabric pin is pinned", MK.isPinnedIn(model, "ble:P") === true);
+  check("marks: a beacon placed on a plan with no fabric pin is not pinned",
+    MK.isPinnedIn(model, "ble:U") === false && MK.isPinnedIn({}, "ble:P") === false && MK.isPinnedIn(null, "ble:P") === false
+    && MK.isPinnedIn(model, "") === false);
+  check("marks: pinned takes the pin colour, heard or not",
+    MK.beaconFill({ pinned: true, heard: true }) === MK.PIN_FILL && MK.beaconFill({ pinned: true }) === MK.PIN_FILL);
+  check("marks: an unpinned beacon is green while heard, teal otherwise, never the pin colour",
+    MK.beaconFill({ heard: true }) === MK.HEARD_FILL && MK.beaconFill({}) === MK.BEACON_FILL
+    && ![MK.HEARD_FILL, MK.BEACON_FILL].includes(MK.PIN_FILL));
+}
+
 // ── ask ──────────────────────────────────────────────────────────────────────
 // A dialog host like panel.js: openModal keeps the close callback, closeModal calls it once.
 const ASK = await import(pathToFileURL(VIEWS + "ask.js").href);

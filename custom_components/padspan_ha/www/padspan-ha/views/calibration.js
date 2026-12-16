@@ -146,7 +146,7 @@ const { ask } = await import(`./ask.js${new URL(import.meta.url).search}`);
 const DT = await import(`./data_table.js${new URL(import.meta.url).search}`);
 const LT = await import(`./live_time.js${new URL(import.meta.url).search}`);
 const CP = await import(`./cal_points.js${new URL(import.meta.url).search}`);
-const { PIN_FILL } = await import(`./map_marks.js${new URL(import.meta.url).search}`);
+const { isPinnedIn, beaconFill } = await import(`./map_marks.js${new URL(import.meta.url).search}`);
 
 // The line to show when the snapshot holds no radios or devices (#88).
 // "Switch to Live mode" only when the server really said Sample; Live (or a
@@ -4601,8 +4601,8 @@ function _beaconTuneTab(ctx, el, cs, calData) {
           const detectedRoom = isLive && liveObj?.room ? liveObj.room : _detectRoom(useX, useY, m);
           // A pinned beacon is the pink diamond of Mapping → Layout (maps.js), so a pin reads the same on
           // every map. Unpinned: teal, green while heard (T0389).
-          const isPinned = !!(bk.key && ctx.state.model && ctx.state.model.beacon_positions_m && ctx.state.model.beacon_positions_m[bk.key]);
-          const fillColor = isPinned ? PIN_FILL : isLive && !isTimerActive ? "#52b788" : "#5eead4";
+          const isPinned = isPinnedIn(ctx.state.model, bk.key);
+          const fillColor = beaconFill({ pinned: isPinned, heard: isLive && !isTimerActive });
           const confidence = liveObj?.knn_confidence;
           const tipParts = [lbl];
           if (detectedRoom) tipParts.push(t("Room: {room}", { room: detectedRoom }));

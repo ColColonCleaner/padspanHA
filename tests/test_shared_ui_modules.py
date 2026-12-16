@@ -7,6 +7,7 @@ order for each table, and headers that sort. tests/js/shared_ui_modules.mjs runs
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -29,7 +30,7 @@ def run() -> dict:
     return json.loads(lines[-1])
 
 
-@pytest.mark.parametrize("prefix", ["format:", "live:", "moment:", "sort:", "table:", "ask:", "calpoints:"])
+@pytest.mark.parametrize("prefix", ["format:", "live:", "moment:", "sort:", "table:", "ask:", "calpoints:", "marks:"])
 def test_the_harness_covers_each_part(run, prefix) -> None:
     got = {k: v for k, v in run["cases"].items() if k.startswith(prefix)}
     assert got, f"no {prefix} case ran: {sorted(run['cases'])}"
@@ -84,15 +85,16 @@ def test_the_calibration_points_list_groups_a_devices_copies_and_names_it() -> N
 
 
 def test_a_pinned_beacon_has_one_colour_on_every_map() -> None:
-    # views/map_marks.js holds the pin colour; Mapping → Layout and Calibration → Beacon Tune both draw with it, so a
-    # pinned beacon reads the same on both maps, and an unpinned one on Beacon Tune does not look pinned (T0389).
-    marks = (_WWW / "views" / "map_marks.js").read_text(encoding="utf-8")
-    assert 'export const PIN_FILL = "#e879f9";' in marks
+    """The rule runs in node (the marks: cases): only a fabric pin is pinned, and pinned takes the pin colour. Here
+    only which pages take it from views/map_marks.js, so a page cannot keep a colour or a "pinned" test of its own:
+    Beacon Tune once read a plan placement as a pin (T0389)."""
     cal = (_WWW / "views" / "calibration.js").read_text(encoding="utf-8")
-    maps = (_WWW / "views" / "maps.js").read_text(encoding="utf-8")
-    assert "const fillColor = isPinned ? PIN_FILL :" in cal
-    assert "ctx.state.model.beacon_positions_m[bk.key]" in cal
-    assert "background:${moved ? MOVED_FILL : PIN_FILL};" in maps
+    assert "isPinnedIn(ctx.state.model, bk.key)" in cal and "beaconFill({" in cal
+    # An unpin deletes the key (delete ...beacon_positions_m[bk.key]); any other read of it is a pin test of its own.
+    assert not re.findall(r"(?<!delete ctx\.state\.model\.)beacon_positions_m\[bk\.key\]", cal), \
+        "Calibration tests a pin itself again"
+    for page in ("maps.js", "overview.js", "live_aboard_tracked.js", "iso_lights.js"):
+        assert "PIN_FILL" in (_WWW / "views" / page).read_text(encoding="utf-8"), f"{page} keeps a pin colour of its own"
 
 
 def test_beacon_tune_gives_one_rssi_for_a_device_and_keeps_it_live() -> None:
@@ -201,16 +203,11 @@ def test_the_unlock_and_the_alarm_ask_in_the_one_box() -> None:
 
 
 def test_every_2d_map_zooms_to_the_one_limit() -> None:
-    # "let me zoom in more on the maps" (T0389): each 2D map takes its limit from views/pan_zoom.js MAX_SCALE, 20x,
-    # and a + press steps by its ZOOM_STEP (the measure tool doubles, so 20x is 5 presses).
-    pz = (_WWW / "views" / "pan_zoom.js").read_text(encoding="utf-8")
-    assert "export const MIN_SCALE = 0.3, MAX_SCALE = 20;" in pz and "export const ZOOM_STEP = 1.2;" in pz
-    lm = (_WWW / "views" / "lights_map.js").read_text(encoding="utf-8")
-    assert "max = PZ.MAX_SCALE){" in lm and "Math.min(PZ.MAX_SCALE, Math.round((view.zoom * PZ.ZOOM_STEP) * 100) / 100)" in lm
-    assert "Math.min(PZ.MAX_SCALE, zoom * delta)" in (_WWW / "views" / "plan_viewer.js").read_text(encoding="utf-8")
-    assert "const MAX_SCALE = PZ.MAX_SCALE;" in (_WWW / "views" / "purelive.js").read_text(encoding="utf-8")
-    pm = (_WWW / "views" / "plan_measure.js").read_text(encoding="utf-8")
-    assert "export const ZOOM_MAX = PZ.MAX_SCALE;" in pm and "zoomTo(Math.min(ZOOM_MAX, z * 2))" in pm
+    """ "let me zoom in more on the maps" (T0389). The shared pan and zoom runs in node and stops at 20x
+    (tests/test_beacon_tune_touch.py test_the_zoom_goes_to_twenty_times, through tests/js/pan_zoom_touch.mjs). Here
+    only which other maps take that limit from views/pan_zoom.js, so none keeps a limit of its own."""
+    for page in ("lights_map.js", "plan_viewer.js", "purelive.js", "plan_measure.js"):
+        assert "PZ.MAX_SCALE" in (_WWW / "views" / page).read_text(encoding="utf-8"), f"{page} keeps a zoom limit of its own"
 
 
 def test_the_live_floor_keeps_its_view_across_a_redraw() -> None:
