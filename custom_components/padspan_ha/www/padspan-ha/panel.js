@@ -817,6 +817,26 @@ function tn(n, one, other, vars){ return _I18N ? _I18N.tn(n, one, other, vars) :
 
 function pill(text){ return el("span",{class:"pill"}, text); }
 
+/** A table for the panel shell (the device dialog): views/data_table.js sortableTable once that module is in, and
+ *  until then, or if it never loads, the same columns and rows as one plain table, in defaultSort's order when the
+ *  sorted column has a get, else in the rows' order. Options as sortableTable's. */
+function shellTable(opts){
+  if (DATA_TABLE) return DATA_TABLE.sortableTable({ el, ...opts });
+  const { columns, rows, row, defaultSort, attrs = { class: "table" } } = opts;
+  const col = defaultSort && columns.find(c => c.key === defaultSort.key && typeof c.get === "function");
+  const sorted = col ? [...rows].sort((a, b) => {
+    const x = col.get(a), y = col.get(b);
+    const nx = x === null || x === undefined, ny = y === null || y === undefined;
+    if (nx || ny) return nx === ny ? 0 : nx ? 1 : -1;
+    const c = col.type === "num" ? Number(x) - Number(y) : String(x).localeCompare(String(y));
+    return defaultSort.dir === "desc" ? -c : c;
+  }) : rows;
+  return el("table", attrs, [
+    el("thead", {}, el("tr", {}, columns.map(c => el("th", c.attrs || {}, c.label)))),
+    el("tbody", {}, sorted.map(row)),
+  ]);
+}
+
 // ── Main Application Element ─────────────────────────────────────────────────
 // PadSpanHaApp is registered as a custom element ("padspan-ha-app") and mounted
 // by Home Assistant as a panel. HA drives the lifecycle:
@@ -5280,13 +5300,8 @@ class PadSpanHaApp extends HTMLElement {
         { key: "age", label: t("Age"), get: r => _num(r.age_s), type: "num", first: "asc" },
       ];
       const srcRow = (r) => makeSourceRow(r.src, r.rssi, r.age_s);
-      const srcTable = DATA_TABLE
-        ? DATA_TABLE.sortableTable({ el, id: "object-detail-sources", columns: srcColumns, rows: srcRows, row: srcRow,
-                                     defaultSort: { key: "rssi", dir: "desc" } })
-        : el("table", {class:"table"}, [
-            el("thead", {}, el("tr", {}, [el("th",{},t("Source")),el("th",{},t("Signal")),el("th",{},"dBm"),el("th",{},t("Age"))])),
-            el("tbody", {}, [...srcRows].sort((a, b) => (_num(b.rssi) ?? -999) - (_num(a.rssi) ?? -999)).map(srcRow)),
-          ]);
+      const srcTable = shellTable({ id: "object-detail-sources", columns: srcColumns, rows: srcRows, row: srcRow,
+                                    defaultSort: { key: "rssi", dir: "desc" } });
       const srcSection = el("div", {}, [
         el("div", {style:"font-weight:600;margin-bottom:6px"}, t("Detection sources")),
         srcTable,
@@ -5362,31 +5377,44 @@ class PadSpanHaApp extends HTMLElement {
       }
       if(Object.keys(manufData).length){
         det.appendChild(el("div", {style:"font-size:12px;color:#94a3b8;margin-top:8px"}, t("Manufacturer data:")));
-        det.appendChild(el("table", {class:"table", style:"margin-top:4px"}, [
-          el("thead", {}, el("tr", {}, [el("th",{},t("Company ID")),el("th",{},t("Company")),el("th",{},t("Payload (hex)"))])),
-          el("tbody", {}, Object.entries(manufData).map(([k,v]) =>
-            el("tr", {}, [
-              el("td",{},String(k)),
-              el("td",{style:"font-size:11px;color:#7dd3fc"}, obj.company_name && String(k) === Object.keys(manufData)[0] ? obj.company_name : "—"),
-              el("td",{class:"muted",style:"font-family:monospace;font-size:11px;max-width:200px;overflow:hidden;text-overflow:ellipsis"},String(v)),
-            ])
-          )),
-        ]));
+        // In the order the device sends them; the Company ID sorts on a click.
+        const firstId = Object.keys(manufData)[0];
+        det.appendChild(shellTable({
+          id: "object-detail-manufacturer-data", rows: Object.entries(manufData),
+          attrs: { class: "table", style: "margin-top:4px" },
+          columns: [
+            { key: "id", label: t("Company ID"), get: ([k]) => String(k) },
+            { key: "company", label: t("Company") },
+            { key: "payload", label: t("Payload (hex)") },
+          ],
+          row: ([k, v]) => el("tr", {}, [
+            el("td",{},String(k)),
+            el("td",{style:"font-size:11px;color:#7dd3fc"}, obj.company_name && String(k) === firstId ? obj.company_name : "—"),
+            el("td",{class:"muted",style:"font-family:monospace;font-size:11px;max-width:200px;overflow:hidden;text-overflow:ellipsis"},String(v)),
+          ]),
+        }));
       }
       if(Object.keys(svcData).length){
         det.appendChild(el("div", {style:"font-size:12px;color:#94a3b8;margin-top:8px"}, t("Service data:")));
-        det.appendChild(el("table", {class:"table", style:"margin-top:4px"}, [
-          el("thead", {}, el("tr", {}, [el("th",{},t("Service UUID")),el("th",{},t("Name")),el("th",{},t("Payload (hex)"))])),
-          el("tbody", {}, Object.entries(svcData).map(([k,v]) => {
-            const uKey = String(k).toLowerCase();
-            const sName = svcUuidMap[uKey] || svcUuidMap[k] || (uKey.includes("feaa") ? "Eddystone" : "—");
-            return el("tr", {}, [
-              el("td",{style:"font-size:11px;font-family:monospace"},String(k)),
-              el("td",{style:"font-size:11px;color:#fbbf24"}, sName),
-              el("td",{class:"muted",style:"font-family:monospace;font-size:11px;max-width:200px;overflow:hidden;text-overflow:ellipsis"},String(v)),
-            ]);
-          })),
-        ]));
+        // In the order the device sends them; the UUID and the name sort on a click.
+        const svcName = (k) => {
+          const uKey = String(k).toLowerCase();
+          return svcUuidMap[uKey] || svcUuidMap[k] || (uKey.includes("feaa") ? "Eddystone" : "—");
+        };
+        det.appendChild(shellTable({
+          id: "object-detail-service-data", rows: Object.entries(svcData),
+          attrs: { class: "table", style: "margin-top:4px" },
+          columns: [
+            { key: "uuid", label: t("Service UUID"), get: ([k]) => String(k) },
+            { key: "name", label: t("Name"), get: ([k]) => svcName(k) },
+            { key: "payload", label: t("Payload (hex)") },
+          ],
+          row: ([k, v]) => el("tr", {}, [
+            el("td",{style:"font-size:11px;font-family:monospace"},String(k)),
+            el("td",{style:"font-size:11px;color:#fbbf24"}, svcName(k)),
+            el("td",{class:"muted",style:"font-family:monospace;font-size:11px;max-width:200px;overflow:hidden;text-overflow:ellipsis"},String(v)),
+          ]),
+        }));
       }
       if(svcUUIDs.length){
         det.appendChild(el("div", {style:"font-size:12px;color:#94a3b8;margin-top:8px"}, t("Service UUIDs:")));
