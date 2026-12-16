@@ -208,8 +208,6 @@
 "Name": "Name",
 "Service UUIDs:": "Dienst-UUIDs:",
 "Linked entities": "Verknüpfte Entitäten",
-"Update": "Ändern",
-"Tag": "Benennen",
 "Renamed: {label}": "Umbenannt: {label}",
 "Failed to save. Check HA logs.": "Nicht gespeichert. Sieh in den HA-Protokollen nach.",
 "Failed to remove label.": "Name nicht entfernt.",

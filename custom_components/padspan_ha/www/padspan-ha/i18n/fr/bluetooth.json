@@ -143,7 +143,6 @@
 "gone quiet": "devenu silencieux",
 "new": "nouveau",
 "Relabel": "Renommer",
-"Tag": "Libeller",
 "Readings here are smoothed over about 15 seconds, so give it a little longer. Most TV and air-conditioner remotes are infrared and send no Bluetooth at all, so they never show up.": "Les mesures ici sont lissées sur environ 15 secondes : laissez un peu plus de temps. La plupart des télécommandes de télé et de climatiseur sont infrarouges et n’émettent aucun Bluetooth : elles n’apparaissent jamais.",
 "No tracked devices here": "Aucun appareil suivi ici",
 "Nothing heard yet": "Rien entendu pour l’instant",
@@ -395,5 +394,6 @@
 "one": "{n} appareil devenu silencieux",
 "other": "{n} appareils devenus silencieux"
 },
-"nothing yet": "rien pour l’instant"
+"nothing yet": "rien pour l’instant",
+"Add label": "Ajouter un libellé"
 }

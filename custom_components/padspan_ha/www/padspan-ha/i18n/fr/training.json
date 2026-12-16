@@ -29,7 +29,6 @@
 "Name / Address": "Nom / adresse",
 "Room": "Pièce",
 "Status": "État",
-"Tag": "Libeller",
 "Alice's Phone": "Téléphone d’Alice",
 "Identified": "Identifié",
 "Unknown device": "Appareil inconnu",
@@ -92,7 +91,6 @@
 "Entities": "Entités",
 "Events": "Événements",
 "Alice's AirTag": "AirTag d’Alice",
-"Untag": "Retirer le libellé",
 "Main menu in Advanced mode": "Menu principal en mode Avancé",
 "In Basic: under More tools": "En Simple : sous Plus d’outils",
 "BLE Device Labels": "Libellés des appareils BLE",
@@ -104,7 +102,6 @@
 "No": "Non",
 "2 min ago": "il y a 2 min",
 "18 min ago": "il y a 18 min",
-"Untag, then Yes: two clicks prevent accidents.": "Retirer le libellé, puis Oui : deux clics évitent les accidents.",
 "Device goes back to showing its hardware address.": "L’appareil réaffiche son adresse matérielle.",
 "⚠ Orphan Room Polygons Found": "⚠ Polygones de pièces orphelins trouvés",
 "These room shapes exist in your maps but don't match any HA area.": "Ces formes de pièces sont dans vos plans mais ne correspondent à aucune pièce HA.",
@@ -462,5 +459,9 @@
 "{n} steps →": {
 "one": "{n} étape →",
 "other": "{n} étapes →"
-}
+},
+"Add label": "Ajouter un libellé",
+"Label": "Libellé",
+"Remove label": "Retirer le libellé",
+"Remove label, then the question's yes: two clicks prevent accidents.": "Retirer le libellé, puis Oui dans la question : deux clics évitent les accidents."
 }

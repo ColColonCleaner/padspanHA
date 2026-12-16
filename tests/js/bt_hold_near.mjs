@@ -54,5 +54,5 @@ const idleQuiet = draw(null, "quieter").html;
 const liveQuiet = draw({ src: "kit", at: Date.now() - 25000, mode: "quieter", base: { "AA:00:00:00:00:01": -45, "AA:00:00:00:00:09": -60 } }).html;
 console.log(JSON.stringify({ quiet, quietIdle: /saucepan/.test(idleQuiet) && /Quieter/.test(idleQuiet), quietLive: /Listening… .* · \d+ devices? went quiet/.test(liveQuiet) && /gone quiet/.test(liveQuiet),
   louderDefault: /Hold the device a few metres/.test(idle), rank, idleStart: /Find the one in your hand/.test(idle) && /Start/.test(idle),
-  liveJump: /\+35 dB/.test(live), liveOnlyHeld: !/AA:00:00:00:00:02[^]*\+2 dB/.test(live), tagBtn: /Tag/.test(live),
+  liveJump: /\+35 dB/.test(live), liveOnlyHeld: !/AA:00:00:00:00:02[^]*\+2 dB/.test(live), tagBtn: /Add label/.test(live),
   oneName: /Kitchen proxy/.test(idle) }));

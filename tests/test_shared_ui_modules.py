@@ -221,6 +221,18 @@ def test_the_live_floor_keeps_its_view_across_a_redraw() -> None:
     assert "useEffect(() => { if (_keptView.scale !== 1 || _keptView.tx || _keptView.ty) paint(); }, []);" in src
 
 
+def test_tag_is_a_noun_and_the_label_words_are_the_verbs() -> None:
+    # "Tag" named both a thing (a BLE tag) and an act (give a device a label), T0389. The act takes the label words of
+    # the dialogs: Add label, Relabel, Save label, Remove label; a column of labels is "Label". "Tag" stays a noun: the
+    # Follow page's name for a tag with no name.
+    import re
+    srcs = {p.relative_to(_WWW).as_posix(): p.read_text(encoding="utf-8")
+            for p in list((_WWW / "views").glob("*.js")) + [_WWW / "panel.js"]}
+    tags = {f: len(re.findall(r't\("Tag"\)', s)) for f, s in srcs.items()}
+    assert {f: n for f, n in tags.items() if n} == {"views/follow.js": 2}, tags
+    assert not [f for f, s in srcs.items() if 't("Untag")' in s or 't("Untag, then Yes' in s]
+
+
 def test_the_panel_dialog_tells_its_opener_about_each_close() -> None:
     panel = (_WWW / "panel.js").read_text(encoding="utf-8")
     assert 'openModal: (title, bodyNode, subtitle="", onClose=null)=>this._openModal(title, bodyNode, subtitle, onClose),' in panel

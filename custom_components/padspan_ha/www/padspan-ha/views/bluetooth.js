@@ -1182,7 +1182,7 @@ function renderScanners(ctx, radios, sources, adsAll, objIndex, filter = "") {
           if (ctx.actions.telemetryEvent) ctx.actions.telemetryEvent("hold_near_tagged");
           ctx.actions.tagObjectPrompt(tagAddrOf(obj, addr), obj && obj.user_label || "");
         } },
-          obj && obj.user_label ? t("Relabel") : t("Tag")),
+          obj && obj.user_label ? t("Relabel") : t("Add label")),
       ]));
     }
     if (!holdRows.length && secs >= 20) {
@@ -1335,7 +1335,7 @@ function renderMonitor(ctx, ads, radios, objIndex) {
     const tagAddr = xr.kind === "private_ble" ? (xr.canonical_id || addr)
                   : xr.kind === "ibeacon"     ? (xr.key || addr)
                   : addr;
-    const tagBtn = el("button", { class: "btn tiny" }, userLabel ? t("Relabel") : t("Tag"));
+    const tagBtn = el("button", { class: "btn tiny" }, userLabel ? t("Relabel") : t("Add label"));
     tagBtn.addEventListener("click", e => { e.stopPropagation(); ctx.actions.tagObjectPrompt(tagAddr, userLabel); });
 
     const mainDiv = el("div", { class: "bt-adv-main", style: "min-width:0;flex:1" }, [

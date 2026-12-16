@@ -61,7 +61,8 @@ function draw(selected) {
 }
 const rowOf = (d, addr) => d.nodes.find(n => n.className && String(n.className).includes("bt-adv-row")
   && String(n.textContent).includes(addr));
-const buttonIn = (row) => walk(row).find(n => n.tagName === "BUTTON" && /^(Tag|Relabel)$/.test(String(n.textContent).trim()));
+// The label words (T0389): "Add label" for a device with no label, "Relabel" for one with a label.
+const buttonIn = (row) => walk(row).find(n => n.tagName === "BUTTON" && /^(Add label|Relabel)$/.test(String(n.textContent).trim()));
 
 // ── Rows ────────────────────────────────────────────────────────────────────
 {
@@ -69,7 +70,7 @@ const buttonIn = (row) => walk(row).find(n => n.tagName === "BUTTON" && /^(Tag|R
   const row = rowOf(d, UNTAGGED);
   check("found the untagged row", !!row);
   const btn = buttonIn(row);
-  check("an untagged device says Tag, not Relabel", btn && String(btn.textContent).trim() === "Tag", btn && btn.textContent);
+  check("an untagged device says Add label, not Relabel", btn && String(btn.textContent).trim() === "Add label", btn && btn.textContent);
   btn.click();
   check("and offers no label to change", JSON.stringify(d.prompts) === JSON.stringify([[UNTAGGED, ""]]), JSON.stringify(d.prompts));
   const tag = buttonIn(rowOf(d, TAGGED));

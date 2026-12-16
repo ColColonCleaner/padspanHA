@@ -13,6 +13,12 @@ const { t, tn } = await import(`./i18n.js${new URL(import.meta.url).search}`);
 
 // ─── Animated SVG Builders ────────────────────────────────────────────────────
 
+// A button's words in a training picture, squeezed into its box when a language's words run longer than the box
+// (T0389: the label words, such as "Retirer le libellé"). An estimate: a character takes about 0.55 of the font size.
+function _fit(words, box, fontPx) {
+  return String(words).length * fontPx * 0.55 > box ? ` textLength="${box}" lengthAdjust="spacingAndGlyphs"` : "";
+}
+
 function _svgBleSignals() {
   return `<svg viewBox="0 0 400 220" xmlns="http://www.w3.org/2000/svg" width="100%" style="max-height:200px;background:#071008;border-radius:8px;display:block">
 <style>
@@ -176,7 +182,7 @@ function _svgObjectsList() {
 <text x="30" y="38" fill="#52b788" font-size="10" font-weight="600" font-family="system-ui">${t("Name / Address")}</text>
 <text x="210" y="38" fill="#52b788" font-size="10" font-weight="600" font-family="system-ui">${t("Room")}</text>
 <text x="295" y="38" fill="#52b788" font-size="10" font-weight="600" font-family="system-ui">${t("Status")}</text>
-<text x="360" y="38" fill="#52b788" font-size="10" font-weight="600" font-family="system-ui">${t("Tag")}</text>
+<text x="360" y="38" fill="#52b788" font-size="10" font-weight="600" font-family="system-ui">${t("Label")}</text>
 <rect x="10" y="50" width="380" height="30" rx="4" fill="#071008" stroke="#1b3526" stroke-width="0.5"/>
 <circle cx="24" cy="65" r="7" fill="#14b8a6" opacity="0.25" stroke="#14b8a6" stroke-width="1"/>
 <circle cx="24" cy="65" r="3" fill="#14b8a6"/>
@@ -192,8 +198,8 @@ function _svgObjectsList() {
 <text x="210" y="104" fill="#94a3b8" font-size="10" font-family="system-ui">${t("Hallway")}</text>
 <rect class="badge" x="289" y="92" width="62" height="16" rx="8" fill="#fb923c" opacity="0.15"/>
 <text x="320" y="104" text-anchor="middle" fill="#fb923c" font-size="9" font-family="system-ui">${t("Unidentified")}</text>
-<rect x="352" y="92" width="32" height="16" rx="4" fill="#1b3526" stroke="#52b788" stroke-width="1"/>
-<text x="368" y="104" text-anchor="middle" fill="#52b788" font-size="9" font-family="system-ui">${t("Tag")}</text>
+<rect x="352" y="92" width="36" height="16" rx="4" fill="#1b3526" stroke="#52b788" stroke-width="1"/>
+<text x="370" y="103" text-anchor="middle" fill="#52b788" font-size="7" font-family="system-ui"${_fit(t("Add label"), 32, 7)}>${t("Add label")}</text>
 <rect x="10" y="122" width="380" height="30" rx="4" fill="#071008" stroke="#1b3526" stroke-width="0.5"/>
 <circle cx="24" cy="137" r="7" fill="#14b8a6" opacity="0.25" stroke="#14b8a6" stroke-width="1"/>
 <circle cx="24" cy="137" r="3" fill="#14b8a6"/>
@@ -510,13 +516,13 @@ function _svgManageOverview() {
 <rect x="128" y="52" width="256" height="26" rx="4" fill="#071008" stroke="#1b3526" stroke-width="0.5"/>
 <circle cx="146" cy="65" r="5" fill="#14b8a6" opacity="0.6"/>
 <text x="160" y="69" fill="#94a3b8" font-size="9" font-family="system-ui">${t("Alice's AirTag")}</text>
-<rect x="336" y="58" width="40" height="14" rx="3" fill="#1b3526" stroke="#52b788" stroke-width="1"/>
-<text x="356" y="69" text-anchor="middle" fill="#52b788" font-size="8" font-family="system-ui">${t("Untag")}</text>
+<rect x="318" y="58" width="64" height="14" rx="3" fill="#1b3526" stroke="#52b788" stroke-width="1"/>
+<text x="350" y="69" text-anchor="middle" fill="#52b788" font-size="8" font-family="system-ui"${_fit(t("Remove label"), 58, 8)}>${t("Remove label")}</text>
 <rect x="128" y="82" width="256" height="26" rx="4" fill="#071008" stroke="#1b3526" stroke-width="0.5"/>
 <circle cx="146" cy="95" r="5" fill="#14b8a6" opacity="0.6"/>
 <text x="160" y="99" fill="#94a3b8" font-size="9" font-family="system-ui">${t("Car Keys")}</text>
-<rect x="336" y="88" width="40" height="14" rx="3" fill="#1b3526" stroke="#52b788" stroke-width="1"/>
-<text x="356" y="99" text-anchor="middle" fill="#52b788" font-size="8" font-family="system-ui">${t("Untag")}</text>
+<rect x="318" y="88" width="64" height="14" rx="3" fill="#1b3526" stroke="#52b788" stroke-width="1"/>
+<text x="350" y="99" text-anchor="middle" fill="#52b788" font-size="8" font-family="system-ui"${_fit(t("Remove label"), 58, 8)}>${t("Remove label")}</text>
 <text x="255" y="168" text-anchor="middle" fill="#4a6052" font-size="9" font-family="system-ui">${t("Main menu in Advanced mode")}</text>
 <text x="255" y="184" text-anchor="middle" fill="#253e2e" font-size="9" font-family="system-ui">${t("In Basic: under More tools")}</text>
 </svg>`;
@@ -548,14 +554,14 @@ function _svgUntagDevice() {
 <rect x="8" y="74" width="384" height="30" rx="4" fill="#071008" stroke="#1b3526" stroke-width="0.5"/>
 <text x="28" y="93" fill="#cbd5e1" font-size="10" font-family="system-ui">${t("Alice's AirTag")}</text>
 <text x="200" y="93" fill="#4a6052" font-size="9" font-family="system-ui">${t("2 min ago")}</text>
-<rect x="342" y="81" width="44" height="16" rx="4" fill="#1b3526" stroke="#52b788" stroke-width="1"/>
-<text x="364" y="93" text-anchor="middle" fill="#52b788" font-size="8" font-family="system-ui">${t("Untag")}</text>
+<rect x="318" y="81" width="68" height="16" rx="4" fill="#1b3526" stroke="#52b788" stroke-width="1"/>
+<text x="352" y="93" text-anchor="middle" fill="#52b788" font-size="8" font-family="system-ui"${_fit(t("Remove label"), 62, 8)}>${t("Remove label")}</text>
 <rect x="8" y="108" width="384" height="30" rx="4" fill="#071008" stroke="#1b3526" stroke-width="0.5"/>
 <text x="28" y="127" fill="#cbd5e1" font-size="10" font-family="system-ui">${t("Car Keys")}</text>
 <text x="200" y="127" fill="#4a6052" font-size="9" font-family="system-ui">${t("18 min ago")}</text>
-<rect x="342" y="115" width="44" height="16" rx="4" fill="#1b3526" stroke="#52b788" stroke-width="1"/>
-<text x="364" y="127" text-anchor="middle" fill="#52b788" font-size="8" font-family="system-ui">${t("Untag")}</text>
-<text x="200" y="180" text-anchor="middle" fill="#4a6052" font-size="9" font-family="system-ui">${t("Untag, then Yes: two clicks prevent accidents.")}</text>
+<rect x="318" y="115" width="68" height="16" rx="4" fill="#1b3526" stroke="#52b788" stroke-width="1"/>
+<text x="352" y="127" text-anchor="middle" fill="#52b788" font-size="8" font-family="system-ui"${_fit(t("Remove label"), 62, 8)}>${t("Remove label")}</text>
+<text x="200" y="180" text-anchor="middle" fill="#4a6052" font-size="9" font-family="system-ui">${t("Remove label, then the question's yes: two clicks prevent accidents.")}</text>
 <text x="200" y="196" text-anchor="middle" fill="#4a6052" font-size="9" font-family="system-ui">${t("Device goes back to showing its hardware address.")}</text>
 </svg>`;
 }

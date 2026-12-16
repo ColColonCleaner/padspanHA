@@ -143,7 +143,6 @@
 "gone quiet": "leise geworden",
 "new": "neu",
 "Relabel": "Umbenennen",
-"Tag": "Benennen",
 "Readings here are smoothed over about 15 seconds, so give it a little longer. Most TV and air-conditioner remotes are infrared and send no Bluetooth at all, so they never show up.": "Die Werte hier sind über etwa 15 Sekunden geglättet, gib ihm also etwas länger Zeit. Die meisten Fernbedienungen für Fernseher und Klimaanlagen arbeiten mit Infrarot und senden gar kein Bluetooth, sie tauchen also nie auf.",
 "No tracked devices here": "Hier keine verfolgten Geräte",
 "Nothing heard yet": "Noch nichts gehört",
@@ -395,5 +394,6 @@
 "one": "{n} Gerät leiser geworden",
 "other": "{n} Geräte leiser geworden"
 },
-"nothing yet": "noch nichts"
+"nothing yet": "noch nichts",
+"Add label": "Name hinzufügen"
 }

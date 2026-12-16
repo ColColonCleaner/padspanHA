@@ -614,5 +614,7 @@
 "Presence insights": "Präsenz-Auswertungen",
 "{feature} needs PadSpan Pro or the {addon} add-on ({price})": "{feature} braucht PadSpan Pro oder das Add-on „{addon}“ ({price})",
 "The {addon} add-on unlocks Busy Times and Locate; a PadSpan Pro key unlocks them and everything else gated.": "Das Add-on „{addon}“ schaltet Stoßzeiten und Finden frei; ein Schlüssel für PadSpan Pro schaltet sie und alles andere Gesperrte frei.",
-"{age} ago": "vor {age}"
+"{age} ago": "vor {age}",
+"Add label": "Name hinzufügen",
+"Label": "Name"
 }

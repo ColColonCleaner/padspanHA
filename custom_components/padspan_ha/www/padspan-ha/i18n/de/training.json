@@ -29,7 +29,6 @@
 "Name / Address": "Name / Adresse",
 "Room": "Raum",
 "Status": "Status",
-"Tag": "Benennen",
 "Alice's Phone": "Alices Handy",
 "Identified": "Erkannt",
 "Unknown device": "Unbekanntes Gerät",
@@ -92,7 +91,6 @@
 "Entities": "Entitäten",
 "Events": "Ereignisse",
 "Alice's AirTag": "Alices AirTag",
-"Untag": "Namen entfernen",
 "Main menu in Advanced mode": "Hauptmenü im Modus Erweitert",
 "In Basic: under More tools": "In Einfach: unter Weitere Werkzeuge",
 "BLE Device Labels": "BLE-Gerätenamen",
@@ -104,7 +102,6 @@
 "No": "Nein",
 "2 min ago": "vor 2 min",
 "18 min ago": "vor 18 min",
-"Untag, then Yes: two clicks prevent accidents.": "Namen entfernen, dann Ja: Zwei Klicks verhindern Versehen.",
 "Device goes back to showing its hardware address.": "Das Gerät zeigt wieder seine Hardware-Adresse.",
 "⚠ Orphan Room Polygons Found": "⚠ Verwaiste Raumpolygone gefunden",
 "These room shapes exist in your maps but don't match any HA area.": "Diese Raumformen sind in deinen Karten, passen aber zu keinem HA-Bereich.",
@@ -462,5 +459,9 @@
 "{n} steps →": {
 "one": "{n} Schritt →",
 "other": "{n} Schritte →"
-}
+},
+"Add label": "Name hinzufügen",
+"Label": "Name",
+"Remove label": "Name entfernen",
+"Remove label, then the question's yes: two clicks prevent accidents.": "Namen entfernen, dann Ja in der Frage: Zwei Klicks verhindern Versehen."
 }

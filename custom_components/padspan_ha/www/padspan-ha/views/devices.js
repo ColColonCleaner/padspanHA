@@ -294,7 +294,7 @@ function _renderAll(ctx) {
       const label = d.obj?.user_label || "";
       btns.push(el("button", { class: "btn tiny", style: "font-size:10px;padding:2px 6px", onclick: () => {
         ctx.actions.tagObjectPrompt(d.id, label);
-      }}, label ? t("Rename") : t("Tag")));
+      }}, label ? t("Relabel") : t("Add label")));
     }
 
     // Delete/Untag button

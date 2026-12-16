@@ -632,7 +632,7 @@ export function renderClassic(ctx){
                       : kind === "ibeacon"     ? (o.key || "")
                       : addr;
         if ((kind !== "ble" && kind !== "private_ble" && kind !== "ibeacon") || !tagAddr) return el("td",{}, "");
-        const btn = el("button",{class:"btn tiny"}, userLabel ? t("Relabel") : t("Tag"));
+        const btn = el("button",{class:"btn tiny"}, userLabel ? t("Relabel") : t("Add label"));
         btn.addEventListener("click",(e)=>{
           e.stopPropagation();
           ctx.actions.tagObjectPrompt(tagAddr, userLabel);
@@ -732,7 +732,7 @@ export function renderClassic(ctx){
         { key: "seen", label: t("Last seen"), get: (r) => r.obj.age_s, type: "num", first: "asc" },
         { key: "oui", label: t("OUI freq"), get: (r) => r.obj.prefix_count || 0, type: "num", first: "desc" },
         { key: "follow", label: t("Follow") },
-        { key: "label", label: t("Tag"), get: (r) => r.obj.user_label || "" },
+        { key: "label", label: t("Label"), get: (r) => r.obj.user_label || "" },
         { key: "maker", label: t("Maker"), get: (r) => r.obj.company_name || r.obj.vendor || "" },
       ],
       after: (tb, sorted) => {

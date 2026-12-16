@@ -143,7 +143,6 @@
 "gone quiet": "stil geworden",
 "new": "nieuw",
 "Relabel": "Hernoemen",
-"Tag": "Labelen",
 "Readings here are smoothed over about 15 seconds, so give it a little longer. Most TV and air-conditioner remotes are infrared and send no Bluetooth at all, so they never show up.": "De metingen hier zijn over ongeveer 15 seconden afgevlakt, dus geef het wat langer. De meeste afstandsbedieningen van tv's en airco's werken met infrarood en zenden geen Bluetooth, dus die verschijnen nooit.",
 "No tracked devices here": "Hier geen gevolgde apparaten",
 "Nothing heard yet": "Nog niets gehoord",
@@ -395,5 +394,6 @@
 "one": "{n} apparaat stil geworden",
 "other": "{n} apparaten stil geworden"
 },
-"nothing yet": "nog niets"
+"nothing yet": "nog niets",
+"Add label": "Label toevoegen"
 }

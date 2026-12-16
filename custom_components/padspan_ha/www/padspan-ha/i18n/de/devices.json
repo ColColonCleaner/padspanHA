@@ -52,8 +52,6 @@
 "No room": "Kein Raum",
 "state: {state}": "Zustand: {state}",
 "Details": "Details",
-"Rename": "Umbenennen",
-"Tag": "Benennen",
 "Remove tag \"{name}\" ({id})?": "Namen „{name}“ ({id}) entfernen?",
 "No devices match the current filters.": "Kein Gerät passt zu den aktuellen Filtern.",
 "{n} more here": "{n} weitere hier",
@@ -265,5 +263,7 @@
 "Remove label": "Name entfernen",
 "Label removed.": "Name entfernt.",
 "Failed to remove label.": "Name nicht entfernt.",
-"Delete": "Löschen"
+"Delete": "Löschen",
+"Add label": "Name hinzufügen",
+"Label": "Name"
 }

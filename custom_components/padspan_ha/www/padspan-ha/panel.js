@@ -5391,7 +5391,7 @@ class PadSpanHaApp extends HTMLElement {
       const renameInput = el("input",{type:"text",placeholder:t("Enter a label…"),style:"flex:1;min-width:160px"});
       renameInput.value = userLabel;
       const renameStatus = el("div",{class:"muted",style:"min-height:16px;font-size:12px;margin-top:4px"});
-      const saveRenameBtn = el("button",{class:"btn"}, userLabel ? t("Update") : t("Tag"));
+      const saveRenameBtn = el("button",{class:"btn"}, t("Save label"));   // the label words of every page (T0389)
       saveRenameBtn.addEventListener("click", async()=>{
         const label = renameInput.value.trim();
         if(!label){ renameStatus.textContent = t("Label cannot be empty."); return; }

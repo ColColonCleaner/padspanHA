@@ -208,8 +208,6 @@
 "Name": "Nom",
 "Service UUIDs:": "UUID des services :",
 "Linked entities": "Entités liées",
-"Update": "Modifier",
-"Tag": "Libeller",
 "Renamed: {label}": "Renommé : {label}",
 "Failed to save. Check HA logs.": "Non enregistré. Consultez les journaux de HA.",
 "Failed to remove label.": "Libellé non retiré.",

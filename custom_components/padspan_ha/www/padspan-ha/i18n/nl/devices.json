@@ -52,8 +52,6 @@
 "No room": "Geen kamer",
 "state: {state}": "status: {state}",
 "Details": "Details",
-"Rename": "Hernoemen",
-"Tag": "Labelen",
 "Remove tag \"{name}\" ({id})?": "Label “{name}” ({id}) weghalen?",
 "No devices match the current filters.": "Geen apparaat past bij de huidige filters.",
 "{n} more here": "nog {n} hier",
@@ -265,5 +263,7 @@
 "Remove label": "Label weghalen",
 "Label removed.": "Label weggehaald.",
 "Failed to remove label.": "Label niet weggehaald.",
-"Delete": "Verwijderen"
+"Delete": "Verwijderen",
+"Add label": "Label toevoegen",
+"Label": "Label"
 }

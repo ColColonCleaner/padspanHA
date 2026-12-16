@@ -287,7 +287,7 @@ export function render(ctx){
       el("th",{},t("Last seen")),
       el("th",{},t("Receiver")),
       el("th",{},t("Follow")),
-      el("th",{},t("Tag")),
+      el("th",{},t("Label")),
     ])),
     objTbody,
   ]);
@@ -386,7 +386,7 @@ export function render(ctx){
                     : kind === "ibeacon"     ? (o.key || "")
                     : addr;
       if ((kind !== "ble" && kind !== "private_ble" && kind !== "ibeacon") || !tagAddr) return el("td",{}, "");
-      const btn = el("button",{class:"btn tiny"}, userLabel ? t("Relabel") : t("Tag"));
+      const btn = el("button",{class:"btn tiny"}, userLabel ? t("Relabel") : t("Add label"));
       const _isWtiCand = !!(_wtiRoomAdv && _wtiScoresAdv && (_wtiScoresAdv[(addr || "").toUpperCase()] || 0) > Math.max(0, _wtiMaxScoreAdv * 0.4));
       btn.addEventListener("click",(e)=>{ e.stopPropagation(); if (_isWtiCand && ctx.actions.telemetryEvent) ctx.actions.telemetryEvent("wti_tag"); ctx.actions.tagObjectPrompt(tagAddr, userLabel); });
       return el("td",{}, btn);
@@ -615,7 +615,7 @@ export function render(ctx){
                      : o.kind === "ibeacon"     ? (o.key || "")
                      : addr;
       if((o.kind === "ble" || o.kind === "private_ble" || o.kind === "ibeacon") && tagAddr2){
-        const btn = el("button",{class:"btn tiny"}, o.user_label ? t("Relabel") : t("Tag"));
+        const btn = el("button",{class:"btn tiny"}, o.user_label ? t("Relabel") : t("Add label"));
         btn.addEventListener("click", ()=> { if (_wtiCandAddrs.has(o) && ctx.actions.telemetryEvent) ctx.actions.telemetryEvent("wti_tag"); ctx.actions.tagObjectPrompt(tagAddr2, o.user_label || ""); });
         actions.appendChild(btn);
       }

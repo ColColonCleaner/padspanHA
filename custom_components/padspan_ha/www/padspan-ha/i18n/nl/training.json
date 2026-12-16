@@ -29,7 +29,6 @@
 "Name / Address": "Naam / adres",
 "Room": "Kamer",
 "Status": "Status",
-"Tag": "Labelen",
 "Alice's Phone": "Telefoon van Alice",
 "Identified": "Herkend",
 "Unknown device": "Onbekend apparaat",
@@ -92,7 +91,6 @@
 "Entities": "Entiteiten",
 "Events": "Gebeurtenissen",
 "Alice's AirTag": "AirTag van Alice",
-"Untag": "Label weghalen",
 "Main menu in Advanced mode": "Hoofdmenu in de modus Geavanceerd",
 "In Basic: under More tools": "In Eenvoudig: onder Meer hulpmiddelen",
 "BLE Device Labels": "Labels van BLE-apparaten",
@@ -104,7 +102,6 @@
 "No": "Nee",
 "2 min ago": "2 min geleden",
 "18 min ago": "18 min geleden",
-"Untag, then Yes: two clicks prevent accidents.": "Label weghalen, dan Ja: twee klikken voorkomen ongelukjes.",
 "Device goes back to showing its hardware address.": "Het apparaat toont weer zijn hardwareadres.",
 "⚠ Orphan Room Polygons Found": "⚠ Verweesde kamerpolygonen gevonden",
 "These room shapes exist in your maps but don't match any HA area.": "Deze kamervormen staan in je kaarten maar passen bij geen enkele HA-ruimte.",
@@ -462,5 +459,9 @@
 "{n} steps →": {
 "one": "{n} stap →",
 "other": "{n} stappen →"
-}
+},
+"Add label": "Label toevoegen",
+"Label": "Label",
+"Remove label": "Label weghalen",
+"Remove label, then the question's yes: two clicks prevent accidents.": "Label weghalen, dan Ja in de vraag: twee klikken voorkomen ongelukjes."
 }

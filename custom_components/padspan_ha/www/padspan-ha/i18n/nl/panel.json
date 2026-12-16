@@ -208,8 +208,6 @@
 "Name": "Naam",
 "Service UUIDs:": "Dienst-UUID's:",
 "Linked entities": "Gekoppelde entiteiten",
-"Update": "Bijwerken",
-"Tag": "Labelen",
 "Renamed: {label}": "Hernoemd: {label}",
 "Failed to save. Check HA logs.": "Niet opgeslagen. Kijk in de logboeken van HA.",
 "Failed to remove label.": "Label niet weggehaald.",
