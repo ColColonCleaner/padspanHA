@@ -1,0 +1,178 @@
+// PadSpan HA — BLE Room-Presence Tracking for Home Assistant
+// Copyright (C) 2026 Garry Broeckling
+// Licensed under the GNU General Public License v3.0
+//
+// Calibration → Beacon Tune's two lists, drawn by calibration.js render() on the dom shim (T0389):
+// Placed Beacons sorts by the name each card shows, BLE Objects for Calibration leaves out what is
+// placed, and each of its rows has Ignore device, which saves the key and takes the row away.
+//
+// usage: beacon_tune_lists.mjs <repo-root>
+// prints one JSON line: { cases: {name: result}, failures: [...] }
+import { pathToFileURL } from "node:url";
+
+const ROOT = process.argv[2];
+if (!ROOT) { console.error("usage: beacon_tune_lists.mjs <repo-root>"); process.exit(2); }
+const { install, flush } = await import(pathToFileURL(ROOT + "/tests/js/dom_shim.mjs").href);
+install(globalThis);
+const VIEWS = ROOT + "/custom_components/padspan_ha/www/padspan-ha/views/";
+const CAL = await import(pathToFileURL(VIEWS + "calibration.js").href);
+
+const cases = {}, failures = [];
+const check = (name, got, want) => {
+  const ok = JSON.stringify(got) === JSON.stringify(want);
+  cases[name] = ok ? "ok" : `got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`;
+  if (!ok) failures.push(name);
+};
+
+function el(tag, attrs = {}, children = []) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === "class") n.className = v;
+    else if (k === "style") n.setAttribute("style", v);
+    else if (k.startsWith("on") && typeof v === "function") n.addEventListener(k.slice(2), v);
+    else if (v !== undefined && v !== null) n.setAttribute(k, String(v));
+  }
+  for (const c of Array.isArray(children) ? children : [children]) {
+    if (c === null || c === undefined) continue;
+    n.appendChild(typeof c === "string" || typeof c === "number" ? document.createTextNode(String(c)) : c);
+  }
+  return n;
+}
+
+// A helper or action this harness does not name answers with a node, which both appendChild and a template take.
+const any = (path) => new Proxy(() => document.createElement("span"), {
+  get: (_t, k) => (k === "then" ? undefined : k === Symbol.toPrimitive ? () => "" : any(`${path}.${String(k)}`)),
+});
+
+const obj = (mac, name, extra = {}) => ({
+  key: `BLE:${mac}`, address: mac, kind: "ble", best_name: name, name_source: "user", user_label: name,
+  rssi: -60, sources: ["AA:01"], ...extra,
+});
+
+// The plan's placement: 10 m by 8 m from the origin, one world unit to the metre.
+const PLACED_MODEL = { world_gauge: { m_per_unit: 1 },
+  map_transforms: { m1: { origin_x_m: 0, origin_y_m: 0, scale_x_m: 10, scale_y_m: 8, rotation_rad: 0, shear_rad: 0 } } };
+
+function tab({ placed, unplaced, excluded = [], settings = {}, receivers = [], receiverBeacons = [] }) {
+  const saved = [];
+  const state = {
+    view: "calibration",
+    _calib: { tab: "beacon", deviceId: null, mapId: null, duration: 15, collecting: false, readings: null },
+    maps: { list: [{ id: "m1", name: "Main", floor_id: "main", updated: "1", width: 800, height: 600, receivers,
+      beacons: placed.map((o, i) => ({ id: `b${i}`, key: o.key, label: "", x: 0.2 + 0.1 * i, y: 0.5 })) }] },
+    live: { snapshot: { objects: { list: [...placed, ...unplaced], receiver_beacons: receiverBeacons },
+      ble: { radios: receivers.map(r => ({ source: r.source, name: r.label })) } } },
+    settings: { excluded_objects: excluded, ...settings },
+    model: { floors: [{ id: "main", name: "Main", level: 0 }], ...PLACED_MODEL },
+    calibration: { points: [] },
+  };
+  const ctx = {
+    hass: { states: {}, user: { is_admin: true } },
+    state,
+    // No receivers among the devices, and no panel nameOf: device_name.js then names each from the live list.
+    helpers: new Proxy({ el, errorText: (e) => String(e), helpBtn: () => el("button", {}, "?"),
+      isScanner: () => false, nameOf: undefined },
+      { get: (t, k) => (k in t ? t[k] : any(`helpers.${String(k)}`)) }),
+    actions: new Proxy({
+      settingsSet: async (patch) => { saved.push(patch); Object.assign(state.settings, patch); return {}; },
+      followedHas: () => false,
+      mapsRefreshQuiet: async () => {}, modelRefresh: async () => {},
+      refreshSnapshot: async () => {}, wsCall: async () => ({}), callWS: async () => ({}),
+      calibrationGet: async () => state.calibration, renderRooms: () => {},
+    }, { get: (t, k) => (k in t ? t[k] : any(`actions.${String(k)}`)) }),
+    toast: () => {},
+  };
+  const root = CAL.render(ctx);
+  return { root, saved, state, ctx };
+}
+
+// The page's words in document order. The shim keeps innerHTML as a string and never parses it, so the text of
+// such a node comes from its markup with the tags and entities taken out.
+const unentity = (h) => String(h).replace(/&quot;/g, '"').replace(/&lt;/g, "<")
+  .replace(/&gt;/g, ">").replace(/&#39;/g, "'").replace(/&amp;/g, "&");
+const unhtml = (h) => unentity(String(h).replace(/<[^>]*>/g, " "));
+const textOf = (n) => {
+  if (!n) return "";
+  if (n._html) return unhtml(n._html);
+  if (n._text) return n._text;
+  return (n.children || []).map(textOf).join(" ");
+};
+const order = (text, names) => names.filter(nm => text.includes(nm)).sort((a, b) => text.indexOf(a) - text.indexOf(b));
+
+// Placed in one order on the plan; the cards follow their names.
+const washer = obj("AA:00:00:00:00:01", "Washing Machine");
+const deck = obj("AA:00:00:00:00:02", "Climate - Deck");
+const base10 = obj("AA:00:00:00:00:03", "Climate - Basement 10");
+const base4 = obj("AA:00:00:00:00:04", "climate - basement 4");
+const tile = obj("AA:00:00:00:00:05", "Keys Tile");
+{
+  const T = tab({ placed: [washer, deck, base10, base4], unplaced: [tile] });
+  await flush();
+  const all = textOf(T.root);
+  const at = all.indexOf("Placed Beacons (4)");
+  check("Placed Beacons is drawn with its count", at >= 0, true);
+  const cards = all.slice(at);
+  check("the placed cards sort by their names, numbers in number order",
+    order(cards, ["Washing Machine", "Climate - Deck", "Climate - Basement 10", "climate - basement 4"]),
+    ["climate - basement 4", "Climate - Basement 10", "Climate - Deck", "Washing Machine"]);
+  const count = (s, w) => s.split(w).length - 1;
+  check("each placed card offers Details and Relocate", [count(cards, "Details"), count(cards, "Relocate")], [4, 4]);
+  const avail = all.slice(all.indexOf("BLE Objects for Calibration"), at);
+  check("BLE Objects for Calibration counts only the unplaced device", avail.includes("BLE Objects for Calibration (1)"), true);
+  check("it says how many it left out as placed", avail.includes("4 placed"), true);
+  check("the unplaced device is listed there", avail.includes("Keys Tile"), true);
+  check("no placed device is listed there", ["Washing Machine", "Climate - Deck"].filter(n => avail.includes(n)), []);
+
+  // Ignore device on the unplaced row: it saves the key, and the row leaves the list.
+  const btn = T.root.querySelectorAll("button").find(b => textOf(b) === "Ignore device");
+  check("the unplaced row offers Ignore device", !!btn, true);
+  if (btn) {
+    btn.click();
+    await flush();
+    check("Ignore device saves the key in excluded_objects", T.saved, [{ excluded_objects: [tile.key] }]);
+    const after = textOf(T.root);
+    const listNow = after.slice(after.indexOf("BLE Objects for Calibration"), after.indexOf("Placed Beacons"));
+    check("the ignored device leaves the list at once", listNow.includes("Keys Tile"), false);
+    // The panel draws the page again after a settings save; the Ignored devices list reads the saved settings.
+    const again = textOf(CAL.render(T.ctx));
+    await flush();
+    check("drawn again, it shows among the ignored devices with Stop ignoring",
+      again.includes("Ignored devices") && again.includes("Stop ignoring"), true);
+    check("drawn again, it stays out of the list",
+      again.slice(again.indexOf("BLE Objects for Calibration"), again.indexOf("Placed Beacons")).includes("Keys Tile"), false);
+  }
+}
+{
+  // Nothing placed: no Placed Beacons card, and the list holds every device.
+  const T = tab({ placed: [], unplaced: [washer, tile, deck, base10, base4] });
+  await flush();
+  const all = textOf(T.root);
+  check("with nothing placed, no Placed Beacons heading", all.includes("Placed Beacons ("), false);
+  const list = all.slice(all.indexOf("BLE Objects for Calibration (5)"));
+  check("with nothing placed, every device is in the list, by name, numbers in number order",
+    order(list, ["Washing Machine", "Keys Tile", "Climate - Deck", "Climate - Basement 10", "climate - basement 4"]),
+    ["climate - basement 4", "Climate - Basement 10", "Climate - Deck", "Keys Tile", "Washing Machine"]);
+}
+
+{
+  // Receivers as beacons: the server's place for a receiver's own beacon, drawn as a server mark on the map.
+  const markup = (n) => (n ? (n._html || "") + (n.children || []).map(markup).join("") : "");
+  const rx = { source: "94:08:53:2A:F6:40", label: "LKiosk - Kitchen", x: 0.2, y: 0.3 };
+  const key = "ibeacon:fde3b150-2f64-43ba-aee9-867f75ee4a6f:298:63040";
+  const away = { key, kind: "ibeacon", x_m: 5, y_m: 4, floor_id: "main" };     // (0.5, 0.5) on the plan
+  const near = { ...away, x_m: 2.1, y_m: 2.4 };                                // (0.21, 0.30): beside the receiver
+  const drawn = async (settings, receiverBeacons) => {
+    const T = tab({ placed: [], unplaced: [tile], settings, receivers: [rx], receiverBeacons });
+    await flush();
+    return markup(T.root);
+  };
+  const on = await drawn({ receiver_beacons: true }, [away]);
+  check("with Receivers as beacons on, the receiver's beacon gets a server mark", on.includes(`data-receiver-beacon="${key}"`), true);
+  check("the mark's tip names the receiver and the server's metres",
+    unentity(on).includes(`data-tip="LKiosk - Kitchen's beacon, server: 5.00, 4.00 m"`), true);
+  check("with the option off, no server mark", (await drawn({ receiver_beacons: false }, [away])).includes("data-receiver-beacon"), false);
+  check("a server place beside the receiver draws no mark", (await drawn({ receiver_beacons: true }, [near])).includes("data-receiver-beacon"), false);
+  check("no server place, no mark", (await drawn({ receiver_beacons: true }, [])).includes("data-receiver-beacon"), false);
+}
+
+console.log(JSON.stringify({ cases, failures }));

@@ -4,7 +4,7 @@
 //
 // Calibration's beacon names and list order (calibration.js, T0389): _bkName
 // gives a placed beacon the name its list row shows, never an address while a
-// name is known, and BLE Objects for Calibration sorts by name.
+// name is known.
 //
 // usage: calib_beacon_names.mjs <repo-root>
 // prints one JSON line: { cases: {name: result}, failures: [...] }
@@ -52,19 +52,6 @@ check("an address label is not a name, and the key shows with no ble: prefix",
   nameOfKey({ state: {} }, "BLE:F0:D5:7D:76:56:09", "F0:D5:7D:76:56:09"), "F0:D5:7D:76:56:09");
 check("a live device found by its address", nameOfKey(ctx, "e2:4c:58:25:de:d3"), "Climate - Refrigerator Level 1");
 
-// The list's order: by name, whatever order the snapshot sends.
-const line = src.split("\n").find(l => l.includes("visibleObjs.sort("));
-check("the shown list sorts by pickName", !!line && line.includes("pickName(a, a.key"), true);
-const objs = [
-  { key: "k3", best_name: "Washing Machine", name_source: "user" },
-  { key: "k1", best_name: "Climate - Deck", name_source: "user" },
-  { key: "k2", best_name: "climate - basement 4", name_source: "user" },
-  { key: "k4", best_name: "Climate - Basement 10", name_source: "user" },
-];
-const cmp = (x, y) => String(pickName(x, x.key || "")).localeCompare(String(pickName(y, y.key || "")), undefined, { sensitivity: "base", numeric: true })
-  || String(x.key || "").localeCompare(String(y.key || ""));
-check("by name, with no regard to case, and numbers in number order",
-  [...objs].sort(cmp).map(o => o.key), ["k2", "k4", "k1", "k3"]);
-check("the same set in another order sorts the same", [...objs].reverse().sort(cmp).map(o => o.key), ["k2", "k4", "k1", "k3"]);
+// The lists' order runs in the drawn page: tests/js/beacon_tune_lists.mjs.
 
 console.log(JSON.stringify({ cases, failures }));

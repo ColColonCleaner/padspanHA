@@ -80,8 +80,14 @@ def test_a_position_shows_in_metres() -> None:
 
 
 def test_the_map_draws_the_mark_only_with_the_option_on() -> None:
-    src = _CAL.read_text(encoding="utf-8")
-    at = src.index("if (ctx.state.settings?.receiver_beacons === true) {")
-    body = src[at: src.index("// Beacon markers (draggable teal diamonds", at)]
-    assert "_receiverBeaconKey(r.source)" in body and "_metresToFrac(rbObj, m)" in body
-    assert 'data-receiver-beacon=' in body and 't("server")' in body
+    """calibration.js render() draws Beacon Tune on the dom shim (tests/js/beacon_tune_lists.mjs): the mark shows
+    with the option on and the server's place away from the receiver, and not otherwise."""
+    if _NODE is None:
+        pytest.skip("node is not installed")
+    res = subprocess.run([_NODE, str(_ROOT / "tests" / "js" / "beacon_tune_lists.mjs"), str(_ROOT).replace("\\", "/")],
+                         capture_output=True, text=True, encoding="utf-8", timeout=120)
+    lines = [ln for ln in res.stdout.strip().splitlines() if ln.startswith("{")]
+    assert lines, res.stderr[-3000:]
+    cases = json.loads(lines[-1])["cases"]
+    marks = {k: v for k, v in cases.items() if "mark" in k}
+    assert len(marks) == 5 and all(v == "ok" for v in marks.values()), marks

@@ -48,38 +48,25 @@ def test_no_beacon_text_falls_back_to_label_or_key_alone() -> None:
     assert not bare, bare
 
 
-def test_the_placed_beacon_list_sorts_by_its_card_names() -> None:
-    """The operator: 'This list is still not sorted by name.' The beacon cards follow _bkName order (T0389)."""
-    src = _CAL.read_text(encoding="utf-8")
-    at = src.index("  function _refreshBeaconList() {")
-    body = src[at: src.index("for (const { bk, map } of allEntries)", at)]
-    assert "allEntries.sort(" in body and "_bkName(ctx, e.bk)" in body
+@pytest.fixture(scope="module")
+def lists() -> dict:
+    if _NODE is None:
+        pytest.skip("node is not installed")
+    res = subprocess.run([_NODE, str(_ROOT / "tests" / "js" / "beacon_tune_lists.mjs"), str(_ROOT).replace("\\", "/")],
+                         capture_output=True, text=True, encoding="utf-8", timeout=120)
+    lines = [ln for ln in res.stdout.strip().splitlines() if ln.startswith("{")]
+    assert lines, f"the harness itself failed:\n{res.stderr[-3000:]}"
+    return json.loads(lines[-1])
 
 
-def test_ble_objects_for_calibration_leaves_out_placed_beacons() -> None:
-    """The operator: Placed Beacons already lists each placed beacon, so BLE Objects for
-    Calibration shows only the others, and the placed cards get Details (T0389)."""
-    src = _CAL.read_text(encoding="utf-8")
-    at = src.index("  function _refreshAvailable() {")
-    avail = src[at: src.index("\n  _refreshAvailable();\n", at)]
-    assert "const visibleObjs = bleObjs.filter(o => !pinnedKeys.has(o.key));" in avail
-    assert 't("{n} placed"' in avail
-    assert "isPinned" not in avail and 't("Relocate")' not in avail and 't("Placed")' not in avail
-    at = src.index("  function _refreshBeaconList() {")
-    cards = src[at: src.index('rmBtn.textContent = t("Unplace");', at)]
-    assert 't("Details")' in cards and "ctx.actions.showObjectDetail(obj || { key: bk.key" in cards
-    assert 't("Relocate")' in cards and "bs._relocating = { bkId: bk.id, mapId: map.id };" in cards
-
-
-def test_a_device_that_is_not_placed_can_be_ignored() -> None:
-    """The operator: 'i have to place it in order to ignore it'. Each row of BLE Objects for
-    Calibration has Ignore device, which adds the key to excluded_objects (T0389)."""
-    src = _CAL.read_text(encoding="utf-8")
-    at = src.index("  function _refreshAvailable() {")
-    avail = src[at: src.index("\n  _refreshAvailable();\n", at)]
-    assert 'ignoreBtn.textContent = t("Ignore device");' in avail
-    assert "await _ignoreDevice(obj.key);" in avail
-    assert "!ignored.has(_ignoreNorm(o.key))" in avail
+def test_the_drawn_beacon_tune_lists(lists: dict) -> None:
+    """calibration.js render() draws Beacon Tune on the dom shim (tests/js/beacon_tune_lists.mjs). The operator:
+    'This list is still not sorted by name.' Placed Beacons sorts by the name each card shows, with Details and
+    Relocate on each card. BLE Objects for Calibration leaves out what is placed and sorts by name. 'i have to place
+    it in order to ignore it': each of its rows has Ignore device, which saves the key in excluded_objects and
+    takes the row away (T0389)."""
+    assert not lists["failures"], {k: lists["cases"][k] for k in lists["failures"]}
+    assert len(lists["cases"]) >= 13
 
 
 def test_a_map_tap_refreshes_the_beacon_list() -> None:
