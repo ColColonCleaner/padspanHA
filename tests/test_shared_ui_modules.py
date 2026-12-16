@@ -237,6 +237,16 @@ def test_tag_is_a_noun_and_the_label_words_are_the_verbs() -> None:
     assert not old, old[:5]
 
 
+def test_the_objects_page_sorts_its_list_and_counts_its_ages() -> None:
+    # Objects (views/objects.js): its device list is the shared sortable table, newest first, as Overview's, with
+    # its groups formed again after each fill; its ages count up, and it keeps no age format of its own (T0389).
+    src = (_WWW / "views" / "objects.js").read_text(encoding="utf-8")
+    assert 'el("table"' not in src and "const fmtAgo" not in src
+    assert 'id: "objects-list"' in src and 'defaultSort: { key: "seen", dir: "asc" }' in src
+    assert "_objGroups = groupRows(el, sorted, tb, {" in src
+    assert "LT.liveAgeOf(ctx, o.age_s)" in src and "LT.formatAge(ageS)" in src
+
+
 def test_the_panel_dialog_tells_its_opener_about_each_close() -> None:
     panel = (_WWW / "panel.js").read_text(encoding="utf-8")
     assert 'openModal: (title, bodyNode, subtitle="", onClose=null)=>this._openModal(title, bodyNode, subtitle, onClose),' in panel

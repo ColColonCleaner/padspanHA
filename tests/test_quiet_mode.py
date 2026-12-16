@@ -69,6 +69,8 @@ def test_quiet_on_counts_and_hidden_notes(drawn):
     assert NOTE.search(on["adverts"]).group(1) == "30"
     for view in ("objects", "objectsAdv", "monitor"):
         assert NOTE.search(on[view]).group(1) == "5", view
+    # The Objects list is the shared sortable table (views/data_table.js, T0389), its rows in it.
+    assert "data-table-id=objects-list" in drawn["off"]["objectsAdv"] and "data-sort-key=seen" in drawn["off"]["objectsAdv"]
 
 
 def test_settings_says_quiet_mode_is_display_only(drawn):

@@ -14,6 +14,8 @@ const { deviceName, deviceWhat, listWhat, addressBadge, fadeFor, groupDevices, g
 // Its words in the panel's language (views/i18n.js; English is the key).
 const { t, tn } = await import(`./i18n.js${new URL(import.meta.url).search}`);
 const { ask } = await import(`./ask.js${new URL(import.meta.url).search}`);
+const DT = await import(`./data_table.js${new URL(import.meta.url).search}`);
+const LT = await import(`./live_time.js${new URL(import.meta.url).search}`);
 export function renderTags(ctx, tagsList) {
   const { el } = ctx.helpers;
   const { mode, tagFilter } = ctx.state;
@@ -151,21 +153,6 @@ export function render(ctx){
   const liveSnap = (ctx.state.live && ctx.state.live.snapshot) || null;
   const objModel = liveSnap && liveSnap.objects ? liveSnap.objects : null;
 
-  const fmtAgo = (age_s)=>{
-    const s = Number(age_s);
-    if(!isFinite(s)) return "—";
-    if(s < 1) return "<1s";
-    if(s < 60) return `${Math.round(s)}s`;
-    const m = Math.floor(s/60);
-    const rs = Math.round(s - m*60);
-    if(m < 60) return `${m}m ${rs}s`;
-    const h = Math.floor(m/60);
-    const rm = m - h*60;
-    if(h < 24) return `${h}h ${rm}m`;
-    const d = Math.floor(h/24);
-    const rh = h - d*24;
-    return `${d}d ${rh}h`;
-  };
   const fmtNum = (n)=>{
     const v = Number(n);
     if(!isFinite(v)) return "0";
@@ -193,7 +180,7 @@ export function render(ctx){
     const rec = key && _lostAndFound[key];
     if (!rec || !rec.room) return null;
     const ageS = Date.now() / 1000 - (rec.ts || 0);
-    return t("📍 {room} · {ago} ago", { room: rec.room, ago: fmtAgo(ageS) });
+    return t("📍 {room} · {ago} ago", { room: rec.room, ago: LT.formatAge(ageS) });
   };
 
   // --- Inline objects list (BLE scanner detections + entities) ---
@@ -278,19 +265,6 @@ export function render(ctx){
   });
   const objStats = el("span",{class:"muted"});
 
-  const objTbody = el("tbody",{});
-  const objTable = el("table",{class:"table"},[
-    el("thead",{}, el("tr",{},[
-      el("th",{},t("Kind")),
-      el("th",{},t("Name / Address")),
-      el("th",{},t("Signal")),
-      el("th",{},t("Last seen")),
-      el("th",{},t("Receiver")),
-      el("th",{},t("Follow")),
-      el("th",{},t("Label")),
-    ])),
-    objTbody,
-  ]);
 
   // ── Walk-to-Identify: pre-compute scores for dev/advanced mode ──────────
   // Scores are calculated once here and shared by both the table-row badges
@@ -349,7 +323,8 @@ export function render(ctx){
     const userLabel = o.user_label || "";
     const displayName = deviceName(o, "—");
     const rssi = o.rssi != null ? `${o.rssi} dBm` : "";
-    const age = o.age_s != null ? fmtAgo(o.age_s) : "";
+    // An age that counts up between snapshots (views/live_time.js, T0389).
+    const age = o.age_s != null ? LT.liveAgeOf(ctx, o.age_s) : null;
     const isPrivateBle = kind === "private_ble";
     const isIbeacon = kind === "ibeacon";
     const isAway = _isAway(o);
@@ -497,7 +472,6 @@ export function render(ctx){
       ctx.actions.showObjectDetail(o);
     });
     tr.style.opacity = String(fadeFor(o));
-    objTbody.appendChild(tr);
     _objRows.push({ node: tr, obj: o });
     return tr;
   }).filter(Boolean);
@@ -505,11 +479,29 @@ export function render(ctx){
   // Rotating addresses nobody named, gathered by kind: "169 Windows PC addresses".
   if(!ctx.state.objGroupsOpen) ctx.state.objGroupsOpen = new Set();
   const _isFollowedObj = (o) => ctx.actions.followedHas(o.address || "");
-  const _objGroups = groupRows(el, _objRows, objTbody, {
-    openKeys: ctx.state.objGroupsOpen,
-    isKept: _isFollowedObj,
-    makeShell: (content) => el("tr",{},[el("td",{colspan:"7"}, content)]),
-    reapply: () => applyObjFilter(),
+  // A sortable table, newest first, as Overview's device list (views/data_table.js, T0389). A sort draws the body
+  // again, so the groups form again after each fill, in the new order, with the same open groups.
+  let _objGroups = { refresh() {} };
+  const objTable = DT.sortableTable({ el, id: "objects-list", rows: _objRows, row: (r) => r.node,
+    defaultSort: { key: "seen", dir: "asc" },
+    columns: [
+      { key: "kind", label: t("Kind"), get: (r) => r.obj.kind || "" },
+      { key: "name", label: t("Name / Address"), get: (r) => deviceName(r.obj, "") },
+      { key: "rssi", label: t("Signal"), get: (r) => r.obj.rssi, type: "num", first: "desc" },
+      { key: "seen", label: t("Last seen"), get: (r) => r.obj.age_s, type: "num", first: "asc" },
+      { key: "receiver", label: t("Receiver") },
+      { key: "follow", label: t("Follow") },
+      { key: "label", label: t("Label"), get: (r) => r.obj.user_label || "" },
+    ],
+    after: (tb, sorted) => {
+      _objGroups = groupRows(el, sorted, tb, {
+        openKeys: ctx.state.objGroupsOpen,
+        isKept: _isFollowedObj,
+        makeShell: (content) => el("tr",{},[el("td",{colspan:"7"}, content)]),
+        reapply: () => applyObjFilter(),
+      });
+      if (typeof applyObjFilter === "function") applyObjFilter();
+    },
   });
 
   function applyObjFilter(){
