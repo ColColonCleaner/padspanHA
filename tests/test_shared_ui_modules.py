@@ -95,6 +95,21 @@ def test_a_pinned_beacon_has_one_colour_on_every_map() -> None:
     assert "background:${moved ? MOVED_FILL : PIN_FILL};" in maps
 
 
+def test_beacon_tune_gives_one_rssi_for_a_device_and_keeps_it_live() -> None:
+    """The beacon card and the bar above the map gave two RSSI values for one device: the bar read the tab's first
+    snapshot (T0389). Both read the current poll now, and each poll rewrites both in place through the panel's
+    state._liveParts hook, with no rebuild of a control. The bar's room is the placed spot's, and says so."""
+    panel = (_WWW / "panel.js").read_text(encoding="utf-8")
+    assert "const _lp = this.state._liveParts;" in panel
+    assert "if (_lp && _lp.view === this.state.view && typeof _lp.update === \"function\")" in panel
+    cal = (_WWW / "views" / "calibration.js").read_text(encoding="utf-8")
+    assert 'ctx.state._liveParts = { view: "calibration", update: () => {' in cal
+    assert cal.count('bk.key, "rssi")') == 2 and cal.count('bk.key, "seen")') == 1
+    assert "const obj = (((ctx.state.live && ctx.state.live.snapshot) || snap)?.objects?.list || []).find(o => o.key === bk.key);" in cal
+    assert 't("Placed in: {room}"' in cal and 't("Heard in this room now")' in cal
+    assert 'addMetric(t("Seen:"), t("{n}s ago"' not in cal
+
+
 def test_the_panel_dialog_tells_its_opener_about_each_close() -> None:
     panel = (_WWW / "panel.js").read_text(encoding="utf-8")
     assert 'openModal: (title, bodyNode, subtitle="", onClose=null)=>this._openModal(title, bodyNode, subtitle, onClose),' in panel

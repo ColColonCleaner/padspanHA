@@ -2611,6 +2611,13 @@ class PadSpanHaApp extends HTMLElement {
       this.state.timing.lastRefreshMs = Math.round(performance.now() - t0);
       _pollOk = true;
       this._updateBadges();
+      // A page drawn once keeps its live values current in place (T0389): it registers
+      // state._liveParts = { view, update }, and each poll calls update() while that page shows. The update
+      // rewrites text and marks only, never a control, so nothing moves under the pointer.
+      const _lp = this.state._liveParts;
+      if (_lp && _lp.view === this.state.view && typeof _lp.update === "function") {
+        try { _lp.update(); } catch(e) { console.warn("PadSpan: live values update failed", e); }
+      }
 
       // Re-render views that show live data.
       // Overview uses its own efficient _isoUpdateObjects() path (no full rebuild)

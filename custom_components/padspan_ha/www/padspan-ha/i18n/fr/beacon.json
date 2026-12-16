@@ -242,5 +242,10 @@
 "{n} placed": "{n} placés",
 "Every BLE object here is placed. Placed Beacons below lists each one.": "Chaque objet BLE ici est placé. Balises placées, ci-dessous, les liste tous.",
 "{name}'s beacon, server: {x}, {y} m": "Balise de {name}, serveur : {x}, {y} m",
-"Pos: {pos}": "Pos. : {pos}"
+"Pos: {pos}": "Pos. : {pos}",
+"Pinned: {name} keeps this spot.": "Épinglé : {name} garde cet endroit.",
+"Placed in: {room}": "Placé dans : {room}",
+"Heard in this room now": "Entendu dans cette pièce maintenant",
+"The room of its placed spot": "La pièce de son emplacement placé",
+"{age} ago": "il y a {age}"
 }

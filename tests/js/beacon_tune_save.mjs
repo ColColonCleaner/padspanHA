@@ -39,6 +39,7 @@ const SAVE_BEACONS = cut("  async function _saveBeacons(mapIds) {", "\n  }\n");
 const SAVE_BUTTON = cut('  saveBtn.addEventListener("click", async () => {', "\n  });\n", "Object.keys(bs.dirtyMaps)");
 const AUTO_SAVE = cut("  async function _autoSaveAndStartTimer(bkObj, mapId) {", "\n  }\n");
 const PLACE = cut("  function _placeBeaconOnMap(m, nx, ny) {", "\n  }\n");
+const PIN_NOW = cut("  async function _pinNow(bk, mapId) {", "\n  }\n");
 
 const P = await import(pathToFileURL(join(VIEWS, "tune_save_plan.js")).href);
 const S = await import(pathToFileURL(join(VIEWS, "stack_transform.js")).href);
@@ -77,8 +78,8 @@ function tab({ maps, objects = [], pins = {}, follows = [] }) {
     "const _startLiveTimer = (bk, mapId) => captures.push(bk.key);",
     // calibration.js _heldNamed gives each held row its shown name; here the rows keep their labels.
     "const _heldNamed = (c, held) => (held || []);",
-    ROOM_CENTROID, IS_FOLLOWED, AUTO_PIN, SAVE_BEACONS, SAVE_BUTTON, AUTO_SAVE, PLACE,
-    "return { _autoPinTracked, _placeBeaconOnMap, _autoSaveAndStartTimer };",
+    ROOM_CENTROID, IS_FOLLOWED, AUTO_PIN, SAVE_BEACONS, SAVE_BUTTON, AUTO_SAVE, PLACE, PIN_NOW,
+    "return { _autoPinTracked, _placeBeaconOnMap, _autoSaveAndStartTimer, _pinNow };",
   ].join("\n");
   // Every tune_save_plan export, as calibration.js imports them.
   const plan = Object.keys(P).filter(n => n.startsWith("tune"));
@@ -108,6 +109,7 @@ function tab({ maps, objects = [], pins = {}, follows = [] }) {
       await fns._autoSaveAndStartTimer(bk, "m1");
     },
     save: async () => { await saveBtn._fn(); },
+    pinNow: (bk, mapId) => fns._pinNow(bk, mapId),
     // Its row's "Pin here: it never moves" ticked (calibration.js _refreshBeaconList).
     tick: (key) => {
       const bk = bs.draftBeacons.m1.find(b => b.key === key);
@@ -183,6 +185,28 @@ const out = {};
   T.bs.dirtyMaps.m1 = true;
   await T.save();
   out.saveHeld = T.report();
+}
+
+// The pin box's tick pins at once (_pinNow), with no Save (T0389): a row shown at its room's centre and dragged to
+// its real spot is pinned there. A followed device is held back, as at a save, and nothing is written.
+{
+  const objects = [
+    { key: "ble:EE:A8:21:A5:38:AC", kind: "ble", address: "EE:A8:21:A5:38:AC", user_label: "Climate - Basement 3", room: "Kitchen" },
+    { key: "ble:AA:BB:CC:DD:EE:07", kind: "ble", address: "AA:BB:CC:DD:EE:07", user_label: "Gym bag", room: "Kitchen" },
+  ];
+  const T = tab({ maps: [{ id: "m1", floor_id: "main", beacons: [],
+    room_bounds: { Kitchen: { type: "circle", cx: 0.5, cy: 0.5 } } }], objects, follows: ["AA:BB:CC:DD:EE:07"] });
+  T.autoPin();
+  const sensor = T.bs.draftBeacons.m1.find(b => b.key === "ble:EE:A8:21:A5:38:AC");
+  sensor.x = 0.2; sensor.y = 0.9;                    // dragged off the room centre
+  delete sensor._tracked; sensor._pin = true;        // the change handler's tick
+  const pinned = await T.pinNow(sensor, "m1");
+  const bag = T.bs.draftBeacons.m1.find(b => b.key === "ble:AA:BB:CC:DD:EE:07");
+  delete bag._tracked; bag._pin = true;
+  const held = await T.pinNow(bag, "m1");
+  out.pinNow = { ...T.report(), pinned, held: held.held ? held.held.map(h => h.reason) : null,
+    sensorCall: T.ctx.state.model.beacon_positions_m["ble:EE:A8:21:A5:38:AC"] || null,
+    callArgs: T.calls.map(c => ({ key: c.key, x_m: c.x_m, y_m: c.y_m })) };
 }
 
 console.log(JSON.stringify(out));

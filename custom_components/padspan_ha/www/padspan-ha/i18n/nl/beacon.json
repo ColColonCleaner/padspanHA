@@ -242,5 +242,10 @@
 "{n} placed": "{n} geplaatst",
 "Every BLE object here is placed. Placed Beacons below lists each one.": "Elk BLE-object hier is geplaatst. Geplaatste bakens hieronder toont ze allemaal.",
 "{name}'s beacon, server: {x}, {y} m": "Baken van {name}, server: {x}, {y} m",
-"Pos: {pos}": "Pos.: {pos}"
+"Pos: {pos}": "Pos.: {pos}",
+"Pinned: {name} keeps this spot.": "Vastgezet: {name} houdt deze plek.",
+"Placed in: {room}": "Geplaatst in: {room}",
+"Heard in this room now": "Nu in deze kamer gehoord",
+"The room of its placed spot": "De kamer van zijn geplaatste plek",
+"{age} ago": "{age} geleden"
 }

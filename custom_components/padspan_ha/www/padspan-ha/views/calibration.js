@@ -4931,6 +4931,32 @@ function _beaconTuneTab(ctx, el, cs, calData) {
   ctrlRow.appendChild(hgSlider);
   ctrlRow.appendChild(hgLbl);
 
+  // One beacon pinned now, where its row stands: the pin box's tick. The same plan as a save
+  // (tuneBeaconWrites) with this row alone, so a phone or a followed device is held back as there.
+  // { ok } | { held: [...] } | { refused: true } | { why }.
+  async function _pinNow(bk, mapId) {
+    const m = maps_list.find(mm => mm.id === mapId);
+    if (!m) return { refused: true };
+    const guard = { pinned: {}, objs: new Map((snap?.objects?.list || []).map(o => [o.key, o])),
+      followedHas: ctx.actions.followedHas };
+    const plan = tuneBeaconWrites(m, [bk], (ctx.state.model && ctx.state.model.map_transforms) || {}, {}, guard);
+    if (plan.held.length) return { held: plan.held };
+    if (plan.refused || plan.invalid.length || !plan.writes.length) return { refused: true };
+    const w = plan.writes[0];
+    try {
+      const r = await ctx.actions.callWS({ type: "padspan_ha/fabric_beacon_position_set",
+        key: w.key, x_m: w.x_m, y_m: w.y_m, floor_id: w.floor_id, kind: w.kind, label: w.label });
+      if (r && r.ok === false) return { why: "" };
+      (bs.editBaseline[mapId] = bs.editBaseline[mapId] || {})[w.key] = { x: w.x, y: w.y };
+      const lm = ctx.state.model || (ctx.state.model = {});
+      const bpm = lm.beacon_positions_m || (lm.beacon_positions_m = {});
+      bpm[w.key] = Object.assign({}, bpm[w.key] || {}, { x_m: w.x_m, y_m: w.y_m, floor_id: w.floor_id, room: (r && r.room) || "" });
+      return { ok: true };
+    } catch (e) {
+      return { why: ctx.helpers.errorText(e) };
+    }
+  }
+
   // Write the beacons placed, dragged or relocated on these maps to the
   // fabric, in metres (issue #89: this wrote nothing, and the toast said
   // "saved"). Only what differs from the baseline goes (tuneBeaconWrites);
@@ -5885,6 +5911,29 @@ function _beaconTuneTab(ctx, el, cs, calData) {
 
   // ── Selected beacon info panel ──────────────────────────────────────────
   const infoCard = document.createElement("div");
+  // The live values on this tab, {node, key, kind: "rssi" | "seen"}: each poll rewrites them in place from the
+  // current snapshot, so the beacon card and the bar above the map never give two values for one device (panel.js
+  // state._liveParts, T0389). Text and moments only: no control is drawn again under the pointer.
+  const _liveMarks = [];
+  const _markLive = (node, key, kind) => { _liveMarks.push({ node, key, kind }); return node; };
+  ctx.state._liveParts = { view: "calibration", update: () => {
+    if (!infoCard.isConnected) return;
+    const list = (ctx.state.live && ctx.state.live.snapshot && ctx.state.live.snapshot.objects
+      && ctx.state.live.snapshot.objects.list) || [];
+    const byKey = new Map(list.map(o => [o.key, o]));
+    const kept = _liveMarks.filter(m => m.node.isConnected);
+    _liveMarks.length = 0;
+    _liveMarks.push(...kept);
+    for (const m of kept) {
+      const o = byKey.get(m.key);
+      if (!o) continue;
+      if (m.kind === "rssi" && o.rssi != null) m.node.textContent = `${o.rssi} dBm`;
+      if (m.kind === "seen") {
+        const at = LT.momentOf(ctx, o.age_s);
+        if (at != null) m.node.setAttribute("data-since", String(Math.round(at)));
+      }
+    }
+  } };
   infoCard.style.cssText = "background:#0d1f14;border:1px solid #1b3526;border-radius:8px;padding:10px 14px;font-size:12px;color:#a7f3d0;min-height:24px";
   function _refreshInfo() {
     if (!bs.selectedBk) {
@@ -5896,7 +5945,8 @@ function _beaconTuneTab(ctx, el, cs, calData) {
     if (!bk) { infoCard.textContent = t("Beacon not found."); return; }
     const mapObj = maps_list.find(m => m.id === bs.selectedBk.mapId);
     const detectedRoom = mapObj ? _detectRoom(bk.x, bk.y, mapObj) : "";
-    const obj = (snap?.objects?.list || []).find(o => o.key === bk.key);
+    // The current poll's object, as the beacon's card reads it: the tab's first snapshot gave an old RSSI here (T0389).
+    const obj = (((ctx.state.live && ctx.state.live.snapshot) || snap)?.objects?.list || []).find(o => o.key === bk.key);
     const lastRssi = obj?.rssi != null ? `${obj.rssi} dBm` : "\u2014";
     infoCard.innerHTML = "";
     const infoLine = document.createElement("div");
@@ -5908,12 +5958,17 @@ function _beaconTuneTab(ctx, el, cs, calData) {
     const lines = [
       `<b style="color:#5eead4">${_esc(_bkName(ctx, bk))}</b>`,
       _esc(t("Floor: {floor}", { floor: _bkFloor })),
-      _esc(t("Room: {room}", { room: _bkRoom || "\u2014" })),
+      // The room of its placed spot, which the card's room badge (heard now) can differ from: its own words (T0389).
+      _esc(t("Placed in: {room}", { room: _bkRoom || "\u2014" })),
       _esc(t("Position: {pos}", { pos: _bkPos })),
-      `RSSI: ${_esc(lastRssi)}`,
-      _esc(t("Kind: {kind}", { kind: bk.kind || "ble" })),
     ];
-    infoLine.innerHTML = `<span>${lines.join(" &nbsp;\u00b7&nbsp; ")}</span>`;
+    // The RSSI is a live value (_markLive): the poll keeps it equal to the card's.
+    const rssiVal = _markLive(Object.assign(document.createElement("span"), { textContent: lastRssi }), bk.key, "rssi");
+    const lineSpan = document.createElement("span");
+    lineSpan.innerHTML = `${lines.join(" &nbsp;\u00b7&nbsp; ")} &nbsp;\u00b7&nbsp; RSSI: `;
+    lineSpan.appendChild(rssiVal);
+    lineSpan.appendChild(document.createTextNode(` \u00a0\u00b7\u00a0 ${t("Kind: {kind}", { kind: bk.kind || "ble" })}`));
+    infoLine.appendChild(lineSpan);
     const posHelp = document.createElement("button");
     posHelp.style.cssText = "background:none;border:1px solid #4a6052;color:#94a3b8;cursor:pointer;font-size:11px;font-weight:700;width:18px;height:18px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;margin-left:6px;padding:0;flex-shrink:0;line-height:1";
     posHelp.textContent = "?";
@@ -6403,11 +6458,26 @@ function _beaconTuneTab(ctx, el, cs, calData) {
         pinCb.setAttribute("data-beacon-pin", bk.key);
         pinLab.addEventListener("click", (e) => e.stopPropagation());
         pinCb.addEventListener("change", async () => {
+          // A tick pins at once, where the beacon stands, as an untick unpins at once below. A tick that waited
+          // for Save left a beacon unpinned when the page was left or redrawn first, and it went back to its
+          // room's centre (T0389, Climate - Basement 3).
           if (pinCb.checked) {
             delete bk._tracked;
             bk._pin = true;
-            bs.dirtyMaps[map.id] = true;
-            _refreshDirtyLabel();
+            pinCb.disabled = true;
+            const res = await _pinNow(bk, map.id);
+            if (!res.ok) {
+              bk._pin = false;
+              pinCb.checked = false;
+              ctx.toast(res.held ? tuneBeaconHeldText(_heldNamed(ctx, res.held), false)
+                : res.refused ? t("Beacon position not saved: this map isn't placed in metres yet. Place it in Mapping first.")
+                : t("That didn't work: {why}", { why: res.why || "" }), true);
+            } else {
+              ctx.toast(t("Pinned: {name} keeps this spot.", { name: _bkName(ctx, bk) }));
+            }
+            pinCb.disabled = false;
+            _refreshBeaconList();
+            _refreshSVG();
             return;
           }
           bk._pin = false;
@@ -6623,6 +6693,8 @@ function _beaconTuneTab(ctx, el, cs, calData) {
         const rc = roomColorFn(roomName);
         roomBadge.style.cssText = `font-size:10px;padding:1px 6px;border-radius:3px;background:${ctx.helpers.roomColorAlpha(rc, "18")};color:${rc};border:1px solid ${ctx.helpers.roomColorAlpha(rc, "40")}`;
         roomBadge.textContent = roomName;
+        // The room PadSpan hears it in now; the bar above the map gives the room of its placed spot (T0389).
+        roomBadge.title = obj?.room ? t("Heard in this room now") : t("The room of its placed spot");
         badgeRow.appendChild(roomBadge);
       }
       // Live / Timer badge
@@ -6669,8 +6741,22 @@ function _beaconTuneTab(ctx, el, cs, calData) {
       // The percent help only beside a percent: a plan with no scale.
       if (_posTxt.endsWith("%")) posMetric.appendChild(posHelp2);
       metricsRow.appendChild(posMetric);
-      if (obj?.rssi != null) addMetric(t("RSSI:"), `${obj.rssi} dBm`, obj.rssi > -70 ? "#52b788" : obj.rssi > -85 ? "#f59e0b" : "#f87171");
-      if (obj?.age_s != null) addMetric(t("Seen:"), t("{n}s ago", { n: Math.round(obj.age_s) }), obj.age_s < 30 ? "#52b788" : obj.age_s < 120 ? "#f59e0b" : "#f87171");
+      // The RSSI and the age stay current between redraws: each poll rewrites each _markLive value (state._liveParts), and
+      // the age counts up by itself (views/live_time.js) from its moment, which each poll sets again (T0389).
+      if (obj?.rssi != null) {
+        addMetric(t("RSSI:"), `${obj.rssi} dBm`, obj.rssi > -70 ? "#52b788" : obj.rssi > -85 ? "#f59e0b" : "#f87171");
+        _markLive(metricsRow.lastChild.lastChild, bk.key, "rssi");
+      }
+      if (obj?.age_s != null) {
+        const seen = document.createElement("span");
+        seen.style.cssText = "white-space:nowrap";
+        seen.appendChild(Object.assign(document.createElement("span"), { textContent: t("Seen:") + " " }));
+        seen.firstChild.style.color = "#64748b";
+        const age = _markLive(LT.liveAgeOf(ctx, obj.age_s, t("{age} ago", { age: "{age}" })), bk.key, "seen");
+        age.style.color = "#d1d5db";
+        seen.appendChild(age);
+        metricsRow.appendChild(seen);
+      }
       if (obj?.knn_confidence != null) addMetric(t("Conf:"), `${(obj.knn_confidence*100).toFixed(0)}%`, obj.knn_confidence > 0.7 ? "#52b788" : "#f59e0b");
       if (obj?.sources?.length) addMetric(t("Receivers:"), String(obj.sources.length));
       rightCol.appendChild(metricsRow);
