@@ -99,45 +99,67 @@ class _DecisionTree:
         n_feat = max(1, int(self.n_features * self.max_features))
         feat_candidates = self._rng.sample(range(self.n_features), min(n_feat, self.n_features))
 
+        # The split search (T0389): one sweep per feature over its sorted values, with running sums of y and y^2,
+        # gives each threshold's gain in O(n log n). The old search walked every index again for each threshold,
+        # O(n^2): 58 s for one training on a house of 1318 points, in pure Python, which starved Home Assistant's
+        # event loop. The sweep's gain differs from the exact one only by rounding, so it picks the candidates,
+        # and the old rule picks among them: the exact gain (the mean-subtracted sums), the features in their
+        # sampled order and the thresholds rising, a strictly greater gain winning. The trees stay the same.
+        sweeps: list[tuple[int, float, float]] = []      # (feature, threshold, gain from the sums)
+        top = 0.0
+        for f in feat_candidates:
+            # Collect unique values for this feature, ignoring MISSING_RSSI
+            real_n = sum(1 for i in indices if X[i][f] > MISSING_RSSI + 1)
+            if real_n < self.min_leaf:
+                continue  # too few real readings — skip this scanner
+            order = sorted(indices, key=lambda i: X[i][f])
+            n = len(order)
+            total = sum(y[i] for i in order)
+            total_sq = sum(y[i] * y[i] for i in order)
+            ls = lsq = 0.0
+            for p in range(1, n):
+                yi = y[order[p - 1]]
+                ls += yi
+                lsq += yi * yi
+                lo, hi = X[order[p - 1]][f], X[order[p]][f]
+                if lo == hi:
+                    continue   # not between two unique values
+                # Skip thresholds near MISSING_RSSI — splits "heard vs not heard"
+                # are uninformative and cause clumping
+                if lo <= MISSING_RSSI + 1:
+                    continue
+                if p < self.min_leaf or n - p < self.min_leaf:
+                    continue
+                rs, rsq = total - ls, total_sq - lsq
+                gain = var - (lsq - ls * ls / p) - (rsq - rs * rs / (n - p))
+                sweeps.append((f, (lo + hi) / 2.0, gain))
+                top = max(top, gain)
+
         best_gain = 0.0
         best_feat = -1
         best_thresh = 0.0
         best_left: list[int] = []
         best_right: list[int] = []
-
-        for f in feat_candidates:
-            # Collect unique values for this feature, ignoring MISSING_RSSI
-            real_vals = [X[i][f] for i in indices if X[i][f] > MISSING_RSSI + 1]
-            if len(real_vals) < self.min_leaf:
-                continue  # too few real readings — skip this scanner
-            fvals = sorted(set(X[i][f] for i in indices))
-            if len(fvals) < 2:
-                continue
-            # Try midpoints between sorted unique values
-            for vi in range(len(fvals) - 1):
-                # Skip thresholds near MISSING_RSSI — splits "heard vs not heard"
-                # are uninformative and cause clumping
-                if fvals[vi] <= MISSING_RSSI + 1:
-                    continue
-                thresh = (fvals[vi] + fvals[vi + 1]) / 2.0
-                left_idx = [i for i in indices if X[i][f] <= thresh]
-                right_idx = [i for i in indices if X[i][f] > thresh]
-                if len(left_idx) < self.min_leaf or len(right_idx) < self.min_leaf:
-                    continue
-                # Variance reduction
-                lvals = [y[i] for i in left_idx]
-                rvals = [y[i] for i in right_idx]
-                lmean = sum(lvals) / len(lvals)
-                rmean = sum(rvals) / len(rvals)
-                lvar = sum((v - lmean) ** 2 for v in lvals)
-                rvar = sum((v - rmean) ** 2 for v in rvals)
-                gain = var - lvar - rvar
-                if gain > best_gain:
-                    best_gain = gain
-                    best_feat = f
-                    best_thresh = thresh
-                    best_left = left_idx
-                    best_right = right_idx
+        slack = 1e-6 * max(1.0, abs(var))
+        for f, thresh, fast in sweeps:
+            if fast < top - slack:
+                continue   # cannot be the best: its exact gain is below the top one's
+            left_idx = [i for i in indices if X[i][f] <= thresh]
+            right_idx = [i for i in indices if X[i][f] > thresh]
+            # Variance reduction
+            lvals = [y[i] for i in left_idx]
+            rvals = [y[i] for i in right_idx]
+            lmean = sum(lvals) / len(lvals)
+            rmean = sum(rvals) / len(rvals)
+            lvar = sum((v - lmean) ** 2 for v in lvals)
+            rvar = sum((v - rmean) ** 2 for v in rvals)
+            gain = var - lvar - rvar
+            if gain > best_gain:
+                best_gain = gain
+                best_feat = f
+                best_thresh = thresh
+                best_left = left_idx
+                best_right = right_idx
 
         if best_feat < 0:
             return node  # no valid split

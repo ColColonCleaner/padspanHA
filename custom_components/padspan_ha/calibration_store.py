@@ -27,6 +27,7 @@ import hashlib
 import logging
 import math
 import os
+import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any
@@ -223,6 +224,12 @@ class CalibrationStore:
     _rf_changes = 0
     _rf_trained_at = -1     # never trained: out of date until it is
     _rf_task = None         # asyncio.Task | None
+    # The background trainings start at least this far apart (T0389). The automatic points of 26 pinned beacons came
+    # about every 23 s, and each made the forest out of date, so it trained without a pause: pure Python, holding
+    # the interpreter's lock, and Home Assistant's watchdog restarted it 6 times in 2 hours. The forest learns the
+    # newest points within this gap. The retrain button and the first training after a start are not held.
+    _rf_gap_s = 600.0
+    _rf_last_start = float("-inf")   # time.monotonic() of the last background training's start
 
     def __init__(self, hass: HomeAssistant) -> None:
         self.hass = hass
@@ -1440,6 +1447,7 @@ class CalibrationStore:
         background if the setting uses the forest and it is out of date. The
         coordinator matches calibration points (k-NN) until it is trained."""
         if self._active_algorithm() == "rf" and self.rf_stale:
+            self._rf_last_start = float("-inf")   # asked for now: no gap held (_rf_gap_s)
             self._rf_train_soon()
 
     def _rf_train_soon(self) -> None:
@@ -1456,6 +1464,11 @@ class CalibrationStore:
             # the auto points right after it adds one.
             await asyncio.sleep(0)
             while self.rf_stale and self._active_algorithm() == "rf":
+                wait = self._rf_last_start + self._rf_gap_s - time.monotonic()
+                if wait > 0:
+                    await asyncio.sleep(wait)
+                    continue   # the setting or the points may have changed meanwhile
+                self._rf_last_start = time.monotonic()
                 await self._async_train_rf()
         except Exception as err:  # noqa: BLE001 - logged; positioning keeps k-NN
             _quiet_error("calibration_store:rf_background")

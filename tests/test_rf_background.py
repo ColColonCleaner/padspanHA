@@ -91,6 +91,7 @@ def _store(house: _House, n_points: int = 0) -> CalibrationStore:
     store.data = {"points": [], "model": {}}
     store._rf = RandomForestLocator()
     store._model = None
+    store._rf_gap_s = 0.0      # the cases below count trainings; the gap between them has its own cases at the end
     for i in range(n_points):
         store.data["points"].append(store._clean_point(_point(i)))
     house.data[DOMAIN][DATA_CALIBRATION] = store
@@ -425,3 +426,43 @@ async def test_the_snapshot_says_what_the_forest_is_doing() -> None:
         cs = conn.send_result.call_args.args[1]["snapshot"]["calibration_status"]
         assert cs["rf_state"] == want, algorithm
         assert cs["rf_trained"] is (algorithm == "rf")
+
+
+# ── The gap between background trainings (T0389) ─────────────────────────────
+# The owner's house, 2026-12-16: automatic points about every 23 s kept the forest training without a pause, and
+# Home Assistant's watchdog restarted it 6 times in 2 hours. The background trainings start _rf_gap_s apart.
+
+async def test_points_inside_the_gap_wait_for_it_then_train_once() -> None:
+    house = _House("rf")
+    store = _store(house, 5)
+    store._rf_gap_s = 0.3
+    await store.async_add_point(_point(5))
+    await asyncio.sleep(0.05)
+    assert len(house.trainings) == 1                       # the first one at once
+    for i in range(6, 12):
+        await store.async_add_point(_point(i))
+    await asyncio.sleep(0.05)
+    assert len(house.trainings) == 1 and store.rf_stale   # the new points wait for the gap
+    await house.settle()
+    assert len(house.trainings) == 2 and house.trainings[-1] == sorted(f"p{i}" for i in range(12))
+    assert not store.rf_stale
+
+
+async def test_switching_to_rf_or_the_retrain_button_is_not_held_by_the_gap() -> None:
+    house = _House("rf")
+    store = _store(house, 5)
+    store._rf_gap_s = 600.0
+    await store.async_add_point(_point(5))
+    await house.settle()
+    assert len(house.trainings) == 1
+    await store.async_add_point(_point(6))
+    await asyncio.sleep(0.05)
+    assert len(house.trainings) == 1                       # held: 600 s
+    for t in house.tasks:
+        t.cancel()
+    await asyncio.gather(*house.tasks, return_exceptions=True)
+    store.rf_train_if_used()                               # a switch to "rf", or a start
+    await asyncio.sleep(0.05)
+    assert len(house.trainings) == 2
+    await store._async_train_rf()                          # the retrain button
+    assert len(house.trainings) == 3
