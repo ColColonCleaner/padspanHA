@@ -65,7 +65,7 @@ from .espresense_mqtt import random_kind_id as _espresense_random_kind
 from .merge_guard import MergeGuard
 from .receiver_beacons import RECEIVER_BEACON_UUID, receiver_beacon_key
 from .perf_sampler import record_duration
-from .presence_rules import away_timeout_s, is_away
+from .presence_rules import away_timeout_s, is_away, mark_departed
 from .util import ha_device_config_entries, ha_devices
 from .ws_common import (
     RadioDeviceIndex,
@@ -3915,32 +3915,25 @@ async def ws_live_snapshot(hass: HomeAssistant, connection, msg) -> None:
         if _lost_and_found:
             _prune_lost_and_found_strangers(hass, _lost_and_found,
                                             (snap.get("objects") or {}).get("list") or [])
-        for _obj in (snap.get("objects") or {}).get("list") or []:
-            if not is_away(_obj, _away_s):
-                continue
-            if _obj.get("room"):
-                _obj["last_room"] = _obj["room"]
-                # Persistent lost-and-found (gap #10, best-in-class
-                # roadmap): the same one-time-per-transition moment
-                # `last_room` is set is exactly when a confirmation is
-                # worth persisting — the underlying room already goes
-                # blank right after, so this does not re-fire every poll.
-                if _lost_and_found:
-                    _key = _obj.get("key") or ""
-                    if _key:
-                        await _lost_and_found.record(
-                            _key, _obj["room"],
-                            label=_obj.get("user_label") or _obj.get("name"),
-                            padspan_id=_obj.get("padspan_id"),
-                            seen_at=time.time() - float(_obj.get("age_s") or 0),
-                            # Followed counts too: the Follow button needs
-                            # no label, and the prune keeps followed devices.
-                            identified=(obj_is_identified(_obj)
-                                        or str(_obj.get("address") or "").upper() in _lf_followed
-                                        or _key.upper() in _lf_followed),
-                        )
-            _obj["room"] = ""
-            _obj["away"] = True
+        for _obj in mark_departed((snap.get("objects") or {}).get("list") or [], _away_s):
+            # Persistent lost-and-found (gap #10, best-in-class
+            # roadmap): the same one-time-per-transition moment
+            # `last_room` is set is exactly when a confirmation is
+            # worth persisting — the room is blank already, so this
+            # does not re-fire every poll.
+            _key = _obj.get("key") or ""
+            if _lost_and_found and _key:
+                await _lost_and_found.record(
+                    _key, _obj["last_room"],
+                    label=_obj.get("user_label") or _obj.get("name"),
+                    padspan_id=_obj.get("padspan_id"),
+                    seen_at=time.time() - float(_obj.get("age_s") or 0),
+                    # Followed counts too: the Follow button needs
+                    # no label, and the prune keeps followed devices.
+                    identified=(obj_is_identified(_obj)
+                                or str(_obj.get("address") or "").upper() in _lf_followed
+                                or _key.upper() in _lf_followed),
+                )
     except Exception as _away_err:
         _LOGGER.warning("Away marking failed: %s", _away_err, exc_info=True)
 

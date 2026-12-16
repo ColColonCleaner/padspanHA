@@ -21,6 +21,7 @@ from custom_components.padspan_ha.presence_rules import (
     DEFAULT_AWAY_TIMEOUT_M,
     away_timeout_s,
     is_away,
+    mark_departed,
 )
 
 _ROOT = Path(__file__).resolve().parents[1] / "custom_components" / "padspan_ha"
@@ -238,22 +239,26 @@ def test_the_snapshot_clears_the_room_of_a_departed_object():
     moves to `last_room`, and `away` says so. Anything reading `room` is then
     correct by construction — including code not written yet.
     """
+    # Run (presence_rules.mark_departed): this test read snapshot_builder.py as text before (T0389).
+    car = {"key": "ble:C", "kind": "ble", "room": "Garage", "age_s": 3600.0}
+    phone = {"key": "ble:P", "kind": "ble", "room": "Kitchen", "age_s": 4.0}
+    roomless = {"key": "ble:R", "kind": "ble", "room": "", "last_room": "Hall", "age_s": 3600.0}
+    entity = {"key": "entity:x", "kind": "entity", "room": "Office", "age_s": 3600.0}
+    left = mark_departed([car, phone, roomless, entity], 300.0)
+    assert car["room"] == "" and car["last_room"] == "Garage" and car["away"] is True, car
+    assert phone["room"] == "Kitchen" and "away" not in phone, "an object heard now lost its room"
+    assert roomless["last_room"] == "Hall" and roomless["away"] is True, "a roomless departed object lost last_room"
+    assert entity["room"] == "Office", "only radio objects can be away (is_away)"
+    assert left == [car], "only the object that left a room is handed back for lost-and-found"
+    # The panel's snapshot is where it runs, on its own copy.
     src = (_ROOT / "snapshot_builder.py").read_text(encoding="utf-8")
-    blk = src[src.index("# ── `room` is PRESENT TENSE"):]
-    blk = blk[:blk.index("# Rebuild room_tag_map")]
-    assert "is_away(_obj" in blk, "the snapshot does not test for away"
-    assert '_obj["last_room"]' in blk, "where it was last seen is discarded"
-    assert '_obj["room"] = ""' in blk, (
-        "a departed object still carries its old room as its CURRENT room, so "
-        "every display surface will assert it is still there"
-    )
-    assert '_obj["away"] = True' in blk, "nothing marks the object as away"
+    assert "mark_departed((snap.get(\"objects\") or {}).get(\"list\") or [], _away_s)" in src
 
 
 def test_the_room_is_cleared_before_occupancy_is_rebuilt():
     """Order matters: occupancy is derived from the same field."""
     src = (_ROOT / "snapshot_builder.py").read_text(encoding="utf-8")
-    clear = src.index('_obj["room"] = ""')
+    clear = src.index("mark_departed((snap.get(")
     rebuild = src.index("_rtm_fresh: dict[str, list[str]] = {}")
     assert clear < rebuild, (
         "occupancy is rebuilt before departed rooms are cleared, so a "
