@@ -90,7 +90,16 @@ def test_companion_phones_reads_each_transmitter_and_its_device_trackers(monkeyp
     assert ws_companion.companion_phones(NS(states=NS(get=states.get, async_all=lambda domain: []))) == {}
 
 
-def test_the_estimate_reads_the_companion_phones() -> None:
-    src = open("custom_components/padspan_ha/ws_occupancy.py", encoding="utf-8").read()
-    assert "objects = [dict(o) for o in _seen_objects(hass, pc_data, companions)]" in src
-    assert '_irk_phones(objects, people, _sd.get("atlas_3d_carries"), companions)' in src
+def test_the_estimate_reads_the_companion_phones(monkeypatch) -> None:
+    """The whole estimate, phones only: an unlabelled Companion App phone in the Office is its person,
+    and the same key with no Companion App behind it counts nobody."""
+    from tests.test_occupancy_people import _estimate, _hass, _obj as _seen
+
+    phone = _seen(PHONE, "ibeacon", room="Office")
+    h = _hass(monkeypatch, objects={PHONE: phone}, settings={"occupancy_hybrid_enabled": False})
+    monkeypatch.setattr(O, "_companion_owners", lambda _h: {PHONE: (set(DANIEL), "Daniel Gradinjan")})
+    res = _estimate(h)
+    assert [(p["name"], p["room"]) for p in res["people"]] == [("Daniel Gradinjan", "Office")]
+    assert res["total_estimate"] == 1
+    monkeypatch.setattr(O, "_companion_owners", lambda _h: {})
+    assert _estimate(h)["total_estimate"] == 0

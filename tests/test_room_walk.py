@@ -356,10 +356,41 @@ async def test_the_one_time_default_is_saved_once_calibration_loads():
     assert "async_room_walk_default_once(cal_store.data" in init[at:init.index("return (DATA_CALIBRATION", at)]
 
 
-def test_restore_and_bright_import_keep_the_stamp():
-    cc = Path(__file__).resolve().parents[1] / "custom_components" / "padspan_ha"
-    for name in ("ws_backup.py", "bright_import.py"):
-        assert 'data["room_walk_default_v1_applied"] = True' in (cc / name).read_text(encoding="utf-8"), name
+def test_a_restore_keeps_the_stamp(monkeypatch):
+    """A backup from before the one-time "Walk a room on" does not run it again over a choice made since."""
+    import homeassistant.helpers.storage as _hs
+    from custom_components.padspan_ha import ws_backup
+    from custom_components.padspan_ha.const import SETTINGS_STORE_KEY
+    from tests.test_conversion import _FakeStore, _run
+    from tests.test_telemetry import _hass
+    _FakeStore.saved = {}
+    monkeypatch.setattr(_hs, "Store", _FakeStore)
+    bk = {"backups": [{"id": "bk1", "created_at": "2026-01-01T00:00:00+00:00", "version": "0.38.80",
+                       "note": "", "map_images": {},
+                       "stores": {SETTINGS_STORE_KEY: {"quiet_mode": True, "room_walk_default_v1_applied": False}}}]}
+    monkeypatch.setattr(ws_backup, "_load_backups", AsyncMock(return_value=bk))
+    h = _hass()
+    h.data[DOMAIN][DATA_SETTINGS].data.update(room_walk_default_v1_applied=True)
+    _run(ws_backup.ws_store_backup_restore(h, MagicMock(), {"id": 1, "backup_id": "bk1",
+                                                              "store_keys": [SETTINGS_STORE_KEY]}))
+    after = h.data[DOMAIN][DATA_SETTINGS].data
+    assert after["quiet_mode"] is True, "the restore did not run"
+    assert after["room_walk_default_v1_applied"] is True
+    assert _FakeStore.saved[SETTINGS_STORE_KEY]["room_walk_default_v1_applied"] is True
+
+
+def test_a_bright_import_keeps_the_stamp(tmp_path, monkeypatch):
+    from custom_components.padspan_ha import bright_import as bi
+    from custom_components.padspan_ha.const import SETTINGS_STORE_KEY
+    from tests.test_bright_import import _FileStore, _backup_ok, _import, _read_target, _write_bright
+    from tests.test_bright_import import _hass as _bright_hass
+    monkeypatch.setattr(bi, "Store", _FileStore)
+    _write_bright(tmp_path, "settings", {"lights_showcase": True})
+    h = _bright_hass(tmp_path, settings={"room_walk_default_v1_applied": True})
+    res = _import(h, _backup_ok)
+    assert res["ok"], res
+    s = _read_target(tmp_path, SETTINGS_STORE_KEY)
+    assert s["lights_showcase"] is True and s["room_walk_default_v1_applied"] is True
 
 
 def test_the_tab_and_the_module_only_load_when_on():
