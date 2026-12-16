@@ -59,6 +59,22 @@ def test_panel_defaults_and_c3():
 
 
 def test_vote_requirement_never_exceeds_the_window():
+    """Run (presence_rules.required_votes), where this test read two lines of the poll as text before (T0389)."""
+    from custom_components.padspan_ha.presence_rules import required_votes
+
+    def need(n, thr, dwell=300.0, outdoor=False, floor=False, rapid=False, spatial=False):
+        return required_votes(n_votes=n, threshold=thr, dwell_s=dwell, outdoor_cross=outdoor, cross_floor=floor,
+                              rapid_or_distant=rapid, spatial_confirms=spatial)
+    # A one-vote window (the shortest Room Change Delay): no move ever needs more than the window holds.
+    for kw in ({}, {"floor": True, "dwell": 30.0, "spatial": True}, {"floor": True, "dwell": 90.0},
+               {"outdoor": True}, {"rapid": True}, {"floor": True, "dwell": 30.0}):
+        assert need(1, 1, **kw) <= 1, kw
+    assert need(5, 3) == 3                                                   # a normal move: the threshold
+    assert need(5, 3, floor=True, dwell=90.0) == 4                           # another floor within two minutes
+    assert need(5, 3, floor=True, dwell=30.0) == 5                           # within a minute: every vote
+    assert need(5, 3, floor=True, dwell=30.0, spatial=True) == 4             # ...unless the spatial solve agrees
+    assert need(5, 3, outdoor=True) == 5 and need(5, 3, outdoor=True, spatial=True) == 3
+    assert need(5, 3, rapid=True) == 5 and need(5, 3, rapid=True, spatial=True) == 3
+    # The poll asks this rule and keeps none of its own.
     src = (CC / "presence_coordinator.py").read_text(encoding="utf-8")
-    assert "else vote_threshold + 1\n" not in src
-    assert "min(len(votes), vote_threshold + 1)" in src
+    assert "_required = _required_votes(" in src and "vote_threshold + 1" not in src

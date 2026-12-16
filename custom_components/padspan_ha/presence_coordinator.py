@@ -125,7 +125,7 @@ from .telemetry import enabled as _telemetry_on
 from .presence_rules import (
     indoor_coverage_floor, is_outdoor_floor, modelled_coverage_floor, room_change_delay_s,
     coverage_evidence, coverage_window_polls, outdoor_attribution,
-    outside_by_coverage, away_timeout_s, is_away,
+    outside_by_coverage, away_timeout_s, is_away, required_votes as _required_votes,
 )
 from .quiet_errors import COUNTS as _QUIET_COUNTS, note as _quiet_error
 from .receiver_beacons import RECEIVER_BEACON_UUID as _RECEIVER_BEACON_UUID
@@ -4069,18 +4069,10 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                         # requirements — geometry-confirmed transitions shouldn't
                         # need unanimous votes to escape the current room.
                         _spatial_confirms_new = (_spatial_candidate == top_room) if _spatial_candidate else False
-                        if _is_outdoor_cross:
-                            _required = len(votes) if not _spatial_confirms_new else vote_threshold
-                        elif _is_cross_floor and _dwell < 60.0:
-                            # Never more votes than the window holds: with a short Room Change
-                            # Delay (one vote) a confirmed move would wait out the minute.
-                            _required = len(votes) if not _spatial_confirms_new else min(len(votes), vote_threshold + 1)
-                        elif _is_rapid or _is_distant:
-                            _required = len(votes) if not _spatial_confirms_new else vote_threshold
-                        elif _is_cross_floor and _dwell < 120.0:
-                            _required = min(len(votes), vote_threshold + 1)
-                        else:
-                            _required = vote_threshold  # normal
+                        _required = _required_votes(
+                            n_votes=len(votes), threshold=vote_threshold, dwell_s=_dwell,
+                            outdoor_cross=_is_outdoor_cross, cross_floor=_is_cross_floor,
+                            rapid_or_distant=bool(_is_rapid or _is_distant), spatial_confirms=_spatial_confirms_new)
                         # The clear move (above) needs no more, unless it
                         # is to a far room, another floor or outdoors. A
                         # move this house usually makes counts as near.

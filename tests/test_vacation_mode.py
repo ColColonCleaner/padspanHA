@@ -883,11 +883,31 @@ def test_a_trip_from_before_the_choice_keeps_its_routine_when_turned_back_on(mon
 
 
 def test_the_settings_handler_names_a_pre_choice_routine_when_someone_chooses():
+    """Run (ws_settings.ws_settings_set), where this test read two lines of it as text before (T0389): a routine
+    learned before the choice existed is named the monthly average once someone chooses; a named one keeps its name."""
+    import asyncio
     from pathlib import Path
+    from types import SimpleNamespace
+    from custom_components.padspan_ha import ws_settings as WS
+    from custom_components.padspan_ha.const import DATA_SETTINGS, DOMAIN
+    from custom_components.padspan_ha.settings_store import DEFAULT_SETTINGS
+
+    def choose(stored_source):
+        saved: dict = {}
+
+        async def _set(**kw):
+            saved.update(kw)
+        st = SimpleNamespace(data={**DEFAULT_SETTINGS, "vacation_mode_pattern": {"mon": [1]},
+                                   "vacation_mode_pattern_source": stored_source}, async_set=_set)
+        conn = SimpleNamespace(user=SimpleNamespace(is_admin=True), send_error=lambda *a: saved.update(error=a),
+                               send_result=lambda *a: None)
+        asyncio.run(WS.ws_settings_set(SimpleNamespace(data={DOMAIN: {DATA_SETTINGS: st}}), conn,
+                                       {"id": 1, "type": "padspan_ha/settings_set", "vacation_mode_source": "last_week"}))
+        assert "error" not in saved, saved.get("error")
+        return saved
+    assert choose("")["vacation_mode_pattern_source"] == "month"
+    assert "vacation_mode_pattern_source" not in choose("last_week"), "a named routine is renamed"
     base = Path(__file__).parents[1] / "custom_components" / "padspan_ha"
-    src = (base / "ws_settings.py").read_text(encoding="utf-8").replace("\r\n", "\n")
-    assert ('if st.data.get("vacation_mode_pattern") and st.data.get("vacation_mode_pattern_source") not in _VSRC:\n'
-            '                payload["vacation_mode_pattern_source"] = "month"') in src
     panel = (base / "www" / "padspan-ha" / "views" / "lights_map.js").read_text(encoding="utf-8")
     assert "=== v) return;" not in panel        # pressing the lit choice counts as choosing it
 

@@ -182,10 +182,39 @@ def test_the_report_carries_each_bucket_once_until_accepted():
     assert not any(k in T.ONBOARDING_EVENTS for k in T.build_payload(h)["usage"])
 
 
-def test_an_accepted_send_marks_them_sent():
-    src = (_CC / "telemetry.py").read_text(encoding="utf-8")
-    send = src[src.index("async def send_now"):src.index("def reset_windows")]
-    assert send.index("async_mark_reported") > send.index("telemetry_last_day=_today()")
+def test_an_accepted_send_marks_them_sent(monkeypatch):
+    """Run (telemetry.send_now), where this test compared two positions in its source before (T0389): a refused send
+    leaves the first steps unreported, so the next report says them; an accepted one stamps the day and marks them."""
+    import sys
+    import types
+    from custom_components.padspan_ha import onboarding
+    from custom_components.padspan_ha import telemetry as T
+    from custom_components.padspan_ha.const import DATA_SETTINGS, DOMAIN
+    from tests.test_telemetry import _hass, _run
+    marked: list = []
+
+    async def _mark(hass, keys):
+        assert all(k in T.ONBOARDING_EVENTS for k in keys), keys
+        marked.append(hass.data[DOMAIN][DATA_SETTINGS].data.get("telemetry_last_day"))
+    monkeypatch.setattr(onboarding, "async_mark_reported", _mark)
+
+    class _Resp:
+        def __init__(self, status): self.status = status
+        async def __aenter__(self): return self
+        async def __aexit__(self, *a): return False
+        async def json(self, content_type=None): return {}
+
+    def _session(status):
+        return SimpleNamespace(post=lambda *a, **k: _Resp(status))
+    fake = types.ModuleType("homeassistant.helpers.aiohttp_client")
+    monkeypatch.setitem(sys.modules, "homeassistant.helpers.aiohttp_client", fake)
+    h = _hass()
+    fake.async_get_clientsession = lambda hass: _session(500)
+    assert _run(T.send_now(h, force=True))["sent"] is False
+    assert marked == [], "a refused send marked the first steps as reported"
+    fake.async_get_clientsession = lambda hass: _session(200)
+    assert _run(T.send_now(h, force=True))["sent"] is True
+    assert marked == [T._today()], "an accepted send marks them, after the day is stamped"
 
 
 # ═══ 3. a proxy that goes deaf ═══════════════════════════════════════════════
