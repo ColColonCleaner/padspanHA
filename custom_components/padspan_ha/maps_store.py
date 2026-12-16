@@ -394,9 +394,10 @@ class MapsStore:
             m["receivers"] = clean
 
         if isinstance(beacons, list):
+            from .receiver_beacons import is_receiver_placement  # noqa: PLC0415
             clean_bk: list[dict[str, Any]] = []
             for bk in beacons:
-                if not isinstance(bk, dict):
+                if not isinstance(bk, dict) or is_receiver_placement(bk):   # a receiver's own beacon: no placement
                     continue
                 entry = {
                     "id": str(bk.get("id") or f"bk_{os.urandom(4).hex()}")[:80],

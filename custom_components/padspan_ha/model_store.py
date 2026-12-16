@@ -1990,8 +1990,15 @@ class ModelStore:
         # Room bounds are ONLY modified by explicit user Save in the Edit tab.
 
         # ── Beacons ───────────────────────────────────────────────────────
-        beacons_m = self.beacon_positions_m()
+        # A receiver's own beacon is a stored pin that follows its receiver, never a placement on a plan
+        # (receiver_beacons.is_receiver_pin): one already placed goes, and none is added.
+        from .receiver_beacons import is_receiver_pin, is_receiver_placement  # noqa: PLC0415
+        beacons_m = {k: v for k, v in self.beacon_positions_m().items() if not is_receiver_pin(v)}
         existing_beacons = map_dict.get("beacons") or []
+        kept = [bk for bk in existing_beacons if not is_receiver_placement(bk)]
+        if len(kept) != len(existing_beacons):
+            count += len(existing_beacons) - len(kept)
+            existing_beacons = kept
         existing_keys = {bk.get("key") for bk in existing_beacons if bk.get("key")}
 
         # Update existing beacon entries

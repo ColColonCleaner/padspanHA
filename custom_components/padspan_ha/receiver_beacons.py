@@ -127,6 +127,13 @@ def is_receiver_pin(pin: Any) -> bool:
     return isinstance(pin, dict) and pin.get("kind") == RECEIVER_PIN_KIND
 
 
+def is_receiver_placement(bk: Any) -> bool:
+    """True for a beacon placed on a plan that stands for a receiver's own beacon (its kind is the receiver pin's).
+    Such a placement belongs on no plan: the receiver is the place, and Calibration's list would offer it as a beacon
+    to move or unplace."""
+    return isinstance(bk, dict) and bk.get("kind") == RECEIVER_PIN_KIND
+
+
 def receiver_pin_changes(
     scanner_positions: dict[str, Any] | None,
     stored_pins: dict[str, Any] | None,

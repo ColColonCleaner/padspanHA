@@ -112,7 +112,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 
 from .const import (
     DOMAIN, DATA_SETTINGS, DATA_CALIBRATION, DATA_ADAPTIVE, DATA_MODEL,
-    DATA_OBJECTS, DATA_CAPTURE, DATA_TRACEBACK, OUTSIDE_FLOOR_ID,
+    DATA_OBJECTS, DATA_CAPTURE, DATA_TRACEBACK, DATA_MAPS, OUTSIDE_FLOOR_ID,
     DEFAULT_KALMAN_Q, DEFAULT_KALMAN_R,
     DEFAULT_REF_POWER, DEFAULT_PATH_LOSS_EXP,
 )
@@ -1938,6 +1938,17 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 await _model.async_sync_receiver_beacon_pins(bool(_st_rb.data.get("receiver_beacons", False)))
         except Exception:
             _QUIET_COUNTS["presence:poll_receiver_beacons"] += 1
+        # Once per start: a receiver's own beacon that an earlier re-derive placed on a plan leaves every plan, so
+        # Calibration lists it no more (receiver_beacons.is_receiver_placement).
+        if not getattr(self, "_rx_placements_cleared", False):
+            self._rx_placements_cleared = True
+            _maps_rb = self.hass.data.get(DOMAIN, {}).get(DATA_MAPS)
+            if _maps_rb is not None and hasattr(_maps_rb, "async_remove_beacons"):
+                from .receiver_beacons import is_receiver_placement  # noqa: PLC0415
+                try:
+                    await _maps_rb.async_remove_beacons(is_receiver_placement)
+                except Exception:
+                    _QUIET_COUNTS["presence:poll_receiver_placements"] += 1
         _pinned: dict[str, dict[str, Any]] = {}
         try:
             if _model:

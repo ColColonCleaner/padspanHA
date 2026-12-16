@@ -28,7 +28,9 @@ def instance_device_info(entry: Any) -> dict[str, Any]:
         "manufacturer": "PadSpan",
         "model": "PadSpan HA",
         "sw_version": VERSION,
-        "configuration_url": "/padspan-ha",
+        # A page inside Home Assistant takes the homeassistant:// form. The device registry refuses a bare path
+        # ("invalid configuration_url"), and every entity on the device then fails to be added.
+        "configuration_url": "homeassistant://padspan-ha",
     }
     try:
         from homeassistant.helpers.device_registry import DeviceEntryType  # noqa: PLC0415

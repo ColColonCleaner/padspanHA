@@ -49,7 +49,12 @@ def _hass(coord=None, points=None, entries=("e1",)):
 def test_the_device_is_one_service_device_for_the_instance() -> None:
     info = I.instance_device_info(SimpleNamespace(entry_id="e1"))
     assert info["identifiers"] == {(DOMAIN, "e1_instance")} and info["name"] == "PadSpan"
-    assert info["configuration_url"] == "/padspan-ha" and "entry_type" in info
+    assert "entry_type" in info
+    # The device registry takes only an absolute URL or homeassistant://<path>; a bare "/padspan-ha" made Home
+    # Assistant refuse every entity on the device (2026-12-16, fork 319b13f82).
+    assert info["configuration_url"] == "homeassistant://padspan-ha"
+    from urllib.parse import urlparse
+    assert urlparse(info["configuration_url"]).scheme in ("http", "https", "homeassistant")
 
 
 def test_the_readers() -> None:
