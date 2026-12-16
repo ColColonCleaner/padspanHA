@@ -385,10 +385,15 @@ function _tweenCamera(state, target, applyFn, durationMs) {
 // Wraps the iso map with mouse drag-to-pan, scroll-to-zoom, pinch-to-zoom,
 // and double-click/double-tap to reset.
 
+// The view kept across a mount (T0389): a full redraw of the panel detaches the container, so render() mounts the
+// viewport again. Each move writes it here, and a new mount starts from it, as views/pan_zoom.js keeps each slot's
+// view. Only a page reload or a reset (a double-click) returns it to the whole map.
+let _keptView = { scale: 1, tx: 0, ty: 0 };
+
 function MapViewport({ ctx, children }) {
   const viewportRef = useRef(null);
   const innerRef = useRef(null);
-  const stateRef = useRef({ scale: 1, tx: 0, ty: 0, dragging: false, startX: 0, startY: 0, startTx: 0, startTy: 0, pinchDist: 0, pinchScale: 1 });
+  const stateRef = useRef({ ..._keptView, dragging: false, startX: 0, startY: 0, startTx: 0, startTy: 0, pinchDist: 0, pinchScale: 1 });
   const [zoomPct, setZoomPct] = useState(100);
   const [showZoom, setShowZoom] = useState(false);
   const zoomTimerRef = useRef(null);
@@ -396,12 +401,19 @@ function MapViewport({ ctx, children }) {
   const MIN_SCALE = PZ.MIN_SCALE;
   const MAX_SCALE = PZ.MAX_SCALE;
 
-  const applyTransform = () => {
+  const paint = () => {
     const s = stateRef.current;
+    _keptView = { scale: s.scale, tx: s.tx, ty: s.ty };
     if (innerRef.current) {
       innerRef.current.style.transform = `translate(${s.tx}px, ${s.ty}px) scale(${s.scale})`;
       _counterScaleSVG(innerRef.current, s.scale);
     }
+  };
+  // A new mount draws the kept view at once, with no zoom readout: nothing was zoomed by hand.
+  useEffect(() => { if (_keptView.scale !== 1 || _keptView.tx || _keptView.ty) paint(); }, []);
+  const applyTransform = () => {
+    const s = stateRef.current;
+    paint();
     setZoomPct(Math.round(s.scale * 100));
     setShowZoom(true);
     clearTimeout(zoomTimerRef.current);

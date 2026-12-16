@@ -210,6 +210,17 @@ def test_every_2d_map_zooms_to_the_one_limit() -> None:
     assert "export const ZOOM_MAX = PZ.MAX_SCALE;" in pm and "zoomTo(Math.min(ZOOM_MAX, z * 2))" in pm
 
 
+def test_the_live_floor_keeps_its_view_across_a_redraw() -> None:
+    # "The pan/zoom of the view should not be affected by data loads." (T0389). A full redraw of the panel detaches
+    # the live floor's container, and render() mounts its viewport again: the view starts from the one kept at module
+    # level, which each move writes, so only a reset or a page reload returns it to the whole map.
+    src = (_WWW / "views" / "purelive.js").read_text(encoding="utf-8")
+    assert "let _keptView = { scale: 1, tx: 0, ty: 0 };" in src
+    assert "const stateRef = useRef({ ..._keptView," in src
+    assert "_keptView = { scale: s.scale, tx: s.tx, ty: s.ty };" in src
+    assert "useEffect(() => { if (_keptView.scale !== 1 || _keptView.tx || _keptView.ty) paint(); }, []);" in src
+
+
 def test_the_panel_dialog_tells_its_opener_about_each_close() -> None:
     panel = (_WWW / "panel.js").read_text(encoding="utf-8")
     assert 'openModal: (title, bodyNode, subtitle="", onClose=null)=>this._openModal(title, bodyNode, subtitle, onClose),' in panel
