@@ -173,12 +173,25 @@ async def test_the_sync_stores_each_receiver_pin_once_and_keeps_it_at_its_receiv
     assert {w["op"] for w in writes} == {"receiver_beacon_sync"}
 
 
-def test_the_panel_gets_no_receiver_pin():
-    # Nothing on a receiver's pin is the owner's to edit, so the model reply that every view reads leaves it out
-    # (T0389), as the live snapshot sets the receiver beacons aside.
-    from pathlib import Path
-    src = (Path(__file__).resolve().parents[1] / "custom_components" / "padspan_ha" / "websocket.py").read_text(encoding="utf-8")
-    body = src[src.index("async def ws_model_get("):]
-    body = body[:body.index("\n@websocket_api")]
-    assert "beacon_positions_m = {k: v for k, v in (mdl.beacon_positions_m() if mdl else {}).items() if not is_receiver_pin(v)}" in body
-    assert '"beacon_positions_m": beacon_positions_m,' in body
+def test_the_panel_gets_no_receiver_pin(monkeypatch):
+    """Nothing on a receiver's pin is the owner's to edit, so the model reply that every view reads leaves it out
+    (T0389), as the live snapshot sets the receiver beacons aside. Run (websocket.ws_model_get), where this test read
+    two lines of it as text before."""
+    from unittest.mock import MagicMock
+    from homeassistant.helpers import area_registry
+    from custom_components.padspan_ha import websocket as WS
+    from custom_components.padspan_ha.const import DATA_MODEL, DOMAIN
+    from tests.test_house3d_store import _run
+    monkeypatch.setattr(area_registry, "async_get", lambda h: SimpleNamespace(async_list_areas=lambda: []))
+    rb = "ibeacon:fde3b150-2f64-43ba-aee9-867f75ee4a6f:325:18550"
+    mdl = MagicMock()
+    mdl.floors.return_value, mdl.room_meta.return_value, mdl.data = [], {}, {}
+    mdl.beacon_positions_m.return_value = {
+        rb: {"x_m": 3.0, "y_m": 4.0, "floor_id": "main", "kind": "receiver_beacon"},
+        "ble:KEYS": {"x_m": 1.0, "y_m": 1.0, "floor_id": "main", "kind": "ble"}}
+    h = MagicMock()
+    h.data = {DOMAIN: {DATA_MODEL: mdl}}
+    conn = MagicMock()
+    _run(WS.ws_model_get(h, conn, {"id": 1, "type": "padspan_ha/model_get"}))
+    reply = conn.send_result.call_args[0][1]
+    assert set(reply["beacon_positions_m"]) == {"ble:KEYS"}, sorted(reply["beacon_positions_m"])
