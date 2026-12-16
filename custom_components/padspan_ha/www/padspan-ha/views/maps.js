@@ -11144,6 +11144,10 @@ function _lightsTab(ctx, maps, active) {
       label: deviceName(o, ""),
       x_m: o.x_m, y_m: o.y_m,
       floor_id: o.floor_id || null,
+      // A pinned beacon stands at its pin, in the pin colour, as on Overview and Beacon Tune (T0389).
+      ...(o._pinned && typeof o.anchor_true_x_m === "number" && typeof o.anchor_true_y_m === "number"
+        ? { x_m: o.anchor_true_x_m, y_m: o.anchor_true_y_m, floor_id: o.anchor_true_floor_id || o.floor_id || null, pinned: true }
+        : {}),
       // A tag lent to a guest (o.guest, only while Guest tags are on): the
       // guest's name on its label and an amber ring (iso_lights.js).
       ...(o.guest && o.guest.name ? { label: `${o.guest.name} · Guest`, guest: true } : {}),

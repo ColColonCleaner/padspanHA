@@ -84,6 +84,14 @@ def test_no_room_centroid_fallback_the_way_overview_has_one():
     assert "roomIsoPos" not in block, "no room-centroid fallback in the basic version"
 
 
+def test_a_pinned_beacon_stands_at_its_pin_and_says_so():
+    """As Overview draws it (views/overview.js): a pinned beacon at its pin (anchor_true_*), not at the live
+    estimate, and marked pinned for the pin colour (T0389)."""
+    block = _beacons_block()
+    assert 'o._pinned && typeof o.anchor_true_x_m === "number"' in block, block
+    assert "x_m: o.anchor_true_x_m, y_m: o.anchor_true_y_m" in block and "pinned: true" in block, block
+
+
 def test_host_object_carries_the_computed_beacons_list():
     block = _lights_tab_block()
     # The literal property shorthand `beacons,` inside the host object

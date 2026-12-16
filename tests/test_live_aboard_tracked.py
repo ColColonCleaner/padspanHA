@@ -186,7 +186,8 @@ def test_flat_beacons_wear_a_look_only_inside_show_beacons() -> None:
             "    ? _beaconLooks(ctx, mapState) : null;") in maps.replace("\r\n", "\n")
     iso = _js(_VIEWS / "iso_lights.js")
     assert "if(b.look) s+=beaconLookSVG(bx, by, b.look);" in iso
-    assert ('else s+=`<circle cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="4.5" fill="#5eead4" `+\n'
+    # The dot's teal, or the pin colour for a pinned beacon (views/map_marks.js, T0389).
+    assert ('else s+=`<circle cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="4.5" fill="${b.pinned && MARKS.PIN_FILL ? MARKS.PIN_FILL : "#5eead4"}" `+\n'
             '        `stroke="#0a1a12" stroke-width="1.2" opacity="0.9" pointer-events="none"/>`;') in iso.replace("\r\n", "\n")
 
 

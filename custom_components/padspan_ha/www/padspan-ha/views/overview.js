@@ -35,6 +35,7 @@ function _drawRoomsBtn(ctx) {
 const { t, tn } = await import(`./i18n.js${new URL(import.meta.url).search}`);
 const DT = await import(`./data_table.js${new URL(import.meta.url).search}`);
 const LT = await import(`./live_time.js${new URL(import.meta.url).search}`);
+const { PIN_FILL } = await import(`./map_marks.js${new URL(import.meta.url).search}`);
 
 // "Who's where now" (whos_where.js): a house with no rooms drawn yet sees who
 // is in which room from its scanners' Home Assistant areas. If it can't
@@ -1774,8 +1775,10 @@ export function renderClassic(ctx){
             s += `<circle cx="${Math.round(bx)}" cy="${Math.round(by)}" r="${_bf(20)}" fill="none" stroke="${confColor}" stroke-width="1.5" stroke-dasharray="6,3" opacity="0.5"/>`;
           }
         }
-        s += `<circle cx="${Math.round(bx)}" cy="${Math.round(by)}" r="${_bf(16)}" fill="${BEACON_CLR}" opacity="${glowOp}"/>`;
-        s += `<circle cx="${Math.round(bx)}" cy="${Math.round(by)}" r="${_bf(11)}" fill="${BEACON_CLR}" stroke="#071008" stroke-width="1.5" opacity="${dotOp}"/>`;
+        // A pinned beacon's dot is the pin colour of every map (views/map_marks.js, T0389).
+        const dotClr = o._pinned ? PIN_FILL : BEACON_CLR;
+        s += `<circle cx="${Math.round(bx)}" cy="${Math.round(by)}" r="${_bf(16)}" fill="${dotClr}" opacity="${glowOp}"/>`;
+        s += `<circle cx="${Math.round(bx)}" cy="${Math.round(by)}" r="${_bf(11)}" fill="${dotClr}" stroke="#071008" stroke-width="1.5" opacity="${dotOp}"/>`;
         s += `<circle cx="${Math.round(bx)}" cy="${Math.round(by)}" r="${_bf(3.5)}" fill="#071008" opacity="0.7"/>`;
         const awayTag = isAway ? " " + t("(Away)") : "";
         const fullLbl = lbl + awayTag;

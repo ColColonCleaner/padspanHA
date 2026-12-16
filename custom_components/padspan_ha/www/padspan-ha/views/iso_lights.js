@@ -80,6 +80,9 @@ const FLOOD_WAVE_PATH = (() => {
 // `export ... from` re-exports without binding the name locally, and this
 // file calls it — so import it and re-export the same binding.
 const { roomColor } = await import(`./room_color.js${new URL(import.meta.url).search}`);
+// A pinned beacon's colour, the same on every map (T0389). Optional, as DOORS above: a copy of this file run without
+// its siblings draws a pinned beacon in the beacon teal.
+const MARKS = await import(`./map_marks.js${new URL(import.meta.url).search}`).catch(() => ({}));
 // Puzzle pieces' tabs (atlas_fit.pieceTab): drawn where the arrangement kept room for them. Optional: missing, no tab.
 const PIECES = await import(`./atlas_fit.js${new URL(import.meta.url).search}`).catch(() => null);
 export { roomColor };
@@ -6707,7 +6710,7 @@ export function buildIsoSVG(model, byRoom, hiddenEids, focusZ, floorGap, horizGa
       // Live Aboard (P6): a beacon with a look (a tag made in Furnish) wears a
       // small drawing of it, ringed in the beacon teal; the rest, the dot.
       if(b.look) s+=beaconLookSVG(bx, by, b.look);
-      else s+=`<circle cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="4.5" fill="#5eead4" `+
+      else s+=`<circle cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="4.5" fill="${b.pinned && MARKS.PIN_FILL ? MARKS.PIN_FILL : "#5eead4"}" `+
         `stroke="#0a1a12" stroke-width="1.2" opacity="0.9" pointer-events="none"/>`;
       // A tag lent to a guest (maps.js sets guest): an amber ring around it.
       if(b.guest) s+=`<circle cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="8" fill="none" `+
