@@ -373,10 +373,35 @@ def test_the_poll_calls_in_and_gets_an_immediate_return_while_off() -> None:
     hook = src[at:src.index("# ── Adjacency co-visibility learning", at)]
     assert "await _tell_poll(self.hass, result, self._last_candidate)" in hook
     assert "type(_tell_err).__name__" in hook and "%s\", _tell_err)" not in hook, "an error there is logged by its type alone"
-    poll = (_CC / "tell.py").read_text(encoding="utf-8")
-    body = poll[poll.index("async def async_poll("):poll.index("# ── the panel's commands")]
-    code = [ln.strip() for ln in body.split('"""')[2].splitlines() if ln.strip()]
-    assert code[:2] == ["if not switched_on(hass):", "return"], "the switch is the first thing read, and the last while it is off"
+    # The poll itself runs (it read tell.py's first lines as text before, T0389): while the switch is off, it reads
+    # nothing else, not even the Home Assistant version.
+    assert _poll_reads(switch=False, ha_new_enough=True) == ["switch"]
+
+
+def _poll_reads(*, switch: bool, ha_new_enough: bool) -> list[str]:
+    """Run tell.async_poll and say what it read: the switch, the version, the message store."""
+    import asyncio
+    from types import SimpleNamespace
+    from unittest.mock import patch
+    from custom_components.padspan_ha import tell as TL
+    seen: list[str] = []
+
+    def _switch(hass):
+        seen.append("switch")
+        return switch
+
+    def _ha():
+        seen.append("version")
+        return ha_new_enough
+
+    async def _store(hass):
+        seen.append("store")
+        return SimpleNamespace(queue=[])
+
+    with patch.object(TL, "switched_on", _switch), patch.object(TL, "ha_ok", _ha), \
+            patch.object(TL, "async_get_store", _store):
+        asyncio.run(TL.async_poll(SimpleNamespace(data={}), {}))
+    return seen
 
 
 def test_it_is_pro_and_the_switch_alone_does_nothing_without_the_licence(house, monkeypatch) -> None:
@@ -425,10 +450,10 @@ def test_it_needs_home_assistant_2024_10(house, version, has_it) -> None:
 
 
 def test_the_poll_and_the_card_ask_for_the_version_too() -> None:
+    # Run: on too old a Home Assistant the poll stops before it reads the store; on a new enough one it reads it.
+    assert _poll_reads(switch=True, ha_new_enough=False) == ["switch", "version"]
+    assert _poll_reads(switch=True, ha_new_enough=True) == ["switch", "version", "store"]
     src = (_CC / "tell.py").read_text(encoding="utf-8")
-    body = src[src.index("async def async_poll("):src.index("# ── the panel's commands")]
-    code = [ln.strip() for ln in body.split('"""')[2].splitlines() if ln.strip()]
-    assert code[2:5] == ["if not ha_ok():", "return", "store = await async_get_store(hass)"], "before anything is read"
     assert "from .ws_house3d_photo import _ha_version as read" in src, "the version is read as the photo reads read it"
     common = (_CC / "ws_common.py").read_text(encoding="utf-8")
     assert 'if not _tell_ha_ok():' in common and 'out["tell_allowed"], out["tell_ha_old"] = False, True' in common
