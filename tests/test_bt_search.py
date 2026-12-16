@@ -45,11 +45,10 @@ def test_every_case_passes(bt) -> None:
     assert not bt["failures"], json.dumps(bt["failures"][:6], indent=2, ensure_ascii=False)
 
 
-def test_a_poll_redraws_the_bluetooth_page_and_a_search_box_does_not_freeze_it() -> None:
-    # No poll redrew the Bluetooth page, and a focused input stopped every poll redraw (T0389).
+def test_a_search_box_does_not_freeze_the_poll_redraw() -> None:
+    """A focused input stopped every poll redraw (T0389): a field marked data-keep-focus lets it through, and the
+    Bluetooth lists keep their scroll. Still a text check: no harness runs panel.js _renderCurrentView yet. The poll's
+    own redraw of the Bluetooth page runs in tests/test_panel_poll.py."""
     panel = (_ROOT / "custom_components" / "padspan_ha" / "www" / "padspan-ha" / "panel.js").read_text(encoding="utf-8")
-    assert 'const _slowViews = new Set(["follow","monitor","receivers","bluetooth"]);' in panel
-    assert 'const _interval = _view === "bluetooth" ? 4_500 : _SLOW_INTERVAL;' in panel
-    assert "if(sinceLastRender >= _interval && !_typing){" in panel
     assert 'const keeps = typeof active.hasAttribute === "function" && active.hasAttribute("data-keep-focus");' in panel
     assert '".bt-list",".bt-panel"]' in panel

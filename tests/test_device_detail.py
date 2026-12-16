@@ -445,13 +445,18 @@ def test_what_calibration_saves_as_a_label_is_unchanged(line):
 
 def test_the_purge_name_is_shown_only_and_the_purge_matches_by_the_placement():
     """Purge Data's name went to _bkName (T0389): it reaches only the confirm and
-    the toast, and the points still match by the placement's own label and key."""
-    src = (_ROOT / "custom_components/padspan_ha/www/padspan-ha/views/calibration.js").read_text(encoding="utf-8")
-    at = src.index("const bkLabel = _bkName(ctx, bk);")
-    body = src[at: src.index("// Refresh calibration data", at)]
-    assert body.count("bkLabel") == 3
-    assert 'const myLabel = (bk.label || "").toUpperCase();' in body
-    assert 'const myKey = (bk.key || "").toUpperCase();' in body
+    the toast, and the points still match by the placement's own label and key.
+    tests/js/beacon_tune_lists.mjs presses Erase calibration points on a drawn
+    Beacon Tune card and answers the panel's dialog yes."""
+    if _NODE is None:
+        pytest.skip("node is not installed")
+    res = subprocess.run([_NODE, str(_ROOT / "tests" / "js" / "beacon_tune_lists.mjs"), str(_ROOT).replace("\\", "/")],
+                         capture_output=True, text=True, encoding="utf-8", timeout=120)
+    lines = [ln for ln in res.stdout.strip().splitlines() if ln.startswith("{")]
+    assert lines, res.stderr[-3000:]
+    cases = json.loads(lines[-1])["cases"]
+    erase = {k: v for k, v in cases.items() if "erase" in k.lower() or k.startswith(("the question", "the toast"))}
+    assert len(erase) == 4 and all(v == "ok" for v in erase.values()), erase
 
 
 # ── The lists and helpers, in node ────────────────────────────────────────────

@@ -123,12 +123,4 @@ def test_maps_one_shot_selects_and_is_used_up() -> None:
     assert 'ctx.state.maps._mode = "receivers";' in maps
 
 
-def test_the_poll_refreshes_receivers_but_not_under_typing() -> None:
-    """Status and last-heard froze when the page opened (batch 2 review):
-    it joins the 20 s slow redraw, skipped while one of its fields has focus."""
-    src = (Path(__file__).resolve().parents[1] / "custom_components" / "padspan_ha" / "www"
-           / "padspan-ha" / "panel.js").read_text(encoding="utf-8").replace("\r\n", "\n")
-    # T0389: Bluetooth joined the set, at its own ~5 s interval (_interval).
-    assert 'new Set(["follow","monitor","receivers","bluetooth"])' in src
-    assert '_view === "receivers" && /^(INPUT|SELECT|TEXTAREA)$/' in src
-    assert "sinceLastRender >= _interval && !_typing" in src
+# The poll redraws Receivers every 20 s and never under a focused field: tests/test_panel_poll.py runs it.

@@ -53,18 +53,19 @@ const obj = (mac, name, extra = {}) => ({
 const PLACED_MODEL = { world_gauge: { m_per_unit: 1 },
   map_transforms: { m1: { origin_x_m: 0, origin_y_m: 0, scale_x_m: 10, scale_y_m: 8, rotation_rad: 0, shear_rad: 0 } } };
 
-function tab({ placed, unplaced, excluded = [], settings = {}, receivers = [], receiverBeacons = [] }) {
-  const saved = [];
+function tab({ placed, unplaced, excluded = [], settings = {}, receivers = [], receiverBeacons = [], labels = {},
+  points = [], fabric = {} }) {
+  const saved = [], deleted = [], toasts = [], dialogs = [];
   const state = {
     view: "calibration",
     _calib: { tab: "beacon", deviceId: null, mapId: null, duration: 15, collecting: false, readings: null },
     maps: { list: [{ id: "m1", name: "Main", floor_id: "main", updated: "1", width: 800, height: 600, receivers,
-      beacons: placed.map((o, i) => ({ id: `b${i}`, key: o.key, label: "", x: 0.2 + 0.1 * i, y: 0.5 })) }] },
+      beacons: placed.map((o, i) => ({ id: `b${i}`, key: o.key, label: labels[o.key] || "", x: 0.2 + 0.1 * i, y: 0.5 })) }] },
     live: { snapshot: { objects: { list: [...placed, ...unplaced], receiver_beacons: receiverBeacons },
       ble: { radios: receivers.map(r => ({ source: r.source, name: r.label })) } } },
     settings: { excluded_objects: excluded, ...settings },
-    model: { floors: [{ id: "main", name: "Main", level: 0 }], ...PLACED_MODEL },
-    calibration: { points: [] },
+    model: { floors: [{ id: "main", name: "Main", level: 0 }], ...PLACED_MODEL, beacon_positions_m: fabric },
+    calibration: { points },
   };
   const ctx = {
     hass: { states: {}, user: { is_admin: true } },
@@ -79,11 +80,20 @@ function tab({ placed, unplaced, excluded = [], settings = {}, receivers = [], r
       mapsRefreshQuiet: async () => {}, modelRefresh: async () => {},
       refreshSnapshot: async () => {}, wsCall: async () => ({}), callWS: async () => ({}),
       calibrationGet: async () => state.calibration, renderRooms: () => {},
+      calibrationDeletePoint: async (id) => { deleted.push(id); },
+      // The panel's dialog (views/ask.js): the question is recorded and answered yes.
+      openModal: (title, body) => {
+        dialogs.push(textOf(body));
+        const find = (n) => (n.getAttribute && n.getAttribute("data-ask") === "yes" ? n : (n.children || []).map(find).find(Boolean));
+        const yes = find(body);
+        if (yes) Promise.resolve().then(() => yes.click());
+      },
+      closeModal: () => {},
     }, { get: (t, k) => (k in t ? t[k] : any(`actions.${String(k)}`)) }),
-    toast: () => {},
+    toast: (msg) => { toasts.push(String(msg)); },
   };
   const root = CAL.render(ctx);
-  return { root, saved, state, ctx };
+  return { root, saved, state, ctx, deleted, toasts, dialogs };
 }
 
 // The page's words in document order. The shim keeps innerHTML as a string and never parses it, so the text of
@@ -173,6 +183,60 @@ const tile = obj("AA:00:00:00:00:05", "Keys Tile");
   check("with the option off, no server mark", (await drawn({ receiver_beacons: false }, [away])).includes("data-receiver-beacon"), false);
   check("a server place beside the receiver draws no mark", (await drawn({ receiver_beacons: true }, [near])).includes("data-receiver-beacon"), false);
   check("no server place, no mark", (await drawn({ receiver_beacons: true }, [])).includes("data-receiver-beacon"), false);
+}
+
+{
+  // Erase calibration points: the dialog and the toast name the beacon as its card does; the points are
+  // matched by the placement's own saved label and key, and by the live device's address, never by that name.
+  const fridge = obj("E2:4C:58:25:DE:D3", "Climate - Refrigerator Level 1");
+  const points = [
+    { id: "p1", device_id: "", label: "FRIDGE" },                           // the saved label
+    { id: "p2", device_id: fridge.key, label: "" },                         // the key
+    { id: "p3", device_id: "E2:4C:58:25:DE:D3", label: "" },                // the live device's address
+    { id: "p4", device_id: "", label: "Climate - Refrigerator Level 1" },   // the shown name only
+    { id: "p5", device_id: "BLE:11:22:33:44:55:66", label: "Other" },       // another device
+  ];
+  const T = tab({ placed: [fridge], unplaced: [], labels: { [fridge.key]: "Fridge" }, points });
+  await flush();
+  const btn = T.root.querySelectorAll("button").find(b => textOf(b) === "Erase calibration points");
+  check("the placed card offers Erase calibration points", !!btn, true);
+  if (btn) {
+    btn.click();
+    // The erase awaits the dialog, the calibration read and one delete per point: flush until its toast is in.
+    for (let i = 0; i < 50 && !T.toasts.length; i++) await flush();
+    check("the question names the beacon as its card does",
+      T.dialogs.some(d => d.includes('Erase every calibration point of "Climate - Refrigerator Level 1"?')), true);
+    check("the erase matches the saved label, the key and the address, never the shown name",
+      [...T.deleted].sort(), ["p1", "p2", "p3"]);
+    check("the toast names the beacon as its card does",
+      T.toasts.filter(m => m.startsWith("Erase")), ["Erased 3 calibration points of Climate - Refrigerator Level 1"]);
+  }
+}
+
+{
+  // The fabric's pin is where a placed beacon is drawn: at the first draw, again when the pin moves, and after
+  // Discard changes. A beacon moved by hand keeps its spot until then.
+  const T = tab({ placed: [deck], unplaced: [], fabric: { [deck.key]: { x_m: 3, y_m: 2, floor_id: "main" } } });   // (0.3, 0.25)
+  await flush();
+  const spot = () => { const b = T.state._calibBeacon.draftBeacons.m1[0]; return [b.x, b.y]; };
+  check("the first draw places the beacon at its fabric pin, not the plan's stored spot", spot(), [0.3, 0.25]);
+  T.state.model.beacon_positions_m = { [deck.key]: { x_m: 6, y_m: 4, floor_id: "main" } };     // (0.6, 0.5)
+  CAL.render(T.ctx);
+  await flush();
+  check("a moved pin moves the beacon at the next draw", spot(), [0.6, 0.5]);
+  const b = T.state._calibBeacon.draftBeacons.m1[0];
+  b.x = 0.9; b.y = 0.1; T.state._calibBeacon.dirtyMaps.m1 = true;
+  T.state.model.beacon_positions_m = { [deck.key]: { x_m: 7, y_m: 4, floor_id: "main" } };     // (0.7, 0.5)
+  const root = CAL.render(T.ctx);
+  await flush();
+  check("a beacon moved by hand keeps its spot while the pin moves", spot(), [0.9, 0.1]);
+  const discard = root.querySelectorAll("button").find(n => textOf(n) === "Discard changes");
+  check("the tab offers Discard changes", !!discard, true);
+  if (discard) {
+    discard.click();
+    await flush();
+    check("Discard changes puts the beacon back on its fabric pin", spot(), [0.7, 0.5]);
+  }
 }
 
 console.log(JSON.stringify({ cases, failures }));
