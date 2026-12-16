@@ -34,12 +34,13 @@ def test_the_seen_version_is_stored_and_settable() -> None:
 def test_only_a_version_shaped_string_is_stored() -> None:
     """The panel writes this from its own build constant, so anything that is
     not shaped like a version is a bug or a probe and must not be persisted."""
-    src = (_ROOT / "custom_components" / "padspan_ha" / "ws_settings.py").read_text(encoding="utf-8")
-    i = src.find('if "whatsnew_seen_version" in msg:')
-    assert i > 0, "the handler no longer accepts whatsnew_seen_version"
-    block = src[i:i + 700]
-    assert re.search(r"fullmatch\(.*\\d\+\\\.\\d\+\\\.\\d\+", block), (
-        "the value is stored without being checked against a version shape")
+    # Run (ws_settings_set), where this test looked for the regex in the source before (T0389).
+    from tests.settings_run import settings_set
+    ok = settings_set({"whatsnew_seen_version": "0.38.336"})
+    assert ok["error"] is None and ok["saved"]["whatsnew_seen_version"] == "0.38.336"
+    for probe in ("<script>", "0.38", "1.2.3; rm", ""):
+        got = settings_set({"whatsnew_seen_version": probe})
+        assert (got["saved"] or {}).get("whatsnew_seen_version") in (None, ""), (probe, got)
 
 
 def test_the_card_seeds_before_it_shows() -> None:

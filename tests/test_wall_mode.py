@@ -154,8 +154,12 @@ def test_a_wall_that_stops_being_one_leaves_nothing_behind():
 
 
 def test_the_server_keeps_the_card_s_smallest_screen():
-    src = (Path(__file__).resolve().parents[1] / "custom_components" / "padspan_ha" / "ws_settings.py").read_text(encoding="utf-8")
-    assert '_clamped(msg["wall_screen_in"], 10, 120,' in src, "the Kitchen tablet preset is 11 inches, the slider starts at 10"
+    # Run (ws_settings_set), where this half read the clamp's line as text before (T0389). The Kitchen tablet preset is
+    # 11 inches, and the card's slider starts at 10.
+    from tests.settings_run import settings_set
+    assert settings_set({"wall_screen_in": 11})["saved"]["wall_screen_in"] == 11
+    assert settings_set({"wall_screen_in": 4})["saved"]["wall_screen_in"] == 10
+    assert settings_set({"wall_screen_in": 500})["saved"]["wall_screen_in"] == 120
     assert 'slider("Screen size", 10, 110,' in _src("views/wall_card.js")
 
 

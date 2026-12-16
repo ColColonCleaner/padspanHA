@@ -291,14 +291,12 @@ def test_an_unstorable_number_is_found_at_any_depth():
 
 
 def test_the_command_checks_every_value_for_one_before_it_reads_any_key():
-    """Held on the source: the check sits before the first key is read, so a
-    message it refuses has done nothing."""
-    from pathlib import Path
-
-    src = (Path(__file__).resolve().parents[1] / "custom_components" / "padspan_ha" / "ws_settings.py").read_text(encoding="utf-8")
-    body = src[src.index("async def ws_settings_set("):]
-    assert "_unstorable_number(_vv)" in body
-    assert body.index("_unstorable_number(_vv)") < body.index("payload: dict[str, Any] = {}")
+    """Run (ws_settings_set), where this test compared two positions in its source before (T0389): a number that
+    cannot be stored, inside any value, refuses the whole message, and the good key beside it is not saved."""
+    from tests.settings_run import settings_set
+    got = settings_set({"wall_screen_in": 11, "lights_hidden": ["light.a", float("nan")]})
+    assert got["error"] and got["error"][0] == "invalid" and "lights_hidden" in got["error"][1], got["error"]
+    assert got["saved"] is None, "a refused message saved something"
 
 
 # ── E: a setting with a few fixed choices takes those only ────────────────────

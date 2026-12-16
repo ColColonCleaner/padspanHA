@@ -616,10 +616,26 @@ async def test_a_radios_network_info_is_found_by_its_name_once_per_build(monkeyp
     assert calls["n"] <= 3
 
 
-def test_factory_reset_clears_history_through_the_builders_store():
+def test_factory_reset_clears_history_through_the_builders_store(monkeypatch):
     """The history save is a delayed save on the snapshot builder's Store;
     factory reset saved {} through a second Store, and the pending write put
     the pre-reset history back. A save on the same Store cancels it."""
-    from pathlib import Path
-    src = (Path(__file__).resolve().parents[1] / "custom_components" / "padspan_ha" / "ws_factory_reset.py").read_text(encoding="utf-8")
-    assert 'st = domain.get("_obj_hist_store") or _St(hass, 1, OBJECT_HISTORY_STORE_KEY)' in src
+    # Run (ws_factory_reset), where this test read one line of it as text before (T0389).
+    from unittest.mock import MagicMock
+    import homeassistant.helpers.storage as _hs
+    from custom_components.padspan_ha.const import DOMAIN, OBJECT_HISTORY_STORE_KEY
+    from custom_components.padspan_ha.ws_factory_reset import ws_factory_reset
+    from tests.test_conversion import _FakeStore, _run
+    from tests.test_first_question import _report_hass
+    saves: list = []
+
+    class _BuilderStore:
+        async def async_save(self, data):
+            saves.append(data)
+    _FakeStore.saved = {}
+    monkeypatch.setattr(_hs, "Store", _FakeStore)
+    h = _report_hass()
+    h.data[DOMAIN]["_obj_hist_store"] = _BuilderStore()
+    _run(ws_factory_reset(h, MagicMock(), {"id": 1, "confirm": "FACTORY RESET"}))
+    assert saves == [{}], "the history was not cleared through the snapshot builder's own store"
+    assert OBJECT_HISTORY_STORE_KEY not in _FakeStore.saved, "a second store wrote the history, beside the builder's"
