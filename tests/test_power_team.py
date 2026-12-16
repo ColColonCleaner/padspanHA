@@ -483,8 +483,26 @@ def test_it_is_wired_in_off_until_a_team_is_made() -> None:
     st = (ROOT / "custom_components/padspan_ha/settings_store.py").read_text(encoding="utf-8")
     assert '"power_teams": [],' in st
     src = (ROOT / "custom_components/padspan_ha/power_team.py").read_text(encoding="utf-8")
-    assert "if not self.teams:\n            return" in src            # no team: nothing listens, nothing ticks
     assert "@websocket_api.require_admin" in src
+
+
+def test_no_team_listens_to_nothing_and_ticks_nothing(monkeypatch) -> None:
+    """Run (Manager.reload), where test_it_is_wired_in_off_until_a_team_is_made read "if not self.teams: return" as
+    text before (T0389): with no team, nothing listens and nothing ticks; one team does both."""
+    import sys
+    import types
+    ev = types.ModuleType("homeassistant.helpers.event")
+    made: list = []
+    ev.async_track_state_change_event = lambda hass, ents, fn: (made.append("listen"), (lambda: None))[1]
+    ev.async_track_time_interval = lambda hass, fn, every: (made.append("tick"), (lambda: None))[1]
+    monkeypatch.setitem(sys.modules, "homeassistant.helpers.event", ev)
+    from custom_components.padspan_ha.const import DATA_SETTINGS, DOMAIN
+    hass = SimpleNamespace(data={DOMAIN: {DATA_SETTINGS: SimpleNamespace(data={})}}, async_create_task=lambda c: c.close(),
+                           states=SimpleNamespace(get=lambda e: None))
+    P.Manager(hass).reload([])
+    assert made == [], made
+    P.Manager(hass).reload([dict(BCFG)])
+    assert sorted(made) == ["listen", "tick"], made
 
 
 # ── Settings → Atlas → Power teams ──────────────────────────────────────────
