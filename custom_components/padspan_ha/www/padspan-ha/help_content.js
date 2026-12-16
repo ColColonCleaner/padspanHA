@@ -86,7 +86,7 @@ export function helpTexts() { return {
     body: [
       t("Overview is the first page: where everyone and everything is right now, on a drawing of your house. In Live mode it updates every 5 seconds."),
       t("What you see depends on how far setup has got. A house with no rooms drawn yet starts with \"Who's where now\" (each room and who is in it) and a \"Getting started\" card with the steps to a map. Once rooms are drawn, the map is a 3D stack of your floors. Most cards have their own ? help."),
-      t("Basic mode keeps it short: the Quiet tick, counts of rooms, objects, receivers and calibration points, the \"Track Your Phone\" card, and the map in \"Your home\"."),
+      t("Basic mode keeps it short: the Quiet tick, counts of rooms, objects, receivers and calibration points, and the map in \"Your home\"."),
       t("Advanced and Development mode add \"People in building\" (how many people are home; click it to see how the number was reached) and, under the map, cards for Rooms, Objects, Bluetooth receivers and Calibration. Their buttons open full lists: \"View rooms list\", \"All objects\" and \"Unidentified\", \"View receivers list\". Click a row for its details. \"Clear unidentified\" removes devices nobody has named or followed."),
       t("The Quiet tick (top right) hides devices nobody has named or followed, here and on the other pages, so only the ones you care about remain. It changes what is shown, not what is tracked."),
       t("Other cards come and go: a yellow banner on the sample house (\"Back to my house\" returns to yours; see the Live and Sample help), \"Improve accuracy\" with a last setup tip or two once setup is done, and \"Positioning Diagnostics\" (folded) for support."),
@@ -119,21 +119,21 @@ export function helpTexts() { return {
     body: [
       t("1. Receivers. PadSpan™ listens through the Bluetooth receivers Home Assistant already has: ESPHome Bluetooth proxies (an ESP32 board in each room is the usual choice), Shelly devices with Bluetooth, or the Home Assistant machine's own Bluetooth. Each one shows up on the Receivers page within a minute. A new install starts on the sample house and switches to your own by itself once PadSpan finds your first receiver."),
       t("2. Rooms. Your rooms are your Home Assistant areas (HA Settings → Areas, labels & zones). Give each receiver the area it is in. That is already enough for \"Who's where now\" on the Overview."),
-      t("3. Your phone and tags. Track your phone with the Overview's \"Track Your Phone\" card, and name your other devices (Tag in Devices → By Room, or \"Name this tag\" on Follow). Then watch any of them on Follow."),
+      t("3. Your phone and tags. Track your phone on Settings → \"Phone Tracking\", and name your other devices (Tag in Devices → By Room, or \"Name this tag\" on Follow). Then watch any of them on Follow."),
       t("4. A map. Optional, but it gives the 3D view and, with three or more receivers placed, positions between receivers. The \"Getting started\" card on the Overview lists Setup's steps, with the same names and numbers, then See someone on the map. Click a step to open it as Setup does, or press \"Open Setup\" for the guided Setup: the same steps in order, each opening its tool and leading back. \"Skip setup\" hides the card. A Live house with no rooms drawn sees it as \"Make it a map (optional)\"."),
       t("5. Calibration. Calibration (in the menu in every mode) teaches PadSpan your house by recording the signals at known spots. The Calibrate step opens its guided walk-through."),
       t("The Rooms page has each room's settings in one place, and the Receivers page every receiver with its room, height and health. Once setup is done, an \"Improve accuracy\" card on the Overview may suggest a last step or two."),
     ],
   },
   phone_tracking: {
-    title: t("Track Your Phone"),
+    title: t("Phone Tracking"),
     body: [
-      t("The \"Track Your Phone\" card on the Overview (Live mode only) lists the phones that have the Home Assistant Companion app. Once your house has rooms drawn it is folded: click its title to open it."),
-      t("Android: the Companion app has a BLE Transmitter sensor that sends a steady beacon, which PadSpan can follow even though the phone keeps changing its Bluetooth address for privacy. Press \"Track\" (Basic mode) or \"Track this phone\" (Advanced and Development). PadSpan names the phone, follows it, switches its BLE Transmitter sensor on in Home Assistant and asks the app to start sending."),
-      t("iPhone: the iPhone app has no BLE Transmitter. An iPhone is followed by its IRK (see the Phone Tracking (Private BLE) help). Add it in Settings → Tracking → Phones and guest tags → \"Phone Tracking (Private BLE)\" (Advanced and Development mode) or in Bluetooth → IRK Manager (under More tools). A phone without a key also has \"Add IRK\" in this card. Turn on \"iPhone Setup Path\" in Settings → Features and an iPhone here gets a \"Setup\" button with the steps."),
+      t("Settings → \"Phone Tracking\" lists first the phones that have the Home Assistant Companion app. In Basic mode, Settings opens it with \"Phone Tracking →\"."),
+      t("Android: the Companion app has a BLE Transmitter sensor that sends a steady beacon, which PadSpan can follow even though the phone keeps changing its Bluetooth address for privacy. Press \"Track this phone\". PadSpan names the phone, follows it, switches its BLE Transmitter sensor on in Home Assistant and asks the app to start sending."),
+      t("iPhone: the iPhone app has no BLE Transmitter. An iPhone is followed by its IRK (see the Phone Tracking (Private BLE) help). Add it on Settings → \"Phone Tracking\", under \"Private BLE keys (IRK)\", or in Bluetooth → IRK Manager (under More tools). A phone without a key also has \"Add IRK\" in this card. Turn on \"iPhone Setup Path\" in Settings → Features and an iPhone here gets a \"Setup\" button with the steps."),
       t("Other buttons: \"Setup\" on an Android phone means its BLE Transmitter sensor isn't on in the app yet; it shows the steps. \"Enable & Track\" means the sensor is switched off in Home Assistant; it switches it on and tracks the phone (restart Home Assistant afterwards)."),
-      t("In Advanced mode the button then says how it went: \"Tracked!\" (a receiver hears it), \"Registered — waiting for signal\" (it is sending but no receiver has heard it yet: walk near one), or \"Registered — enable BLE\" (the app didn't switch the transmitter on: in the Companion app open Settings → Companion App → Manage Sensors → BLE Transmitter and turn it on). Later visits show Tracked, Waiting for signal or BLE off."),
-      t("To stop, press \"Unfollow\" (Basic) or \"Untrack\" (Advanced): the phone's name is removed and it is no longer followed. A phone tracked before any receiver has heard it waits in Devices → By Room as \"Waiting for signal\"."),
+      t("The button then says how it went: \"Tracked!\" (a receiver hears it), \"Registered — waiting for signal\" (it is sending but no receiver has heard it yet: walk near one), or \"Registered — enable BLE\" (the app didn't switch the transmitter on: in the Companion app open Settings → Companion App → Manage Sensors → BLE Transmitter and turn it on). Later visits show Tracked, Waiting for signal or BLE off."),
+      t("To stop, press \"Stop tracking\": the phone's name is removed and it is no longer followed. A phone tracked before any receiver has heard it waits in Devices → By Room as \"Waiting for signal\"."),
     ],
   },
   live_tracker: {
@@ -336,7 +336,7 @@ export function helpTexts() { return {
     title: t("Locate — Which way to walk to find something"),
     body: [
       t("Locate is on Follow: pick a tag, then press \"📍 Locate\". It tells you which way to walk to find that tag, using the same receivers that track everything else: no compass, no camera. It needs PadSpan Pro or the Presence insights add-on."),
-      t("Under \"You are carrying:\", pick the tracked device that is yours, usually your phone. If your phone isn't tracked yet, see the Track Your Phone help (Overview → \"Track Your Phone\"); the Phone Setup Wizard, switched on in Settings → Features, can help too."),
+      t("Under \"You are carrying:\", pick the tracked device that is yours, usually your phone. If your phone isn't tracked yet, see the Phone Tracking help (Settings → \"Phone Tracking\"); the Phone Setup Wizard, switched on in Settings → Features, can help too."),
       t("In the same room, Locate shows the straight-line distance in metres, with \"getting closer\" or \"getting further\" as you move."),
       t("In another room, it says which room to head to next, and whether to go up or down a floor. The route follows the room connections drawn in Mapping → Layout (Advanced and Development mode). If no route is drawn between the two rooms yet, it names the room the tag is in so you can go there directly."),
       t("It deliberately doesn't use your phone's compass: indoors, near receivers and wiring, a compass is not reliable enough to trust."),
@@ -631,7 +631,7 @@ export function helpTexts() { return {
     body: [
       t("Settings → Tracking (Advanced and Development mode) is split into eight sections. Click a section's heading to fold it away or open it again; this browser remembers the ones you folded. Each heading has its own \"?\"."),
       t("Rooms and timing — how quickly a device moves to a new room, and when it counts as away."),
-      t("Phones and guest tags — guest tags, and phones tracked by their IRK (Phone Tracking (Private BLE))."),
+      t("Phones and guest tags — guest tags, and Phone Tracking: the Companion app phones and the phones tracked by their IRK."),
       t("What the panel shows — Quiet Mode, how long devices you never named are kept, and how long a silent device stays listed."),
       t("Positioning and calibration — how a device's room and position are worked out."),
       t("Receivers — how often Bluetooth readings are refreshed, and a signal adjustment for each receiver."),
@@ -657,7 +657,7 @@ export function helpTexts() { return {
     title: t("Tracking → Phones and guest tags"),
     body: [
       t("Guest tags — lend a tag PadSpan already knows to a guest and follow it room by room while they have it. Here you turn it on (\"Use tags as guest tags\") and choose how long a finished stay's report is kept: not kept, 7, 30 (the default) or 90 days. Off by default; while it is on, a Guests screen is in the menu. See \"Guest tags\"."),
-      t("Phone Tracking (Private BLE) — track phones and watches that keep changing their Bluetooth address, by each one's IRK. \"Auto-Detect IRKs\" looks for keys PadSpan can find on its own; or paste a key, give it a name and press \"Add IRK\". See the \"Phone Tracking (Private BLE)\" help for what an IRK is."),
+      t("Phone Tracking — \"Track this phone\" for each phone with the Home Assistant Companion app, and, by each one's IRK, phones and watches that keep changing their Bluetooth address. \"Auto-Detect IRKs\" looks for keys PadSpan can find on its own; or paste a key, give it a name and press \"Add IRK\". See the \"Phone Tracking (Private BLE)\" help for what an IRK is."),
     ],
   },
   guest_tags: {
@@ -674,7 +674,7 @@ export function helpTexts() { return {
     title: t("Phone Tracking (Private BLE) — Phones that change their address"),
     body: [
       t("iPhones, Apple Watches and many Android phones change their Bluetooth address every few minutes for privacy, so on their own they show up as a string of unknown devices. An IRK (Identity Resolving Key) is a key the phone shares with devices it is paired with. With it, PadSpan recognises each new address as the same phone."),
-      t("Where: Settings → Tracking → Phones and guest tags → \"Phone Tracking (Private BLE)\" (Advanced and Development mode), or Bluetooth → IRK Manager."),
+      t("Where: Settings → \"Phone Tracking\", under \"Private BLE keys (IRK)\", or Bluetooth → IRK Manager."),
       t("\"Auto-Detect IRKs\" looks for the keys of phones already paired with the Home Assistant machine's own Bluetooth, and keys already in Home Assistant's Private BLE Device integration, and offers to add each new one."),
       t("To add one yourself, paste the IRK, give the device a name and press \"Add IRK\". The phone must be awake, with Bluetooth on, near a receiver: PadSpan checks for up to 30 seconds that the key matches the phone's live addresses, then saves it. If it finds no match it says so and offers \"Save Anyway\", \"Retry\" or \"Cancel\". \"Detailed Setup Guide\" explains how to get the IRK from each kind of device. In Bluetooth → IRK Manager the same is \"Add & validate\", and \"Test Only\" checks a key without saving it."),
       t("The key is saved in Home Assistant as a Private BLE Device. Once it matches, the phone is one device with a blue \"Private BLE\" badge (Devices → By Room), in Follow, calibration and everywhere else."),
@@ -983,7 +983,7 @@ export function helpTexts() { return {
       t("Setup puts setting up the house in order: 1. \"Upload a floor plan\", 2. \"Set the scale\", 3. \"Draw the rooms\", 4. \"Floors and their heights\" (only for a house with two indoor floors or more; Outside doesn't count), then \"Place receivers and set their heights\", \"Track your phone or watch\" and \"Calibrate\". Each step opens the tool that already does that job; come back here when it's done."),
       t("Each step is marked Done, Next, To do or Skipped. Done is read from the house itself, so a step you finished somewhere else counts too. \"Track your phone or watch\" is done once PadSpan follows a phone or watch as yours: one with its key (IRK) registered, or a Companion-app phone you pressed Track for. Calibrate is done at 5 calibration points."),
       t("Each step's button says \"Start →\", \"Continue →\" (where you left off), \"Open\", or \"Change\" once it's done (\"Add a floor\" on the floor plan step). \"Skip for now\" moves on and marks the step Skipped; open it again any time. The floor plan step can't be skipped, because every later step uses a plan."),
-      t("Where the steps go: the floor plan, scale, rooms and receivers steps open Mapping's set-up wizard at that step; floors opens the Floor Heights card (just that card, in Basic); your phone or watch opens the phone wizard, Bluetooth → IRK Manager → \"Track your phone\" (the Overview's Track Your Phone card where that wizard is switched off); Calibrate opens Calibration's Walk a room where it is switched on, with \"Point by point\" beside it for Guided calibration, and Guided calibration otherwise. While you work in a step's tool, a bar at the top says which step it is, with \"← Back to Setup\". Setup remembers where you were."),
+      t("Where the steps go: the floor plan, scale, rooms and receivers steps open Mapping's set-up wizard at that step; floors opens the Floor Heights card (just that card, in Basic); your phone or watch opens the phone wizard, Bluetooth → IRK Manager → \"Track your phone\" (Settings → \"Phone Tracking\" where that wizard is switched off); Calibrate opens Calibration's Walk a room where it is switched on, with \"Point by point\" beside it for Guided calibration, and Guided calibration otherwise. While you work in a step's tool, a bar at the top says which step it is, with \"← Back to Setup\". Setup remembers where you were."),
       t("On the receivers step, a receiver with no Home Assistant area has a room list and \"Set room\", with the room its name points to already chosen; it gives the receiver that area in Home Assistant, as the Bluetooth Receivers list's Assign Area does. The Overview's Who's where card has the same list. Once there are calibration points, a receiver whose strongest-heard points are mostly in another room gets \"Signals say …\" with \"Use …\" and \"Keep …\"."),
       t("To open Setup: Setup in the menu (just above Mapping) until every step is done, \"Open Setup\" on the Overview's Getting started card, \"Make it a map\" on the Overview's Who's where card, the Setup button at the top of Mapping, or \"Start Setup Wizard\" in Mapping when there are no floor plans yet."),
       t("Under \"Set the scale\", each plan with no scale yet has a \"No scale yet\" line with a Measure button."),
@@ -1203,7 +1203,7 @@ export function helpTexts() { return {
     title: t("Unknown phone — what it is and what to do"),
     body: [
       t("An Unknown phone is a phone or watch PadSpan can hear in that room but can't tie to anyone. Phones change their Bluetooth address every few minutes for privacy (iPhones and most Androids do), so on its own the signal says \"a phone is here\" but not whose."),
-      t("IF IT'S YOURS (or someone who lives with you): let PadSpan know the phone. An Android phone: track it with the Overview's \"Track Your Phone\" card (the Companion app's BLE Transmitter). An iPhone: add its IRK with Home Assistant's Private BLE Device integration or in Bluetooth → IRK Manager. After that it's counted as that person."),
+      t("IF IT'S YOURS (or someone who lives with you): let PadSpan know the phone. An Android phone: track it on Settings → \"Phone Tracking\" (the Companion app's BLE Transmitter). An iPhone: add its IRK with Home Assistant's Private BLE Device integration or in Bluetooth → IRK Manager. After that it's counted as that person."),
       t("IF IT'S A VISITOR: nothing to do. It goes when they do."),
       t("IF IT'S A NEIGHBOUR through the wall: it has to be heard by two or more of your receivers, fairly strongly, to be counted. A receiver on a shared wall makes that easy. Move that receiver away from the wall, draw that wall as a stronger material in Mapping → Edit → Signal walls, or give that receiver a minimum signal in Bluetooth → Receivers (\"Ignore < -85\", say): it then ignores anything weaker for positioning and this count, while every list still shows everything."),
     ],

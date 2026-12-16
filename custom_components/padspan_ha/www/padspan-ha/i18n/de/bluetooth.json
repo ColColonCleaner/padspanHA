@@ -50,7 +50,7 @@
 "Remove": "Entfernen",
 "Remove IRK for {name}?": "IRK für {name} entfernen?",
 "Where to find the IRK": "Wo du den IRK findest",
-"Android: no key needed. Switch on the Companion app's BLE Transmitter (Settings → Companion App → Manage Sensors) and track the phone from Overview → Track Your Phone.": "Android: kein Schlüssel nötig. Schalte den BLE-Sender der Companion-App ein (Einstellungen → Companion App → Sensoren verwalten) und verfolge das Handy über Übersicht → Track Your Phone.",
+"Android: no key needed. Switch on the Companion app's BLE Transmitter (Settings → Companion App → Manage Sensors) and track the phone from Settings → Phone Tracking.": "Android: kein Schlüssel nötig. Schalte den BLE-Sender der Companion-App ein (Einstellungen → Companion App → Sensoren verwalten) und verfolge das Handy über Einstellungen → Handy-Ortung.",
 "Apple: IRK is shared via Bluetooth pairing. ": "Apple: Der IRK wird beim Bluetooth-Koppeln geteilt. ",
 "Apple IRK guide": "Anleitung für den Apple-IRK",
 "Error: {why}": "Fehler: {why}",
@@ -289,13 +289,13 @@
 "The easiest way to track an Android phone: Install the HA Companion App → Settings → Companion app → Manage sensors → BLE Transmitter → Enable.": "Am einfachsten verfolgst du ein Android-Handy so: Installiere die HA Companion App → Einstellungen → Companion App → Sensoren verwalten → BLE Transmitter → Aktivieren.",
 "Your phone will broadcast an iBeacon signal that PadSpan tracks automatically. No IRK needed.": "Dein Handy sendet dann ein iBeacon-Signal, das PadSpan automatisch verfolgt. Kein IRK nötig.",
 "In the same place, set Transmit power to High and Advertise mode to Low latency: out of the box it sends too weakly to be heard well.": "Stell an derselben Stelle „Transmit power“ auf „High“ und „Advertise mode“ auf „Low latency“: Ab Werk sendet es zu schwach, um gut gehört zu werden.",
-"Then press Track beside it on the Overview's Track Your Phone card, so PadSpan knows it is yours.": "Drück dann in „Übersicht“ auf der Karte „Dein Handy verfolgen“ daneben auf „Verfolgen“, damit PadSpan weiß, dass es deins ist.",
-"Track it on the Overview →": "In „Übersicht“ verfolgen →",
+"Then press Track this phone beside it on Settings → Phone Tracking, so PadSpan knows it is yours.": "Drück dann unter „Einstellungen → Handy-Ortung“ daneben auf „Dieses Handy verfolgen“, damit PadSpan weiß, dass es deins ist.",
+"Track it in Settings →": "In „Einstellungen“ verfolgen →",
 "I have an iPhone": "Ich habe ein iPhone",
 "For iPhone tracking you need the IRK (Identity Resolving Key). The easiest method is the IRK Capture ESP32 tool.": "Um ein iPhone zu verfolgen, brauchst du seinen IRK (Identity Resolving Key). Am einfachsten geht das mit dem IRK-Capture-ESP32.",
 "Alternative: if you have a Mac, extract the IRK from Keychain Access.": "Alternativ: Wenn du einen Mac hast, hol den IRK aus der Schlüsselbundverwaltung.",
 "Companion apps": "Companion-Apps",
-"Android phones don't need one: the Companion app's BLE Transmitter sends a fixed ID instead (track the phone from Overview → Track Your Phone). The iPhone app doesn't show its key: get it once from a Mac or an irk-capture ESP32.": "Android-Handys brauchen keinen: Der BLE Transmitter der Companion App sendet stattdessen eine feste ID (verfolge das Handy über Übersicht → Dein Handy verfolgen). Die iPhone-App zeigt ihren Schlüssel nicht: Hol ihn einmal von einem Mac oder einem irk-capture-ESP32.",
+"Android phones don't need one: the Companion app's BLE Transmitter sends a fixed ID instead (track the phone from Settings → Phone Tracking). The iPhone app doesn't show its key: get it once from a Mac or an irk-capture ESP32.": "Android-Handys brauchen keinen: Der BLE Transmitter der Companion App sendet stattdessen eine feste ID (verfolge das Handy über Einstellungen → Handy-Ortung). Die iPhone-App zeigt ihren Schlüssel nicht: Hol ihn einmal von einem Mac oder einem irk-capture-ESP32.",
 "How this install is doing": "Wie es dieser Installation geht",
 "{n} rotating addresses are being heard and no IRK is registered. Those are phones and watches, and without their key they cannot be told apart.": "{n} wechselnde Adressen werden gehört, und kein IRK ist eingetragen. Das sind Handys und Uhren, und ohne ihren Schlüssel lassen sie sich nicht auseinanderhalten.",
 "The Private BLE Device integration is not installed. PadSpan resolves IRKs on its own regardless; installing it adds HA device entities you can automate on.": "Die Integration Private BLE Device ist nicht installiert. PadSpan löst IRKs trotzdem selbst auf; mit ihr kommen HA-Geräteentitäten dazu, die du in Automationen nutzen kannst.",
@@ -303,7 +303,7 @@
 "Everything is working: the keys are loaded and rotating addresses are resolving.": "Alles funktioniert: Die Schlüssel sind geladen und wechselnde Adressen werden aufgelöst.",
 "Where to find an IRK": "Wo du einen IRK findest",
 "Android": "Android",
-"None needed: the Companion app's BLE Transmitter (Overview → Track Your Phone)": "Keiner nötig: der BLE Transmitter der Companion App (Übersicht → Dein Handy verfolgen)",
+"None needed: the Companion app's BLE Transmitter (Settings → Phone Tracking)": "Keiner nötig: der BLE Transmitter der Companion App (Einstellungen → Handy-Ortung)",
 "iPhone / iPad": "iPhone / iPad",
 "On a Mac: sudo defaults read /private/var/root/Library/Preferences/com.apple.bluetoothd.plist": "Auf einem Mac: sudo defaults read /private/var/root/Library/Preferences/com.apple.bluetoothd.plist",
 "Linux bonds": "Linux-Kopplungen",
@@ -388,5 +388,8 @@
 "{n} companion apps without one: {list}": {
 "one": "{n} Companion-App ohne: {list}",
 "other": "{n} Companion-Apps ohne: {list}"
-}
+},
+"{n} of {total} receivers match the search": "{n} von {total} Empfängern passen zur Suche",
+"No device here matches the search": "Kein Gerät hier passt zur Suche",
+"This receiver hears {n} devices, and none of them matches the Search box.": "Dieser Empfänger hört {n} Geräte, und keines davon passt zum Suchfeld."
 }

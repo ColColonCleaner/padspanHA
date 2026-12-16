@@ -2547,7 +2547,9 @@ class PadSpanHaApp extends HTMLElement {
     // Follow, Monitor and Receivers rebuild on a throttle. Every other view is
     // drawn once from the snapshot and is left alone by the poll.
     const _fastViews = new Set(["overview","purelive"]);  // efficient partial update
-    const _slowViews = new Set(["follow","monitor","receivers"]);     // full rebuild — throttle
+    // Bluetooth joined in T0389: no poll redrew it, so its lists, ages and Find the one in your hand's baseline
+    // stayed as first drawn until the browser tab lost and took back the focus.
+    const _slowViews = new Set(["follow","monitor","receivers","bluetooth"]);     // full rebuild — throttle
     let _pollOk = false;
     try{
       // Race WS calls against a 15s timeout to prevent indefinite hangs
@@ -2607,11 +2609,13 @@ class PadSpanHaApp extends HTMLElement {
         this._scheduleRender(usePollMode);
       } else if(_slowViews.has(_view)){
         // Follow/Monitor: only re-render every 35s to avoid flicker
-        const sinceLastRender = this._lastGoodRender ? (performance.now() - this._lastGoodRender) : _SLOW_INTERVAL;
+        // The Bluetooth page lists what each receiver hears now: every poll, about 5 s (T0389).
+        const _interval = _view === "bluetooth" ? 4_500 : _SLOW_INTERVAL;
+        const sinceLastRender = this._lastGoodRender ? (performance.now() - this._lastGoodRender) : _interval;
         // Receivers has inline height/offset fields: never rebuild under a
         // half-typed value (the next slow tick catches up).
         const _typing = _view === "receivers" && /^(INPUT|SELECT|TEXTAREA)$/.test((this.shadowRoot && this.shadowRoot.activeElement && this.shadowRoot.activeElement.tagName) || "");
-        if(sinceLastRender >= _SLOW_INTERVAL && !_typing){
+        if(sinceLastRender >= _interval && !_typing){
           this._scheduleRender(true);
         } else if(_view === "follow" && this.state._followLocateRefresh){
           // Follow's 📍 Locate card follows every poll without the full
@@ -6012,7 +6016,11 @@ class PadSpanHaApp extends HTMLElement {
         const active = (this.shadowRoot || this).querySelector(":focus");
         if(active){
           const tag = active.tagName;
-          if(tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA"){
+          // A field marked data-keep-focus (a search box) takes its focus and caret back after the redraw
+          // (DIALOG_KEYS.refocus below), so it does not freeze the view; the 3 s guard below still holds the
+          // redraw back while someone types in it (T0389).
+          const keeps = typeof active.hasAttribute === "function" && active.hasAttribute("data-keep-focus");
+          if((tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") && !keeps){
             if(this._lastUserInteraction && (performance.now() - this._lastUserInteraction) < 120_000) this._lastGoodRender = performance.now();
             return;
           }
@@ -6034,7 +6042,8 @@ class PadSpanHaApp extends HTMLElement {
     // then restore them in a rAF after the DOM swap completes.
     // Uses index-based matching (selector + nth occurrence) which is stable
     // because the DOM structure is rebuilt identically each render cycle.
-    const selectors = [".rooms",".tags",".list-scroll",".bt-adv-list",".bt-list"];
+    // .bt-panel: the Bluetooth Receivers tab's device list, which a poll redraws since T0389.
+    const selectors = [".rooms",".tags",".list-scroll",".bt-adv-list",".bt-list",".bt-panel"];
     const scrollState = [];
     let _mainScrollTop = 0;
     try { _mainScrollTop = this.$content.scrollTop || 0; } catch(e){}

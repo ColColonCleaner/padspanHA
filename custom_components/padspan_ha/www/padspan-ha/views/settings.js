@@ -73,6 +73,8 @@ const TIPS = await import(`./tips.js${new URL(import.meta.url).search}`)
 // Its words in the panel's language (views/i18n.js; English is the key). So far the frame, Appearance, Scanner Map
 // and Tracking; the other tabs are still English.
 const { t, tn, currentLanguage } = await import(`./i18n.js${new URL(import.meta.url).search}`);
+// The Companion app phones with Track this phone, on the Phone Tracking card (T0389).
+const { phoneTrackingList } = await import(`./phone_card.js${new URL(import.meta.url).search}`);
 
 export function render(ctx){
   const { el, esc, roomColor, helpBtn } = ctx.helpers;
@@ -117,6 +119,7 @@ export function render(ctx){
     root.appendChild(_settingsAppearance(ctx, el, helpBtn, draft, haFloors, haAreas, roomColor, true));
     root.appendChild(el("div",{class:"card",style:"display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px"},[
       el("span",{class:"muted"},t("The usage report and guest tags have their own settings.")),
+      el("button",{class:"btn inline","data-settings-open":"phone_tracking",onclick:()=>FOCUS.openPhoneTracking(ctx)},t("Phone Tracking →")),
       el("button",{class:"btn inline","data-settings-open":"usage_report",onclick:()=>FOCUS.openFocus(ctx, PART.usageReport)},t("Usage report →")),
       el("button",{class:"btn inline","data-settings-open":"guest_tags",onclick:()=>FOCUS.openFocus(ctx, PART.guestTags)},t("Guest tags →")),
     ]));
@@ -1864,11 +1867,18 @@ function _settingsPresence(ctx, el){
     ),
   ]));
 
-  // ── Private BLE / IRK Management ─────────────────────────────────────────
+  // ── Phone Tracking: the Companion app phones, then Private BLE / IRK Management ──
+  // The phone list moved here from the Overview, a Live page, in T0389 (views/phone_card.js).
   {
-    const irkCard = el("div", { class: "card" });
+    const irkCard = el("div", { class: "card", "data-focus-part": "phone_tracking" });
     irkCard.appendChild(el("div", { style: "display:flex;align-items:center;gap:8px;margin-bottom:4px" }, [
-      el("div", { class: "h2", style: "margin:0" }, t("Phone Tracking (Private BLE)")),
+      el("div", { class: "h2", style: "margin:0" }, t("Phone Tracking")),
+      helpBtn("phone_tracking"),
+    ]));
+    irkCard.appendChild(el("div", { style: "font-weight:600;font-size:13px;color:#60a5fa;margin:6px 0 6px" }, t("Phones with the HA Companion App")));
+    irkCard.appendChild(phoneTrackingList(ctx));
+    irkCard.appendChild(el("div", { style: "display:flex;align-items:center;gap:8px;margin:16px 0 4px;padding-top:12px;border-top:1px solid #1b3526" }, [
+      el("div", { style: "font-weight:600;font-size:13px;color:#a7f3d0" }, t("Private BLE keys (IRK)")),
       helpBtn("private_ble"),
     ]));
     irkCard.appendChild(el("div", { class: "muted", style: "font-size:12px;margin-bottom:14px" },
@@ -2276,7 +2286,7 @@ function _settingsPresence(ctx, el){
   <div style="background:#0a1a2a;border:1px solid #2563eb;border-radius:6px;padding:8px 10px;margin-bottom:10px">
     <div style="font-weight:600;color:#60a5fa;font-size:11px;margin-bottom:2px">${t("Do you need an IRK for Android?")}</div>
     <div style="font-size:11px;color:#a5c8d4">
-      ${md(t("If the HA Companion App's **BLE Transmitter** sensor is enabled, your phone already broadcasts an **iBeacon signal** that PadSpan tracks automatically — no IRK needed. Check the **Overview → Track My Phone** section: if your phone shows as \"visible\" or \"BLE active\", it's already being tracked. IRK adds enhanced tracking when iBeacon is not broadcasting (screen off for extended periods, app killed, etc.)."))}
+      ${md(t("If the HA Companion App's **BLE Transmitter** sensor is enabled, your phone already broadcasts an **iBeacon signal** that PadSpan tracks automatically — no IRK needed. Check the phone list at the top: if your phone shows as \"visible\" or \"BLE active\", it's already being tracked. IRK adds enhanced tracking when iBeacon is not broadcasting (screen off for extended periods, app killed, etc.)."))}
     </div>
   </div>
 

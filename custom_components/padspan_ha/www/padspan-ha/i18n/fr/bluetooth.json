@@ -50,7 +50,7 @@
 "Remove": "Retirer",
 "Remove IRK for {name}?": "Retirer l’IRK de {name} ?",
 "Where to find the IRK": "Où trouver l’IRK",
-"Android: no key needed. Switch on the Companion app's BLE Transmitter (Settings → Companion App → Manage Sensors) and track the phone from Overview → Track Your Phone.": "Android : pas de clé nécessaire. Activez l’émetteur BLE de l’application compagnon (Paramètres → Companion App → Gérer les capteurs) et suivez le téléphone depuis Aperçu → Track Your Phone.",
+"Android: no key needed. Switch on the Companion app's BLE Transmitter (Settings → Companion App → Manage Sensors) and track the phone from Settings → Phone Tracking.": "Android : pas de clé nécessaire. Activez l’émetteur BLE de l’application compagnon (Paramètres → Companion App → Gérer les capteurs) et suivez le téléphone depuis Paramètres → Suivi des téléphones.",
 "Apple: IRK is shared via Bluetooth pairing. ": "Apple : l’IRK est partagé lors de l’appairage Bluetooth. ",
 "Apple IRK guide": "Guide IRK Apple",
 "Error: {why}": "Erreur : {why}",
@@ -289,13 +289,13 @@
 "The easiest way to track an Android phone: Install the HA Companion App → Settings → Companion app → Manage sensors → BLE Transmitter → Enable.": "Le plus simple pour suivre un téléphone Android : installez l’application HA Companion → « Settings → Companion app → Manage sensors → BLE Transmitter → Enable ».",
 "Your phone will broadcast an iBeacon signal that PadSpan tracks automatically. No IRK needed.": "Votre téléphone émettra un signal iBeacon que PadSpan suit automatiquement. Pas besoin d’IRK.",
 "In the same place, set Transmit power to High and Advertise mode to Low latency: out of the box it sends too weakly to be heard well.": "Au même endroit, réglez « Transmit power » sur « High » et « Advertise mode » sur « Low latency » : par défaut, il émet trop faiblement pour être bien capté.",
-"Then press Track beside it on the Overview's Track Your Phone card, so PadSpan knows it is yours.": "Appuyez ensuite sur « Suivre » à côté de lui, sur la carte « Suivre votre téléphone » de « Aperçu », pour que PadSpan sache qu’il est à vous.",
-"Track it on the Overview →": "Le suivre dans « Aperçu » →",
+"Then press Track this phone beside it on Settings → Phone Tracking, so PadSpan knows it is yours.": "Appuyez ensuite sur « Suivre ce téléphone » à côté de lui, dans « Paramètres → Suivi des téléphones », pour que PadSpan sache qu’il est à vous.",
+"Track it in Settings →": "Le suivre dans « Paramètres » →",
 "I have an iPhone": "J’ai un iPhone",
 "For iPhone tracking you need the IRK (Identity Resolving Key). The easiest method is the IRK Capture ESP32 tool.": "Pour suivre un iPhone, il vous faut son IRK (Identity Resolving Key). Le plus simple est l’outil ESP32 IRK Capture.",
 "Alternative: if you have a Mac, extract the IRK from Keychain Access.": "Autre solution : si vous avez un Mac, récupérez l’IRK dans le Trousseau d’accès.",
 "Companion apps": "Applications Companion",
-"Android phones don't need one: the Companion app's BLE Transmitter sends a fixed ID instead (track the phone from Overview → Track Your Phone). The iPhone app doesn't show its key: get it once from a Mac or an irk-capture ESP32.": "Les téléphones Android n’en ont pas besoin : le BLE Transmitter de l’application Companion envoie un identifiant fixe (suivez le téléphone depuis Aperçu → Suivre votre téléphone). L’application iPhone ne montre pas sa clé : récupérez-la une fois depuis un Mac ou un ESP32 irk-capture.",
+"Android phones don't need one: the Companion app's BLE Transmitter sends a fixed ID instead (track the phone from Settings → Phone Tracking). The iPhone app doesn't show its key: get it once from a Mac or an irk-capture ESP32.": "Les téléphones Android n’en ont pas besoin : le BLE Transmitter de l’application Companion envoie un identifiant fixe (suivez le téléphone depuis Paramètres → Suivi des téléphones). L’application iPhone ne montre pas sa clé : récupérez-la une fois depuis un Mac ou un ESP32 irk-capture.",
 "How this install is doing": "Comment va cette installation",
 "{n} rotating addresses are being heard and no IRK is registered. Those are phones and watches, and without their key they cannot be told apart.": "{n} adresses tournantes sont entendues et aucune IRK n’est enregistrée. Ce sont des téléphones et des montres, et sans leur clé on ne peut pas les distinguer.",
 "The Private BLE Device integration is not installed. PadSpan resolves IRKs on its own regardless; installing it adds HA device entities you can automate on.": "L’intégration Private BLE Device n’est pas installée. PadSpan résout les IRK seul de toute façon ; l’installer ajoute des entités d’appareil HA utilisables dans les automatisations.",
@@ -303,7 +303,7 @@
 "Everything is working: the keys are loaded and rotating addresses are resolving.": "Tout fonctionne : les clés sont chargées et les adresses tournantes sont résolues.",
 "Where to find an IRK": "Où trouver une IRK",
 "Android": "Android",
-"None needed: the Companion app's BLE Transmitter (Overview → Track Your Phone)": "Aucune : le BLE Transmitter de l’application Companion (Aperçu → Suivre votre téléphone)",
+"None needed: the Companion app's BLE Transmitter (Settings → Phone Tracking)": "Aucune : le BLE Transmitter de l’application Companion (Paramètres → Suivi des téléphones)",
 "iPhone / iPad": "iPhone / iPad",
 "On a Mac: sudo defaults read /private/var/root/Library/Preferences/com.apple.bluetoothd.plist": "Sur un Mac : sudo defaults read /private/var/root/Library/Preferences/com.apple.bluetoothd.plist",
 "Linux bonds": "Appairages Linux",
@@ -388,5 +388,8 @@
 "{n} companion apps without one: {list}": {
 "one": "{n} application Companion sans IRK : {list}",
 "other": "{n} applications Companion sans IRK : {list}"
-}
+},
+"{n} of {total} receivers match the search": "{n} récepteurs sur {total} correspondent à la recherche",
+"No device here matches the search": "Aucun appareil ici ne correspond à la recherche",
+"This receiver hears {n} devices, and none of them matches the Search box.": "Ce récepteur entend {n} appareils, et aucun ne correspond au champ de recherche."
 }

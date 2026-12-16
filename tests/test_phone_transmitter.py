@@ -6,11 +6,12 @@
 The Companion app starts its transmitter at its lowest power, in its
 power-saving advertise mode, and receivers barely hear a phone like that.
 PadSpan never said so, and its phone guide told people to keep the settings
-as they were. Track Your Phone now warns on the phone's own row and says
-what to set; the guide (English and German) says the same; and the Bluetooth
-view no longer sends Android owners looking for a key they don't need.
+as they were. The phone list (Settings → Phone Tracking since T0389) now warns
+on the phone's own row and says what to set; the guide (English and German)
+says the same; and the Bluetooth view no longer sends Android owners looking
+for a key they don't need.
 
-tests/js/phone_transmitter.mjs runs the shipped overview.js and bluetooth.js.
+tests/js/phone_transmitter.mjs runs the shipped phone_card.js and bluetooth.js.
 """
 
 from __future__ import annotations
@@ -38,7 +39,7 @@ def run() -> dict:
     return json.loads(lines[-1])
 
 
-@pytest.mark.parametrize("prefix,least", [("rule:", 7), ("basic:", 3), ("advanced:", 3), ("irk manager:", 2)])
+@pytest.mark.parametrize("prefix,least", [("rule:", 7), ("settings:", 3), ("irk manager:", 2)])
 def test_the_weak_transmitter_warning(run: dict, prefix: str, least: int) -> None:
     got = {k: v for k, v in run["cases"].items() if k.startswith(prefix)}
     assert len(got) >= least, f"{prefix} ran {len(got)} of {least}: {sorted(run['cases'])}"
@@ -54,7 +55,8 @@ def test_the_guide_says_what_to_set_in_both_languages() -> None:
     assert "Start with its settings as they are" not in en
     assert "Lass seine Einstellungen erst einmal, wie sie sind" not in de
     # The card the warning is on, as the panel names it in each language.
-    for page, card in ((en, "Track Your Phone"), (de, _german("Track Your Phone"))):
+    # Settings → Phone Tracking since T0389 (the card left the Overview).
+    for page, card in ((en, "Phone Tracking"), (de, _german("Phone Tracking"))):
         assert "<b>Transmit power</b> auf <b>High</b>" in page or "<b>Transmit power</b> to <b>High</b>" in page
         assert "<b>Advertise mode</b> auf <b>Low latency</b>" in page or "<b>Advertise mode</b> to <b>Low latency</b>" in page
         assert card in page

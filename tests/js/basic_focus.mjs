@@ -420,8 +420,9 @@ for (const from of ["overview", "calibration"]) {
   check("phone: no ← Back of its own from Setup (Setup's bar is the way back)", !attr(root, "data-focus-back"), text(root).slice(0, 200));
   const android = attr(root, "data-phone-wizard", "track-android");
   click(android);
-  check("phone: the Android path's Track it on the Overview opens the Overview with Track Your Phone open",
-    !!android && ctx.state.view === "overview" && ctx.state._trackPhoneOpen === true && !ctx.state._focus, [ctx.state.view, ctx.state._trackPhoneOpen]);
+  // T0389: the phone list left the Overview for Settings → Phone Tracking; in Basic only that card opens.
+  check("phone: the Android path's Track it in Settings opens only the Phone Tracking card",
+    !!android && ctx.state.view === "settings" && !!ctx.state._focus && ctx.state._focus.part === "phone_tracking", [ctx.state.view, ctx.state._focus]);
   const adv = makeCtx({ view: "setup", complexity: "advanced", settings: { tier: "pro", edition: "full", phone_wizard_enabled: true },
     _irkPanelStatus: { devices: [], rpa_count: 0, mobile_apps: [] } });
   SETUP.openStep(adv, "phone");

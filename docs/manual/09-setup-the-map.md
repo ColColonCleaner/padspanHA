@@ -222,8 +222,8 @@ The step opens the phone wizard, **Track your phone** (in Advanced, on
 
 - **I have an Android phone**: in the Companion app, open
   **Settings → Companion app → Manage sensors → BLE Transmitter**, switch it on, set **Transmit power** to **High** and **Advertise mode** to
-  **Low latency**. Then **Track it on the Overview →** opens the **Track Your Phone** card: choose
-  **Track this phone** (in Basic, **Track**).
+  **Low latency**. Then the **Track it in Settings** button opens the **Phone Tracking** card:
+  choose **Track this phone**.
 - **I have an iPhone**: the steps to get its IRK, add it to Home Assistant's Private BLE Device, and
   check it: paste it and choose **Check**, and PadSpan says how many of the rotating addresses it
   hears now are this iPhone.
@@ -232,7 +232,7 @@ The step opens the phone wizard, **Track your phone** (in Advanced, on
   device.
 
 On an older install with both phone switches off (**Phone Setup Wizard** and **iPhone Setup Path**,
-in **Settings → Features**), the step opens the Overview's **Track Your Phone** card instead.
+in **Settings → Features**), the step opens **Settings → Phone Tracking** instead.
 [Which room is my phone in?](https://padspan.traks.ca/guides/phone-room-presence/) has every step,
 with pictures.
 

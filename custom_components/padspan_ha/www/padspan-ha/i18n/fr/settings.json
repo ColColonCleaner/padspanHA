@@ -2,6 +2,7 @@
 "This isn't available on this install.": "Ce n’est pas disponible sur cette installation.",
 "The usage report and guest tags have their own settings.": "Le rapport d’utilisation et les balises invité ont leurs propres réglages.",
 "Usage report →": "Rapport d’utilisation →",
+"Phone Tracking →": "Suivi des téléphones →",
 "Guest tags →": "Balises invité →",
 "Appearance": "Apparence",
 "How PadSpan looks: room colours that carry across the Overview map, the Follow tracker and every other drawing, Panel Style (Classic or 2025), Theme (with Follow the sun) and 2D Map Mode. Floors and rooms come from Home Assistant (HA Settings → Areas, labels & zones).": "L’apparence de PadSpan : les couleurs des pièces, reprises sur le plan de l’Aperçu, dans Suivre et dans tous les autres dessins, le Style du panneau (Classique ou 2025), le Thème (avec Suivre le soleil) et le Mode carte 2D. Les étages et les pièces viennent de Home Assistant (Paramètres HA → Pièces, étiquettes et zones).",

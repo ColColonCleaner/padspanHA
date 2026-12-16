@@ -4,8 +4,9 @@
 //
 // An Android phone's BLE Transmitter set too weak (views/iphone_irk.js
 // transmitterAdvice), run for real: the rule on its own, then the shipped
-// overview.js drawing Track Your Phone in Basic and Advanced with one phone on
-// the app's out-of-the-box settings and one set right. And the Bluetooth
+// phone_card.js drawing the phone list of Settings → Phone Tracking (the Overview
+// held it until T0389) with one phone on the app's out-of-the-box settings and
+// one set right. And the Bluetooth
 // view's IRK Manager never tells an Android owner to look for a key.
 //
 // Run: node tests/js/phone_transmitter.mjs <repo root>
@@ -17,7 +18,7 @@ const { install } = await import(pathToFileURL(ROOT + "/tests/js/dom_shim.mjs").
 install(globalThis);
 const VIEWS = ROOT + "/custom_components/padspan_ha/www/padspan-ha/views/";
 const IP = await import(pathToFileURL(VIEWS + "iphone_irk.js").href);
-const OV = await import(pathToFileURL(VIEWS + "overview.js").href);
+const PC = await import(pathToFileURL(VIEWS + "phone_card.js").href);
 const BT = await import(pathToFileURL(VIEWS + "bluetooth.js").href);
 
 const cases = {}, failures = [];
@@ -53,7 +54,7 @@ check("rule: case, spaces and underscores do not matter",
 check("rule: nothing reported, nothing said (an iPhone, a disabled sensor)",
   A({}) === "" && A(null) === "" && A(undefined) === "" && A({ id: "x_1_2" }) === "");
 
-// ── Track Your Phone on the Overview ────────────────────────────────────────
+// ── The phone list on Settings → Phone Tracking ─────────────────────────────
 const PHONES = [
   { entity_id: "sensor.pixel_ble_transmitter", device_name: "Pixel", ibeacon_key: "ibeacon:x:1:2", is_transmitting: true, is_visible: true,
     state: "Transmitting", attributes: { id: "x_1_2", "Transmitting power": "ultraLow", "Advertise mode": "lowPower" } },
@@ -61,8 +62,8 @@ const PHONES = [
     state: "Transmitting", attributes: { id: "y_1_2", "Transmitting power": "high", "Advertise mode": "lowLatency" } },
   { entity_id: "", device_name: "Alex's iPhone", model: "iPhone 15", state: "sensor_not_registered", attributes: {} },
 ];
-async function overview(complexity) {
-  const state = { view: "overview", dataMode: "live", _dataModeKnown: true, complexity, settings: {}, maps: { list: [] }, model: {},
+async function phoneList() {
+  const state = { view: "settings", dataMode: "live", _dataModeKnown: true, complexity: "advanced", settings: {}, maps: { list: [] }, model: {},
     followedAddrs: new Set(),
     live: { snapshot: { source: "live", rooms: [], ble: { radios: [], advertisements: [] }, objects: { list: [], summary: {} } } } };
   const helpers = new Proxy({ el, esc: s => String(s ?? ""), helpBtn: () => el("button", {}, "?"), radioShortId: s => String(s || ""),
@@ -71,12 +72,12 @@ async function overview(complexity) {
   const actions = new Proxy({ renderRooms: () => {}, callWS: async () => ({}),
     wsCall: async (type) => type === "padspan_ha/companion_discover" ? { phones: PHONES } : {} },
     { get: (t, k) => k in t ? t[k] : quiet() });
-  const root = OV.render({ hass: { states: {} }, state, helpers, actions, toast: () => {} });
+  const root = PC.phoneTrackingList({ hass: { states: {} }, state, helpers, actions, toast: () => {} });
   for (let i = 0; i < 10; i++) await wait();
   return root;
 }
-for (const mode of ["basic", "advanced"]) {
-  const root = await overview(mode);
+for (const mode of ["settings"]) {
+  const root = await phoneList();
   const weak = root.querySelectorAll("[data-phone-weak]");
   check(`${mode}: only the phone on weak settings is warned`, weak.length === 1, weak.map(n => n.textContent));
   const row = weak[0] && weak[0].parentNode;

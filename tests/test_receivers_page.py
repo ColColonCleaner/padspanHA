@@ -128,6 +128,7 @@ def test_the_poll_refreshes_receivers_but_not_under_typing() -> None:
     it joins the 20 s slow redraw, skipped while one of its fields has focus."""
     src = (Path(__file__).resolve().parents[1] / "custom_components" / "padspan_ha" / "www"
            / "padspan-ha" / "panel.js").read_text(encoding="utf-8").replace("\r\n", "\n")
-    assert 'new Set(["follow","monitor","receivers"])' in src
+    # T0389: Bluetooth joined the set, at its own ~5 s interval (_interval).
+    assert 'new Set(["follow","monitor","receivers","bluetooth"])' in src
     assert '_view === "receivers" && /^(INPUT|SELECT|TEXTAREA)$/' in src
-    assert "sinceLastRender >= _SLOW_INTERVAL && !_typing" in src
+    assert "sinceLastRender >= _interval && !_typing" in src

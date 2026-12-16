@@ -104,7 +104,7 @@ What you see depends on how far setup has got:
   your other named devices too.
 
 **Basic** keeps it short: the **Quiet** tick, counts of rooms, objects, receivers and calibration
-points, the **Track Your Phone** card, and the map under **Your home**.
+points, and the map under **Your home**.
 
 **Advanced and Development** add **People in building** (click it to see how the number was
 reached) and, under the map, cards for Rooms, Objects, Bluetooth receivers and Calibration. Their

@@ -60,7 +60,9 @@ GROUPS: dict[str, tuple[str, ...]] = {
     "calibration": ("views/calibration.js", "views/calibration_results.js", "views/calibration_walk.js"),
     "beacon": ("views/calibration.js#beacon",),
     "screens": ("views/overview.js", "views/whos_where.js", "views/receiver_room.js", "views/map_text.js",
-                "views/follow.js", "views/locate.js", "views/occupancy.js", "views/plan_viewer.js"),
+                "views/follow.js", "views/locate.js", "views/occupancy.js", "views/plan_viewer.js",
+                # The phone list that left the Overview for Settings → Phone Tracking keeps its words here (T0389).
+                "views/phone_card.js"),
     "health": ("views/health.js", "views/diagnostics.js"),
     "devices": ("views/receivers.js", "views/devices.js", "views/objects.js", "views/device_name.js"),
     "bluetooth": ("views/bluetooth.js",),

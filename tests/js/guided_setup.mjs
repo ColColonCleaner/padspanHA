@@ -233,7 +233,7 @@ const saved = (calls) => calls.filter(c => c[0] === "ws" && c[1].type === "padsp
 
 // 2026-11-21: "Track your phone or watch", a numbered step: it opens the existing phone wizard (Bluetooth → IRK Manager,
 // "Track your phone"): in Basic just that card under the bar back to Setup, in Advanced the tab. An older install with
-// the wizard's two switches off has no wizard: the Overview, with its Track Your Phone card open. Done is the server's
+// the wizard's two switches off has no wizard: Settings → Phone Tracking (T0389). Done is the server's
 // answer (setup_checks.phones_tracked), asked again on each visit to Setup.
 {
   const st = house(5, { calibration: { points: [], model: {} }, settings: { iphone_irk_guide: true }, complexity: "basic" });
@@ -260,9 +260,15 @@ const saved = (calls) => calls.filter(c => c[0] === "ws" && c[1].type === "padsp
   check("phone: in Advanced the IRK Manager tab, no focus", st.view === "bluetooth" && st.btTab === "irk_panel" && !st._focus);
   st.view = "setup"; st.settings = {};
   btn(S.render(ctx), "open-phone").click();
-  check("phone: no wizard on this install: the Overview, its Track Your Phone card opened", st.view === "overview" && st._trackPhoneOpen === true);
-  st.view = "setup"; S.render(ctx);
-  check("phone: back on Setup, the card is left as it was", st._trackPhoneOpen === false);
+  // T0389: no wizard on this install: Settings → Phone Tracking (the Overview held the phone list before).
+  check("phone: no wizard on this install, Advanced: Settings, Tracking tab, scrolled to Phone Tracking",
+    st.view === "settings" && st._settingsTab === "presence" && st._settingsPart === "phone_tracking" && !st._focus,
+    { view: st.view, tab: st._settingsTab, part: st._settingsPart });
+  st.view = "setup"; st._focus = null; st._settingsPart = null; st.complexity = "basic";
+  btn(S.render(ctx), "open-phone").click();
+  const pf = st._focus || {};
+  check("phone: no wizard on this install, Basic: only the Phone Tracking card, with the bar back to Setup",
+    st.view === "settings" && pf.part === "phone_tracking" && pf.back && pf.back.view === "setup", { view: st.view, pf });
   const done = house(6, { calibration: { points: [], model: {} } });
   done.setupPhones = [{ name: "Sam's phone", how: "app" }, { name: "Kim's watch", how: "key" }];
   const d = mkCtx(done);

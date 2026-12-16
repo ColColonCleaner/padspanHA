@@ -73,10 +73,11 @@ def test_follow_remembers_its_tag_across_reloads():
 def test_the_phone_wizard_can_save_an_irk_unverified():
     """irk_add answers code 'unverified' for a phone that isn't advertising;
     the wizard had no way to save it anyway, and Retry sent the same call."""
-    s = _src("views/overview.js")
-    assert s.count("force: irkSaveBtn._force === true,") == 2
+    # One copy in views/phone_card.js since T0389 (the Overview held two).
+    s = _src("views/phone_card.js")
+    assert s.count("force: irkSaveBtn._force === true,") == 1
     # Through t() (views/i18n.js), the English source.
-    assert s.count('if (err && err.code === "unverified") { irkSaveBtn._force = true; irkSaveBtn.textContent = t("Save unverified"); }') == 2
+    assert s.count('if (err && err.code === "unverified") { irkSaveBtn._force = true; irkSaveBtn.textContent = t("Save unverified"); }') == 1
 
 
 def test_no_re_anchor_button_that_does_nothing():
@@ -99,9 +100,10 @@ def test_buttons_come_back_after_a_failed_call():
 def test_enable_and_track_says_only_what_it_did():
     """A disabled phone has no iBeacon key, so no command was sent, yet the
     message said one was."""
-    s = _src("views/overview.js")
+    # The phone list is one copy in views/phone_card.js, on Settings → Phone Tracking, since T0389.
+    s = _src("views/phone_card.js")
     # 2026-11-21: the words come through t() (views/i18n.js), English as the key.
-    assert s.count('meta.textContent = phone.ibeacon_key ? t("Entity enabled & BLE command sent.') == 2
+    assert s.count('meta.textContent = phone.ibeacon_key ? t("Entity enabled & BLE command sent.') == 1
 
 
 def test_review_fixes_follow_log_force_flag_and_reset_mode():
@@ -111,7 +113,7 @@ def test_review_fixes_follow_log_force_flag_and_reset_mode():
     means intersection."""
     f = _src("views/follow.js")
     assert 'if (changed && ctx.state.view === "follow") ctx.actions.renderRooms();' in f
-    assert _src("views/overview.js").count('irkInput.addEventListener("input", () => { if (irkSaveBtn._force)') == 2
+    assert _src("views/phone_card.js").count('irkInput.addEventListener("input", () => { if (irkSaveBtn._force)') == 1
     m = _src("views/manage.js")
     assert 'ctx.state.mode = "all";' not in m and 'ctx.state.mode = "live";' in m
 

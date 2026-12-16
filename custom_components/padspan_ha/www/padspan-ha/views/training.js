@@ -759,7 +759,7 @@ function _svgPrivateBle() {
 <text x="300" y="76" text-anchor="middle" fill="#60a5fa" font-size="10" font-family="system-ui">${t("Alice's iPhone")}</text>
 <text x="300" y="100" text-anchor="middle" fill="#4ade80" font-size="9" font-family="system-ui">${t("1 stable identity")}</text>
 <text x="300" y="130" text-anchor="middle" fill="#64748b" font-size="9" font-family="system-ui">${t("Blue badge in all views")}</text>
-<text x="200" y="175" text-anchor="middle" fill="#94a3b8" font-size="10" font-family="system-ui">${t("Settings → Tracking → Phone Tracking (Private BLE)")}</text>
+<text x="200" y="175" text-anchor="middle" fill="#94a3b8" font-size="10" font-family="system-ui">${t("Settings → Tracking → Phone Tracking")}</text>
 <text x="200" y="195" text-anchor="middle" fill="#4a6052" font-size="9" font-family="system-ui">${t("Works with iPhones, Apple Watches, and Android phones")}</text>
 </svg>`;
 }
@@ -1669,10 +1669,10 @@ const WALKTHROUGHS = [
     summary: () => t("Track a phone from the Overview: an Android phone with the Companion app's BLE Transmitter, an iPhone with its IRK."),
     steps: [
       { title: () => t("Android: the Companion App"),             text: () => t("Install the Home Assistant Companion app on the phone. On Android it has a BLE Transmitter sensor that sends a steady beacon, which PadSpan can follow even though the phone changes its Bluetooth address for privacy. The iPhone app has no BLE Transmitter: see the last step."), svg: _svgCompanionTrack },
-      { title: () => t("One Click on the Overview"),              text: () => t("Open the Overview in Live mode and open the Track Your Phone card (click its title if it's folded). Press Track (Basic) or Track this phone (Advanced). PadSpan names the phone, follows it, and asks the app to start sending."), svg: _svgCompanionTrack },
+      { title: () => t("One Click in Settings"),              text: () => t("Open Settings → Phone Tracking and press Track this phone beside your phone. PadSpan names the phone, follows it, and asks the app to start sending."), svg: _svgCompanionTrack },
       { title: () => t("What Happens Behind the Scenes"),         text: () => t("PadSpan (1) names the phone's beacon, (2) adds it to your followed list, (3) switches the BLE Transmitter sensor on in Home Assistant if it was off, and (4) sends the app a command to start sending. The phone appears on your map once a receiver hears it."), svg: _svgIbeacon },
-      { title: () => t("Status Feedback"),                        text: () => t("In Advanced mode the button then says how it went: Tracked! (a receiver hears it), Registered — waiting for signal (walk near a receiver), or Registered — enable BLE (in the Companion app, open Settings → Companion App → Manage Sensors → BLE Transmitter and turn it on). Later the card shows Tracked, Waiting for signal or BLE off, with Stop tracking in both modes."), svg: _svgCompanionTrack },
-      { title: () => t("iPhones: Use the IRK"),                   text: () => t("An iPhone is followed by its IRK, a key that recognises it through every address change. Add it in Settings → Tracking → Phones and guest tags → Phone Tracking (Private BLE) (Advanced mode) or in Bluetooth → IRK Manager. Turn on iPhone Setup Path in Settings → Features and an iPhone in the card gets a Setup button with the steps."), svg: _svgPrivateBle },
+      { title: () => t("Status Feedback"),                        text: () => t("The button then says how it went: Tracked! (a receiver hears it), Registered — waiting for signal (walk near a receiver), or Registered — enable BLE (in the Companion app, open Settings → Companion App → Manage Sensors → BLE Transmitter and turn it on). Later the card shows Tracked, Waiting for signal or BLE off, with Stop tracking."), svg: _svgCompanionTrack },
+      { title: () => t("iPhones: Use the IRK"),                   text: () => t("An iPhone is followed by its IRK, a key that recognises it through every address change. Add it in Settings → Phone Tracking, under Private BLE keys (IRK), or in Bluetooth → IRK Manager. Turn on iPhone Setup Path in Settings → Features and an iPhone in the card gets a Setup button with the steps."), svg: _svgPrivateBle },
     ],
   },
   {
@@ -1683,7 +1683,7 @@ const WALKTHROUGHS = [
     steps: [
       { title: () => t("The Changing-Address Problem"),            text: () => t("iPhones, Apple Watches and many Android phones change their Bluetooth address every few minutes for privacy. Without help, each change looks like a new unknown device, so one phone can show up as dozens of unidentified entries."), svg: _svgPrivateBle },
       { title: () => t("IRK — Identity Resolving Key"),            text: () => t("An IRK is a key the phone shares with devices it is paired with. With it, PadSpan recognises every new address as the same phone. The key is kept in Home Assistant as a Private BLE Device, and PadSpan shows the phone as one device with a blue \"Private BLE\" badge (Devices → By Room)."), svg: _svgPrivateBle },
-      { title: () => t("Adding an IRK in PadSpan"),                text: () => t("In Advanced or Development mode, open Settings → Tracking → Phones and guest tags → \"Phone Tracking (Private BLE)\" (or Bluetooth → IRK Manager). Press \"Auto-Detect IRKs\" to find keys PadSpan can see on its own, or paste the IRK, give it a name and press \"Add IRK\". Keep the phone awake, with Bluetooth on, near a receiver: PadSpan checks for up to 30 seconds that the key matches the phone, then saves it. With no match it offers \"Save Anyway\", \"Retry\" or \"Cancel\". \"Delete from HA\" removes a phone's Private BLE Device from Home Assistant itself."), svg: _svgPrivateBle },
+      { title: () => t("Adding an IRK in PadSpan"),                text: () => t("Open Settings → \"Phone Tracking\" (or Bluetooth → IRK Manager). Press \"Auto-Detect IRKs\" to find keys PadSpan can see on its own, or paste the IRK, give it a name and press \"Add IRK\". Keep the phone awake, with Bluetooth on, near a receiver: PadSpan checks for up to 30 seconds that the key matches the phone, then saves it. With no match it offers \"Save Anyway\", \"Retry\" or \"Cancel\". \"Delete from HA\" removes a phone's Private BLE Device from Home Assistant itself."), svg: _svgPrivateBle },
       { title: () => t("Calibration with Private BLE Devices"),    text: () => t("A phone tracked by its IRK works in calibration like any other device: it is matched by its identity, not its changing address, so you can calibrate with your iPhone without worrying about address changes."), svg: _svgCalibSetup },
     ],
   },
@@ -1788,7 +1788,7 @@ const MANUAL_SECTIONS = [
       t("Device (object) — anything PadSpan hears: a phone, an AirTag, a tag, or an unnamed signal."),
       t("iBeacon — a beacon format with a fixed ID that stays the same when the device's address changes. The Android Companion app's BLE Transmitter and many key finders use it. PadSpan groups all of one beacon's addresses into one amber-badged device. (AirTags and other Apple Find My tags are not iBeacons — they have no lasting ID; see MAC Rotation Bridging in Settings → Features.)"),
       t("Private BLE and IRK — phones and watches change their Bluetooth address for privacy. An IRK (Identity Resolving Key) is the key that recognises one device through every change, so PadSpan shows it as one blue-badged device. Add one in Bluetooth → IRK Manager or Settings → Tracking → Phones and guest tags."),
-      t("Track Your Phone — the Overview card that tracks a phone in one click. See Phone Tracking below."),
+      t("Phone Tracking — the Settings card that tracks a phone in one click. See Phone Tracking below."),
       t("Tag (name) — a name you give a device. Named devices show by that name everywhere, and Home Assistant gets a tracker and a room sensor for each."),
       t("Follow — mark a device you care about. Followed devices are always drawn as amber markers on the Overview map, are kept when you clear unnamed devices, and are listed in the Live Tracker."),
       t("Quiet — the tick at the top of the Overview that hides devices nobody has named or followed. Off by default. See Quiet Mode & Cleanup below."),
@@ -2007,7 +2007,7 @@ const MANUAL_SECTIONS = [
       t("sensor.car_keys_area — the same room as its state (unknown, or not_home when away). Attributes: kind, address, padspan_id, rssi, age_s, sources (the receivers that hear it), home, room_confidence and rssi_margin_confidence; for a beacon also ibeacon_uuid, ibeacon_major and ibeacon_minor; and num_addresses with the first 5 all_addresses when it uses several addresses."),
       t("sensor.car_keys_distance — metres to the nearest receiver."),
       t("sensor.car_keys_distance_kitchen_proxy — metres to one receiver: there is one for each receiver that hears it, named after that receiver and added the first time it hears the device. The distance sensors are empty while it is away. Use them for automations like within 1.5 m of the bedside receiver."),
-      t("Use them in automations (for example: when sensor.car_keys_area changes to Kitchen), and link the tracker to a person in HA Settings → People for a combined home/away. Phones tracked with Track Your Phone get the same entities under the phone's name."),
+      t("Use them in automations (for example: when sensor.car_keys_area changes to Kitchen), and link the tracker to a person in HA Settings → People for a combined home/away. Phones tracked on Settings → Phone Tracking get the same entities under the phone's name."),
       t("Manage → HA Entities → Entity Publishing Controls turns each kind of entity on or off."),
       t("padspan_ha.dump_devices — run it from HA Developer Tools → Actions (Home Assistant's name for services) for a full JSON list of every tracked device and its state. It returns its answer to scripts and automations too."),
       t("The entities stay available across restarts: not_home is a normal state, not an error."),
@@ -2242,7 +2242,7 @@ const QUICKSTART_SECTIONS = [
       t("Settings is in the menu in every mode. Basic shows the Appearance settings, with buttons for the usage report and guest tags; Advanced and Development mode have these tabs:"),
       t("Appearance — room colours, Panel Style, Theme and 2D Map Mode. Floors come from Home Assistant (shown as \"Floor (HA)\" beside each room): add or change them in HA Settings → Areas, labels & zones."),
       t("Receiver Map — where PadSpan estimates each receiver is, from your calibration points. Clear one map's calibration points here if you need to start that map again."),
-      t("Tracking — Room Change Delay (how long before PadSpan confirms a room switch), Home/Away Timeout (how long before a missing device is marked away), guest tags, Phone Tracking (Private BLE) for an iPhone's or Apple Watch's IRK, positioning, receivers, performance and privacy."),
+      t("Tracking — Room Change Delay (how long before PadSpan confirms a room switch), Home/Away Timeout (how long before a missing device is marked away), guest tags, Phone Tracking for Companion app phones and an iPhone's or Apple Watch's IRK, positioning, receivers, performance and privacy."),
       t("Features — your PadSpan licence, the experimental switches and Forensics."),
       t("AI — the Home Assistant AI Task PadSpan can use to read photos and floor plans."),
       t("Atlas — the Atlas in the sidebar, Live Aboard, wall screens and the Atlas as Overview."),

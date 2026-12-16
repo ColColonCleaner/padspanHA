@@ -47,18 +47,21 @@ def test_nothing_new_in_the_report():
 
 
 def test_overview_falls_back_to_todays_text_when_off():
-    js = _src(_VIEWS / "overview.js")
+    # The phone list is one copy in views/phone_card.js, on Settings → Phone Tracking, since T0389.
+    js = _src(_VIEWS / "phone_card.js")
     # Every new branch asks the setting first; the old text is still there.
-    assert js.count("iphoneGuideOn(ctx.state.settings)") == 6
-    assert js.count('"No phones detected. Enable the HA Companion App with BLE Transmitter."') == 2
-    # 2026-11-21 (panel translations): both cards' Android Setup steps are one function, each step a t() string.
-    assert js.count("alert(androidSetupAlert());") == 2 and js.count("function androidSetupAlert(){") == 1
+    assert js.count("iphoneGuideOn(ctx.state.settings)") == 4
+    assert js.count('"No phones detected. Enable the HA Companion App with BLE Transmitter."') == 1
+    # 2026-11-21 (panel translations): the Android Setup steps are one function, each step a t() string.
+    assert js.count("alert(androidSetupAlert());") == 1 and js.count("function androidSetupAlert(){") == 1
     assert "t(\"Find 'BLE Transmitter' and enable it\")," in js
     assert '"BLE Transmitter sensor not enabled in Companion App"' in js
-    assert '+ t("BLE Transmitter sensor not enabled");' in js
+    assert "companion_discover" not in _src(_VIEWS / "overview.js")
     assert '"Phones running the HA Companion App with BLE Transmitter. Click to track."' in js
     assert "Not seeing your phone? Open Companion App" in js
-    assert 'phone.state === "sensor_not_registered" && iphoneGuideOn(ctx.state.settings) && isApplePhone(phone)' in js
+    # The Advanced copy, the one that stayed: an iPhone with the setting on gets the IRK steps.
+    assert 'if (phone.state === "sensor_not_registered") {' in js
+    assert "const _iphone = iphoneGuideOn(ctx.state.settings) && isApplePhone(phone);" in js
 
 
 def test_iphone_path_renders_and_android_path_does_not_move():

@@ -177,9 +177,9 @@ export function openStep(ctx, id, mapId = null, door = null, points = false) {
   if (id === "phone") {
     // The phone wizard ("Track your phone", Bluetooth → IRK Manager), shown while either of its switches is on (a new
     // install has the iPhone path on): in Basic only that card (views/focus.js), under the bar back to Setup; Advanced,
-    // the tab. An older install with both off has no wizard: the Overview, with its Track Your Phone card open.
+    // the tab. An older install with both off has no wizard: Settings → Phone Tracking, in Basic only that card (T0389).
     if (phoneWizardShown(st.settings)) FOCUS.openFocus(ctx, FOCUS.part("phoneWizard", { title: t("Track your phone"), back: { view: "setup", label: t("Setup") } }));
-    else { st._trackPhoneOpen = true; ctx.actions.showView("overview"); }
+    else FOCUS.openPhoneTracking(ctx, { back: { view: "setup", label: t("Setup") } });
     return;
   }
   if (id === "floors") {
@@ -472,9 +472,8 @@ export function render(ctx) {
   st._setupReturn = null;
   const root = el("div", { id: "setup" });
 
-  st._trackPhoneOpen = false;   // the Overview's Track Your Phone card opened by the phone step: back here, as it was
   // The phones and watches PadSpan follows (setup_checks.phones_tracked): asked again each visit, so one tracked in the
-  // phone wizard or on the Overview counts when someone comes back.
+  // phone wizard or on Settings → Phone Tracking counts when someone comes back.
   if (!_demo(st) && st._setupPhonesVisit !== (st._viewVisit || 0) && ctx.actions.callWS) {
     st._setupPhonesVisit = st._viewVisit || 0;
     ctx.actions.callWS({ type: "padspan_ha/setup_phones" })

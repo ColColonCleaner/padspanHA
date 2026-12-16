@@ -60,6 +60,64 @@ function sigEl(el, rssi, opts) {
 
 // One relative-time formatter. There were two, character-identical, one in
 // each sub-tab; a third would have been written the next time.
+// The Search box's one rule, for every tab: a lower-case `filter` found in the
+// advertisement's names, address, receiver, maker, services or cross-reference,
+// or in the name that the owning object carries. An empty filter matches all.
+export function adMatches(a, objIndex, filter) {
+  if (!filter) return true;
+  if (!a) return false;
+  const xr = a._xref || {};
+  const _o = (objIndex && objIndex.get(String(a.address || "").toUpperCase())) || a;
+  const hay = `${_o.best_name || ""} ${_o.user_label || ""} ${_o.what_it_is || ""} ${a.name || ""} ${a.address || ""} ${a.source || ""} ${a.company_name || ""} ${a.device_type || ""} ${a.auto_class || ""} ${(a.service_names||[]).join(" ")} ${xr.label || ""} ${xr.kind || ""} ${xr.room || ""} ${xr.canonical_id || ""} ${xr.ibeacon_uuid || ""}`.toLowerCase();
+  return hay.includes(filter);
+}
+
+// The receivers that a search keeps: those whose display name, name, source or
+// area holds the filter, and those that hear an advertisement that matches it.
+export function scannerMatches(radios, ads, objIndex, filter) {
+  if (!filter) return radios || [];
+  const hearing = new Set();
+  for (const a of ads || []) if (a && a.source && adMatches(a, objIndex, filter)) hearing.add(String(a.source));
+  return (radios || []).filter(r => {
+    const src = String(r.source || "");
+    const own = `${r.display_name || ""} ${r.name || ""} ${src} ${r.area_name || ""}`.toLowerCase();
+    return own.includes(filter) || hearing.has(src);
+  });
+}
+
+// A text box that rebuilds the page at each key keeps its focus and its cursor.
+// The rebuild replaces the element, so the new element marked data-keep-focus=<key>
+// takes the focus back, as ai_wizard.js rerenderKeep does (T0389). A user action
+// renders at once (panel.js _scheduleRender), so the new element exists on return.
+export function keepTyping(e, key, render) {
+  const box = e && e.target;
+  const root = box && box.getRootNode ? box.getRootNode() : null;
+  let pos = null;
+  try { if (typeof box.selectionStart === "number") pos = [box.selectionStart, box.selectionEnd]; } catch (_) { pos = null; }
+  render();
+  if (!root || !root.querySelector) return;
+  const next = root.querySelector(`[data-keep-focus="${key}"]`);
+  if (!next || next === box || !next.focus) return;
+  next.focus();
+  try { if (pos && next.setSelectionRange) next.setSelectionRange(pos[0], pos[1]); } catch (_) { /* a number box has no selection */ }
+}
+
+// One receiver's advertisements in the current snapshot, one row for each address (its strongest), heard in the
+// last 30 s: what Find the one in your hand compares, read at each call (T0389).
+export function freshAdsOf(ctx, src) {
+  const snap = (ctx && ctx.state && ctx.state.live && ctx.state.live.snapshot) || {};
+  const ads = (snap.ble && Array.isArray(snap.ble.advertisements)) ? snap.ble.advertisements : [];
+  const best = new Map();
+  for (const a of ads) {
+    if (!a || String(a.source || "") !== String(src || "")) continue;
+    const addr = String(a.address || "").toUpperCase();
+    if (!addr) continue;
+    const prev = best.get(addr);
+    if (!prev || (a.rssi || -200) > (prev.rssi || -200)) best.set(addr, a);
+  }
+  return [...best.values()].filter(a => (a.age_s ?? 0) <= 30);
+}
+
 // "Find the one in my hand": what got louder at one receiver since Start.
 // base: {ADDR: rssi} when Start was pressed; ads: one row per address now.
 // An address not heard at Start counts from -100. Strongest jump first; only
@@ -235,12 +293,7 @@ export function render(ctx) {
     .filter(a => {
       if (!a) return false;
       if (sourceSel !== "all" && String(a.source || "") !== sourceSel) return false;
-      if (!filter) return true;
-      // Concatenate all searchable fields into one haystack string for substring match
-      const xr = a._xref || {};
-      const _o = objIndex.get(String(a.address || "").toUpperCase()) || a;
-      const hay = `${_o.best_name || ""} ${_o.what_it_is || ""} ${a.name || ""} ${a.address || ""} ${a.source || ""} ${a.company_name || ""} ${a.device_type || ""} ${a.auto_class || ""} ${(a.service_names||[]).join(" ")} ${xr.label || ""} ${xr.kind || ""} ${xr.room || ""} ${xr.canonical_id || ""} ${xr.ibeacon_uuid || ""}`.toLowerCase();
-      return hay.includes(filter);
+      return adMatches(a, objIndex, filter);
     })
     .slice(0, maxItems);
 
@@ -504,7 +557,7 @@ export function render(ctx) {
       // ── How to find IRK ──
       detail.appendChild(el("div", { class: "muted", style: "font-size:12px;margin-top:10px;line-height:1.6" }, [
         el("div", { class: "bt-kv-title", style: "margin-top:0;border:none;padding:0" }, t("Where to find the IRK")),
-        el("div", {}, t("Android: no key needed. Switch on the Companion app's BLE Transmitter (Settings \u2192 Companion App \u2192 Manage Sensors) and track the phone from Overview \u2192 Track Your Phone.")),
+        el("div", {}, t("Android: no key needed. Switch on the Companion app's BLE Transmitter (Settings → Companion App → Manage Sensors) and track the phone from Settings → Phone Tracking.")),
         el("div", {}, [
           el("span", {}, t("Apple: IRK is shared via Bluetooth pairing. ")),
           el("a", { href: "https://community.home-assistant.io/t/private-ble-device-apple-devices/546810", target: "_blank", rel: "noopener", class: "bt-link" }, t("Apple IRK guide")),
@@ -583,9 +636,10 @@ export function render(ctx) {
         class: "input",
         placeholder: t("Name, address or receiver…"),
         value: ctx.state.btFilter,
+        "data-keep-focus": "search",
         oninput: e => {
           ctx.state.btFilter = e.target.value;
-          ctx.actions.renderRooms();
+          keepTyping(e, "search", () => ctx.actions.renderRooms());
         },
       }),
     ]),
@@ -611,9 +665,10 @@ export function render(ctx) {
         min: 10,
         max: 1000,
         value: String(ctx.state.btMax),
+        "data-keep-focus": "max",
         oninput: e => {
           ctx.state.btMax = e.target.value;
-          ctx.actions.renderRooms();
+          keepTyping(e, "max", () => ctx.actions.renderRooms());
         },
       }),
     ]),
@@ -639,7 +694,7 @@ export function render(ctx) {
     const out = el("div", { id: "bluetooth" }, [header, privateBleCard, diagCard, bleDiagCard, tabs, body]);
     return out;
   } else if (ctx.state.btTab === "scanners") {
-    body = renderScanners(ctx, radios, sources, adsAll);
+    body = renderScanners(ctx, radios, sources, adsAll, objIndex, filter);
   } else if (ctx.state.btTab === "monitor") {
     body = renderMonitor(ctx, ads, radios, objIndex);
   } else {
@@ -667,7 +722,7 @@ function _scanModeLabel(radios) {
 }
 
 
-function renderScanners(ctx, radios, sources, adsAll) {
+function renderScanners(ctx, radios, sources, adsAll, objIndex, filter = "") {
   const { el, radioShortId } = ctx.helpers;
   const snap = (ctx.state.live && ctx.state.live.snapshot) || null;
   const scannerOffsets = (snap && snap.scanner_offsets) || (ctx.state.settings && ctx.state.settings.scanner_offsets) || {};
@@ -991,7 +1046,14 @@ function renderScanners(ctx, radios, sources, adsAll) {
   // Selected scanner gets a green left border highlight.
   // Clicks on buttons/inputs (offset, reset) are excluded from selection.
   const scannerListEl = el("div", { class: "bt-list list-scroll", style: "max-height:78vh" });
-  for (const r of radios) {
+  // The Search box: a receiver shows when its own name, source or area holds the
+  // text, or when it hears an advertisement that matches (T0389).
+  const shownRadios = scannerMatches(radios, adsAll, objIndex, filter);
+  if (filter) {
+    scannerListEl.appendChild(el("div", { class: "muted", style: "font-size:11px;margin:0 0 6px" },
+      t("{n} of {total} receivers match the search", { n: shownRadios.length, total: radios.length })));
+  }
+  for (const r of shownRadios) {
     const rowEl = row(r);
     const src = String(r.source || "");
     // A class, so the selected state is one rule in the stylesheet (an accent
@@ -1036,7 +1098,7 @@ function renderScanners(ctx, radios, sources, adsAll) {
   // Quiet mode: only show devices the user has labeled, identified, or is following.
   // Hides the flood of unknown BLE advertisements for a cleaner view.
   const _quietMode = !!(ctx.state.settings && ctx.state.settings.quiet_mode);
-  const _filteredAds = _quietMode
+  const _quietAds = _quietMode
     ? uniqueAds.filter(a => {
         const addr = (a.address || "").toUpperCase();
         const obj = objByAddr.get(addr);
@@ -1045,11 +1107,14 @@ function renderScanners(ctx, radios, sources, adsAll) {
         return false;
       })
     : uniqueAds;
+  // The Search box narrows this receiver's list too (T0389). Find the one in your
+  // hand reads uniqueAds, so a search never hides the device being held up.
+  const _filteredAds = filter ? _quietAds.filter(a => adMatches(a, objByAddr, filter)) : _quietAds;
 
   // Find the one in my hand: a baseline of this receiver's readings at Start,
   // then what jumped since. Fresh ads only (a device just held up is fresh).
   const hold = ctx.state._holdNear && ctx.state._holdNear.src === selSrc ? ctx.state._holdNear : null;
-  const freshAds = uniqueAds.filter(a => (a.age_s ?? 0) <= 30);
+  const freshAds = freshAdsOf(ctx, selSrc);
   const holdMode = ctx.state._holdMode === "quieter" ? "quieter" : "louder";
   const holdRows = hold ? holdNearRank(hold.base, freshAds, hold.mode || "louder") : null;
   if (hold && holdRows.length && !hold.found) {
@@ -1057,8 +1122,10 @@ function renderScanners(ctx, radios, sources, adsAll) {
     if (ctx.actions.telemetryEvent) ctx.actions.telemetryEvent("hold_near_found");
   }
   const startHold = () => {
+    // The baseline is the snapshot at the click, not the list as this page drew it: a page drawn minutes ago gave
+    // a baseline that the first redraw already beat, so every device listed at once (T0389).
     const base = {};
-    for (const a of freshAds) base[String(a.address || "").toUpperCase()] = a.rssi;
+    for (const a of freshAdsOf(ctx, selSrc)) base[String(a.address || "").toUpperCase()] = a.rssi;
     ctx.state._holdNear = { src: selSrc, at: Date.now(), base, mode: holdMode };
     if (ctx.actions.telemetryEvent) ctx.actions.telemetryEvent("hold_near_started");
     ctx.actions.renderRooms();
@@ -1077,7 +1144,7 @@ function renderScanners(ctx, radios, sources, adsAll) {
     el("div", { class: "bt-panel-title", style: "font-size:14px" }, selName),
     el("div", { class: "bt-panel-sub" }, t("Everything this receiver can hear, strongest first.")),
     chip(el, `${_filteredAds.length} ${_quietMode ? "tracked" : "devices"}`, "quiet"),
-    quietHiddenNote(el, _quietMode, uniqueAds.length - _filteredAds.length),
+    quietHiddenNote(el, _quietMode, uniqueAds.length - _quietAds.length),
   ].filter(Boolean)));
 
   const holdBox = el("div", { class: "bt-hold", style: "margin:6px 0 10px;padding:8px 10px;border-radius:8px;background:rgba(82,183,136,.08);font-size:12px;line-height:1.45" });
@@ -1124,7 +1191,10 @@ function renderScanners(ctx, radios, sources, adsAll) {
   }
   detailCard.appendChild(holdBox);
 
-  if (!_filteredAds.length) {
+  if (!_filteredAds.length && filter && _quietAds.length) {
+    detailCard.appendChild(emptyState(el, "\u25CC", t("No device here matches the search"),
+      t("This receiver hears {n} devices, and none of them matches the Search box.", { n: _quietAds.length })));
+  } else if (!_filteredAds.length) {
     detailCard.appendChild(emptyState(el, "\u25CC",
       _quietMode ? t("No tracked devices here") : t("Nothing heard yet"),
       _quietMode
@@ -2740,14 +2810,14 @@ function renderIrkPanel(ctx, snap) {
       t("The easiest way to track an Android phone: Install the HA Companion App \u2192 Settings \u2192 Companion app \u2192 Manage sensors \u2192 BLE Transmitter \u2192 Enable.") + " " +
       t("Your phone will broadcast an iBeacon signal that PadSpan tracks automatically. No IRK needed.") + " " +
       t("In the same place, set Transmit power to High and Advertise mode to Low latency: out of the box it sends too weakly to be heard well.")));
-    // Then the Overview's Track Your Phone card names and follows it, so PadSpan knows it is yours (and Setup's phone
-    // step is done): opened there, already unfolded.
+    // Then Settings → Phone Tracking names and follows it, so PadSpan knows it is yours (and Setup's phone step is
+    // done). In Basic only that card opens (T0389).
     const trackRow = el("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px" }, [
       el("span", { class: "muted", style: "font-size:12px;line-height:1.55;flex:1 1 200px" },
-        t("Then press Track beside it on the Overview's Track Your Phone card, so PadSpan knows it is yours.")),
+        t("Then press Track this phone beside it on Settings → Phone Tracking, so PadSpan knows it is yours.")),
     ]);
-    const trackBtn = el("button", { class: "btn inline", "data-phone-wizard": "track-android" }, t("Track it on the Overview →"));
-    trackBtn.addEventListener("click", () => { ctx.state._trackPhoneOpen = true; ctx.actions.showView("overview"); });
+    const trackBtn = el("button", { class: "btn inline", "data-phone-wizard": "track-android" }, t("Track it in Settings →"));
+    trackBtn.addEventListener("click", () => FOCUS.openPhoneTracking(ctx));
     trackRow.appendChild(trackBtn);
     pathB.appendChild(trackRow);
     wizCard.appendChild(pathB);
@@ -2792,7 +2862,7 @@ function renderIrkPanel(ctx, snap) {
       compCard.appendChild(el("div", { class: "bt-note ok" },
         tn(appsWithoutIrk.length, "{n} companion app without one: {list}", "{n} companion apps without one: {list}", { list: appsWithoutIrk.join(", ") })));
       compCard.appendChild(el("div", { class: "muted", style: "font-size:12px;line-height:1.6;margin-top:8px" },
-        t("Android phones don't need one: the Companion app's BLE Transmitter sends a fixed ID instead (track the phone from Overview → Track Your Phone). The iPhone app doesn't show its key: get it once from a Mac or an irk-capture ESP32.")));
+        t("Android phones don't need one: the Companion app's BLE Transmitter sends a fixed ID instead (track the phone from Settings → Phone Tracking). The iPhone app doesn't show its key: get it once from a Mac or an irk-capture ESP32.")));
     }
     wrap.appendChild(compCard);
   }
@@ -2826,7 +2896,7 @@ function renderIrkPanel(ctx, snap) {
     el("div", { class: "bt-kv-title", style: "margin-top:0;border:none;padding:0" }, t("Where to find an IRK")),
     el("dl", { class: "bt-kv" }, [
       el("dt", {}, t("Android")),
-      el("dd", {}, t("None needed: the Companion app's BLE Transmitter (Overview \u2192 Track Your Phone)")),
+      el("dd", {}, t("None needed: the Companion app's BLE Transmitter (Settings → Phone Tracking)")),
       el("dt", {}, t("iPhone / iPad")),
       el("dd", {}, t("On a Mac: sudo defaults read /private/var/root/Library/Preferences/com.apple.bluetoothd.plist")),
       el("dt", {}, t("Linux bonds")),

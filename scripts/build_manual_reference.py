@@ -1364,7 +1364,7 @@ SETTINGS_ENTRIES: dict[str, tuple] = {
     "tell_enabled": (T + "Phones and guest tags", "Tell a person", "Send a message to someone, where they are", "Tell a person: a message typed for someone on the Atlas is said on a speaker in the room they are in, else sent to their phone, else kept until they are home ([chapter 13](13-alerts.md)). PadSpan Pro; needs Home Assistant 2024.10 or later."),
     "tell_tts_entity": (T + "Phones and guest tags", "Tell a person", "Speak with", "The text-to-speech entity that says the message. Empty: the first one Home Assistant has."),
     "tell_quiet": (T + "Phones and guest tags", "Tell a person", "Quiet hours (the phone instead)", "A time span, `HH:MM-HH:MM`, in which nothing is said aloud: a message goes to the phone. Empty: none."),
-    "irk_devices": (T + "Phones and guest tags", "Phone Tracking (Private BLE)", "", "The phones and watches whose key (IRK) you added in PadSpan."),
+    "irk_devices": (T + "Phones and guest tags", "Phone Tracking", "", "The phones and watches whose key (IRK) you added in PadSpan."),
     "quiet_mode": (T + "What the panel shows", "Quiet Mode", "", "Hides devices nobody has named from the panel's lists and counts. Switched by the Quiet tick at the top of the Overview."),
     "object_history_days": (T + "What the panel shows", "Object History Retention", "Keep unlabelled for", "Days a device nobody named stays in PadSpan's history. Named devices are kept."),
     "ble_max_age_s": (T + "What the panel shows", "BLE Advertisement Timeout", "Max age", "Seconds a device stays listed after its last advertisement."),
