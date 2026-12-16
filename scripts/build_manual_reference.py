@@ -160,6 +160,8 @@ def _returned_keys(fn, module: str) -> list[str]:
         if isinstance(node, ast.Return) and node.value is not None:
             if isinstance(node.value, ast.Dict):
                 from_dict(node.value)
+            elif isinstance(node.value, ast.Tuple) and node.value.elts and isinstance(node.value.elts[-1], ast.Dict):
+                from_dict(node.value.elts[-1])      # a reader's (value, attributes), as in instance.py
             elif isinstance(node.value, ast.Name):
                 names.add(node.value.id)
             elif isinstance(node.value, ast.Call):
@@ -386,6 +388,51 @@ ENTITIES: list[dict] = [
         },
     },
     {
+        "module": "binary_sensor.py", "cls": "PadSpanCaptureRecording", "platform": "binary_sensor",
+        "entity_id": "binary_sensor.padspan_capture_recording",
+        "state": "`on` while an RSSI capture records. Read every 30 seconds.",
+        "exists": "Always, on the PadSpan device.",
+        "attributes": {},
+    },
+    {
+        "module": "sensor.py", "cls": "PadSpanInstanceSensor", "platform": "sensor",
+        "entity_id": "sensor.padspan_calibration_points, sensor.padspan_positioning_typical_error, "
+                     "sensor.padspan_positioning_rooms_right, sensor.padspan_pinned_devices_drift, "
+                     "sensor.padspan_receivers_placed",
+        "state": "Calibration points: how many points the calibration holds. Positioning typical error: the median "
+                 "distance (m) between where the method in use places a held-out spot and where it is. Positioning "
+                 "rooms right: the share (%) of held-out spots it puts in the right room. Pinned devices drift: the "
+                 "median distance (m) of the pinned devices' live positions from their pins. Receivers placed: how "
+                 "many receivers sit on a plan. Each is read every 30 seconds, and is unknown until PadSpan has the "
+                 "value.",
+        "exists": "Always, on the PadSpan device.",
+        "attributes_from": [("instance.py", f) for f in ("calibration_points", "positioning_error",
+                                                          "positioning_rooms_right", "pinned_drift", "receivers_placed")],
+        "attributes": {
+            "taken_by_hand": "Calibration points: the points a person took.",
+            "automatic": "Calibration points: the points PadSpan made from pinned beacons.",
+            "method": "Positioning: `spatial` or `knn`, the method that places devices now.",
+            "spots": "Positioning typical error: how many held-out spots the score rests on.",
+            "rooms_right_pc": "Positioning typical error: the share of spots in the right room.",
+            "knn": "Positioning typical error: the match's held-out score.",
+            "spatial": "Positioning typical error: the spatial solve's held-out score.",
+            "untestable_rooms": "Positioning typical error: rooms with too few spots to test.",
+            "room_spots": "Positioning rooms right: how many spots have a room.",
+            "pinned": "Pinned devices drift: how many pinned devices have a live position.",
+            "over_2m": "Pinned devices drift: how many sit more than 2 m from their pins.",
+            "worst": "Pinned devices drift: the five farthest, each with `key` and `drift_m`.",
+        },
+    },
+    {
+        "module": "button.py", "cls": "PadSpanButton", "platform": "button",
+        "entity_id": "button.padspan_restart, button.padspan_capture_start, button.padspan_capture_stop",
+        "state": "Restart: PadSpan starts again without a Home Assistant restart, as `padspan_ha.restart` does. "
+                 "Capture start: an RSSI capture records for 60 minutes. Capture stop: the capture that records "
+                 "stops.",
+        "exists": "Always, on the PadSpan device.",
+        "attributes": {},
+    },
+    {
         "module": "light.py", "cls": "PadSpanTeamLight", "platform": "light",
         "entity_id": "light.<power team>",
         "state": "`on` or `off`: the team's power. Turning it on switches the power on, then sends the bulbs "
@@ -413,8 +460,8 @@ ENTITIES: list[dict] = [
 
 # Entity base classes Home Assistant defines: a class built on one of them in a
 # platform file is an entity PadSpan creates, and must be in ENTITIES.
-_ENTITY_BASES = {"SensorEntity", "BinarySensorEntity", "TrackerEntity", "LightEntity"}
-PLATFORM_FILES = ("sensor.py", "binary_sensor.py", "device_tracker.py", "light.py")
+_ENTITY_BASES = {"SensorEntity", "BinarySensorEntity", "TrackerEntity", "LightEntity", "ButtonEntity"}
+PLATFORM_FILES = ("sensor.py", "binary_sensor.py", "device_tracker.py", "light.py", "button.py")
 
 
 def entity_classes_in_code() -> set[tuple[str, str]]:
@@ -440,6 +487,8 @@ def _entities_block() -> str:
         cls = _class(e["module"], e["cls"])
         mixin = _class(*e["mixin"]) if e.get("mixin") else None
         attrs_in_code = _attributes(e["module"], cls, mixin)
+        for mod, func in e.get("attributes_from", ()):     # a class that takes its attributes from readers
+            attrs_in_code += [k for k in _returned_keys(_function(mod, func), mod) if k not in attrs_in_code]
         meanings = e["attributes"]
         if isinstance(meanings, str):                       # "same as <entity id>"
             meanings = by_id[meanings.removeprefix("same as ")]["attributes"]
@@ -477,7 +526,7 @@ def registered_services() -> set[str]:
     """The service names the code registers with hass.services.async_register."""
     out: set[str] = set()
     consts = _module_constants("__init__.py")
-    for mod in ("__init__.py", "wled_exact.py", "screens.py"):
+    for mod in ("__init__.py", "wled_exact.py", "screens.py", "ws_capture.py"):
         for node in ast.walk(_tree(mod)):
             if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
                     and node.func.attr == "async_register" and ast.unparse(node.func.value) == "hass.services"):

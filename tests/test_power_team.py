@@ -476,7 +476,7 @@ def test_a_colour_chosen_on_one_string_by_hand_stops_the_day_leading_the_team() 
 
 def test_it_is_wired_in_off_until_a_team_is_made() -> None:
     init = (ROOT / "custom_components/padspan_ha/__init__.py").read_text(encoding="utf-8")
-    assert '["sensor", "binary_sensor", "device_tracker", "light"] if edition() == "full" else []' in init
+    assert '["sensor", "binary_sensor", "device_tracker", "light", "button"] if edition() == "full" else []' in init
     assert "async_stop_power_teams(hass)" in init
     ws = (ROOT / "custom_components/padspan_ha/websocket.py").read_text(encoding="utf-8")
     assert "from .power_team import async_register as _power_team_register" in ws

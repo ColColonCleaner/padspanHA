@@ -55,6 +55,8 @@ ALLOWED: dict[tuple[str, str, str], tuple[str, str | None, str]] = {
         (OWN, "async_entries(DOMAIN)", "Reload button: reloads PadSpan's own entry only"),
     ("bright_import.py", "async_import._reload", "config_entries.async_reload"):
         (OWN, "async_entries(DOMAIN)", "after a Bright import, reloads PadSpan's own entry only"),
+    ("instance.py", "async_restart", "config_entries.async_reload"):
+        (OWN, "async_entries(DOMAIN)", "the PadSpan device's Restart button and padspan_ha.restart: PadSpan's own entry only"),
     # ── PadSpan's own entities ───────────────────────────────────────────────
     ("light.py", "async_gone", "registry.async_remove"):
         (OWN, "eid = self.entity_id", "a removed power team's own light leaves the registry with it; never another entity"),

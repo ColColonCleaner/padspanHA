@@ -238,6 +238,10 @@ def server_sentences() -> dict[str, Path]:
             elif isinstance(node, ast.Call) and getattr(node.func, "id", getattr(node.func, "attr", "")) == "refusal" \
                     and node.args:
                 said = _whole(node.args[0], local[p], anywhere)   # const.refusal(template, **values)
+            elif isinstance(node, ast.Call) and getattr(node.func, "id", "") == "CaptureError" and len(node.args) >= 2:
+                # ws_capture.CaptureError(code, message): its message is what ws_capture_start sends with
+                # send_error (T0389).
+                said = _whole(node.args[1], local[p], anywhere)
             elif p.name == "ws_diagnostics.py" and isinstance(node, ast.Dict):
                 for k, v in zip(node.keys, node.values):
                     if isinstance(k, ast.Constant) and k.value in CRITIC_FIELDS:

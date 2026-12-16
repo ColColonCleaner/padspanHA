@@ -47,6 +47,7 @@ from .entity_identity import alternates_of, kept_device_info, pick_uid_key, regi
 from .subzones import SubzoneEntityMixin, async_setup_entities as _subzone_entities
 from .quiet_errors import note as _quiet_error
 from .device_detail import own_device_name
+from .instance import INSTANCE_SENSORS, instance_device_info
 
 # A PadSpan device names its Bluetooth address as a device connection. Before
 # Home Assistant 2026.8 the device registry matched connections across ALL
@@ -209,6 +210,36 @@ async def async_setup_entry(
 
     # ── Sub-zones: who is in each (subzones.py; none unless switched on and added) ──
     await _subzone_entities(hass, entry, async_add_entities, PadSpanSubzoneWhoSensor)
+
+    # ── The PadSpan device's own sensors (instance.py) ──
+    async_add_entities([PadSpanInstanceSensor(hass, entry, *s) for s in INSTANCE_SENSORS])
+
+
+class PadSpanInstanceSensor(SensorEntity):
+    """One of PadSpan's system values on the PadSpan device (instance.INSTANCE_SENSORS). Home Assistant polls it at
+    the platform's interval (30 s), not at each coordinator update, so the recorder takes few rows."""
+
+    _attr_has_entity_name = True
+    _attr_should_poll = True
+
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry, key: str, name: str, reader: Any,
+                 unit: str | None, icon: str, device_class: str | None) -> None:
+        self.hass = hass
+        self._reader = reader
+        self._attr_unique_id = f"{entry.entry_id}_instance_{key}"
+        self._attr_name = name
+        self._attr_icon = icon
+        self._attr_native_unit_of_measurement = unit
+        if device_class:
+            self._attr_device_class = device_class
+        if unit:
+            self._attr_state_class = SensorStateClass.MEASUREMENT
+        self._attr_device_info = instance_device_info(entry)
+        self._attr_native_value = None
+        self._attr_extra_state_attributes = {}
+
+    async def async_update(self) -> None:
+        self._attr_native_value, self._attr_extra_state_attributes = self._reader(self.hass)
 
 
 def _should_track(obj: dict[str, Any]) -> bool:

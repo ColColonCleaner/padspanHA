@@ -80,7 +80,7 @@ _LOGGER = logging.getLogger(__name__)
 # exposes no entities: the list is empty there and the forward/unload calls
 # below are skipped. One switch, read once, at import.
 PLATFORMS: list[str] = (
-    ["sensor", "binary_sensor", "device_tracker", "light"] if edition() == "full" else []
+    ["sensor", "binary_sensor", "device_tracker", "light", "button"] if edition() == "full" else []
 )
 
 SERVICE_SET_MAP = "set_room_tag_map"
@@ -606,6 +606,25 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     # padspan_ha.reload_screens and padspan_ha.announce (screens.py, off by default).
     from .screens import register_services as _screens_services  # noqa: PLC0415
     _screens_services(hass)
+    # padspan_ha.capture_start, capture_stop and capture_mark (ws_capture.py, T0389).
+    from .ws_capture import register_services as _capture_services  # noqa: PLC0415
+    _capture_services(hass)
+
+    # padspan_ha.restart: PadSpan starts again without a Home Assistant restart, as the PadSpan device's Restart
+    # button does (instance.py, T0389). An admin user, or Home Assistant itself for an automation, may call it.
+    from .instance import async_restart  # noqa: PLC0415
+    from .ws_capture import _require_admin  # noqa: PLC0415
+
+    async def _restart(call: ServiceCall) -> dict:
+        await _require_admin(hass, call)
+        return {"entry_id": await async_restart(hass)}
+
+    try:
+        from homeassistant.core import SupportsResponse  # noqa: PLC0415
+        _restart_kw: dict[str, Any] = {"supports_response": SupportsResponse.OPTIONAL}
+    except ImportError:
+        _restart_kw = {}
+    hass.services.async_register(DOMAIN, "restart", _restart, schema=vol.Schema({}), **_restart_kw)
 
     # Register dump_devices with response support (HA 2023.7+)
     try:

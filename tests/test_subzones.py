@@ -336,7 +336,11 @@ def test_entities_follow_subzones(monkeypatch):
     # The platform also adds binary_sensor.padspan_vacation_mode, once.
     vac = [e for e in occ if isinstance(e, BS.PadSpanVacationMode)]
     assert len(vac) == 1 and vac[0]._attr_unique_id == "e1_vacation_mode" and vac[0].is_on is False
-    occ[:] = [e for e in occ if not isinstance(e, BS.PadSpanVacationMode)]
+    # ... and binary_sensor.padspan_capture_recording, off while no capture records, both on the PadSpan device.
+    cap = [e for e in occ if isinstance(e, BS.PadSpanCaptureRecording)]
+    assert len(cap) == 1 and cap[0]._attr_unique_id == "e1_capture_recording" and cap[0].is_on is False
+    assert vac[0]._attr_device_info["identifiers"] == cap[0]._attr_device_info["identifiers"]
+    occ[:] = [e for e in occ if not isinstance(e, (BS.PadSpanVacationMode, BS.PadSpanCaptureRecording))]
     _run(SZ.async_setup_entities(hass, _Entry(), who.extend, S.PadSpanSubzoneWhoSensor))
     assert len(occ) == 1 and len(who) == 1
     assert occ[0].unique_id == WS.unique_id("sz_1", "occupied") and who[0].unique_id == WS.unique_id("sz_1", "who")

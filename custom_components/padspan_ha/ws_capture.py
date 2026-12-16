@@ -28,30 +28,26 @@ def _capture_store(hass: HomeAssistant):
     return hass.data.get(DOMAIN, {}).get(DATA_CAPTURE)
 
 
-@websocket_api.websocket_command(
-    {
-        "type": "padspan_ha/capture_start",
-        vol.Optional("minutes", default=5): vol.All(vol.Coerce(int), vol.Range(min=1, max=60)),
-        vol.Optional("label", default=""): str,
-        vol.Optional("keys", default=[]): list,
-        vol.Optional("ground_truth", default=""): str,
-        vol.Optional("include_calibration", default=False): bool,
-    }
-)
-@websocket_api.require_admin
-@websocket_api.async_response
-async def ws_capture_start(hass: HomeAssistant, connection, msg) -> None:
-    """Open a recording session against the live coordinator state."""
+class CaptureError(Exception):
+    """A capture request refused: `code` for the websocket's error, the message for a person."""
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+
+
+async def async_start_capture(hass: HomeAssistant, *, minutes: int = 5, label: str = "",
+                              keys: list[str] | None = None, ground_truth: str = "",
+                              include_calibration: bool = False) -> dict[str, Any]:
+    """Open a recording session against the live coordinator state: the panel's Record (ws_capture_start) and the
+    padspan_ha.capture_start action both start a session here (T0389). Raises CaptureError when it cannot."""
     from .capture_store import build_header
 
     cap = _capture_store(hass)
     if not cap:
-        connection.send_error(msg["id"], "no_capture", NOT_LOADED_MESSAGE)
-        return
+        raise CaptureError("no_capture", NOT_LOADED_MESSAGE)
     if _get_settings(hass).get("rssi_capture_enabled") is not True:
-        connection.send_error(msg["id"], "not_enabled",
-                              "Enable RSSI Vector Capture in Settings → Features")
-        return
+        raise CaptureError("not_enabled", "Enable RSSI Vector Capture in Settings → Features")
     # "presence_coordinator", NOT DATA_COORDINATOR — those are two different
     # objects. DATA_COORDINATOR is the PadSpanCoordinator that drives the
     # snapshot; the positioning state a capture records (Kalman filters, votes,
@@ -59,12 +55,9 @@ async def ws_capture_start(hass: HomeAssistant, connection, msg) -> None:
     # its own literal key. Everything else that needs it reads it this way too.
     coord = hass.data.get(DOMAIN, {}).get("presence_coordinator")
     if not coord:
-        connection.send_error(msg["id"], "no_coordinator", NOT_LOADED_MESSAGE)
-        return
+        raise CaptureError("no_coordinator", NOT_LOADED_MESSAGE)
     if cap.recording:
-        connection.send_error(msg["id"], "already_recording",
-                              "A capture session is already running")
-        return
+        raise CaptureError("already_recording", "A capture session is already running")
     # The coordinator's poll IS the recorder's clock, so a session started
     # before the first poll records a header, an end line, and nothing else —
     # while reporting a healthy scanner count, because that comes from the
@@ -72,11 +65,10 @@ async def ws_capture_start(hass: HomeAssistant, connection, msg) -> None:
     # a full minute of "recording" with zero frames and no error anywhere.
     # Refusing is the only answer that tells the truth.
     if getattr(coord, "data", None) is None:
-        connection.send_error(
-            msg["id"], "not_polling",
+        raise CaptureError(
+            "not_polling",
             "Positioning has not completed its first poll yet — wait a few "
             "seconds after a restart and try again")
-        return
 
     # Scanner attribution comes from the fabric, which is where the coordinator
     # reads it from every poll — not from a fresh scan.  A session must be
@@ -97,35 +89,56 @@ async def ws_capture_start(hass: HomeAssistant, connection, msg) -> None:
     delay_s = room_change_delay_s(_get_settings(hass))
     vote_window = max(1, round(delay_s / max(1.0, poll_s)))
 
+    minutes = int(minutes or 5)
     hdr = build_header(
         hass, coord,
-        label=msg.get("label") or "",
+        label=label or "",
         poll_s=poll_s,
         vote_window=vote_window,
         vote_threshold=vote_window // 2 + 1,
         fabric_rooms=rooms,
-        include_calibration=bool(msg.get("include_calibration")),
+        include_calibration=bool(include_calibration),
     )
     sid = cap.start_session(
         hdr,
-        minutes=int(msg.get("minutes") or 5),
-        label=msg.get("label") or "",
-        keys=[str(k) for k in (msg.get("keys") or [])],
+        minutes=minutes,
+        label=label or "",
+        keys=[str(k) for k in (keys or [])],
         followed=set(_get_settings(hass).get("followed_addrs") or []),
         sources=srcs, source_to_area=s2a, source_to_floor=s2f,
     )
-    if msg.get("ground_truth"):
-        cap.mark_ground_truth(str(msg["ground_truth"]))
+    if ground_truth:
+        cap.mark_ground_truth(str(ground_truth))
     await cap.async_flush()   # the header hits disk before the first frame
-    _LOGGER.info("Capture session %s started (%d min, %d sources)",
-                 sid, int(msg.get("minutes") or 5), len(srcs))
+    _LOGGER.info("Capture session %s started (%d min, %d sources)", sid, minutes, len(srcs))
     _bump(hass, "capture_started")
-    connection.send_result(msg["id"], {
-        "ok": True, "session_id": sid,
-        "ends_ts": cap.status().get("ends_ts"),
-        "minutes": int(msg.get("minutes") or 5),
-        "sources": len(srcs),
-    })
+    return {"ok": True, "session_id": sid, "ends_ts": cap.status().get("ends_ts"),
+            "minutes": minutes, "sources": len(srcs)}
+
+
+@websocket_api.websocket_command(
+    {
+        "type": "padspan_ha/capture_start",
+        vol.Optional("minutes", default=5): vol.All(vol.Coerce(int), vol.Range(min=1, max=60)),
+        vol.Optional("label", default=""): str,
+        vol.Optional("keys", default=[]): list,
+        vol.Optional("ground_truth", default=""): str,
+        vol.Optional("include_calibration", default=False): bool,
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_capture_start(hass: HomeAssistant, connection, msg) -> None:
+    """Open a recording session against the live coordinator state."""
+    try:
+        res = await async_start_capture(
+            hass, minutes=msg.get("minutes") or 5, label=msg.get("label") or "",
+            keys=[str(k) for k in (msg.get("keys") or [])], ground_truth=msg.get("ground_truth") or "",
+            include_calibration=bool(msg.get("include_calibration")))
+    except CaptureError as err:
+        connection.send_error(msg["id"], err.code, str(err))
+        return
+    connection.send_result(msg["id"], res)
 
 
 @websocket_api.websocket_command({"type": "padspan_ha/capture_stop"})
@@ -300,3 +313,72 @@ async def ws_capture_replay(hass: HomeAssistant, connection, msg) -> None:
         result["variant_settings"] = ab_header["set"]
 
     connection.send_result(msg["id"], result)
+
+
+# ── Actions ──────────────────────────────────────────────────────────────────
+# padspan_ha.capture_start, capture_stop and capture_mark (T0389): what the panel's Record, Stop and Mark do, for an
+# automation, a script or another tool. An admin user, or Home Assistant itself (an automation's call has no user),
+# may call them, as only an admin may use the websocket commands.
+
+CAPTURE_START_FIELDS = {
+    vol.Optional("minutes", default=60): vol.All(vol.Coerce(int), vol.Range(min=1, max=60)),
+    vol.Optional("label", default=""): vol.Coerce(str),
+    vol.Optional("include_calibration", default=False): bool,
+}
+CAPTURE_MARK_FIELDS = {
+    vol.Required("room"): vol.All(vol.Coerce(str), vol.Length(min=1)),
+    vol.Optional("x_m"): vol.Coerce(float),
+    vol.Optional("y_m"): vol.Coerce(float),
+    vol.Optional("keys", default=[]): vol.All(lambda v: v if isinstance(v, list) else [v], [vol.Coerce(str)]),
+}
+
+
+async def _require_admin(hass: HomeAssistant, call) -> None:
+    from homeassistant.exceptions import Unauthorized  # noqa: PLC0415
+    user_id = getattr(getattr(call, "context", None), "user_id", None)
+    if not user_id:
+        return
+    user = await hass.auth.async_get_user(user_id)
+    if user is None or not user.is_admin:
+        raise Unauthorized()
+
+
+def register_services(hass: HomeAssistant) -> None:
+    """padspan_ha.capture_start, capture_stop and capture_mark, each with a response."""
+    from homeassistant.exceptions import HomeAssistantError  # noqa: PLC0415
+
+    async def _start(call) -> dict[str, Any]:
+        await _require_admin(hass, call)
+        try:
+            return await async_start_capture(
+                hass, minutes=call.data.get("minutes", 60), label=call.data.get("label", ""),
+                include_calibration=bool(call.data.get("include_calibration")))
+        except CaptureError as err:
+            raise HomeAssistantError(str(err)) from err
+
+    async def _stop(call) -> dict[str, Any]:
+        await _require_admin(hass, call)
+        cap = _capture_store(hass)
+        if not cap or not cap.recording:
+            return {"ok": False, "error": "Not recording"}
+        sess = await cap.async_stop("manual")
+        return {"ok": True, "session_id": sess.get("id"), "frames": sess.get("frames"),
+                "bytes": sess.get("bytes"), "stop_reason": sess.get("stop_reason")}
+
+    async def _mark(call) -> dict[str, Any]:
+        await _require_admin(hass, call)
+        cap = _capture_store(hass)
+        if not cap or not cap.recording:
+            raise HomeAssistantError("No capture session is recording")
+        cap.mark_ground_truth(str(call.data["room"]), list(call.data.get("keys") or []),
+                              x_m=call.data.get("x_m"), y_m=call.data.get("y_m"))
+        return {"ok": True, "room": str(call.data["room"])}
+
+    try:
+        from homeassistant.core import SupportsResponse  # noqa: PLC0415
+        kw: dict[str, Any] = {"supports_response": SupportsResponse.OPTIONAL}
+    except ImportError:
+        kw = {}
+    hass.services.async_register(DOMAIN, "capture_start", _start, schema=vol.Schema(CAPTURE_START_FIELDS), **kw)
+    hass.services.async_register(DOMAIN, "capture_stop", _stop, schema=vol.Schema({}), **kw)
+    hass.services.async_register(DOMAIN, "capture_mark", _mark, schema=vol.Schema(CAPTURE_MARK_FIELDS), **kw)

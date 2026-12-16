@@ -118,3 +118,75 @@ announce:
       default: false
       selector:
         boolean:
+
+capture_start:
+  name: "Start an RSSI capture"
+  description: >
+    Records what every receiver hears from each tracked device, poll by poll, with the room and position PadSpan
+    chose, for a replay against changed settings. Needs RSSI Vector Capture switched on in PadSpan's Settings.
+    A session stops itself after its minutes or at 25 MB. Admin only.
+  fields:
+    minutes:
+      description: "How long to record, 1 to 60 minutes."
+      default: 60
+      selector:
+        number:
+          min: 1
+          max: 60
+          unit_of_measurement: "min"
+    label:
+      description: "A name for the session."
+      example: "Evening, house as usual"
+      selector:
+        text:
+    include_calibration:
+      description: "Also store the calibration points in the session's header."
+      default: false
+      selector:
+        boolean:
+
+capture_stop:
+  name: "Stop the RSSI capture"
+  description: "Stops the running capture session, if one runs. Admin only."
+
+restart:
+  name: "Restart PadSpan"
+  description: >
+    PadSpan starts again without a Home Assistant restart: its config entry reloads, as the Restart button on the
+    PadSpan device does. Answers with the entry's id. Admin only.
+
+capture_mark:
+  name: "Mark where a device is"
+  description: >
+    Writes the true room, and the position if given, into the running capture, for the devices named, so a replay
+    can score itself against it. Admin only.
+  fields:
+    room:
+      required: true
+      description: "The room the devices are really in."
+      example: "Kitchen"
+      selector:
+        text:
+    x_m:
+      description: "The true position across the house, in metres."
+      selector:
+        number:
+          min: -1000
+          max: 1000
+          step: 0.01
+          mode: box
+          unit_of_measurement: "m"
+    y_m:
+      description: "The true position along the house, in metres."
+      selector:
+        number:
+          min: -1000
+          max: 1000
+          step: 0.01
+          mode: box
+          unit_of_measurement: "m"
+    keys:
+      description: "The PadSpan keys of the devices this mark is for. Leave empty for the session's own devices, or every captured device when the session names none."
+      selector:
+        text:
+          multiple: true
