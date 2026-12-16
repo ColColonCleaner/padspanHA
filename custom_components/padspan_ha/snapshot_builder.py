@@ -63,6 +63,7 @@ from . import device_tables as _device_tables
 from . import low_memory as _low_memory
 from .espresense_mqtt import random_kind_id as _espresense_random_kind
 from .merge_guard import MergeGuard
+from .receiver_beacons import RECEIVER_BEACON_UUID
 from .perf_sampler import record_duration
 from .presence_rules import away_timeout_s, is_away
 from .util import ha_device_config_entries, ha_devices
@@ -1759,6 +1760,9 @@ async def _build_live_snapshot(hass: HomeAssistant) -> dict:
                         default_uuid=_is_default_uuid,
                         same_oui=_same_oui,
                         settled=_memory_is_settled(_prev, _SETTLED_POLLS),
+                        # A receiver beacon's key holds its receiver's address, so one kiosk sends it.
+                        # Its non-resolvable random addresses split it into one object per address (T0389).
+                        single_sender=str(g.get("uuid") or "").lower() == RECEIVER_BEACON_UUID,
                     )
                     _resolver_diag.setdefault("split_reasons", {})[uuid_key[:48]] = _split_decision.reason
                     if _split_decision.split:

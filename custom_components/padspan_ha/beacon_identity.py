@@ -89,6 +89,7 @@ def decide_split(
     default_uuid: bool,
     same_oui: bool,
     settled: bool = True,
+    single_sender: bool = False,
 ) -> SplitDecision:
     """Decide whether MACs sharing one beacon identity are separate devices.
 
@@ -109,6 +110,10 @@ def decide_split(
             and treating it as one would merge a real pack for a second or two
             before splitting it again. False keeps the first-sighting
             heuristics in force until there is something to reason from.
+        single_sender: the identity has one sender by design, such as a
+            receiver beacon, whose key carries its receiver's own address
+            (receiver_beacons.py). Such an identity never splits, whatever
+            addresses it advertises from (T0389).
 
     `prev_macs` is the set of addresses this identity has been observed to
     RE-USE — not every address seen recently. The difference is the whole of
@@ -119,6 +124,8 @@ def decide_split(
     """
     if len(recent_macs) <= 1:
         return SplitDecision(False, "single address")
+    if single_sender:
+        return SplitDecision(False, "receiver beacon: one sender by design")
 
     if prev_macs is not None and (prev_macs or settled):
         survivors = len(set(recent_macs) & prev_macs)
