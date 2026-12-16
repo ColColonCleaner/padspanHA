@@ -32,6 +32,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any
 
+import numpy as np
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.storage import Store
 
@@ -81,6 +82,59 @@ def is_robot_point(label: Any) -> bool:
 def is_beacon_auto_point(label: Any) -> bool:
     """A pinned beacon's own automatic point: the only kind its caps and prunes may remove."""
     return str(label or "").startswith(AUTO_LABEL)
+
+
+@dataclass(frozen=True)
+class FingerprintMatrix:
+    """The points' fingerprints as one matrix, for the match in numpy (T0389).
+    index: receiver -> column. values[i, c]: point i's RSSI at receiver c. heard[i, c]: point i has that receiver.
+    counts[i]: how many receivers point i has."""
+    index: dict[str, int]
+    values: np.ndarray
+    heard: np.ndarray
+    counts: np.ndarray
+
+
+def fingerprint_matrix(fps: list[dict[str, float]]) -> FingerprintMatrix:
+    """The matrix of these fingerprints ({receiver: RSSI} each)."""
+    index = {s: c for c, s in enumerate(sorted({s for fp in fps for s in fp}))}
+    values = np.zeros((len(fps), len(index)))
+    heard = np.zeros((len(fps), len(index)), dtype=bool)
+    for r, fp in enumerate(fps):
+        for s, v in fp.items():
+            values[r, index[s]] = v
+            heard[r, index[s]] = True
+    return FingerprintMatrix(index, values, heard, heard.sum(axis=1))
+
+
+def fp_distances(fpm: FingerprintMatrix, query: dict[str, float],
+                 symmetric: bool = True) -> tuple[np.ndarray, np.ndarray]:
+    """Each point's distance from the query, and the receivers they share; inf where they share none.
+
+    The match's metric: both vectors mean-centred over the receivers they share (TX-invariance: a tag whose TX power
+    differs from the calibration device is offset by a near-constant on every receiver, and centring removes it), the
+    mean squared difference of what is left, and an absolute MISSING_SCANNER_PENALTY_DB for each receiver only one
+    side has, all over the receivers of either side. symmetric: the point's own extra receivers count too, as the live
+    match counts them (else only the query's, as the leave-one-out did)."""
+    n = fpm.values.shape[0]
+    q = np.zeros(len(fpm.index))
+    qh = np.zeros(len(fpm.index), dtype=bool)
+    for s, v in query.items():
+        c = fpm.index.get(s)
+        if c is not None:
+            q[c] = v
+            qh[c] = True
+    shared = fpm.heard & qh
+    n_shared = shared.sum(axis=1)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        q_mean = (shared * q).sum(axis=1) / n_shared
+        p_mean = (shared * fpm.values).sum(axis=1) / n_shared
+        resid = (q[None, :] - q_mean[:, None]) - (fpm.values - p_mean[:, None])
+        sq_sum = (np.where(shared, resid, 0.0) ** 2).sum(axis=1)
+        missing = (len(query) - n_shared) + ((fpm.counts - n_shared) if symmetric else 0)
+        dist = (sq_sum + missing * MISSING_SCANNER_PENALTY_DB ** 2) / (n_shared + missing)
+    dist = np.where(n_shared > 0, dist, np.inf) if n else dist
+    return dist, n_shared
 
 
 def _loo_cache_key(pts: list[dict[str, Any]], fps: list[dict[str, float]]) -> bytes:
@@ -1210,6 +1264,20 @@ class CalibrationStore:
         from .radio_model import merged  # noqa: PLC0415
         return merged(points, copies_only=True)
 
+    def _fp_matrix(self, pts: list[dict[str, Any]], excluded: frozenset[str],
+                   source: list[dict[str, Any]] | None = None) -> FingerprintMatrix:
+        """These points' fingerprint matrix. source: the stored match view they were taken from, when they were; the
+        matrix is then kept until that view object or the masked receivers change (match_points makes a new list when
+        the points change). Called through the class (CalibrationStore._fp_matrix(self, ...)), so a stand-in store
+        such as heldout._HeldIn takes it too."""
+        if source is None:
+            return fingerprint_matrix([self._readings_to_map(p, excluded) for p in pts])
+        key = (id(source), len(source), excluded)
+        held = getattr(self, "_fpm_kept", None)
+        if held is None or held[0] != key or held[1] is not source:
+            held = self._fpm_kept = (key, source, fingerprint_matrix([self._readings_to_map(p, excluded) for p in pts]))
+        return held[2]
+
     def knn_locate(
         self,
         query_rssi: dict[str, float],
@@ -1247,39 +1315,15 @@ class CalibrationStore:
             if not query_rssi:
                 return None
 
-        scored: list[tuple[float, int, dict[str, Any]]] = []
-        for pt in work_pts:
-            fp: dict[str, float] = self._readings_to_map(pt, _excluded)
-            shared = set(query_rssi.keys()) & set(fp.keys())
-            if not shared:
-                continue
-            # TX-invariance: mean-centre both vectors over THIS point's shared
-            # scanner set before comparing. A tag whose TX power differs from
-            # the calibration device is offset by a near-constant on every
-            # scanner; centering removes that offset and compares RSSI *shape*.
-            # Centering must be per-point over its own shared set — a global
-            # mean would be corrupted by scanners missing from the point.
-            q_mean = sum(query_rssi[s] for s in shared) / len(shared)
-            p_mean = sum(fp[s] for s in shared) / len(shared)
-            sq_sum = sum(
-                ((query_rssi[s] - q_mean) - (fp[s] - p_mean)) ** 2 for s in shared
-            )
-            # Missing-scanner penalty stays ABSOLUTE (see constant docstring);
-            # normalising over the scanner UNION keeps this a per-scanner mean
-            # squared error.  The penalty is SYMMETRIC: scanners the query has
-            # that the point lacks AND scanners the point has that the query
-            # lacks both count — otherwise a sparse 2-scanner query matches
-            # rich fingerprints cheaply with inflated confidence.
-            missing = max(0, len(query_rssi) - len(shared)) + max(0, len(fp) - len(shared))
-            dist_sq = (sq_sum + missing * MISSING_SCANNER_PENALTY_DB ** 2) / (
-                len(shared) + missing
-            )
-            scored.append((dist_sq, len(shared), pt))
-
-        if not scored:
+        # Every point's distance at once, in numpy (T0389): the same metric, fp_distances below. The fingerprint
+        # matrix is kept until the points or the masked scanners change.
+        fpm = CalibrationStore._fp_matrix(self, work_pts, _excluded, source=pts if points is None else None)
+        dist, n_shared = fp_distances(fpm, query_rssi)
+        order = [int(i) for i in np.argsort(dist, kind="stable") if np.isfinite(dist[i])]
+        if not order:
             return None
-
-        scored.sort(key=lambda t: t[0])
+        scored: list[tuple[float, int, dict[str, Any]]] = [
+            (float(dist[i]), int(n_shared[i]), work_pts[i]) for i in order[: max(k, 1)]]
         top_k = scored[: k]
 
         if True:
@@ -1937,46 +1981,31 @@ def _loo_knn(rows: list[tuple], fps: list[dict[str, float]], keysets: list[set[s
     from .heldout import HELDOUT_RADIUS_M  # noqa: PLC0415
     errors_m: list[float] = []
     room_pairs: list[tuple[str, str]] = []
+    # The match's own metric in numpy (fp_distances), with the receivers missing on either side counted as the live
+    # match counts them, so the check measures the deployed match (T0389). Before, only the query's missing
+    # receivers counted here.
+    fpm = fingerprint_matrix(fps)
+    xs = np.array([float(r[0]) for r in rows])
+    ys = np.array([float(r[1]) for r in rows])
+    fls = np.array([str(r[4]) for r in rows], dtype=object)
+    devs = np.array([str(r[5]) for r in rows], dtype=object)
     for i, pt in enumerate(rows):
         query: dict[str, float] = fps[i]
         if not query:
             continue
-        qkeys = keysets[i]
         ix, iy, ifl, idev = float(pt[0]), float(pt[1]), pt[4], pt[5]
-
-        scored: list[tuple[float, int]] = []
-        for j in range(len(rows)):
-            if j == i:
-                continue
-            other = rows[j]
-            if idev and other[5] == idev:
-                continue   # the same pinned beacon: a copy of this spot
-            if other[4] == ifl and math.hypot(float(other[0]) - ix, float(other[1]) - iy) <= HELDOUT_RADIUS_M:
-                continue   # the same spot on the same floor
-            fp = fps[j]
-            shared = qkeys & keysets[j]
-            if not shared:
-                continue
-            # Same metric as knn_locate: per-point mean-centered
-            # (TX-invariant) MSE + absolute missing-scanner penalty,
-            # so validation measures the deployed estimator. (Lists, not
-            # generators, inside sum(): the same additions in the same
-            # order, so the same numbers, faster.)
-            q_mean = sum([query[s] for s in shared]) / len(shared)
-            p_mean = sum([fp[s] for s in shared]) / len(shared)
-            sq_sum = sum([
-                ((query[s] - q_mean) - (fp[s] - p_mean)) ** 2 for s in shared
-            ])
-            missing = max(0, len(query) - len(shared))
-            dist_sq = (sq_sum + missing * MISSING_SCANNER_PENALTY_DB ** 2) / (
-                len(shared) + missing
-            )
-            scored.append((dist_sq, j))
-
-        if not scored:
+        dist, _n = fp_distances(fpm, query)
+        # Out: the point, its own pinned beacon's copies, and every point of its spot on its floor.
+        out = np.hypot(xs - ix, ys - iy) <= HELDOUT_RADIUS_M
+        out &= fls == ifl
+        if idev:
+            out |= devs == idev
+        out[i] = True
+        dist = np.where(out, np.inf, dist)
+        order = [int(j) for j in np.argsort(dist, kind="stable")[:KNN_K] if np.isfinite(dist[j])]
+        if not order:
             continue
-        scored.sort(key=lambda t: t[0])
-        top_k = scored[: KNN_K]
+        top_k = [(float(dist[j]), j) for j in order]
         total_w_m, wx_m, wy_m = 0.0, 0.0, 0.0
         for dist_sq, j in top_k:
             w = 1.0 / (math.sqrt(dist_sq) + 1e-3)

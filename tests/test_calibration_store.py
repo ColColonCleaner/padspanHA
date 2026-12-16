@@ -630,7 +630,8 @@ def _loo_as_it_was(store: CalibrationStore) -> dict | None:
             q_mean = sum(query[s] for s in shared) / len(shared)
             p_mean = sum(fp[s] for s in shared) / len(shared)
             sq_sum = sum(((query[s] - q_mean) - (fp[s] - p_mean)) ** 2 for s in shared)
-            missing = max(0, len(query) - len(shared))
+            # Missing on either side, as the live match (knn_locate) counts it (T0389).
+            missing = max(0, len(query) - len(shared)) + max(0, len(fp) - len(shared))
             scored.append(((sq_sum + missing * MISSING_SCANNER_PENALTY_DB ** 2) / (len(shared) + missing), p2))
         if not scored:
             continue
