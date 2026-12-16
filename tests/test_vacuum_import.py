@@ -404,12 +404,18 @@ def test_link_cannot_be_turned_on_without_an_import():
     assert conn.error[0] == "no_link"
 
 
-def test_snapshot_only_carries_the_vacuum_when_linked():
+def test_snapshot_only_carries_the_vacuum_when_linked(monkeypatch):
+    """Run (snapshot_builder.ws_live_snapshot), where this test read the lines as text before (T0389): no linked robot,
+    no "vacuum" key; a linked one, its spot."""
+    from custom_components.padspan_ha import vacuum_import
+    from tests.test_lost_and_found_store import _run_with_lost_and_found
+    monkeypatch.setattr(vacuum_import, "live_position", lambda hass: None)
+    assert "vacuum" not in _run_with_lost_and_found({}, [], None)
+    spot = {"x_m": 1.0, "y_m": 2.0, "floor_id": "main"}
+    monkeypatch.setattr(vacuum_import, "live_position", lambda hass: spot)
+    assert _run_with_lost_and_found({}, [], None)["vacuum"] == spot
     src = (CC / "snapshot_builder.py").read_text(encoding="utf-8")
-    block = src[src.index("from .vacuum_import import live_position"):]
-    block = block[:block.index("connection.send_result")]
-    assert 'if _vac:\n            snap["vacuum"] = _vac' in block
-    assert src.count('snap["vacuum"]') == 1
+    assert src.count('snap["vacuum"]') == 1, "a second place writes the vacuum into the snapshot"
 
 
 def test_every_vacuum_command_is_admin_only():
