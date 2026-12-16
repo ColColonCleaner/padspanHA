@@ -254,9 +254,28 @@ def test_an_answer_without_a_key_stores_nothing(monkeypatch):
         assert _settings(h)[P.SETTINGS_KEY] == {"token": _TOKEN, "until": _UNTIL}
 
 
-def test_a_factory_reset_keeps_the_invite():
-    src = (_CC / "ws_factory_reset.py").read_text(encoding="utf-8")
-    assert "_reset[_INVITE_KEY] = _live[_INVITE_KEY]" in src
+def test_a_factory_reset_keeps_the_invite(monkeypatch):
+    """Run (ws_factory_reset), where this test read one line of it as text before (T0389): a reset keeps an invite,
+    open or answered, and the offers' server switches, while everything else goes back to its default."""
+    from unittest.mock import MagicMock
+    import homeassistant.helpers.storage as _hs
+    from custom_components.padspan_ha.const import DATA_SETTINGS, DOMAIN, SETTINGS_STORE_KEY
+    from custom_components.padspan_ha.pro_invite import SETTINGS_KEY
+    from custom_components.padspan_ha.ws_factory_reset import ws_factory_reset
+    from tests.test_conversion import _FakeStore, _run
+    from tests.test_first_question import _report_hass
+    invite = {"token": "t", "until": "2027-01-01", "declined_at": "2026-12-01T10:00:00+00:00"}
+    offers = {"tester": False, "invite": True}
+    _FakeStore.saved = {}
+    monkeypatch.setattr(_hs, "Store", _FakeStore)
+    h = _report_hass()
+    h.data[DOMAIN][DATA_SETTINGS].data.update({SETTINGS_KEY: invite, "server_offers": offers, "quiet_mode": True})
+    _run(ws_factory_reset(h, MagicMock(), {"id": 1, "confirm": "FACTORY RESET"}))
+    after = h.data[DOMAIN][DATA_SETTINGS].data
+    assert after["quiet_mode"] is False, "the reset did not run"
+    assert after[SETTINGS_KEY] == invite and after["server_offers"] == offers
+    saved = _FakeStore.saved[SETTINGS_STORE_KEY]
+    assert saved[SETTINGS_KEY] == invite and saved["server_offers"] == offers
 
 
 def test_one_overview_card_per_page_load_and_basic_mode_reaches_the_sign_up():
@@ -356,9 +375,18 @@ def test_the_update_notice_names_the_tester_offer_only_when_it_fits(monkeypatch)
 
 
 def test_the_panel_gets_the_switches_never_the_raw_answer():
-    src = (_CC / "ws_common.py").read_text(encoding="utf-8")
-    assert 'out.pop("server_offers", None)' in src
-    assert 'out["offer_tester"]' in src and 'out["offer_invite"]' in src
+    # Run (ws_common._get_settings), where this half read ws_common.py as text before (T0389).
+    from types import SimpleNamespace
+    from custom_components.padspan_ha import ws_common
+    from custom_components.padspan_ha.const import DATA_SETTINGS, DOMAIN
+    from custom_components.padspan_ha.pro_invite import SETTINGS_KEY
+    st = SimpleNamespace(data={"server_offers": {"tester": False, "invite": True},
+                               SETTINGS_KEY: {"token": "the-claiming-token", "until": "2027-01-01"}})
+    out = ws_common._get_settings(SimpleNamespace(data={DOMAIN: {DATA_SETTINGS: st}}))
+    assert "server_offers" not in out, "the raw switches reached the panel"
+    assert out["offer_tester"] is False and out["offer_invite"] is True
+    assert "the-claiming-token" not in repr(out), "the invite's token reached every user"
+    # The order of two calls in update_check.py stays a text check: running check_update takes the whole update path.
     uc = (_CC / "update_check.py").read_text(encoding="utf-8")
     assert "await _keep_offers(hass, manifest)" in uc
     assert uc.index("await _keep_offers(hass, manifest)") < uc.index("if not latest or not current"), (
@@ -366,8 +394,8 @@ def test_the_panel_gets_the_switches_never_the_raw_answer():
 
 
 def test_restore_and_reset_keep_todays_offer_switches():
+    # The reset's half runs in test_a_factory_reset_keeps_the_invite. The restore's stays a text check.
     assert 'data["server_offers"] = (store_obj.data or {}).get("server_offers") or {}' in         (_CC / "ws_backup.py").read_text(encoding="utf-8")
-    assert '_reset["server_offers"] = _live["server_offers"]' in (_CC / "ws_factory_reset.py").read_text(encoding="utf-8")
 
 
 def test_an_invite_already_delivered_is_claimed_even_with_the_report_off_since(monkeypatch):
