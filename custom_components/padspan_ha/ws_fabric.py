@@ -260,6 +260,17 @@ async def ws_fabric_light_remove(hass: HomeAssistant, connection, msg) -> None:
     connection.send_result(msg["id"], {"ok": True, "entity_id": eid})
 
 
+_RECEIVER_LOCKED = "This beacon is a receiver's own, pinned at its receiver. Move the receiver instead. Nothing was changed."
+
+
+def _receiver_locked(mdl, keys) -> str | None:
+    """The first of these keys whose stored pin PadSpan keeps at a receiver (receiver_beacons.is_receiver_pin), or
+    None. Such a pin follows its receiver alone (model_store.async_sync_receiver_beacon_pins), so no edit reaches it."""
+    from .receiver_beacons import is_receiver_pin  # noqa: PLC0415
+    stored = mdl.beacon_positions_m() or {}
+    return next((str(k) for k in keys if is_receiver_pin(stored.get(str(k)))), None)
+
+
 @websocket_api.websocket_command(
     {
         "type": "padspan_ha/fabric_beacon_position_set",
@@ -288,6 +299,10 @@ async def ws_fabric_beacon_position_set(hass: HomeAssistant, connection, msg) ->
         return
     if not _height_ok(msg.get("z_m")):
         connection.send_error(msg["id"], "invalid", _HEIGHT_MSG)
+        return
+    from .receiver_beacons import RECEIVER_PIN_KIND  # noqa: PLC0415
+    if _receiver_locked(mdl, [key]) or (msg.get("kind") or "").strip() == RECEIVER_PIN_KIND:
+        connection.send_error(msg["id"], "locked", _RECEIVER_LOCKED)
         return
     fl = (msg.get("floor_id") or "").strip() or DEFAULT_FLOOR_ID
     x_m, y_m = float(msg["x_m"]), float(msg["y_m"])
@@ -321,6 +336,9 @@ async def ws_fabric_beacon_height_set(hass: HomeAssistant, connection, msg) -> N
     mdl = hass.data.get(DOMAIN, {}).get(DATA_MODEL)
     if not mdl:
         connection.send_error(msg["id"], "no_model", NOT_LOADED_MESSAGE)
+        return
+    if _receiver_locked(mdl, heights):
+        connection.send_error(msg["id"], "locked", _RECEIVER_LOCKED)
         return
     missing = await mdl.async_set_beacon_heights(heights)
     if missing:
@@ -360,6 +378,9 @@ async def ws_fabric_beacon_remove(hass: HomeAssistant, connection, msg) -> None:
     key = (msg.get("key") or "").strip()
     if not key:
         connection.send_error(msg["id"], "invalid", "Pick a beacon first.")
+        return
+    if _receiver_locked(mdl, [key]):
+        connection.send_error(msg["id"], "locked", _RECEIVER_LOCKED)
         return
     was_pinned = key in (mdl.beacon_positions_m() or {})
     await mdl.async_remove_beacon_position_m(key)

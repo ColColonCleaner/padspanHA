@@ -682,7 +682,10 @@ async def ws_model_get(hass: HomeAssistant, connection, msg) -> None:
     room_geometry_m = mdl.room_geometry_m() if mdl else {}
     rf_barriers_m = mdl.rf_barriers_m() if mdl else []
     map_transforms = mdl.data.get("map_transforms", {}) if mdl else {}
-    beacon_positions_m = mdl.beacon_positions_m() if mdl else {}
+    # A receiver's own beacon is a stored pin that follows its receiver (receiver_beacons.is_receiver_pin): nothing to
+    # edit, so no view gets it, as the live snapshot sets the receiver beacons aside (snapshot_builder).
+    from .receiver_beacons import is_receiver_pin  # noqa: PLC0415
+    beacon_positions_m = {k: v for k, v in (mdl.beacon_positions_m() if mdl else {}).items() if not is_receiver_pin(v)}
     _fab = hass.data.get(DOMAIN, {}).get(DATA_FABRIC)
     fabric_floors = _fab.floors_status() if _fab else {}
 

@@ -14,10 +14,14 @@ a non-connectable advertisement goes out from a non-resolvable random address
 (BlueZ doc/mgmt-api.txt, Add Advertising). PadSpan keys an iBeacon as
 `ibeacon:<uuid>:<major>:<minor>`, so the major and the minor find the receiver.
 
-Each placed receiver becomes a pin at its own position, as if pinned in Beacon
-Tune. The pins feed the same paths as an owner's pin: the room a pinned beacon
-holds, and the `[auto]` calibration points (presence_coordinator.py). A pin the
-owner set for the same key wins. Two receivers that share a key, the last three
+Each placed receiver's beacon is a stored pin at the receiver's position, of
+kind RECEIVER_PIN_KIND, in the same store as a pin set in Beacon Tune
+(model_store.async_sync_receiver_beacon_pins, at each poll). So it feeds every
+path that an owner's pin feeds: the room a pinned beacon holds, the `[auto]`
+calibration points (presence_coordinator.py), and the Model tab's check. It
+follows its receiver alone: the pin handlers refuse it (ws_fabric.py), and no
+view gets it (websocket.py ws_model_get). A pin the owner set for the same key
+wins. Two receivers that share a key, the last three
 octets of their addresses, give no pin, because the beacon could be either one.
 
 Pure: no Home Assistant dependency.
@@ -104,10 +108,42 @@ def receiver_beacon_pins(
                 room = room_of(float(pos["x_m"]), float(pos["y_m"]), floor_id) or ""
             except (ValueError, TypeError, KeyError, AttributeError):
                 room = ""   # a room lookup that fails leaves the pin without a room
-        pin: dict[str, Any] = {"x_m": float(pos["x_m"]), "y_m": float(pos["y_m"]), "floor_id": floor_id,
-                               "room": room, "kind": "receiver_beacon", "label": f"Receiver {source}",
-                               "receiver": source}
+        pin: dict[str, Any] = {"x_m": round(float(pos["x_m"]), 3), "y_m": round(float(pos["y_m"]), 3),
+                               "floor_id": floor_id, "room": room, "kind": RECEIVER_PIN_KIND,
+                               "label": f"Receiver {source}", "receiver": source}
         if isinstance(pos.get("z_m"), (int, float)):
-            pin["z_m"] = float(pos["z_m"])
+            pin["z_m"] = round(float(pos["z_m"]), 3)
         out[key] = pin
     return out
+
+
+RECEIVER_PIN_KIND = "receiver_beacon"
+# The fields of a stored receiver pin that follow its receiver. A difference in any of them rewrites the pin.
+_FOLLOWS = ("x_m", "y_m", "z_m", "floor_id", "room", "label", "receiver")
+
+
+def is_receiver_pin(pin: Any) -> bool:
+    """True for a stored pin that PadSpan keeps at a receiver: locked there, never one the owner edits."""
+    return isinstance(pin, dict) and pin.get("kind") == RECEIVER_PIN_KIND
+
+
+def receiver_pin_changes(
+    scanner_positions: dict[str, Any] | None,
+    stored_pins: dict[str, Any] | None,
+    enabled: bool,
+    room_of: Callable[[float, float, str], str] | None = None,
+) -> tuple[dict[str, dict[str, Any]], list[str]]:
+    """(set, remove) that bring the stored receiver pins in step with the placed receivers.
+
+    stored_pins is model.beacon_positions_m(). Each placed receiver's own beacon is a stored pin of kind
+    RECEIVER_PIN_KIND at the receiver's position, so every reader of the pins sees it as a pinned beacon. set holds
+    each pin that is new or whose receiver moved, and remove each stored receiver pin with no placed receiver now,
+    or every one of them while the setting is off. A pin of another kind for the same key is the owner's: it
+    stays, and no receiver pin takes its place."""
+    stored = stored_pins or {}
+    mine = {str(k): v for k, v in stored.items() if is_receiver_pin(v)}
+    owners = {str(k): v for k, v in stored.items() if str(k) not in mine}
+    want = receiver_beacon_pins(scanner_positions, owners, room_of) if enabled else {}
+    changed = {k: p for k, p in want.items() if any(mine.get(k, {}).get(f) != p.get(f) for f in _FOLLOWS)}
+    gone = sorted(k for k in mine if k not in want)
+    return changed, gone

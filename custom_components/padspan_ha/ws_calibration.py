@@ -227,20 +227,12 @@ async def ws_calibration_get(hass: HomeAssistant, connection, msg) -> None:
 
 
 def _pins(hass: HomeAssistant) -> dict[str, dict]:
-    """The pins that take automatic points, as the coordinator's poll gathers them: each beacon pinned on the map,
-    and with Receiver beacons on, each placed receiver's own beacon at its receiver (receiver_beacons.py). A
-    receiver's beacon has no pin on the map, so without the second part its points read as left by an unpinned
-    beacon, and the Model tab's remove took them (T0389: 9 receiver beacons, 234 points)."""
+    """The pins that take automatic points: every stored pin, the ones that PadSpan keeps at each receiver included
+    (model_store.async_sync_receiver_beacon_pins). A receiver's beacon once had no stored pin, so its points read
+    as left by an unpinned beacon, and the Model tab's remove took them (T0389: 9 receiver beacons, 234 points)."""
     mdl = hass.data.get(DOMAIN, {}).get(DATA_MODEL)
     try:
-        if mdl is None:
-            return {}
-        pins = dict(mdl.beacon_positions_m() or {})
-        st = hass.data.get(DOMAIN, {}).get(DATA_SETTINGS)
-        if st is not None and (getattr(st, "data", None) or {}).get("receiver_beacons", False):
-            from .receiver_beacons import receiver_beacon_pins  # noqa: PLC0415
-            pins.update(receiver_beacon_pins(mdl.scanner_positions_m(), pins))
-        return pins
+        return dict(mdl.beacon_positions_m() or {}) if mdl is not None else {}
     except Exception:
         _quiet_error("ws_calibration:pins")
         return {}

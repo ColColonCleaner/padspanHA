@@ -225,7 +225,11 @@ def carry_plan(hass: HomeAssistant, map_id: str) -> dict[str, Any] | None:
         pts = b.get("points_m") if on_floor(b) and b.get("id") else None
         if isinstance(pts, list) and len(pts) >= 2 and still("walls", str(b["id"]), pts) and all(by_room(p[0], p[1]) for p in pts):
             carried("walls", str(b["id"]), pts)
+    from .receiver_beacons import is_receiver_pin  # noqa: PLC0415
     for key, v in (mdl.beacon_positions_m() or {}).items() if old_rooms else []:
+        # A receiver's own beacon follows its receiver (model_store.async_sync_receiver_beacon_pins), never a room.
+        if is_receiver_pin(v):
+            continue
         if on_floor(v) and v.get("x_m") is not None and v.get("y_m") is not None and still("beacons", key, [v["x_m"], v["y_m"]]) and in_room(v["x_m"], v["y_m"]):
             carried("beacons", key, [[v["x_m"], v["y_m"]]])
     for zid, z in _zones(hass).items() if old_rooms else []:

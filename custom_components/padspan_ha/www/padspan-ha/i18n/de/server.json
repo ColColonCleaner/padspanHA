@@ -273,5 +273,6 @@
 "That message is being delivered now.": "Diese Nachricht wird gerade zugestellt.",
 "Only its sender or an administrator can cancel a message": "Nur der Absender oder ein Administrator kann eine Nachricht abbrechen",
 "Only an administrator can change Tell a person": "Nur ein Administrator kann „Nachricht an eine Person“ ändern",
-"That is not a text-to-speech entity": "Das ist keine Sprachausgabe-Entität"
+"That is not a text-to-speech entity": "Das ist keine Sprachausgabe-Entität",
+"This beacon is a receiver's own, pinned at its receiver. Move the receiver instead. Nothing was changed.": "Dieser Beacon gehört zu einem Empfänger und ist an dessen Ort angeheftet. Verschiebe stattdessen den Empfänger. Es wurde nichts geändert."
 }

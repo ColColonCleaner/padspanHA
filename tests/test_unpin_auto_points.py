@@ -112,22 +112,73 @@ async def test_the_leftovers_of_beacons_unpinned_before_go_by_one_press(house):
 
 
 async def test_a_receivers_own_beacon_is_pinned_at_its_receiver_not_left_over(house):
-    """With Receiver beacons on, the coordinator pins each placed receiver's own beacon at the receiver and takes its
-    automatic points (presence_coordinator, receiver_beacon_pins). The map holds no pin for it, so the Model tab read
-    its points as left by an unpinned beacon, and its one press removed them (T0389, the owner's house: 9 kiosks,
-    234 points). They count as pinned while the setting is on, and as left over once it is off."""
-    from custom_components.padspan_ha.const import DATA_SETTINGS
+    """With Receiver beacons on, each placed receiver's own beacon is a stored pin at the receiver, and the poll takes
+    its automatic points (model_store.async_sync_receiver_beacon_pins). Before it was stored, the Model tab read its
+    points as left by an unpinned beacon, and its one press removed them (T0389, the owner's house: 9 kiosks, 234
+    points). They count as pinned while the pin is stored, and as left over once the sync removes it."""
     from custom_components.padspan_ha.receiver_beacons import receiver_beacon_key
-    kiosk = "00:F4:8D:62:12:1A"
-    rb = receiver_beacon_key(kiosk)
+    rb = receiver_beacon_key("00:F4:8D:62:12:1A")
     house.cal.data["points"] += [_pt(40 + i, "[auto] LKiosk - Master Bathroom", rb) for i in range(4)]
-    house.hass.data[DOMAIN][DATA_MODEL].scanner_positions_m = lambda: {kiosk: {"x_m": 3.0, "y_m": 4.0, "floor_id": "main"}}
-    settings = SimpleNamespace(data={"receiver_beacons": True})
-    house.hass.data[DOMAIN][DATA_SETTINGS] = settings
+    house.pins[rb] = {"x_m": 3.0, "y_m": 4.0, "floor_id": "main", "kind": "receiver_beacon", "receiver": "00:F4:8D:62:12:1A"}
     seen = (await _ws(ws_calibration.ws_calibration_get, house)).result
     assert seen["unpinned_auto"] == {"beacons": 1, "points": 3}, "only the bag's points: the kiosk's beacon is pinned"
     done = (await _ws(ws_calibration.ws_calibration_unpinned_auto_remove, house)).result
     assert done["removed"] == 3 and sum(p["device_id"] == rb for p in house.cal.data["points"]) == 4
-    settings.data["receiver_beacons"] = False
+    house.pins.pop(rb)
     seen = (await _ws(ws_calibration.ws_calibration_get, house)).result
-    assert seen["unpinned_auto"] == {"beacons": 1, "points": 4}, "the setting off: no pin, so they are left over"
+    assert seen["unpinned_auto"] == {"beacons": 1, "points": 4}, "no pin stored now: they are left over"
+
+
+async def test_a_receivers_pin_is_locked_against_each_edit(house):
+    # A receiver's pin follows its receiver alone (T0389): no unpin, no move and no height reaches it, and a pin
+    # cannot be made one by its kind.
+    from custom_components.padspan_ha.receiver_beacons import receiver_beacon_key
+    rb = receiver_beacon_key("00:F4:8D:62:12:1A")
+    pin = {"x_m": 3.0, "y_m": 4.0, "floor_id": "main", "kind": "receiver_beacon", "receiver": "00:F4:8D:62:12:1A"}
+    house.pins[rb] = dict(pin)
+    gone = await _ws(ws_fabric.ws_fabric_beacon_remove, house, key=rb)
+    assert gone.error[0] == "locked" and house.pins[rb] == pin and house.backups == []
+    moved = await _ws(ws_fabric.ws_fabric_beacon_position_set, house, key=rb, x_m=1.0, y_m=1.0)
+    assert moved.error[0] == "locked" and house.pins[rb] == pin
+    high = await _ws(ws_fabric.ws_fabric_beacon_height_set, house, key=rb, z_m=2.0)
+    assert high.error[0] == "locked"
+    made = await _ws(ws_fabric.ws_fabric_beacon_position_set, house, key="keys", x_m=1.0, y_m=1.0, kind="receiver_beacon")
+    assert made.error[0] == "locked" and house.pins["keys"] == {"room": "Bedroom"}
+
+
+async def test_the_sync_stores_each_receiver_pin_once_and_keeps_it_at_its_receiver():
+    # model_store.async_sync_receiver_beacon_pins (T0389): one fabric write for each difference, none while nothing
+    # changed, and every receiver pin removed when the setting goes off.
+    from custom_components.padspan_ha.model_store import ModelStore
+    from custom_components.padspan_ha.receiver_beacons import receiver_beacon_key
+    kiosk = "00:F4:8D:62:12:1A"
+    rb = receiver_beacon_key(kiosk)
+    scanners = {kiosk: {"x_m": 3.0, "y_m": 4.0, "floor_id": "main"}}
+    stored = {"keys": {"x_m": 1.0, "y_m": 1.0, "floor_id": "main", "kind": "ble"}}
+    writes = []
+
+    async def _update(**kw):
+        writes.append(kw)
+        stored.update(kw.get("set_beacons") or {})
+        for k in kw.get("remove_beacons") or []:
+            stored.pop(k, None)
+    mdl = SimpleNamespace(fabric=SimpleNamespace(async_spatial_update=_update), scanner_positions_m=lambda: scanners,
+                          beacon_positions_m=lambda: dict(stored), beacon_room_from_geometry=lambda x, y, f: "Office")
+    sync = ModelStore.async_sync_receiver_beacon_pins
+    assert await sync(mdl, True) == 1 and stored[rb]["kind"] == "receiver_beacon" and stored[rb]["room"] == "Office"
+    assert await sync(mdl, True) == 0 and len(writes) == 1, "nothing changed: no write"
+    scanners[kiosk]["x_m"] = 5.0
+    assert await sync(mdl, True) == 1 and stored[rb]["x_m"] == 5.0, "the receiver moved: its pin follows"
+    assert await sync(mdl, False) == 1 and rb not in stored and "keys" in stored, "the setting off: only it goes"
+    assert {w["op"] for w in writes} == {"receiver_beacon_sync"}
+
+
+def test_the_panel_gets_no_receiver_pin():
+    # Nothing on a receiver's pin is the owner's to edit, so the model reply that every view reads leaves it out
+    # (T0389), as the live snapshot sets the receiver beacons aside.
+    from pathlib import Path
+    src = (Path(__file__).resolve().parents[1] / "custom_components" / "padspan_ha" / "websocket.py").read_text(encoding="utf-8")
+    body = src[src.index("async def ws_model_get("):]
+    body = body[:body.index("\n@websocket_api")]
+    assert "beacon_positions_m = {k: v for k, v in (mdl.beacon_positions_m() if mdl else {}).items() if not is_receiver_pin(v)}" in body
+    assert '"beacon_positions_m": beacon_positions_m,' in body

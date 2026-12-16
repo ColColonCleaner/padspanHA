@@ -74,3 +74,36 @@ def test_a_room_lookup_that_fails_leaves_the_pin_without_a_room() -> None:
 def test_the_advertising_data_is_the_ibeacon_that_the_key_names() -> None:
     adv = RB.receiver_beacon_adv_data("80:30:49:CD:E3:3A")
     assert adv.hex() == "1aff4c000215fde3b1502f6443baaee9867f75ee4a6f01cde33ac5"
+
+
+# ── Stored and locked (T0389): each receiver's beacon is a stored pin that follows its receiver ──
+
+_KIOSK = "80:30:49:CD:E3:3A"
+_KEY = f"ibeacon:{UUID}:{0x01CD}:58170"
+_ROOM = (lambda x, y, f: "Office" if x < 3 else "Hall")
+
+
+def test_a_placed_receiver_gets_a_stored_pin_then_nothing_while_it_stays() -> None:
+    pos = {_KIOSK: {"x_m": 1.5, "y_m": 2.0, "floor_id": "main"}}
+    changed, gone = RB.receiver_pin_changes(pos, {}, True, _ROOM)
+    assert gone == [] and changed[_KEY]["kind"] == RB.RECEIVER_PIN_KIND and changed[_KEY]["room"] == "Office"
+    assert RB.receiver_pin_changes(pos, {_KEY: changed[_KEY]}, True, _ROOM) == ({}, []), "no difference: no write"
+
+
+def test_the_pin_follows_its_receiver_and_its_room() -> None:
+    stored = RB.receiver_pin_changes({_KIOSK: {"x_m": 1.5, "y_m": 2.0, "floor_id": "main"}}, {}, True, _ROOM)[0]
+    changed, gone = RB.receiver_pin_changes({_KIOSK: {"x_m": 4.0, "y_m": 2.0, "floor_id": "main"}}, stored, True, _ROOM)
+    assert gone == [] and (changed[_KEY]["x_m"], changed[_KEY]["room"]) == (4.0, "Hall")
+
+
+def test_a_gone_receiver_or_the_setting_off_removes_only_receiver_pins() -> None:
+    owner = {"keys": {"x_m": 1.0, "y_m": 1.0, "floor_id": "main", "kind": "ble"}}
+    stored = {**owner, **RB.receiver_pin_changes({_KIOSK: {"x_m": 1.5, "y_m": 2.0, "floor_id": "main"}}, owner, True)[0]}
+    assert RB.receiver_pin_changes({}, stored, True) == ({}, [_KEY]), "the receiver is no longer placed"
+    assert RB.receiver_pin_changes({_KIOSK: {"x_m": 1.5, "y_m": 2.0, "floor_id": "main"}}, stored, False) == ({}, [_KEY])
+
+
+def test_a_pin_the_owner_set_for_the_key_stays_the_owners() -> None:
+    owner = {_KEY: {"x_m": 9.0, "y_m": 9.0, "floor_id": "main", "kind": ""}}
+    assert RB.receiver_pin_changes({_KIOSK: {"x_m": 1.5, "y_m": 2.0, "floor_id": "main"}}, owner, True) == ({}, [])
+    assert not RB.is_receiver_pin(owner[_KEY]) and RB.is_receiver_pin({"kind": "receiver_beacon"})
