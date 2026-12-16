@@ -113,6 +113,11 @@ def _best_name(obj: dict[str, Any], maker: str | None, guess: str | None, owner:
     label = clean_name(obj.get("user_label"))
     if label and not _BEACON_NAME_RE.match(label):
         return label, "label"
+    # A receiver's own beacon (receiver_beacons.py): named after the receiver that sends it (snapshot_builder.py
+    # receiver_beacon_of), not "iBeacon fde3b150" or the maker of the kiosk's radio (T0389).
+    rb = obj.get("receiver_beacon_of")
+    if isinstance(rb, dict) and clean_name(rb.get("name")):
+        return f"{clean_name(rb.get('name'))}'s own beacon", "receiver"
     phone = clean_name(obj.get("private_ble_name"))
     if phone:
         return phone, "device"
@@ -295,6 +300,9 @@ def _espresense_what(device_id: Any) -> str | None:
 def what_it_is(obj: dict[str, Any], classify_findmy: bool = True) -> tuple[str | None, str | None, bool]:
     """(what it is, how that's known, does it rotate whatever its address looks
     like). classify_findmy is the apple_auto_classify setting, for Find My's bits."""
+    # A receiver's own beacon: its UUID is PadSpan's, and its sender changes address (receiver_beacons.py, T0389).
+    if isinstance(obj.get("receiver_beacon_of"), dict):
+        return "PadSpan receiver beacon", "its UUID, which PadSpan gives the beacon each receiver sends", True
     what = _what_from_name(clean_name(obj.get("broadcast_name") or obj.get("name")))
     if what:
         return what, "its name", False

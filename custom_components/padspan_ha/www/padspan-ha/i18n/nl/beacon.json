@@ -111,8 +111,6 @@
 "Server estimate: {what}": "Schatting van de server: {what}",
 "Move to:": "Verplaatsen naar:",
 "— select map —": "— kies een kaart —",
-"just now": "zojuist",
-"{n}m ago": "{n} min geleden",
 "HARD RELOCATION": "HARDE VERPLAATSING",
 "BLE Objects for Calibration ({n})": "BLE-objecten voor kalibratie ({n})",
 "{n} entity-only": "{n} alleen entiteit",
@@ -121,7 +119,6 @@
 "Show hidden": "Verborgen tonen",
 "No BLE objects available. Name them in Devices → By Room or follow them on Follow.": "Geen BLE-objecten beschikbaar. Geef ze een naam bij Apparaten → By Room of volg ze bij Follow.",
 "Click to select for placement, then double-click on the 3D map. Hide irrelevant objects with ×.": "Klik om te kiezen voor plaatsing en dubbelklik dan op de 3D-kaart. Verberg onbelangrijke objecten met ×.",
-"{n}s ago": "{n} s geleden",
 "Relocate": "Verplaatsen",
 "Move this beacon to a new spot and re-calibrate": "Dit baken naar een nieuwe plek verplaatsen en opnieuw kalibreren",
 "Double-click map…": "Dubbelklik op de kaart…",
@@ -247,5 +244,7 @@
 "Placed in: {room}": "Geplaatst in: {room}",
 "Heard in this room now": "Nu in deze kamer gehoord",
 "The room of its placed spot": "De kamer van zijn geplaatste plek",
-"{age} ago": "{age} geleden"
+"{age} ago": "{age} geleden",
+"OK": "OK",
+"Hard relocation": "Harde verplaatsing"
 }

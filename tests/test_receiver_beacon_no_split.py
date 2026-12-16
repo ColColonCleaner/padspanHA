@@ -38,6 +38,20 @@ def test_a_single_sender_never_splits_on_first_sighting() -> None:
     assert d.split is False, d.reason
 
 
+def test_a_receiver_beacon_is_named_after_the_receiver_that_sends_it() -> None:
+    # The Master Bathroom kiosk (00:F4:8D:62:12:1A) sends major 0x0100 + 0x62 = 354 and minor 0x121A = 4634. Its
+    # beacon is named after it, never "iBeacon fde3b150" (T0389).
+    from custom_components.padspan_ha.snapshot_builder import _receiver_beacon_names
+    snap = {"ble": {"radios": [{"source": "00:F4:8D:62:12:1A", "display_name": "LKiosk - Master Bathroom"},
+                               {"source": "not-an-address", "display_name": "ESPHome proxy"}]}}
+    names = _receiver_beacon_names(snap)
+    assert names == {"ibeacon:fde3b150-2f64-43ba-aee9-867f75ee4a6f:354:4634":
+                     {"source": "00:F4:8D:62:12:1A", "name": "LKiosk - Master Bathroom"}}
+    src = _BUILDER.read_text(encoding="utf-8")
+    assert "_default_name = (f\"{_rb_of['name']}'s own beacon\" if _rb_of else None)" in src
+    assert 'obj_ib["receiver_beacon_of"] = dict(_rb_of)' in src
+
+
 def test_the_snapshot_marks_each_receiver_beacon_as_a_single_sender() -> None:
     src = _BUILDER.read_text(encoding="utf-8")
     assert "from .receiver_beacons import RECEIVER_BEACON_UUID" in src

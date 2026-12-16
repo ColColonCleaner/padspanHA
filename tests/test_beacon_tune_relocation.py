@@ -88,7 +88,8 @@ def test_the_purge_uses_it_and_both_saves_mark_their_points() -> None:
 
 def test_the_dialog_and_the_help_say_what_happens_to_guide_points() -> None:
     src = _CAL.read_text(encoding="utf-8")
-    dialog = src[src.index("const confirmPurge = confirm("):src.index("if (!confirmPurge)")]
+    # The panel's own dialog now (views/ask.js, T0389), with the same words.
+    dialog = src[src.index("const confirmPurge = await ask(ctx,"):src.index("if (!confirmPurge)")]
     for words in ("Calibration Guide points are kept", "0.38.209 to 0.38.217", "by hand on the Model tab"):
         assert words in dialog, words
     www = _CAL.parents[1]

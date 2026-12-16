@@ -1812,7 +1812,8 @@ function _unpinnedAutoCard(ctx, el, calData) {
     + " " + t("PadSpan took them by itself at the spot each beacon was pinned at. PadSpan still uses them, though nothing says those beacons are there now. The points you collected yourself are not touched.")));
   const btn = el("button", { class: "btn", "data-unpinned-auto": "remove" }, t("Erase them"));
   btn.addEventListener("click", async () => {
-    if (!confirm(tn(u.points, "Erase {n} automatic point? Calibration is backed up first.", "Erase {n} automatic points? Calibration is backed up first."))) return;
+    if (!(await ask(ctx, { title: t("Erase them"), yes: t("Erase them"), danger: true,
+      text: tn(u.points, "Erase {n} automatic point? Calibration is backed up first.", "Erase {n} automatic points? Calibration is backed up first.") }))) return;
     btn.disabled = true;
     try {
       const r = await ctx.actions.callWS({ type: "padspan_ha/calibration_unpinned_auto_remove" });
@@ -1945,7 +1946,8 @@ function _modelTab(ctx, el, cs, calData) {
     impBtn.addEventListener("click", async () => {
       if (!_importData?.length) return;
       const importN = _importData.length;
-      if (!confirm(tn(importN, "Import 1 calibration point?", "Import {n} calibration points?"))) return;
+      if (!(await ask(ctx, { title: t("Import"), yes: t("Import"),
+        text: tn(importN, "Import 1 calibration point?", "Import {n} calibration points?") }))) return;
       impBtn.disabled = true; let ok = 0, fail = 0;
       for (let i = 0; i < _importData.length; i++) {
         const p = _importData[i];
@@ -2162,24 +2164,27 @@ function _modelTab(ctx, el, cs, calData) {
       t("RSSI = RSSI_1m − 10 · n · log₁₀(d). n > 3 = heavy attenuation (walls/floors). R² > 0.7 = reliable fit.")));
     const radioLine = _radioModelLine(calData.radio);
     if (radioLine) plCard.appendChild(el("div", { style: "font-size:12px;margin-bottom:10px" }, radioLine));
-    const tbody = el("tbody");
-    for (const [src, fit] of Object.entries(model.path_loss)) {
+    // One row for each receiver's fit; by receiver name, as the other receiver lists (views/data_table.js, T0389).
+    const fitRow = ([src, fit]) => {
       const rSqColor = fit.r_squared >= 0.7 ? "#52b788" : fit.r_squared >= 0.4 ? "#f59e0b" : "#dc2626";
-      tbody.appendChild(el("tr", {}, [
+      return el("tr", {}, [
         el("td", { style: "font-size:11px;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" },
           _rxShown(ctx, src, fit.scanner_name)),
         el("td", { style: "font-family:monospace;font-size:11px" }, fit.n.toFixed(2)),
         el("td", { style: "font-family:monospace;font-size:11px" }, fit.rssi_1m + " dBm"),
         el("td", { style: `font-family:monospace;font-size:11px;color:${rSqColor}` }, fit.r_squared.toFixed(2)),
         el("td", { class: "muted", style: "font-size:11px" }, fit.point_count),
-      ]));
-    }
-    plCard.appendChild(el("table", { class: "table" }, [
-      el("thead", {}, el("tr", {}, [
-        el("th", {}, t("Receiver")), el("th", {}, "n"), el("th", {}, "RSSI@1m"), el("th", {}, "R²"), el("th", {}, t("Pts")),
-      ])),
-      tbody,
-    ]));
+      ]);
+    };
+    plCard.appendChild(el("div", { class: "table-scroll" }, DT.sortableTable({ el, id: "calibration-path-loss",
+      rows: Object.entries(model.path_loss), row: fitRow, defaultSort: { key: "rx", dir: "asc" },
+      columns: [
+        { key: "rx", label: t("Receiver"), get: ([src, fit]) => _rxShown(ctx, src, fit.scanner_name) },
+        { key: "n", label: "n", get: ([, fit]) => fit.n, type: "num" },
+        { key: "rssi1m", label: "RSSI@1m", get: ([, fit]) => fit.rssi_1m, type: "num" },
+        { key: "r2", label: "R²", get: ([, fit]) => fit.r_squared, type: "num" },
+        { key: "pts", label: t("Pts"), get: ([, fit]) => fit.point_count, type: "num" },
+      ] })));
     wrap.appendChild(plCard);
   }
 
@@ -2187,22 +2192,23 @@ function _modelTab(ctx, el, cs, calData) {
   if (model.scanner_stats && Object.keys(model.scanner_stats).length) {
     const ssCard = el("div", { class: "card" });
     ssCard.appendChild(el("div", { style: "font-weight:700;font-size:14px;margin-bottom:10px" }, t("Receiver Coverage")));
-    const tbody = el("tbody");
-    for (const [src, st] of Object.entries(model.scanner_stats)) {
-      tbody.appendChild(el("tr", {}, [
-        el("td", { style: "font-size:11px;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" },
-          st.name || src),
-        el("td", { style: "font-family:monospace;font-size:11px" }, st.mean_rssi != null ? st.mean_rssi + " dBm" : "—"),
-        el("td", { style: "font-family:monospace;font-size:11px" }, st.std_rssi != null ? "±" + st.std_rssi : "—"),
-        el("td", { class: "muted", style: "font-size:11px" }, st.point_count),
-      ]));
-    }
-    ssCard.appendChild(el("table", { class: "table" }, [
-      el("thead", {}, el("tr", {}, [
-        el("th", {}, t("Receiver")), el("th", {}, t("Mean RSSI")), el("th", {}, t("Std")), el("th", {}, t("Pts")),
-      ])),
-      tbody,
-    ]));
+    // One row for each receiver, by its shown name (_rxShown, as Signal vs distance names it), strongest mean first
+    // on a header click (views/data_table.js, T0389).
+    const statRow = ([src, st]) => el("tr", {}, [
+      el("td", { style: "font-size:11px;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" },
+        _rxShown(ctx, src, st.name)),
+      el("td", { style: "font-family:monospace;font-size:11px" }, st.mean_rssi != null ? st.mean_rssi + " dBm" : "—"),
+      el("td", { style: "font-family:monospace;font-size:11px" }, st.std_rssi != null ? "±" + st.std_rssi : "—"),
+      el("td", { class: "muted", style: "font-size:11px" }, st.point_count),
+    ]);
+    ssCard.appendChild(el("div", { class: "table-scroll" }, DT.sortableTable({ el, id: "calibration-receiver-coverage",
+      rows: Object.entries(model.scanner_stats), row: statRow, defaultSort: { key: "rx", dir: "asc" },
+      columns: [
+        { key: "rx", label: t("Receiver"), get: ([src, st]) => _rxShown(ctx, src, st.name) },
+        { key: "mean", label: t("Mean RSSI"), get: ([, st]) => st.mean_rssi, type: "num" },
+        { key: "std", label: t("Std"), get: ([, st]) => st.std_rssi, type: "num" },
+        { key: "pts", label: t("Pts"), get: ([, st]) => st.point_count, type: "num" },
+      ] })));
     wrap.appendChild(ssCard);
   }
 
@@ -2415,21 +2421,26 @@ function _matrixTab(ctx, el, cs, calData) {
     const driftColor = { ok: "#52b788", warn: "#f59e0b", bad: "#f87171", unknown: "#4a6052" };
     const driftCard = el("div", { class: "card" });
     driftCard.appendChild(el("div", { style: "font-weight:700;font-size:14px;margin-bottom:8px" }, t("📍 Anchored Beacon Drift")));
-    const tbody = el("tbody");
-    for (const o of anchors) {
+    // The largest drift first: the beacon that most needs a look (views/data_table.js, T0389).
+    const sevRank = { bad: 0, warn: 1, ok: 2, unknown: 3 };
+    const driftRow = (o) => {
       const sev = o.anchor_drift_severity || "unknown";
-      tbody.appendChild(el("tr", {}, [
+      return el("tr", {}, [
         el("td", { style: "font-size:11px" }, deviceName(o, o.key)),
         el("td", { class: "muted", style: "font-size:11px" }, o.room || "—"),
         el("td", { style: "font-family:monospace;font-size:11px" }, o.anchor_drift_m != null ? `${o.anchor_drift_m}m` : "—"),
         el("td", { style: `font-size:11px;font-weight:700;color:${driftColor[sev]}` },
           ({ ok: t("OK"), warn: t("WARN"), bad: t("BAD"), unknown: t("UNKNOWN") })[sev] || sev.toUpperCase()),
-      ]));
-    }
-    driftCard.appendChild(el("table", { class: "table" }, [
-      el("thead", {}, el("tr", {}, [el("th", {}, t("Beacon")), el("th", {}, t("Room")), el("th", {}, t("Drift")), el("th", {}, t("Status"))])),
-      tbody,
-    ]));
+      ]);
+    };
+    driftCard.appendChild(el("div", { class: "table-scroll" }, DT.sortableTable({ el, id: "calibration-anchor-drift",
+      rows: anchors, row: driftRow, defaultSort: { key: "drift", dir: "desc" },
+      columns: [
+        { key: "beacon", label: t("Beacon"), get: (o) => deviceName(o, o.key) },
+        { key: "room", label: t("Room"), get: (o) => o.room || "" },
+        { key: "drift", label: t("Drift"), get: (o) => o.anchor_drift_m, type: "num", first: "desc" },
+        { key: "status", label: t("Status"), get: (o) => sevRank[o.anchor_drift_severity || "unknown"] ?? 3, type: "num", first: "asc" },
+      ] })));
     wrap.appendChild(driftCard);
   }
   const recomputeWrap = el("div");
@@ -2480,15 +2491,16 @@ function _matrixTab(ctx, el, cs, calData) {
 
   const gridCard = el("div", { class: "card" });
   gridCard.appendChild(el("div", { style: "font-weight:700;font-size:14px;margin-bottom:10px" }, t("Point × Receiver error (metres)")));
-  const tableWrap = el("div", { style: "overflow-x:auto" });
-  const thead = el("thead", {}, el("tr", {}, [
-    el("th", {}, t("Point")),
-    ...matrix.scanners.map(src => el("th",
-      { style: "font-size:10px;max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" },
-      _rxShown(ctx, src, pathLoss[src].scanner_name))),
-  ]));
-  const tbody = el("tbody");
-  for (const row of matrix.rows) {
+  // A point's name: an automatic point by its device's one name (nameOfKey), never its stored label, which can be an
+  // address (T0389); every other point by its label or room.
+  const ptById = new Map(pts.map(p => [String(p.id), p]));
+  const matrixName = (row) => {
+    if (row.pointId.startsWith("anchor:")) return "📍 " + (row.label || row.room || t("Unlabeled"));
+    const p = ptById.get(String(row.pointId));
+    if (p && p.device_id && String(p.label || "").startsWith(CP.AUTO_LABEL)) return nameOfKey(ctx, p.device_id, CP.storedLabel({ pts: [p] }));
+    return row.label || row.room || t("Unlabeled");
+  };
+  const matrixRow = (row) => {
     const cellEls = matrix.scanners.map(src => {
       const c = row.cells[src];
       if (!c) return el("td", { style: "background:#0a150e;text-align:center;color:#4a6052;font-size:10px" }, "—");
@@ -2499,15 +2511,20 @@ function _matrixTab(ctx, el, cs, calData) {
         title: t("Expected {exp}m · Measured {meas}m · Error {err}m · RSSI {rssi}dBm", { exp: c.expected_m, meas: c.measured_m, err: `${sign}${c.error_m}`, rssi: c.rssi }),
       }, `${sign}${c.error_m}`);
     });
-    const isAnchor = row.pointId.startsWith("anchor:");
-    tbody.appendChild(el("tr", {}, [
-      el("td", { style: "font-size:11px;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" },
-        (isAnchor ? "📍 " : "") + (row.label || row.room || t("Unlabeled"))),
+    return el("tr", {}, [
+      el("td", { style: "font-size:11px;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" }, matrixName(row)),
       ...cellEls,
-    ]));
-  }
-  tableWrap.appendChild(el("table", { class: "table" }, [thead, tbody]));
-  gridCard.appendChild(tableWrap);
+    ]);
+  };
+  // By point name; a receiver's header sorts by the size of its error there, the worst first (T0389).
+  gridCard.appendChild(el("div", { class: "table-scroll" }, DT.sortableTable({ el, id: "calibration-error-matrix",
+    rows: matrix.rows, row: matrixRow, defaultSort: { key: "point", dir: "asc" },
+    columns: [
+      { key: "point", label: t("Point"), get: matrixName },
+      ...matrix.scanners.map(src => ({ key: "rx:" + src, label: _rxShown(ctx, src, pathLoss[src].scanner_name),
+        get: (row) => (row.cells[src] ? Math.abs(row.cells[src].error_m) : null), type: "num", first: "desc",
+        attrs: { style: "font-size:10px;max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" } })),
+    ] })));
   wrap.appendChild(gridCard);
 
   return wrap;
@@ -2676,7 +2693,7 @@ function _totalSamples(cs) {
 /** Path-loss inputs for one scanner: its calibration fit + the site settings. */
 function _plOpts(ctx, src){
   const fits = (ctx && ctx.state && ctx.state.model && ctx.state.model.path_loss) || {};
-  return { fit: fits[src] || null, settings: (ctx && ctx.state && ctx.state.settings) || null };
+  return { fit: fits[src] || null, settings: (ctx && ctx.state && ctx.state.settings) || null, ctx };
 }
 
 function _rssiRow(el, name, rssi, samples, age_s, txPower, opts) {
@@ -2689,17 +2706,17 @@ function _rssiRow(el, name, rssi, samples, age_s, txPower, opts) {
   // only half the system.
   const o = opts || {};
   const distStr = formatDistanceM(estimateDistanceM(rssi, o.fit, txPower, o.settings));
-  // Age label
-  let ageStr = null;
-  if (age_s != null && isFinite(age_s)) {
-    ageStr = age_s < 60 ? t("{n}s ago", { n: Math.round(age_s) }) : t("{n}m ago", { n: Math.floor(age_s / 60) });
-  }
+  // The reading's age counts up live (views/live_time.js): from the poll's arrival with ctx, else from now (T0389).
+  const ageEl = (age_s != null && isFinite(age_s))
+    ? (o.ctx ? LT.liveAgeOf(o.ctx, age_s, t("{age} ago", { age: "{age}" }))
+      : LT.liveAge(Date.now() - age_s * 1000, t("{age} ago", { age: "{age}" })))
+    : null;
   return el("div", {
     style: "display:flex;align-items:center;gap:8px;padding:4px 0"
   }, [
     el("div", { style: "font-size:11px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#94a3b8" }, name || "?"),
-    ageStr
-      ? el("div", { style: "font-size:10px;color:#78909c;width:40px;text-align:right;flex-shrink:0" }, ageStr)
+    ageEl
+      ? el("div", { style: "font-size:10px;color:#78909c;min-width:40px;text-align:right;flex-shrink:0;white-space:nowrap" }, ageEl)
       : null,
     el("div", { style: "width:80px;height:6px;background:#1b3526;border-radius:3px;overflow:hidden;flex-shrink:0" }, [
       el("div", { style: `width:${pct.toFixed(0)}%;height:100%;background:${color}` }),
@@ -3967,25 +3984,15 @@ function _tuneTab(ctx, el, cs, calData) {
         db.style.cssText = "font-size:10px;padding:2px 8px;color:#f87171;border-color:#f8717140";
         db.textContent = t("Reset receiver");
         db.title = t("Erases this receiver's places on every plan, its offset, its calibration readings and its learned room data");
-        db.addEventListener("click", (ev) => {
+        db.addEventListener("click", async (ev) => {
           ev.stopPropagation();
-          // Block 5s poll from destroying the confirmation dialog
+          // The panel's own dialog (views/ask.js, T0389). _confirming keeps the 5s poll from rebuilding under it.
           ts._confirming = true;
-          actWrap.innerHTML = "";
-          const prompt = document.createElement("span");
-          prompt.style.cssText = "font-size:10px;color:#fca5a5";
-          prompt.textContent = t("Reset this receiver? ");
-          const yesBtn = document.createElement("button");
-          yesBtn.className = "btn inline";
-          yesBtn.style.cssText = "font-size:10px;padding:2px 8px;background:#7f1d1d;border-color:#dc2626;color:#fca5a5";
-          yesBtn.textContent = t("Yes");
-          const noBtn = document.createElement("button");
-          noBtn.className = "btn inline";
-          noBtn.style.cssText = "font-size:10px;padding:2px 8px;color:#94a3b8;border-color:#94a3b840";
-          noBtn.textContent = t("No");
-          yesBtn.addEventListener("click", async (ev2) => {
-            ev2.stopPropagation();
-            ts._confirming = false;
+          const ok = await ask(ctx, { title: t("Reset receiver"), yes: t("Reset receiver"), danger: true,
+            text: t("Reset this receiver? ") + "\n\n" + db.title });
+          ts._confirming = false;
+          if (!ok) { _refreshRadiosList(); return; }
+          {
             actWrap.innerHTML = "";
             const spin = document.createElement("span");
             spin.style.cssText = "font-size:10px;color:#94a3b8";
@@ -4027,15 +4034,7 @@ function _tuneTab(ctx, el, cs, calData) {
               ctx.toast(t("Reset failed: {why}", { why: ctx.helpers.errorText(e) }), true);
               _refreshRadiosList();
             }
-          });
-          noBtn.addEventListener("click", (ev2) => {
-            ev2.stopPropagation();
-            ts._confirming = false;
-            _refreshRadiosList();
-          });
-          actWrap.appendChild(prompt);
-          actWrap.appendChild(yesBtn);
-          actWrap.appendChild(noBtn);
+          }
         });
         return db;
       };
@@ -5734,12 +5733,13 @@ function _beaconTuneTab(ctx, el, cs, calData) {
         if (!bs._relocSavedIds[bkKey]) bs._relocSavedIds[bkKey] = [];
 
         if (doRelocation) {
-          const confirmPurge = confirm(
+          // The panel's own dialog (views/ask.js, T0389); its buttons keep the words the text names, OK and Cancel.
+          const confirmPurge = await ask(ctx, { title: t("Hard relocation"), yes: t("OK"), no: t("Cancel"), text:
             t("This is the 3rd consecutive calibration for \"{name}\" within a few minutes.", { name: _bkName(ctx, entry.bk, bkKey) }) + "\n\n" +
             t("OK erases this beacon's earlier Beacon Tune points (and its automatic [auto] points) and keeps the new readings. Points you collected by carrying it (Pin & Listen, Roam, Walk a room) and Calibration Guide points are kept, except Guide points saved by 0.38.209 to 0.38.217, which count as Beacon Tune points. If it keeps showing at the old spot, erase the kept points by hand on the Model tab.") + "\n\n" +
             t("Choose OK to replace them (hard relocation).") + "\n" +
             t("Choose Cancel to keep them and just add this as another data point.")
-          );
+          });
           if (!confirmPurge) doRelocation = false;
         }
 
@@ -6032,8 +6032,13 @@ function _beaconTuneTab(ctx, el, cs, calData) {
       if (elapsed < 300000) {  // show for 5 minutes
         const relocBanner = document.createElement("div");
         relocBanner.style.cssText = "margin-top:8px;background:#3b1219;border:2px solid #f87171;border-radius:8px;padding:8px 12px;font-size:12px;color:#fecaca";
-        const ago = elapsed < 60000 ? t("just now") : t("{n}m ago", { n: Math.floor(elapsed / 60000) });
-        relocBanner.innerHTML = `<b style="color:#f87171">${_esc(t("HARD RELOCATION"))}</b> &mdash; ${_esc(t("The earlier Beacon Tune points for {name} were erased ({ago}); points collected by carrying it were kept. The new position is locked at 5.0× weight. If the beacon still appears in the wrong location, wait 10–15 seconds for the server to recalculate.", { ago })).replace("{name}", `<b style="color:#5eead4">${_esc(bs._lastRelocation.label)}</b>`)}`;
+        // The sentence split at {ago}: the age between is a live one (views/live_time.js, T0389).
+        const AGO = "\u0000";
+        const [head, tail] = t("The earlier Beacon Tune points for {name} were erased ({ago}); points collected by carrying it were kept. The new position is locked at 5.0× weight. If the beacon still appears in the wrong location, wait 10–15 seconds for the server to recalculate.", { ago: AGO }).split(AGO);
+        const nameHtml = (s) => _esc(s).replace("{name}", `<b style="color:#5eead4">${_esc(bs._lastRelocation.label)}</b>`);
+        relocBanner.innerHTML = `<b style="color:#f87171">${_esc(t("HARD RELOCATION"))}</b> &mdash; ${nameHtml(head)}`;
+        relocBanner.appendChild(LT.liveAge(bs._lastRelocation.time, t("{age} ago", { age: "{age}" })));
+        relocBanner.appendChild(Object.assign(document.createElement("span"), { innerHTML: nameHtml(tail || "") }));
         infoCard.appendChild(relocBanner);
       }
     }
@@ -6263,10 +6268,14 @@ function _beaconTuneTab(ctx, el, cs, calData) {
       if (obj.rssi != null) detailParts.push(`${obj.rssi} dBm`);
       if (obj.room) detailParts.push(obj.room);
       if (obj.sources?.length) detailParts.push(tn(nSrc, "1 receiver", "{n} receivers"));
-      if (obj.age_s != null) detailParts.push(t("{n}s ago", { n: Math.round(obj.age_s) }));
       const detailEl = document.createElement("span");
       detailEl.style.cssText = "font-size:10px;color:#64748b;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
       detailEl.textContent = detailParts.join(" \u00b7 ");
+      // The age counts up live (views/live_time.js, T0389), after the fixed parts.
+      if (obj.age_s != null) {
+        if (detailParts.length) detailEl.appendChild(document.createTextNode(" \u00b7 "));
+        detailEl.appendChild(LT.liveAgeOf(ctx, obj.age_s, t("{age} ago", { age: "{age}" })));
+      }
       nameCol.appendChild(detailEl);
       row.appendChild(nameCol);
 
@@ -6632,7 +6641,8 @@ function _beaconTuneTab(ctx, el, cs, calData) {
         ev.stopPropagation();
         // Only the confirm and the toast read this name; the purge matches points by bk.label and bk.key below (T0389).
         const bkLabel = _bkName(ctx, bk);
-        if (!confirm(t("Erase every calibration point of \"{name}\"?", { name: bkLabel }) + "\n\n" + t("This erases every data point collected for this beacon on every plan. The beacon stays where it is placed; only its RSSI training data is erased.") + "\n\n" + t("This cannot be undone."))) return;
+        if (!(await ask(ctx, { title: t("Erase calibration points"), yes: t("Erase calibration points"), danger: true,
+          text: t("Erase every calibration point of \"{name}\"?", { name: bkLabel }) + "\n\n" + t("This erases every data point collected for this beacon on every plan. The beacon stays where it is placed; only its RSSI training data is erased.") + "\n\n" + t("This cannot be undone.") }))) return;
         purgeBtn.disabled = true;
         purgeBtn.textContent = t("Erasing…");
         try {

@@ -63,7 +63,7 @@ from . import device_tables as _device_tables
 from . import low_memory as _low_memory
 from .espresense_mqtt import random_kind_id as _espresense_random_kind
 from .merge_guard import MergeGuard
-from .receiver_beacons import RECEIVER_BEACON_UUID
+from .receiver_beacons import RECEIVER_BEACON_UUID, receiver_beacon_key
 from .perf_sampler import record_duration
 from .presence_rules import away_timeout_s, is_away
 from .util import ha_device_config_entries, ha_devices
@@ -122,6 +122,18 @@ _NRPA_LISTED_S = 900.0
 # how many rows went (the live snapshot's raw_counts shows it for the run).
 _NRPA_PURGE_DONE = "_obj_hist_nrpa_purge_done"
 _NRPA_PURGED = "_obj_hist_nrpa_purged"
+
+
+def _receiver_beacon_names(snapshot: dict[str, Any]) -> dict[str, dict[str, str]]:
+    """{receiver beacon key (lower case): {"source", "name"}} for each receiver in the snapshot: the key of the iBeacon
+    that receiver sends (receiver_beacons.receiver_beacon_key), and the receiver's shown name (T0389)."""
+    out: dict[str, dict[str, str]] = {}
+    for radio in ((snapshot.get("ble") or {}).get("radios") or []):
+        src = str(radio.get("source") or "")
+        key = receiver_beacon_key(src)
+        if key:
+            out[key.lower()] = {"source": src, "name": str(radio.get("display_name") or radio.get("name") or src)}
+    return out
 
 
 def _non_resolvable_private(obj: dict[str, Any]) -> bool:
@@ -2141,6 +2153,7 @@ async def _build_live_snapshot(hass: HomeAssistant) -> dict:
 
         # (C) iBeacon objects — one per UUID/major/minor key, merged from all rotating MACs
         _obj_store_c = hass.data.get(DOMAIN, {}).get(DATA_OBJECTS)
+        _rb_names = _receiver_beacon_names(snapshot)
         for uuid_key, g in ibeacon_groups.items():
             all_linked: list[str] = sorted({
                 e for a in g["addrs"] for e in addr_to_entities.get(a, [])
@@ -2182,7 +2195,10 @@ async def _build_live_snapshot(hass: HomeAssistant) -> dict:
             # For split groups (multiple physical devices sharing same UUID:major:minor),
             # append the MAC suffix so the user can distinguish them.
             _is_split = "_split_from" in g
-            _default_name = _ib_ble_name or f"iBeacon {g['uuid'][:8]}"
+            # A receiver's own beacon (receiver_beacons.py) is named after its receiver, never "iBeacon fde3b150": its
+            # sender's addresses rotate, and a nameless iBeacon read as a tag nobody could track (T0389).
+            _rb_of = _rb_names.get(str(uuid_key).lower())
+            _default_name = (f"{_rb_of['name']}'s own beacon" if _rb_of else None) or _ib_ble_name or f"iBeacon {g['uuid'][:8]}"
             if _is_split and g["addrs"]:
                 _mac_short = g["addrs"][0][-8:]  # last 8 chars of MAC (XX:XX:XX)
                 _default_name = f"{_default_name} ({_mac_short})"
@@ -2210,6 +2226,8 @@ async def _build_live_snapshot(hass: HomeAssistant) -> dict:
             }
             if _ib_label:
                 obj_ib["user_label"] = _ib_label
+            if _rb_of:
+                obj_ib["receiver_beacon_of"] = dict(_rb_of)   # {source, name}: the receiver that sends it
             objects.append(obj_ib)
 
         # ── Cross-link MAC ↔ iBeacon ↔ entity for the same physical device ──

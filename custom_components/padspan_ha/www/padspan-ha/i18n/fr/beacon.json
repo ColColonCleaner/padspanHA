@@ -111,8 +111,6 @@
 "Server estimate: {what}": "Estimation du serveur : {what}",
 "Move to:": "Déplacer vers :",
 "— select map —": "— choisir un plan —",
-"just now": "à l’instant",
-"{n}m ago": "il y a {n} min",
 "HARD RELOCATION": "DÉPLACEMENT FORCÉ",
 "BLE Objects for Calibration ({n})": "Objets BLE pour l’étalonnage ({n})",
 "{n} entity-only": "{n} entité seule",
@@ -121,7 +119,6 @@
 "Show hidden": "Afficher les masqués",
 "No BLE objects available. Name them in Devices → By Room or follow them on Follow.": "Aucun objet BLE disponible. Nommez-les dans Appareils → By Room ou suivez-les dans Follow.",
 "Click to select for placement, then double-click on the 3D map. Hide irrelevant objects with ×.": "Cliquez pour choisir à placer, puis double-cliquez sur le plan 3D. Masquez les objets inutiles avec ×.",
-"{n}s ago": "il y a {n} s",
 "Relocate": "Déplacer",
 "Move this beacon to a new spot and re-calibrate": "Déplacer cette balise à un nouvel endroit et réétalonner",
 "Double-click map…": "Double-cliquez sur le plan…",
@@ -247,5 +244,7 @@
 "Placed in: {room}": "Placé dans : {room}",
 "Heard in this room now": "Entendu dans cette pièce maintenant",
 "The room of its placed spot": "La pièce de son emplacement placé",
-"{age} ago": "il y a {age}"
+"{age} ago": "il y a {age}",
+"OK": "OK",
+"Hard relocation": "Déplacement complet"
 }

@@ -104,6 +104,17 @@ def test_an_ibeacon_s_name_field_holding_the_label_isnt_a_broadcast_name():
     assert DD.broadcast_name(_obj(kind="ibeacon", name="Bronco", user_label="Bronco")) == ""
 
 
+def test_a_receiver_s_own_beacon_is_named_after_its_receiver():
+    # The beacon a kiosk sends (receiver_beacons.py): named after its receiver, never "iBeacon fde3b150", and said to
+    # be PadSpan's receiver beacon, from a sender that changes address. A user's own label still wins (T0389).
+    rb = {"source": "00:F4:8D:62:12:1A", "name": "LKiosk - Master Bathroom"}
+    o = _obj(kind="ibeacon", name="LKiosk - Master Bathroom's own beacon", receiver_beacon_of=rb)
+    assert _name(kind="ibeacon", name="iBeacon fde3b150", receiver_beacon_of=rb) == ("LKiosk - Master Bathroom's own beacon", "receiver")
+    what, how, rotates = DD.what_it_is(o)
+    assert what == "PadSpan receiver beacon" and "UUID" in how and rotates is True
+    assert _name(kind="ibeacon", user_label="Bath kiosk tag", receiver_beacon_of=rb) == ("Bath kiosk tag", "label")
+
+
 def test_padspan_s_own_ha_device_doesnt_read_back():
     own = {"device_id": "x", "name": "MaschineBOX", "manufacturer": "PadSpan HA", "model": "BLE Presence Tracker"}
     assert _name(device=own, name="CP27-BC88") == ("CP27-BC88", "broadcast")

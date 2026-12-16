@@ -110,6 +110,20 @@ def test_beacon_tune_gives_one_rssi_for_a_device_and_keeps_it_live() -> None:
     assert 'addMetric(t("Seen:"), t("{n}s ago"' not in cal
 
 
+def test_the_calibration_page_keeps_none_of_the_old_paradigms() -> None:
+    # Calibration (views/calibration.js): its tables, ages and questions go through the shared modules (T0389).
+    import re
+    src = (_WWW / "views" / "calibration.js").read_text(encoding="utf-8")
+    assert 'el("table"' not in src and 'createElement("table")' not in src, "a hand-built table: use DT.sortableTable"
+    code = re.sub(r"(?m)^\s*//.*$|\s//[^\n\"'`]*$", "", src)
+    assert not re.search(r"(?<![\w.])(?:confirm|prompt|alert)\s*\(", code), "a browser dialog: use ask() from views/ask.js"
+    assert 't("Yes")' not in src, "a hand-made Yes/No form: use ask()"
+    assert 't("{n}s ago"' not in src and 't("{n}m ago"' not in src, "an own age format: use views/live_time.js"
+    for table_id in ("calibration-path-loss", "calibration-receiver-coverage", "calibration-anchor-drift",
+                     "calibration-error-matrix", "calibration-points"):
+        assert f'id: "{table_id}"' in src, table_id
+
+
 def test_the_panel_dialog_tells_its_opener_about_each_close() -> None:
     panel = (_WWW / "panel.js").read_text(encoding="utf-8")
     assert 'openModal: (title, bodyNode, subtitle="", onClose=null)=>this._openModal(title, bodyNode, subtitle, onClose),' in panel
