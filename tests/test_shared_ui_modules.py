@@ -122,6 +122,8 @@ def test_the_calibration_page_keeps_none_of_the_old_paradigms() -> None:
     for table_id in ("calibration-path-loss", "calibration-receiver-coverage", "calibration-anchor-drift",
                      "calibration-error-matrix", "calibration-points"):
         assert f'id: "{table_id}"' in src, table_id
+    # The points list: the newest point's age counts up, and its local time is the cell's tooltip.
+    assert "title: new Date(newestOf(r)).toLocaleString()" in src and "LT.liveAge(newestOf(r)" in src
 
 
 def test_the_bluetooth_page_keeps_none_of_the_old_paradigms() -> None:

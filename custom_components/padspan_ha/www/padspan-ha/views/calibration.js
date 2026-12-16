@@ -2276,7 +2276,9 @@ function _modelTab(ctx, el, cs, calData) {
       el("td", {}, last.floor_id ? floorName(last.floor_id) : "—"),
       el("td", {}, String(r.pts.length)),
       el("td", {}, String(sc)),
-      el("td", {}, LT.liveAge(newestOf(r), t("{age} ago", { age: "{age}" }))),
+      // The age counts up; the newest point's local time is its tooltip.
+      el("td", newestOf(r) ? { title: new Date(newestOf(r)).toLocaleString() } : {},
+        LT.liveAge(newestOf(r), t("{age} ago", { age: "{age}" }))),
       el("td", {}, r.kind === "own" ? eraseOwn(r) : pinsNow[r.key] ? unpinRow(r) : ""),
     ]);
   };
