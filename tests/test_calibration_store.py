@@ -598,16 +598,26 @@ def _random_points(n: int, seed: int) -> list[dict]:
 
 
 def _loo_as_it_was(store: CalibrationStore) -> dict | None:
-    """loo_accuracy's k-NN path before 0.38.272, word for word: the reference
-    the faster one must equal exactly."""
-    from custom_components.padspan_ha.calibration_store import MISSING_SCANNER_PENALTY_DB  # noqa: PLC0415
+    """loo_accuracy's k-NN path in its plain, slow form: the reference the faster one must equal exactly. Each point
+    is answered without its spot (T0389): none of its own pinned beacon's [auto] copies, and no point within
+    heldout.HELDOUT_RADIUS_M of it on its floor."""
+    from custom_components.padspan_ha.calibration_store import MISSING_SCANNER_PENALTY_DB, is_beacon_auto_point  # noqa: PLC0415
+    from custom_components.padspan_ha.heldout import HELDOUT_RADIUS_M  # noqa: PLC0415
     pts = [p for p in store.data.get("points", []) if p.get("x_m") is not None and p.get("y_m") is not None]
     if len(pts) < KNN_K + 1:
         return None
     excl = store.excluded_sources()
     errors_m, room_pairs = [], []
+
+    def _same_spot(a: dict, b: dict) -> bool:
+        dev = str(a.get("device_id") or "") if is_beacon_auto_point(a.get("label")) else ""
+        if dev and is_beacon_auto_point(b.get("label")) and str(b.get("device_id") or "") == dev:
+            return True
+        return (str(a.get("floor_id") or "") == str(b.get("floor_id") or "")
+                and math.hypot(float(a["x_m"]) - float(b["x_m"]), float(a["y_m"]) - float(b["y_m"])) <= HELDOUT_RADIUS_M)
+
     for i, pt in enumerate(pts):
-        loo_pts = [p for j, p in enumerate(pts) if j != i]
+        loo_pts = [p for j, p in enumerate(pts) if j != i and not _same_spot(pt, p)]
         query = store._readings_to_map(pt, excl)
         if not query:
             continue
@@ -665,6 +675,20 @@ class TestLooAccuracyWork:
         for seed in (1, 2, 3):
             store = _make_store(points=_random_points(60, seed))
             assert store.loo_accuracy() == _loo_as_it_was(store)
+
+    def test_a_pinned_beacons_copies_do_not_answer_for_each_other(self) -> None:
+        # The house's 1398 points read ~0.19 m and 93-99 % right rooms by leaving out one point, because a pinned
+        # beacon's other copies of the same spot answered for it (T0389). Here 20 copies at (5, 5) and 4 points
+        # taken elsewhere: each copy must be answered by the points elsewhere, so its error is the distance to them.
+        def pt(x, y, rssi, label="", dev=""):
+            return {"x_m": x, "y_m": y, "room": "A" if x < 3 else "B", "floor_id": "f", "label": label,
+                    "device_id": dev, "scanner_readings": [{"source": s, "mean_rssi": v} for s, v in rssi.items()]}
+        pts = [pt(5.0, 5.0, {"s1": -60 - i % 3, "s2": -70, "s3": -80}, "[auto] Beacon", "dev1") for i in range(20)]
+        pts += [pt(0.0, 0.0, {"s1": -75, "s2": -60, "s3": -80}), pt(0.5, 0.0, {"s1": -76, "s2": -61, "s3": -79}),
+                pt(0.0, 0.5, {"s1": -74, "s2": -62, "s3": -81}), pt(0.5, 0.5, {"s1": -75, "s2": -60, "s3": -82})]
+        result = _make_store(points=pts).loo_accuracy()
+        assert result == _loo_as_it_was(_make_store(points=pts))
+        assert result["median_error_m"] > 5.0, result
 
     def test_each_fingerprint_is_made_once_and_unchanged_points_are_not_worked_again(self) -> None:
         store = _make_store(points=_random_points(40, 7))

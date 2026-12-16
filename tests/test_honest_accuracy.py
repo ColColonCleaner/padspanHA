@@ -245,14 +245,15 @@ def _site() -> H.SpatialSite:
                          abs_z={s: 2.3 for s in SCANNERS}, floor_bases={"main": 0.0})
 
 
-def test_held_out_reads_worse_than_leave_one_out_on_duplicate_heavy_data():
+def test_leave_one_out_leaves_the_spot_out_on_duplicate_heavy_data():
+    # Leave-one-out used to leave out one point only, so a pinned beacon's near-copy answered for each of its points
+    # left out: under 0.1 m here, and ~0.19 m on the owner's house, where the spots held out read about 2 m (T0389).
+    # It now leaves out the spot, by held_in's rule, so it reads as the held-out test does, not 30 times better.
     pts = calibration_points()
     loo = make_store(pts).loo_accuracy()
     ho = H.evaluate(pts, room_at=room_at, site=_site(), source_area=S2A)
-    # Leave-one-out: a near-copy answers for every beacon point left out.
-    assert loo["median_error_m"] < 0.1
-    assert ho["knn"]["median_error_m"] > loo["median_error_m"] + 1.0
-    assert ho["knn"]["rooms_right_pc"] / 100 < loo["room_confusion"]["overall_accuracy"]
+    assert loo["median_error_m"] > 1.0, loo
+    assert loo["median_error_m"] > ho["knn"]["median_error_m"] / 3, (loo, ho["knn"])
 
 
 def test_the_beacon_pile_is_one_test_spot_and_is_held_out_whole():

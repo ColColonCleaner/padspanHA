@@ -1573,7 +1573,10 @@ class CalibrationStore:
         # most of the work (P² dicts and sets for P points).
         fps = [self._readings_to_map(p, _loo_excluded) for p in pts]
         keysets = [set(fp.keys()) for fp in fps]
-        rows = [(p["x_m"], p["y_m"], p.get("room"), p.get("weight")) for p in pts]
+        # Its floor and, for a pinned beacon's [auto] copy, its beacon: the test leaves out the spot, not one copy
+        # of it (_loo_knn, heldout.held_in).
+        rows = [(p["x_m"], p["y_m"], p.get("room"), p.get("weight"), str(p.get("floor_id") or ""),
+                 str(p.get("device_id") or "") if is_beacon_auto_point(p.get("label")) else "") for p in pts]
         return _loo_cache_key(pts, fps), rows, fps, keysets
     def _rf_oob_accuracy(self, map_id: str | None = None) -> dict[str, Any] | None:
         """Out-of-bag validation accuracy for the trained Random Forest.
@@ -1923,9 +1926,15 @@ class CalibrationStore:
 
 
 def _loo_knn(rows: list[tuple], fps: list[dict[str, float]], keysets: list[set[str]]) -> dict[str, Any] | None:
-    """The k-NN leave-one-out over what CalibrationStore._loo_inputs copied:
-    rows[i] = (x_m, y_m, room, weight) as stored, fps[i] its fingerprint,
-    keysets[i] its scanners. Reads nothing else, so it can run in the executor."""
+    """The k-NN leave-one-spot-out over what CalibrationStore._loo_inputs copied:
+    rows[i] = (x_m, y_m, room, weight, floor_id, the pinned beacon of an [auto] copy or "") as stored, fps[i] its
+    fingerprint, keysets[i] its scanners. Reads nothing else, so it can run in the executor.
+
+    Each point is answered without its spot (T0389), by heldout.held_in's rule: none of its own beacon's [auto]
+    copies, and no point within HELDOUT_RADIUS_M of it on its floor. Leaving out the one point only, a pinned
+    beacon's other copies of the same spot answered for it at almost no error: the house's 1398 points read
+    ~0.19 m and 93-99 % right rooms, where the spots held out read about 2 m and 64 %."""
+    from .heldout import HELDOUT_RADIUS_M  # noqa: PLC0415
     errors_m: list[float] = []
     room_pairs: list[tuple[str, str]] = []
     for i, pt in enumerate(rows):
@@ -1933,11 +1942,17 @@ def _loo_knn(rows: list[tuple], fps: list[dict[str, float]], keysets: list[set[s
         if not query:
             continue
         qkeys = keysets[i]
+        ix, iy, ifl, idev = float(pt[0]), float(pt[1]), pt[4], pt[5]
 
         scored: list[tuple[float, int]] = []
         for j in range(len(rows)):
             if j == i:
                 continue
+            other = rows[j]
+            if idev and other[5] == idev:
+                continue   # the same pinned beacon: a copy of this spot
+            if other[4] == ifl and math.hypot(float(other[0]) - ix, float(other[1]) - iy) <= HELDOUT_RADIUS_M:
+                continue   # the same spot on the same floor
             fp = fps[j]
             shared = qkeys & keysets[j]
             if not shared:
