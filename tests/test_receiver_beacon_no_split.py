@@ -52,6 +52,24 @@ def test_a_receiver_beacon_is_named_after_the_receiver_that_sends_it() -> None:
     assert 'obj_ib["receiver_beacon_of"] = dict(_rb_of)' in src
 
 
+def test_the_live_snapshot_sets_each_receiver_beacon_aside() -> None:
+    # A receiver's own beacon is no device a user can move, rename or label: the copy that live_snapshot sends keeps
+    # it on objects.receiver_beacons, off objects.list and off the summary's counts. An old per-address key goes too.
+    from custom_components.padspan_ha.snapshot_builder import set_aside_receiver_beacons
+    rb = {"key": "ibeacon:fde3b150-2f64-43ba-aee9-867f75ee4a6f:354:4634", "identified": True,
+          "receiver_beacon_of": {"source": "00:F4:8D:62:12:1A", "name": "LKiosk - Master Bathroom"}}
+    old = {"key": "ibeacon:fde3b150-2f64-43ba-aee9-867f75ee4a6f:298:65286:2C:0E:78:48:B8:E7", "identified": False}
+    tag = {"key": "ibeacon:426c7565-4368-6172-6d42-6561636f6e73:3838:4949", "identified": False}
+    summary = {"total": 3, "unidentified": 2}
+    snap = {"objects": {"list": [rb, tag, old], "summary": summary}}
+    assert set_aside_receiver_beacons(snap) == 2
+    assert snap["objects"]["list"] == [tag] and snap["objects"]["receiver_beacons"] == [rb, old]
+    assert snap["objects"]["summary"] == {"total": 1, "unidentified": 1}
+    assert summary == {"total": 3, "unidentified": 2}, "the cached summary is not changed in place"
+    src = _BUILDER.read_text(encoding="utf-8")
+    assert src.index("set_aside_receiver_beacons(snap)") < src.index('connection.send_result(msg["id"], {"snapshot": snap})')
+
+
 def test_the_snapshot_marks_each_receiver_beacon_as_a_single_sender() -> None:
     src = _BUILDER.read_text(encoding="utf-8")
     assert "from .receiver_beacons import RECEIVER_BEACON_UUID" in src

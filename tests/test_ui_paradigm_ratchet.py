@@ -16,11 +16,11 @@ _WWW = Path(__file__).resolve().parents[1] / "custom_components" / "padspan_ha" 
 # name -> (regular expression, cap). Each cap is the count when this ratchet last moved.
 CAPS: dict[str, tuple[str, int]] = {
     # A table built by hand, not by views/data_table.js sortableTable.
-    "hand-built tables": (r'el\(\s*"table"|createElement\(\s*"table"\s*\)|<table\b', 25),
+    "hand-built tables": (r'el\(\s*"table"|createElement\(\s*"table"\s*\)|<table\b', 22),
     # An age formatter of a view's own, not views/live_time.js formatAge.
     "own age formatters": (r'(?:function\s+(?:\w*[Aa]go\w*|fmtAge\w*|agoText|_ago)\s*\(|const\s+(?:\w*[Aa]go\w*|fmtAge\w*|agoText|_ago)\s*=\s*\()', 7),
     # The browser's blocking dialogs.
-    "browser dialogs": (r'(?<![\w.])(?:alert|confirm|prompt)\s*\(', 111),
+    "browser dialogs": (r'(?<![\w.])(?:alert|confirm|prompt)\s*\(', 106),
     # A hex colour written in a view's code.
     "hex colours in code": (r'#[0-9a-fA-F]{6}\b', 7744),
     # A full view redraw.

@@ -136,6 +136,37 @@ def _receiver_beacon_names(snapshot: dict[str, Any]) -> dict[str, dict[str, str]
     return out
 
 
+_RECEIVER_BEACON_PREFIX = f"ibeacon:{RECEIVER_BEACON_UUID}:"
+
+
+def set_aside_receiver_beacons(snap: dict[str, Any]) -> int:
+    """Move each receiver's own beacon (receiver_beacons.py) from objects.list to objects.receiver_beacons, in the
+    copy that live_snapshot sends, and take them off the summary's counts. It belongs to its receiver, so no page
+    lists or maps it as a device that a user could move, rename or label (T0389). The presence coordinator reads the
+    built snapshot, which keeps them. The key prefix also catches the per-address keys of an older split. Returns
+    how many went aside."""
+    objs = snap.get("objects")
+    if not isinstance(objs, dict) or not isinstance(objs.get("list"), list):
+        return 0
+    kept, aside = [], []
+    for o in objs["list"]:
+        rb = isinstance(o, dict) and (bool(o.get("receiver_beacon_of"))
+                                      or str(o.get("key") or "").lower().startswith(_RECEIVER_BEACON_PREFIX))
+        (aside if rb else kept).append(o)
+    objs["receiver_beacons"] = aside
+    if not aside:
+        return 0
+    objs["list"] = kept
+    summary = objs.get("summary")
+    if isinstance(summary, dict):
+        summary = objs["summary"] = dict(summary)
+        if isinstance(summary.get("total"), int):
+            summary["total"] = max(0, summary["total"] - len(aside))
+        if isinstance(summary.get("unidentified"), int):
+            summary["unidentified"] = max(0, summary["unidentified"] - sum(1 for o in aside if not o.get("identified")))
+    return len(aside)
+
+
 def _non_resolvable_private(obj: dict[str, Any]) -> bool:
     """A Bluetooth object on a non-resolvable private address (#91): a random
     address whose top two bits are 00. It is a throwaway: no key resolves it,
@@ -4099,6 +4130,12 @@ async def ws_live_snapshot(hass: HomeAssistant, connection, msg) -> None:
     except Exception:
         _quiet_error("snapshot:ws_vacuum")
         pass
+
+    # A receiver's own beacon belongs to its receiver: no page lists or maps it as a device to move, rename or label.
+    try:
+        set_aside_receiver_beacons(snap)
+    except Exception:  # noqa: BLE001 — the full list goes instead
+        _quiet_error("snapshot:ws_receiver_beacons")
 
     # Optimize for scale: the slim copy, only while the setting is on.
     if msg.get("slim") and _scale_on(hass):

@@ -124,6 +124,20 @@ def test_the_calibration_page_keeps_none_of_the_old_paradigms() -> None:
         assert f'id: "{table_id}"' in src, table_id
 
 
+def test_the_bluetooth_page_keeps_none_of_the_old_paradigms() -> None:
+    # The Bluetooth page (views/bluetooth.js): its data tables and its questions go through the shared modules
+    # (T0389). The chip comparison stays a fixed reference list in its chosen order.
+    import re
+    src = (_WWW / "views" / "bluetooth.js").read_text(encoding="utf-8")
+    assert 'el("table"' not in src, "a hand-built table: use DT.sortableTable"
+    assert src.count("<table") == 1 and "Max scan duty" in src
+    code = re.sub(r"(?m)^\s*//.*$|\s//[^\n\"'`]*$", "", src)
+    assert not re.search(r"(?<![\w.])(?:confirm|prompt|alert)\s*\(", code), "a browser dialog: use ask() from views/ask.js"
+    for table_id in ("bluetooth-irk-devices", "bluetooth-receiver-hears", "bluetooth-irk-keys"):
+        assert f'id: "{table_id}"' in src, table_id
+    assert 'id: "bluetooth-receiver-hears",\n      rows: adRows, row: adRow, defaultSort: { key: "signal", dir: "desc" },' in src
+
+
 def test_the_panel_dialog_tells_its_opener_about_each_close() -> None:
     panel = (_WWW / "panel.js").read_text(encoding="utf-8")
     assert 'openModal: (title, bodyNode, subtitle="", onClose=null)=>this._openModal(title, bodyNode, subtitle, onClose),' in panel

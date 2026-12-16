@@ -26,6 +26,8 @@ const { iphoneGuideOn, isApplePhone, renderIphonePath, renderCaptureSteps, phone
 const { t, tn } = await import(`./i18n.js${new URL(import.meta.url).search}`);
 // One age format, and ages that count up between redraws (T0389).
 const LT = await import(`./live_time.js${new URL(import.meta.url).search}`);
+const DT = await import(`./data_table.js${new URL(import.meta.url).search}`);
+const { ask } = await import(`./ask.js${new URL(import.meta.url).search}`);
 // Basic's focused views (views/focus.js): Setup's "Track your phone or watch" opens just the phone wizard.
 const FOCUS = await import(`./focus.js${new URL(import.meta.url).search}`);
 
@@ -455,20 +457,19 @@ export function render(ctx) {
       if (st.devices && st.devices.length > 0) {
         detail.appendChild(el("div", { class: "bt-kv-title", style: "margin-top:0" },
           t("Registered IRK devices ({n})", { n: st.devices.length })));
-        const tbl = el("table", { class: "table" });
-        const thead = el("tr", {});
-        for (const h of [t("Name"), t("Canonical ID"), t("Source")]) thead.appendChild(el("th", {}, h));
-        tbl.appendChild(el("thead", {}, thead));
-        const tb = el("tbody");
-        for (const d of st.devices) {
-          const tr = el("tr", {});
-          tr.appendChild(el("td", { style: "font-weight:700" }, d.name || "?"));
-          tr.appendChild(el("td", { class: "bt-adv-sub", style: "white-space:normal;word-break:break-all" }, d.canonical_id || ""));
-          tr.appendChild(el("td", { class: "muted" }, d.source || ""));
-          tb.appendChild(tr);
-        }
-        tbl.appendChild(tb);
-        detail.appendChild(tbl);
+        // By name (views/data_table.js, T0389).
+        detail.appendChild(el("div", { class: "table-scroll" }, DT.sortableTable({ el, id: "bluetooth-irk-devices",
+          rows: st.devices, defaultSort: { key: "name", dir: "asc" },
+          row: (d) => el("tr", {}, [
+            el("td", { style: "font-weight:700" }, d.name || "?"),
+            el("td", { class: "bt-adv-sub", style: "white-space:normal;word-break:break-all" }, d.canonical_id || ""),
+            el("td", { class: "muted" }, d.source || ""),
+          ]),
+          columns: [
+            { key: "name", label: t("Name"), get: (d) => d.name || "" },
+            { key: "id", label: t("Canonical ID"), get: (d) => d.canonical_id || "" },
+            { key: "source", label: t("Source"), get: (d) => d.source || "" },
+          ] })));
       } else {
         detail.appendChild(el("div", { class: "muted", style: "font-size:12px;margin-bottom:8px" },
           t("No IRK registered. Phones and watches change their address every ~15 minutes; without the key, each change looks like a new device.")));
@@ -533,7 +534,8 @@ export function render(ctx) {
             const rmBtn = el("button", { class: "btn tiny bt-btn-danger" }, t("Remove"));
             rmBtn.addEventListener("click", async (ev) => {
               ev.stopPropagation();
-              if (!confirm(t("Remove IRK for {name}?", { name: d.name }))) return;
+              if (!(await ask(ctx, { title: t("Remove"), yes: t("Remove"), danger: true,
+                text: t("Remove IRK for {name}?", { name: d.name }) }))) return;
               const hex = (d.canonical_id || "").replace("irk:", "");
               await ctx.actions.wsCall("padspan_ha/irk_remove", { irk_hex: hex });
               ctx.state._pbleStatus = null;
@@ -1200,8 +1202,8 @@ function renderScanners(ctx, radios, sources, adsAll, objIndex, filter = "") {
         ? t("Quiet mode only shows devices you have labelled, identified or followed.")
         : t("This receiver has not reported an advertisement in the current window.")));
   } else {
-    const tbody = el("tbody");
-    for (const a of _filteredAds) {
+    // One row for each advertisement this receiver hears, strongest first (views/data_table.js, T0389).
+    const adRows = _filteredAds.map((a) => {
       const addr = (a.address || "").toUpperCase();
       const obj = objByAddr.get(addr);
       const displayName = obj ? deviceName(obj, addr) : deviceName(a, addr);
@@ -1210,7 +1212,9 @@ function renderScanners(ctx, radios, sources, adsAll, objIndex, filter = "") {
       const kindLabel = obj ? (obj.findmy ? "Find My" : obj.kind === "private_ble" ? "Private BLE" : obj.kind === "ibeacon" ? "iBeacon" : obj.identified ? "BLE" : "BLE?") : "";
       const kindTone = obj ? (obj.kind === "private_ble" ? "info" : obj.kind === "ibeacon" ? "ok"
                             : obj.identified ? "violet" : "quiet") : "quiet";
-
+      return { a, addr, obj, displayName, kindLabel, kindTone };
+    });
+    const adRow = ({ a, addr, obj, displayName, kindLabel, kindTone }) => {
       const tr = el("tr", { style: "cursor:pointer" }, [
         el("td", { style: "max-width:220px" }, [
           el("div", { class: "bt-adv-name" }, displayName),
@@ -1225,12 +1229,16 @@ function renderScanners(ctx, radios, sources, adsAll, objIndex, filter = "") {
       if (obj) {
         tr.addEventListener("click", () => ctx.actions.showObjectDetail(obj));
       }
-      tbody.appendChild(tr);
-    }
-    detailCard.appendChild(el("table", { class: "table" }, [
-      el("thead", {}, el("tr", {}, [el("th",{},t("Device")), el("th",{},t("Kind")), el("th",{},t("Signal")), el("th",{},t("Age"))])),
-      tbody,
-    ]));
+      return tr;
+    };
+    detailCard.appendChild(el("div", { class: "table-scroll" }, DT.sortableTable({ el, id: "bluetooth-receiver-hears",
+      rows: adRows, row: adRow, defaultSort: { key: "signal", dir: "desc" },
+      columns: [
+        { key: "device", label: t("Device"), get: (r) => r.displayName },
+        { key: "kind", label: t("Kind"), get: (r) => r.kindLabel },
+        { key: "signal", label: t("Signal"), get: (r) => r.a.rssi, type: "num", first: "desc" },
+        { key: "age", label: t("Age"), get: (r) => r.a.age_s, type: "num", first: "asc" },
+      ] })));
   }
 
   return el("div", { class: "grid-2" }, [
@@ -1388,7 +1396,8 @@ function renderMonitor(ctx, ads, radios, objIndex) {
         class: "btn inline", style: "font-size:12px",
         title: t("PadSpan linked this address to the tag when its last one stopped. If this is a different tag, undo it."),
         onclick: async () => {
-          if (typeof confirm === "function" && !confirm(t("Is this not {name}? PadSpan will stop treating this address as {name} and won't link it to it again.", { name: hdrName }))) return;
+          if (!(await ask(ctx, { title: t("Not {name}? Unlink", { name: hdrName }), yes: t("Not {name}? Unlink", { name: hdrName }),
+            text: t("Is this not {name}? PadSpan will stop treating this address as {name} and won't link it to it again.", { name: hdrName }) }))) return;
           try {
             await ctx.actions.wsCall("padspan_ha/findmy_unlink", { key: obj.key, address: selected });
             if (ctx.toast) ctx.toast(t("Unlinked — this address is its own device again"));
@@ -2588,13 +2597,8 @@ function renderIrkPanel(ctx, snap) {
     // that category — the five hand-picked hexes were the same five ideas.
     const srcTone = { padspan: "violet", private_ble_device: "good", mobile_app: "info",
                       bluetooth_bond: "ok" };
-    const tbl = el("table", { class: "table" });
-    const thead = el("tr", {});
-    for (const h of [t("Name"), t("Source"), t("Canonical ID"), ""]) thead.appendChild(el("th", {}, h));
-    tbl.appendChild(el("thead", {}, thead));
-    const tb = el("tbody");
-
-    for (const d of devices) {
+    // One row for each key, by name (views/data_table.js, T0389).
+    const keyRow = (d) => {
       const tr = el("tr", {});
       tr.appendChild(el("td", { style: "font-weight:700" }, d.name || t("Unknown")));
       tr.appendChild(el("td", {}, chip(el, d.source || "unknown", srcTone[d.source] || "quiet")));
@@ -2605,7 +2609,8 @@ function renderIrkPanel(ctx, snap) {
       if (d.source === "padspan") {
         const rmBtn = el("button", { class: "btn tiny bt-btn-danger" }, t("Remove"));
         rmBtn.addEventListener("click", async () => {
-          if (!confirm(t("Remove IRK for \"{name}\"?", { name: d.name }))) return;
+          if (!(await ask(ctx, { title: t("Remove"), yes: t("Remove"), danger: true,
+            text: t("Remove IRK for \"{name}\"?", { name: d.name }) }))) return;
           const hex = (d.canonical_id || "").replace("irk:", "");
           try {
             await ctx.actions.wsCall("padspan_ha/irk_remove", { irk_hex: hex });
@@ -2617,8 +2622,10 @@ function renderIrkPanel(ctx, snap) {
       } else if (d.source === "private_ble_device" && d.entry_id) {
         const rmBtn = el("button", { class: "btn tiny bt-btn-danger" }, t("Delete"));
         rmBtn.addEventListener("click", async () => {
-          if (!confirm(t("Delete \"{name}\" from Home Assistant? This removes the Private BLE Device integration entry itself — the device disappears from HA, not just from PadSpan.", { name: d.name }))) return;
-          if (!confirm(t("Are you sure? \"{name}\" will be deleted from Home Assistant. You would need its IRK to re-add it.", { name: d.name }))) return;
+          if (!(await ask(ctx, { title: t("Delete"), yes: t("Delete"), danger: true,
+            text: t("Delete \"{name}\" from Home Assistant? This removes the Private BLE Device integration entry itself — the device disappears from HA, not just from PadSpan.", { name: d.name }) }))) return;
+          if (!(await ask(ctx, { title: t("Delete"), yes: t("Delete"), danger: true,
+            text: t("Are you sure? \"{name}\" will be deleted from Home Assistant. You would need its IRK to re-add it.", { name: d.name }) }))) return;
           try {
             await ctx.actions.wsCall("padspan_ha/private_ble_delete_irk", { entry_id: d.entry_id });
             ctx.state._irkPanelStatus = null;
@@ -2630,10 +2637,16 @@ function renderIrkPanel(ctx, snap) {
         tdAct.appendChild(el("span", { class: "bt-mini-lbl" }, d.source === "bluetooth_bond" ? t("System") : t("HA-managed")));
       }
       tr.appendChild(tdAct);
-      tb.appendChild(tr);
-    }
-    tbl.appendChild(tb);
-    devCard.appendChild(tbl);
+      return tr;
+    };
+    devCard.appendChild(el("div", { class: "table-scroll" }, DT.sortableTable({ el, id: "bluetooth-irk-keys",
+      rows: devices, row: keyRow, defaultSort: { key: "name", dir: "asc" },
+      columns: [
+        { key: "name", label: t("Name"), get: (d) => d.name || "" },
+        { key: "source", label: t("Source"), get: (d) => d.source || "" },
+        { key: "id", label: t("Canonical ID"), get: (d) => d.canonical_id || "" },
+        { key: "act", label: "" },
+      ] })));
   } else {
     devCard.appendChild(emptyState(el, "\u25CC", t("No IRKs registered"),
       t("Without one, a phone that rotates its address looks like a new device every fifteen minutes. Add a key below.")));

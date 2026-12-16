@@ -4552,7 +4552,9 @@ function _beaconTuneTab(ctx, el, cs, calData) {
           // pinned beacon's server mark, so the feature shows that it works (T0389).
           if (ctx.state.settings?.receiver_beacons === true) {
             const rbKey = _receiverBeaconKey(r.source);
-            const rbObj = rbKey ? (snap?.objects?.list || []).find(o => String(o.key || "").toLowerCase() === rbKey) : null;
+            // The receivers' own beacons are kept aside from the device list (panel.js setAsideReceiverBeacons, T0389).
+            const rbObj = rbKey ? [...(snap?.objects?.receiver_beacons || []), ...(snap?.objects?.list || [])]
+              .find(o => String(o.key || "").toLowerCase() === rbKey) : null;
             const rbSrv = rbObj ? _metresToFrac(rbObj, m) : null;
             if (rbSrv && Math.hypot(rbSrv[0] - (r.x || 0), rbSrv[1] - (r.y || 0)) > 0.03) {
               const [gwx, gwy] = xf.mapPt(rbSrv[0], rbSrv[1]);
