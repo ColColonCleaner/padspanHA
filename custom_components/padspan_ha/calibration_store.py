@@ -284,6 +284,7 @@ class CalibrationStore:
     # newest points within this gap. The retrain button and the first training after a start are not held.
     _rf_gap_s = 600.0
     _rf_last_start = float("-inf")   # time.monotonic() of the last background training's start
+    _rf_running = 0         # trainings in progress now (the retrain button can overlap a background one)
 
     def __init__(self, hass: HomeAssistant) -> None:
         self.hass = hass
@@ -1446,9 +1447,13 @@ class CalibrationStore:
         # not something to regress a position from.
         metre_pts = [p for p in pts if p.get("x_m") is not None] if len(pts) >= 4 else []
         if len(metre_pts) >= 4:
-            await self.hass.async_add_executor_job(
-                rf.train, metre_pts, self.excluded_sources()
-            )
+            self._rf_running += 1
+            try:
+                await self.hass.async_add_executor_job(
+                    rf.train, metre_pts, self.excluded_sources()
+                )
+            finally:
+                self._rf_running -= 1
         # Two trainings can overlap (the retrain button during a background
         # one): an older one finishing last does not replace a newer one.
         if seen >= self._rf_trained_at:
@@ -1466,6 +1471,12 @@ class CalibrationStore:
 
     @property
     def rf_training(self) -> bool:
+        """A training runs now. A background task that waits out _rf_gap_s trains nothing, so it does not count:
+        the panel said "training" for up to 10 minutes while the task only waited (T0389, tests_ha)."""
+        return self._rf_running > 0
+
+    def _rf_task_alive(self) -> bool:
+        """The background task runs or waits: a change then needs no second task (_async_rf_background's loop)."""
         return self._rf_task is not None and not self._rf_task.done()
 
     @property
@@ -1498,7 +1509,7 @@ class CalibrationStore:
         # One training at a time: one already running sees the change when it
         # finishes and trains once more (_async_rf_background's loop), so
         # however many points arrive meanwhile there is at most one queued.
-        if not self.rf_training:
+        if not self._rf_task_alive():
             self._rf_task = self.hass.async_create_background_task(
                 self._async_rf_background(), "padspan_ha forest training")
 
@@ -1519,11 +1530,16 @@ class CalibrationStore:
             _LOGGER.debug("Random Forest training failed: %s", err)
 
     async def async_rf_settled(self) -> None:
-        """With the "rf" setting: wait for the background training, and the
-        one queued after it. Shielded: whoever waits being cancelled does not
-        stop the training."""
-        if self.rf_training and self._active_algorithm() == "rf":
-            await asyncio.shield(self._rf_task)
+        """With the "rf" setting: the forest holds the latest points when this returns. It waits for a training
+        that runs, and trains the newest points itself when the background task only waits out its gap."""
+        if self._active_algorithm() != "rf":
+            return
+        # Waiting for the background task would also wait out its gap, up to _rf_gap_s (T0389): wait only for a
+        # training that runs, then train at once if points came since, as the retrain button does.
+        while self.rf_training:
+            await asyncio.sleep(0.05)
+        if self.rf_stale:
+            await self._async_train_rf()
 
     # ── Leave-one-out accuracy estimate ───────────────────────────────────────
 

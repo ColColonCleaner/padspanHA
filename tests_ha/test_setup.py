@@ -12,14 +12,19 @@ from homeassistant.config_entries import ConfigEntryState
 
 from .conftest import DOMAIN, call, counter_save_timers
 
-PLATFORMS = ("sensor", "binary_sensor", "device_tracker", "light")
+PLATFORMS = ("sensor", "binary_sensor", "device_tracker", "light", "button")
 
 
 def _problems(caplog) -> list[str]:
-    """What the integration itself logged as a warning or worse, while it was
-    set up (the `padspan` fixture) and during the test."""
-    return [f"{r.levelname} {r.name}: {r.getMessage()}" for r in (*caplog.get_records("setup"), *caplog.records)
-            if r.levelno >= logging.WARNING and r.name.startswith("custom_components.padspan_ha")]
+    """What the integration logged as a warning or worse, and each error Home Assistant logged about it, while it
+    was set up (the `padspan` fixture) and during the test. Home Assistant logs a refused entity under the
+    platform's logger, as "Error adding entity None for domain sensor with platform padspan_ha": a device info it
+    refused (an invalid configuration_url, fork 319b13f82) failed every entity on the device and passed this test
+    while only PadSpan's own loggers were read (T0389)."""
+    return [f"{r.levelname} {r.name}: {r.getMessage()}" + (f" ({r.exc_info[1]!r})" if r.exc_info else "")
+            for r in (*caplog.get_records("setup"), *caplog.records)
+            if (r.levelno >= logging.WARNING and r.name.startswith("custom_components.padspan_ha"))
+            or (r.levelno >= logging.ERROR and "padspan_ha" in r.getMessage())]
 
 
 async def test_it_sets_up(hass, padspan, caplog):

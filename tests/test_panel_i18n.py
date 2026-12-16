@@ -367,11 +367,12 @@ _GERMAN_FIRST = ("rooms", "traceback", "atlas1", "atlasmap", "atlasmap2", "aboar
                  "energy", "tips", "robot", "robot2")
 
 
-def _check_group(cov, group: str, keys: dict) -> None:
+def _check_group(cov, group: str, keys: dict, all_figures: dict | None = None) -> None:
     """i18n/<lang>/<group>.json holds exactly the group's keys (none the code
     no longer asks for), each language has every one (as the help does), and
-    no value is the English copied."""
-    figures = cov.coverage()[group]
+    no value is the English copied. all_figures is cov.coverage() when the
+    caller checks many groups: each call reads every group's files again."""
+    figures = (all_figures if all_figures is not None else cov.coverage())[group]
     assert set(figures) == set(_SHIPPED)
     for lang in _SHIPPED:
         data = json.loads((_LANG_DIR / lang / f"{group}.json").read_text(encoding="utf-8"))
@@ -399,9 +400,10 @@ def test_each_panel_group_is_its_screens_words_and_fully_translated() -> None:
     # Mapping's words left setup for their own group in phase 3 (maps.js with them).
     assert len(cov.keys_in(files["panel"])) >= 30 and len(cov.keys_in(files["setup"])) >= 120
     assert len(cov.keys_in(files["mapping"])) >= 150
+    all_figures = cov.coverage()   # once, not once for each of the groups
     for group in _PANEL_GROUPS:
         if group != "server":
-            _check_group(cov, group, cov.keys_in(files[group]))
+            _check_group(cov, group, cov.keys_in(files[group]), all_figures)
 
 
 def test_the_server_group_is_the_backends_sentences() -> None:

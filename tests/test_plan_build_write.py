@@ -42,6 +42,15 @@ _M2 = {"id": "m2", "name": "Scan copy", "floor_id": "basement", "image": {"filen
        "updated": "2026-11-09", "room_bounds": {}, "receivers": [], "beacons": [], "lights": [], "_t": dict(_T_MOVING)}
 
 
+@pytest.fixture(autouse=True)
+def _small_fits(monkeypatch):
+    """These tests are about the writes, the undo and the resume, not the fit's precision, which test_plan_build.py
+    covers at full size. The fit here runs at 256 px on a long side in place of 1024, 16 times fewer pixels: each
+    test lined up a whole session at full size, about 25 s each (T0389 profile)."""
+    from custom_components.padspan_ha import plan_geom as G
+    monkeypatch.setattr(G, "WORK_PX", 256)
+
+
 class _Fabric:
     """The metres the house keeps (rooms, scanners, beacons, lights): read only, as the fabric is to this writer."""
 

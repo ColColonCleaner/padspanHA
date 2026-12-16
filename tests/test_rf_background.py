@@ -448,6 +448,25 @@ async def test_points_inside_the_gap_wait_for_it_then_train_once() -> None:
     assert not store.rf_stale
 
 
+async def test_a_wait_in_the_gap_is_not_a_training_and_an_asked_for_model_does_not_wait_it_out() -> None:
+    """tests_ha found it in a real Home Assistant: after a training, the queued one waits out the gap, and the panel
+    said "training" all that time, and Calibration's model waited up to _rf_gap_s for it."""
+    house = _House("rf")
+    store = _store(house, 5)
+    store._rf_gap_s = 600.0
+    await store.async_add_point(_point(5))
+    await house.settle()
+    await store.async_add_point(_point(6))
+    await asyncio.sleep(0.05)
+    assert store._rf_task_alive() and store.rf_stale          # queued: it waits out the gap
+    assert not store.rf_training and store.rf_state == "ready"
+    await asyncio.wait_for(store.async_rf_settled(), 2.0)     # asked for: trained now, not in 600 s
+    assert not store.rf_stale and len(house.trainings) == 2
+    for t in house.tasks:
+        t.cancel()
+    await asyncio.gather(*house.tasks, return_exceptions=True)
+
+
 async def test_switching_to_rf_or_the_retrain_button_is_not_held_by_the_gap() -> None:
     house = _House("rf")
     store = _store(house, 5)
