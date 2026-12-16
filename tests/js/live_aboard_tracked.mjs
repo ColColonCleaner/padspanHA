@@ -223,6 +223,19 @@ await tryCase("tags: a tag on its stem moves clear of a word, its ring on the fl
     && moved.length > 0 && moved.every(m => { const b = beacons.find(x => x.key === m.id); return b && b.ground === 0.02 && b.at.join() === b.to.join(); })
     && s.liveMs === 0, { ids, moved, beacons });
 });
+await tryCase("tags: a pinned tag is pink, as on every other map; unpinned, it is teal again", async () => {
+  // views/map_marks.js PIN_FILL (T0389): the ring and a plain tag's dot.
+  MODEL.beacon_positions_m = { "ble:watch": { x_m: 6, y_m: 3, floor_id: "main" } };
+  poll(); await settle();
+  const pinned = item("beacon:ble:watch"), other = item("beacon:ble:found");
+  delete MODEL.beacon_positions_m;
+  poll(); await settle();
+  const back = item("beacon:ble:watch");
+  check("tags: a pinned tag is pink, as on every other map; unpinned, it is teal again",
+    pinned && pinned.pinned && pinned.tint === "#e879f9" && pinned.dot === "#e879f9"
+    && other && !other.pinned && other.tint === "#5eead4" && other.dot === "#5eead4"
+    && back && !back.pinned && back.tint === "#5eead4" && back.dot === "#5eead4", { pinned, other, back });
+});
 
 await tryCase("tags: a tapped tag says its room, when it was seen and which scanners hear it, strongest first", async () => {
   const keys = item("beacon:ble:keys"), watch = item("beacon:ble:watch"), found = item("beacon:ble:found");
