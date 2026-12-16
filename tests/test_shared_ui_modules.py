@@ -101,13 +101,24 @@ def test_beacon_tune_gives_one_rssi_for_a_device_and_keeps_it_live() -> None:
     """The beacon card and the bar above the map gave two RSSI values for one device: the bar read the tab's first
     snapshot (T0389). Both read the current poll now, and each poll rewrites both in place through the panel's
     state._liveParts hook, with no rebuild of a control. The bar's room is the placed spot's, and says so."""
-    panel = (_WWW / "panel.js").read_text(encoding="utf-8")
-    assert "const _lp = this.state._liveParts;" in panel
-    assert "if (_lp && _lp.view === this.state.view && typeof _lp.update === \"function\")" in panel
+    # Run: tests/js/beacon_tune_lists.mjs draws Beacon Tune with a beacon selected, gives a new poll, and the bar and
+    # the card both show its RSSI; tests/js/panel_poll.mjs runs the poll that calls the tab's state._liveParts.
+    if shutil.which("node") is None:
+        pytest.skip("node is not installed")
+    runs = {}
+    for name, arg in (("beacon_tune_lists.mjs", _ROOT), ("panel_poll.mjs", _WWW)):
+        res = subprocess.run([shutil.which("node"), str(_ROOT / "tests" / "js" / name), str(arg).replace("\\", "/")],
+                             capture_output=True, text=True, encoding="utf-8", timeout=120)
+        lines = [ln for ln in res.stdout.strip().splitlines() if ln.startswith("{")]
+        assert lines, res.stderr[-3000:]
+        runs[name] = json.loads(lines[-1])["cases"]
+    rssi = {k: v for k, v in runs["beacon_tune_lists.mjs"].items() if "RSSI" in k or "live values" in k}
+    assert len(rssi) == 4 and all(v == "ok" for v in rssi.values()), rssi
+    live = {k: v for k, v in runs["panel_poll.mjs"].items() if "live value" in k}
+    assert len(live) == 3 and all(v == "ok" for v in live.values()), live
+    # The words, and one mark each for the bar's RSSI, the card's RSSI and the card's age.
     cal = (_WWW / "views" / "calibration.js").read_text(encoding="utf-8")
-    assert 'ctx.state._liveParts = { view: "calibration", update: () => {' in cal
     assert cal.count('bk.key, "rssi")') == 2 and cal.count('bk.key, "seen")') == 1
-    assert "const obj = (((ctx.state.live && ctx.state.live.snapshot) || snap)?.objects?.list || []).find(o => o.key === bk.key);" in cal
     assert 't("Placed in: {room}"' in cal and 't("Heard in this room now")' in cal
     assert 'addMetric(t("Seen:"), t("{n}s ago"' not in cal
 

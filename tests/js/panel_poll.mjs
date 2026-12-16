@@ -37,13 +37,14 @@ const Host = new Function(`return class Host {${src.slice(h, t)}}`)();
 let now = 1_000_000;
 globalThis.performance = { ...(globalThis.performance || {}), now: () => now };
 
-function host(view, { sinceRender = null, focused = "", fail = false, locate = false } = {}) {
+function host(view, { sinceRender = null, focused = "", fail = false, locate = false, liveView = null } = {}) {
   const p = new Host();
-  const log = { renders: [], locate: 0 };
+  const log = { renders: [], locate: 0, live: 0 };
   p._hass = {};
   p.state = { view, dataMode: "live", settings: {}, maps: { list: [{ id: "m1" }] }, model: { floors: [{ id: "main" }] },
     timing: {}, live: {} };
   if (locate) p.state._followLocateRefresh = () => { log.locate++; };
+  if (liveView) p.state._liveParts = { view: liveView, update: () => { log.live++; } };
   p._lastGoodRender = sinceRender === null ? 0 : now - sinceRender;
   p.shadowRoot = { activeElement: focused ? { tagName: focused } : null };
   for (const m of ["_getMapsList", "_getModel", "_getStatus", "_fetchSettings", "_getVersionInfo"]) p[m] = async () => {};
@@ -57,7 +58,7 @@ function host(view, { sinceRender = null, focused = "", fail = false, locate = f
 async function poll(view, opts) {
   const { p, log } = host(view, opts);
   await p._pollTick();
-  return { renders: log.renders.length, locate: log.locate };
+  return { renders: log.renders.length, locate: log.locate, live: log.live };
 }
 
 check("Overview draws again on every poll", (await poll("overview", { sinceRender: 1000 })).renders, 1);
@@ -70,11 +71,60 @@ check("Receivers is never drawn under a focused field", (await poll("receivers",
 check("Receivers draws again with a button focused", (await poll("receivers", { sinceRender: 25000, focused: "BUTTON" })).renders, 1);
 check("Monitor draws again after 25 s", (await poll("monitor", { sinceRender: 25000 })).renders, 1);
 check("Follow between its draws refreshes the Locate card only",
-  await poll("follow", { sinceRender: 10000, locate: true }), { renders: 0, locate: 1 });
+  await poll("follow", { sinceRender: 10000, locate: true }), { renders: 0, locate: 1, live: 0 });
+// A page drawn once keeps its live values current through state._liveParts (Calibration → Beacon Tune, T0389).
+check("a page drawn once gets its live values rewritten at each poll, with no redraw",
+  await poll("calibration", { sinceRender: 60000, liveView: "calibration" }), { renders: 0, locate: 0, live: 1 });
+check("another page's live values are left alone", (await poll("settings", { liveView: "calibration" })).live, 0);
+check("a failed poll rewrites no live value", (await poll("calibration", { fail: true, liveView: "calibration" })).live, 0);
 check("a page drawn once is left alone", (await poll("settings", { sinceRender: 60000 })).renders, 0);
 check("a failed poll draws again a polled page more than 10 s old", (await poll("bluetooth", { sinceRender: 11000, fail: true })).renders, 1);
 check("a failed poll leaves a polled page drawn 5 s ago", (await poll("overview", { sinceRender: 5000, fail: true })).renders, 0);
 check("a failed poll never rebuilds a page drawn once, such as Calibration",
   (await poll("calibration", { sinceRender: 60000, fail: true })).renders, 0);
+
+// ── The snapshot fetch (panel.js _getLiveSnapshot): each snapshot carries the browser's time at arrival, which every
+// age in it counts from (views/live_time.js), so a clock difference between Home Assistant and the browser never
+// shows in an age (T0389). A failed fetch keeps the last good snapshot.
+{
+  const sh = src.indexOf("  async _getLiveSnapshot(){");
+  const st = src.indexOf("\n  async ", sh + 10);
+  const SAMPLE = { sample: true };
+  const Snap = new Function("SAMPLE_SNAPSHOT", `return class Snap {${src.slice(sh, st)}}`)(SAMPLE);
+  const realNow = Date.now;
+  Date.now = () => 1_700_000_000_000;
+  const fetcher = (mode, answer, extra = {}) => {
+    const p = new Snap();
+    const asked = [];
+    p.state = { dataMode: mode, _dataModeKnown: true, settings: {}, view: "monitor", live: { snapshot: { old: true } }, ...extra };
+    p._callWS = async (msg) => { asked.push(msg); if (answer instanceof Error) throw answer; return { snapshot: answer }; };
+    p._recomputeDerived = p._logEvent = () => {};
+    p._realHass = { padspan_demo: true };
+    p._sampleGateOn = () => false;
+    p._ensureSampleHouse = async () => false;
+    return { p, asked };
+  };
+  {
+    const { p } = fetcher("live", { objects: { list: [] } });
+    await p._getLiveSnapshot();
+    check("a live snapshot carries the browser's time at arrival", p.state.live.snapshot._receivedAt, 1_700_000_000_000);
+  }
+  {
+    const { p } = fetcher("sample", { objects: { list: [] } });
+    await p._getLiveSnapshot();
+    check("the demo house's snapshot carries it too", [p.state.live.snapshot._receivedAt, p.state.live.fromSample], [1_700_000_000_000, true]);
+  }
+  {
+    const { p } = fetcher("live", new Error("gone"));
+    await p._getLiveSnapshot();
+    check("a failed fetch keeps the last good snapshot", p.state.live.snapshot, { old: true });
+  }
+  {
+    const { p, asked } = fetcher("live", { objects: {} }, { view: "overview", settings: { optimize_for_scale: true } });
+    await p._getLiveSnapshot();
+    check("Optimize for scale asks the Overview's snapshot slim", asked[0].slim, true);
+  }
+  Date.now = realNow;
+}
 
 console.log(JSON.stringify({ cases, failures }));

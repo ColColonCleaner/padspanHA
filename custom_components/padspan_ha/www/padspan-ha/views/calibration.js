@@ -4167,7 +4167,9 @@ function _beaconTunePurgeIds(points, ids, protectedIds) {
 // ── Beacon Tune tab — 3D iso map with draggable beacon markers ───────────────
 function _beaconTuneTab(ctx, el, cs, calData) {
   const wrap = el("div", { style: "display:flex;flex-direction:column;gap:10px" });
-  const snap = (ctx.state.live && ctx.state.live.snapshot) || null;
+  // The current poll's snapshot: each poll replaces it (ctx.state._liveParts below), so the map, the lists and the
+  // cards draw what the receivers hear now, not what they heard when the tab was drawn (T0389).
+  let snap = (ctx.state.live && ctx.state.live.snapshot) || null;
   const maps_list = (ctx.state.maps && ctx.state.maps.list) ? ctx.state.maps.list : [];
   const _metresToFrac = _metresToFracFactory(ctx.state.model);
 
@@ -4369,8 +4371,10 @@ function _beaconTuneTab(ctx, el, cs, calData) {
   // Auto-enable live tracking for beacons that have snapshot position data
   // (metres from k-NN, or room from the presence coordinator). This makes
   // beacons float to their RSSI-derived position by default instead of being
-  // stuck at pinned coordinates until a calibration round completes.
-  if (snap) {
+  // stuck at pinned coordinates until a calibration round completes. Each poll runs it again for the beacons whose
+  // position arrives later.
+  function _followLiveBeacons() {
+    if (!snap) return;
     const snapObjs = snap?.objects?.list || [];
     for (const bks of Object.values(bs.draftBeacons)) {
       for (const bk of bks) {
@@ -4384,6 +4388,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
       }
     }
   }
+  _followLiveBeacons();
 
   let _fg = bs.fg, _hg = bs.hg;
 
@@ -4692,15 +4697,6 @@ function _beaconTuneTab(ctx, el, cs, calData) {
   };
 
   // ── Beacon picker row ─────────────────────────────────────────────────
-  const allPinnedKeys = new Set();
-  for (const bks of Object.values(bs.draftBeacons)) {
-    for (const bk of bks) if (bk.key) allPinnedKeys.add(bk.key);
-  }
-  const availObjs = (snap?.objects?.list || [])
-    .filter(o => (o.user_label || o.identified || _isFollowed(o)) && !allPinnedKeys.has(o.key)
-      && (o.kind === "ble" || o.kind === "private_ble" || o.kind === "ibeacon" || (o.kind === "entity" && o.address)))
-    .sort((a, b) => (a.user_label || a.name || "").localeCompare(b.user_label || b.name || ""));
-
   const pickerRow = el("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap" });
 
   // Floor selector for beacon placement
@@ -4735,17 +4731,32 @@ function _beaconTuneTab(ctx, el, cs, calData) {
 
   const bkSel = document.createElement("select");
   bkSel.style.cssText = "flex:1;min-width:160px;";
-  const ph = document.createElement("option");
-  ph.value = "";
-  ph.textContent = availObjs.length ? t("— select beacon to add —") : t("— no available beacons —");
-  bkSel.appendChild(ph);
-  for (const o of availObjs) {
-    const opt = document.createElement("option");
-    opt.value = o.key;
-    const kindBadge = o.kind === "ibeacon" ? " [iBeacon]" : o.kind === "private_ble" ? " [Private BLE]" : " [BLE]";
-    opt.textContent = pickName(o, o.key) + (o.rssi ? ` (${o.rssi} dBm)` : "") + kindBadge;
-    bkSel.appendChild(opt);
+  // The devices not yet placed, from the current poll; each poll fills it again and keeps the chosen device.
+  function _fillPicker() {
+    const allPinnedKeys = new Set();
+    for (const bks of Object.values(bs.draftBeacons)) {
+      for (const bk of bks) if (bk.key) allPinnedKeys.add(bk.key);
+    }
+    const availObjs = (snap?.objects?.list || [])
+      .filter(o => (o.user_label || o.identified || _isFollowed(o)) && !allPinnedKeys.has(o.key)
+        && (o.kind === "ble" || o.kind === "private_ble" || o.kind === "ibeacon" || (o.kind === "entity" && o.address)))
+      .sort((a, b) => (a.user_label || a.name || "").localeCompare(b.user_label || b.name || ""));
+    const chosen = bkSel.value;
+    bkSel.replaceChildren();
+    const ph = document.createElement("option");
+    ph.value = "";
+    ph.textContent = availObjs.length ? t("— select beacon to add —") : t("— no available beacons —");
+    bkSel.appendChild(ph);
+    for (const o of availObjs) {
+      const opt = document.createElement("option");
+      opt.value = o.key;
+      const kindBadge = o.kind === "ibeacon" ? " [iBeacon]" : o.kind === "private_ble" ? " [Private BLE]" : " [BLE]";
+      opt.textContent = pickName(o, o.key) + (o.rssi ? ` (${o.rssi} dBm)` : "") + kindBadge;
+      bkSel.appendChild(opt);
+    }
+    if (chosen && availObjs.some(o => o.key === chosen)) bkSel.value = chosen;
   }
+  _fillPicker();
 
   const addBtn = el("button", { class: "btn inline" }, t("Add to map"));
   addBtn.addEventListener("click", () => {
@@ -5917,10 +5928,44 @@ function _beaconTuneTab(ctx, el, cs, calData) {
   // state._liveParts, T0389). Text and moments only: no control is drawn again under the pointer.
   const _liveMarks = [];
   const _markLive = (node, key, kind) => { _liveMarks.push({ node, key, kind }); return node; };
+  // The map's data as one string: the poll draws the map again only when it changed.
+  const _mapSig = () => JSON.stringify([
+    (snap?.objects?.list || []).map(o => [o.key, o.x_m, o.y_m, o.floor_id, o.room]),
+    (snap?.ble?.radios || []).map(r => r.source),
+    (snap?.objects?.receiver_beacons || []).map(o => [o.key, o.x_m, o.y_m])]);
+  let _mapSigDrawn = _mapSig();
+  // A press held in the tab: no part is drawn again under it, so no click is lost to a redraw. A press released
+  // outside the tab counts for 10 s at most.
+  let _pressAt = 0;
+  wrap.addEventListener("pointerdown", () => { _pressAt = Date.now(); });
+  wrap.addEventListener("pointerup", () => { _pressAt = 0; });
+  wrap.addEventListener("pointercancel", () => { _pressAt = 0; });
+  // A select or a text field with the focus inside a part keeps that part as it is: a redraw would close the list
+  // or take the caret. A focused checkbox or button holds nothing back.
+  const _typingIn = (part) => {
+    const root = typeof wrap.getRootNode === "function" ? wrap.getRootNode() : null;
+    const ae = root && root.activeElement;
+    if (!ae || !part || typeof part.contains !== "function" || !part.contains(ae)) return false;
+    const tag = ae.tagName || "";
+    return tag === "SELECT" || tag === "TEXTAREA"
+      || (tag === "INPUT" && !/^(checkbox|radio|button|submit|range)$/i.test(ae.type || ""));
+  };
   ctx.state._liveParts = { view: "calibration", update: () => {
     if (!infoCard.isConnected) return;
-    const list = (ctx.state.live && ctx.state.live.snapshot && ctx.state.live.snapshot.objects
-      && ctx.state.live.snapshot.objects.list) || [];
+    // Every part reads the current poll: the map, the info bar, both lists and the picker (T0389). Only the RSSI and
+    // the age were kept current before, and the rest waited for the next full draw, such as a focus change.
+    snap = (ctx.state.live && ctx.state.live.snapshot) || snap;
+    _allTracked = _trackedNow();
+    _followLiveBeacons();
+    if (!bs._dragging && !bs._confirming && !(_pressAt && Date.now() - _pressAt < 10000)) {
+      const sig = _mapSig();
+      if (sig !== _mapSigDrawn) { _mapSigDrawn = sig; _refreshSVG(); }
+      if (!_typingIn(infoCard)) _refreshInfo();
+      if (!_typingIn(availCard)) _refreshAvailable();
+      if (!_typingIn(beaconListCard)) _refreshBeaconList();
+      if (!_typingIn(bkSel)) _fillPicker();
+    }
+    const list = (snap && snap.objects && snap.objects.list) || [];
     const byKey = new Map(list.map(o => [o.key, o]));
     const kept = _liveMarks.filter(m => m.node.isConnected);
     _liveMarks.length = 0;
@@ -6103,30 +6148,32 @@ function _beaconTuneTab(ctx, el, cs, calData) {
   // Keep highest-priority kind (ibeacon > private_ble > ble > entity).
   const _kindPri2 = { ibeacon: 0, private_ble: 1, ble: 2, entity: 3 };
   const _calIsScanner = ctx.helpers.isScanner;
-  const _rawTracked = (snap?.objects?.list || [])
-    .filter(o => !_calIsScanner(o))
-    .filter(o => o.user_label || o.identified || _isFollowed(o))
-    .sort((a, b) => (_kindPri2[a.kind] ?? 9) - (_kindPri2[b.kind] ?? 9));
-  const _dedupAddrs2 = new Set();
-  const _dedupKeys2 = new Set();
-  const _dedupLabels2 = new Set();
-  const _allTracked = _rawTracked.filter(o => {
-    const k = (o.key||"").toUpperCase();
-    if (_dedupKeys2.has(k)) return false;
-    // Check addresses
-    const addrs = [];
-    for (const a of (o.all_addresses || [])) if (a) addrs.push(String(a).toUpperCase());
-    if (o.address) addrs.push(String(o.address).toUpperCase());
-    if (o.canonical_id) addrs.push(String(o.canonical_id).toUpperCase());
-    if (addrs.some(a => _dedupAddrs2.has(a))) return false;
-    // Same user_label = same physical device (prevents entity + iBeacon dupes)
-    const ul = (o.user_label || "").toUpperCase();
-    if (ul && _dedupLabels2.has(ul)) return false;
-    _dedupKeys2.add(k);
-    for (const a of addrs) _dedupAddrs2.add(a);
-    if (ul) _dedupLabels2.add(ul);
-    return true;
-  });
+  // The tracked devices of the current poll, one entry per device; each poll derives it again.
+  function _trackedNow() {
+    const raw = (snap?.objects?.list || [])
+      .filter(o => !_calIsScanner(o))
+      .filter(o => o.user_label || o.identified || _isFollowed(o))
+      .sort((a, b) => (_kindPri2[a.kind] ?? 9) - (_kindPri2[b.kind] ?? 9));
+    const seenAddrs = new Set(), seenKeys = new Set(), seenLabels = new Set();
+    return raw.filter(o => {
+      const k = (o.key||"").toUpperCase();
+      if (seenKeys.has(k)) return false;
+      // Check addresses
+      const addrs = [];
+      for (const a of (o.all_addresses || [])) if (a) addrs.push(String(a).toUpperCase());
+      if (o.address) addrs.push(String(o.address).toUpperCase());
+      if (o.canonical_id) addrs.push(String(o.canonical_id).toUpperCase());
+      if (addrs.some(a => seenAddrs.has(a))) return false;
+      // Same user_label = same physical device (prevents entity + iBeacon dupes)
+      const ul = (o.user_label || "").toUpperCase();
+      if (ul && seenLabels.has(ul)) return false;
+      seenKeys.add(k);
+      for (const a of addrs) seenAddrs.add(a);
+      if (ul) seenLabels.add(ul);
+      return true;
+    });
+  }
+  let _allTracked = _trackedNow();
   const _hasBlePresence = (o) => {
     // Must have BLE advertisements to be useful for calibration
     if (o.kind === "ble" || o.kind === "private_ble" || o.kind === "ibeacon") return true;
@@ -6134,9 +6181,6 @@ function _beaconTuneTab(ctx, el, cs, calData) {
     if (o.kind === "entity" && o.address) return true;
     return false;
   };
-  const _trackedObjects = _allTracked.filter(o => _hasBlePresence(o) && !bs._hiddenObjKeys.has(o.key));
-  const _hiddenCount = _allTracked.filter(o => bs._hiddenObjKeys.has(o.key)).length;
-  const _entityOnlyCount = _allTracked.filter(o => !_hasBlePresence(o)).length;
   const availCard = document.createElement("div");
   availCard.className = "card";
   // Ignore device: the device leaves every plan's draft, and the map and both lists are drawn again at
@@ -6733,11 +6777,21 @@ function _beaconTuneTab(ctx, el, cs, calData) {
       // Detail metrics row
       const metricsRow = document.createElement("div");
       metricsRow.style.cssText = "display:flex;gap:12px;flex-wrap:wrap;font-size:11px;color:#94a3b8";
+      // One metric, label and value as nodes; it returns the value node, which a live value marks (_markLive).
       const addMetric = (label, value, color) => {
         const m = document.createElement("span");
         m.style.cssText = "white-space:nowrap";
-        m.innerHTML = `<span style="color:#64748b">${label}</span> <span style="color:${color || "#d1d5db"}">${_esc(String(value))}</span>`;
+        const lab = document.createElement("span");
+        lab.style.color = "#64748b";
+        lab.textContent = label;
+        const val = document.createElement("span");
+        val.style.color = color || "#d1d5db";
+        val.textContent = String(value);
+        m.appendChild(lab);
+        m.appendChild(document.createTextNode(" "));
+        m.appendChild(val);
         metricsRow.appendChild(m);
+        return val;
       };
       // Position metric with help button
       const posMetric = document.createElement("span");
@@ -6755,8 +6809,8 @@ function _beaconTuneTab(ctx, el, cs, calData) {
       // The RSSI and the age stay current between redraws: each poll rewrites each _markLive value (state._liveParts), and
       // the age counts up by itself (views/live_time.js) from its moment, which each poll sets again (T0389).
       if (obj?.rssi != null) {
-        addMetric(t("RSSI:"), `${obj.rssi} dBm`, obj.rssi > -70 ? "#52b788" : obj.rssi > -85 ? "#f59e0b" : "#f87171");
-        _markLive(metricsRow.lastChild.lastChild, bk.key, "rssi");
+        _markLive(addMetric(t("RSSI:"), `${obj.rssi} dBm`, obj.rssi > -70 ? "#52b788" : obj.rssi > -85 ? "#f59e0b" : "#f87171"),
+          bk.key, "rssi");
       }
       if (obj?.age_s != null) {
         const seen = document.createElement("span");

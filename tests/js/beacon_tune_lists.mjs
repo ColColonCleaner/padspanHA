@@ -14,6 +14,21 @@ const ROOT = process.argv[2];
 if (!ROOT) { console.error("usage: beacon_tune_lists.mjs <repo-root>"); process.exit(2); }
 const { install, flush } = await import(pathToFileURL(ROOT + "/tests/js/dom_shim.mjs").href);
 install(globalThis);
+// This harness's own additions to the shim's nodes, as other harnesses add theirs. isConnected: every parent up to
+// the document still holds the node (the shim leaves parentNode set on a removed child). getRootNode: the topmost
+// node, which holds activeElement as a shadow root does.
+{
+  const proto = Object.getPrototypeOf(document.createElement("div"));
+  Object.defineProperty(proto, "isConnected", { configurable: true, get() {
+    for (let n = this; n; n = n.parentNode) {
+      const p = n.parentNode;
+      if (!p) return n === document;
+      if (!p.children.includes(n)) return false;
+    }
+    return false;
+  } });
+  proto.getRootNode = function () { let n = this; while (n.parentNode) n = n.parentNode; return n; };
+}
 const VIEWS = ROOT + "/custom_components/padspan_ha/www/padspan-ha/views/";
 const CAL = await import(pathToFileURL(VIEWS + "calibration.js").href);
 
@@ -101,11 +116,11 @@ function tab({ placed, unplaced, excluded = [], settings = {}, receivers = [], r
 const unentity = (h) => String(h).replace(/&quot;/g, '"').replace(/&lt;/g, "<")
   .replace(/&gt;/g, ">").replace(/&#39;/g, "'").replace(/&amp;/g, "&");
 const unhtml = (h) => unentity(String(h).replace(/<[^>]*>/g, " "));
+// A node given innerHTML and then appended children shows the markup first, then the children.
 const textOf = (n) => {
   if (!n) return "";
-  if (n._html) return unhtml(n._html);
   if (n._text) return n._text;
-  return (n.children || []).map(textOf).join(" ");
+  return (n._html ? unhtml(n._html) + " " : "") + (n.children || []).map(textOf).join(" ");
 };
 const order = (text, names) => names.filter(nm => text.includes(nm)).sort((a, b) => text.indexOf(a) - text.indexOf(b));
 
@@ -237,6 +252,114 @@ const tile = obj("AA:00:00:00:00:05", "Keys Tile");
     await flush();
     check("Discard changes puts the beacon back on its fabric pin", spot(), [0.7, 0.5]);
   }
+}
+
+{
+  // One RSSI for one device: the bar above the map and the beacon's card read the current poll, and each poll
+  // rewrites both in place (state._liveParts). The tab is in the page, as the panel's is.
+  const T = tab({ placed: [deck, washer], unplaced: [] });
+  document.body.appendChild(T.root);
+  const bs = T.state._calibBeacon;
+  const deckBk = bs.draftBeacons.m1.find(b => b.key === deck.key);
+  bs.selectedBk = { mapId: "m1", bkId: deckBk.id };
+  const root = CAL.render(T.ctx);
+  document.body.replaceChildren(root);
+  await flush();
+  const count = (w) => textOf(root).split(w).length - 1;
+  check("drawn: the bar and the card give the same RSSI", count("-60 dBm"), 2 + 1);   // and the other card's
+  // A new poll, then a change that redraws the bar and the cards without a new draw of the tab.
+  T.state.live.snapshot = { ...T.state.live.snapshot, objects: { ...T.state.live.snapshot.objects,
+    list: [{ ...deck, rssi: -66 }] } };
+  // The Washing Machine's card: its Relocate carries the key, and Unplace follows it in the same row.
+  const reloc = root.querySelectorAll("button").find(b => b.getAttribute("data-beacon-relocate") === washer.key);
+  const row = reloc ? reloc.parentNode.children : [];
+  const unplace = row[row.indexOf(reloc) + 1];
+  check("the Washing Machine's card offers Unplace", !!unplace && textOf(unplace), "Unplace");
+  if (unplace) unplace.click();
+  for (let i = 0; i < 10; i++) await flush();
+  check("Unplace took the Washing Machine off and kept the selected Deck",
+    [textOf(root).includes("Placed Beacons (1)"), bs.selectedBk && bs.selectedBk.bkId === deckBk.id], [true, true]);
+  // The bar above the map is the line that says where the beacon is placed; the cards follow Placed Beacons.
+  const find = (n, f) => (f(n) ? n : (n.children || []).map(c => find(c, f)).find(Boolean));
+  const bar = find(root, n => String(n._html || "").includes("Placed in:"));
+  const all = textOf(root), cards = all.slice(all.indexOf("Placed Beacons"));
+  check("redrawn after a new poll, the bar gives its RSSI", bar ? [textOf(bar).includes("-66 dBm"), textOf(bar).includes("-60 dBm")] : null, [true, false]);
+  check("redrawn after a new poll, the card gives the same RSSI", [cards.includes("-66 dBm"), cards.includes("-60 dBm")], [true, false]);
+  check("the tab registers its live values with the panel", T.state._liveParts && T.state._liveParts.view, "calibration");
+  // state._liveParts.update() at each poll: the case below ("The whole tab follows each poll").
+  document.body.replaceChildren();
+}
+
+{
+  // The whole tab follows each poll while it is open, with no new draw (T0389): the operator had to click off the
+  // page and back for anything but the RSSI to change. The panel calls state._liveParts.update() at each poll.
+  const T = tab({ placed: [deck], unplaced: [tile] });
+  const root = T.root;
+  document.body.replaceChildren(root);
+  await flush();
+  const bs = T.state._calibBeacon;
+  const markup = (n) => (n ? (n._html || "") + (n.children || []).map(markup).join("") : "");
+  const listText = () => { const a = textOf(root); return a.slice(a.indexOf("BLE Objects for Calibration"), a.indexOf("Placed Beacons")); };
+  const pickerText = () => { const s = root.querySelectorAll("select").find(n => textOf(n).includes("select beacon to add")); return s ? textOf(s) : ""; };
+  const poll = (list) => {
+    T.state.live.snapshot = { ...T.state.live.snapshot, objects: { ...T.state.live.snapshot.objects, list } };
+    T.state._liveParts.update();
+  };
+  const garage = obj("AA:00:00:00:00:09", "Garage Tag");
+  const mapBefore = markup(root);
+  poll([{ ...deck, rssi: -62, x_m: 5, y_m: 4, floor_id: "main", room: "Kitchen" }, tile, garage]);
+  check("a new poll adds a new device to BLE Objects for Calibration", listText().includes("Garage Tag"), true);
+  check("and to the picker", pickerText().includes("Garage Tag"), true);
+  check("the placed card reads the new poll", textOf(root).slice(textOf(root).indexOf("Placed Beacons")).includes("-62 dBm"), true);
+  check("the map is drawn again with the beacon's live position", markup(root) !== mapBefore && bs._liveBeaconKeys.has(deck.key), true);
+
+  // Held back while someone works on the tab, then caught up at the next poll.
+  const nfc = obj("AA:00:00:00:00:0A", "NFC Fob");
+  bs._dragging = true;
+  poll([deck, tile, garage, nfc]);
+  check("a drag holds every part back", listText().includes("NFC Fob"), false);
+  bs._dragging = false;
+  poll([deck, tile, garage, nfc]);
+  check("the next poll after the drag catches up", listText().includes("NFC Fob"), true);
+
+  const pressed = (n) => (n._listeners && n._listeners.pointerdown && n._listeners.pointercancel ? n
+    : (n.children || []).map(pressed).find(Boolean));
+  const tabNode = pressed(root);
+  const lamp = obj("AA:00:00:00:00:0B", "Lamp Tag");
+  check("the tab listens for a held press", !!tabNode, true);
+  if (tabNode) {
+    tabNode.dispatchEvent({ type: "pointerdown" });
+    poll([deck, tile, garage, nfc, lamp]);
+    check("a held press holds every part back", listText().includes("Lamp Tag"), false);
+    tabNode.dispatchEvent({ type: "pointerup" });
+    poll([deck, tile, garage, nfc, lamp]);
+    check("released, the next poll catches up", listText().includes("Lamp Tag"), true);
+  }
+
+  // A focused select keeps its own part, and only that part. The focus is on the tab's root node, as on the panel's
+  // shadow root.
+  const top = root.getRootNode();
+  const picker = root.querySelectorAll("select").find(n => textOf(n).includes("select beacon to add"));
+  const key = obj("AA:00:00:00:00:0C", "Car Key");
+  top.activeElement = picker;
+  poll([deck, tile, garage, nfc, lamp, key]);
+  check("a focused picker keeps its list", pickerText().includes("Car Key"), false);
+  check("while the other parts follow the poll", listText().includes("Car Key"), true);
+  top.activeElement = null;
+  poll([deck, tile, garage, nfc, lamp, key]);
+  check("unfocused, the picker catches up", pickerText().includes("Car Key"), true);
+
+  // A focused checkbox (Pin here, after a click) holds nothing back.
+  const box = root.querySelectorAll("input")[0];
+  const bell = obj("AA:00:00:00:00:0D", "Bell Tag");
+  if (box) {
+    box.type = "checkbox";
+    top.activeElement = box;
+    poll([deck, tile, garage, nfc, lamp, key, bell]);
+    check("a focused checkbox holds nothing back", listText().includes("Bell Tag"), true);
+    top.activeElement = null;
+  }
+  document.body.replaceChildren();
 }
 
 console.log(JSON.stringify({ cases, failures }));

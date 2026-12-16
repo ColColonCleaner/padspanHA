@@ -419,11 +419,14 @@ def test_a_portrait_wall_is_sized_like_a_landscape_one_and_can_be_turned():
     min(w/1920, h/1080) is 1.13 there. Long side against 1920, short against
     1080: 2 either way up. A wall whose TV can't turn its picture turns
     itself from its link (?wall_rotate=90|270)."""
-    src = (_WWW / "views" / "wall_scale.js").read_text(encoding="utf-8")
-    assert "Math.min(Math.max(W, H) / 1920, Math.min(W, H) / 1080)" in src
-    assert "s = screenRatio(w, h) * (arcmin / 20);" in src
-    assert 'rotate: rotationOf(q.get("wall_rotate")),' in src
-    assert "if (rotationOf(o.rotate)) p.push(`wall_rotate=${rotationOf(o.rotate)}`);" in src
+    got = _node("console.log(JSON.stringify(["
+                "wallScale(2160, 3840, {arcmin: 20}), wallScale(3840, 2160, {arcmin: 20}),"
+                "wallParams('?kiosk=1&wall_rotate=90', {}).rotate, wallParams('?kiosk=1&wall_rotate=270', {}).rotate,"
+                "wallParams('?kiosk=1&wall_rotate=45', {}).rotate, wallParams('?kiosk=1', {}).rotate,"
+                "wallLink({inches: 55, meters: 2.5, arcmin: 20, rotate: 90}).includes('wall_rotate=90'),"
+                "wallLink({inches: 55, meters: 2.5, arcmin: 20, rotate: 0}).includes('wall_rotate')]))")
+    assert got == [2, 2, 90, 270, 0, 0, True, False], got
+    # Still text: the Atlas page that turns itself (lights_panel.js), which no harness boots as a wall.
     lp = (_WWW / "lights_panel.js").read_text(encoding="utf-8")
     assert "const W = rot ? window.innerHeight : window.innerWidth, H = rot ? window.innerWidth : window.innerHeight;" in lp
     assert ':host([data-wall][data-wall-rotate="90"]){transform:rotate(90deg) translateY(-100%)}' in lp

@@ -69,6 +69,19 @@ def test_the_drawn_beacon_tune_lists(lists: dict) -> None:
     assert len(lists["cases"]) >= 13
 
 
+def test_the_whole_beacon_tune_tab_follows_each_poll(lists: dict) -> None:
+    """The operator: 'the beacon tune page should keep updating while it's open. Right now only some parts of it do,
+    the rest wait until it gets focused' (T0389). At each poll the panel calls the tab's state._liveParts.update():
+    BLE Objects for Calibration, the picker, the placed cards and the map follow the new snapshot with no new draw.
+    A drag or a held press holds every part back, a focused select holds back its own part, and a focused checkbox
+    holds nothing back; the next poll catches up."""
+    keys = ("a new poll", "and to the picker", "the placed card reads the new poll", "the map is drawn again",
+            "a drag holds", "the next poll after the drag", "a held press", "released, the next poll",
+            "a focused picker", "while the other parts", "unfocused, the picker", "a focused checkbox")
+    live = {k: v for k, v in lists["cases"].items() if k.startswith(keys)}
+    assert len(live) == 12 and all(v == "ok" for v in live.values()), live
+
+
 def test_a_map_tap_refreshes_the_beacon_list() -> None:
     src = _CAL.read_text(encoding="utf-8")
     at = src.index("_autoSaveAndStartTimer(bkObj, mapId);")
