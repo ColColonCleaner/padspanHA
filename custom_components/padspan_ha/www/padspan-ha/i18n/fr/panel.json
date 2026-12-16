@@ -523,5 +523,7 @@
 "just now": "à l’instant",
 "Sort by this column": "Trier selon cette colonne",
 "Remove label": "Retirer le libellé",
-"OK": "OK"
+"OK": "OK",
+"How long ago the live data on this page arrived": "Depuis combien de temps les données en direct de cette page sont arrivées",
+"Updated {age} ago": "Mis à jour il y a {age}"
 }

@@ -1074,6 +1074,7 @@ class PadSpanHaApp extends HTMLElement {
             <span class="mobile-topbar-title" id="mobileTitle">${esc(t("Overview"))}</span>
             <button class="status-dot hidden" type="button" data-status-dot="mobile"></button>
             <button class="mobile-topbar-pill" id="mobileDataPill">…</button>
+            <span class="mobile-topbar-pill hidden" id="mobileDataAge"></span>
             <button class="mobile-topbar-pill" id="mobileModePill">${esc(t("Advanced"))}</button>
             <button class="mobile-topbar-pill hidden" id="mobileEmergencyPill" style="background:#7f1d1d;border-color:#dc2626;color:#fecaca">🚨 0</button>
           </div>
@@ -1082,6 +1083,7 @@ class PadSpanHaApp extends HTMLElement {
             <span class="pill" id="scanBadge">${esc(t("Scan: {s}", { s: "…" }))}</span>
             <span class="pill" id="statusBadge">${esc(t("Status: {status}", { status: "…" }))}</span>
             <button class="status-dot hidden" type="button" data-status-dot="desktop"></button>
+            <span class="pill hidden" id="dataAgeBadge" title="${esc(t("How long ago the live data on this page arrived"))}"></span>
 
             <span style="margin-left:auto;display:flex;align-items:center;gap:8px">
               <span class="muted" style="font-size:12px" id="dataModeWord">${esc(t("Data"))}</span>
@@ -3407,6 +3409,28 @@ class PadSpanHaApp extends HTMLElement {
    * on a Live install read "…" until the first tab change, and after a
    * switch it read "Sample" in Live's green.
    */
+  /** How old the live data on every page is (T0389: "I also cannot see how old data is on most pages/tables"): the
+   *  newest live snapshot's arrival, in the top bars, counted up each second by the live-time ticker
+   *  (views/live_time.js, data-since). Hidden in Sample mode and before the first snapshot. */
+  _paintDataAge(){
+    const snap = this.state.live && this.state.live.snapshot;
+    const at = this.state.dataMode === "live" && snap && Number.isFinite(snap._receivedAt) ? snap._receivedAt : null;
+    const tpl = t("Updated {age} ago", { age: "{age}" });
+    for (const id of ["#dataAgeBadge", "#mobileDataAge"]) {
+      const b = this.$(id);
+      if (!b) continue;
+      if (at === null) {
+        b.classList.add("hidden");
+        b.removeAttribute("data-since");
+        continue;
+      }
+      b.classList.remove("hidden");
+      b.setAttribute("data-since", String(at));
+      b.setAttribute("data-age-tpl", tpl);
+      b.textContent = tpl.replace("{age}", LIVE_TIME ? LIVE_TIME.formatAge((Date.now() - at) / 1000) : "…");
+    }
+  }
+
   _paintDataModeLabel(){
     const label = this._dataModeLabel();
     const b = this.$("#dataModeToggle");
@@ -3938,6 +3962,7 @@ class PadSpanHaApp extends HTMLElement {
     this._paintStatusDot();
 
     this._paintDataModeLabel();
+    this._paintDataAge();
     const cb = this.$("#complexityToggle");
     if(cb){
       const mode = this.state.complexity;

@@ -76,7 +76,7 @@ const REQUIRED = ["_wsCount", "_logEvent", "_callWS", "_fetchSettings", "_loadSe
   "_updateBadges"];
 // The fixes' own methods: taken when they exist, so this same harness also
 // runs (and fails) against the pre-fix panel.js.
-const OPTIONAL = ["_applyDataMode", "_dataModeLabel", "_retryDataMode", "_onDataModeClick", "_paintDataModeLabel",
+const OPTIONAL = ["_applyDataMode", "_dataModeLabel", "_retryDataMode", "_onDataModeClick", "_paintDataModeLabel", "_paintDataAge",
   // Sample mode's gate in front of Home Assistant (panel.js _sampleCall).
   "_sampleGateOn", "_modeUnknown", "_modeAnswered", "_sampleBlocked", "_sampleCall", "_viewHass", "_syncSampleHass", "_dropHouseCaches",
   "_keepLiveFollow", "_restoreLiveFollow"];

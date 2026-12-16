@@ -523,5 +523,7 @@
 "just now": "zojuist",
 "Sort by this column": "Sorteren op deze kolom",
 "Remove label": "Label weghalen",
-"OK": "OK"
+"OK": "OK",
+"How long ago the live data on this page arrived": "Hoe lang geleden de live-gegevens op deze pagina binnenkwamen",
+"Updated {age} ago": "{age} geleden bijgewerkt"
 }

@@ -523,5 +523,7 @@
 "just now": "gerade eben",
 "Sort by this column": "Nach dieser Spalte sortieren",
 "Remove label": "Name entfernen",
-"OK": "OK"
+"OK": "OK",
+"How long ago the live data on this page arrived": "Wie lange es her ist, dass die Live-Daten auf dieser Seite eingetroffen sind",
+"Updated {age} ago": "Aktualisiert vor {age}"
 }
