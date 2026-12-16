@@ -12,6 +12,7 @@
 const { deviceName, nameOfKey } = await import(`./device_name.js${new URL(import.meta.url).search}`);
 // Its words in the panel's language (views/i18n.js; English is the key).
 const { t, tn } = await import(`./i18n.js${new URL(import.meta.url).search}`);
+const { ask, tell } = await import(`./ask.js${new URL(import.meta.url).search}`);
 const { mapXform, fabricWorldRooms, worldGauge, metresToWorld } =
   await import(`./stack_transform.js${new URL(import.meta.url).search}`);
 // Keyed morph for the current-frame object markers — see its own header for
@@ -2703,7 +2704,7 @@ export function render(ctx) {
                 t("Distance: {dist}", { dist: distStr }),
                 reliability < 50 ? t("\u26a0 Low reliability — mostly jitter. Consider marking as stationary.") : "",
               ].filter(Boolean).join("\n");
-              alert(msg);
+              tell(ctx, { text: msg });
             });
             actDiv.appendChild(invBtn);
             // Mark as stationary reference — still tracked, but flagged for accuracy monitoring
@@ -2718,7 +2719,7 @@ export function render(ctx) {
                   updated = existing.filter(s => s.toUpperCase() !== String(key).toUpperCase());
                   ctx.toast(t("{name} removed as reference", { name: nameOfKey(ctx, key, od.label) }));
                 } else {
-                  if (!confirm(t("Mark \"{name}\" as a stationary reference?\n\nStationary references are devices you KNOW don't move (TVs, fixed beacons). Their phantom distance reveals BLE positioning jitter — high distance on a stationary device means your receiver setup needs attention.\n\nThe device stays visible with a reference badge.", { name: nameOfKey(ctx, key, od.label) }))) return;
+                  if (!(await ask(ctx, { text: t("Mark \"{name}\" as a stationary reference?\n\nStationary references are devices you KNOW don't move (TVs, fixed beacons). Their phantom distance reveals BLE positioning jitter — high distance on a stationary device means your receiver setup needs attention.\n\nThe device stays visible with a reference badge.", { name: nameOfKey(ctx, key, od.label) }) }))) return;
                   updated = [...new Set([...existing, key])];
                   ctx.toast(t("{name} marked as stationary reference", { name: nameOfKey(ctx, key, od.label) }));
                 }

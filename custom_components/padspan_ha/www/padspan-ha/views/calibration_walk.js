@@ -15,6 +15,8 @@
 const _fill = (s, v) => s.replace(/\{(\w+)\}/g, (m, k) => (v && Object.prototype.hasOwnProperty.call(v, k) ? String(v[k]) : m));
 const { t, tn } = await import(`./i18n.js${new URL(import.meta.url).search}`)
   .catch(() => ({ t: _fill, tn: (n, one, other, v) => _fill(n === 1 ? one : other, { n, ...v }) }));
+// The panel's dialog (views/ask.js). Where it cannot load, each question answers no, so nothing is replaced or removed.
+const { ask } = await import(`./ask.js${new URL(import.meta.url).search}`).catch(() => ({ ask: async () => false }));
 
 export const WALK_S = 90;
 const POLL_MS = 1000;
@@ -134,7 +136,7 @@ export function renderWalk(ctx, el, cs, calData, h) {
       const save = el("button", { class: "btn save-pulse", style: "flex:1" }, t("Save this walk?"));
       save.addEventListener("click", async () => {
         const replace = !!s.previous_walk_points;
-        if (replace && !confirm(t("Replace the earlier walk of {room}?", { room: w.room }))) return;
+        if (replace && !(await ask(ctx, { text: t("Replace the earlier walk of {room}?", { room: w.room }) }))) return;
         save.disabled = true;
         save.textContent = t("Saving and re-testing…");
         try {
@@ -210,7 +212,7 @@ export function renderWalk(ctx, el, cs, calData, h) {
   if (w.room && walked(w.room)) {
     const rm = el("button", { class: "btn inline", style: "width:100%;margin-top:8px" }, t("Remove the walk of {room}", { room: w.room }));
     rm.addEventListener("click", async () => {
-      if (!confirm(t("Remove the walk of {room}? Only its walk points go; other calibration points stay.", { room: w.room }))) return;
+      if (!(await ask(ctx, { danger: true, text: t("Remove the walk of {room}? Only its walk points go; other calibration points stay.", { room: w.room }) }))) return;
       try {
         const r = await ctx.actions.wsCall("padspan_ha/calibration_room_walk_remove", { room: w.room });
         ctx.state.calibration = await ctx.actions.calibrationGet();

@@ -15,6 +15,7 @@ const { deviceName, deviceWhat, listWhat, addressBadge, fadeFor, groupDevices, g
   await import(`./device_name.js${new URL(import.meta.url).search}`);
 // Its words in the panel's language (views/i18n.js; English is the key).
 const { t, tn } = await import(`./i18n.js${new URL(import.meta.url).search}`);
+const { ask } = await import(`./ask.js${new URL(import.meta.url).search}`);
 // The same Zigbee device in ZHA and Zigbee2MQTT (zigbee_twins.js): the Openers lists leave the
 // duplicate copy out. Optional: missing, every copy is offered.
 const TW = await import(`./zigbee_twins.js${new URL(import.meta.url).search}`).catch(() => null);
@@ -299,7 +300,7 @@ function _renderAll(ctx) {
     // Delete/Untag button
     if (d.tagged && d.type !== "entity") {
       btns.push(el("button", { class: "btn tiny", style: "font-size:10px;padding:2px 6px;color:#f87171;border-color:#7f1d1d", onclick: async () => {
-        if (!confirm(t("Remove tag \"{name}\" ({id})?", { name: d.name, id: d.id }))) return;
+        if (!(await ask(ctx, { danger: true, yes: t("Remove label"), text: t("Remove tag \"{name}\" ({id})?", { name: d.name, id: d.id }) }))) return;
         try {
           await ctx.actions.objectLabelDelete(d.id);
           ctx.toast(t("Label removed."));
@@ -528,7 +529,7 @@ async function _loadRegistryAsync(ctx, el, container) {
       if (ids.length !== 2) return;
       const d0 = devs[ids[0]], d1 = devs[ids[1]];
       const n0 = d0?.label || ids[0], n1 = d1?.label || ids[1];
-      if (!confirm(t("Merge \"{a}\" into \"{b}\"?", { a: n1, b: n0 }) + "\n\n" + t("All identities from \"{a}\" will move to \"{b}\". \"{a}\" will be deleted.", { a: n1, b: n0 }))) return;
+      if (!(await ask(ctx, { danger: true, text: t("Merge \"{a}\" into \"{b}\"?", { a: n1, b: n0 }) + "\n\n" + t("All identities from \"{a}\" will move to \"{b}\". \"{a}\" will be deleted.", { a: n1, b: n0 }) }))) return;
       mergeBtn.disabled = true; mergeBtn.textContent = t("Merging\u2026");
       try {
         await ctx.actions.callWS({ type: "padspan_ha/device_registry_merge", keep_id: ids[0], absorb_id: ids[1] });
@@ -570,7 +571,7 @@ async function _loadRegistryAsync(ctx, el, container) {
       const delBtn = el("button", { class: "btn tiny", style: "font-size:10px;padding:1px 6px;color:#f87171;border-color:#7f1d1d" }, "\u2716");
       delBtn.title = t("Delete device from registry");
       delBtn.addEventListener("click", async () => {
-        if (!confirm(t("Delete device {name}? This removes it from the identity registry.", { name: d.label || pid }))) return;
+        if (!(await ask(ctx, { danger: true, yes: t("Delete"), text: t("Delete device {name}? This removes it from the identity registry.", { name: d.label || pid }) }))) return;
         try {
           await ctx.actions.callWS({ type: "padspan_ha/device_registry_delete", padspan_id: pid });
           ctx.toast(t("Deleted {name}", { name: d.label || pid }));

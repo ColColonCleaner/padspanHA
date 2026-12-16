@@ -264,5 +264,6 @@
 "Door Openers needs PadSpan Pro or the Alarm & security add-on ({price}). Enter the key in Settings → Features → PadSpan licence.": "Türöffner brauchen PadSpan Pro oder das Add-on „Alarm & Sicherheit“ ({price}). Gib den Schlüssel unter Einstellungen → Funktionen → PadSpan-Lizenz ein.",
 "Remove label": "Name entfernen",
 "Label removed.": "Name entfernt.",
-"Failed to remove label.": "Name nicht entfernt."
+"Failed to remove label.": "Name nicht entfernt.",
+"Delete": "Löschen"
 }

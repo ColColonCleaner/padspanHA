@@ -17,6 +17,7 @@
 const FOCUS = await import(`./focus.js${new URL(import.meta.url).search}`);
 // The panel's words in its language (views/i18n.js; English is the key): the whole page and the lend dialog.
 const { t, tn } = await import(`./i18n.js${new URL(import.meta.url).search}`);
+const { ask } = await import(`./ask.js${new URL(import.meta.url).search}`);
 const REFRESH_MS = 10000;
 const AMBER = "#fbbf24";
 
@@ -126,7 +127,7 @@ function _draw(ctx, el, content, data) {
       ]),
       isAdmin && !lent ? el("button", { class: "btn inline primary", onclick: () => _lendModal(ctx, el, g) }, t("Lend to a guest")) : null,
       isAdmin && !lent ? el("button", { class: "btn inline", onclick: async () => {
-        if (confirm(t("Stop using {tag} as a guest tag? Its name and history stay; finished stays' reports are kept.", { tag: g.label }))) await _call(ctx, { type: "padspan_ha/guest_tag_unmark", pid: g.pid }, t("Removed from guest tags"));
+        if (await ask(ctx, { yes: t("Not a guest tag"), text: t("Stop using {tag} as a guest tag? Its name and history stay; finished stays' reports are kept.", { tag: g.label }) })) await _call(ctx, { type: "padspan_ha/guest_tag_unmark", pid: g.pid }, t("Removed from guest tags"));
       } }, t("Not a guest tag")) : null,
     ]);
   });
@@ -176,7 +177,7 @@ function _runningRow(ctx, el, s, isAdmin) {
     _roomsLine(el, sum),
     el("div", { style: "display:flex;gap:8px;flex-wrap:wrap;margin-top:6px" }, [
       isAdmin ? el("button", { class: "btn inline primary", onclick: async () => {
-        if (confirm(t("{name}'s tag is back? This ends the stay and keeps its report.", { name: s.name }))) await _call(ctx, { type: "padspan_ha/guest_session_end", session: s.id }, t("Stay ended — tag back in the drawer"));
+        if (await ask(ctx, { yes: t("Tag returned"), text: t("{name}'s tag is back? This ends the stay and keeps its report.", { name: s.name }) })) await _call(ctx, { type: "padspan_ha/guest_session_end", session: s.id }, t("Stay ended — tag back in the drawer"));
       } }, t("Tag returned")) : null,
       isAdmin ? el("button", { class: "btn inline", onclick: () => _lendModal(ctx, el, { pid: s.pid, label: s.tag }, s) }, t("Change")) : null,
       el("button", { class: "btn inline", onclick: () => _toTraceback(ctx, s) }, t("Traceback")),
@@ -209,7 +210,7 @@ function _report(ctx, el, s, isAdmin) {
       el("div", { style: "display:flex;gap:8px;margin-top:6px" }, [
         el("button", { class: "btn inline", onclick: () => _toTraceback(ctx, s) }, t("Traceback")),
         isAdmin ? el("button", { class: "btn inline", onclick: async () => {
-          if (confirm(t("Delete {name}'s stay now, name and report?", { name: s.name }))) await _call(ctx, { type: "padspan_ha/guest_session_forget", session: s.id }, t("Stay deleted"));
+          if (await ask(ctx, { danger: true, yes: t("Forget"), text: t("Delete {name}'s stay now, name and report?", { name: s.name }) })) await _call(ctx, { type: "padspan_ha/guest_session_forget", session: s.id }, t("Stay deleted"));
         } }, t("Forget")) : null,
       ]),
     ]),

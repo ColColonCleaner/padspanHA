@@ -264,5 +264,6 @@
 "Door Openers needs PadSpan Pro or the Alarm & security add-on ({price}). Enter the key in Settings → Features → PadSpan licence.": "Deuropeners vereisen PadSpan Pro of de add-on “Alarm en beveiliging” ({price}). Vul de sleutel in bij Instellingen → Functies → PadSpan-licentie.",
 "Remove label": "Label weghalen",
 "Label removed.": "Label weggehaald.",
-"Failed to remove label.": "Label niet weggehaald."
+"Failed to remove label.": "Label niet weggehaald.",
+"Delete": "Verwijderen"
 }

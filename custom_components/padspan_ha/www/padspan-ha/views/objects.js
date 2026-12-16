@@ -13,6 +13,7 @@ const { deviceName, deviceWhat, listWhat, addressBadge, fadeFor, groupDevices, g
   await import(`./device_name.js${new URL(import.meta.url).search}`);
 // Its words in the panel's language (views/i18n.js; English is the key).
 const { t, tn } = await import(`./i18n.js${new URL(import.meta.url).search}`);
+const { ask } = await import(`./ask.js${new URL(import.meta.url).search}`);
 export function renderTags(ctx, tagsList) {
   const { el } = ctx.helpers;
   const { mode, tagFilter } = ctx.state;
@@ -656,7 +657,7 @@ export function render(ctx){
       const clearUnidentBtn = el("button",{class:"btn inline",style:"font-size:11px;color:#f87171;border-color:#7f1d1d"}, t("Clear unidentified"));
       clearUnidentBtn.title = t("Remove all unidentified objects. Tagged and followed devices are kept.");
       clearUnidentBtn.addEventListener("click", async()=>{
-        if(!confirm(t("Clear all unidentified objects?") + "\n\n" + t("Tagged and followed devices will be kept."))) return;
+        if(!(await ask(ctx, { danger: true, yes: t("Clear unidentified"), text: t("Clear all unidentified objects?") + "\n\n" + t("Tagged and followed devices will be kept.") }))) return;
         clearUnidentBtn.disabled = true; clearUnidentBtn.textContent = t("Clearing...");
         try {
           const res = await ctx.actions.wsCall("padspan_ha/objects_clear_history", {});
@@ -882,7 +883,7 @@ export function render(ctx){
         const clrBtn = el("button",{class:"btn inline",style:"font-size:11px;color:#f87171;border-color:#7f1d1d;margin-left:auto;white-space:nowrap"}, t("Clear unidentified"));
         clrBtn.title = t("Remove all unidentified objects. Tagged and followed devices are kept.");
         clrBtn.addEventListener("click", async () => {
-          if (!confirm(t("Clear all unidentified objects?") + "\n\n" + t("Tagged and followed devices will be kept."))) return;
+          if (!(await ask(ctx, { danger: true, yes: t("Clear unidentified"), text: t("Clear all unidentified objects?") + "\n\n" + t("Tagged and followed devices will be kept.") }))) return;
           clrBtn.disabled = true;
           clrBtn.textContent = t("Clearing...");
           try {

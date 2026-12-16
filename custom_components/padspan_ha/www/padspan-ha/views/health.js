@@ -17,6 +17,7 @@ const FOCUS = await import(`./focus.js${new URL(import.meta.url).search}`);
 // The panel's words in its language (views/i18n.js; English is the key), and
 // System Critics' sentences from the server by their template, or else their exact English (views/ui_error.js serverText).
 const { t, tn } = await import(`./i18n.js${new URL(import.meta.url).search}`);
+const { ask, askText } = await import(`./ask.js${new URL(import.meta.url).search}`);
 const { serverText } = await import(`./ui_error.js${new URL(import.meta.url).search}`).catch(() => ({ serverText: (s) => String(s ?? "") }));
 
 // ── "Go there" (2026-11-21) ─────────────────────────────────────────────
@@ -556,7 +557,7 @@ function _renderFabric(ctx, container, data) {
     const resetBtn = el("button",{class:"btn",style:"width:auto;padding:4px 14px;font-size:11px;border-color:#f8717144;color:#fca5a5"},
       t("Reset Spatial Model"));
     resetBtn.addEventListener("click", async () => {
-      if (!confirm(t("Clear every receiver position, beacon position and barrier? A backup is taken first (Manage → Backup & Restore). Room shapes, lights, map placements and calibration points are NOT touched."))) return;
+      if (!(await ask(ctx, { danger: true, yes: t("Reset Spatial Model"), text: t("Clear every receiver position, beacon position and barrier? A backup is taken first (Manage → Backup & Restore). Room shapes, lights, map placements and calibration points are NOT touched.") }))) return;
       resetBtn.disabled = true; resetBtn.textContent = t("Resetting…");
       try {
         const r = await ctx.actions.callWS({type:"padspan_ha/fabric_reset_spatial"});
@@ -1025,9 +1026,9 @@ function _renderCapture(ctx, container) {
         const r = await ctx.actions.callWS({type:"padspan_ha/capture_stop"});
         ctx.toast(r.ok ? t("Stopped: {frames} frames, {size}", { frames: r.frames, size: _capFmt(r.bytes) }) : serverText(r.error));
       } else {
-        const mins = parseInt(prompt(t("Record for how many minutes? (1–60)"), "5") || "0", 10);
+        const mins = parseInt((await askText(ctx, { text: t("Record for how many minutes? (1–60)"), value: "5" })) || "0", 10);
         if (!mins) { recBtn.disabled = false; return; }
-        const label = prompt(t("Label for this session (optional)"), "") || "";
+        const label = (await askText(ctx, { text: t("Label for this session (optional)") })) || "";
         const r = await ctx.actions.callWS({type:"padspan_ha/capture_start", minutes:mins, label});
         ctx.toast(t("Recording {id} — {minutes} min, {n} receivers", { id: r.session_id, minutes: r.minutes, n: r.sources }));
       }
@@ -1103,7 +1104,7 @@ async function _capList(ctx, host) {
 
     const del = el("button", {class:"btn", style:"width:auto;padding:2px 10px;font-size:10px;border-color:#f8717144;color:#fca5a5"}, t("Delete"));
     del.addEventListener("click", async () => {
-      if (!confirm(t("Delete capture session {id}?", { id: s.id }))) return;
+      if (!(await ask(ctx, { danger: true, yes: t("Delete"), text: t("Delete capture session {id}?", { id: s.id }) }))) return;
       try {
         await ctx.actions.callWS({type:"padspan_ha/capture_delete", session_id:s.id});
         await _capList(ctx, host);

@@ -515,11 +515,12 @@ def test_home_assistant_is_never_restarted_from_here() -> None:
     code = re.sub(r'"""(?:.|\n)*?"""', "", code)
     assert "services" not in code and "async_call" not in code and "async_stop" not in code
     js = (_WWW / "views" / "c4local.js").read_text(encoding="utf-8")
-    # The one restart: Home Assistant's own service, inside the Restart button's handler, after its confirm.
+    # The one restart: Home Assistant's own service, inside the Restart button's handler, after its question in the
+    # panel's dialog (views/ask.js).
     assert js.count("callService(") == 1
-    fn = js[js.index("function _restart(ctx)"):]
+    fn = js[js.index("async function _restart(ctx)"):]
     fn = fn[:fn.index("\n}\n")]
-    assert fn.index("if (!confirm(") < fn.index('callService("homeassistant", "restart"')
+    assert fn.index("if (!(await ask(ctx,") < fn.index('callService("homeassistant", "restart"')
 
 
 def test_file_work_runs_in_the_executor() -> None:

@@ -21,6 +21,7 @@
 // (c4local_install.py; padspan_ha/c4local_status reads only). PadSpan never restarts Home
 // Assistant by itself.
 const { t } = await import(`./i18n.js${new URL(import.meta.url).search}`);
+const { ask } = await import(`./ask.js${new URL(import.meta.url).search}`);
 const ED = await import(`./editions.js${new URL(import.meta.url).search}`);
 const FOCUS = await import(`./focus.js${new URL(import.meta.url).search}`)
   .catch(() => null);
@@ -144,25 +145,25 @@ async function _press(ctx, what, type, done) {
   }
 }
 
-function _install(ctx) {
+async function _install(ctx) {
   const st = _status || {};
   const over = st.disk && !st.disk.ours;
   const q = over
     ? t("Download OS 2 Local for Control4 from its GitHub release and install it? custom_components/control4 holds another integration now: PadSpan moves it into a backup first, and Undo puts it back.")
     : t("Download OS 2 Local for Control4 from its GitHub release and install it? It takes the place of Home Assistant's built-in Control4 integration once Home Assistant restarts, and Undo takes it out again.");
-  if (!confirm(q)) return;
+  if (!(await ask(ctx, { text: q }))) return;
   _press(ctx, "install", "padspan_ha/c4local_install", (r) => {
     _latest = null;
     return { ok: true, text: t("OS 2 Local for Control4 {version} is installed. Restart Home Assistant to load it.", { version: r.version || "" }) };
   });
 }
 
-function _undo(ctx) {
+async function _undo(ctx) {
   const u = (_status && _status.undo) || {};
   const q = u.what === "restore"
     ? t("Put back the control4 folder that was there before ({name} {version})? Home Assistant loads it when it restarts.", { name: u.name || "control4", version: u.version || "" })
     : t("Remove OS 2 Local for Control4? Home Assistant's built-in Control4 integration comes back when Home Assistant restarts. Your Control4 entry and its entities stay, but on an OS 2 controller the built-in integration can't connect.");
-  if (!confirm(q)) return;
+  if (!(await ask(ctx, { danger: true, yes: t("Undo"), text: q }))) return;
   _press(ctx, "undo", "padspan_ha/c4local_undo", (r) => {
     _latest = null;
     return { ok: true, text: r.what === "restore"
@@ -178,8 +179,8 @@ function _check(ctx) {
   });
 }
 
-function _restart(ctx) {
-  if (!confirm(t("Restart Home Assistant now? Everything in Home Assistant stops for a minute or two while it starts again."))) return;
+async function _restart(ctx) {
+  if (!(await ask(ctx, { danger: true, yes: t("Restart Home Assistant"), text: t("Restart Home Assistant now? Everything in Home Assistant stops for a minute or two while it starts again.") }))) return;
   _busy = "restart"; _rerender(ctx);
   // The connection drops while Home Assistant stops (home-assistant-js-websocket's ERR_CONNECTION_LOST, 3): that
   // is the restart going ahead. Any other refusal (an invalid configuration stops it) is said.
