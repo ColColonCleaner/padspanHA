@@ -109,3 +109,25 @@ async def test_the_leftovers_of_beacons_unpinned_before_go_by_one_press(house):
     assert [p for p in house.cal.data["points"] if not p["label"].startswith("[auto]")] == house.mine
     again = (await _ws(ws_calibration.ws_calibration_unpinned_auto_remove, house)).result
     assert again["removed"] == 0 and len(house.backups) == 2                                         # nothing to do: no backup made
+
+
+async def test_a_receivers_own_beacon_is_pinned_at_its_receiver_not_left_over(house):
+    """With Receiver beacons on, the coordinator pins each placed receiver's own beacon at the receiver and takes its
+    automatic points (presence_coordinator, receiver_beacon_pins). The map holds no pin for it, so the Model tab read
+    its points as left by an unpinned beacon, and its one press removed them (T0389, the owner's house: 9 kiosks,
+    234 points). They count as pinned while the setting is on, and as left over once it is off."""
+    from custom_components.padspan_ha.const import DATA_SETTINGS
+    from custom_components.padspan_ha.receiver_beacons import receiver_beacon_key
+    kiosk = "00:F4:8D:62:12:1A"
+    rb = receiver_beacon_key(kiosk)
+    house.cal.data["points"] += [_pt(40 + i, "[auto] LKiosk - Master Bathroom", rb) for i in range(4)]
+    house.hass.data[DOMAIN][DATA_MODEL].scanner_positions_m = lambda: {kiosk: {"x_m": 3.0, "y_m": 4.0, "floor_id": "main"}}
+    settings = SimpleNamespace(data={"receiver_beacons": True})
+    house.hass.data[DOMAIN][DATA_SETTINGS] = settings
+    seen = (await _ws(ws_calibration.ws_calibration_get, house)).result
+    assert seen["unpinned_auto"] == {"beacons": 1, "points": 3}, "only the bag's points: the kiosk's beacon is pinned"
+    done = (await _ws(ws_calibration.ws_calibration_unpinned_auto_remove, house)).result
+    assert done["removed"] == 3 and sum(p["device_id"] == rb for p in house.cal.data["points"]) == 4
+    settings.data["receiver_beacons"] = False
+    seen = (await _ws(ws_calibration.ws_calibration_get, house)).result
+    assert seen["unpinned_auto"] == {"beacons": 1, "points": 4}, "the setting off: no pin, so they are left over"
