@@ -895,7 +895,8 @@ await tryCase("card: ⚙ Zoom, ◎ Find active and the layout bar drive Live Abo
     && layout.spacing === "none" && layout.lr === "none" && layout.floor !== "none"
     && kept.length === 1 && reset.saves === 0 && reset.gap === 150 && reset.flying
     && find.focus !== 1 && find.topBefore === 0 && find.top === 2.8 && find.flying && find.target[1] > 2.5
-    && flat.spacing !== "none" && flat.lr !== "none" && Math.abs(flat.zoom - 1.1) < 1e-9 && flat.lbl === "100%" && flat.saves === 1
+    // The flat map's Zoom + multiplies by views/pan_zoom.js ZOOM_STEP, 1.2 (T0389).
+    && flat.spacing !== "none" && flat.lr !== "none" && Math.abs(flat.zoom - 1.2) < 1e-9 && flat.lbl === "100%" && flat.saves === 1
     && flat.gap === 150 && flat.saves2 === 2,
     { shown, lbl0, plus, fit, minus, layout, kept: kept.length, reset, find, flat });
 });

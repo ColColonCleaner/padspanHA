@@ -791,7 +791,7 @@ def test_pinch_zoom_scales_with_finger_distance_and_clamps(tmp_path):
 console.log(JSON.stringify({
   doublesOnDoubleDistance: LM.pinchZoom(1.0, 100, 200),
   halvesOnHalfDistance: LM.pinchZoom(1.0, 200, 100),
-  clampsHigh: LM.pinchZoom(2.0, 100, 1000),
+  clampsHigh: LM.pinchZoom(2.0, 100, 2000),
   clampsLow: LM.pinchZoom(1.0, 1000, 10),
   ignoresZeroDist: LM.pinchZoom(1.5, 0, 200),
   ignoresNoop: LM.pinchZoom(1.5, 100, 100),
@@ -799,7 +799,7 @@ console.log(JSON.stringify({
 """)
     assert out["doublesOnDoubleDistance"] == 2.0, out
     assert out["halvesOnHalfDistance"] == 0.5, out
-    assert out["clampsHigh"] == 2.5, out
+    assert out["clampsHigh"] == 20, out   # every 2D map's limit, views/pan_zoom.js MAX_SCALE (T0389)
     assert out["clampsLow"] == 0.4, out
     assert out["ignoresZeroDist"] == 1.5, "a degenerate (zero) prior distance must not divide by zero"
     assert out["ignoresNoop"] == 1.5, out

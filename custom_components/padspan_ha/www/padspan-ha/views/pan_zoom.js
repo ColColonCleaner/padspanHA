@@ -29,9 +29,11 @@
 // small event-path DOM in tests/js/pan_zoom_touch.mjs (#90).
 
 // Markers keep their size on screen (keepSize), so a close zoom spreads crowded markers apart: up to 20x (T0389).
+// Every 2D map in PadSpan's UI zooms to MAX_SCALE, and a + or − press zooms by ZOOM_STEP (T0389).
 export const MIN_SCALE = 0.3, MAX_SCALE = 20;
+export const ZOOM_STEP = 1.2;
 const KEY_PAN_PX = 48;
-const KEY_ZOOM_FACTOR = 1.2;
+const KEY_ZOOM_FACTOR = ZOOM_STEP;
 
 /** The style for an SVG element that keeps its size on screen while the map zooms: scaled by --pz-inv about the
  *  point (x, y) in the SVG's own units, so a marker and its label stay one size and only the distances between

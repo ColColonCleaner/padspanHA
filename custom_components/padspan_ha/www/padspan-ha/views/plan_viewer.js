@@ -22,6 +22,8 @@
 const { deviceName } = await import(`./device_name.js${new URL(import.meta.url).search}`);
 // Its words in the panel's language (views/i18n.js; English is the key).
 const { t } = await import(`./i18n.js${new URL(import.meta.url).search}`);
+// The zoom limit of every 2D map (views/pan_zoom.js, T0389).
+const PZ = await import(`./pan_zoom.js${new URL(import.meta.url).search}`);
 const { mapXform, fabricWorldRooms, worldGauge } =
   await import(`./stack_transform.js${new URL(import.meta.url).search}`);
 
@@ -719,7 +721,7 @@ const { mapXform, fabricWorldRooms, worldGauge } =
       const my = e.clientY - rect.top;
       const oldZoom = zoom;
       const delta = e.deltaY > 0 ? 0.9 : 1.1;
-      zoom = Math.max(0.5, Math.min(8, zoom * delta));
+      zoom = Math.max(0.5, Math.min(PZ.MAX_SCALE, zoom * delta));
       // Zoom toward cursor
       panX = mx - (mx - panX) * (zoom / oldZoom);
       panY = my - (my - panY) * (zoom / oldZoom);

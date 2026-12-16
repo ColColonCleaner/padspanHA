@@ -380,7 +380,8 @@ await tryCase("alone: the sidebar card goes alone from its own Zoom +, keeps it 
   view.zoom = 1; card({ view }).c._all().find(n => n.localName === "button" && n.getAttribute("title") === "Reset zoom").click();
   SCREEN.dropFlatScreen("atlas");
   check("alone: the sidebar card goes alone from its own Zoom +, keeps it on the next card, and Mapping's never does",
-    first.cls && first.zoom === 1.3 && first.anchorNext === "lv-alone-anchor" && second && !mapping.cls && mapping.anchors === 0, { first, second, mapping });
+    // Each Zoom + multiplies by views/pan_zoom.js ZOOM_STEP, 1.2 (T0389): three presses are 1.73.
+    first.cls && first.zoom === 1.73 && first.anchorNext === "lv-alone-anchor" && second && !mapping.cls && mapping.anchors === 0, { first, second, mapping });
 });
 
 await tryCase("alone: a zoom not by hand never hides the bars: the saved zoom after the first card, a preset, a floor's", async () => {

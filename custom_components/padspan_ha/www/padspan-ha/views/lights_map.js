@@ -53,6 +53,9 @@ const FIT = await import(`./atlas_fit.js${new URL(import.meta.url).search}`)
 // load, each question answers no, so nothing unlocks, arms or changes.
 const ASK = await import(`./ask.js${new URL(import.meta.url).search}`)
   .catch(err => { console.warn("PadSpan: ask failed to load", err); return { overlayAsk: async () => false }; });
+// The zoom limit and step of every 2D map (views/pan_zoom.js, T0389). Optional: missing, the same numbers.
+const PZ = await import(`./pan_zoom.js${new URL(import.meta.url).search}`)
+  .catch(() => ({ MAX_SCALE: 20, ZOOM_STEP: 1.2 }));
 const KEYS = await import(`./dialog_keys.js${new URL(import.meta.url).search}`)
   .catch(err => { console.warn("PadSpan: dialog_keys failed to load", err); return null; });
 const _holdKeys = (box, o) => (KEYS ? KEYS.holdKeys(box, o) : () => {});
@@ -1100,7 +1103,7 @@ export function codesVisibleAtZoom(zoom){ return !(Number(zoom) < 0.999); }
 
 // Pinch-zoom math: the zoom that keeps the point under the fingers' midpoint
 // where it is. Pure so the gesture wiring below stays thin.
-export function pinchZoom(zoom, prevDist, dist, min = 0.4, max = 2.5){
+export function pinchZoom(zoom, prevDist, dist, min = 0.4, max = PZ.MAX_SCALE){
   if (!(prevDist > 0) || !(dist > 0)) return zoom;
   return Math.max(min, Math.min(max, Math.round(zoom * (dist / prevDist) * 100) / 100));
 }
@@ -5589,13 +5592,13 @@ export function buildLightsMapCard(hostIn){
   ctrlRow.appendChild(el("span", { class: "lv-zoomseg" }, [
     el("button", { title: t("Zoom out"), onclick: () => {
       if (la3dDo(s => s.zoom("out"))) return;
-      view.zoom = Math.max(0.4, Math.round((view.zoom - 0.1) * 10) / 10);
+      view.zoom = Math.max(0.4, Math.round((view.zoom / PZ.ZOOM_STEP) * 100) / 100);
       applyZoom(true);
     } }, "−"),
     zoomMid,
     el("button", { title: t("Zoom in"), onclick: () => {
       if (la3dDo(s => s.zoom("in"))) return;
-      view.zoom = Math.min(2.5, Math.round((view.zoom + 0.1) * 10) / 10);
+      view.zoom = Math.min(PZ.MAX_SCALE, Math.round((view.zoom * PZ.ZOOM_STEP) * 100) / 100);
       applyZoom(true);
     } }, "+"),
   ]));

@@ -12,6 +12,8 @@
 const { h, render: preactRender, html } = await import(`../lib/preact-bundle.js${new URL(import.meta.url).search}`);
 const { useState, useEffect, useRef, useMemo } = await import(`../lib/preact-bundle.js${new URL(import.meta.url).search}`);
 const { nameOfKey } = await import(`./device_name.js${new URL(import.meta.url).search}`);
+// The zoom limit of every 2D map (views/pan_zoom.js, T0389).
+const PZ = await import(`./pan_zoom.js${new URL(import.meta.url).search}`);
 
 // Same metric frame Overview's own iso map is built from (gap #16, best-in-
 // class roadmap: search + fly-to). Pure Live never draws its own copy of the
@@ -391,8 +393,8 @@ function MapViewport({ ctx, children }) {
   const [showZoom, setShowZoom] = useState(false);
   const zoomTimerRef = useRef(null);
 
-  const MIN_SCALE = 0.3;
-  const MAX_SCALE = 5;
+  const MIN_SCALE = PZ.MIN_SCALE;
+  const MAX_SCALE = PZ.MAX_SCALE;
 
   const applyTransform = () => {
     const s = stateRef.current;

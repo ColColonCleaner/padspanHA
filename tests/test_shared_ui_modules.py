@@ -197,6 +197,19 @@ def test_the_unlock_and_the_alarm_ask_in_the_one_box() -> None:
     assert 'need: true } : null });' in fn
 
 
+def test_every_2d_map_zooms_to_the_one_limit() -> None:
+    # "let me zoom in more on the maps" (T0389): each 2D map takes its limit from views/pan_zoom.js MAX_SCALE, 20x,
+    # and a + press steps by its ZOOM_STEP (the measure tool doubles, so 20x is 5 presses).
+    pz = (_WWW / "views" / "pan_zoom.js").read_text(encoding="utf-8")
+    assert "export const MIN_SCALE = 0.3, MAX_SCALE = 20;" in pz and "export const ZOOM_STEP = 1.2;" in pz
+    lm = (_WWW / "views" / "lights_map.js").read_text(encoding="utf-8")
+    assert "max = PZ.MAX_SCALE){" in lm and "Math.min(PZ.MAX_SCALE, Math.round((view.zoom * PZ.ZOOM_STEP) * 100) / 100)" in lm
+    assert "Math.min(PZ.MAX_SCALE, zoom * delta)" in (_WWW / "views" / "plan_viewer.js").read_text(encoding="utf-8")
+    assert "const MAX_SCALE = PZ.MAX_SCALE;" in (_WWW / "views" / "purelive.js").read_text(encoding="utf-8")
+    pm = (_WWW / "views" / "plan_measure.js").read_text(encoding="utf-8")
+    assert "export const ZOOM_MAX = PZ.MAX_SCALE;" in pm and "zoomTo(Math.min(ZOOM_MAX, z * 2))" in pm
+
+
 def test_the_panel_dialog_tells_its_opener_about_each_close() -> None:
     panel = (_WWW / "panel.js").read_text(encoding="utf-8")
     assert 'openModal: (title, bodyNode, subtitle="", onClose=null)=>this._openModal(title, bodyNode, subtitle, onClose),' in panel

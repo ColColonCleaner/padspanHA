@@ -14,7 +14,9 @@ const { t } = await import(`./i18n.js${new URL(import.meta.url).search}`);
 
 /** "Tap" on a touch screen, "Click" with a mouse. */
 export const tapWord = () => (typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches ? "Tap" : "Click");
-export const ZOOM_MAX = 4;
+// The zoom limit of every 2D map (views/pan_zoom.js, T0389). + doubles the plan and − halves it, so 20x is 5 presses.
+const PZ = await import(`./pan_zoom.js${new URL(import.meta.url).search}`);
+export const ZOOM_MAX = PZ.MAX_SCALE;
 
 /** A length as the scale screen says it: whole metres past 100, else one decimal. */
 export const metresText = (v) => (Number(v) >= 100 ? String(Math.round(Number(v))) : Number(v).toFixed(1));
@@ -195,8 +197,8 @@ export function measurePicture(ctx, sc, map, on) {
     on.redraw();
   };
   return el("div", {}, [view, row(ctx, [MUTED(ctx, t("Zoom:")),
-    btn(ctx, "−", () => zoomTo(Math.max(1, z - 1)), { disabled: z <= 1, attrs: { "data-aiw": "zoom-out", "aria-label": t("Smaller") } }),
-    btn(ctx, "+", () => zoomTo(Math.min(ZOOM_MAX, z + 1)), { disabled: z >= ZOOM_MAX, attrs: { "data-aiw": "zoom-in", "aria-label": t("Bigger") } })], "margin:0")]);
+    btn(ctx, "−", () => zoomTo(Math.max(1, z / 2)), { disabled: z <= 1, attrs: { "data-aiw": "zoom-out", "aria-label": t("Smaller") } }),
+    btn(ctx, "+", () => zoomTo(Math.min(ZOOM_MAX, z * 2)), { disabled: z >= ZOOM_MAX, attrs: { "data-aiw": "zoom-in", "aria-label": t("Bigger") } })], "margin:0")]);
 }
 
 /** The length field under its label, in `side`, and the span beside it that says what it was read as (paintSaid).
