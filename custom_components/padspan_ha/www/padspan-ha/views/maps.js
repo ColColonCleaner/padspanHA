@@ -6168,20 +6168,24 @@ function _floorHeights(ctx, w = null){
     base: _num(f.base_elevation_m, -50, 500, t("derived"), t("Absolute height of this floor's walking surface. Blank = stack the floors below.")),
   }));
 
-  const table = el("table",{style:"width:100%;border-collapse:collapse;font-size:13px;margin-top:8px"});
-  const th = "text-align:left;padding:6px 8px;color:#94a3b8;font-weight:500";
-  table.appendChild(el("thead",{},el("tr",{style:"border-bottom:1px solid #1b3526"},[
-    el("th",{style:th},t("Floor")),
-    el("th",{style:th},t("Floor↕ (m)")),
-    el("th",{style:th},t("Base elevation (m)")),
-    el("th",{style:th},t("In use (m)")),
-  ])));
-  table.appendChild(el("tbody",{}, rows.map((r,i) => el("tr",{style:"border-bottom:1px solid #0f2017"},[
-    el("td",{style:"padding:6px 8px;font-weight:500"}, floors[i].name || floors[i].id),
-    el("td",{style:"padding:6px 8px"}, r.f2f),
-    el("td",{style:"padding:6px 8px"}, r.base),
-    el("td",{style:"padding:6px 8px;color:#94a3b8"}, derived[r.id] != null ? String(derived[r.id]) : "—"),
-  ]))));
+  // The shared table with no sortable column: an edit form in stack order, whose rows hold unsaved inputs.
+  const th = { style: "text-align:left;padding:6px 8px;color:#94a3b8;font-weight:500" };
+  const table = DT.sortableTable({
+    el, id: "maps-floor-heights", rows: rows.map((r, i) => ({ ...r, floor: floors[i] })),
+    attrs: { style: "width:100%;border-collapse:collapse;font-size:13px;margin-top:8px" },
+    columns: [
+      { key: "floor", label: t("Floor"), attrs: th },
+      { key: "f2f", label: t("Floor↕ (m)"), attrs: th },
+      { key: "base", label: t("Base elevation (m)"), attrs: th },
+      { key: "used", label: t("In use (m)"), attrs: th },
+    ],
+    row: (r) => el("tr",{style:"border-bottom:1px solid #0f2017"},[
+      el("td",{style:"padding:6px 8px;font-weight:500"}, r.floor.name || r.floor.id),
+      el("td",{style:"padding:6px 8px"}, r.f2f),
+      el("td",{style:"padding:6px 8px"}, r.base),
+      el("td",{style:"padding:6px 8px;color:#94a3b8"}, derived[r.id] != null ? String(derived[r.id]) : "—"),
+    ]),
+  });
   wrap.appendChild(el("div",{class:"table-scroll",style:"overflow-x:auto"}, table));
 
   const _val = (inp) => { const v = parseFloat(inp.value); return isFinite(v) ? v : null; };
@@ -6354,21 +6358,9 @@ function _stack(ctx, maps, helpBtn){
   const hiddenIds = ctx.state.maps._hiddenMapIds;
 
   const tableWrap = el("div",{class:"table-scroll",style:"overflow-x:auto;margin-top:8px"});
-  const table = document.createElement("table");
-  table.style.cssText = "width:100%;border-collapse:collapse;font-size:13px";
-  const thead = document.createElement("thead");
-  thead.innerHTML = `<tr style="border-bottom:1px solid #1b3526">
-    <th style="text-align:left;padding:6px 8px;color:#94a3b8;font-weight:500">${esc(t("Map"))}</th>
-    <th style="text-align:left;padding:6px 8px;color:#94a3b8;font-weight:500">${esc(t("HA Floor"))}</th>
-    <th style="text-align:left;padding:6px 8px;color:#94a3b8;font-weight:500">${esc(t("Stack Level"))}</th>
-    <th style="text-align:left;padding:6px 8px;color:#94a3b8;font-weight:500">${esc(t("Ceiling (m)"))}</th>
-    <th style="text-align:center;padding:6px 8px;color:#94a3b8;font-weight:500">${esc(t("Show"))}</th>
-    <th style="padding:6px 8px"></th>
-  </tr>`;
-  table.appendChild(thead);
-  const tbody = document.createElement("tbody");
-
-  for(const m of maps){
+  // The shared table with no sortable column: an edit form in the maps' order, whose rows hold unsaved inputs.
+  const mapTh = (align = "left") => ({ style: `text-align:${align};padding:6px 8px;color:#94a3b8;font-weight:500` });
+  const mapRow = (m) => {
     const stk = m.stack || {z_level:0,ceiling_height_m:2.4};
     const tr = document.createElement("tr");
     tr.style.cssText = "border-bottom:1px solid #0f2017";
@@ -6463,10 +6455,20 @@ function _stack(ctx, maps, helpBtn){
       ctx.actions.mapsRefresh();
     }},t("Save")));
     tr.appendChild(tdSave);
-    tbody.appendChild(tr);
-  }
-  table.appendChild(tbody);
-  tableWrap.appendChild(table);
+    return tr;
+  };
+  tableWrap.appendChild(DT.sortableTable({
+    el, id: "maps-stack", rows: maps, row: mapRow,
+    attrs: { style: "width:100%;border-collapse:collapse;font-size:13px" },
+    columns: [
+      { key: "map", label: t("Map"), attrs: mapTh() },
+      { key: "floor", label: t("HA Floor"), attrs: mapTh() },
+      { key: "level", label: t("Stack Level"), attrs: mapTh() },
+      { key: "ceiling", label: t("Ceiling (m)"), attrs: mapTh() },
+      { key: "show", label: t("Show"), attrs: mapTh("center") },
+      { key: "save", label: "", attrs: { style: "padding:6px 8px" } },
+    ],
+  }));
   card.appendChild(tableWrap);
 
   // ── Section 2: Alignment Overlay Editor ──────────────────────────────────
