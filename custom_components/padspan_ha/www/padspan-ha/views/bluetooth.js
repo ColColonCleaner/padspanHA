@@ -160,11 +160,6 @@ export function holdNearRank(base, ads, mode = "louder") {
   return out.slice(0, HOLD_MAX);
 }
 
-// The one age format (views/live_time.js). Its own copy rounded the seconds and wrote "7m 60s" (T0389).
-export function btAgo(sec) {
-  return LT.formatAge(sec);
-}
-
 // A chip. tone ∈ good | ok | bad | info | violet | accent | mono | sid | quiet
 // How a device's maker is known (ble_enrichment.enrich_object, apply_address_maker).
 // The words in the panel's language: functions, read when drawn.
@@ -1088,8 +1083,8 @@ function renderScanners(ctx, radios, sources, adsAll, objIndex, filter = "") {
   }
   const uniqueAds = [...addrMap.values()].sort((a, b) => (b.rssi || -200) - (a.rssi || -200));
 
-  // One relative-time formatter for the whole view (top of this file).
-  const fmtAgo = btAgo;
+  // The one age format (views/live_time.js, T0389).
+  const fmtAgo = LT.formatAge;
 
   // Quiet mode: only show devices the user has labeled, identified, or is following.
   // Hides the flood of unknown BLE advertisements for a cleaner view.
@@ -1277,7 +1272,7 @@ function renderMonitor(ctx, ads, radios, objIndex) {
   // Signal, age and every badge come from the shared vocabulary at the top of
   // this file, so an advertisement here and the same device in the Scanners
   // table read identically.
-  const ageText = btAgo;
+  const ageText = LT.formatAge;
 
   // Object kind — one tone each, from the chip palette.
   const kindBadge = kind => {

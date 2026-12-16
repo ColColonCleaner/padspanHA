@@ -269,7 +269,7 @@ def test_the_panel_dialog_tells_its_opener_about_each_close() -> None:
 
 def test_the_bluetooth_page_uses_the_one_format_and_live_ages() -> None:
     bt = (_WWW / "views" / "bluetooth.js").read_text(encoding="utf-8")
-    assert "return LT.formatAge(sec);" in bt
+    assert "btAgo" not in bt and "const fmtAgo = LT.formatAge;" in bt and "const ageText = LT.formatAge;" in bt
     assert bt.count("LT.liveAgeOf(ctx, a.age_s)") == 3
     assert 'LT.liveAge(hold.at, t("Listening… {age}"))' in bt
     assert "since Start:" not in bt
