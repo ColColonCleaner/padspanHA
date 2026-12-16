@@ -12242,7 +12242,7 @@ function _lightsTab(ctx, maps, active) {
 
   // Every placed device's height, for Live Aboard, over the light index.
   if (heightRows) {
-    const hs = mapState._heightsUi || (mapState._heightsUi = { open: false, floor: "all", onlyDefault: false, sort: "name", dir: 1, sel: [] });
+    const hs = mapState._heightsUi || (mapState._heightsUi = { open: false, floor: "all", onlyDefault: false, sel: [] });
     cols.appendChild(HT.heightsCard(el, hs, heightRows, {
       change: () => ctx.actions.renderRooms(),
       set: (eids, zOf) => _setHeights(ctx, mapState, heightRows, eids, zOf),

@@ -33,6 +33,11 @@ const houseActivity =
   await import(`./house_activity.js${new URL(import.meta.url).search}`);
 const { addonAllowed, addonUsedSeen } =
   await import(`./editions.js${new URL(import.meta.url).search}`);
+// The shared sortable table (T0389).
+const DT = await import(`./data_table.js${new URL(import.meta.url).search}`);
+
+// Discovery's colour for each found object, by its place in tb.discoResults: its map pin and its table row match.
+const DISCO_COLORS = ["#e879f9", "#60a5fa", "#f87171", "#34d399", "#fbbf24", "#fb923c", "#5eead4", "#f472b6", "#a3e635", "#818cf8"];
 
 /** Open Traceback on one object over one window (a guest stay's report):
  *  preset = {key, start_ms, end_ms, name?}; render() uses it up once. */
@@ -934,7 +939,6 @@ export function render(ctx) {
     // Objects with a valid room go to that room's iso position.
     // Objects without a room (common for new/unidentified BLE) go to an
     // "unplaced" floating cluster so they're still visible on the map.
-    const DISCO_COLORS = ["#e879f9", "#60a5fa", "#f87171", "#34d399", "#fbbf24", "#fb923c", "#5eead4", "#f472b6", "#a3e635", "#818cf8"];
     const _roomCount = {};
     let unplacedCount = 0;
 
@@ -2139,17 +2143,8 @@ export function render(ctx) {
     const table = document.createElement("div");
     table.style.cssText = "max-height:300px;overflow-y:auto;border:1px solid #2d1854;border-radius:6px";
 
-    const tbl = document.createElement("table");
-    tbl.className = "table";
-    tbl.style.cssText = "width:100%;font-size:12px";
-    const thead = document.createElement("thead");
-    thead.innerHTML = `<tr><th style="width:50px">${_esc(t("Kind"))}</th><th>${_esc(t("Name / Address"))}</th><th>${_esc(t("Room"))}</th><th>${_esc(t("First Seen"))}</th><th>RSSI</th><th>${_esc(t("Source"))}</th></tr>`;
-    tbl.appendChild(thead);
-
-    const tbody = document.createElement("tbody");
-    const DISCO_COLORS = ["#e879f9", "#60a5fa", "#f87171", "#34d399", "#fbbf24", "#fb923c", "#5eead4", "#f472b6", "#a3e635", "#818cf8"];
-    for (let i = 0; i < tb.discoResults.length; i++) {
-      const obj = tb.discoResults[i];
+    // Each row keeps its place in tb.discoResults, so its colour matches its map pin after a sort.
+    const discoRow = ({ obj, i }) => {
       const col = DISCO_COLORS[i % DISCO_COLORS.length];
       const isSelected = tb.discoSelected === (obj.key || obj.address);
       const tr = document.createElement("tr");
@@ -2159,7 +2154,7 @@ export function render(ctx) {
         ctx.actions.showObjectDetail(obj);
         _renderDiscoMap();
         // Re-highlight in table
-        for (const row of tbody.children) {
+        for (const row of (tr.parentNode ? tr.parentNode.children : [])) {
           row.style.background = "";
         }
         tr.style.background = "#1a0a2e";
@@ -2238,11 +2233,29 @@ export function render(ctx) {
         srcTd.textContent = obj.source || "—";
       }
       tr.appendChild(srcTd);
-
-      tbody.appendChild(tr);
-    }
-    tbl.appendChild(tbody);
-    table.appendChild(tbl);
+      return tr;
+    };
+    const firstSeenMs = (o) => (o.first_seen ? new Date(o.first_seen).getTime() : null);
+    const sourceName = (o) => {
+      const s = (o.sources || [])[0];
+      return (typeof s === "string" ? s : (s && s.source)) || o.source || "";
+    };
+    table.appendChild(DT.sortableTable({
+      el, id: "traceback-discovery",
+      rows: tb.discoResults.map((obj, i) => ({ obj, i })),
+      attrs: { class: "table", style: "width:100%;font-size:12px" },
+      columns: [
+        { key: "kind", label: t("Kind"), get: r => r.obj.kind || "ble", attrs: { style: "width:50px" } },
+        { key: "name", label: t("Name / Address"), get: r => deviceName(r.obj, "?") },
+        { key: "room", label: t("Room"), get: r => r.obj.room || "" },
+        { key: "first", label: t("First Seen"), get: r => firstSeenMs(r.obj), type: "num" },
+        { key: "rssi", label: t("RSSI"), get: r => r.obj.rssi, type: "num" },
+        { key: "source", label: t("Source"), get: r => sourceName(r.obj) },
+      ],
+      // The search returns the newest first (_runDiscoverySearch): the order before any click.
+      defaultSort: { key: "first", dir: "desc" },
+      row: discoRow,
+    }));
     discoCard.appendChild(table);
 
     // Tip

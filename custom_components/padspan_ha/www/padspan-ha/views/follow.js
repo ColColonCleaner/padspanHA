@@ -11,6 +11,8 @@
 const { deviceName, pickName } = await import(`./device_name.js${new URL(import.meta.url).search}`);
 // Its words in the panel's language (views/i18n.js; English is the key).
 const { t } = await import(`./i18n.js${new URL(import.meta.url).search}`);
+// The shared sortable table (T0389).
+const DT = await import(`./data_table.js${new URL(import.meta.url).search}`);
 const locateView =
   await import(`./locate.js${new URL(import.meta.url).search}`);
 
@@ -529,14 +531,18 @@ function _buildLog(el, history) {
     } catch { return ""; }
   };
 
+  // The 30 newest moves, the newest first: the order before any click.
   const rows = [...history].reverse().slice(0, 30);
-  const table = el("table", { class: "table", style: "margin-top:8px" }, [
-    el("thead", {}, el("tr", {}, [
-      el("th", {}, t("Time")),
-      el("th", {}, t("Room")),
-      el("th", {}, ""),
-    ])),
-    el("tbody", {}, rows.map((entry) => {
+  card.appendChild(DT.sortableTable({
+    el, id: "follow-movement-log", rows,
+    attrs: { class: "table", style: "margin-top:8px" },
+    columns: [
+      { key: "time", label: t("Time"), get: e => Number(e.ts), type: "num" },
+      { key: "room", label: t("Room"), get: e => e.to || "" },
+      { key: "from", label: "" },
+    ],
+    defaultSort: { key: "time", dir: "desc" },
+    row: (entry) => {
       // A first-ever room confirmation is recorded with `from` unset (gap
       // #17, best-in-class roadmap) — the same distinction history.js's
       // Movement tab now makes, so the two views agree on what this means.
@@ -549,9 +555,8 @@ function _buildLog(el, history) {
         el("td", { style: "font-weight:600;color:#5eead4" }, entry.to || "—"),
         detail,
       ]);
-    })),
-  ]);
-  card.appendChild(table);
+    },
+  }));
   return card;
 }
 
