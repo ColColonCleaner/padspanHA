@@ -20,6 +20,7 @@
  */
 
 const { testerTerm } = await import(`./editions.js${new URL(import.meta.url).search}`);
+const { ask } = await import(`./ask.js${new URL(import.meta.url).search}`);
 
 // The same keys as tester.py INTERESTS and tester.php $INTERESTS.
 export const TESTER_INTERESTS = [
@@ -268,8 +269,8 @@ function _testerSignedUp(ctx, s, reportOn){
     style: "color:#f87171;border-color:rgba(248,113,113,.45)" }, s.busy ? "Stopping…" : "Stop being a tester");
   if (s.busy) { update.disabled = true; stop.disabled = true; }
   stop.addEventListener("click", async () => {
-    if (!confirm("Stop being a tester?\n\nThis asks padspan.traks.ca to delete your sign-up. " +
-                 "It is removed from this Home Assistant once the server confirms.")) return;
+    if (!(await ask(ctx, { danger: true, yes: "Stop being a tester", text: "Stop being a tester?\n\nThis asks padspan.traks.ca to delete your sign-up. " +
+                 "It is removed from this Home Assistant once the server confirms." }))) return;
     s.busy = true;
     s.problems = [];
     ctx.actions.renderRooms();

@@ -73,13 +73,19 @@ const SIGNED = {
 /** A ctx that records every websocket call; `answers` maps a command to a
  *  function (msg) -> result, or throws to reject. */
 function makeCtx({ admin = true, reportOn = true, signedFlag = false, answers = {} } = {}) {
-  const calls = [], toasts = [];
+  const calls = [], toasts = [], asked = [];
   let renders = 0;
   const ctx = {
     hass: admin === null ? {} : { user: { is_admin: admin } },
     state: { settings: { telemetry_enabled: reportOn, tester_signed_up: signedFlag } },
     helpers: { el },
     actions: {
+      // The panel's own dialog (views/ask.js, T0389): each question is recorded and answered yes.
+      openModal: (title, body) => {
+        asked.push(String((body && body.firstChild && body.firstChild.textContent) || ""));
+        queueMicrotask(() => { const b = body && body.querySelector('[data-ask="yes"]'); if (b) b.click(); });
+      },
+      closeModal: () => {},
       renderRooms: () => { renders++; },
       wsCall: async (type, data = {}) => {
         calls.push({ type, ...data });
@@ -90,7 +96,7 @@ function makeCtx({ admin = true, reportOn = true, signedFlag = false, answers = 
     },
     toast: (m, err = false) => toasts.push({ m, err }),
   };
-  return { ctx, calls, toasts, renders: () => renders };
+  return { ctx, calls, toasts, asked, renders: () => renders };
 }
 const find = (root, key) => root && root.querySelector(`[data-tester=${key}]`);
 const text = (n) => (n ? n.textContent : "");
@@ -357,6 +363,7 @@ await check("a confirmed withdraw clears it, and with the report off the section
   find(T.testerSection(h.ctx, false), "withdraw").click();
   await settle();
   assert(h.calls.length === 1 && h.calls[0].type === "padspan_ha/tester_withdraw", JSON.stringify(h.calls));
+  assert(h.asked.length === 1 && /^Stop being a tester\?/.test(h.asked[0]), "not asked first: " + JSON.stringify(h.asked));
   assert(h.ctx.state._tester.status.signed_up === false, "still shown as signed up");
   assert(T.testerSection(h.ctx, false) === null, "section still shown with the report off");
 });

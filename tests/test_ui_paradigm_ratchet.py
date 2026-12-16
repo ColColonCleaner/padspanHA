@@ -20,7 +20,7 @@ CAPS: dict[str, tuple[str, int]] = {
     # An age formatter of a view's own, not views/live_time.js formatAge.
     "own age formatters": (r'(?:function\s+(?:\w*[Aa]go\w*|fmtAge\w*|agoText|_ago)\s*\(|const\s+(?:\w*[Aa]go\w*|fmtAge\w*|agoText|_ago)\s*=\s*\()', 7),
     # The browser's blocking dialogs.
-    "browser dialogs": (r'(?<![\w.])(?:alert|confirm|prompt)\s*\(', 61),
+    "browser dialogs": (r'(?<![\w.])(?:alert|confirm|prompt)\s*\(', 51),
     # A hex colour written in a view's code.
     "hex colours in code": (r'#[0-9a-fA-F]{6}\b', 7740),
     # A full view redraw.

@@ -24,7 +24,8 @@ def test_the_card_names_no_unfollow_or_untrack() -> None:
     strings = _strings("views/phone_card.js") + _strings("views/training.js") + _strings("help_content.js")
     old = [s for s in strings if re.search(r"\b(Unfollow|Untrack|unfollow|untrack)\b", s)]
     assert not old, old
-    assert _strings("views/phone_card.js").count("Stop tracking") == 1
+    # The button and the yes button of its question in the panel's dialog (views/ask.js, T0389): one name for both.
+    assert _strings("views/phone_card.js").count("Stop tracking") == 2
 
 
 def test_each_language_translates_stop_tracking() -> None:

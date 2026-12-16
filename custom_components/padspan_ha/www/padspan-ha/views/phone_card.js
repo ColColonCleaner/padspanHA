@@ -14,6 +14,7 @@ const { iphoneGuideOn, isApplePhone, iphoneSetupAlert, iphoneMeta, noPhonesText,
     .catch(() => ({ iphoneGuideOn: () => false, isApplePhone: () => false, iphoneSetupAlert: () => "",
                     iphoneMeta: () => "", noPhonesText: () => "", helpNoteText: () => "", transmitterAdvice: () => "" }));
 const { t } = await import(`./i18n.js${new URL(import.meta.url).search}`);
+const { ask, tell } = await import(`./ask.js${new URL(import.meta.url).search}`);
 
 // An Android phone's Setup button (both Track Your Phone cards): the Companion app's steps.
 function androidSetupAlert(){
@@ -157,8 +158,7 @@ export function phoneTrackingList(ctx) {
           setupBtn.style.cssText = "font-size:12px;padding:4px 14px;color:#f59e0b;border-color:#92400e;font-weight:600;white-space:nowrap";
           setupBtn.textContent = t("Setup");
           setupBtn.addEventListener("click", () => {
-            if (_iphone) { alert(iphoneSetupAlert()); return; }
-            alert(androidSetupAlert());
+            tell(ctx, { title: t("Setup"), text: _iphone ? iphoneSetupAlert() : androidSetupAlert() });
           });
           row.appendChild(setupBtn);
           _aPhoneBody.appendChild(row);
@@ -225,7 +225,7 @@ export function phoneTrackingList(ctx) {
           unBtn.style.cssText = "font-size:11px;padding:3px 10px;color:#f87171;border-color:#7f1d1d";
           unBtn.textContent = t("Stop tracking");
           unBtn.addEventListener("click", async () => {
-            if (!confirm(phone.device_name ? t("Stop tracking {name} and remove its label?", { name: phone.device_name }) : t("Stop tracking this phone and remove its label?"))) return;
+            if (!(await ask(ctx, { danger: true, yes: t("Stop tracking"), text: phone.device_name ? t("Stop tracking {name} and remove its label?", { name: phone.device_name }) : t("Stop tracking this phone and remove its label?") }))) return;
             unBtn.disabled = true;
             unBtn.textContent = t("Removing...");
             try {

@@ -11,6 +11,9 @@
 // can't load. It had a stand-in that only filled {placeholders}, so the card stayed English in every language.
 const _fill = (s, vars) => (vars ? s.replace(/\{(\w+)\}/g, (_, k) => (k in vars ? String(vars[k]) : `{${k}}`)) : s);
 const { t } = await import(`./i18n.js${new URL(import.meta.url).search}`).catch(() => ({ t: _fill }));
+// The panel's dialog (views/ask.js). Where it cannot load, a question answers no and a name prompt gives no name.
+const { ask, askText } = await import(`./ask.js${new URL(import.meta.url).search}`)
+  .catch(() => ({ ask: async () => false, askText: async () => null }));
 
 function ago(s){
   s = Math.max(0, Math.round(Number(s) || 0));
@@ -66,7 +69,7 @@ export function screensCard(ctx, el, settings, build){
         screens.length ? t("{n} open now", { n: screens.length }) : "No PadSpan page is open anywhere right now (this one joins within a few seconds)."),
       el("button", { class: "btn inline", type: "button", onclick: load }, "Refresh"),
       el("button", { class: "btn inline", type: "button", onclick: async () => {
-        if (!confirm("Reload every open PadSpan screen? A screen someone is using right now (this one, most likely) waits, and shows here as older until it's reloaded.")) return;
+        if (!(await ask(ctx, { yes: "Reload all", text: "Reload every open PadSpan screen? A screen someone is using right now (this one, most likely) waits, and shows here as older until it's reloaded." }))) return;
         const r = await command("reload");
         if (r) ctx.toast(t("Reload sent to {n} screens", { n: r.sent }));
       } }, "Reload all"),
@@ -85,9 +88,9 @@ export function screensCard(ctx, el, settings, build){
           old ? el("div", { style: "color:#fbbf24" }, "Running an older PadSpan: Reload brings it up to date.") : null,
         ].filter(Boolean)),
         el("button", { class: "btn tiny", type: "button", onclick: async () => {
-          const n = prompt("A name for this screen (e.g. Kitchen tablet):", s.name || "");
+          const n = await askText(ctx, { text: "A name for this screen (e.g. Kitchen tablet):", value: s.name || "", yes: "Rename" });
           if (n === null) return;
-          await command("rename", { screens: [s.screen_id], name: n.trim().slice(0, 60) });
+          await command("rename", { screens: [s.screen_id], name: n.slice(0, 60) });
         } }, "Rename"),
         el("button", { class: "btn tiny", type: "button", onclick: () => command("reload", { screens: [s.screen_id] }) }, "Reload"),
       ]));

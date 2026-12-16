@@ -53,7 +53,9 @@ def test_overview_falls_back_to_todays_text_when_off():
     assert js.count("iphoneGuideOn(ctx.state.settings)") == 4
     assert js.count('"No phones detected. Enable the HA Companion App with BLE Transmitter."') == 1
     # 2026-11-21 (panel translations): the Android Setup steps are one function, each step a t() string.
-    assert js.count("alert(androidSetupAlert());") == 1 and js.count("function androidSetupAlert(){") == 1
+    # T0389: the steps show in the panel's own dialog (views/ask.js tell), an iPhone's or an Android phone's.
+    assert js.count('tell(ctx, { title: t("Setup"), text: _iphone ? iphoneSetupAlert() : androidSetupAlert() });') == 1
+    assert js.count("function androidSetupAlert(){") == 1
     assert "t(\"Find 'BLE Transmitter' and enable it\")," in js
     assert '"BLE Transmitter sensor not enabled in Companion App"' in js
     assert "companion_discover" not in _src(_VIEWS / "overview.js")

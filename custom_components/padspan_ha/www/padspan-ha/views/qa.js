@@ -10,6 +10,7 @@
  */
 
 const { nameOfKey } = await import(`./device_name.js${new URL(import.meta.url).search}`);
+const { ask, askText } = await import(`./ask.js${new URL(import.meta.url).search}`);
 
 export function render(ctx){
   const { el, helpBtn, radioShortId } = ctx.helpers;
@@ -417,7 +418,7 @@ export function render(ctx){
       const resetRow = el("div",{style:"display:flex;gap:8px;flex-wrap:wrap"});
       const resetAdBtn = el("button",{class:"btn",style:"font-size:11px;background:#991b1b;border-color:#991b1b"},"Reset Adaptive Learning");
       resetAdBtn.addEventListener("click", async()=>{
-        if(!confirm("Clear all passively learned room fingerprints and transition patterns?\n\nManual calibration points are NOT affected.")) return;
+        if(!(await ask(ctx, { danger: true, yes: "Reset Adaptive Learning", text: "Clear all passively learned room fingerprints and transition patterns?\n\nManual calibration points are NOT affected." }))) return;
         resetAdBtn.disabled=true;
         try { await ctx.actions.wsCall("padspan_ha/adaptive_reset"); ctx.toast("Adaptive learning data cleared"); ctx.actions.renderRooms(); }
         catch(e){ ctx.toast("Reset failed",true); }
@@ -426,7 +427,7 @@ export function render(ctx){
       resetRow.appendChild(resetAdBtn);
       const resetCalBtn = el("button",{class:"btn",style:"font-size:11px;background:#7f1d1d;border-color:#7f1d1d"},"Reset All Calibration");
       resetCalBtn.addEventListener("click", async()=>{
-        const typed = prompt("This removes ALL calibration data including manual pin-and-listen points.\nThis cannot be undone.\n\nType RESET to confirm:");
+        const typed = await askText(ctx, { text: "This removes ALL calibration data including manual pin-and-listen points. This cannot be undone. Type RESET to confirm:", yes: "Reset All Calibration" });
         if(typed !== "RESET") return;
         resetCalBtn.disabled=true;
         try { await ctx.actions.wsCall("padspan_ha/calibration_clear"); ctx.toast("All calibration data cleared"); ctx.actions.renderRooms(); }
@@ -493,14 +494,14 @@ export function render(ctx){
       ].filter(Boolean)));
       const restoreBtn = el("button",{class:"btn inline",style:"font-size:11px"},"Restore");
       restoreBtn.addEventListener("click", async()=>{
-        if(!confirm("Restore this backup? This will overwrite all current PadSpan data.")) return;
+        if(!(await ask(ctx, { danger: true, yes: "Restore", text: "Restore this backup? This will overwrite all current PadSpan data." }))) return;
         restoreBtn.disabled=true;
         try { await ctx.actions.wsCall("padspan_ha/store_backup_restore", {backup_id: bk.id}); ctx.toast("Backup restored — reloading"); setTimeout(()=>location.reload(), 1500); }
         catch(e){ ctx.toast("Restore failed",true); restoreBtn.disabled=false; }
       });
       const delBtn = el("button",{class:"btn inline",style:"font-size:11px;color:#ef5350"},"Delete");
       delBtn.addEventListener("click", async()=>{
-        if(!confirm("Delete this backup?")) return;
+        if(!(await ask(ctx, { danger: true, yes: "Delete", text: "Delete this backup?" }))) return;
         try { await ctx.actions.wsCall("padspan_ha/store_backup_delete", {backup_id: bk.id}); ctx.toast("Backup deleted"); ctx.actions.renderRooms(); }
         catch(e){ ctx.toast("Delete failed",true); }
       });

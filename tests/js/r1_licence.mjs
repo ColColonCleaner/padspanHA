@@ -269,10 +269,20 @@ await flush();
 typedText = null;
 
 run("links", () => {
-  const card = licenceCard(ctxFor({ tier: "free", pro_has_key: true, addon_key: true, pro_active: true, license_tier: "free",
-    license_addons: ["audio"], addons_licensed: ["audio"], addons_running: ["audio"], pro_days_left: 700,
-    forensics_license_expires: "2028-11-25", license_pay_ref: REF, addons_on_sale: ED.ADDONS.map(a => a.name) }));
-  const hrefs = card._all().filter(n => n.localName === "a").map(a => a.getAttribute("href"));
+  const linksAt = (iso) => {
+    // The card's offers change at ED.PRO_PASS_FROM: the lifetime licence before it, the 2-year pass from it. Each
+    // capture pins the clock, so the case does not change with the day it runs (T0389: it broke at that moment).
+    const realNow = Date.now;
+    Date.now = () => Date.parse(iso);
+    try {
+      const card = licenceCard(ctxFor({ tier: "free", pro_has_key: true, addon_key: true, pro_active: true, license_tier: "free",
+        license_addons: ["audio"], addons_licensed: ["audio"], addons_running: ["audio"], pro_days_left: 700,
+        forensics_license_expires: "2028-11-25", license_pay_ref: REF, addons_on_sale: ED.ADDONS.map(a => a.name) }));
+      return card._all().filter(n => n.localName === "a").map(a => a.getAttribute("href"));
+    } finally { Date.now = realNow; }
+  };
+  const hrefs = linksAt("2026-12-10T12:00:00Z");
+  out.linksAfterPass = linksAt(new Date(Date.parse(ED.PRO_PASS_FROM) + 3600e3).toISOString());
   out.links = { hrefs, buyUrl: ED.buyUrl({ license_pay_ref: REF }), buyUrlNoKey: ED.buyUrl({}),
     buyLink: ED.buyLink({ license_pay_ref: REF }, ED.PRO_ITEMS.pass, "de"),
     refLinks: [ED.buyLink({ license_pay_ref: REF }, "padspan-addon-audio"), ED.buyUrl({ license_pay_ref: REF }),
