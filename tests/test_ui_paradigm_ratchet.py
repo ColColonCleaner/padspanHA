@@ -25,9 +25,11 @@ CAPS: dict[str, tuple[str, int]] = {
     "hex colours in code": (r'#[0-9a-fA-F]{6}\b', 7704),
     # A full view redraw.
     "full redraws": (r'\.renderRooms\s*\(\s*\)', 456),
+    # An HTML escape of a file's own, not views/util_html.js esc: the "&amp;" it writes.
+    "own HTML escapes": (r'["\']&amp;["\']', 10),
 }
 # The shared modules themselves: each builds what the others must not build by hand.
-_OWN = {"views/data_table.js", "views/live_time.js", "views/ask.js"}
+_OWN = {"views/data_table.js", "views/live_time.js", "views/ask.js", "views/util_html.js"}
 
 
 def _sources() -> dict[str, str]:
@@ -69,6 +71,7 @@ def test_the_patterns_catch_what_they_name() -> None:
         "browser dialogs": 'if (!confirm("Delete?")) return;',
         "hex colours in code": 'style: "color:#52b788"',
         "full redraws": "ctx.actions.renderRooms();",
+        "own HTML escapes": 'String(s).replace(/&/g, "&amp;")',
     }
     for name, text in samples.items():
         assert re.search(CAPS[name][0], text), name

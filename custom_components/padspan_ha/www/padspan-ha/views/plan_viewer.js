@@ -22,6 +22,8 @@
 const { deviceName } = await import(`./device_name.js${new URL(import.meta.url).search}`);
 // Its words in the panel's language (views/i18n.js; English is the key).
 const { t } = await import(`./i18n.js${new URL(import.meta.url).search}`);
+// The one HTML escape (views/util_html.js): it keeps 0 and escapes '.
+const { esc: escHtml } = await import(`./util_html.js${new URL(import.meta.url).search}`);
 // The zoom limit of every 2D map (views/pan_zoom.js, T0389).
 const PZ = await import(`./pan_zoom.js${new URL(import.meta.url).search}`);
 const { mapXform, fabricWorldRooms, worldGauge } =
@@ -47,7 +49,7 @@ const { mapXform, fabricWorldRooms, worldGauge } =
     const liveSnap = ctx.state.live?.snapshot || null;
     const helpBtn = ctx.helpers.helpBtn;
 
-    const _esc = s=>String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+    const _esc = escHtml;
     const roomColorFn = ctx.helpers.roomColor;
     const _isScanner = ctx.helpers.isScanner;
     const _quietMode = !!(ctx.state.settings && ctx.state.settings.quiet_mode);

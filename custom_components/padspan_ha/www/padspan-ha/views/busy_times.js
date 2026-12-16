@@ -42,6 +42,8 @@ const { trialOfferFromCtx } = await import(`./trial_offer.js${new URL(import.met
 
 // Its words in the panel's language (views/i18n.js; English is the key).
 const { t, tn } = await import(`./i18n.js${new URL(import.meta.url).search}`);
+// The one HTML escape (views/util_html.js): it keeps 0 and escapes '.
+const { esc: escHtml } = await import(`./util_html.js${new URL(import.meta.url).search}`);
 
 let _cache = null, _loading = null, _loadingDays = null, _error = null, _days = 7;
 let _cacheMode = null;   // the data mode _cache was read in: the sample house's is never shown as Live's
@@ -216,7 +218,7 @@ function _buildBusyGrid(ctx, data) {
   const rowsN = Math.ceil(rooms.length / COLS);
   const svgW = COLS * (BW + GAP) - GAP + PX * 2;
   const svgH = rowsN * (BH + GAP) - GAP + PY * 2;
-  const _esc = s => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const _esc = escHtml;
 
   let s = `<svg viewBox="0 0 ${svgW} ${svgH}" xmlns="http://www.w3.org/2000/svg" width="100%" style="display:block;font-family:system-ui,sans-serif">`;
   s += `<rect width="${svgW}" height="${svgH}" fill="#071008" rx="8"/>`;

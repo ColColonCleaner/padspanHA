@@ -33,6 +33,8 @@ function _drawRoomsBtn(ctx) {
 }
 // The panel's words in its language (views/i18n.js; English is the key).
 const { t, tn } = await import(`./i18n.js${new URL(import.meta.url).search}`);
+// The one HTML escape (views/util_html.js): it keeps 0 and escapes '.
+const { esc: escHtml } = await import(`./util_html.js${new URL(import.meta.url).search}`);
 const DT = await import(`./data_table.js${new URL(import.meta.url).search}`);
 const LT = await import(`./live_time.js${new URL(import.meta.url).search}`);
 const { ask } = await import(`./ask.js${new URL(import.meta.url).search}`);
@@ -807,7 +809,7 @@ export function renderClassic(ctx){
     if(ctx.state.settings && ctx.state.settings.overview_2d_mode){
       _ovForm = "flat";
       return render2DMap(ctx, {
-        esc: s2 => String(s2||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"),
+        esc: escHtml,
         renderRoomGrid,
         radios,
         sid: _sid,
@@ -868,7 +870,7 @@ export function renderClassic(ctx){
     };
     const LAYER_PAL = ["#52b788","#f59e0b","#60a5fa","#e879f9","#fb923c","#34d399","#f87171","#a78bfa"];
     const roomColorFn = ctx.helpers.roomColor;
-    const _esc = s=>String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+    const _esc = escHtml;
     // Locate flash (gap #10, best-in-class roadmap) — ported from
     // iso_lights.js's locateSvg (the Lights map's own "flash to find it"
     // ring): that helper is scoped inside buildIsoSVG, a different
@@ -2862,7 +2864,7 @@ export function renderClassic(ctx){
     const extraH = unassignedRadios.length ? BH * 0.6 + GAP : 0;
     const PALETTE = ["#52b788","#4caf50","#43a047","#388e3c","#66bb6a","#81c784","#a5d6a7","#2e7d32"];
 
-    const _esc = s => String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+    const _esc = escHtml;
 
     let s = `<svg viewBox="0 0 ${svgW} ${svgH + extraH}" xmlns="http://www.w3.org/2000/svg" width="100%" style="display:block;font-family:system-ui,sans-serif">`;
     s += `<rect width="${svgW}" height="${svgH + extraH}" fill="#071008" rx="8"/>`;

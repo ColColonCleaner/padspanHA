@@ -130,6 +130,8 @@ const { trialOfferFromCtx } = await import(`./trial_offer.js${new URL(import.met
 // The panel's words in its language (views/i18n.js; English is the key). So far
 // the Setup Wizard's own frame: its steps, their words, Back / Skip / Next, Finish.
 const { t, tn } = await import(`./i18n.js${new URL(import.meta.url).search}`);
+// The one HTML escape (views/util_html.js): it keeps 0 and escapes '.
+const { esc: escHtml } = await import(`./util_html.js${new URL(import.meta.url).search}`);
 
 // "Not a leak sensor" on a leak alarm (issue #112; an administrator's, lights_map.js
 // mayMarkNotLeak): one choice sent, the server makes it on its own lists, and the alarm goes at once.
@@ -7954,7 +7956,7 @@ function _stack(ctx, maps, helpBtn){
     if(!tM){ ctx.toast(t("No target map selected."), true); return; }
     if(!alignState.place){ ctx.toast(t("This map is not placed yet — press Reset to start it on the reference."), true); return; }
     const allM = ctx.state.maps.list||maps;
-    const escN = s => String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+    const escN = escHtml;
 
     const conflicts = _checkAlignConflicts(alignState.place, tM, allM);
     // Downstream: other maps that have a tie-in pointing TO this map
@@ -8065,7 +8067,7 @@ function _stack(ctx, maps, helpBtn){
         ctx.toast(t("No inconsistent tie-ins found — network looks healthy ✔"));
         return;
       }
-      const escR = s => String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+      const escR = escHtml;
       const totalRemoved = plans.reduce((s,p)=>s+p.removedTieIns.length, 0);
       let html = `<div style="font-weight:600;color:#f87171;margin-bottom:8px">${escR(t("🚑 Emergency Tie-in Recovery"))}</div>`;
       html += `<div style="color:#cbd5e1;margin-bottom:10px;font-size:11px">${escR(tn(totalRemoved, "Found 1 inconsistent tie-in.", "Found {n} inconsistent tie-ins.") + " " + tn(plans.length, "Maps affected: 1.", "Maps affected: {n}.") + " " + t("Only the most consistent cluster will be kept."))}</div>`;
@@ -8705,9 +8707,7 @@ function _stackLevelName(ctx, levelMaps, levelOptions, z){
 
 // i18n part: -
 // Escape a string for safe inclusion in SVG text content.
-function _escSVG(s){
-  return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
-}
+const _escSVG = escHtml;
 
 // ─── Export Helpers ───────────────────────────────────────────────────────────
 

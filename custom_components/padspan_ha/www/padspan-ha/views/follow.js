@@ -11,6 +11,8 @@
 const { deviceName, pickName } = await import(`./device_name.js${new URL(import.meta.url).search}`);
 // Its words in the panel's language (views/i18n.js; English is the key).
 const { t } = await import(`./i18n.js${new URL(import.meta.url).search}`);
+// The one HTML escape (views/util_html.js): it keeps 0 and escapes '.
+const { esc: escHtml } = await import(`./util_html.js${new URL(import.meta.url).search}`);
 // The shared sortable table (T0389).
 const DT = await import(`./data_table.js${new URL(import.meta.url).search}`);
 const locateView =
@@ -440,7 +442,7 @@ function _buildMapCard(ctx, el, helpBtn, snap, chosen, haAreas, haFloors, radios
   const svgW = COLS * (BW + GAP) - GAP + PX * 2;
   const svgH = rows * (BH + GAP) - GAP + PY * 2;
   const PALETTE = ["#52b788","#4caf50","#43a047","#388e3c","#66bb6a","#81c784","#a5d6a7","#2e7d32"];
-  const _esc = s => String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+  const _esc = escHtml;
 
   let s = `<svg viewBox="0 0 ${svgW} ${svgH}" xmlns="http://www.w3.org/2000/svg" width="100%" style="display:block;font-family:system-ui,sans-serif">`;
   s += `<rect width="${svgW}" height="${svgH}" fill="#071008" rx="8"/>`;

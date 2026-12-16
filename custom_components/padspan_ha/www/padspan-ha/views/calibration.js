@@ -10,6 +10,8 @@ const UNSAVED = await import(`./unsaved.js${new URL(import.meta.url).search}`).c
 const { attachPanZoom, keepSize } = await import(`./pan_zoom.js${new URL(import.meta.url).search}`);
 // Its words in the panel's language (views/i18n.js; English is the key).
 const { t, tn } = await import(`./i18n.js${new URL(import.meta.url).search}`);
+// The one HTML escape (views/util_html.js): it keeps 0 and escapes '.
+const { esc: escHtml } = await import(`./util_html.js${new URL(import.meta.url).search}`);
 
 // A placed beacon's name as the beacon list's rows show it (T0389): the panel's
 // one name method (device_name.js nameOfKey: the live device, the stored name,
@@ -2826,7 +2828,7 @@ function _tuneTab(ctx, el, cs, calData) {
   // ── Constants & state ─────────────────────────────────────────────────────
   const TILE = 220, CX = 380, CY = 590, W = 760, BASE_H = 940;
   const LAYER_PAL = ["#52b788","#f59e0b","#60a5fa","#e879f9","#fb923c","#34d399","#f87171","#a78bfa"];
-  const _esc = s => String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+  const _esc = escHtml;
   // roomColor may not exist in standalone calibration panel — provide fallback
   const roomColorFn = ctx.helpers.roomColor || (name => {
     let h = 0; const s = String(name || "");
@@ -4197,7 +4199,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
   // ── Constants & state ─────────────────────────────────────────────────────
   const TILE = 220, CX = 380, CY = 590, W = 760, BASE_H = 940;
   const LAYER_PAL = ["#52b788","#f59e0b","#60a5fa","#e879f9","#fb923c","#34d399","#f87171","#a78bfa"];
-  const _esc = s => String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+  const _esc = escHtml;
   const roomColorFn = ctx.helpers.roomColor || (name => {
     let h = 0; const s = String(name || "");
     for (let i = 0; i < s.length; i++) { h = Math.imul(h ^ s.charCodeAt(i), 16777619); }

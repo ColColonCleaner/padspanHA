@@ -24,6 +24,7 @@ const { iphoneGuideOn, isApplePhone, renderIphonePath, renderCaptureSteps, phone
 // The panel's words in its language (views/i18n.js; English is the key). So far
 // the phone wizard ("Track your phone"), one of the first-run screens.
 const { t, tn } = await import(`./i18n.js${new URL(import.meta.url).search}`);
+const { esc: escHtml } = await import(`./util_html.js${new URL(import.meta.url).search}`);
 // One age format, and ages that count up between redraws (T0389).
 const LT = await import(`./live_time.js${new URL(import.meta.url).search}`);
 const DT = await import(`./data_table.js${new URL(import.meta.url).search}`);
@@ -3347,6 +3348,5 @@ button:
 // ── SVG text escaping ───────────────────────────────────────────────────────
 // Escape HTML entities for safe inclusion in SVG innerHTML strings.
 // Required because labels may contain user-supplied text (device names, etc.).
-function _escSvg(s) {
-  return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-}
+// The one HTML escape (views/util_html.js): it keeps 0 and escapes '.
+const _escSvg = escHtml;
