@@ -98,7 +98,17 @@ const actions = {
     return {};
   },
   wsCall: async () => ({}), modelRefresh: async () => { state.model.rf_barriers_m = JSON.parse(JSON.stringify(server)); },
-  openModal() {}, closeModal() {}, telemetryEvent() {}, canOpen: () => true, followedHas: () => false,
+  // The panel's own dialog (views/ask.js, T0389): it records the question's text, as the confirm stub above does,
+  // and answers with confirmAnswer by pressing that button.
+  openModal(title, body) {
+    if (!body || typeof body.querySelector !== "function") return;
+    const ask = body.querySelector("[data-ask]");
+    if (!ask) return;
+    confirmsSeen.push(String((body.firstChild && body.firstChild.textContent) || ""));
+    const answer = confirmAnswer;
+    queueMicrotask(() => { const b = body.querySelector(`[data-ask="${answer ? "yes" : "no"}"]`); if (b) b.click(); });
+  },
+  closeModal() {}, telemetryEvent() {}, canOpen: () => true, followedHas: () => false,
 };
 const helpers = new Proxy({ el, esc: (x) => String(x ?? ""), helpBtn: () => el("button", {}, "?"), radioShortId: (x) => String(x || ""),
   isScanner: () => false, roomColor: () => "#fff", pill: (t) => el("span", {}, String(t ?? "")), HELP: {}, mapImageUrl: () => "/x.png", errorText },

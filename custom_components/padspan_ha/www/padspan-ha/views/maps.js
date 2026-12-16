@@ -8,6 +8,9 @@
 const { deviceName, pickName, nameOfKey } = await import(`./device_name.js${new URL(import.meta.url).search}`);
 // A pinned beacon's colour and a moved pin's, the same on every map (T0389).
 const { PIN_FILL, MOVED_FILL } = await import(`./map_marks.js${new URL(import.meta.url).search}`);
+// The panel's own questions (T0389), in place of the browser's confirm().
+const { ask } = await import(`./ask.js${new URL(import.meta.url).search}`);
+const DT = await import(`./data_table.js${new URL(import.meta.url).search}`);
 
 // A receiver's name as every screen shows it (snapshot_builder radio_display),
 // else the saved name, else its address (T0389).
@@ -675,7 +678,7 @@ function _library(ctx, maps, activeId, helpBtn, isBasic){
         ]),
         el("button",{class:"btn inline", style:"color:#52b788;border-color:#52b788", onclick:()=>_openForEdit(ctx, _mig.targetMapId)}, "Review map"),
         el("button",{class:"btn danger", style:"font-size:12px", onclick:async ()=>{
-          if(!confirm("Remove all migrated receivers, beacons, and room outlines from the target map?")) return;
+          if(!(await ask(ctx, { danger: true, text: "Remove all migrated receivers, beacons, and room outlines from the target map?" }))) return;
           // Remove migrated items from target map — computed from a FRESH
           // fetch, never this render's copy: the same stale-tab guard the
           // orphan delete carries, for the same reason.
@@ -2833,7 +2836,7 @@ function _edit(ctx, map, allMaps, opts){
     let r;
     if (walls.length) {
       const plan = _replaceWalls(walls, part, hit.room, hit.with);
-      if (!confirm(plan.text)) { ctx.state.maps._selectedBarrierId = walls[0].bar.id; return; }
+      if (!(await ask(ctx, { text: plan.text }))) { ctx.state.maps._selectedBarrierId = walls[0].bar.id; return; }
       r = await _openEdgesApply("replaced", [...plan.set, open], plan.remove);
     } else {
       r = await _openEdgesApply("tap", [open]);
@@ -2860,8 +2863,8 @@ function _edit(ctx, map, allMaps, opts){
       ctx.toast(t("{room}: no edges to mark", { room }) + tail, !!walled);
       return;
     }
-    if (!confirm(tn(todo.length, "Mark 1 edge of {room} open?", "Mark {n} edges of {room} open?", { room }) + "\n\n" + t("The 3D house leaves its walls out there. Signal doesn't change: nothing counted a wall there.")
-      + `${left ? `\n\n${left[0].toUpperCase()}${left.slice(1)}.` : ""}\n\n` + t("Remove open edges takes them back."))) return;
+    if (!(await ask(ctx, { text: tn(todo.length, "Mark 1 edge of {room} open?", "Mark {n} edges of {room} open?", { room }) + "\n\n" + t("The 3D house leaves its walls out there. Signal doesn't change: nothing counted a wall there.")
+      + `${left ? `\n\n${left[0].toUpperCase()}${left.slice(1)}.` : ""}\n\n` + t("Remove open edges takes them back.") }))) return;
     const r = await _openEdgesApply("all", todo.map(g => _openEdgeRecord(room, g)));
     if (!r) return;
     ctx.toast(tn(todo.length, "{room}: 1 edge marked open", "{room}: {n} edges marked open", { room }) + tail, !!walled);
@@ -2877,7 +2880,7 @@ function _edit(ctx, map, allMaps, opts){
   const _removeOpenEdges = (room) => _oneOpenEdgeWrite(async () => {
     const mine = _openEdgesOf(room);
     if (!mine.length) { ctx.toast(t("{room} has no open edges to remove.", { room })); return; }
-    if (!confirm(tn(mine.length, "Remove 1 open edge of {room}?", "Remove {n} open edges of {room}?", { room }) + "\n\n" + t("The 3D house draws its walls there again. Signal doesn't change: an open edge counts for nothing. A signal wall one replaced doesn't come back; it would have to be drawn again."))) return;
+    if (!(await ask(ctx, { danger: true, text: tn(mine.length, "Remove 1 open edge of {room}?", "Remove {n} open edges of {room}?", { room }) + "\n\n" + t("The 3D house draws its walls there again. Signal doesn't change: an open edge counts for nothing. A signal wall one replaced doesn't come back; it would have to be drawn again.") }))) return;
     const ids = mine.map(x => x.id);
     if (!(await _openEdgesApply("removed", [], ids))) return;
     if (ids.includes(ctx.state.maps._selectedBarrierId)) ctx.state.maps._selectedBarrierId = null;
@@ -3523,7 +3526,7 @@ function _edit(ctx, map, allMaps, opts){
       for(const z of szList){
         right.appendChild(el("div",{style:"display:flex;gap:8px;align-items:center;margin-top:6px;font-size:12px"},[
           el("div",{style:"flex:1"}, `${z.name}${z.room ? " · " + z.room : ""} — ${(z.people || []).length ? z.people.join(", ") : t("nobody")}`),
-          el("button",{class:"btn tiny", onclick:()=>{ if(confirm(t("Delete sub-zone \"{name}\" and its two sensors?", { name: z.name }))) _szRemove(z.id); }}, t("Delete")),
+          el("button",{class:"btn tiny", onclick: async ()=>{ if(await ask(ctx, { danger: true, yes: t("Delete"), text: t("Delete sub-zone \"{name}\" and its two sensors?", { name: z.name }) })) _szRemove(z.id); }}, t("Delete")),
         ]));
         // Its presence sensor: "Bluetooth says who, the sensor says when".
         const sel = document.createElement("select");
@@ -3736,7 +3739,7 @@ function _edit(ctx, map, allMaps, opts){
           const delBtn = el("button",{class:"btn tiny"},t("Delete"));
           delBtn.addEventListener("click", async (ev)=>{
             ev.stopPropagation();
-            if(!confirm(t("Delete wall \"{wall}\"?", { wall: bar.name || t("wall") }))) return;
+            if(!(await ask(ctx, { danger: true, yes: t("Delete"), text: t("Delete wall \"{wall}\"?", { wall: bar.name || t("wall") }) }))) return;
             await _removeWall(bar.id);
             if(ctx.state.maps._selectedBarrierId === bar.id) ctx.state.maps._selectedBarrierId = null;
             renderAll(); renderTools();
@@ -3820,7 +3823,7 @@ function _edit(ctx, map, allMaps, opts){
           layersDiv.appendChild(row);
         }
         const clearAllBtn = el("button",{class:"btn inline",style:"margin-top:6px",onclick: async ()=>{
-          if(!confirm(tn(bList.length, "Delete the 1 wall on this floor from the layout?", "Delete all {n} walls on this floor from the layout?"))) return;
+          if(!(await ask(ctx, { danger: true, yes: t("Delete"), text: tn(bList.length, "Delete the 1 wall on this floor from the layout?", "Delete all {n} walls on this floor from the layout?") }))) return;
           for (const bar of bList) await _removeWall(bar.id);
           ctx.state.maps._selectedBarrierId = null;
           renderAll(); renderTools();
@@ -4688,7 +4691,7 @@ function _edit(ctx, map, allMaps, opts){
         const im = await _loadImage(objUrl);
         const nw = im.naturalWidth || im.width, nh = im.naturalHeight || im.height;
         if(Math.abs((nw/nh) - (W/H)) > 0.02*(W/H)
-           && !confirm(t("This picture's shape ({nw}×{nh}) is not the map's ({w}×{h}). Rooms and pins are placed on the map's shape, so it will be stretched to fit. Use it anyway?", { nw, nh, w: W, h: H }))) return;
+           && !(await ask(ctx, { text: t("This picture's shape ({nw}×{nh}) is not the map's ({w}×{h}). Rooms and pins are placed on the map's shape, so it will be stretched to fit. Use it anyway?", { nw, nh, w: W, h: H }) }))) return;
         const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
         cv.getContext("2d").drawImage(im, 0, 0, W, H);
         const blob = await new Promise(r=>cv.toBlob(r,"image/png"));
@@ -5425,7 +5428,7 @@ function _export(ctx, active, maps_list){
 
   restoreBtn.addEventListener("click", async()=>{
     if(!_restoreData?.length) return;
-    if(!confirm(`Restore ${_restoreData.length} map(s) into your system?`)) return;
+    if(!(await ask(ctx, { text: `Restore ${_restoreData.length} map(s) into your system?` }))) return;
     restoreBtn.disabled = true; let ok=0, fail=0; const noPic = [];
     for(let i=0;i<_restoreData.length;i++){
       const bm = _restoreData[i];
@@ -8315,30 +8318,27 @@ function _stack(ctx, maps, helpBtn){
         roomRows.push({ room, map: m.name||m.id, floor: floorLbl });
     }
   }
-  roomRows.sort((a,b)=>a.room.localeCompare(b.room));
   if(roomRows.length){
-    const tbl = document.createElement("table");
-    tbl.style.cssText = "width:100%;border-collapse:collapse;font-size:13px";
-    tbl.innerHTML = `<thead><tr style="border-bottom:1px solid #1b3526">
-      <th style="padding:5px 8px;color:#94a3b8;font-weight:500;text-align:left;width:24px"></th>
-      <th style="padding:5px 8px;color:#94a3b8;font-weight:500;text-align:left">${esc(t("Room"))}</th>
-      <th style="padding:5px 8px;color:#94a3b8;font-weight:500;text-align:left">${esc(t("Floor"))}</th>
-      <th style="padding:5px 8px;color:#94a3b8;font-weight:500;text-align:left">${esc(t("Map"))}</th>
-    </tr></thead>`;
-    const tbody2 = document.createElement("tbody");
+    // By room name, as Overview's room list (views/data_table.js, T0389).
+    const th = "padding:5px 8px;color:#94a3b8;font-weight:500;text-align:left";
     const roomColorFn = ctx.helpers.roomColor;
-    for(const rr of roomRows){
-      const color = roomColorFn(rr.room);
+    const stackRoomRow = (rr) => {
       const tr2 = document.createElement("tr");
       tr2.style.cssText = "border-bottom:1px solid #0f2017";
-      tr2.innerHTML = `<td style="padding:5px 8px"><span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:${color};vertical-align:middle"></span></td>
+      tr2.innerHTML = `<td style="padding:5px 8px"><span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:${roomColorFn(rr.room)};vertical-align:middle"></span></td>
         <td style="padding:5px 8px;font-weight:600;color:#e2e8f0">${esc(rr.room)}</td>
         <td style="padding:5px 8px;color:#94a3b8">${esc(rr.floor)||"—"}</td>
         <td style="padding:5px 8px;color:#94a3b8">${esc(rr.map)}</td>`;
-      tbody2.appendChild(tr2);
-    }
-    tbl.appendChild(tbody2);
-    roomListPanel.appendChild(tbl);
+      return tr2;
+    };
+    roomListPanel.appendChild(DT.sortableTable({ el, id: "maps-stack-rooms", rows: roomRows, row: stackRoomRow,
+      attrs: { style: "width:100%;border-collapse:collapse;font-size:13px" }, defaultSort: { key: "room", dir: "asc" },
+      columns: [
+        { key: "colour", label: "", attrs: { style: th + ";width:24px" } },
+        { key: "room", label: t("Room"), get: (rr) => rr.room, attrs: { style: th } },
+        { key: "floor", label: t("Floor"), get: (rr) => rr.floor || "", attrs: { style: th } },
+        { key: "map", label: t("Map"), get: (rr) => rr.map, attrs: { style: th } },
+      ] }));
   } else {
     roomListPanel.appendChild(el("div",{class:"muted",style:"font-size:12px;padding:8px"},t("No rooms drawn yet. Go to Mapping → Edit to draw room boundaries.")));
   }
@@ -9246,10 +9246,10 @@ export async function _commitDoorCircle(ctx, mapState) {
   // keeps whatever material it already had.
   let material = bar.material || "custom";
   let atten = bar.attenuation_dbm ?? 6;
-  if (material !== "metal" && confirm(
+  if (material !== "metal" && await ask(ctx, { text:
     `Set this door/window to steel (12 dB) instead of "${material}" (${atten} dB), inherited ` +
     `from the wall it's cut from? Only the door/window itself changes — the rest of the wall ` +
-    `keeps its own material.`)) {
+    `keeps its own material.` })) {
     material = "metal";
     atten = 12;
   }
@@ -13642,7 +13642,7 @@ ${p.x_m.toFixed(2)}, ${p.y_m.toFixed(2)} m — drag to place`,
           `text-shadow:0 1px 2px rgba(0,0,0,.9)`,
         onclick: async (ev) => {
           ev.stopPropagation();
-          if (!confirm(t("Delete wall \"{wall}\"?", { wall: bar.name || t("barrier") }))) return;
+          if (!(await ask(ctx, { danger: true, yes: t("Delete"), text: t("Delete wall \"{wall}\"?", { wall: bar.name || t("barrier") }) }))) return;
           try {
             await ctx.actions.wsCall("padspan_ha/fabric_rf_barrier_remove", { barrier_id: bar.id });
             mapState._roomsBarrierDraft = null;
@@ -13849,9 +13849,11 @@ ${p.x_m.toFixed(2)}, ${p.y_m.toFixed(2)} m — drag to pin`,
         const mb = el("button", { class: "btn inline", "data-rooms-merge": "", title: m.ok ? t("One outline round them all; the others are deleted") : m.why, onclick: async (e) => {
           if (!m.ok) { ctx.toast(m.why, true); return; }
           const keep = keepSel.value, others = [...sel].filter(r => r !== keep);
-          if (!confirm(tn(others.length, "Merge {rooms} into \"{keep}\"? \"{keep}\" gets one outline round them all; the other room is deleted with its adjacency and receiver assignments. A safety backup is taken first.",
-            "Merge {rooms} into \"{keep}\"? \"{keep}\" gets one outline round them all; the others are deleted with their adjacency and receiver assignments. A safety backup is taken first.", { rooms: others.map(r => `"${r}"`).join(", "), keep }))) return;
-          const btn = e.currentTarget; btn.disabled = true;
+          // Taken before the question: an event's currentTarget is null once the handler awaits (T0389).
+          const btn = e.currentTarget;
+          if (!(await ask(ctx, { text: tn(others.length, "Merge {rooms} into \"{keep}\"? \"{keep}\" gets one outline round them all; the other room is deleted with its adjacency and receiver assignments. A safety backup is taken first.",
+            "Merge {rooms} into \"{keep}\"? \"{keep}\" gets one outline round them all; the others are deleted with their adjacency and receiver assignments. A safety backup is taken first.", { rooms: others.map(r => `"${r}"`).join(", "), keep }) }))) return;
+          btn.disabled = true;
           try {
             const res = await ctx.actions.wsCall("padspan_ha/fabric_rooms_merge", { floor_id: floorId, keep, rooms: others }) || {};
             if (res.ok === false && res.message) ctx.toast(res.message, true);
@@ -13919,7 +13921,7 @@ ${p.x_m.toFixed(2)}, ${p.y_m.toFixed(2)} m — drag to pin`,
         tools.appendChild(el("button", {
           class: "btn inline", style: "color:#f87171;border-color:#f8717140",
           onclick: async () => {
-            if (!confirm(t("Delete room \"{room}\" from the layout? Its shape, adjacency and receiver assignments go with it.", { room: only }))) return;
+            if (!(await ask(ctx, { danger: true, yes: t("Delete"), text: t("Delete room \"{room}\" from the layout? Its shape, adjacency and receiver assignments go with it.", { room: only }) }))) return;
             try {
               await ctx.actions.wsCall("padspan_ha/fabric_room_remove", { room: only });
               ctx.toast(t("Deleted \"{room}\"", { room: only }));
@@ -14073,10 +14075,11 @@ ${p.x_m.toFixed(2)}, ${p.y_m.toFixed(2)} m — drag to pin`,
           const rooms = Object.keys(draft);
           const fabricCount = Object.keys(fabricDraft).length;
           const edited = changedRooms.length ? " " + tn(changedRooms.length, "(incl. your 1 edit)", "(incl. your {n} edits)") : "";
-          if (!confirm(t("Commit this {layout} layout{edited} to the saved layout for \"{floor}\"?", { layout: cand.label, edited, floor: floorLabel }) + " "
-            + tn(rooms.length, "1 room will be written;", "{n} rooms will be written;") + " "
-            + (fabricCount > rooms.length ? tn(fabricCount - rooms.length, "1 layout-only room stays untouched.", "{n} layout-only rooms stay untouched.") : t("existing shapes with the same names are replaced.")))) return;
+          // Taken before the question: an event's currentTarget is null once the handler awaits (T0389).
           const btn = e.currentTarget;
+          if (!(await ask(ctx, { text: t("Commit this {layout} layout{edited} to the saved layout for \"{floor}\"?", { layout: cand.label, edited, floor: floorLabel }) + " "
+            + tn(rooms.length, "1 room will be written;", "{n} rooms will be written;") + " "
+            + (fabricCount > rooms.length ? tn(fabricCount - rooms.length, "1 layout-only room stays untouched.", "{n} layout-only rooms stay untouched.") : t("existing shapes with the same names are replaced.")) }))) return;
           btn.disabled = true; btn.textContent = t("Committing…");
           let ok = 0, fail = 0;
           for (const room of rooms) {

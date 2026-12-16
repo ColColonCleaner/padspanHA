@@ -138,6 +138,20 @@ def test_the_bluetooth_page_keeps_none_of_the_old_paradigms() -> None:
     assert 'id: "bluetooth-receiver-hears",\n      rows: adRows, row: adRow, defaultSort: { key: "signal", dir: "desc" },' in src
 
 
+def test_the_mapping_page_asks_in_the_panel_dialog() -> None:
+    # Mapping (views/maps.js): every question goes through ask() (T0389). A handler that reads e.currentTarget takes it
+    # before the question, because an event's currentTarget is null once the handler awaits.
+    import re
+    src = (_WWW / "views" / "maps.js").read_text(encoding="utf-8")
+    code = re.sub(r"(?m)^\s*//.*$|\s//[^\n\"'`]*$", "", src)
+    assert not re.search(r"(?<![\w.])(?:confirm|prompt|alert)\s*\(", code), "a browser dialog: use ask() from views/ask.js"
+    for m in re.finditer(r"await ask\(ctx,", src):
+        later = src[m.end(): m.end() + 900]
+        cut = later.find("onclick")
+        assert "e.currentTarget" not in (later if cut < 0 else later[:cut]), src[m.start() - 200: m.end() + 200]
+    assert 'id: "maps-stack-rooms"' in src
+
+
 def test_the_panel_dialog_tells_its_opener_about_each_close() -> None:
     panel = (_WWW / "panel.js").read_text(encoding="utf-8")
     assert 'openModal: (title, bodyNode, subtitle="", onClose=null)=>this._openModal(title, bodyNode, subtitle, onClose),' in panel

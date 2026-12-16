@@ -439,5 +439,6 @@
 "Remove": "Entfernen",
 "That didn't work: {why}": "Das hat nicht geklappt: {why}",
 "Receivers with no place yet:": "Empfänger ohne Platz:",
-"Add a receiver": "Empfänger hinzufügen"
+"Add a receiver": "Empfänger hinzufügen",
+"Delete": "Löschen"
 }
