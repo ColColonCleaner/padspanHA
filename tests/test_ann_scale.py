@@ -54,26 +54,21 @@ def test_the_harness_actually_ran_its_cases(run) -> None:
     assert int(m.group(1)) >= 12, f"only {m.group(1)} case(s) ran:\n{run.stdout}"
 
 
-def test_the_resize_observer_rescales_on_every_tick() -> None:
+def test_the_resize_observer_rescales_on_every_tick(run) -> None:
     """The cheap correction must not be behind the rebuild threshold.
 
     The whole defect was that the ONLY response to a resize was a full rebuild
     past 4%. If `_applyAnnScale()` ever moves inside that `if`, the symptom
     returns exactly as it was and no unit test would notice, because the
     function itself would still be correct.
+
+    RUN (tests/js/ann_scale.mjs, its "observer:" cases, T0389): _watchAnnScale is lifted and its ResizeObserver fired
+    by hand; a 1% resize re-scales with no rebuild, a 9% one re-scales and rebuilds. The old defect (the re-scale
+    inside the threshold) fails both.
     """
-    src = _OVERVIEW.read_text(encoding="utf-8")
-    m = re.search(r"_annRO = new ResizeObserver\(\(\)=>\{(.*?)\n      \}\);", src, re.S)
-    assert m, "the annotation ResizeObserver is gone — did the scaling change?"
-    body = m.group(1)
-    call = body.find("_applyAnnScale()")
-    gate = body.find("> 0.04")
-    assert call >= 0, "the observer no longer re-scales annotations at all"
-    assert gate >= 0, "the rebuild threshold is gone"
-    assert call < gate, (
-        "_applyAnnScale() is called after/inside the 4% rebuild gate. It must run on "
-        "EVERY tick — being behind the gate is precisely the bug: a smaller resize "
-        "never corrects the text, and a drag leaves it wrong until the threshold trips.")
+    if run.returncode != 0 or "  ok   observer: a small resize re-scales and does not rebuild" not in run.stdout:
+        pytest.fail(f"the observer cases did not pass:\n{run.stdout}")
+    assert "  ok   observer: a large resize re-scales and rebuilds" in run.stdout, run.stdout
 
 
 def test_the_map_svg_is_never_height_capped_again() -> None:

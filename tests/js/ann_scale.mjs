@@ -168,6 +168,24 @@ for (const [label, build] of [
   catch (e) { fail.push(`threw on ${label}: ${e.message}`); }
 }
 
+// 7. The observer re-scales on EVERY tick, and rebuilds only past 4% (T0389). The whole defect was that the only
+// response to a resize was the rebuild; _watchAnnScale is lifted and its ResizeObserver fired by hand.
+try {
+  const watch = new Function("isoDiv", "_applyAnnScale", "_rebuildIso", "_getFocusZ", "ctx", "ResizeObserver",
+    `let _annBuiltAtW = 0, _annRO = null; const _watchAnnScale = ${lift("_watchAnnScale")}; return _watchAnnScale;`);
+  let tick = null;
+  class RO { constructor(cb) { tick = cb; } observe() {} disconnect() {} }
+  const div = document.createElement("div");
+  div.clientWidth = 1000;
+  let scaled = 0, rebuilt = 0;
+  watch(div, () => { scaled++; }, () => { rebuilt++; }, () => 0, { state: {} }, RO)();
+  div.clientWidth = 1010; tick && tick();                       // 1%: re-scaled, no rebuild
+  const small = [scaled, rebuilt];
+  div.clientWidth = 1100; tick && tick();                       // 9%: re-scaled and rebuilt
+  check("observer: a small resize re-scales and does not rebuild", !!tick && small[0] === 1 && small[1] === 0, JSON.stringify(small));
+  check("observer: a large resize re-scales and rebuilds", scaled === 2 && rebuilt === 1, JSON.stringify([scaled, rebuilt]));
+} catch (e) { fail.push(`observer: ${e.message}`); }
+
 for (const o of ok) console.log(`  ok   ${o}`);
 for (const f of fail) console.log(`  FAIL ${f}`);
 console.log(`${ok.length} passed, ${fail.length} failed`);
