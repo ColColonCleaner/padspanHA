@@ -362,5 +362,34 @@ await tryCase("under: the hover box's Under pick asks the line as a tap does (ta
   stage._psLightTaps = () => true;
   check("under: the hover box's Under pick asks the line as a tap does (tapSwitches)", before && !off && lock && LM.tapSwitches(stage, "light.hall", l));
 });
+// Puzzle pieces (the owner, 2026-12-07: "Add a layout mode called puzzle pieces, off by default"): ticked in this
+// screen's ⋯ list, the whole house is worked out in slices and kept by the screen; one floor alone, or not ticked,
+// nothing is worked out (test_atlas_fit.py, T0389).
+await tryCase("puzzle: ticked, the whole house is worked out and kept; one floor or not ticked, nothing", async () => {
+  const KEY = "padspan_puzzle_v2";
+  const step = async () => { for (const q of timerQueue.splice(0)) if (q) q.fn(); await later(); };
+  // The kept layouts end their key with the stage's size: each run draws at its own width, so each run's entry is its
+  // own however late its slices finish (a loaded machine runs them slowly).
+  const keptFor = (w) => { try { return (JSON.parse(kept.get(KEY) || "[]") || []).some(e => e && e.fit && String(e.key).endsWith(`|${w}x900`)); } catch (_) { return false; } };
+  kept.delete(KEY);
+  const runs = [["flat-p1", { puzzle: true }, newView(), 1600], ["flat-p2", { puzzle: true }, { ...newView(), focusIdx: 1 }, 1700],
+                ["flat-p3", null, newView(), 1800]];
+  for (const [slot, show, view, w] of runs) {
+    globalThis.innerWidth = w; globalThis.innerHeight = 900;
+    if (show) kept.set(`padspan_la3d_show_${slot}`, JSON.stringify(show));
+    const k = card(view, { slot });
+    k.stage.isConnected = true;
+    await step();
+  }
+  // Until the ticked whole house's layout is kept, then as long again, so a layout the other two wrongly start would
+  // be kept by then too.
+  let n = 0;
+  while (!keptFor(1600) && n < 600) { await step(); n++; }
+  for (let i = 0; i < Math.max(40, n); i++) await step();
+  const got = { on: keptFor(1600), oneFloor: keptFor(1700), off: keptFor(1800) };
+  check("puzzle: ticked, the whole house is worked out and kept; one floor or not ticked, nothing",
+    got.on && !got.oneFloor && !got.off, got);
+  timerQueue.length = 0;
+});
 
 process.stdout.write(JSON.stringify({ cases, failures }) + "\n", () => process.exit(failures.length ? 1 : 0));   // exit only once the result is written (a pipe holds 64 KiB)

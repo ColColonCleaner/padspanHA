@@ -152,19 +152,21 @@ def test_a_wall_cuts_its_top_and_bottom_floors_a_bit_and_keeps_its_own_frame() -
 
 
 def test_puzzle_pieces_is_a_screens_own_line_worked_out_in_slices_and_kept() -> None:
-    # The owner, 2026-12-07: "Add a layout mode called puzzle pieces, off by default".
+    """The owner, 2026-12-07: "Add a layout mode called puzzle pieces, off by default".
+
+    RUN (T0389): tests/js/atlas_flat_show.mjs's "puzzle:" case ticks it in a screen's ⋯ list: the whole house is
+    worked out in slices and kept by the screen; one floor alone, or not ticked, nothing is. A mutant that drops the
+    whole-house rule, turns it on by default, or keeps nothing, fails it. Its "list:" case finds the line in the flat
+    map's list, and tests/js/live_aboard_show.mjs leaves it out of the 3D look's. What stays text: the frame, the
+    weather's plates and the drawing taking the same pieces."""
+    if _NODE is None:
+        pytest.skip("node is not installed")
+    res = subprocess.run([_NODE, str(_ROOT / "tests" / "js" / "atlas_flat_show.mjs"), str(_WWW)],
+                         capture_output=True, text=True, encoding="utf-8", timeout=240)
+    out = json.loads([ln for ln in res.stdout.splitlines() if ln.startswith("{")][-1])
+    puzzle = {k: v for k, v in out["cases"].items() if k.startswith("puzzle:")}
+    assert len(puzzle) == 1 and all(puzzle.values()), [f for f in out["failures"] if f["name"].startswith("puzzle:")]
     lm = _js(_WWW / "views" / "lights_map.js")
-    assert 'const puzzleOn = () => DISPLAY && flatShow("puzzle") === true;' in lm
-    # the whole house only, worked out for the stage as measured, again at every drawing
-    assert "if (puzzleOn() && (view.focusIdx || 0) === 0) {" in lm
-    assert "if (puzzleView(isoDiv)) _frame = frameOfView();" in lm
-    # in slices, never in one go, kept by the screen, drawn again when ready
-    assert "FIT.puzzleLayoutAsync(frameAt, w, h, { names, keepOut })" in lm
-    assert 'const _PUZZLE_KEEP = "padspan_puzzle_v2";' in lm and "localStorage.setItem(_PUZZLE_KEEP, JSON.stringify([{ key, fit }, ...keptList().filter(e => e.key !== key)].slice(0, 4)))" in lm
-    assert "fit = _puzzleLayout(host, floors, st[0], st[1], () => { if (isoDiv.isConnected) rebuildISO(); }, keepOut);" in lm
     # the frame, the weather's plates and the drawing all draw the same pieces
+    assert "if (puzzleView(isoDiv)) _frame = frameOfView();" in lm
     assert lm.count("frameOfView()") >= 4 and "...(view.place ? { turn: view.turn || 0, place: view.place, roomPlates: true } : {})," in lm
-    show = (_WWW / "views" / "live_aboard_show.js").read_text(encoding="utf-8")
-    assert '{ key: "puzzle", group: "house",' in show and 'flat: true, dflt: false },' in show[show.index('{ key: "puzzle"'):show.index('{ key: "puzzle"') + 400]
-    la = _js(_WWW / "views" / "live_aboard.js")
-    assert 'for (const g of groups) g.rows = g.rows.filter(r => r.key !== "puzzle");' in la      # not in the 3D look's list
