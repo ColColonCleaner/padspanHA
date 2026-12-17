@@ -19,6 +19,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -116,7 +117,7 @@ def _hass(labels=None, saved=(), pins=(), points=(), history=None):
 
 @pytest.fixture
 def build(monkeypatch):
-    async def _build(hass, ads):
+    async def _build(hass, ads, screen=True):
         bl = SimpleNamespace(get_snapshot=lambda max_ads=5000, max_age_s=14400: {
             "radios": [{"source": "s1", "name": "s1"}],
             "advertisements": [dict(a) for a in ads], "diag": {"ok": True, "errors": []}})
@@ -128,6 +129,8 @@ def build(monkeypatch):
         monkeypatch.setattr(SB, "get_bluetooth_live", lambda _h: bl)
         monkeypatch.setattr(SB, "_get_ble_resolver", _res)
         snap = await SB._build_live_snapshot(hass)
+        if screen:
+            SB.ensure_ads_enriched(hass, snap)    # the build as a screen gets it (ws_live_snapshot, T0389 A188)
         return snap, {o["key"]: o for o in snap["objects"]["list"]}
     return _build
 
@@ -305,6 +308,47 @@ async def test_the_xref_says_whether_someone_named_it(build) -> None:
     xref = {a["address"]: a["_xref"] for a in snap["ble"]["advertisements"]}
     assert xref[A]["user_label"] == "Keys" and xref[A]["label"] == "Keys"
     assert "user_label" not in xref[plain] and xref[plain]["label"] == plain, "label stays for what reads it"
+
+
+async def test_a_build_only_the_poll_reads_leaves_the_adverts_raw_and_a_screen_decodes_them_once(build, monkeypatch) -> None:
+    """The presence poll reads an advert's address, source, RSSI, transmit power and age, so its builds skip the
+    decoding and the cross-reference, about a quarter of a build on the owner's house (T0389 A188). A screen's
+    ws_live_snapshot runs them once on the shared build."""
+    hass = _hass(labels={f"ble:{A}": "Keys"})
+    snap, _objs = await build(hass, [_ad(A, name=A)], screen=False)
+    ad = snap["ble"]["advertisements"][0]
+    assert "_xref" not in ad and "service_names" not in ad and ad["address"] == A and ad["rssi"] == -60
+    runs = []
+    real = SB._enrich_advertisements
+    monkeypatch.setattr(SB, "_enrich_advertisements", lambda *a: (runs.append(1), real(*a))[1])
+    SB.ensure_ads_enriched(hass, snap)
+    SB.ensure_ads_enriched(hass, snap)
+    assert runs == [1] and ad["_xref"]["user_label"] == "Keys" and "service_names" in ad
+
+
+async def test_a_newer_build_takes_the_place_of_one_no_screen_read(build) -> None:
+    hass = _hass()
+    old, _ = await build(hass, [_ad(A, name=A)], screen=False)
+    new, _ = await build(hass, [_ad(A, name=A)], screen=False)
+    SB.ensure_ads_enriched(hass, old)
+    assert "_xref" not in old["ble"]["advertisements"][0]
+    SB.ensure_ads_enriched(hass, new)
+    assert "_xref" in new["ble"]["advertisements"][0]
+
+
+async def test_the_panel_gets_the_adverts_decoded(build) -> None:
+    hass = _hass(labels={f"ble:{A}": "Keys"})
+    snap, _objs = await build(hass, [_ad(A, name=A)], screen=False)
+    conn = MagicMock()
+
+    async def _snap(_h):
+        return snap
+
+    with patch.object(SB, "_live_snapshot", _snap), \
+            patch("custom_components.padspan_ha.perf_sampler.note_snapshot_request", lambda h: None):
+        await SB.ws_live_snapshot(hass, conn, {"id": 1})
+    sent = conn.send_result.call_args[0][1]["snapshot"]
+    assert sent["ble"]["advertisements"][0]["_xref"]["user_label"] == "Keys"
 
 
 def test_history_gets_the_new_names_when_it_loads() -> None:

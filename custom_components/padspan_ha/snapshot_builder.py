@@ -3463,6 +3463,7 @@ async def _build_live_snapshot(hass: HomeAssistant) -> dict:
     # "iPad" all night and an "iPhone" at 08:09 (2026-09-27). Display-only.
     # Runs over the FINAL lists: objects replayed from history carry whatever
     # an older build stored, so off (or not Find My) clears it.
+    _classify = False
     try:
         from .findmy import DEVICE_TYPES as _FM_TYPES, parse_findmy  # noqa: PLC0415
         _st_apple = hass.data.get(DOMAIN, {}).get(DATA_SETTINGS)
@@ -3522,52 +3523,12 @@ async def _build_live_snapshot(hass: HomeAssistant) -> dict:
         _quiet_error("snapshot:device_detail")
         _LOGGER.debug("Device detail: %s", _detail_err)
 
-    # ── Enrich raw advertisements with decoded metadata + object cross-reference ──
-    try:
-        from .ble_enrichment import enrich_object as _enrich_ad
-        _obj_by_addr: dict[str, dict[str, Any]] = {}
-        for _o in (snapshot.get("objects") or {}).get("list") or []:
-            for _a in ([_o.get("address")] + (_o.get("all_addresses") or [])):
-                if _a:
-                    _obj_by_addr[str(_a).upper()] = _o
-        _raw_ads = (snapshot.get("ble") or {}).get("advertisements") or []
-        for _ad in _raw_ads:
-            _enrich_ad(_ad)  # adds company_name, device_type, service_names, service_uuid_map
-            _ad_addr = str(_ad.get("address") or "").upper()
-            _apply_address_maker(_ad, _ad_addr, _radio_says(_ad_addr, _ad.get("address_type")))
-            _xobj = _obj_by_addr.get(_ad_addr)
-            if _xobj:
-                _ad["_xref"] = {
-                    "key": _xobj.get("key"),
-                    "kind": _xobj.get("kind"),
-                    "label": _xobj.get("user_label") or _xobj.get("name"),
-                    # "label" falls back to the name, often the address: only
-                    # this one says someone named the device.
-                    **({"user_label": _xobj["user_label"]} if _xobj.get("user_label") else {}),
-                    "identified": _xobj.get("identified", False),
-                    "room": _xobj.get("room"),
-                }
-                _ad.pop("maker_source", None)  # the object says it
-                if _xobj.get("canonical_id"):
-                    _ad["_xref"]["canonical_id"] = _xobj["canonical_id"]
-                if _xobj.get("findmy"):
-                    _ad["_xref"]["findmy"] = True      # the Monitor list's Find My badge (round 9)
-                if _xobj.get("all_addresses"):
-                    _ad["_xref"]["all_addresses"] = list(
-                        _xobj["all_addresses"]
-                    )[:_XREF_ADDR_SAMPLE]
-                if _xobj.get("ibeacon_uuid"):
-                    _ad["_xref"]["ibeacon_uuid"] = _xobj["ibeacon_uuid"]
-                    _ad["_xref"]["ibeacon_major"] = _xobj.get("ibeacon_major")
-                    _ad["_xref"]["ibeacon_minor"] = _xobj.get("ibeacon_minor")
-                if _xobj.get("entity_id"):
-                    _ad["_xref"]["entity_id"] = _xobj["entity_id"]
-            else:
-                _ad["_xref"] = None
-                _apply_detail(_ad, _classify)  # a row with an object reads the object's
-    except Exception:
-        _quiet_error("snapshot:ad_enrichment")
-        pass
+    # ── Raw advertisements: decoded and cross-referenced once per build, for a screen ──
+    # Only the panel reads what this adds to an advertisement; the presence poll reads its
+    # address, source, RSSI, transmit power and age. So a build that only the poll reads skips it,
+    # and ws_live_snapshot runs it once on the shared build (ensure_ads_enriched). On the
+    # owner's house it was about a quarter of each build (Projects T0389 A188).
+    hass.data.setdefault(DOMAIN, {})[_DATA_ADS_TO_ENRICH] = (snapshot, _classify, _radio_says)
 
     snapshot["bermuda_devices"] = snapshot.get("receivers") or []
 
@@ -3828,6 +3789,71 @@ def slim_snapshot(snap: dict, followed: set[str]) -> dict:
     return out
 
 
+_DATA_ADS_TO_ENRICH = "snapshot_ads_to_enrich"
+
+
+def _enrich_advertisements(snapshot: dict, _classify: bool, _radio_says: Any) -> None:
+    """The newest build's raw advertisements, decoded and cross-referenced to its objects, in place: the
+    block that ran in _build_live_snapshot, moved unchanged (Projects T0389 A188)."""
+    # ── Enrich raw advertisements with decoded metadata + object cross-reference ──
+    try:
+        from .ble_enrichment import enrich_object as _enrich_ad
+        _obj_by_addr: dict[str, dict[str, Any]] = {}
+        for _o in (snapshot.get("objects") or {}).get("list") or []:
+            for _a in ([_o.get("address")] + (_o.get("all_addresses") or [])):
+                if _a:
+                    _obj_by_addr[str(_a).upper()] = _o
+        _raw_ads = (snapshot.get("ble") or {}).get("advertisements") or []
+        for _ad in _raw_ads:
+            _enrich_ad(_ad)  # adds company_name, device_type, service_names, service_uuid_map
+            _ad_addr = str(_ad.get("address") or "").upper()
+            _apply_address_maker(_ad, _ad_addr, _radio_says(_ad_addr, _ad.get("address_type")))
+            _xobj = _obj_by_addr.get(_ad_addr)
+            if _xobj:
+                _ad["_xref"] = {
+                    "key": _xobj.get("key"),
+                    "kind": _xobj.get("kind"),
+                    "label": _xobj.get("user_label") or _xobj.get("name"),
+                    # "label" falls back to the name, often the address: only
+                    # this one says someone named the device.
+                    **({"user_label": _xobj["user_label"]} if _xobj.get("user_label") else {}),
+                    "identified": _xobj.get("identified", False),
+                    "room": _xobj.get("room"),
+                }
+                _ad.pop("maker_source", None)  # the object says it
+                if _xobj.get("canonical_id"):
+                    _ad["_xref"]["canonical_id"] = _xobj["canonical_id"]
+                if _xobj.get("findmy"):
+                    _ad["_xref"]["findmy"] = True      # the Monitor list's Find My badge (round 9)
+                if _xobj.get("all_addresses"):
+                    _ad["_xref"]["all_addresses"] = list(
+                        _xobj["all_addresses"]
+                    )[:_XREF_ADDR_SAMPLE]
+                if _xobj.get("ibeacon_uuid"):
+                    _ad["_xref"]["ibeacon_uuid"] = _xobj["ibeacon_uuid"]
+                    _ad["_xref"]["ibeacon_major"] = _xobj.get("ibeacon_major")
+                    _ad["_xref"]["ibeacon_minor"] = _xobj.get("ibeacon_minor")
+                if _xobj.get("entity_id"):
+                    _ad["_xref"]["entity_id"] = _xobj["entity_id"]
+            else:
+                _ad["_xref"] = None
+                _apply_detail(_ad, _classify)  # a row with an object reads the object's
+    except Exception:
+        _quiet_error("snapshot:ad_enrichment")
+        pass
+
+
+def ensure_ads_enriched(hass: HomeAssistant, snapshot: dict) -> None:
+    """Run _enrich_advertisements once on `snapshot`, if it is the build that left its inputs. A newer build
+    replaces them, and a build already done drops them, so each runs at most once."""
+    dom = hass.data.get(DOMAIN) or {}
+    pending = dom.get(_DATA_ADS_TO_ENRICH)
+    if pending is None or pending[0] is not snapshot:
+        return
+    dom.pop(_DATA_ADS_TO_ENRICH, None)
+    _enrich_advertisements(snapshot, pending[1], pending[2])
+
+
 @websocket_api.websocket_command({"type": "padspan_ha/live_snapshot", vol.Optional("slim"): bool})
 @websocket_api.async_response
 async def ws_live_snapshot(hass: HomeAssistant, connection, msg) -> None:
@@ -3840,6 +3866,7 @@ async def ws_live_snapshot(hass: HomeAssistant, connection, msg) -> None:
       4. Attaches calibration status metadata for the Setup tab
     """
     snap = await _live_snapshot(hass)
+    ensure_ads_enriched(hass, snap)    # before the copies below, as when the build ran it
     from .perf_sampler import note_snapshot_request  # noqa: PLC0415
     note_snapshot_request(hass)
 

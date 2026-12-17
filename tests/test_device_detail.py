@@ -387,6 +387,7 @@ def house(monkeypatch):
 
     async def _keep(hass):
         built["snap"] = await real(hass)
+        SB.ensure_ads_enriched(hass, built["snap"])    # the build as a screen gets it (T0389 A188)
         return built["snap"]
 
     monkeypatch.setattr(SB, "_build_live_snapshot", _keep)

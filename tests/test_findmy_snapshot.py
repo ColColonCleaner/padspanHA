@@ -102,6 +102,7 @@ def _make_house(monkeypatch, labels=None, followed=None):
         clock["t"] = 1_800_000_000.0 + at
         live["ads"] = ads
         snap = await SB._build_live_snapshot(hass)
+        SB.ensure_ads_enriched(hass, snap)    # the build as a screen gets it (ws_live_snapshot, T0389 A188)
         objs = {o["key"]: o for o in snap["objects"]["list"]}
         xref = {ad["address"].upper(): ad.get("_xref") for ad in snap["ble"]["advertisements"]}
         return objs, xref
