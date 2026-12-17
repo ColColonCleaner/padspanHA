@@ -92,6 +92,56 @@ try {
     const { entry, toggled } = drag({ eid: "light.d", area: "Kitchen", model: MODEL(), dx: 0 });
     check("drag: a plain tap toggles the light and writes no draft", [toggled, entry], [["light.d"], null]);
   }
+  // Easy mode: a new light is placed by moving OR sizing it, so Transform's handles show on a selected light that has
+  // no saved place yet, as on a placed one (test_lights_transform.py, T0389).
+  for (const [name, placed] of [["transform: a selected light with no saved place gets the handles", false],
+                                 ["transform: a selected placed light gets the handles", true]]) {
+    const model = MODEL(), eid = placed ? "light.p" : "light.n";
+    if (placed) model.light_positions_m[eid] = { x_m: 1, y_m: 1, floor_id: "main" };
+    const ctx = { state: { model, settings: {}, maps: { list: [] } }, actions: { renderRooms() {} }, toast() {},
+      helpers: { el: (t) => document.createElement(t) } };
+    const { isoDiv, g } = stage(eid);
+    g.className = "lhex";   // the selection finds its marker by g.lhex[data-eid]; the shim matches a class by className
+    // A browser reads CSS.escape's "light\.p" inside the quoted attribute value as "light.p"; the shim compares the
+    // raw text, so the escape is the identity for this build.
+    const css = globalThis.CSS;
+    globalThis.CSS = { ...(css || {}), escape: (s) => String(s) };
+    try {
+      MAPS._wireLightsBuild(ctx, isoDiv, { mapState: { _lightsDraftM: {}, _lightsTransform: true, _selLight: { eid } },
+        view: { floorGap: 150, horizGap: 0 }, model, lightsByEid: { [eid]: { entity_id: eid, friendly_name: "Lamp", area_name: "Kitchen" } },
+        onDropPlace() {}, toggle() {} });
+    } finally { globalThis.CSS = css; }
+    const every = (n, out = []) => { for (const c of n.children || []) { out.push(c); every(c, out); } return out; };
+    check(name, every(isoDiv).filter(n => n.getAttribute && n.getAttribute("class") === "lxform").length, 1);
+  }
+  // The transform commit: sizing a light with no saved place places it where it is drawn, on its room's floor, not the
+  // floor of the height it is drawn at (test_lights_transform.py's both write paths, T0389).
+  {
+    const model = MODEL(), eid = "light.s";
+    const ctx = { state: { model, settings: {}, maps: { list: [] } }, actions: { renderRooms() {} }, toast() {},
+      helpers: { el: (t) => document.createElement(t) } };
+    const { isoDiv, g } = stage(eid);
+    g.className = "lhex";
+    const mapState = { _lightsDraftM: {}, _lightsTransform: true, _selLight: { eid } };
+    const css = globalThis.CSS;
+    globalThis.CSS = { ...(css || {}), escape: (s) => String(s) };
+    try {
+      MAPS._wireLightsBuild(ctx, isoDiv, { mapState, view: { floorGap: 150, horizGap: 0 }, model,
+        lightsByEid: { [eid]: { entity_id: eid, friendly_name: "Lamp", area_name: "Office" } }, onDropPlace() {}, toggle() {} });
+    } finally { globalThis.CSS = css; }
+    const every = (n, out = []) => { for (const c of n.children || []) { out.push(c); every(c, out); } return out; };
+    const handle = every(isoDiv).find(n => n._listeners && (n._listeners.pointerdown || []).length && n.getAttribute("cursor") === "ew-resize")
+      || every(isoDiv).find(n => n._listeners && (n._listeners.pointerdown || []).length && n.getAttribute("class") !== "lhex");
+    if (handle) {
+      handle.setPointerCapture = handle.releasePointerCapture = () => {};
+      fire(handle, ev("pointerdown", 114, 100));
+      fire(handle, ev("pointermove", 160, 100));
+      fire(handle, ev("pointerup", 160, 100));
+    }
+    const entry = mapState._lightsDraftM[eid] || null;
+    check("transform: sizing an unplaced light places it on its room's floor",
+      [!!handle, !!entry && entry.x_m != null && entry.y_m != null, entry && entry.floor_id], [true, true, "upper"]);
+  }
 } catch (e) {
   failures.push(String(e && e.stack || e));
 }

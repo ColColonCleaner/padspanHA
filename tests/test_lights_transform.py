@@ -227,14 +227,13 @@ def test_sizing_an_unplaced_light_places_it_where_it_is_drawn():
     assert "_floorIdForLight(" in block, "the backfilled position has no floor"
 
 
-def test_transform_handles_are_offered_on_every_light():
-    """Easy mode: a new light is placed by moving OR sizing it."""
-    src = (_VIEWS / "maps.js").read_text(encoding="utf-8")
-    call = src[src.index("o.mapState._lightsTransform"):]
-    call = call[:call.index("_wireTransformHandles(ctx") + 60]
-    assert "isPlaced" not in call, (
-        "transform handles are gated on the light already being placed"
-    )
+def test_transform_handles_are_offered_on_every_light(drag_run):
+    """Easy mode: a new light is placed by moving OR sizing it. RUN (tests/js/atlas_light_drag.mjs, T0389): a selected
+    light with no saved place gets Transform's handles, as a placed one does. A mutant that gates the handles on a
+    saved place fails it."""
+    for name in ("transform: a selected light with no saved place gets the handles",
+                 "transform: a selected placed light gets the handles"):
+        assert drag_run.get(name) == "ok", (name, drag_run)
 
 
 def test_the_transform_preview_anchors_on_the_fixture_centre():
@@ -421,15 +420,11 @@ def test_an_outdoor_room_anchors_no_placement_path(drag_run):
 
 
 def test_both_write_paths_pin_the_floor_to_the_room(drag_run):
-    """The position drag and the transform commit both store a floor. The drag runs (T0389): the dragged light takes
-    its room's floor, not the floor of the height it is drawn at. The transform commit is still read as text."""
+    """The position drag and the transform commit both store a floor. Both RUN (tests/js/atlas_light_drag.mjs, T0389):
+    the dragged light, and an unplaced light sized by a Transform handle, each take their room's floor, not the floor
+    of the height they are drawn at. A mutant that takes the drawn height's floor in the commit fails it."""
     assert drag_run.get("drag: the light takes its room's floor, not the drawn height's") == "ok", drag_run
-    src = (_VIEWS / "maps.js").read_text(encoding="utf-8")
-    body = src[src.index("function _wireLightsBuild"):]
-    assert body.count("_floorIdForLight(") >= 2, (
-        "a write path still derives the floor from the drawn height, so that "
-        "path can move a light between storeys"
-    )
+    assert drag_run.get("transform: sizing an unplaced light places it on its room's floor") == "ok", drag_run
 
 
 def test_the_drawn_height_is_only_a_last_resort():
