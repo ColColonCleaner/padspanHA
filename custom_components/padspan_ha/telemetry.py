@@ -728,6 +728,7 @@ UI_ERROR_HELPERS: frozenset[str] = frozenset({
     "ask",                                          # the panel's own yes/no and text questions (T0389)
     "cal_points",                                   # the rows of Calibration's points list (T0389)
     "map_marks",                                    # the pin colours that every map shares (T0389)
+    "tx_strength_ui",                               # each device's and type's strength at 1m (T0389)
     "readings",                                     # a collection's receivers, strongest first (T0389)
     "cleanup_card",                                 # the Cleanup card, on the robot's card and in Calibration (2026-12-11)
     "screens_card", "screens_client",               # Open screens (screens.py): Settings' card, and the page as a screen
@@ -1709,9 +1710,9 @@ ROBOT_CLEANUP_WORDS: tuple[str, ...] = ("point_kept", "point_less", "point_moved
 ROBOT_CLEANUP_EVENTS: frozenset[str] = frozenset(f"robot_cleanup:{w}" for w in ROBOT_CLEANUP_WORDS)
 # The radio model (fabric_refresh.py, 2026-12-11): which kind the house's own test chose when it was made again, at most
 # once a day each: none (the settings' numbers), a line per receiver as before, the visits' (radio_model.py) without or
-# with the robot's, the pinned beacons' (pin_tune.py, adaptive learning on), or too few spots to test. Never a score, a
-# place, a receiver or a beacon.
-RADIO_MODEL_WORDS: tuple[str, ...] = ("default", "lines", "visits", "visits_robot", "pins", "too_few")
+# with the robot's, each device's strength solved beside its place (tx_scale.py), the pinned beacons' (pin_tune.py,
+# adaptive learning on), or too few spots to test. Never a score, a place, a receiver or a beacon.
+RADIO_MODEL_WORDS: tuple[str, ...] = ("default", "lines", "visits", "visits_robot", "scale", "pins", "too_few")
 RADIO_MODEL_EVENTS: frozenset[str] = frozenset(f"radio_model:{w}" for w in RADIO_MODEL_WORDS)
 # The house's alarm on the Atlas's emergency button (views/alarm_panel.js, 2026-11-24): its controls shown (once per
 # page load, Bright or Pro, a house with an alarm_control_panel), an arm or a disarm Home Assistant took, and one it

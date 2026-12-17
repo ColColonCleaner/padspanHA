@@ -460,6 +460,7 @@
 "one": "Calculé à partir d'1 balise épinglée : les valeurs de chaque récepteur sont réglées pour placer les balises épinglées au plus près de leur épingle.",
 "other": "Calculé à partir de {n} balises épinglées : les valeurs de chaque récepteur sont réglées pour placer les balises épinglées au plus près de leur épingle."
 },
+"Each device's own strength is worked out beside its place, so a loud tag and a quiet tag at one spot are placed alike.": "La puissance propre de chaque appareil est calculée avec sa position, si bien qu’une balise forte et une balise faible au même endroit sont placées de la même façon.",
 "It is worked out again by itself as the pinned beacons' readings change, at most once an hour.": "Il est recalculé tout seul quand les mesures des balises épinglées changent, au plus une fois par heure.",
 "Points left by beacons that are no longer pinned": "Points laissés par des balises qui ne sont plus épinglées",
 "PadSpan took them by itself at the spot each beacon was pinned at. PadSpan still uses them, though nothing says those beacons are there now. The points you collected yourself are not touched.": "PadSpan les a pris lui-même à l’endroit où chaque balise était épinglée. PadSpan les utilise encore, alors que rien ne dit que ces balises y sont aujourd’hui. Les points que vous avez relevés vous-même ne sont pas touchés.",

@@ -59,6 +59,7 @@ GATED = {
     "ws_objects": "object_label_set object_label_delete findmy_unlink label_link_answer label_link_undo label_link_hint_off objects_clear_history",
     "ws_occupancy": "occupancy_train",
     "ws_radios": "scanner_offset_set radio_lost_set radio_disabled_set",
+    "ws_tx_strength": "tx_strength_device_set tx_strength_type_set",   # each device's and type's strength at 1m
     "zigbee_twins": "zigbee_twin_use",   # moves a duplicate copy's placements, links and settings to the kept one
 }
 # settings_set is gated per key (every key but _EVERYONE_KEYS), tested below.
@@ -67,6 +68,7 @@ PER_KEY = {"settings_set"}
 READ = set("""
 status version model_get movement_history_get lost_and_found_get traceback_get traceback_objects insights_get
 vacation_log_get vacation_preview vacation_lights tags_status wled_exact_list wled_look_get adaptive_status_get adaptive_fingerprints_get
+tx_strength_get tx_strength_from_pin
 bright_import_status calibration_health_check calibration_get calibration_beacon_profiles companion_discover
 calibration_room_walk_preview device_how_known
 device_registry_list auto_diagnostics positioning_diag propagation_health system_critics ha_entities_audit

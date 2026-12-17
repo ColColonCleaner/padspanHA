@@ -45,6 +45,7 @@ SITE_STATE: frozenset[str] = frozenset({
     "_floor_cache",                     # each receiver's minimum signal, from settings (by scanner)
     "_corr_cache",                      # motion/occupancy per area for sensor fusion (by room)
     "_last_source_to_area",             # the last poll's scanner -> area map (by scanner)
+    "_tx_1m",                           # the calibration store's strengths at 1m, read each poll (by device and type)
 })
 
 # Keyed by an object key or by a resolved address. These belong to one object
@@ -54,7 +55,7 @@ OBJECT_STATE: frozenset[str] = frozenset({
     "_silence_miss", "_kalman_addr_key", "_room_votes", "_confirmed_room",
     "_room_confidence", "_rssi_margin_confidence", "_knn_position",
     "_smooth_xy", "_espresense_dist", "_addr_tx_power", "_spatial_position",
-    "_spatial_smooth_xy", "_spatial_debug", "_floor_evidence",
+    "_spatial_smooth_xy", "_spatial_debug", "_floor_evidence", "_tx_k",
     "_outside_by_cov", "_coverage_hist", "_last_candidate", "_alert_last_sent",
     "_beacon_autocal_last", "_beacon_autocal_buf", "_autocal_away", "_last_room_change_mono",
     "_room_dwell_start", "_floor_dwell_start", "_adaptive_last_vec",

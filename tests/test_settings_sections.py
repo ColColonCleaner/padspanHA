@@ -34,7 +34,7 @@ EXPECTED = {
     "shown": ["Quiet Mode", "Object History Retention", "BLE Advertisement Timeout"],
     "positioning": ["Positioning Algorithm", "Positioning Choices", "Walk a Room (Calibration)", "Distance Calibration",
                     "Signal smoothing", "3D Positioning — Device Height", "Calibration Accuracy Reminders",
-                    "Adaptive Learning", "Positioning Test Mode"],
+                    "Strength at 1m by device type", "Adaptive Learning", "Positioning Test Mode"],
     "receivers": ["Bluetooth refresh interval", "Receiver signal adjustments"],
     "performance": ["Presence Poll Interval", "CPU Mode", "Low-memory mode", "Optimize for scale"],
     "integrations": ["Room and receiver layout source", "GPS Bridge", "Automations", "Lights follow people", "HA Tags Integration",

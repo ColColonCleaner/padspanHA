@@ -170,6 +170,7 @@ from .ws_floorplan_import import (  # noqa: F401  (re-exported: registration, te
     ws_floorplan_import_sh3d,
 )
 from .ws_vacuum import HANDLERS as _VACUUM_HANDLERS
+from .ws_tx_strength import HANDLERS as _TX_STRENGTH_HANDLERS
 from .ws_objects import (  # noqa: F401  (re-exported: registration, tests, callers)
     ws_device_how_known,
     ws_findmy_unlink,
@@ -336,6 +337,8 @@ def async_register_websockets(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_floorplan_import_sh3d)
     websocket_api.async_register_command(hass, ws_floorplan_import_roomplan)
     for _h in _VACUUM_HANDLERS:   # robot-vacuum import (ws_vacuum.py)
+        websocket_api.async_register_command(hass, _h)
+    for _h in _TX_STRENGTH_HANDLERS:   # each device's own strength at 1m (ws_tx_strength.py)
         websocket_api.async_register_command(hass, _h)
     # The robot vacuum's card on the Atlas (ws_robot_atlas.py, behind the Robot vacuum add-on): its state and the
     # cleaning presets, for any logged-in user, as Home Assistant's own vacuum controls are; a start needs the confirm.

@@ -189,6 +189,7 @@ class TestEvictStillWorks:
             "_corr_cache",    # motion/occupancy per room (positioning_sensor_fusion)
             "_last_source_to_area",   # the last poll's scanner -> area map
             "_adverts_used",  # by (address, scanner), replaced every poll
+            "_tx_1m",         # the calibration store's strengths at 1m, by "devices" and "types", read every poll
         }
         unexpected = [n for n in leaked if n not in by_other_key]
         assert not unexpected, (

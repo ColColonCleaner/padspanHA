@@ -274,5 +274,7 @@
 "Tag IDs for {n} followed objects:": {
 "one": "Tag-ID für {n} verfolgtes Objekt:",
 "other": "Tag-IDs für {n} verfolgte Objekte:"
-}
+},
+"Strength at 1m by device type": "Stärke bei 1 m nach Gerätetyp",
+"Tags send at different strengths. Each type below reads this many dB louder or quieter than the house's strength at 1m. A device's own value, set in Calibration → Beacon Tune, and an iBeacon's own advertised value come first.": "Tags senden mit unterschiedlicher Stärke. Jeder Typ unten wird um so viele dB lauter oder leiser als die Hausstärke bei 1 m gelesen. Der eigene Wert eines Geräts, gesetzt unter Kalibrierung → Beacon Tune, und der eigene gesendete Wert eines iBeacons gehen vor."
 }

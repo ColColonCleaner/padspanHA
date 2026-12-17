@@ -162,6 +162,11 @@ class SpatialSite:
         self.dev_h = dev_h
         self.barriers = barriers or []
         self.max_range_m = max_range_m
+        # Each device's own strength solved beside its place (tx_scale.py), as kind "scale" does; off, every sender
+        # is the house's strength.
+        self.tx_scale = kind == "scale"
+        # The calibration store's "tx_1m": each device's own strength at 1m, which fabric_judge applies by sender.
+        self.tx_1m: dict = {}
 
     def fit_terms(self, points: list[dict[str, Any]], excluded: frozenset[str]):
         """Per receiver, each point's (log10 slant distance, rssi) — the terms
@@ -244,7 +249,17 @@ class SpatialSite:
 
     def locate(self, readings: dict[str, float], floor_id: str,
                fits: dict[str, tuple[float, float]]) -> tuple[float, float] | None:
-        """One-shot path-loss fix, the coordinator's Path A without smoothing."""
+        """One-shot path-loss fix, the coordinator's Path A without smoothing. With tx_scale on, the device's own
+        strength is solved beside its place (tx_scale.py, ESPresense Companion's scale)."""
+        if self.tx_scale:
+            from . import tx_scale  # noqa: PLC0415
+            return tx_scale.best(lambda k: self.place(readings, floor_id, fits, k))[0]
+        return self.place(readings, floor_id, fits)[0]
+
+    def place(self, readings: dict[str, float], floor_id: str, fits: dict[str, tuple[float, float]],
+              k: float = 1.0) -> tuple[tuple[float, float] | None, list[tuple[float, float]]]:
+        """The fix with every distance read at scale k (the sender's strength offset by tx_scale.offset_db), and the
+        (geometric distance, measured distance at k = 1) of each receiver used, at that fix."""
         from .presence_coordinator import (  # noqa: PLC0415
             _POSITION_MAX_SIGMA_M, _barrier_attenuation, _position_sigma_m,
             _range_weight, _slant_to_horizontal, _wls_refine,
@@ -268,8 +283,9 @@ class SpatialSite:
             if slabs == 0:
                 on_floor.append(e)
         if len(every) < 3:
-            return None
+            return None, []
         use = on_floor if len(on_floor) >= 3 else every
+        shift = (lambda n: 0.0) if k == 1.0 else (lambda n: -10.0 * n * math.log10(k))
 
         def dists(ref_pt=None):
             out = []
@@ -279,7 +295,7 @@ class SpatialSite:
                     att = _barrier_attenuation(sx, sy, floor_id, ref_pt[0], ref_pt[1],
                                                floor_id, self.barriers)
                 ref_s, n_s = fits.get(src) or (self.ref, self.n_exp)
-                d = 10.0 ** ((ref_s - (rssi + att)) / (10.0 * n_s))
+                d = 10.0 ** ((ref_s + shift(n_s) - (rssi + att)) / (10.0 * n_s))
                 d_h = _slant_to_horizontal(d, dz)
                 out.append((sx, sy, max(0.3, min(d_h, self.max_range_m)), _range_weight(d_h, d)))
             return out
@@ -294,13 +310,19 @@ class SpatialSite:
 
         p1 = centroid()
         if not p1:
-            return None
+            return None, []
         ex, ey = (centroid(p1) or p1) if self.barriers else p1
         meas = dists((ex, ey) if self.barriers else None)
         rx, ry = _wls_refine(ex, ey, meas)
         if _position_sigma_m(rx, ry, meas) <= _POSITION_MAX_SIGMA_M:
             ex, ey = rx, ry
-        return ex, ey
+        pairs = []
+        for src, sx, sy, rssi, dz in use:
+            att = _barrier_attenuation(sx, sy, floor_id, ex, ey, floor_id, self.barriers) if self.barriers else 0.0
+            ref_s, n_s = fits.get(src) or (self.ref, self.n_exp)
+            pairs.append((math.sqrt((ex - sx) ** 2 + (ey - sy) ** 2 + dz * dz),
+                          10.0 ** ((ref_s - (rssi + att)) / (10.0 * n_s))))
+        return (ex, ey), pairs
 
 
 class _VisitsWithout:
@@ -600,7 +622,7 @@ def evaluate(points: list[dict[str, Any]], *,
                 k_right += 1
 
         if site is not None:
-            fits = ({} if site.kind == "default" else seen_model.fits(out_idx) if seen_model
+            fits = ({} if site.kind in ("default", "scale") else seen_model.fits(out_idx) if seen_model
                     else site.fits_without(terms, out_idx))
             fix = site.locate(query, fl, fits)
             if fix:

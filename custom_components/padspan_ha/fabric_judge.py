@@ -20,7 +20,8 @@ and 1 worst: a steadier number to choose by than a median or a share of few spot
 
 Kinds of radio model (radio_model.py has what "visits" is): "default" (no calibration: the settings' numbers), "lines"
 (one line per receiver, CalibrationStore.fit_path_loss), "visits" and "visits_robot" (the robot's visits in it too),
-and "pins" (the settings' numbers with each receiver's offset tuned on the pinned beacons' error, pin_tune.py; judged
+"scale" (the settings' numbers, each device's own strength solved beside its place, tx_scale.py, as ESPresense
+Companion solves it), and "pins" (the settings' numbers with each receiver's offset tuned on the pinned beacons' error, pin_tune.py; judged
 only where asked for, with adaptive learning on). A spot that is a pin, or near one, is scored with offsets tuned
 without that pin, as every kind leaves a spot's own visits out.
 choose() keeps the kind in use unless another is clearly better on the deciding set and not worse on the other.
@@ -38,7 +39,7 @@ from . import radio_model as rm
 from .heldout import HELDOUT_RADIUS_M, SpatialSite
 from .quiet_errors import note as _quiet_error
 
-KINDS = ("default", "lines", "visits", "visits_robot", "pins")
+KINDS = ("default", "lines", "visits", "visits_robot", "scale", "pins")
 BASE_KINDS = KINDS[:-1]      # judged unless "pins" is asked for
 HOLD_M = HELDOUT_RADIUS_M
 ERR_CAP_M = 10.0
@@ -107,7 +108,13 @@ def judge(points: list[dict], site: SpatialSite, room_at: Callable[[float, float
             true_room = room_at(t["x_m"], t["y_m"], fl)
             for k in kinds:
                 f = pin_fits(t) if k == "pins" else _fits(k, near, train, tm, cells, lines, usable, t, site)
-                got = site.locate(t["rx"], fl, f)
+                f = _with_device(site, f, t["sender"])
+                # Each kind as itself: only "scale" solves the device's strength beside its place.
+                was, site.tx_scale = site.tx_scale, k == "scale"
+                try:
+                    got = site.locate(t["rx"], fl, f)
+                finally:
+                    site.tx_scale = was
                 if got is None:
                     rows[k].append((None, False if true_room else None))
                 else:
@@ -116,9 +123,21 @@ def judge(points: list[dict], site: SpatialSite, room_at: Callable[[float, float
     return out
 
 
+def _with_device(site: SpatialSite, fits: dict[str, tuple[float, float]], sender: str) -> dict[str, tuple[float, float]]:
+    """The fits with the sender's own strength at 1m (site.tx_1m, the calibration store's "tx_1m" "devices"), as the
+    live solve reads it (tx_strength.py): every receiver's strength moves by the device's difference from the house's.
+    A visit keeps no advert, so its type and an iBeacon's own byte are not known here."""
+    own = ((getattr(site, "tx_1m", None) or {}).get("devices") or {}).get(sender)
+    if not isinstance(own, (int, float)):
+        return fits
+    d = float(own) - site.ref
+    return {rx: ((fits.get(rx) or (site.ref, site.n_exp))[0] + d, (fits.get(rx) or (site.ref, site.n_exp))[1])
+            for rx in site.positions}
+
+
 def _fits(kind: str, near: list[int], train: list[dict], tm: list, cells: dict, lines: dict, usable: list[dict],
           t: dict, site: SpatialSite) -> dict[str, tuple[float, float]]:
-    if kind == "default":
+    if kind in ("default", "scale"):
         return {}
     if kind == "lines":
         out_idx = {j for j, p in enumerate(usable) if str(p.get("floor_id") or "") == t["floor_id"]

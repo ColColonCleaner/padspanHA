@@ -144,8 +144,8 @@
       "room_confidence": 1.0,
       "rssi_margin_confidence": 1.0,
       "knn_confidence": 1.0,
-      "x_m": 8.796,
-      "y_m": 1.255,
+      "x_m": 8.871,
+      "y_m": 1.368,
       "floor_id": "upper",
       "_source_rssi": {
        "AA:00:00:00:00:05": -94.3103556,
@@ -157,16 +157,16 @@
        "AA:00:00:00:00:06": -92.7517627,
        "AA:00:00:00:00:03": -84.0
       },
-      "tx_power": -62,
+      "tx_power": -9,
       "source_distances_m": {
-       "AA:00:00:00:00:05": 17.5,
-       "AA:00:00:00:01:01": 14.8,
-       "AA:00:00:00:01:03": 1.2,
-       "AA:00:00:00:01:04": 8.4,
-       "AA:00:00:00:00:04": 11.1,
-       "AA:00:00:00:00:01": 17.0,
-       "AA:00:00:00:00:06": 15.2,
-       "AA:00:00:00:00:03": 12.1
+       "AA:00:00:00:00:05": 14.6,
+       "AA:00:00:00:01:01": 10.8,
+       "AA:00:00:00:01:03": 1.0,
+       "AA:00:00:00:01:04": 7.0,
+       "AA:00:00:00:00:04": 9.3,
+       "AA:00:00:00:00:01": 14.2,
+       "AA:00:00:00:00:06": 12.8,
+       "AA:00:00:00:00:03": 9.1
       }
      },
      "state": {
@@ -194,16 +194,16 @@
       },
       "_smooth_xy": [8.06465408, 2.17575509, 0.00776489745, -0.00228870203, 0],
       "_spatial_position": {
-       "x_m": 8.796,
-       "y_m": 1.255,
+       "x_m": 8.871,
+       "y_m": 1.368,
        "floor_id": "upper",
        "_held_polls": 0,
        "confidence": 1.0,
        "room": "Study",
        "source": "spatial"
       },
-      "_spatial_smooth_xy": [8.79641077, 1.25461522, -0.00510824984, -0.00705757427, 0],
-      "_spatial_debug": "computed:(8.8,1.3)@upper|wls_undetermined:sigma=5.1m@(9.7,2.1)>Study",
+      "_spatial_smooth_xy": [8.87056769, 1.36757904, 0.000300748224, -0.0023404413, 0],
+      "_spatial_debug": "computed:(8.9,1.4)@upper|wls_undetermined:sigma=7.0m@(8.8,1.4)>Study",
       "_floor_evidence": 8.0,
       "_outside_by_cov": false,
       "_coverage_hist": [-63.48337, -64.1432822, -63.9762404],
@@ -211,7 +211,7 @@
        "candidate": "Study",
        "source": "spatial",
        "spatial_room": "Study",
-       "spatial_xy": [8.79641077, 1.25461522, "upper"],
+       "spatial_xy": [8.87056769, 1.36757904, "upper"],
        "rssi_best": "Study",
        "rssi_top3": [
         ["Study", -63.9762404],
@@ -1110,7 +1110,7 @@
     },
     "_espresense_dist": {},
     "_addr_tx_power": {
-     "C0:FF:EE:00:00:02": -62
+     "C0:FF:EE:00:00:02": -9
     },
     "_excluded_cache": {
      "__set__": ["AA:00:00:00:01:02"]

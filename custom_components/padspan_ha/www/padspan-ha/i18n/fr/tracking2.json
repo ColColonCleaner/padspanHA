@@ -274,5 +274,7 @@
 "Tag IDs for {n} followed objects:": {
 "one": "ID de tag pour {n} objet suivi :",
 "other": "ID de tag pour {n} objets suivis :"
-}
+},
+"Strength at 1m by device type": "Puissance à 1 m par type d’appareil",
+"Tags send at different strengths. Each type below reads this many dB louder or quieter than the house's strength at 1m. A device's own value, set in Calibration → Beacon Tune, and an iBeacon's own advertised value come first.": "Les balises émettent à des puissances différentes. Chaque type ci-dessous est lu ce nombre de dB plus fort ou plus faible que la puissance de la maison à 1 m. La valeur propre d’un appareil, réglée dans Calibration → Beacon Tune, et la valeur annoncée par un iBeacon passent d’abord."
 }

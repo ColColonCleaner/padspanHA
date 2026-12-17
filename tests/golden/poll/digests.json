@@ -1,16 +1,16 @@
 {
  "two_floors": {
-  "sha256": "5e1aa49b4d2f360ba7d0f0c6e3d78deda519342c23890a67878ac4092b93020f",
-  "sha256_exact": "3a2a85c3f4cf7826126d4350b092bbb5e104b8e960403d4211d4439decd0da62",
-  "exact_on": "ee91f523c509c73f",
+  "sha256": "90007f8522b733f43969e361638117e5bb1e751ce9b293027cc457ff8c074c2e",
+  "sha256_exact": "45ec264f6d3c473a84473e6d7ed07abc96ac835d3a595f6522f3b2128d521db3",
+  "exact_on": "20eb726b5cbcc046",
   "records": 300,
   "polls": 300,
   "objects": 9,
   "object_polls": 2527
  },
  "two_floors_other_settings": {
-  "sha256": "5d941eafb99b4cee10b489b16b827786fb4f15995db0dc69868cd86c4cd74cf0",
-  "sha256_exact": "1cb800ed45e526a72ea32de07c7a775cdc1ca5b578f49f97d37d6bf43d5dc4d4",
+  "sha256": "3100b9f46f41478ce3f5efe0421299508fcd4e12e8ec177347cbaf12664f404f",
+  "sha256_exact": "ecb7dc7378129c6647331d4204b6dc70bd0ef77fad7db39332e24f6bc5cd049e",
   "exact_on": "20eb726b5cbcc046",
   "records": 150,
   "polls": 150,

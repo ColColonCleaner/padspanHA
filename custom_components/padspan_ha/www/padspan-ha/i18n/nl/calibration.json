@@ -460,6 +460,7 @@
 "one": "Berekend uit 1 vastgezette beacon: de waarden van elke ontvanger zijn zo ingesteld dat de vastgezette beacons zo dicht mogelijk bij hun vastgezette plek worden geplaatst.",
 "other": "Berekend uit {n} vastgezette beacons: de waarden van elke ontvanger zijn zo ingesteld dat de vastgezette beacons zo dicht mogelijk bij hun vastgezette plek worden geplaatst."
 },
+"Each device's own strength is worked out beside its place, so a loud tag and a quiet tag at one spot are placed alike.": "De eigen zendsterkte van elk apparaat wordt samen met zijn plek berekend, zodat een sterke en een zwakke tag op dezelfde plek gelijk worden geplaatst.",
 "It is worked out again by itself as the pinned beacons' readings change, at most once an hour.": "Het wordt vanzelf opnieuw berekend als de metingen van de vastgezette beacons veranderen, hoogstens één keer per uur.",
 "Points left by beacons that are no longer pinned": "Punten van beacons die niet meer zijn vastgezet",
 "PadSpan took them by itself at the spot each beacon was pinned at. PadSpan still uses them, though nothing says those beacons are there now. The points you collected yourself are not touched.": "PadSpan nam ze zelf op de plek waar elk beacon was vastgezet. PadSpan gebruikt ze nog, terwijl niets zegt dat die beacons daar nu zijn. De punten die je zelf hebt verzameld blijven onaangeroerd.",

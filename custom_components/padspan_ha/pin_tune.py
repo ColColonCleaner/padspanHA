@@ -50,7 +50,8 @@ def errors(site: Any, pins: list[dict], tuned: dict[str, tuple[float, float]]) -
     f = fits(site, tuned)
     out = []
     for v in pins:
-        got = site.locate(v["rx"], v["floor_id"], f)
+        # Kind "pins" reads every sender at the house's strength: no scale (tx_scale.py) in its tuning.
+        got = site.place(v["rx"], v["floor_id"], f)[0]
         out.append(ERR_CAP_M if got is None else min(ERR_CAP_M, math.hypot(got[0] - v["x_m"], got[1] - v["y_m"])))
     return out
 

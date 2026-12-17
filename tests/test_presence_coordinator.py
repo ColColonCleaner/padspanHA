@@ -703,18 +703,25 @@ class TestSourceDistances:
         # (rounded to 0.1 m, matching the implementation's display rounding)
         assert out["scanner1"] == pytest.approx(10 ** 0.5, abs=0.05)
 
-    def test_falls_back_to_the_tags_own_measured_power_over_the_global_default(self) -> None:
+    def test_an_ibeacons_own_strength_at_1m_is_used_ahead_of_the_global_default(self) -> None:
         coord = _make_coordinator(settings={"ref_power": -59.0, "path_loss_exp": 2.0})
-        # No fit for this scanner — a plausible RSSI@1m on the object (iBeacon
-        # measured power) must be used ahead of the global setting.
-        out = coord._source_distances_m({"scanner1": -70.0}, {"tx_power": -55.0})
+        # An iBeacon's payload carries its measured power at 1m (tx_strength.py, ESPresense's order).
+        out = coord._source_distances_m({"scanner1": -70.0}, {"key": "ibeacon:u:1:2", "tx_power": -55.0})
         assert out["scanner1"] == pytest.approx(10 ** ((-55.0 - -70.0) / 20.0), abs=0.05)
 
-    def test_an_implausible_tx_power_is_ignored_in_favour_of_the_global_default(self) -> None:
+    def test_a_tx_power_level_is_added_to_the_house_strength(self) -> None:
         coord = _make_coordinator(settings={"ref_power": -59.0, "path_loss_exp": 2.0})
-        # BLE AD 0x0A radiated power (0..+12 dBm) is not an RSSI@1m value.
-        out = coord._source_distances_m({"scanner1": -70.0}, {"tx_power": 8.0})
-        assert out["scanner1"] == pytest.approx(10 ** ((-59.0 - -70.0) / 20.0), abs=0.05)
+        # BLE AD 0x0A is a transmit power in dBm (BlueZ bluetoothctl-advertise.rst "tx-power"), not a strength at
+        # 1m: ESPresense adds it to its reference, against its unknown device's -6dB, so +8dBm reads -59 + 8 + 6.
+        out = coord._source_distances_m({"scanner1": -70.0}, {"key": "ble:AA", "tx_power": 8.0})
+        assert out["scanner1"] == pytest.approx(10 ** ((-45.0 - -70.0) / 20.0), abs=0.05)
+
+    def test_a_fitted_receiver_takes_the_devices_own_difference_too(self) -> None:
+        coord = _make_coordinator(settings={"ref_power": -59.0, "path_loss_exp": 2.0})
+        coord._pl_fits = {"scanner1": {"rssi_1m": -50.0, "n": 2.0}}
+        coord._tx_1m = {"devices": {"ble:AA": -63.0}}            # the owner's value: 4dB under the house's
+        out = coord._source_distances_m({"scanner1": -60.0}, {"key": "ble:AA"})
+        assert out["scanner1"] == pytest.approx(10 ** ((-54.0 - -60.0) / 20.0), abs=0.05)
 
     def test_falls_back_to_the_global_setting_with_no_fit_and_no_tx_power(self) -> None:
         coord = _make_coordinator(settings={"ref_power": -59.0, "path_loss_exp": 2.0})

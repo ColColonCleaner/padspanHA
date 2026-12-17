@@ -125,7 +125,7 @@ between versions. For automations, use the entities, services and events in
 [chapter 14](14-home-assistant-reference.md). More: [Websocket API](../02_WEBSOCKET_API.md).
 
 <!-- generated:websocket (scripts/build_manual_reference.py) -->
-319 commands. Each takes `id` and `type` as well; a field marked (optional) may be left out.
+323 commands. Each takes `id` and `type` as well; a field marked (optional) may be left out.
 
 | Command | Fields | Administrator | Module | What it does (its handler's first sentence, or a line written for this table) |
 |---|---|---|---|---|
@@ -407,6 +407,10 @@ between versions. For automations, use the entities, services and events in
 | `padspan_ha/traceback_objects` | – | – | `websocket.py` | Return all object keys seen in traceback history. |
 | `padspan_ha/trial_end_used` | – | always | `trial_end.py` | What stops with this house's trial, for the trial's end card: {"used": {word: count}, "general": [word]}. |
 | `padspan_ha/trial_start` | `email` | always | `ws_forensics.py` | Starts the one-time PadSpan Pro trial. |
+| `padspan_ha/tx_strength_device_set` | `key`, `rssi_1m` | with Enhanced security | `ws_tx_strength.py` | A device's strength at 1m in dBm; null clears it, so the device takes its iBeacon's, type's or the house's. |
+| `padspan_ha/tx_strength_from_pin` | `key` | – | `ws_tx_strength.py` | A pinned device's strength at 1m, worked out from what its receivers read now at their distances from its pin. |
+| `padspan_ha/tx_strength_get` | – | – | `ws_tx_strength.py` | Each device's own value, and each type's amount (as set in the panel, else ESPresense's). |
+| `padspan_ha/tx_strength_type_set` | `device_type`, `amount_db` | with Enhanced security | `ws_tx_strength.py` | A type's amount against the house's strength in dB; null gives it back its default. |
 | `padspan_ha/unsuspend_databases` | – | with Enhanced security | `websocket.py` | End database suspension early — resume full pipeline. |
 | `padspan_ha/vacation_lights` | – | – | `websocket.py` | The lights an evening (anchor) light can be — the ones Vacation Mode switches, by name (vacation_mode.eligible_lights). |
 | `padspan_ha/vacation_log_get` | `start_ts`, `end_ts` | – | `websocket.py` | What Vacation Mode switched between two times, and when it was on. |

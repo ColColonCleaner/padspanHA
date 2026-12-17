@@ -1131,7 +1131,7 @@ class CalibrationStore:
         radio = self.data.get("radio")
         if not isinstance(radio, dict) or radio.get("why") == "too_few" and not radio.get("rx"):
             return None
-        if radio.get("kind") == "default":
+        if radio.get("kind") in ("default", "scale"):   # "scale": the settings' numbers, each device's strength solved
             return {}
         rx, house = radio.get("rx"), radio.get("house")
         if radio.get("kind") not in ("visits", "visits_robot", "pins") or not isinstance(rx, dict) or not isinstance(house, (int, float)):

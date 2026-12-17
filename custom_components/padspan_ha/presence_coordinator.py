@@ -117,6 +117,8 @@ from .const import (
     DEFAULT_REF_POWER, DEFAULT_PATH_LOSS_EXP,
 )
 from . import fabric_truth as _fabric_truth
+from . import tx_scale as _tx_scale
+from . import tx_strength as _tx_strength
 from .beacon_drift import compute_drift_m, drift_severity
 from .perf_sampler import record_duration
 from .presence_rules import below_floor as _below_floor
@@ -1237,6 +1239,11 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._pl_fits: dict[str, dict[str, Any]] = {}
         # {key: dict}  — spatial IDW centroid position (independent of k-NN)
         self._spatial_position: dict[str, dict] = {}
+        # {key: distance scale} — each device's own strength under radio kind "scale" (tx_scale.py), carried
+        # from one solve to the next as ESPresense Companion carries it.
+        self._tx_k: dict[str, float] = {}
+        self._radio_kind: str = ""
+        self._tx_1m: dict[str, Any] = {}   # the calibration store's "tx_1m": devices' and types' strength at 1m
         # {key: (x, y)}  — EMA-smoothed position for spatial (independent of k-NN)
         self._spatial_smooth_xy: dict[str, tuple[float, float]] = {}
         # {key: str}  — spatial debug info (why centroid succeeded/failed)
@@ -1451,6 +1458,7 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._smooth_xy.clear()
         self._spatial_position.clear()
         self._spatial_smooth_xy.clear()
+        self._tx_k.clear()
         self._scanner_agree.clear()
         self._scanner_reliability.clear()
         self._last_room_change_mono.clear()
@@ -1793,9 +1801,18 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 self._pl_fits = _calib_pl.path_loss_by_source() or {}
             else:
                 self._pl_fits = {}
+            # The kind of radio model the house's test chose (fabric_refresh.py): "scale" solves each device's
+            # strength beside its place.
+            _radio = (getattr(_calib_pl, "data", None) or {}).get("radio") if _calib_pl else None
+            self._radio_kind = str(_radio.get("kind") or "") if isinstance(_radio, dict) else ""
+            # Each device's own strength at 1m and each type's amount (ws_tx_strength.py).
+            _t1 = (getattr(_calib_pl, "data", None) or {}).get("tx_1m") if _calib_pl else None
+            self._tx_1m = _t1 if isinstance(_t1, dict) else {}
         except Exception:
             _QUIET_COUNTS["presence:poll_path_loss_fits"] += 1
             self._pl_fits = {}
+            self._radio_kind = ""
+            self._tx_1m = {}
 
         # ── Build source-to-area and source-to-floor lookups ──────────────
         # Phase 1: read from the positioning fabric (ModelStore) when available.
@@ -3288,13 +3305,15 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                         _all_scanners = _on_floor
 
                     if len(_all_scanners) >= 2:
-                        # Per-tag reference power: iBeacon measured power is a
-                        # genuine RSSI@1m; BLE AD 0x0A radiated power (0..+12
-                        # dBm) is NOT — only accept plausible dBm@1m values.
-                        _tag_ref = None
-                        _tp = self._addr_tx_power.get(addr)
-                        if _tp is not None and -90 <= _tp <= -30:
-                            _tag_ref = float(_tp)
+                        # The device's own strength at 1m (tx_strength.py, ESPresense's order): its own value, an
+                        # iBeacon's advertised one, its type's, its TX Power Level added to the house's, or the
+                        # house's. As a difference from the house's strength, added to every receiver's own value.
+                        _tx_obj = dict(self._known_objs.get(key) or {})
+                        if _tx_obj.get("tx_power") is None and self._addr_tx_power.get(addr) is not None:
+                            _tx_obj["tx_power"] = self._addr_tx_power[addr]
+                        _dev_1m, _dev_src = _tx_strength.strength(_tx_obj, key, _ref, self._tx_1m)
+                        _dev_db = _dev_1m - _ref
+                        _k_cell = [1.0]   # the distance scale of kind "scale" (below), 1 for every other kind
 
                         # ── Two-pass IDW centroid with RF barrier correction ──
                         def _scanner_dists(scanners, ref_pt=None):
@@ -3316,15 +3335,15 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                                         ref_pt[0], ref_pt[1], _best_floor,
                                         self._rf_barriers,
                                     )
-                                # Reference power / exponent: per-receiver fit
-                                # from calibration data when available, else
-                                # the tag's own measured power, else global.
+                                # Strength at 1m / exponent: the receiver's own numbers from calibration
+                                # where it has them, else the settings', each with the device's own
+                                # difference from the house's strength.
                                 _fit = self._pl_fits.get(_s_src)
                                 if _fit:
-                                    _ref_s = float(_fit.get("rssi_1m", _ref))
+                                    _ref_s = float(_fit.get("rssi_1m", _ref)) + _dev_db
                                     _n_s = float(_fit.get("n", _n_exp))
                                 else:
-                                    _ref_s = _tag_ref if _tag_ref is not None else _ref
+                                    _ref_s = _ref + _dev_db
                                     _n_s = _n_exp
                                 _dd = _es_direct.get(_s_src)
                                 if _dd is not None:
@@ -3337,6 +3356,9 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                                     # ADDING the attenuation back (the old -=
                                     # doubled the through-wall error instead).
                                     _d = 10.0 ** ((_ref_s - (_rssi + _att)) / (10.0 * _n_s))
+                                # The device's own strength (radio model kind "scale", tx_scale.py): a scale k on
+                                # every distance, solved per device below. 1 elsewhere.
+                                _d = _d / _k_cell[0]
                                 _d_slant = _d
                                 _d = _slant_to_horizontal(_d, _dz)
                                 _out.append((
@@ -3354,6 +3376,35 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                                 _wt += _w
                             return (_wx / _wt, _wy / _wt) if _wt > 0 else None
 
+                        # Kind "scale" (tx_scale.py, ESPresense Companion's scale): each device's own strength,
+                        # solved beside its place. The scales one step either side of the device's last one are
+                        # tried (every scale on its first solve), each placed as below, and the one with the least
+                        # error is kept for this solve and the next.
+                        _k_cell[0] = 1.0
+                        if self._radio_kind == "scale" and len(_all_scanners) >= 3:
+                            def _place_at(_k):
+                                _k_cell[0] = _k
+                                _q = _idw_centroid(_all_scanners)
+                                if not _q:
+                                    return None, []
+                                if self._rf_barriers:
+                                    _q = _idw_centroid(_all_scanners, ref_pt=_q) or _q
+                                _m = _scanner_dists(_all_scanners, ref_pt=_q if self._rf_barriers else None)
+                                _qx, _qy = _wls_refine(_q[0], _q[1], _m)
+                                if _position_sigma_m(_qx, _qy, _m) > _POSITION_MAX_SIGMA_M:
+                                    _qx, _qy = _q
+                                _k_cell[0] = 1.0
+                                _pairs = []
+                                for (_s_src, _sx, _sy, _rssi, _dz), (_mx, _my, _md, _mw) in zip(
+                                        _all_scanners, _scanner_dists(_all_scanners, ref_pt=(_qx, _qy) if self._rf_barriers else None)):
+                                    _pairs.append((math.sqrt((_qx - _sx) ** 2 + (_qy - _sy) ** 2 + _dz * _dz),
+                                                   math.sqrt(_md * _md + _dz * _dz)))
+                                return (_qx, _qy), _pairs
+                            _k_prev = self._tx_k.get(key)
+                            _k_xy, _k_best = _tx_scale.best(
+                                _place_at, _tx_scale.near(_k_prev) if _k_prev else _tx_scale.SCALES)
+                            self._tx_k[key] = _k_best
+                            _k_cell[0] = _k_best
                         _p1 = _idw_centroid(_all_scanners)
                         if _p1:
                             _p2 = _idw_centroid(_all_scanners, ref_pt=_p1) if self._rf_barriers else _p1
@@ -4572,13 +4623,16 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             {"points": [(float(p[0]), float(p[1])) for p in b.get("points_m") or ()],
              "attenuation_dbm": float(b.get("attenuation_dbm", 6)), "floor_id": str(b.get("floor_id", ""))}
             for b in walls if len(b.get("points_m") or ()) >= 2]
-        return _ho.SpatialSite(
+        site = _ho.SpatialSite(
             positions=dict(self._scanner_positions), fit_sources=set(fit_sources),
             ref=ref, n_exp=n_exp, stack_idx=dict(self._floor_stack_idx),
             abs_z=dict(self._scanner_abs_z), floor_bases=dict(self._floor_bases),
             dev_h=dev_h, barriers=barriers, max_range_m=self._max_range_m,
             kind=_ho.model_kind(self.hass.data.get(DOMAIN, {}).get(DATA_CALIBRATION)),
         )
+        # Each device's own strength at 1m, so the house's test judges what the live solve does (fabric_judge).
+        site.tx_1m = {"devices": dict((getattr(self, "_tx_1m", None) or {}).get("devices") or {})}
+        return site
 
     async def async_heldout(self, max_age_s: float = 600.0) -> dict[str, Any] | None:
         """The held-out result, recomputed in the executor when older than
@@ -4744,6 +4798,7 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._smooth_xy.pop(key, None)
         self._spatial_position.pop(key, None)
         self._spatial_smooth_xy.pop(key, None)
+        self._tx_k.pop(key, None)
         self._beacon_autocal_last.pop(key, None)
         self._beacon_autocal_buf.pop(key, None)
         self._adaptive_last_obs.pop(key, None)
@@ -4805,10 +4860,10 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
         Display-only — the spatial solver's own multilateration in
         _update_positions is the position of record. This mirrors that
-        solver's per-scanner fit selection (self._pl_fits, else the tag's
-        own measured power, else the global setting) so a ring drawn for
-        a scanner here uses the same number the solve itself would have,
-        without touching the solver's WLS/IDW loop to get it.
+        solver's per-scanner fit selection (self._pl_fits, else the global
+        setting, each with the device's own strength, tx_strength.py) so a
+        ring drawn for a scanner here uses the same number the solve itself
+        would have, without touching the solver's WLS/IDW loop to get it.
         """
         if not source_rssi:
             return {}
@@ -4816,23 +4871,15 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         _sd = (_st.data if _st else {}) or {}
         _ref = float(_sd.get("ref_power", DEFAULT_REF_POWER))
         _n_exp = float(_sd.get("path_loss_exp", DEFAULT_PATH_LOSS_EXP))
-        _tag_ref = None
-        _tp = obj.get("tx_power")
-        if _tp is not None:
-            try:
-                _tpf = float(_tp)
-            except (TypeError, ValueError):
-                _tpf = None
-            if _tpf is not None and -90.0 <= _tpf <= -30.0:
-                _tag_ref = _tpf
+        _dev_db = _tx_strength.strength(obj, str(obj.get("key") or ""), _ref, self._tx_1m)[0] - _ref
         out: dict[str, float] = {}
         for src, rssi in source_rssi.items():
             fit = self._pl_fits.get(src)
             if fit:
-                ref_s = float(fit.get("rssi_1m", _ref))
+                ref_s = float(fit.get("rssi_1m", _ref)) + _dev_db
                 n_s = float(fit.get("n", _n_exp))
             else:
-                ref_s = _tag_ref if _tag_ref is not None else _ref
+                ref_s = _ref + _dev_db
                 n_s = _n_exp
             out[src] = round(max(0.0, 10 ** ((ref_s - rssi) / (10.0 * n_s))), 1)
         return out

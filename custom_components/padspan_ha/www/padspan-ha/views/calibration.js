@@ -140,6 +140,8 @@ tuneSavePlanInit({ mapFracToMetres, metresToMapFrac });
 const { renderResults, calTips } = await import(`./calibration_results.js${new URL(import.meta.url).search}`);
 // Basic's links (views/focus.js): which lead out to an expert screen.
 const FOCUS = await import(`./focus.js${new URL(import.meta.url).search}`);
+// Each device's own strength at 1m (T0389).
+const TXS = await import(`./tx_strength_ui.js${new URL(import.meta.url).search}`);
 // The Cleanup card (cleanup_card.js; group robot): the same card is on the robot's card. Optional: without it, none here.
 const CU = await import(`./cleanup_card.js${new URL(import.meta.url).search}`).catch(() => null);
 const { ask } = await import(`./ask.js${new URL(import.meta.url).search}`);
@@ -1770,10 +1772,15 @@ function _roam(ctx, el, cs, calData) {
 // ── Model tab ─────────────────────────────────────────────────────────────────
 // The radio model positions use (fabric_refresh.py): what it was worked out from, and PadSpan's own test of it.
 function _radioModelLine(r) {
-  if (!r || r.why === "too_few" || !["visits", "visits_robot", "pins"].includes(r.kind)) return "";
+  if (!r || r.why === "too_few" || !["visits", "visits_robot", "pins", "scale"].includes(r.kind)) return "";
   const at = (x) => (x && x[r.by]) || {};
   const now = at(r.scores), was = at(r.before);
   const chose = now.room_spots && r.why === "better" ? " " + t("PadSpan's own test chose it: {a} of {m} test spots in the right room, {b} before.", { a: now.rooms_right, m: now.room_spots, b: was.rooms_right }) : "";
+  // Kind "scale" (tx_scale.py): each device's own strength, worked out beside its place, as ESPresense does.
+  if (r.kind === "scale") {
+    return t("Each device's own strength is worked out beside its place, so a loud tag and a quiet tag at one spot are placed alike.")
+      + chose + " " + t("It is worked out again by itself after calibration, a receiver or a wall changes.");
+  }
   // Kind "pins" (pin_tune.py, adaptive learning on): the pinned beacons teach each receiver's numbers.
   if (r.kind === "pins") {
     return tn(r.visits || 0, "Worked out from {n} pinned beacon: each receiver's numbers are set so that the pinned beacons are placed as near their pins as they can be.", "Worked out from {n} pinned beacons: each receiver's numbers are set so that the pinned beacons are placed as near their pins as they can be.")
@@ -6583,6 +6590,8 @@ function _beaconTuneTab(ctx, el, cs, calData) {
           }
           leftCol.appendChild(why);
         }
+        // Its own strength at 1m (views/tx_strength_ui.js): set, cleared, or from its pin when pinned (T0389).
+        leftCol.appendChild(TXS.strengthRow(ctx, bk.key, { pinned: pinnedNow }));
       }
 
       // Actions row

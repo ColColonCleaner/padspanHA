@@ -460,6 +460,7 @@
 "one": "Berechnet aus 1 gepinnten Beacon: Die Werte jedes Empfängers sind so gewählt, dass die gepinnten Beacons so nah wie möglich an ihrem Pin platziert werden.",
 "other": "Berechnet aus {n} gepinnten Beacons: Die Werte jedes Empfängers sind so gewählt, dass die gepinnten Beacons so nah wie möglich an ihrem Pin platziert werden."
 },
+"Each device's own strength is worked out beside its place, so a loud tag and a quiet tag at one spot are placed alike.": "Die eigene Sendestärke jedes Geräts wird zusammen mit seiner Position berechnet, sodass ein lauter und ein leiser Tag an derselben Stelle gleich platziert werden.",
 "It is worked out again by itself as the pinned beacons' readings change, at most once an hour.": "Es wird von selbst neu berechnet, wenn sich die Messwerte der gepinnten Beacons ändern, höchstens einmal pro Stunde.",
 "Points left by beacons that are no longer pinned": "Punkte von Beacons, die nicht mehr gepinnt sind",
 "PadSpan took them by itself at the spot each beacon was pinned at. PadSpan still uses them, though nothing says those beacons are there now. The points you collected yourself are not touched.": "PadSpan hat sie selbst an der Stelle genommen, an der der jeweilige Beacon gepinnt war. PadSpan verwendet sie noch, obwohl nichts sagt, dass diese Beacons jetzt dort sind. Die Punkte, die du selbst gesammelt hast, bleiben unberührt.",

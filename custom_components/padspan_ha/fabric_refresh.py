@@ -287,6 +287,8 @@ def _count(hass, got: dict) -> None:
         vi.count_event_daily(hass, "radio_model:lines")
     elif got["kind"] == "pins":
         vi.count_event_daily(hass, "radio_model:pins")
+    elif got["kind"] == "scale":
+        vi.count_event_daily(hass, "radio_model:scale")
     else:
         vi.count_event_daily(hass, "radio_model:default")
 

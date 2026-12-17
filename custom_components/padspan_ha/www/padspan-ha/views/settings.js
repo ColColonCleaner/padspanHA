@@ -30,6 +30,8 @@ const WALLCARD = await import(`./wall_card.js${new URL(import.meta.url).search}`
 const SCREENSCARD = await import(`./screens_card.js${new URL(import.meta.url).search}`).catch(() => null);
 // Basic's focused views: a link opens one card of a tab (views/focus.js).
 const FOCUS = await import(`./focus.js${new URL(import.meta.url).search}`);
+// Each device type's strength at 1m (views/tx_strength_ui.js, T0389).
+const TXS = await import(`./tx_strength_ui.js${new URL(import.meta.url).search}`).catch(() => null);
 // The first-run question's answers, changed later here (views/first_question.js). Optional like the cards above.
 const FQ = await import(`./first_question.js${new URL(import.meta.url).search}`).catch(() => null);
 // Optional: why Build from plans isn't offered, in the rooms helper's words (Settings → AI).
@@ -2934,6 +2936,14 @@ function _settingsPresence(ctx, el){
     } catch(e){ ctx.toast(t("Reset failed: {why}", { why: ctx.helpers.errorText(e) }), true); }
     finally{ resetAdaptiveBtn.disabled=false; resetAdaptiveBtn.textContent=t("Reset Learned Data"); }
   });
+
+  // Each device type's strength at 1m against the house's (tx_strength.py, ESPresense's types), T0389.
+  if (TXS) put("positioning", el("div",{class:"card","data-focus-part":"tx_strength_types"},[
+    el("div",{class:"h2",style:"margin:0 0 4px"},t("Strength at 1m by device type")),
+    el("div",{class:"muted",style:"font-size:12px;margin-bottom:8px"},
+      t("Tags send at different strengths. Each type below reads this many dB louder or quieter than the house's strength at 1m. A device's own value, set in Calibration → Beacon Tune, and an iBeacon's own advertised value come first.")),
+    TXS.typeTable(ctx),
+  ]));
 
   put("positioning", el("div",{class:"card","data-focus-part":"adaptive_learning"},[
     el("div",{style:"display:flex;align-items:center;gap:8px;margin-bottom:4px"},[
