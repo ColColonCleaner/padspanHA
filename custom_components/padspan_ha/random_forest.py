@@ -399,7 +399,11 @@ class RandomForestLocator:
         # node.indices are positions within each tree's bootstrap sample, so
         # they must be mapped back to original training indices through the
         # tree's sample_idx before dereferencing self._points.
-        vote_pts: list[dict] = []
+        # Each training point's votes, counted by its index in the order of its first vote (T0389): the same votes,
+        # in the same order, as a list of the voting points' dicts, which a pinned beacon's 50 copies at one spot
+        # filled to thousands per query, at each poll, on the event loop.
+        n_pts = len(self._points)
+        counts: dict[int, int] = {}
         for tx, ty in zip(self._x_trees, self._y_trees):
             leaf_x = tx.predict_leaf(qvec)
             leaf_y = ty.predict_leaf(qvec)
@@ -410,31 +414,32 @@ class RandomForestLocator:
             if leaf_y:
                 leaf_indices.update(ty.sample_idx[i] for i in leaf_y.indices)
             for idx in leaf_indices:
-                if idx < len(self._points):
-                    vote_pts.append(self._points[idx])
+                if idx < n_pts:
+                    counts[idx] = counts.get(idx, 0) + 1
 
         # Dominant floor among voting points (metre space only) — mirrors
         # knn_locate's floor grouping so overlapping floors don't cross-vote.
         best_floor = ""
         if self._use_metres:
             floor_votes: dict[str, int] = {}
-            for pt in vote_pts:
-                fl = pt.get("floor_id", "")
+            for idx, c in counts.items():
+                fl = self._points[idx].get("floor_id", "")
                 if fl:
-                    floor_votes[fl] = floor_votes.get(fl, 0) + 1
+                    floor_votes[fl] = floor_votes.get(fl, 0) + c
             best_floor = max(floor_votes, key=lambda f: floor_votes[f]) if floor_votes else ""
 
         room_votes: dict[str, int] = {}
         map_votes: dict[str, int] = {}
-        for pt in vote_pts:
+        for idx, c in counts.items():
+            pt = self._points[idx]
             if best_floor and pt.get("floor_id", "") != best_floor:
                 continue
             rm = pt.get("room", "")
             if rm:
-                room_votes[rm] = room_votes.get(rm, 0) + 1
+                room_votes[rm] = room_votes.get(rm, 0) + c
             mid = pt.get("map_id", "")
             if mid:
-                map_votes[mid] = map_votes.get(mid, 0) + 1
+                map_votes[mid] = map_votes.get(mid, 0) + c
 
         best_room = max(room_votes, key=lambda r: room_votes[r]) if room_votes else ""
         best_map = max(map_votes, key=lambda m: map_votes[m]) if map_votes else ""
