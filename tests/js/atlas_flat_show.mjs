@@ -217,6 +217,18 @@ await tryCase("floors: Other floors, faded ticked here: one floor chosen, the ot
   click(tickOf(k, "other_floors"));
   check("floors: Other floors, faded ticked here: one floor chosen, the others drawn faded at once", alone === 0 && faded > 0 && ghosts() === 0, { alone, faded, back: ghosts() });
 });
+await tryCase("header tip: a tick of Tap a light to switch it tells the host, as it is pressed", async () => {
+  // T0389: the Atlas page's header tip reads the tap line, so the card tells the host at each tick (onShowLine), and
+  // the map is not drawn again for it.
+  kept.clear();
+  const told = [];
+  const k = card(newView(), { slot: "flat-g", onShowLine: (key) => told.push(key) });
+  await openList(k);
+  click(tickOf(k, "light_taps"));
+  click(tickOf(k, "light_taps"));
+  check("header tip: a tick of Tap a light to switch it tells the host, as it is pressed",
+    JSON.stringify(told) === JSON.stringify(["light_taps", "light_taps"]), told);
+});
 await tryCase("floor chips: choosing a floor leaves the page where it is", async () => {
   // T0389: the floor chips change the floor shown and scroll nothing on the page; each floor keeps its own camera.
   kept.clear();

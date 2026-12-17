@@ -27,8 +27,21 @@ def test_the_scale_bar_is_an_ordinary_row_on_a_phone() -> None:
 
 
 def test_the_atlas_header_tip_follows_the_tick_as_it_is_pressed() -> None:
-    lm = (_VIEWS / "lights_map.js").read_text(encoding="utf-8")
-    assert 'if (key === "light_taps") { if (typeof host.onShowLine === "function") host.onShowLine(key); return; }' in lm
+    # The card tells the host at each tick: run in tests/js/atlas_flat_show.mjs (T0389). The Atlas page's own
+    # onShowLine, which rewrites the tip, stays as text.
+    import json
+    import shutil
+    import subprocess
+
+    import pytest
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    res = subprocess.run([node, str(Path(__file__).parent / "js" / "atlas_flat_show.mjs"), str(_WWW)],
+                         capture_output=True, text=True, encoding="utf-8", timeout=120)
+    lines = [ln for ln in res.stdout.strip().splitlines() if ln.startswith("{")]
+    assert lines, res.stderr[-3000:]
+    assert json.loads(lines[-1])["cases"].get("header tip: a tick of Tap a light to switch it tells the host, as it is pressed") is True
     lp = (_WWW / "lights_panel.js").read_text(encoding="utf-8")
     assert ('onShowLine: (key)=>{ if(key === "emergency_button"){ this._render(); return; } '
             "if(this._tipEl) this._tipEl.textContent = this._tipText(); },") in lp
