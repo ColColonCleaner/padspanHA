@@ -97,4 +97,29 @@ await tryCase("save: a change saves ripple_enabled, a failed save puts the switc
   check(name, box2.checked === false && bad.toasts.length === 1 && bad.toasts[0].bad, { checked: box2.checked, toasts: bad.toasts });
 });
 
+// Settings → Enhanced security: off unless the setting is really true, its switch pressed only by an administrator,
+// and a press saves the other state.
+await tryCase("security: off unless really on, an administrator's switch, a press saves the other state", async () => {
+  const name = "security: off unless really on, an administrator's switch, a press saves the other state";
+  const card = (settings, admin, save) => {
+    const ctx = ctxFor({ tier: "pro", advanced_extra_tabs: [], ...settings }, save);
+    ctx.hass.user.is_admin = admin;
+    const root = S.render(ctx);
+    const head = all(root).find(n => n.className === "h2" && n.textContent === "Enhanced security");
+    const box = head && head.parentNode;
+    return { ctx, box, btn: box && all(box).find(n => n.localName === "button") };
+  };
+  const sent = [];
+  const on = card({ enhanced_security: true }, true, async (d) => { sent.push(d); return {}; });
+  check(name, !!on.btn && on.btn.textContent === "On" && !on.btn.disabled, on.btn && [on.btn.textContent, on.btn.disabled]);
+  const truthy = card({ enhanced_security: "yes" }, true);
+  check(name, truthy.btn && truthy.btn.textContent === "Off", truthy.btn && truthy.btn.textContent);
+  const user = card({ enhanced_security: false }, false);
+  check(name, user.btn && user.btn.disabled === true, user.btn && user.btn.disabled);
+  for (const f of (on.btn._listeners.click || []).slice()) await f({});
+  check(name, JSON.stringify(sent) === JSON.stringify([{ enhanced_security: false }]), sent);
+  check(name, /can still view and use PadSpan/.test(on.box.textContent) && /More protections will be added here over time/.test(on.box.textContent),
+    on.box.textContent.slice(0, 300));
+});
+
 console.log(JSON.stringify({ cases, failures }));

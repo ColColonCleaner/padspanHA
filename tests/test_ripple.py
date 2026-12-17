@@ -355,4 +355,5 @@ def test_the_settings_card_is_shown_only_with_ripple_and_saves_its_switch():
     lines = [ln for ln in res.stdout.strip().splitlines() if ln.startswith("{")]
     assert lines, res.stderr[-2000:]
     out = json.loads(lines[-1])
-    assert len(out["cases"]) == 3 and all(out["cases"].values()), out["failures"]
+    ripple = {k: v for k, v in out["cases"].items() if k.startswith(("shown:", "gate:", "save:"))}
+    assert len(ripple) == 3 and all(ripple.values()), out["failures"]
