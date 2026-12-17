@@ -186,14 +186,15 @@ def test_the_findings_card_reads_one_command_and_links_to_the_placement():
     assert "import(`./robovac_findings.js${new URL(import.meta.url).search}`)" in card
 
 
-def test_a_wall_gets_the_robots_state_only():
-    """?kiosk=1: nothing on it may navigate away (the other cards get the same flag)."""
+def test_a_wall_gets_the_robots_state_only(run):
+    """?kiosk=1: nothing on it may navigate away (the other cards get the same flag). The card and its findings run in
+    tests/js/robovac_card.mjs's "wall" case (T0389): the robot's controls, larger, nothing of Setup and results, and a
+    findings card with no link away. A card or findings card that ignores the flag fails it. Each host passes the flag
+    (text)."""
     lp = (_WWW / "lights_panel.js").read_text(encoding="utf-8")
     assert "kiosk:this._kiosk()," in lp
     assert "kiosk: !!ctx.state.kioskMode," in _src("maps.js")
-    card = _src("robovac_card.js")
-    assert "const wall = !!(api && api.kiosk);" in card and card.count("if (wall)") >= 2
-    assert "if (!(api && api.kiosk)) {" in _src("robovac_findings.js")
+    assert run["cases"].get("wall") is True, [f for f in run["failures"] if f.get("name") == "wall"]
 
 
 def test_a_hold_that_moves_on_is_no_hold():
