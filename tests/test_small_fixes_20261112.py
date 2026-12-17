@@ -25,10 +25,23 @@ def test_the_atlas_header_tip_follows_the_tick_as_it_is_pressed() -> None:
 
 
 def test_the_builder_guide_is_seen_once_it_has_opened_itself() -> None:
-    maps = (_VIEWS / "maps.js").read_text(encoding="utf-8")
-    auto = maps[maps.index("if (!ctx.state._lightsTour && !ctx.state._lightsTourAutoChecked) {"):]
-    auto = auto[:auto.index("if (!paid) {")]
-    assert auto.index("ctx.state._lightsTour = { step: 1 };") < auto.index('localStorage.setItem("padspan_ha_lights_tour_seen", "1")')
+    """tests/js/maps_builder_guide.mjs draws Mapping → Atlas builder on two new pages with one localStorage (T0389):
+    the first opens the guide by itself and marks it seen at once, so the second, after the guide was left open,
+    opens none. With the guide marked seen only on close, two cases fail."""
+    import json
+    import shutil
+    import subprocess
+
+    import pytest
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    res = subprocess.run([node, str(Path(__file__).parent / "js" / "maps_builder_guide.mjs"), str(_VIEWS)],
+                         capture_output=True, text=True, encoding="utf-8", timeout=120)
+    lines = [ln for ln in res.stdout.strip().splitlines() if ln.startswith("{")]
+    assert lines, res.stderr[-2000:]
+    out = json.loads(lines[-1])
+    assert len(out["cases"]) == 5 and not out["failures"], out
 
 
 def test_one_receiver_is_not_receivers() -> None:

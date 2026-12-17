@@ -286,23 +286,30 @@ def test_rotation_is_bounded_to_the_stored_range():
 # 4. Editing one property must not destroy another
 # ---------------------------------------------------------------------------
 
-def test_moving_a_light_keeps_unsaved_sizing():
+@pytest.fixture(scope="module")
+def drag_run() -> dict:
+    """tests/js/atlas_light_drag.mjs drags a light on a stand-in Atlas builder stage (maps.js _wireLightsBuild)."""
+    if _NODE is None:
+        pytest.skip("node is not installed")
+    res = subprocess.run([_NODE, str(Path(__file__).parent / "js" / "atlas_light_drag.mjs"), str(_ROOT / "www" / "padspan-ha")],
+                         capture_output=True, text=True, encoding="utf-8", timeout=120)
+    lines = [ln for ln in res.stdout.strip().splitlines() if ln.startswith("{")]
+    assert lines, res.stderr[-3000:]
+    return json.loads(lines[-1])["cases"]
+
+
+def test_moving_a_light_keeps_unsaved_sizing(drag_run):
     """Move and resize write to the same draft entry.
 
     The move handler rebuilt that entry from the COMMITTED model, so any
     sizing or rotation done since the last save was thrown away: shape a
     valance, nudge it half a metre, and it snapped back to a default marker.
+    Run (T0389): a drag keeps the draft's unsaved size, turn and colour, and a
+    plain tap writes no draft. Seeded from the committed model only, it fails.
     """
-    src = (_VIEWS / "maps.js").read_text(encoding="utf-8")
-    # The move handler is the one that writes x_m/y_m from a pointer drag.
-    blk = src[src.index("const [x_mRaw, y_mRaw] = frame.isoInv("):]
-    blk = blk[:blk.index("draft[eid] = {")]
-    prev_expr = blk[blk.index("const prev"):]
-    prev_expr = prev_expr[:prev_expr.index(";")]
-    assert "draft[eid]" in prev_expr, (
-        "the move handler seeds its draft entry from the committed model "
-        "only, so an unsaved resize is overwritten:\n" + prev_expr
-    )
+    for name in ("drag: a move keeps the unsaved size, turn and colour", "drag: the light moved",
+                 "drag: a plain tap toggles the light and writes no draft"):
+        assert drag_run.get(name) == "ok", (name, drag_run.get(name))
 
 
 # ---------------------------------------------------------------------------
@@ -373,7 +380,7 @@ def test_a_lights_floor_comes_from_its_room_first():
     )
 
 
-def test_an_outdoor_room_anchors_no_placement_path():
+def test_an_outdoor_room_anchors_no_placement_path(drag_run):
     """2026-09-14: a sensor whose HA area is the Shed (Outside floor)
     could not be placed "on a floor, just outside a room". Outdoors is not a
     storey and the stack never draws it, so every path that took the floor
@@ -381,7 +388,9 @@ def test_an_outdoor_room_anchors_no_placement_path():
     back off the map. All three builder paths — the drag's _floorIdForLight,
     the drop-marker pin (onDropPlace) and the queue's tap-the-map — must skip
     an outdoor floor for BOTH the room and the prior placement, and the shared
-    rule must be the one import, not three hand-copies."""
+    rule must be the one import, not three hand-copies. The drag runs (T0389): a light in an outdoor room, with an
+    outdoor placement, takes no outdoor floor. The pin and the tap are still read as text."""
+    assert drag_run.get("drag: an outdoor room and an outdoor placement give no outdoor floor") == "ok", drag_run
     src = (_VIEWS / "maps.js").read_text(encoding="utf-8")
     imp = src[:src.index("await import(`./lights_map.js")]
     assert "isOutdoorFloorId" in imp[imp.rindex("const {"):], (
@@ -411,8 +420,10 @@ def test_an_outdoor_room_anchors_no_placement_path():
         "_floorZAtVb must hit-test the plate by geometry, not by pointer events")
 
 
-def test_both_write_paths_pin_the_floor_to_the_room():
-    """The position drag and the transform commit both store a floor."""
+def test_both_write_paths_pin_the_floor_to_the_room(drag_run):
+    """The position drag and the transform commit both store a floor. The drag runs (T0389): the dragged light takes
+    its room's floor, not the floor of the height it is drawn at. The transform commit is still read as text."""
+    assert drag_run.get("drag: the light takes its room's floor, not the drawn height's") == "ok", drag_run
     src = (_VIEWS / "maps.js").read_text(encoding="utf-8")
     body = src[src.index("function _wireLightsBuild"):]
     assert body.count("_floorIdForLight(") >= 2, (
