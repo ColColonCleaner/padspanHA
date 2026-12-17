@@ -59,16 +59,19 @@ def test_a_room_move_carries_only_the_walls_on_its_own_outline() -> None:
     assert got["pts"] == [[1, 0.02], [3, -0.03]]         # its corners before the move, copied
 
 
+@pytest.mark.skipif(_NODE is None, reason="node is not installed")
 def test_the_rigid_move_moves_them_and_saving_is_unchanged() -> None:
-    src = _MAPS.read_text(encoding="utf-8")
-    drag = src[src.index("// Selected: drag moves the whole selection rigidly"):src.index("svg.appendChild(elS);")]
-    assert "const carried = _barriersOnRooms(barDraft, Object.values(snap)," in drag
-    assert "barDraft[c.i].points_m = c.pts.map(" in drag and "if (barSetters[c.i]) barSetters[c.i]();" in drag
-    # A corner drag (reshape) carries nothing: only the rigid move does.
-    handle = src[src.index("const mkHandle = (idx, mx, my, title) => {"):src.index("handleEls.push({ room, idx, elDiv: h });")]
-    assert "barDraft" not in handle
-    # Saved by the existing Save corrections, matched by id with its links kept.
-    assert "barrier: { ..._barById.get(b.id), floor_id: floorId, points_m: b.points_m }," in src
+    """tests/js/maps_layout_rooms.mjs draws Mapping → Layout and drags as the tab wires it (T0389): a selected room
+    dragged as a whole carries the wall on its own outline, never the wall it shares with a room left in place or
+    another room's wall; a corner dragged carries no wall; Save corrections sends a moved wall as its stored record.
+    With the rigid move carrying nothing, the carry case fails."""
+    res = subprocess.run([_NODE, str(Path(__file__).parent / "js" / "maps_layout_rooms.mjs"), str(_MAPS.parent)],
+                         capture_output=True, text=True, encoding="utf-8", timeout=120)
+    lines = [ln for ln in res.stdout.strip().splitlines() if ln.startswith("{")]
+    assert lines, res.stderr[-3000:]
+    cases = json.loads(lines[-1])["cases"]
+    ran = {k: v for k, v in cases.items() if k.startswith(("move:", "corner:", "save:"))}
+    assert len(ran) == 8 and all(v == "ok" for v in ran.values()), ran
 
 
 def test_save_takes_live_aboards_doors_and_windows_with_the_rooms_it_saved() -> None:

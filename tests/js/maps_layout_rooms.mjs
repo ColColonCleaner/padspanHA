@@ -153,6 +153,70 @@ try {
     const set = sent.filter(m => m.type === "padspan_ha/fabric_rf_barrier_set").map(m => m.barrier);
     check("save: the moved wall goes as its stored record with the new points", set, [{ ...door, floor_id: "main", points_m: [[3.5, 0], [3.5, 4]] }]);
   }
+  // A room dragged as a whole carries the walls drawn on its own outline, never a wall it shares with a room left in
+  // place or a wall on another room; a corner dragged carries no wall. The drag runs as the tab wires it: a press on
+  // the selected room's shape, then moves and a release on the window, over a laid-out overlay 800 by 600 pixels.
+  {
+    const proto = Object.getPrototypeOf(document.createElement("div"));
+    Object.defineProperty(proto, "isConnected", { configurable: true, get() {
+      for (let n = this; n; n = n.parentNode) { const p = n.parentNode; if (!p) return n === document; if (!p.children.includes(n)) return false; }
+      return false;
+    } });
+    const rect0 = proto.getBoundingClientRect;
+    proto.getBoundingClientRect = function () {
+      return String(this.className || "").includes("mapoverlay") ? { left: 0, top: 0, width: 800, height: 600, right: 800, bottom: 600 }
+        : (rect0 ? rect0.call(this) : { left: 0, top: 0, width: 0, height: 0 });
+    };
+    const winL = {};
+    globalThis.addEventListener = (type, fn) => { (winL[type] ||= []).push(fn); };
+    globalThis.removeEventListener = (type, fn) => { winL[type] = (winL[type] || []).filter(f => f !== fn); };
+    const mouse = (type, x, y) => ({ type, button: 0, clientX: x, clientY: y, shiftKey: false, altKey: false, preventDefault() {}, stopPropagation() {} });
+    const dragFrom = (node, dx) => {
+      for (const f of (node._listeners.mousedown || []).slice()) f(mouse("mousedown", 100, 100));
+      for (const f of (winL.mousemove || []).slice()) f(mouse("mousemove", 100 + dx, 100));
+      for (const f of (winL.mouseup || []).slice()) f(mouse("mouseup", 100 + dx, 100));
+    };
+    const bars = [
+      { id: "open_north", name: "Loft edge", floor_id: "main", material: "open", points_m: [[1, 0.02], [3, -0.03]] },
+      { id: "shared", name: "Shared", floor_id: "main", material: "brick", points_m: [[4.05, 0.5], [4.05, 2.5]] },
+      { id: "b_door", name: "B door", floor_id: "main", material: "wood", points_m: [[5, 3], [6, 3]] },
+    ];
+    // The first draw opens the floor's draft; the room is chosen after it, as a click chooses it.
+    const open = async () => { root = maps.render(ctx); await flush(); state.maps._roomsSel = ["A"]; root = maps.render(ctx); document.body.replaceChildren(root); await flush(); };
+    state.maps = { list: state.maps.list };
+    state.model = { ...state.model, room_geometry_m: { A: rect(0, 0, 4, 3), B: rect(4.1, 0, 8, 3) }, rf_barriers_m: JSON.parse(JSON.stringify(bars)) };
+    await open();
+    const ms2 = state.maps;
+    const shape = all(root).find(n => n.localName === "polygon" && n.getAttribute("data-room-handle") === "1");
+    check("move: the selected room's shape can be dragged", !!shape, true);
+    if (shape) {
+      const x0 = ms2._roomsDraft.A.points_m[0][0];
+      dragFrom(shape, 80);
+      const dx = Math.round((ms2._roomsDraft.A.points_m[0][0] - x0) * 1000) / 1000;
+      const wallX = (id) => ms2._roomsBarrierDraft.find(b => b.id === id).points_m.map(p => p[0]);
+      check("move: the room moved", dx > 0, true);
+      check("move: the wall on its own outline moved with it", wallX("open_north").map(x => Math.round(x * 1000) / 1000),
+        [1 + dx, 3 + dx].map(x => Math.round(x * 1000) / 1000));
+      check("move: the shared wall and the other room's wall stayed", [wallX("shared"), wallX("b_door")], [[4.05, 4.05], [5, 6]]);
+    }
+    // A corner of the selected room, dragged: the room changes shape, and no wall moves.
+    state.maps = { list: state.maps.list };
+    state.model = { ...state.model, room_geometry_m: { A: rect(0, 0, 4, 3), B: rect(4.1, 0, 8, 3) }, rf_barriers_m: JSON.parse(JSON.stringify(bars)) };
+    await open();
+    const ms3 = state.maps;
+    const corner = all(root).find(n => n.localName === "div" && String(n.title || "").startsWith("A corner 2"));
+    check("corner: the selected room offers its corners", !!corner, true);
+    if (corner) {
+      const before = JSON.stringify(ms3._roomsBarrierDraft);
+      const c0 = JSON.stringify(ms3._roomsDraft.A.points_m[1]);
+      for (const f of (corner._listeners.mousedown || []).slice()) f({ ...mouse("mousedown", 100, 100), altKey: true });
+      for (const f of (winL.mousemove || []).slice()) f({ ...mouse("mousemove", 180, 100), altKey: true });
+      for (const f of (winL.mouseup || []).slice()) f(mouse("mouseup", 180, 100));
+      check("corner: a corner drag reshapes the room and carries no wall",
+        [JSON.stringify(ms3._roomsDraft.A.points_m[1]) !== c0, JSON.stringify(ms3._roomsBarrierDraft) === before], [true, true]);
+    }
+    document.body.replaceChildren();
+  }
 } catch (e) {
   failures.push(String(e && e.stack || e));
 }
