@@ -235,6 +235,14 @@ const _liveTimeReady = import(`./views/live_time.js?b=${BUILD_ID}`)
   .then(m => { LIVE_TIME = m; return m; })
   .catch(err => { console.warn("PadSpan: live_time module failed to load", err); return null; });
 
+// A device's own strength at 1m and a pinned beacon's height, for the device dialog (T0389). Until each lands, the
+// dialog draws without its row.
+let TX_STRENGTH_UI = null, PIN_HEIGHT_UI = null;
+import(`./views/tx_strength_ui.js?b=${BUILD_ID}`).then(m => { TX_STRENGTH_UI = m; })
+  .catch(err => { console.warn("PadSpan: tx_strength_ui module failed to load", err); });
+import(`./views/pin_height_ui.js?b=${BUILD_ID}`).then(m => { PIN_HEIGHT_UI = m; })
+  .catch(err => { console.warn("PadSpan: pin_height_ui module failed to load", err); });
+
 // One sortable table (views/data_table.js): a default order for each table, and headers that sort (T0389).
 let DATA_TABLE = null;
 import(`./views/data_table.js?b=${BUILD_ID}`)
@@ -5237,6 +5245,12 @@ class PadSpanHaApp extends HTMLElement {
           el("span", {style:"color:#52b788"}, t("{pct}% confidence", { pct: Math.round(obj.knn_confidence * 100) })),
         ]));
       }
+      // Its own strength at 1m, and a pinned beacon's height above its floor (views/tx_strength_ui.js,
+      // views/pin_height_ui.js, T0389): the same rows as Calibration → Beacon Tune's.
+      const _detKey = obj.key || obj.address || "";
+      const _detPinned = !!(((this.state.model && this.state.model.beacon_positions_m) || {})[_detKey]);
+      if (_detKey && TX_STRENGTH_UI) statusItems.push(TX_STRENGTH_UI.strengthRow(this._ctx(), _detKey, { pinned: _detPinned }));
+      if (_detKey && _detPinned && PIN_HEIGHT_UI) statusItems.push(PIN_HEIGHT_UI.heightRow(this._ctx(), _detKey));
       if (statusItems.length) {
         body.appendChild(el("div", {}, [
           el("div", {style:"font-weight:600;margin-bottom:4px"}, t("Status")),

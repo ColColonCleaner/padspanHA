@@ -100,6 +100,7 @@ STATE_LEFT_OUT = {
     "_tx_1m": "calibration's strengths at 1m read each poll",
     "_last_source_to_area": "scanner areas read each poll",
     "_pin_rooms": "the pins read each poll",
+    "_pin_heights": "the pins read each poll",
     # The object as last listed: the same dict the poll returned (recorded as
     # the object's result); only its "_stale" mark is state, recorded as stale.
     "_known_objs": "recorded as result and stale",

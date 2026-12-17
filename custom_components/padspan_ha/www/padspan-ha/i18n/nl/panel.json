@@ -543,5 +543,9 @@
 "Too few receivers hear it on its floor to work it out.": "Te weinig ontvangers op zijn verdieping horen het om het te berekenen.",
 "{type}: dB against the house's strength": "{type}: dB ten opzichte van de sterkte van het huis",
 "set; default {d} dB": "ingesteld; standaard {d} dB",
-"default": "standaard"
+"default": "standaard",
+"Height above its floor in metres": "Hoogte boven zijn verdieping in meters",
+"Height above its floor: {z} m": "Hoogte boven zijn verdieping: {z} m",
+"Height above its floor: not set, so it counts as a carried device": "Hoogte boven zijn verdieping: niet ingesteld, dus het telt als een gedragen apparaat",
+"A height is between 0 and 10 m.": "Een hoogte ligt tussen 0 en 10 m."
 }

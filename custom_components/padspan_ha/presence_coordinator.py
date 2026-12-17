@@ -1371,6 +1371,8 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # (rebuilt each poll). Their room is the pin's: the vote does not
         # change it (_smooth_room).
         self._pin_rooms: dict[str, str] = {}
+        # {key: height above its floor (m)} — this poll's pinned objects whose height the owner gave
+        self._pin_heights: dict[str, float] = {}
 
         # Suspend: when set, use only raw radio + spatial centroid (no k-NN, no adaptive)
         self._suspend_until: float = 0.0  # monotonic timestamp when suspend ends
@@ -1977,6 +1979,8 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                         "floor_id": _bk_pos.get("floor_id", ""),
                         "x_m": _bk_pos.get("x_m"),
                         "y_m": _bk_pos.get("y_m"),
+                        # Its height above its floor, when the owner gave one (fabric beacon_heights_m).
+                        "z_m": _bk_pos.get("z_m"),
                     }
         except Exception:
             _QUIET_COUNTS["presence:poll_pinned_beacons"] += 1
@@ -2057,6 +2061,12 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._pin_rooms = {
             _pk: _pp["room"] for _pk, _pp in _pinned.items()
             if _pp["room"] and (_pp["room"] in _fabric_rooms or _pp["room"] in self._room_centroids)
+        }
+        # Pinned objects whose height above their floor is known: their solve takes it in place of the assumed
+        # carry height of a person's device (assumed_device_height_m).
+        self._pin_heights = {
+            _pk: float(_pp["z_m"]) for _pk, _pp in _pinned.items()
+            if isinstance(_pp.get("z_m"), (int, float)) and not isinstance(_pp.get("z_m"), bool) and 0.0 <= _pp["z_m"] <= 10.0
         }
 
         def _object_loop() -> None:
@@ -3272,7 +3282,8 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
                     # Assumed device height: carry height above the estimated
                     # floor's walking surface (pocketed phone ~1.0 m).
-                    _dev_abs_z = self._floor_bases.get(_best_floor, 0.0) + _dev_h
+                    # A pinned device whose height is known sits at it (self._pin_heights).
+                    _dev_abs_z = self._floor_bases.get(_best_floor, 0.0) + self._pin_heights.get(key, _dev_h)
                     # ESPresense nodes publish a node-calibrated distance —
                     # use it directly instead of the global path-loss model.
                     # Slab penalty translates to distance space as a
@@ -4777,6 +4788,7 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._room_alert_held.pop(key, None)
         self._room_alert_reported.pop(key, None)
         self._pin_rooms.pop(key, None)      # rebuilt every poll from the pins
+        self._pin_heights.pop(key, None)    # the same
         # Out of its device group (rebuilt every poll, but not before the
         # next one, and an unlabelled key is its own group).
         self._prev_groups.pop(key, None)
@@ -5227,6 +5239,9 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     "y_m": pin.get("y_m"),
                     "floor_id": pin.get("floor_id", ""),
                     "room": self._autocal_room(pin, obj),
+                    # Its height above its floor, when known: the fits read each point at its own height.
+                    **({"device_height_m": float(pin["z_m"])} if isinstance(pin.get("z_m"), (int, float))
+                       and not isinstance(pin.get("z_m"), bool) else {}),
                     "label": f"[auto] {obj.get('user_label') or key}",
                     "device_id": key,
                     "duration_s": 10,

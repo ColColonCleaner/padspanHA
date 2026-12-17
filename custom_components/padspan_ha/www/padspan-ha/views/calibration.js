@@ -142,6 +142,8 @@ const { renderResults, calTips } = await import(`./calibration_results.js${new U
 const FOCUS = await import(`./focus.js${new URL(import.meta.url).search}`);
 // Each device's own strength at 1m (T0389).
 const TXS = await import(`./tx_strength_ui.js${new URL(import.meta.url).search}`);
+// A pinned beacon's height above its floor (T0389).
+const PH = await import(`./pin_height_ui.js${new URL(import.meta.url).search}`);
 // The Cleanup card (cleanup_card.js; group robot): the same card is on the robot's card. Optional: without it, none here.
 const CU = await import(`./cleanup_card.js${new URL(import.meta.url).search}`).catch(() => null);
 const { ask } = await import(`./ask.js${new URL(import.meta.url).search}`);
@@ -6596,6 +6598,8 @@ function _beaconTuneTab(ctx, el, cs, calData) {
         }
         // Its own strength at 1m (views/tx_strength_ui.js): set, cleared, or from its pin when pinned (T0389).
         leftCol.appendChild(TXS.strengthRow(ctx, bk.key, { pinned: pinnedNow }));
+        // A pinned beacon's height above its floor (views/pin_height_ui.js, T0389).
+        if (pinnedNow) leftCol.appendChild(PH.heightRow(ctx, bk.key));
       }
 
       // Actions row

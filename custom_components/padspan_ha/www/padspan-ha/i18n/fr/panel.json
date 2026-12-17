@@ -543,5 +543,9 @@
 "Too few receivers hear it on its floor to work it out.": "Trop peu de récepteurs l’entendent à son étage pour la calculer.",
 "{type}: dB against the house's strength": "{type} : dB par rapport à la puissance de la maison",
 "set; default {d} dB": "réglé ; par défaut {d} dB",
-"default": "par défaut"
+"default": "par défaut",
+"Height above its floor in metres": "Hauteur au-dessus de son étage en mètres",
+"Height above its floor: {z} m": "Hauteur au-dessus de son étage : {z} m",
+"Height above its floor: not set, so it counts as a carried device": "Hauteur au-dessus de son étage : non réglée, il compte donc comme un appareil porté",
+"A height is between 0 and 10 m.": "Une hauteur est comprise entre 0 et 10 m."
 }

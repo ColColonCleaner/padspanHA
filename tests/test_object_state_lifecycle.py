@@ -72,6 +72,7 @@ OBJECT_STATE: frozenset[str] = frozenset({
     "_clear_run",                       # how many polls in a row a move has been clear
     "_advert_gap",                      # by address: each scanner's longest recent advert gap
     "_pin_rooms",                       # this poll's pinned objects shown in their pin's room (rebuilt every poll)
+    "_pin_heights",                     # this poll's pinned objects' heights above their floor (rebuilt every poll)
     "_room_floor_state", "_solve_floor",  # positioning_room_floor: the room's floor on its own, the solve's own floor
 })
 
