@@ -150,6 +150,7 @@ const { ask } = await import(`./ask.js${new URL(import.meta.url).search}`);
 const DT = await import(`./data_table.js${new URL(import.meta.url).search}`);
 const RD = await import(`./readings.js${new URL(import.meta.url).search}`);
 const LT = await import(`./live_time.js${new URL(import.meta.url).search}`);
+const PARTS = await import(`./parts.js${new URL(import.meta.url).search}`);
 const CP = await import(`./cal_points.js${new URL(import.meta.url).search}`);
 const { isPinnedIn, beaconFill } = await import(`./map_marks.js${new URL(import.meta.url).search}`);
 
@@ -5951,38 +5952,30 @@ function _beaconTuneTab(ctx, el, cs, calData) {
     (snap?.objects?.list || []).map(o => [o.key, o.x_m, o.y_m, o.floor_id, o.room]),
     (snap?.ble?.radios || []).map(r => r.source),
     (snap?.objects?.receiver_beacons || []).map(o => [o.key, o.x_m, o.y_m])]);
-  let _mapSigDrawn = _mapSig();
-  // A press held in the tab: no part is drawn again under it, so no click is lost to a redraw. A press released
-  // outside the tab counts for 10 s at most.
-  let _pressAt = 0;
-  wrap.addEventListener("pointerdown", () => { _pressAt = Date.now(); });
-  wrap.addEventListener("pointerup", () => { _pressAt = 0; });
-  wrap.addEventListener("pointercancel", () => { _pressAt = 0; });
-  // A select or a text field with the focus inside a part keeps that part as it is: a redraw would close the list
-  // or take the caret. A focused checkbox or button holds nothing back.
-  const _typingIn = (part) => {
-    const root = typeof wrap.getRootNode === "function" ? wrap.getRootNode() : null;
-    const ae = root && root.activeElement;
-    if (!ae || !part || typeof part.contains !== "function" || !part.contains(ae)) return false;
-    const tag = ae.tagName || "";
-    return tag === "SELECT" || tag === "TEXTAREA"
-      || (tag === "INPUT" && !/^(checkbox|radio|button|submit|range)$/i.test(ae.type || ""));
-  };
-  ctx.state._liveParts = { view: "calibration", update: () => {
-    if (!infoCard.isConnected) return;
-    // Every part reads the current poll: the map, the info bar, both lists and the picker (T0389). Only the RSSI and
-    // the age were kept current before, and the rest waited for the next full draw, such as a focus change.
-    snap = (ctx.state.live && ctx.state.live.snapshot) || snap;
-    _allTracked = _trackedNow();
-    _followLiveBeacons();
-    if (!bs._dragging && !bs._confirming && !(_pressAt && Date.now() - _pressAt < 10000)) {
-      const sig = _mapSig();
-      if (sig !== _mapSigDrawn) { _mapSigDrawn = sig; _refreshSVG(); }
-      if (!_typingIn(infoCard)) _refreshInfo();
-      if (!_typingIn(availCard)) _refreshAvailable();
-      if (!_typingIn(beaconListCard)) _refreshBeaconList();
-      if (!_typingIn(bkSel)) _fillPicker();
-    }
+  // Every part reads the current poll: the map, the info bar, both lists and the picker (T0389). Only the RSSI and
+  // the age were kept current before, and the rest waited for the next full draw, such as a focus change. The guards
+  // are views/parts.js livePage's: a press held in the tab, a drag or an open question hold every part back, and a
+  // focused select or text field holds its own part. The map is drawn again only when its data changed.
+  PARTS.registerLive(ctx, "calibration", PARTS.livePage({
+    root: infoCard,
+    press: PARTS.pressGuard(wrap),
+    hold: () => !!(bs._dragging || bs._confirming),
+    before: () => {
+      snap = (ctx.state.live && ctx.state.live.snapshot) || snap;
+      _allTracked = _trackedNow();
+      _followLiveBeacons();
+    },
+    parts: [
+      { name: "map", node: null, sig: _mapSig, draw: () => _refreshSVG() },
+      { name: "info", node: infoCard, draw: () => _refreshInfo() },
+      // Built further down this tab: their nodes are read at each update.
+      { name: "available", node: () => availCard, draw: () => _refreshAvailable() },
+      { name: "beacons", node: () => beaconListCard, draw: () => _refreshBeaconList() },
+      { name: "picker", node: bkSel, draw: () => _fillPicker() },
+    ],
+    after: () => _rewriteLiveMarks(),
+  }));
+  function _rewriteLiveMarks() {
     const list = (snap && snap.objects && snap.objects.list) || [];
     const byKey = new Map(list.map(o => [o.key, o]));
     const kept = _liveMarks.filter(m => m.node.isConnected);
@@ -5997,7 +5990,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
         if (at != null) m.node.setAttribute("data-since", String(Math.round(at)));
       }
     }
-  } };
+  }
   infoCard.style.cssText = "background:#0d1f14;border:1px solid var(--ps-line);border-radius:8px;padding:10px 14px;font-size:12px;color:var(--ps-text-mint);min-height:24px";
   function _refreshInfo() {
     if (!bs.selectedBk) {

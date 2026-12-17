@@ -731,6 +731,7 @@ UI_ERROR_HELPERS: frozenset[str] = frozenset({
     "tx_strength_ui",                               # each device's and type's strength at 1m (T0389)
     "pin_height_ui",                                # a pinned beacon's height above its floor (T0389)
     "colour_tokens",                                # the colour tokens on the document's root (T0389)
+    "parts",                                        # a page as parts, each drawn again on its own (T0389)
     "readings",                                     # a collection's receivers, strongest first (T0389)
     "cleanup_card",                                 # the Cleanup card, on the robot's card and in Calibration (2026-12-11)
     "screens_card", "screens_client",               # Open screens (screens.py): Settings' card, and the page as a screen
