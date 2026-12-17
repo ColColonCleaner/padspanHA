@@ -194,9 +194,16 @@ def test_page_shows_text_never_html_and_joins_only_when_on():
 
 def test_a_screens_open_time_counts_up():
     # How long a screen is open counts up in the one age format (views/live_time.js, T0389), not a rounded word
-    # that stays fixed between loads.
-    card = (WWW / "views" / "screens_card.js").read_text(encoding="utf-8")
-    assert "LT.liveAge(Date.now() - Number(openS) * 1000" in card and "function ago(" not in card
+    # that stays fixed between loads. Run in tests/js/screens_card_open.mjs with a clock it sets; a fixed word fails it.
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    res = subprocess.run([node, str(Path(__file__).parent / "js" / "screens_card_open.mjs"), str(WWW / "views")],
+                         capture_output=True, text=True, encoding="utf-8", timeout=60)
+    lines = [ln for ln in res.stdout.strip().splitlines() if ln.startswith("{")]
+    assert lines, res.stderr[-3000:]
+    out = json.loads(lines[-1])
+    assert len(out["cases"]) == 2 and not out["failures"], out
 
 
 def test_registered():
