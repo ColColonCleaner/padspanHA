@@ -1037,10 +1037,23 @@ def test_a_commit_on_a_home_with_no_3d_file_makes_it_and_its_backup_says_there_w
 
 def test_the_settings_row_is_an_administrators_under_the_switch_and_says_what_undo_does():
     src = (_PKG / "www" / "padspan-ha" / "views" / "settings.js").read_text(encoding="utf-8")
-    assert 'ctx.hass.user.is_admin && settings.ai_plans_enabled === true) under.appendChild(_planAiLastRow(ctx, el))' in src
     body = src[src.index("function _planAiLastRow(ctx, el){"):src.index("function _atlas3dLibraryRows(")]
-    assert 'wsCall("padspan_ha/plan_ai_sessions_get")' in body and 'wsCall("padspan_ha/plan_ai_undo", { batch_id: u.id })' in body
-    assert "Last plan session:" in body and "Anything you changed since is left as it is." in body and "padspan-ha-house3d-changed" in body
+    assert "Anything you changed since is left as it is." in body
+    # Drawn in tests/js/settings_plan_build_why.mjs (T0389): an administrator's row under the research switch, its
+    # Undo sending that batch's undo and telling each open Live Aboard; none with the switch off. Each fails a mutant.
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    repo = _PKG.parents[1]
+    res = subprocess.run([node, str(repo / "tests" / "js" / "settings_plan_build_why.mjs"), str(repo)],
+                         capture_output=True, text=True, encoding="utf-8", timeout=120)
+    got = json.loads(res.stdout.strip().splitlines()[-1])
+    for name in ("last session: an administrator's row, and its Undo sends that batch's undo and tells Live Aboard",
+                 "last session: none with the research switch off, and nothing asked"):
+        assert got.get(name, {}).get("ok") is True, (name, got.get(name))
 
 
 # ═══ the gates ═══════════════════════════════════════════════════════════════

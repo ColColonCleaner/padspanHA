@@ -853,14 +853,24 @@ def test_saves_and_undos_report_counts_only(monkeypatch, tmp_path, disk):
 def test_settings_keeps_the_undo_reachable_when_the_ai_stops_qualifying():
     src = (_ROOT / "www" / "padspan-ha" / "views" / "settings.js").read_text(encoding="utf-8")
     row = src[src.index("function _planBuildRow("):src.index("function _planAiLastRow(")]
-    assert "const undo = info && info.master && info.undo ? info.undo : null;" in row and 'box.style.display = ok || undo || rundo || why ? "" : "none";' in row
-    assert "if (undo) box.appendChild(undoRow(undo, false)); if (rundo) box.appendChild(undoRow(rundo, false, true)); return;" in row   # drawn while locked
-    assert row.index("if (!ok) {") < row.index("if (undo) box.appendChild(undoRow(undo, false));")   # under the line saying why (tests/js/settings_plan_build_why.mjs)
-    assert 'cmd: "padspan_ha/plan_build_rooms_undo"' in row and 'title: t("Undo this rooms session (experimental)")' in row   # Stage 2's too, the same row
-    # 2026-11-12: the rooms helper's undo runs its own one copy (ai_wizard_offer.undoHelperRooms, sent as the helper's);
-    # the others send their one command (settings_plan_build_why.mjs runs both).
-    assert 'cmd: "padspan_ha/plan_build_undo"' in row and "ctx.actions.wsCall(K.cmd, { session: u.session })" in row
+    assert 'title: t("Undo this rooms session (experimental)")' in row   # Stage 2's too, the same row
+    # 2026-11-12: the rooms helper's undo runs its own one copy (ai_wizard_offer.undoHelperRooms, sent as the helper's).
     assert 'kind === "helper" && AIWO ? AIWO.undoHelperRooms(ctx, u)' in row
+    # Drawn in tests/js/settings_plan_build_why.mjs (T0389): with the AI no longer qualifying, the line-up undo stays,
+    # under the line that says why, and its press sends that session's one command. Dropped from the locked draw, it
+    # fails.
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    repo = Path(__file__).resolve().parents[1]
+    res = subprocess.run([node, str(repo / "tests" / "js" / "settings_plan_build_why.mjs"), str(repo)],
+                         capture_output=True, text=True, encoding="utf-8", timeout=120)
+    got = json.loads(res.stdout.strip().splitlines()[-1])
+    for name in ("locked undo: the undo stays, under the line that says why", "locked undo: its press sends that session's undo"):
+        assert got.get(name, {}).get("ok") is True, (name, got.get(name))
     assert 'title: t("Undo this line-up session (experimental)")' in row and "K.title)" in row
     assert "In this version it proposes only" not in row
 
