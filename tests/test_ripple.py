@@ -344,12 +344,15 @@ def test_the_picker_says_which_sensor_is_ripples():
     assert json.loads(out.stdout) == ["a · Ripple room", "b · Ripple device", "c · Ripple link", "d", "a"]
 
 
+@pytest.mark.skipif(_NODE is None, reason="node not installed")
 def test_the_settings_card_is_shown_only_with_ripple_and_saves_its_switch():
-    src = (_VIEWS / "settings.js").read_text(encoding="utf-8")
-    assert ('if (settings.ripple && settings.ripple.addon) put("integrations", _rippleCard(ctx, el, settings));'
-            in src)
-    card = src[src.index("export function _rippleCard"):]
-    card = card[:card.index("\n}\n") if "\n}\n" in card else card.index("\r\n}\r\n")]
-    assert "const allowed = addonAllowed(settings, addon);" in card and "toggle.disabled = !allowed;" in card
-    assert "settingsSet({ ripple_enabled: toggle.checked })" in card
-    assert "proOrAddon(addon)" in card and '"insights"' not in card      # the add-on comes from the server only
+    """_rippleCard, run in node over tests/js/ripple_card.mjs (Projects T0389): the Presence tab shows it only when
+    the server names Ripple's add-on; the switch is off by default, disabled without the add-on that the server named
+    and names that add-on (never one of its own); a change saves ripple_enabled, and a failed save puts it back.
+    With the switch never disabled, or with the add-on written into the card, the gate case fails."""
+    res = subprocess.run([_NODE, str(Path(__file__).parent / "js" / "ripple_card.mjs"), str(_VIEWS)],
+                         capture_output=True, text=True, encoding="utf-8", timeout=120)
+    lines = [ln for ln in res.stdout.strip().splitlines() if ln.startswith("{")]
+    assert lines, res.stderr[-2000:]
+    out = json.loads(lines[-1])
+    assert len(out["cases"]) == 3 and all(out["cases"].values()), out["failures"]

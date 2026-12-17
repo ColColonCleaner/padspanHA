@@ -466,12 +466,25 @@ def test_import_block_sits_beside_the_sh3d_import_and_is_closed_by_default():
     assert 0 < hook - sh3d < 3000
     assert ".catch(err => { console.warn(\"PadSpan: vacuum_import failed to load\"" in maps
     js = (_WWW / "views" / "vacuum_import.js").read_text(encoding="utf-8")
-    assert "open: false" in js and "if (!st.open) return wrap;" in js
-    # Nothing is read from the backend until the block is opened.
-    head = js[js.index("export function vacuumImportBlock"):js.index("if (!st.open) return wrap;")]
-    assert "wsCall" not in head.replace("refresh(ctx)", "")
     # The panel never writes calibration itself: only the accept command does.
     assert "calibration_save_point" not in js and "padspan_ha/vacuum_cal_pending_accept" in js
+
+
+def test_import_block_is_closed_and_reads_nothing_until_opened():
+    """vacuumImportBlock, run in node over tests/js/vacuum_import_block.mjs (Projects T0389): a first draw shows its
+    row only and makes no request, a press opens it and reads the robot's status, and a second press closes it with
+    no request. With the block open by default, each case fails."""
+    import shutil
+    import subprocess
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    res = subprocess.run([node, str(Path(__file__).parent / "js" / "vacuum_import_block.mjs"), str(_WWW)],
+                         capture_output=True, text=True, encoding="utf-8", timeout=120)
+    lines = [ln for ln in res.stdout.strip().splitlines() if ln.startswith("{")]
+    assert lines, res.stderr[-2000:]
+    out = json.loads(lines[-1])
+    assert len(out["cases"]) == 3 and all(out["cases"].values()), out["failures"]
 
 
 # ── review fixes: bounded runs, off the event loop, an empty floor, the gate ──

@@ -1,0 +1,100 @@
+// PadSpan HA — BLE Room-Presence Tracking for Home Assistant
+// Copyright (C) 2026 Garry Broeckling
+// Licensed under the GNU General Public License v3.0
+//
+// Settings → Home Assistant and integrations → Ripple (views/settings.js _rippleCard), RUN: the Presence tab shows
+// the card only when the server names Ripple's add-on (settings.ripple.addon); the switch is off by default, is
+// disabled without that add-on and names the add-on the server gave; a change saves ripple_enabled, and a failed
+// save puts the switch back (Projects T0389).
+//
+// usage: ripple_card.mjs <views-dir>
+// prints one JSON line: { cases: {name: result}, failures: [...] }
+
+import { pathToFileURL } from "node:url";
+import { join } from "node:path";
+import { install } from "./dom_shim.mjs";
+
+const VIEWS = process.argv[2];
+if (!VIEWS) { console.error("usage: ripple_card.mjs <views-dir>"); process.exit(2); }
+install(globalThis);
+
+function el(tag, attrs = {}, children = []) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === "class") n.className = v;
+    else if (k === "style") n.setAttribute("style", v);
+    else if (k.startsWith("on") && typeof v === "function") n.addEventListener(k.slice(2), v);
+    else if (v !== undefined && v !== null) n.setAttribute(k, String(v));
+  }
+  if (!Array.isArray(children)) children = [children];
+  for (const c of children) {
+    if (c === null || c === undefined) continue;
+    n.appendChild(typeof c === "string" || typeof c === "number" ? document.createTextNode(String(c)) : c);
+  }
+  return n;
+}
+const noop = () => el("span");
+const failures = [];
+const cases = {};
+const check = (name, ok, detail) => { if (cases[name] !== false) cases[name] = !!ok; if (!ok) failures.push({ name, detail: detail === undefined ? null : detail }); };
+const tryCase = async (name, fn) => { try { await fn(); } catch (e) { check(name, false, String(e && e.stack || e)); } };
+const all = (n, out = []) => { for (const c of n.children || []) { out.push(c); all(c, out); } return out; };
+const tick = () => new Promise(r => globalThis._realSetTimeout(r, 0));
+
+const S = await import(pathToFileURL(join(VIEWS, "settings.js")).href);
+
+const ctxFor = (settings, save) => {
+  const toasts = [];
+  return {
+    toasts,
+    hass: { user: { is_admin: true }, states: {} },
+    state: { view: "settings", complexity: "advanced", _settingsTab: "presence", model: { floors: [], areas: [] }, settings },
+    helpers: new Proxy({ el, esc: (s) => String(s), roomColor: () => "#52b788", helpBtn: noop, errorText: (e) => String(e) },
+      { get: (t, k) => (k in t ? t[k] : noop) }),
+    actions: new Proxy({ wsCall: async () => ({}), settingsSet: save || (async () => ({})), renderRooms() {}, renderNav() {} },
+      { get: (t, k) => (k in t ? t[k] : () => {}) }),
+    toast(msg, bad) { toasts.push({ msg: String(msg), bad: !!bad }); },
+  };
+};
+const toggleIn = (root) => all(root).find(n => n.getAttribute && n.getAttribute("id") === "rippleToggle");
+const change = async (box) => { for (const f of (box._listeners.change || []).slice()) await f({ target: box }); await tick(); };
+
+await tryCase("shown: only when the server names Ripple's add-on", async () => {
+  const name = "shown: only when the server names Ripple's add-on";
+  check(name, !toggleIn(S.render(ctxFor({ tier: "pro", advanced_extra_tabs: [] }))), "a card with no ripple in the settings");
+  check(name, !toggleIn(S.render(ctxFor({ tier: "pro", advanced_extra_tabs: [], ripple: {} }))), "a card with no add-on named");
+  check(name, !!toggleIn(S.render(ctxFor({ tier: "pro", advanced_extra_tabs: [], ripple: { addon: "insights" } }))), "no card with the add-on named");
+});
+
+await tryCase("gate: off by default, disabled without the add-on the server named", async () => {
+  const name = "gate: off by default, disabled without the add-on the server named";
+  const free = S._rippleCard(ctxFor({}), el, { tier: "free", ripple: { addon: "lighting" } });
+  const box = toggleIn(free);
+  check(name, box && box.checked === false && box.disabled === true, box && { checked: box.checked, disabled: box.disabled });
+  const said = free.textContent;
+  check(name, said.includes("Advanced smart lighting") && !said.includes("Presence insights"), said);
+  const held = toggleIn(S._rippleCard(ctxFor({}), el, { tier: "free", addons_licensed: ["lighting"], ripple: { addon: "lighting" } }));
+  check(name, held && held.disabled === false, "the add-on the server named does not open the switch");
+  const other = toggleIn(S._rippleCard(ctxFor({}), el, { tier: "free", addons_licensed: ["insights"], ripple: { addon: "lighting" } }));
+  check(name, other && other.disabled === true, "another add-on opens the switch");
+  const pro = S._rippleCard(ctxFor({}), el, { tier: "pro", ripple_enabled: true, ripple: { addon: "lighting" } });
+  check(name, toggleIn(pro).disabled === false && toggleIn(pro).checked === true && !pro.textContent.includes("Needs "), pro.textContent);
+});
+
+await tryCase("save: a change saves ripple_enabled, a failed save puts the switch back", async () => {
+  const name = "save: a change saves ripple_enabled, a failed save puts the switch back";
+  const sent = [];
+  const ctx = ctxFor({}, async (data) => { sent.push(data); return {}; });
+  const box = toggleIn(S._rippleCard(ctx, el, { tier: "pro", ripple: { addon: "insights" } }));
+  box.checked = true;
+  await change(box);
+  check(name, sent.length === 1 && JSON.stringify(sent[0]) === JSON.stringify({ ripple_enabled: true }), sent);
+  check(name, box.checked === true && ctx.toasts.length === 1 && !ctx.toasts[0].bad, ctx.toasts);
+  const bad = ctxFor({}, async () => { throw new Error("no"); });
+  const box2 = toggleIn(S._rippleCard(bad, el, { tier: "pro", ripple: { addon: "insights" } }));
+  box2.checked = true;
+  await change(box2);
+  check(name, box2.checked === false && bad.toasts.length === 1 && bad.toasts[0].bad, { checked: box2.checked, toasts: bad.toasts });
+});
+
+console.log(JSON.stringify({ cases, failures }));
