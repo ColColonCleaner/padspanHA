@@ -50,19 +50,34 @@ def test_a_page_newer_than_the_backend_never_reloads():
     assert _action(NEW, OLD, True, "") == {"newer": False, "reload": False}
 
 
+def _harness(name: str) -> dict:
+    """A node harness over the shipped panel.js (T0389): its cases by name."""
+    if _NODE is None:
+        pytest.skip("node is not installed")
+    res = subprocess.run([_NODE, str(Path(__file__).parent / "js" / name), str(_PANEL.parent).replace("\\", "/")],
+                         capture_output=True, text=True, encoding="utf-8", timeout=120)
+    lines = [ln for ln in res.stdout.strip().splitlines() if ln.startswith("{")]
+    assert lines, res.stderr[-3000:]
+    return json.loads(lines[-1])["cases"]
+
+
+def _ran(cases: dict, *names: str) -> None:
+    for name in names:
+        assert cases.get(name) == "ok", (name, cases.get(name))
+
+
 def test_the_check_runs_on_every_full_refresh():
+    """tests/js/check_build.mjs lifts _refreshAll: each full refresh checks the build once, after reading the version.
+    Without the call, it fails."""
     s = _PANEL.read_text(encoding="utf-8")
-    body = s[s.index("  async _refreshAll("):]
-    body = body[:body.index("\n  }\n")]
-    assert "this._checkBuild();" in body
     assert '<div id="staleBuild" class="stale-build hidden"></div>' in s
+    _ran(_harness("check_build.mjs"), "refresh: each full refresh checks the build once, after reading the version")
 
 
 def test_a_screen_that_never_refreshes_still_checks_every_ten_minutes():
-    s = _PANEL.read_text(encoding="utf-8")
-    assert "if(Date.now() - (this._versionPollTs || 0) > 600000){" in s
-    i = s.index("if(Date.now() - (this._versionPollTs || 0) > 600000){")
-    assert "await this._getVersionInfo();" in s[i:i + 300] and "this._checkBuild();" in s[i:i + 300]
+    """tests/js/panel_poll.mjs runs the poll: it reads the version and checks the build once ten minutes have passed
+    since the last read, and not before. Without the check in the poll, it fails."""
+    _ran(_harness("panel_poll.mjs"), "the poll checks the build ten minutes after the last version read, and not before")
 
 
 # ── The Atlas panel and wall screens (2026-10-19) ────────────────────────────
@@ -92,9 +107,11 @@ def test_the_atlas_has_the_same_build_check():
 def test_the_main_panel_treats_a_full_screen_window_as_a_wall():
     # ?kiosk=1 reloads at once; a full-screen window only after two idle minutes,
     # as it may be a tablet in use, or a desktop at F11, with unsaved work.
-    src = _PANEL.read_text(encoding="utf-8")
-    assert "const wall = this.state.kioskMode || (wallScreen(false) && untouchedFor(120000));" in src
-    assert "staleBuildAction(RELEASE_BUILD_ID, be, wall, reloadedFor)" in src
+    # tests/js/check_build.mjs runs _checkBuild (T0389); a full-screen window never taken as a wall fails it.
+    _ran(_harness("check_build.mjs"), "wall: ?kiosk=1 reloads onto the new build at once",
+         "wall: a full-screen window reloads after two untouched minutes",
+         "wall: a full-screen window in use shows the bar and does not reload", "wall: a normal window shows the bar only",
+         "same build: no bar, no reload")
 
 
 @pytest.mark.parametrize("kiosk,w,h,sw,sh,want", [
@@ -178,11 +195,9 @@ def test_the_reports_are_wired_and_in_the_vocabulary():
 def test_an_open_dialog_holds_a_reload_only_while_somebody_is_there():
     # A room or scanner dialog opened by one tap never closes by itself; if it
     # held the reload for good, a touch wall screen stayed on the old build.
-    src = _PANEL.read_text(encoding="utf-8")
-    body = re.search(r"^  _checkBuild\(\)\{.*?^  \}", src, re.S | re.M).group(0)
-    assert "const idle = untouchedFor(120000);" in body
-    assert re.search(r"const busy = \(!idle && this\.\$modal", body), "the dialog guard must give way after two idle minutes"
     # ...but unsaved work under someone's hands never does (review: a trace in
     # Maps → Edit left for two minutes was lost to the reload).
-    assert re.search(r"\)\s*\|\| s\._calibTune\?\._dragging", body), "a drag or Maps edit holds the reload even when idle"
-    assert "this._closeModal(); location.reload();" in body
+    # tests/js/check_build.mjs runs _checkBuild (T0389); each guard removed fails its case.
+    _ran(_harness("check_build.mjs"), "dialog: an open dialog with somebody there holds the reload",
+         "dialog: an open dialog left two minutes is closed and the page reloads",
+         "dialog: Mapping's Edit tab holds the reload even when idle", "dialog: a drag holds the reload even when idle")

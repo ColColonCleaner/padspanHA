@@ -38,7 +38,7 @@ const Host = new Function(`return class Host {${src.slice(h, t)}}`)();
 let now = 1_000_000;
 globalThis.performance = { ...(globalThis.performance || {}), now: () => now };
 
-function host(view, { sinceRender = null, focused = "", fail = false, locate = false, liveView = null, detail = false } = {}) {
+function host(view, { sinceRender = null, focused = "", fail = false, locate = false, liveView = null, detail = false, versionOld = false } = {}) {
   const p = new Host();
   const log = { renders: [], locate: 0, live: 0, detail: 0 };
   if (detail) p._detailLive = { key: "k", update: () => { log.detail++; } };
@@ -52,7 +52,10 @@ function host(view, { sinceRender = null, focused = "", fail = false, locate = f
   for (const m of ["_getMapsList", "_getModel", "_getStatus", "_fetchSettings", "_getVersionInfo"]) p[m] = async () => {};
   p._getLiveSnapshot = async () => { if (fail) throw new Error("poll failed"); };
   p._settingsPollTs = p._versionPollTs = Date.now();
-  p._checkBuild = p._updateStatusDot = p._notePollError = () => {};
+  if (versionOld) p._versionPollTs = Date.now() - 601000;
+  p._getVersionInfo = async () => { log.version = (log.version || 0) + 1; };
+  p._checkBuild = () => { log.build = (log.build || 0) + 1; };
+  p._updateStatusDot = p._notePollError = () => {};
   p._updateBadges = () => { log.badges = (log.badges || 0) + 1; };
   p._scheduleRender = (fromPoll) => { log.renders.push(fromPoll); };
   return { p, log };
@@ -64,8 +67,15 @@ async function poll(view, opts) {
   const out = { renders: log.renders.length, locate: log.locate, live: log.live };
   if (opts && opts.detail) out.detail = log.detail;
   if (opts && opts.badges) out.badges = log.badges || 0;
+  if (opts && opts.build) out.build = [log.version || 0, log.build || 0];
   return out;
 }
+
+// A screen that never refreshes in full still checks the build: the poll reads the version and checks it once ten
+// minutes have passed since the last read, and not before (T0389).
+check("the poll checks the build ten minutes after the last version read, and not before",
+  [(await poll("settings", { sinceRender: 60000, versionOld: true, build: true })).build,
+   (await poll("settings", { sinceRender: 60000, build: true })).build], [[1, 1], [0, 0]]);
 
 // The top bars' data age (T0389): each good poll, on any page, drawn again or not, paints the badges once, and the
 // badges' paint (panel.js _updateBadges, lifted) paints the age.
