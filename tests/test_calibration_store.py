@@ -1556,17 +1556,21 @@ def test_the_calibration_tab_checks_the_floor_is_measured_before_a_capture():
     js = (Path(__file__).resolve().parents[1] / "custom_components" / "padspan_ha" / "www" / "padspan-ha"
           / "views" / "calibration.js").read_text(encoding="utf-8")
     assert "const ready = !!(cs.deviceId && cs.mapId && _floorScaled(ctx, cs.mapId));" in js
-    for fn in ("function _pinAndListen(", "function _roam("):
-        body = js[js.index(fn):]
-        body = body[:body.index("const maps = ctx.state.maps?.list || [];")]
-        assert "if (!_floorScaled(ctx, cs.mapId))" in body and "_noScaleCard(ctx, el, cs)" in body, fn
     helper = js[js.index("function _floorScaled("):js.index("function _noScaleCard(")]
-    assert "if (!t || !mapId) return true;" in helper, "no model loaded yet must not block"
     # Run for real: before model_get answers, nothing is blocked, even with an
     # empty map_transforms already there (the stable review, 2026-10-29).
     import json as _json, shutil as _sh, subprocess as _sp
     node = _sh.which("node")
     if node:
+        # Pin & Listen and Roam, drawn (tests/js/beacon_tune_lists.mjs, T0389): the way to Measure on an unmeasured
+        # floor, none on a measured one, nothing blocked before the model answers. Either check removed fails it.
+        root = Path(__file__).resolve().parents[1]
+        res = _sp.run([node, str(root / "tests" / "js" / "beacon_tune_lists.mjs"), str(root).replace("\\", "/")],
+                      capture_output=True, text=True, encoding="utf-8", timeout=120)
+        lines = [ln for ln in res.stdout.strip().splitlines() if ln.startswith("{")]
+        assert lines, res.stderr[-3000:]
+        gate = {k: v for k, v in _json.loads(lines[-1])["cases"].items() if k.startswith("scale gate:")}
+        assert len(gate) == 3 and all(v == "ok" for v in gate.values()), gate
         cases = [({"_modelLoaded": False, "model": {"map_transforms": {}}}, "m1", True),
                  ({"_modelLoaded": True, "model": {"map_transforms": {}}}, "m1", False),
                  ({"_modelLoaded": True, "model": {"map_transforms": {"m1": {"scale_x_m": 10}}}}, "m1", True),

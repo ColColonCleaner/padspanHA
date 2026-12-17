@@ -394,10 +394,20 @@ def test_a_bright_import_keeps_the_stamp(tmp_path, monkeypatch):
 
 
 def test_the_tab_and_the_module_only_load_when_on():
+    """The tab runs in tests/js/beacon_tune_lists.mjs (T0389): offered only with calibration_room_walk on, and a stored
+    walk tab opens Tune with it off. The module is imported lazily, never at the top (text)."""
+    import json
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    root = Path(__file__).resolve().parents[1]
+    res = subprocess.run([node, str(root / "tests" / "js" / "beacon_tune_lists.mjs"), str(root).replace("\\", "/")],
+                         capture_output=True, text=True, encoding="utf-8", timeout=120)
+    lines = [ln for ln in res.stdout.strip().splitlines() if ln.startswith("{")]
+    assert lines, res.stderr[-3000:]
+    walk = {k: v for k, v in json.loads(lines[-1])["cases"].items() if k.startswith("walk tab:")}
+    assert len(walk) == 2 and all(v == "ok" for v in walk.values()), walk
     src = (_WWW / "views" / "calibration.js").read_text(encoding="utf-8")
-    assert "const _walkOn = ctx.state.settings?.calibration_room_walk === true;" in src
-    assert 'if (_walkOn) TABS.push(["walk", t("Walk a room")]);' in src
-    assert 'if (cs.tab === "walk" && _walkOn)' in src
     assert 'import(`./calibration_walk.js${' in src and 'from "./calibration_walk.js' not in src
 
 

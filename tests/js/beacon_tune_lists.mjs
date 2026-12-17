@@ -399,4 +399,40 @@ const tile = obj("AA:00:00:00:00:05", "Keys Tile");
   document.body.replaceChildren();
 }
 
+{
+  // The room walk (T0389): its tab only with Settings' calibration_room_walk on; a stored walk tab with it off opens
+  // Tune instead.
+  const T = tab({ placed: [deck], unplaced: [] });
+  const tabsOf = (root) => root.querySelectorAll("button").map(textOf).filter((s) => s === "Walk a room");
+  T.state.settings.calibration_room_walk = true;
+  const on = CAL.render(T.ctx);
+  await flush();
+  check("walk tab: offered with the room walk on", tabsOf(on).length, 1);
+  T.state.settings.calibration_room_walk = false;
+  T.state._calib.tab = "walk";
+  const off = CAL.render(T.ctx);
+  await flush();
+  check("walk tab: none with it off, and a stored walk tab opens Tune", [tabsOf(off).length, T.state._calib.tab], [0, "tune"]);
+}
+
+{
+  // Pin & Listen and Roam on a floor with no metre scale (T0389): the way to Measure, not points that a save refuses.
+  // Before model_get has answered, nothing is blocked.
+  const T = tab({ placed: [deck], unplaced: [] });
+  const SAY = "This floor needs a measurement first";
+  const says = (which, transforms, loaded = true) => {
+    T.state._calib.tab = which;
+    T.state._calib.mapId = "m1";
+    T.state._calib.deviceId = deck.key;   // a beacon picked, as the Beacon and floor tab sets it
+    T.state._modelLoaded = loaded;
+    T.state.model = { ...T.state.model, map_transforms: transforms };
+    const root = CAL.render(T.ctx);
+    return textOf(root).includes(SAY);
+  };
+  check("scale gate: Pin & Listen and Roam show the way to Measure on an unmeasured floor",
+    [says("pin", {}), says("roam", {})], [true, true]);
+  check("scale gate: a measured floor shows no such card", [says("pin", PLACED_MODEL.map_transforms), says("roam", PLACED_MODEL.map_transforms)], [false, false]);
+  check("scale gate: before the model has answered, nothing is blocked", says("pin", {}, false), false);
+}
+
 console.log(JSON.stringify({ cases, failures }));
