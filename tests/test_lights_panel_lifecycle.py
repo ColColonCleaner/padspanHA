@@ -247,13 +247,17 @@ def test_the_emergency_button_sits_above_the_rail_drawers() -> None:
 def test_emergency_toasts_stay_long_enough_to_read() -> None:
     """The "a real emergency ran during the test" message is four lines; it
     was on screen 3.5 s like a one-word toast, and a second toast landed on
-    top of the first."""
-    src = (_WWW / "lights_panel.js").read_text(encoding="utf-8")
-    toast = src.split("_toast(msg, isError=false, durationMs=null){", 1)[1].split("\n  }\n", 1)[0]
-    assert "String(msg).length * 60" in toast and "Math.min(10000" in toast
+    top of the first. Run in tests/js/atlas_toast.mjs (T0389): 60 ms a character between 3.5 s and 10 s, a caller's
+    own time kept, and a new toast replacing the last. A fixed time, or toasts that pile up, fail it."""
+    res = subprocess.run([_NODE, str(Path(__file__).parent / "js" / "atlas_toast.mjs"), str(_WWW)],
+                         capture_output=True, text=True, encoding="utf-8", timeout=60)
+    lines = [ln for ln in res.stdout.strip().splitlines() if ln.startswith("{")]
+    assert lines, res.stderr[-3000:]
+    out = json.loads(lines[-1])
+    assert len(out["cases"]) == 3 and not out["failures"], out
     # Re-review: the armed Force-off message is tied to its 3 s window, so it
     # passes that as its own duration instead of outlasting the window.
-    assert "durationMs ||" in toast
+    src = (_WWW / "lights_panel.js").read_text(encoding="utf-8")
     assert 'Tap again to turn off every emergency light", { names: ran.join(", ") }), true, 3000);' in src
 
 

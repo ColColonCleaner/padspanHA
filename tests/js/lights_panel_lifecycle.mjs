@@ -254,6 +254,28 @@ if (!Cls) {
   }
 }
 
+// Outdoor weather's settings (T0389): the Atlas reads all six, the rain sensor's wet time among them, and a failed
+// settings read keeps the last answer instead of dropping the weather.
+const weatherKept = { read: null, afterFailure: null };
+if (Cls) {
+  try {
+    const W = { atlas_weather_enabled: true, atlas_weather_rain_entity: "binary_sensor.rain", atlas_weather_condition_entity: "weather.home",
+      atlas_weather_warning_entity: "sensor.warning", atlas_weather_strength: 1.2, atlas_weather_rain_wet_since: 1700000000 };
+    const hass = makeHass({ settings: { ...BASE, ...W } });
+    const el = new Cls();
+    el.connectedCallback();
+    el.hass = hass;
+    await el._boot(); await flush(); await flush();
+    weatherKept.read = el.state._weather ? { ...el.state._weather } : null;
+    const real = hass.callWS;
+    hass.callWS = async (m) => { if (m.type === "padspan_ha/settings_get") throw new Error("ws down"); return real(m); };
+    await el._loadSettings(false); await flush();
+    weatherKept.afterFailure = el.state._weather ? { ...el.state._weather } : null;
+    weatherKept.want = W;
+    el.disconnectedCallback();
+  } catch (e) { fail("weather settings", "lifecycle", e); }
+}
+
 // A motion sensor back from an offline blip 30 s ago, its real change 9 h
 // before (motion_reconnects.py): the panel subscribes on its own, and the
 // pushed entry redraws the marker quiet — no pulse, no ring.
@@ -1204,4 +1226,4 @@ if (Cls) {
   } catch (e) { fail("trial card", "lifecycle", e); }
 }
 
-process.stdout.write(JSON.stringify({ scenarios, failures, blip, restart, emergency, emerg2, emerg3, emerg4, savedFloor, alarm, roomCtl, energy, robot, tell, trial }) + "\n", () => process.exit(failures.length ? 1 : 0));   // exit only once the result is written (a pipe holds 64 KiB)
+process.stdout.write(JSON.stringify({ scenarios, failures, blip, weatherKept, restart, emergency, emerg2, emerg3, emerg4, savedFloor, alarm, roomCtl, energy, robot, tell, trial }) + "\n", () => process.exit(failures.length ? 1 : 0));   // exit only once the result is written (a pipe holds 64 KiB)
