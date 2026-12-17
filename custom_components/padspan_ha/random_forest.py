@@ -189,8 +189,43 @@ class _DecisionTree:
                 node = node.right
         return node
 
+    def to_dict(self) -> dict[str, Any]:
+        """What predict and predict_leaf read, as plain data: the bootstrap sample and the nodes, each split as
+        [feature, threshold, value, left, right] and each leaf as [-1, 0, value, indices]."""
+        def node(n: _Node | None) -> list | None:
+            if n is None:
+                return None
+            if n.feature < 0:
+                return [-1, 0.0, n.value, list(n.indices)]
+            return [n.feature, n.threshold, n.value, node(n.left), node(n.right)]
+        return {"sample_idx": list(self.sample_idx), "n_features": self.n_features, "root": node(self.root)}
+
+    @classmethod
+    def from_dict(cls, d: dict[str, Any]) -> _DecisionTree:
+        def node(v: list | None) -> _Node | None:
+            if v is None:
+                return None
+            n = _Node()
+            n.feature, n.threshold, n.value = int(v[0]), float(v[1]), float(v[2])
+            if n.feature < 0:
+                n.indices = [int(i) for i in v[3]]
+            else:
+                n.left, n.right = node(v[3]), node(v[4])
+            return n
+        t = cls()
+        t.sample_idx = [int(i) for i in d.get("sample_idx") or []]
+        t.n_features = int(d.get("n_features") or 0)
+        t.root = node(d.get("root"))
+        return t
+
 
 # ── Random Forest Locator ────────────────────────────────────────────────────
+
+def valid_points(points: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The points a forest trains on: readings and a position in metres. Training and from_dict both filter with
+    this, so a leaf's index names the same point in each."""
+    return [p for p in points if p.get("scanner_readings") and p.get("x_m") is not None and p.get("y_m") is not None]
+
 
 class RandomForestLocator:
     """
@@ -244,12 +279,7 @@ class RandomForestLocator:
         empty exclusion set restores the old model exactly.
         """
         self._use_metres = True
-        valid = [
-            p for p in points
-            if p.get("scanner_readings")
-            and p.get("x_m") is not None
-            and p.get("y_m") is not None
-        ]
+        valid = valid_points(points)
         if len(valid) < 4:
             self._trained = False
             return
@@ -308,6 +338,26 @@ class RandomForestLocator:
             self._y_trees.append(ty)
 
         self._trained = True
+
+    def to_dict(self) -> dict[str, Any]:
+        """The trained forest as plain data, for rf_process.py: a training in another process returns it as JSON.
+        The training points stay out: from_dict takes them again from the caller."""
+        return {"n_trees": self.n_trees, "max_depth": self.max_depth, "min_leaf": self.min_leaf, "seed": self._seed,
+                "trained": self._trained, "use_metres": self._use_metres, "sources": list(self._sources),
+                "x_trees": [t.to_dict() for t in self._x_trees], "y_trees": [t.to_dict() for t in self._y_trees]}
+
+    @classmethod
+    def from_dict(cls, d: dict[str, Any], points: list[dict[str, Any]]) -> RandomForestLocator:
+        """A forest from to_dict's data and the points it was trained on (filtered by valid_points, as train
+        filters them, so each leaf index names the same point)."""
+        rf = cls(int(d.get("n_trees", 30)), int(d.get("max_depth", 8)), int(d.get("min_leaf", 2)), int(d.get("seed", 42)))
+        rf._sources = [str(s) for s in d.get("sources") or []]
+        rf._x_trees = [_DecisionTree.from_dict(t) for t in d.get("x_trees") or []]
+        rf._y_trees = [_DecisionTree.from_dict(t) for t in d.get("y_trees") or []]
+        rf._use_metres = bool(d.get("use_metres"))
+        rf._points = valid_points(points)
+        rf._trained = bool(d.get("trained")) and bool(rf._x_trees) and bool(rf._sources)
+        return rf
 
     def predict(
         self,

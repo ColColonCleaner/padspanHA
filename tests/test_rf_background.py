@@ -31,7 +31,7 @@ import pytest
 from custom_components.padspan_ha import snapshot_builder as SB
 from custom_components.padspan_ha import ws_calibration as WC
 from custom_components.padspan_ha import ws_settings as WS
-from custom_components.padspan_ha.calibration_store import CalibrationStore
+from custom_components.padspan_ha.calibration_store import CalibrationStore, train_in_executor
 from custom_components.padspan_ha.const import DATA_CALIBRATION, DATA_SETTINGS, DOMAIN
 from custom_components.padspan_ha.presence_coordinator import PresenceCoordinator
 from custom_components.padspan_ha.random_forest import RandomForestLocator
@@ -92,6 +92,8 @@ def _store(house: _House, n_points: int = 0) -> CalibrationStore:
     store._rf = RandomForestLocator()
     store._model = None
     store._rf_gap_s = 0.0      # the cases below count trainings; the gap between them has its own cases at the end
+    # The scheduling, counted through the executor above; the child process has its own cases (test_rf_process.py).
+    store._rf_trainer = train_in_executor
     for i in range(n_points):
         store.data["points"].append(store._clean_point(_point(i)))
     house.data[DOMAIN][DATA_CALIBRATION] = store

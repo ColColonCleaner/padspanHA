@@ -39,9 +39,19 @@ from homeassistant.helpers.storage import Store
 from .const import CALIBRATION_STORE_KEY, DATA_SETTINGS, DOMAIN
 from .safe_store import async_load_readable, wrap_store
 from .random_forest import MISSING_RSSI, RandomForestLocator
+from .rf_process import TrainingFailed, train_in_process
 from .quiet_errors import note as _quiet_error
 
 _LOGGER = logging.getLogger(__name__)
+
+
+async def train_in_executor(hass, points, excluded) -> RandomForestLocator:
+    """The forest trained in Home Assistant's executor. The store trains in a child process (rf_process.py), because
+    a pure-Python training in an executor thread stopped Home Assistant for minutes (T0389, T0395). Tests of the
+    training's scheduling use this one, so that each training runs at once and can be counted."""
+    rf = RandomForestLocator()
+    await hass.async_add_executor_job(rf.train, points, excluded)
+    return rf
 
 GRID_N = 10           # 10×10 coverage grid per floor map
 SIGMA_CELLS = 1.8     # Gaussian sigma in grid-cell units (~20% of map width)
@@ -283,6 +293,8 @@ class CalibrationStore:
     # the interpreter's lock, and Home Assistant's watchdog restarted it 6 times in 2 hours. The forest learns the
     # newest points within this gap. The retrain button and the first training after a start are not held.
     _rf_gap_s = 600.0
+    # How the forest trains: in a child process (rf_process.py), so that it holds no lock in Home Assistant.
+    _rf_trainer = staticmethod(train_in_process)
     _rf_last_start = float("-inf")   # time.monotonic() of the last background training's start
     _rf_running = 0         # trainings in progress now (the retrain button can overlap a background one)
 
@@ -1449,9 +1461,12 @@ class CalibrationStore:
         if len(metre_pts) >= 4:
             self._rf_running += 1
             try:
-                await self.hass.async_add_executor_job(
-                    rf.train, metre_pts, self.excluded_sources()
-                )
+                rf = await self._rf_trainer(self.hass, metre_pts, self.excluded_sources())
+            except (TrainingFailed, asyncio.TimeoutError) as err:
+                # The previous forest stays, out of date, and positioning matches calibration points until one trains.
+                # No training in Home Assistant's own process in its place: that one stopped it for minutes.
+                _LOGGER.warning("PadSpan: the random forest did not train: %s", err or "it ran out of time")
+                return
             finally:
                 self._rf_running -= 1
         # Two trainings can overlap (the retrain button during a background
