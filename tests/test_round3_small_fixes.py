@@ -27,10 +27,31 @@ def test_distance_travelled_reads_the_recorded_metres():
     assert "if (o.x_m != null && o.y_m != null) pos = [o.x_m, o.y_m];" in src
 
 
+def _node_cases(name: str) -> dict:
+    """A node harness under tests/js run on the shipped views (T0389): its cases by name."""
+    import json
+    import shutil
+    import subprocess
+
+    import pytest
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    res = subprocess.run([node, str(Path(__file__).parent / "js" / name), str(_VIEWS)],
+                         capture_output=True, text=True, encoding="utf-8", timeout=90)
+    lines = [ln for ln in res.stdout.strip().splitlines() if ln.startswith("{")]
+    assert lines, res.stderr[-3000:]
+    out = json.loads(lines[-1])
+    return out.get("cases", out)
+
+
 def test_forensics_more_count_uses_the_true_total():
-    src = (_VIEWS / "forensics.js").read_text(encoding="utf-8")
-    assert "const total = Number(r.session_count) || sess.length;" in src
-    assert "earlier session(s) in this window not included" in src
+    """tests/js/forensics_tables.mjs: a device with 4 sessions shipped and 12 in the window says "+8 more" in the table
+    and 8 earlier sessions in the CSV. Either count from the shipped sessions alone fails."""
+    got = _node_cases("forensics_tables.mjs")
+    for name in ("total: the table counts every session in the window, not only those shipped",
+                 "total: the CSV says how many earlier sessions it leaves out"):
+        assert got.get(name, {}).get("ok") is True, (name, got.get(name))
 
 
 def test_forensics_search_iterates_a_copy():
@@ -117,10 +138,10 @@ def test_forensics_keeps_a_frequent_visitor_for_the_whole_retention():
 
 def test_lost_and_found_is_fetched_again_after_a_minute():
     """Fetched once per panel lifetime, a wall tablet kept showing where the
-    keys were yesterday; a failed fetch cached {} for good."""
-    src = (_VIEWS / "objects.js").read_text(encoding="utf-8")
-    assert "const _lfStale = Date.now() - (ctx.state._lostAndFoundAt || 0) > 60000;" in src
-    assert ".catch(() => { if (ctx.state._lostAndFound === undefined) ctx.state._lostAndFound = {}; })" in src
+    keys were yesterday; a failed fetch cached {} for good. Run in tests/js/objects_lost_found.mjs (T0389) with a clock
+    it sets: read at the first draw, not again within a minute, again after it; a failed read keeps the last records."""
+    got = _node_cases("objects_lost_found.mjs")
+    assert len(got) == 4 and all(v == "ok" for v in got.values()), got
 
 
 def test_insights_and_busy_times_need_no_floor_plan():

@@ -113,4 +113,20 @@ const F = await import(pathToFileURL(join(VIEWS_DIR, "forensics.js")).href);
   check("hide labelled: still filters", hidden && !order(hidden).includes(B) && order(hidden).length === 2, hidden && order(hidden));
 }
 
+{
+  // The true total (T0389): only the last sessions ship; session_count is the count. A device with 4 shipped and 12
+  // in the window says "+8 more" in the table and 8 earlier sessions in the CSV export.
+  DT.resetSorts();
+  const D = "AA:00:00:00:00:0D";
+  const busy = { address: D, name: "Delta", dwell_s: 30, max_rssi: -60, sources: ["s1"], session_count: 12,
+    sessions: [1, 2, 3, 4].map((i) => ({ start: 3000 + i * 100, end: 3050 + i * 100, rssi: -60 })) };
+  const ctx = makeCtx();
+  ctx.state._forensicsResults = { ...RESULTS, recorded: [busy] };
+  const rec = tableOf(F.render(ctx), "forensics-recorded");
+  const words = rec ? (rec.textContent || "") : "";
+  const csv = F.csvLines([busy], []).join("\n");
+  check("total: the table counts every session in the window, not only those shipped", /\(\+8 more\)/.test(words), words.slice(0, 300));
+  check("total: the CSV says how many earlier sessions it leaves out", csv.includes("8 earlier session(s) in this window not included"), csv);
+}
+
 console.log(JSON.stringify(results));
