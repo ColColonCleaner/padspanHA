@@ -14,6 +14,9 @@ is on, and the Atlas page not inside the panel.
 from __future__ import annotations
 
 import asyncio
+import json
+import shutil
+import subprocess
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock
@@ -170,9 +173,18 @@ def test_services_declared():
 
 
 def test_page_shows_text_never_html_and_joins_only_when_on():
-    js = (WWW / "views" / "screens_client.js").read_text(encoding="utf-8")
-    body = js.split("export function showAnnouncement", 1)[1].split("\nexport function", 1)[0]
-    assert "innerHTML" not in body and "tx.textContent = msg" in body
+    # showAnnouncement, run in node (tests/js/screens_announce.mjs, Projects T0389): the message as text, cut to its
+    # lengths, replaced by a new one, closed by a tap. With innerHTML in place of textContent, two of its cases fail.
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    res = subprocess.run([node, str(Path(__file__).resolve().parent / "js" / "screens_announce.mjs"),
+                          str(WWW).replace("\\", "/")], capture_output=True, text=True, encoding="utf-8", timeout=60)
+    lines = [ln for ln in res.stdout.strip().splitlines() if ln.startswith("{")]
+    assert lines, res.stderr[-2000:]
+    out = json.loads(lines[-1])
+    assert not out["failures"] and len(out["cases"]) == 6, out
+    # The wiring: the panel joins as a screen only with the setting on, the sidebar only on its own page.
     panel = (WWW / "panel.js").read_text(encoding="utf-8")
     assert "screens_remote_enabled === true" in panel and "this._screenSync();" in panel
     lights = (WWW / "lights_panel.js").read_text(encoding="utf-8")

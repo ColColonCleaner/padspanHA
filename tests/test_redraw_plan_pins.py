@@ -12,6 +12,9 @@ Mapping → Edit locks the pin of each receiver that has metres.
 from __future__ import annotations
 
 import inspect
+import json
+import shutil
+import subprocess
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 
@@ -88,7 +91,19 @@ def test_layout_hides_no_pin_before_the_first_live_snapshot():
 
 
 def test_edit_locks_a_pin_that_has_metres():
+    # The rule, run in node (tests/js/maps_exports.mjs, Projects T0389): a receiver whose source or id has metres.
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    res = subprocess.run([node, str(Path(__file__).resolve().parent / "js" / "maps_exports.mjs"),
+                          str(_MAPS_JS.parent.parent).replace("\\", "/")], capture_output=True, text=True,
+                         encoding="utf-8", timeout=120)
+    lines = [ln for ln in res.stdout.strip().splitlines() if ln.startswith("{")]
+    assert lines, res.stderr[-2000:]
+    out = json.loads(lines[-1])
+    rx = {k: v for k, v in out["cases"].items() if k.startswith("rx:")}
+    assert len(rx) == 4 and all(v == "ok" for v in rx.values()), rx
+    # The wiring: Edit's drag is enabled only for a pin without metres.
     src = _MAPS_JS.read_text(encoding="utf-8")
-    assert "export function _rxPlacedInMetres(ctx, r){" in src
     assert '()=>ctx.state.maps._mode==="receivers" && !_locked' in src
     assert 'const _locked = _rxPlacedInMetres(ctx, r);' in src
