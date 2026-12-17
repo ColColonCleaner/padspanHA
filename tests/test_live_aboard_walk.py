@@ -89,9 +89,13 @@ def test_it_asks_nothing_of_home_assistant_and_the_view_alone_imports_it() -> No
     assert "live_aboard_walk" in T.UI_ERROR_HELPERS and T.event_allowed("ui_error:live_aboard_walk")
 
 
-def test_nothing_else_moves_the_camera_while_walking() -> None:
+def test_nothing_else_moves_the_camera_while_walking(harness) -> None:
     """The panel's flight home and the director wait (busy "walk"), Edgecut and the floor chips leave the camera alone,
-    Explode and the chosen floor give way to every floor where it really is, and the walls stand."""
+    Explode and the chosen floor give way to every floor where it really is, and the walls stand.
+
+    RUN in part (tests/js/live_aboard_walk.mjs, T0389): a floor chosen while walking leaves the camera and every floor
+    ("still:"), and the walls stand ("enter:"). A mutant that applies the chosen floor fails it. The rest stays text."""
+    assert harness["cases"].get("still: while walking, a floor chosen leaves the camera and every floor") is True, harness["failures"]
     la = (_VIEWS / "live_aboard.js").read_text(encoding="utf-8")
     assert la.count('busy: () => (walking() ? "walk" :') == 2
     assert "if (!camera || !canvas || failed || walking()) return;" in la

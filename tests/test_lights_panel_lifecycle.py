@@ -431,6 +431,9 @@ def test_the_panel_hands_the_atlas_its_switches(result) -> None:
         "robot": {**off, "robot": True}, "robotOff": {**off, "robot": False},
         # The weather's closed words reach the opt-in report only while it is on (test_atlas_weather.py).
         "weatherReportOn": {**off, "weatherSent": 1}, "weatherReportOff": {**off, "weatherSent": 0},
+        # The 3D compass's Save: the bearing alone, by the settings path, and kept at once (test_live_aboard.py).
+        "north": {**off, "tier": "pro", "robot": False, "saved": {
+            "ok": True, "sent": [{"type": "padspan_ha/settings_set", "fabric_bearing_deg": 123.5}], "kept": 123.5}},
     }, h
 
 

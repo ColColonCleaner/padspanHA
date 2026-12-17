@@ -250,12 +250,15 @@ def test_the_compass_save_writes_the_bearing_alone() -> None:
     """The 3D compass's Save goes through the host, by the existing settings
     path, with fabric_bearing_deg and nothing else; the view writes nothing
     itself. (The browser run proves the payload, Cancel writing nothing and a
-    tap still turning north-up.)"""
+    tap still turning north-up.)
+
+    The Save RUNS in tests/js/lights_panel_lifecycle.mjs (test_lights_panel_lifecycle.py
+    test_the_panel_hands_the_atlas_its_switches, T0389): the host's saveNorth sends one settings_set with
+    fabric_bearing_deg alone, and the panel keeps it. A mutant that sends more fails it. What stays text: that the
+    host's block asks nothing else of the server."""
     lp = _js(_WWW / "lights_panel.js")
     block = lp[lp.index("house3d: this.state._house3d ?"):]
     block = block[:block.index("} : null,")]
-    assert 'saveNorth: async (b)=>{' in block
-    assert 'this._ws({ type:"padspan_ha/settings_set", fabric_bearing_deg: b })' in block
     # (P6: and Show people's read of Overview's live snapshot, only while it is on.)
     # (And the wall panel's: Show people / Show tags & scanners from inside the
     # view, the one key it is handed and nothing else.)

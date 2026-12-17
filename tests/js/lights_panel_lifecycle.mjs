@@ -1246,8 +1246,10 @@ if (Cls) {
 // settings and handed on; the load hook above keeps each host buildLightsMapCard gets.
 const hostOpts = {};
 if (Cls) {
-  const open = async (more = {}) => {
+  const open = async (more = {}, { north = false } = {}) => {
     const hass = makeHass({ settings: { ...BASE, atlas_layout_v2: true, ...more } });
+    const msgs = [], callWS = hass.callWS;
+    hass.callWS = async (m) => { msgs.push(m); return callWS(m); };
     const el = new Cls();
     el.connectedCallback();
     el.hass = hass;
@@ -1263,10 +1265,18 @@ if (Cls) {
       await flush();
       weatherSent = hass.calls.ws.slice(before).filter(t => t === "padspan_ha/telemetry_event").length;
     }
+    // The 3D compass's Save: through the host's saveNorth, the bearing alone, by the settings path (test_live_aboard.py).
+    let saved = null;
+    if (north && h && h.house3d && typeof h.house3d.saveNorth === "function") {
+      const before = msgs.length;
+      const ok = await h.house3d.saveNorth(123.5);
+      await flush();
+      saved = { ok, sent: msgs.slice(before), kept: el.state._house3d && el.state._house3d.fabric_bearing_deg };
+    }
     el.disconnectedCallback(); document.body.children.length = 0;
     return h && { alertPulse: h.alertPulse === true, onHeatmap: typeof h.onHeatmap, tier: h.tier,
       robot: h.house3d && h.house3d.settings ? h.house3d.settings.vacuum_import_enabled === true : null,
-      ...(weatherSent === null ? {} : { weatherSent }) };
+      ...(weatherSent === null ? {} : { weatherSent }), ...(north ? { saved } : {}) };
   };
   try {
     hostOpts.hooked = typeof nodeModule.registerHooks === "function";
@@ -1280,6 +1290,7 @@ if (Cls) {
     // The panel reads the report's switch with the licence fields (pro_has_key present), as the backend sends them.
     hostOpts.weatherReportOn = await open({ tier: "free", pro_has_key: false, atlas_weather_enabled: true, telemetry_enabled: true });
     hostOpts.weatherReportOff = await open({ tier: "free", pro_has_key: false, atlas_weather_enabled: true, telemetry_enabled: false });
+    hostOpts.north = await open({ tier: "pro", pro_has_key: true, atlas_3d_enabled: true }, { north: true });
   } catch (e) { fail("host options", "lifecycle", e); }
 }
 

@@ -311,6 +311,18 @@ await tryCase("rest: standing still, no frame is drawn", async () => {
   await later(3000, 30);
   check("rest: standing still, no frame is drawn", pendingFrames() === 0 && st().frames === f0, { pending: pendingFrames(), f0, f1: st().frames });
 });
+// Nothing else moves the camera while walking (test_live_aboard_walk.py, T0389): a floor chosen on the chips leaves every
+// floor showing and the camera where it is. (The panel's flight home never starts in this harness, so its "walk" busy is
+// not run here.)
+await tryCase("still: while walking, a floor chosen leaves the camera and every floor", async () => {
+  const name = "still: while walking, a floor chosen leaves the camera and every floor";
+  const at = camPos();
+  H2.top = "up"; poll(); await settle(); await frames(400);
+  const chosen = { pos: camPos(), topElev: st().topElev };
+  H2.top = null; poll(); await settle();
+  const same = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 1e-6);
+  check(name, st().walk.on && same(at, chosen.pos) && chosen.topElev === null, { at, chosen });
+});
 await tryCase("keys: W walks forward while held, frames only then; ← turns; Shift hurries; counted once", async () => {
   const y0 = W().y, f0 = st().frames;
   key("KeyW"); await frames(1000); key("KeyW", false);
