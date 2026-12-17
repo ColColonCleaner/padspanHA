@@ -122,4 +122,48 @@ await tryCase("security: off unless really on, an administrator's switch, a pres
     on.box.textContent.slice(0, 300));
 });
 
+// Settings → Features → Forensics: a Pro key's licence line, never for an add-on key (the add-on's own gate is
+// addonAllowed), T0389.
+await tryCase("forensics: the licence line for a Pro key, none for an add-on key", async () => {
+  const name = "forensics: the licence line for a Pro key, none for an add-on key";
+  const line = (settings) => {
+    const ctx = ctxFor({ advanced_extra_tabs: [], ...settings });
+    ctx.state._settingsTab = "features";
+    const card = all(S.render(ctx)).find((n) => n.getAttribute && n.getAttribute("data-focus-part") === "forensics");
+    return /PadSpan Pro licensed|PadSpan Pro licence expired/.test((card && card.textContent) || "");
+  };
+  check(name, line({ tier: "pro", pro_has_key: true, pro_active: true, pro_days_left: 300 }) === true, "no licence line for a Pro key");
+  check(name, line({ tier: "free", pro_has_key: true, addon_key: true, license_addons: ["forensics"], addons_licensed: ["forensics"] }) === false,
+    "an add-on key was called a Pro licence");
+});
+
+// Settings → Presence → Tell a person, with the phones: its switch only where the backend says the licence has it
+// (settings.tell_allowed, never a rung named here), and its voice and quiet hours saved as chosen (T0389).
+await tryCase("tell: the backend's answer opens the switch; the voice and quiet hours save", async () => {
+  const name = "tell: the backend's answer opens the switch; the voice and quiet hours save";
+  const sent = [];
+  const card = (settings) => {
+    const ctx = ctxFor({ advanced_extra_tabs: [], ...settings }, async (p) => { sent.push(p); return {}; });
+    ctx.hass.states = { "tts.home_assistant_cloud": { state: "ok", attributes: { friendly_name: "Cloud" } } };
+    return all(S.render(ctx)).find((n) => n.getAttribute && n.getAttribute("data-focus-part") === "tell");
+  };
+  const fire = async (n) => { for (const f of (n._listeners.change || []).slice()) await f({ target: n }); };
+  const closed = card({ tier: "pro", tell_allowed: false, tell_enabled: true });
+  const box0 = closed && all(closed).find((n) => n.localName === "input" && n.getAttribute("type") === "checkbox");
+  check(name, box0 && box0.disabled === true && box0.checked === false, box0 && [box0.disabled, box0.checked]);
+  const open = card({ tier: "free", tell_allowed: true, tell_enabled: false });
+  const box1 = open && all(open).find((n) => n.localName === "input" && n.getAttribute("type") === "checkbox");
+  check(name, box1 && box1.disabled === false, box1 && box1.disabled);
+  const voice = all(open).find((n) => n.localName === "select");
+  voice.value = "tts.home_assistant_cloud";
+  await fire(voice);
+  const [from, to] = all(open).filter((n) => n.localName === "input" && n.getAttribute("type") === "time");
+  from.value = "22:00";
+  await fire(from);
+  const half = sent.length;
+  to.value = "07:00";
+  await fire(to);
+  check(name, JSON.stringify(sent) === JSON.stringify([{ tell_tts_entity: "tts.home_assistant_cloud" }, { tell_quiet: "22:00-07:00" }]) && half === 1, sent);
+});
+
 console.log(JSON.stringify({ cases, failures }));

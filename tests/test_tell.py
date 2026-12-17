@@ -1370,11 +1370,22 @@ def test_the_settings_card_is_with_the_phones_and_asks_the_backend_whether_the_l
     src = (_WWW / "views" / "settings.js").read_text(encoding="utf-8").replace("\r\n", "\n")
     card = src[src.index("// ── Tell a person (tell.py, 2026-12-06)"):src.index("// ── Fabric source")]
     assert 'put("phones", el("div",{class:"card","data-focus-part":"tell"' in card
-    assert "tMay = settings.tell_allowed === true" in card and "tToggle.disabled = !tMay;" in card
     assert "tierAtLeast" not in card, "the rung is the backend's to name (tell.LICENCE_TIER)"
     for words in ("Tell a person", "Send a message to someone, where they are", "Speak with", "Quiet hours (the phone instead)"):
         assert f't("{words}")' in card, words
-    assert "save({ tell_tts_entity: tVoice.value })" in card and "save({ tell_quiet:" in card
+    # Drawn in tests/js/ripple_card.mjs (T0389): the backend's tell_allowed opens the switch, and the voice and the
+    # quiet hours save as chosen, both times or neither. A switch never disabled, or one time saved alone, fails it.
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    res = subprocess.run([node, str(Path(__file__).parent / "js" / "ripple_card.mjs"), str(_WWW / "views")],
+                         capture_output=True, text=True, encoding="utf-8", timeout=120)
+    lines = [ln for ln in res.stdout.strip().splitlines() if ln.startswith("{")]
+    assert lines, res.stderr[-3000:]
+    assert json.loads(lines[-1])["cases"].get("tell: the backend's answer opens the switch; the voice and quiet hours save") is True
 
 
 # ── announce in a room (the owner, 2026-12-06: "Add it. The room feature") ──────────────────────────────────────────

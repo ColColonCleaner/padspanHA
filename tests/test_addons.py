@@ -327,8 +327,17 @@ def test_the_licence_card_lists_the_add_ons_never_pro_and_offers_them_in_one_lis
 
 
 def test_the_forensics_card_does_not_call_an_add_on_key_pro() -> None:
-    s = (_VIEWS / "settings.js").read_text(encoding="utf-8")
-    assert "if(settings.pro_has_key && !addonKey(settings)){" in s
+    """tests/js/ripple_card.mjs draws Settings → Features (T0389): the Forensics card gives a Pro key its licence line
+    and never calls an add-on key a Pro licence. Without the add-on key check, it fails."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    res = subprocess.run([node, str(Path(__file__).parent / "js" / "ripple_card.mjs"), str(_VIEWS)],
+                         capture_output=True, text=True, encoding="utf-8", timeout=120)
+    lines = [ln for ln in res.stdout.strip().splitlines() if ln.startswith("{")]
+    assert lines, res.stderr[-3000:]
+    cases = json.loads(lines[-1])["cases"]
+    assert cases.get("forensics: the licence line for a Pro key, none for an add-on key") is True, cases
 
 
 # ── Every path that stores a tier: an add-on answer is never Pro ────────────
