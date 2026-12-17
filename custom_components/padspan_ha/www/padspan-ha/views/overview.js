@@ -129,8 +129,8 @@ export function liveSwitch(ctx){
   const btn = (on, label, title, val) => {
     const b = el("button", { class: "btn inline", title, "aria-pressed": String(on),
       style: "font-size:12px;padding:4px 12px;border-radius:999px;" + (on
-        ? "background:#1b4332;border-color:#52b788;color:#d8f3dc;font-weight:700"
-        : "background:transparent;border-color:#2d4a3a;color:#94a3b8") }, label);
+        ? "background:#1b4332;border-color:var(--ps-accent-line);color:#d8f3dc;font-weight:700"
+        : "background:transparent;border-color:#2d4a3a;color:var(--ps-muted)") }, label);
     b.addEventListener("click", () => {
       if (ctx.state._liveClassic === val) return;
       ctx.state._liveClassic = val;
@@ -184,7 +184,7 @@ function _presentInRoom(ctx, o, room){
 const _escT = escHtml;
 function _guestName(o){ return (o && o.guest && o.guest.name) ? String(o.guest.name) : ""; }
 const _GUEST_PILL_CSS = "display:inline-block;font-size:10px;line-height:14px;padding:0 6px;border-radius:999px;"
-  + "background:#f59e0b1f;color:#fbbf24;border:1px solid #f59e0b88;font-weight:600;white-space:nowrap;vertical-align:middle";
+  + "background:#f59e0b1f;color:var(--ps-text-warn);border:1px solid #f59e0b88;font-weight:600;white-space:nowrap;vertical-align:middle";
 function _guestPillSvg(cx, cy){
   return `<rect x="${cx-17}" y="${cy-7}" width="34" height="14" rx="7" fill="#f59e0b" fill-opacity="0.14" stroke="#f59e0b" stroke-opacity="0.6"/>`
     + `<text x="${cx}" y="${cy+3.5}" text-anchor="middle" fill="#fbbf24" font-size="10" font-weight="600">${_escT(t("Guest"))}</text>`;
@@ -291,7 +291,7 @@ export function renderClassic(ctx){
       const hasFollowed = eids.some(eid => ctx.actions.followedHas(String(eid)));
       const roomLabel = el("td",{},[
         el("span",{}, room),
-        hasFollowed ? el("span",{style:"margin-left:6px;font-size:10px;color:#fbbf24;font-weight:700"}, "\u25C9 " + t("tracked")) : null,
+        hasFollowed ? el("span",{style:"margin-left:6px;font-size:10px;color:var(--ps-text-warn);font-weight:700"}, "\u25C9 " + t("tracked")) : null,
       ].filter(Boolean));
       const row = el("tr",{},[
         roomLabel,
@@ -347,7 +347,7 @@ export function renderClassic(ctx){
       if(x.disabled){
         areaCell.appendChild(el("span",{class:"badge warn",style:"background:rgba(148,100,220,.18);color:#c084fc;margin-right:4px"},"⊘ " + t("Disabled")));
       } else if(x.lost){
-        areaCell.appendChild(el("span",{class:"badge warn",style:"background:rgba(245,158,11,.18);color:#f59e0b;margin-right:4px"},"⚠ " + t("Lost")));
+        areaCell.appendChild(el("span",{class:"badge warn",style:"background:rgba(245,158,11,.18);color:var(--ps-text-amber);margin-right:4px"},"⚠ " + t("Lost")));
       }
       areaCell.appendChild(document.createTextNode(x.area_name || (x.disabled||x.lost ? "" : "—")));
       const _ovRn = ctx.helpers.radioName(x.source);
@@ -462,9 +462,9 @@ export function renderClassic(ctx){
     const radioLabel = [sid, radio.display_name || radio.name || radio.source].filter(Boolean).join("  ·  ");
     const body = el("div",{},[
       el("div",{class:"muted", style:"margin-bottom:8px"}, t("Receiver: {name}", { name: radioLabel })),
-      radio.lost     ? el("div",{style:"color:#f59e0b;font-size:12px;margin-bottom:8px"}, t("⚠ Currently marked as Lost. Select a room to restore it.")) : null,
+      radio.lost     ? el("div",{style:"color:var(--ps-text-amber);font-size:12px;margin-bottom:8px"}, t("⚠ Currently marked as Lost. Select a room to restore it.")) : null,
       radio.disabled ? el("div",{style:"color:#c084fc;font-size:12px;margin-bottom:8px"}, t("⊘ Currently Disabled. Select a room to re-enable it.")) : null,
-      el("div",{style:"color:#94a3b8;font-size:12px;margin-bottom:10px"}, areas.length ? t("Select an HA area for this receiver:") : t("No HA areas found. Add areas in HA Settings → Areas, labels & zones.")),
+      el("div",{style:"color:var(--ps-muted);font-size:12px;margin-bottom:10px"}, areas.length ? t("Select an HA area for this receiver:") : t("No HA areas found. Add areas in HA Settings → Areas, labels & zones.")),
       el("div",{class:"row",style:"gap:8px;flex-wrap:wrap"},[sel, saveBtn, cancelBtn]),
       status,
     ].filter(Boolean));
@@ -616,14 +616,14 @@ export function renderClassic(ctx){
         const isF = ctx.actions.followedHas(followKey);
         const btn = el("button",{
           class: "btn tiny",
-          style: isF ? "background:#1a3a2a;border-color:#52b788;color:#52b788" : "",
+          style: isF ? "background:#1a3a2a;border-color:var(--ps-accent-line);color:var(--ps-text-accent)" : "",
         }, isF ? "✓ " + t("Following") : t("Follow"));
         btn.addEventListener("click",(e)=>{
           e.stopPropagation();
           ctx.actions.followedToggle(followKey);
           const nowF = ctx.actions.followedHas(followKey);
           btn.textContent = nowF ? "✓ " + t("Following") : t("Follow");
-          btn.style.cssText = nowF ? "background:#1a3a2a;border-color:#52b788;color:#52b788" : "";
+          btn.style.cssText = nowF ? "background:#1a3a2a;border-color:var(--ps-accent-line);color:var(--ps-text-accent)" : "";
         });
         return el("td",{}, btn);
       })();
@@ -640,7 +640,7 @@ export function renderClassic(ctx){
           ctx.actions.tagObjectPrompt(tagAddr, userLabel);
         });
         const wrap = el("div",{style:"display:flex;align-items:center;gap:6px"});
-        if(userLabel) wrap.appendChild(el("span",{style:"color:#94a3b8;font-size:12px"}, userLabel));
+        if(userLabel) wrap.appendChild(el("span",{style:"color:var(--ps-muted);font-size:12px"}, userLabel));
         wrap.appendChild(btn);
         return el("td",{}, wrap);
       })();
@@ -669,25 +669,25 @@ export function renderClassic(ctx){
         el("td",{}, [
           (_guestName(o)
             ? el("div",{title:t("Tag: {name}", { name })}, [_guestName(o), " ", el("span",{style:_GUEST_PILL_CSS}, t("Guest")),
-                el("span",{style:"color:#94a3b8;margin-left:6px"}, name)])
+                el("span",{style:"color:var(--ps-muted);margin-left:6px"}, name)])
             : el("div",{}, name)),
-          (userLabel && o.broadcast_name && o.broadcast_name !== userLabel ? el("div",{style:"color:#94a3b8"}, t("Broadcasts as {name}", { name: o.broadcast_name })) : null),
-          (o.entity_id ? el("div",{style:"color:#94a3b8"}, o.entity_id) : null),
-          (Array.isArray(o.linked_entities) && o.linked_entities.length ? el("div",{style:"color:#94a3b8"}, t("Linked: {list}", { list: o.linked_entities.join(", ") })) : null),
-          (kind==="ble" && Array.isArray(o.sources) && o.sources.length ? (() => { const _by = o.sources.map(s=>{const _src=typeof s==="object"?(s.source||""):String(s);const id=_sid(_src);const _fn=ctx.helpers.radioName(_src);return id?id+" "+(_fn||_src):(_fn||_src);}); return el("div",{style:"color:#94a3b8",title:_by.join(", ")}, t("Seen by: {list}", { list: firstFew(_by) })); })() : null),
+          (userLabel && o.broadcast_name && o.broadcast_name !== userLabel ? el("div",{style:"color:var(--ps-muted)"}, t("Broadcasts as {name}", { name: o.broadcast_name })) : null),
+          (o.entity_id ? el("div",{style:"color:var(--ps-muted)"}, o.entity_id) : null),
+          (Array.isArray(o.linked_entities) && o.linked_entities.length ? el("div",{style:"color:var(--ps-muted)"}, t("Linked: {list}", { list: o.linked_entities.join(", ") })) : null),
+          (kind==="ble" && Array.isArray(o.sources) && o.sources.length ? (() => { const _by = o.sources.map(s=>{const _src=typeof s==="object"?(s.source||""):String(s);const id=_sid(_src);const _fn=ctx.helpers.radioName(_src);return id?id+" "+(_fn||_src):(_fn||_src);}); return el("div",{style:"color:var(--ps-muted)",title:_by.join(", ")}, t("Seen by: {list}", { list: firstFew(_by) })); })() : null),
           ((o.company_name || o.service_owner || deviceWhat(o) || o.address_kind || (o.service_names && o.service_names.length))
             ? el("div",{style:"display:flex;flex-wrap:wrap;gap:4px;margin-top:2px"}, [
                 addressBadge(el, o),
-                o.company_name ? el("span",{style:"font-size:10px;padding:1px 5px;border-radius:4px;background:#1a2a3a;color:#7dd3fc;border:1px solid #1e4976"}, o.company_name)
-                  : o.service_owner ? el("span",{style:"font-size:10px;padding:1px 5px;border-radius:4px;background:#1a2a3a;color:#94a3b8;border:1px solid #334155",title:serviceHow()}, serviceWords(o)) : null,
+                o.company_name ? el("span",{style:"font-size:10px;padding:1px 5px;border-radius:4px;background:#1a2a3a;color:var(--ps-text-sky);border:1px solid #1e4976"}, o.company_name)
+                  : o.service_owner ? el("span",{style:"font-size:10px;padding:1px 5px;border-radius:4px;background:#1a2a3a;color:var(--ps-muted);border:1px solid #334155",title:serviceHow()}, serviceWords(o)) : null,
                 listWhat(o) ? el("span",{style:"font-size:10px;padding:1px 5px;border-radius:4px;background:#2a1a3a;color:#c4b5fd;border:1px solid #5b21b6"}, listWhat(o)) : null,
                 ...(o.service_names || []).slice(0,3).map(sn =>
-                  el("span",{style:"font-size:10px;padding:1px 5px;border-radius:4px;background:#1a3a2a;color:#a7f3d0;border:1px solid #166534"}, sn)
+                  el("span",{style:"font-size:10px;padding:1px 5px;border-radius:4px;background:#1a3a2a;color:var(--ps-text-mint);border:1px solid #166534"}, sn)
                 ),
               ].filter(Boolean))
-            : (kind==="ble" && o.manufacturer_data && Object.keys(o.manufacturer_data).length ? el("div",{style:"color:#94a3b8;font-size:11px"}, t("Manuf ID: {list}", { list: Object.keys(o.manufacturer_data).slice(0,3).join(", ") })) : null)),
-          (o.device && (o.device.manufacturer || o.device.model) ? el("div",{style:"color:#94a3b8"}, `${o.device.manufacturer||""} ${o.device.model||""}`.trim()) : null),
-          (o.connectable === true ? el("span",{style:"font-size:10px;color:#52b788"}, t("connectable")) : null),
+            : (kind==="ble" && o.manufacturer_data && Object.keys(o.manufacturer_data).length ? el("div",{style:"color:var(--ps-muted);font-size:11px"}, t("Manuf ID: {list}", { list: Object.keys(o.manufacturer_data).slice(0,3).join(", ") })) : null)),
+          (o.device && (o.device.manufacturer || o.device.model) ? el("div",{style:"color:var(--ps-muted)"}, `${o.device.manufacturer||""} ${o.device.model||""}`.trim()) : null),
+          (o.connectable === true ? el("span",{style:"font-size:10px;color:var(--ps-text-accent)"}, t("connectable")) : null),
         ].filter(Boolean)),
         el("td",{}, addr || "—"),
         // An object keeps its last known room forever — deliberately, so
@@ -695,8 +695,8 @@ export function renderClassic(ctx){
         // asserts the device is THERE: a car gone for an hour still read as
         // "Garage" in this column while its own entities said not_home.
         el("td",{}, isAway
-          ? el("span",{style:"color:#94a3b8"},[
-              el("span",{style:"color:#f87171;font-size:10px;font-weight:600"},t("Away")),
+          ? el("span",{style:"color:var(--ps-muted)"},[
+              el("span",{style:"color:var(--ps-text-bad);font-size:10px;font-weight:600"},t("Away")),
               o.last_room ? el("span",{}," · " + t("last: {room}", { room: o.last_room })) : null,
             ].filter(Boolean))
           : (room || "—")),
@@ -1974,7 +1974,7 @@ export function renderClassic(ctx){
     outer.style.cssText = "margin-bottom:16px";
 
     const focusLbl = document.createElement("span");
-    focusLbl.style.cssText = "font-size:12px;color:#94a3b8;min-width:80px;display:inline-block";
+    focusLbl.style.cssText = "font-size:12px;color:var(--ps-muted);min-width:80px;display:inline-block";
     focusLbl.textContent = _getFocusLbl(ctx.state._overviewIsoFocusIdx);
 
     const focusSlider = document.createElement("input");
@@ -2065,7 +2065,7 @@ export function renderClassic(ctx){
     // Percent, not px, so it holds its proportion on any screen. Raise it if
     // the map feels cramped against the edges.
     const MAP_SIDE_PAD_PCT = 2;
-    isoDiv.style.cssText = "overflow:auto;border-radius:8px;background:#071008;padding:8px " + MAP_SIDE_PAD_PCT + "%";
+    isoDiv.style.cssText = "overflow:auto;border-radius:8px;background:var(--ps-ground);padding:8px " + MAP_SIDE_PAD_PCT + "%";
     // For screen readers: the map is a figure, described by who is in which
     // room (panel.js _updateMapText, a box no one sees). Nothing drawn changes.
     isoDiv.setAttribute("role", "figure");
@@ -2193,7 +2193,7 @@ export function renderClassic(ctx){
     // Initial load: show loading placeholder, defer heavy SVG build until DOM is ready
     // Set a flag so the 5s poll doesn't clobber us before the first build finishes
     ctx.state._isoBuildPending = true;
-    isoDiv.innerHTML = `<div style="text-align:center;padding:60px 0;color:#52b788;font-size:13px">Building 3D map\u2026</div>`;
+    isoDiv.innerHTML = `<div style="text-align:center;padding:60px 0;color:var(--ps-text-accent);font-size:13px">Building 3D map\u2026</div>`;
     _isoProgressFill.style.transition = "none";
     _isoProgressFill.style.width = "40%";
     _isoProgressFill.style.background = "#a855f7";
@@ -2201,7 +2201,7 @@ export function renderClassic(ctx){
     // Hover info overlay — upper-left corner of the map
     const isoTipEl = document.createElement("div");
     isoTipEl.style.cssText = "position:absolute;top:8px;left:8px;background:rgba(7,16,8,0.92);" +
-      "border:1px solid #2d6a4f;border-radius:8px;padding:6px 10px;font-size:11px;color:#a7f3d0;" +
+      "border:1px solid #2d6a4f;border-radius:8px;padding:6px 10px;font-size:11px;color:var(--ps-text-mint);" +
       "pointer-events:none;white-space:pre-line;max-width:min(260px,calc(100vw - 40px));z-index:5;display:none;" +
       "font-family:ui-monospace,SFMono-Regular,Consolas,monospace;line-height:1.5";
     isoWrap.appendChild(isoDiv);
@@ -2290,7 +2290,7 @@ export function renderClassic(ctx){
     }
 
     if(ovRoomRows.length){
-      const thStyle = "padding:5px 8px;color:#94a3b8;font-weight:500;text-align:left";
+      const thStyle = "padding:5px 8px;color:var(--ps-muted);font-weight:500;text-align:left";
       const roomColorFn2 = ctx.helpers.roomColor;
       const ovRoomRow = (rr)=>{
         const color = roomColorFn2(rr.room);
@@ -2310,19 +2310,19 @@ export function renderClassic(ctx){
           }
           objChips.appendChild(chip);
         }
-        if(rr.objects.length > 6) objChips.appendChild(el("span",{style:"font-size:10px;color:#64748b"}, `+${rr.objects.length-6}`));
+        if(rr.objects.length > 6) objChips.appendChild(el("span",{style:"font-size:10px;color:var(--ps-faint)"}, `+${rr.objects.length-6}`));
 
         const roomCell = el("td",{style:"padding:5px 8px"},[
-          el("span",{style:"font-weight:600;color:#e2e8f0"}, rr.room),
-          hasFollowed ? el("span",{style:"margin-left:6px;font-size:10px;color:#fbbf24;font-weight:700"}, "\u25C9 " + t("tracked")) : null,
+          el("span",{style:"font-weight:600;color:var(--ps-text)"}, rr.room),
+          hasFollowed ? el("span",{style:"margin-left:6px;font-size:10px;color:var(--ps-text-warn);font-weight:700"}, "\u25C9 " + t("tracked")) : null,
         ].filter(Boolean));
 
         const tr2 = el("tr",{style:"border-bottom:1px solid #0f2017;cursor:pointer"},[
           el("td",{style:"padding:5px 8px"},el("span",{style:`display:inline-block;width:14px;height:14px;border-radius:50%;background:${color};vertical-align:middle`})),
           roomCell,
-          el("td",{style:"padding:5px 8px;color:#94a3b8"}, rr.floor),
+          el("td",{style:"padding:5px 8px;color:var(--ps-muted)"}, rr.floor),
           el("td",{style:"padding:5px 8px"}, [
-            el("span",{style:"color:#94a3b8"}, rr.count ? String(rr.count) : ""),
+            el("span",{style:"color:var(--ps-muted)"}, rr.count ? String(rr.count) : ""),
             objChips,
           ]),
         ]);
@@ -2363,7 +2363,7 @@ export function renderClassic(ctx){
     let _ovGapDebounce = null;
     // Floor spacing slider
     const ovGapLbl = document.createElement("span");
-    ovGapLbl.style.cssText = "font-size:12px;color:#94a3b8;min-width:36px;display:inline-block;text-align:right";
+    ovGapLbl.style.cssText = "font-size:12px;color:var(--ps-muted);min-width:36px;display:inline-block;text-align:right";
     ovGapLbl.textContent = String(ctx.state._overviewFloorGap);
     const ovGapSlider = document.createElement("input");
     ovGapSlider.type="range"; ovGapSlider.min="60"; ovGapSlider.max="340"; ovGapSlider.step="10";
@@ -2389,7 +2389,7 @@ export function renderClassic(ctx){
 
     // L/R horizontal offset slider
     const ovHorizLbl = document.createElement("span");
-    ovHorizLbl.style.cssText = "font-size:12px;color:#94a3b8;min-width:36px;display:inline-block;text-align:right";
+    ovHorizLbl.style.cssText = "font-size:12px;color:var(--ps-muted);min-width:36px;display:inline-block;text-align:right";
     ovHorizLbl.textContent = String(ctx.state._overviewHorizGap);
     const ovHorizSlider = document.createElement("input");
     ovHorizSlider.type="range"; ovHorizSlider.min="-120"; ovHorizSlider.max="120"; ovHorizSlider.step="10";
@@ -2418,7 +2418,7 @@ export function renderClassic(ctx){
     };
     const floorUnit = _ctrlUnit();
     const floorLbl = document.createElement("span");
-    floorLbl.style.cssText = "color:#94a3b8";
+    floorLbl.style.cssText = "color:var(--ps-muted)";
     floorLbl.textContent = t("Floor:");
     floorUnit.appendChild(floorLbl);
     // Step buttons (gap #18, best-in-class roadmap) — the practical benefit
@@ -2438,17 +2438,17 @@ export function renderClassic(ctx){
     };
     const floorPrevBtn = document.createElement("button");
     floorPrevBtn.className = "btn inline";
-    floorPrevBtn.style.cssText = "padding:1px 6px;font-size:10px;color:#94a3b8";
+    floorPrevBtn.style.cssText = "padding:1px 6px;font-size:10px;color:var(--ps-muted)";
     floorPrevBtn.textContent = "◀";
     floorPrevBtn.title = t("Previous floor");
     floorPrevBtn.addEventListener("click", () => _stepFloor(-1));
     floorUnit.appendChild(floorPrevBtn);
     focusSlider.style.cssText = "width:90px;accent-color:#52b788;vertical-align:middle;cursor:pointer";
-    focusLbl.style.cssText = "color:#94a3b8;min-width:60px;display:inline-block";
+    focusLbl.style.cssText = "color:var(--ps-muted);min-width:60px;display:inline-block";
     floorUnit.appendChild(focusSlider);
     const floorNextBtn = document.createElement("button");
     floorNextBtn.className = "btn inline";
-    floorNextBtn.style.cssText = "padding:1px 6px;font-size:10px;color:#94a3b8";
+    floorNextBtn.style.cssText = "padding:1px 6px;font-size:10px;color:var(--ps-muted)";
     floorNextBtn.textContent = "▶";
     floorNextBtn.title = t("Next floor");
     floorNextBtn.addEventListener("click", () => _stepFloor(1));
@@ -2458,7 +2458,7 @@ export function renderClassic(ctx){
     // areas that are not a storey of the building.
     const ovOutBtn = document.createElement("button");
     ovOutBtn.className = "btn inline";
-    const _outStyle = (on) => `padding:1px 6px;font-size:10px;margin-left:4px;${on ? "background:#0f2a1a;border-color:#4ade80;color:#a7f3d0;font-weight:700" : "color:#94a3b8"}`;
+    const _outStyle = (on) => `padding:1px 6px;font-size:10px;margin-left:4px;${on ? "background:#0f2a1a;border-color:#4ade80;color:var(--ps-text-mint);font-weight:700" : "color:var(--ps-muted)"}`;
     const _outLabel = (on) => on ? t("Outdoor ON") : t("Outdoor");
     ovOutBtn.style.cssText = _outStyle(ctx.state._overviewShowOutdoor);
     ovOutBtn.textContent = _outLabel(ctx.state._overviewShowOutdoor);
@@ -2473,7 +2473,7 @@ export function renderClassic(ctx){
     ctrlRow.appendChild(ovOutBtn);
     // Spacing
     const ovSpacingLbl = document.createElement("span");
-    ovSpacingLbl.style.cssText = "color:#94a3b8;margin-left:4px";
+    ovSpacingLbl.style.cssText = "color:var(--ps-muted);margin-left:4px";
     ovSpacingLbl.textContent = t("Floor spacing:");
     const gapUnit = _ctrlUnit();
     gapUnit.appendChild(ovSpacingLbl);
@@ -2482,7 +2482,7 @@ export function renderClassic(ctx){
     gapUnit.appendChild(ovGapLbl);
     // L/R
     const ovLRLbl = document.createElement("span");
-    ovLRLbl.style.cssText = "color:#94a3b8;margin-left:4px";
+    ovLRLbl.style.cssText = "color:var(--ps-muted);margin-left:4px";
     ovLRLbl.textContent = t("L/R:");
     const lrUnit = _ctrlUnit();
     lrUnit.appendChild(ovLRLbl);
@@ -2491,7 +2491,7 @@ export function renderClassic(ctx){
     lrUnit.appendChild(ovHorizLbl);
     // Save button — persists all three slider values to settings store
     const ovSaveLbl = document.createElement("span");
-    ovSaveLbl.style.cssText = "color:#94a3b8;min-width:40px";
+    ovSaveLbl.style.cssText = "color:var(--ps-muted);min-width:40px";
     const ovSaveBtn = document.createElement("button");
     ovSaveBtn.className = "btn inline";
     ovSaveBtn.style.cssText = "padding:1px 6px;font-size:10px";
@@ -2541,7 +2541,7 @@ export function renderClassic(ctx){
     // View-mode toggle — flip to the top-down overhead (2D) map.
     const ovTo2d = document.createElement("button");
     ovTo2d.className = "btn inline";
-    ovTo2d.style.cssText = "padding:1px 6px;font-size:10px;color:#94a3b8";
+    ovTo2d.style.cssText = "padding:1px 6px;font-size:10px;color:var(--ps-muted)";
     ovTo2d.textContent = "▣ " + t("Overhead");
     ovTo2d.title = t("Switch to the large top-down overhead map");
     ovTo2d.addEventListener("click", async ()=>{
@@ -2553,7 +2553,7 @@ export function renderClassic(ctx){
 
     const ovPersistentBtn = document.createElement("button");
     ovPersistentBtn.className = "btn inline";
-    const _pinStyle = (on) => `padding:1px 6px;font-size:10px;${on ? "background:#7f1d1d;border-color:#ef4444;color:#fca5a5;font-weight:700" : "color:#94a3b8"}`;
+    const _pinStyle = (on) => `padding:1px 6px;font-size:10px;${on ? "background:#7f1d1d;border-color:#ef4444;color:var(--ps-text-rose);font-weight:700" : "color:var(--ps-muted)"}`;
     ovPersistentBtn.style.cssText = _pinStyle(ctx.state._overviewPersistentPins);
     ovPersistentBtn.textContent = ctx.state._overviewPersistentPins ? t("Pins ON") : t("Pins");
     ovPersistentBtn.addEventListener("click", ()=>{
@@ -2568,7 +2568,7 @@ export function renderClassic(ctx){
 
     const ovWallsBtn = document.createElement("button");
     ovWallsBtn.className = "btn inline";
-    const _wallStyle = (on) => `padding:1px 6px;font-size:10px;${on ? "background:#1a1a2e;border-color:#6366f1;color:#a5b4fc;font-weight:700" : "color:#94a3b8"}`;
+    const _wallStyle = (on) => `padding:1px 6px;font-size:10px;${on ? "background:#1a1a2e;border-color:#6366f1;color:#a5b4fc;font-weight:700" : "color:var(--ps-muted)"}`;
     ovWallsBtn.style.cssText = _wallStyle(ctx.state._overviewShowWalls);
     ovWallsBtn.textContent = ctx.state._overviewShowWalls ? t("Walls ON") : t("Walls");
     ovWallsBtn.addEventListener("click", ()=>{
@@ -2584,7 +2584,7 @@ export function renderClassic(ctx){
     // tracking line" reads as clutter until asked for.
     const ovTrailsBtn = document.createElement("button");
     ovTrailsBtn.className = "btn inline";
-    const _trailStyle = (on) => `padding:1px 6px;font-size:10px;${on ? "background:#422006;border-color:#fbbf24;color:#fde68a;font-weight:700" : "color:#94a3b8"}`;
+    const _trailStyle = (on) => `padding:1px 6px;font-size:10px;${on ? "background:#422006;border-color:#fbbf24;color:#fde68a;font-weight:700" : "color:var(--ps-muted)"}`;
     ovTrailsBtn.style.cssText = _trailStyle(ctx.state._overviewShowTrails);
     ovTrailsBtn.textContent = ctx.state._overviewShowTrails ? t("Trails ON") : t("Trails");
     ovTrailsBtn.addEventListener("click", ()=>{
@@ -2597,8 +2597,8 @@ export function renderClassic(ctx){
     ctrlRow.appendChild(ovTrailsBtn);
 
     // ── Radio Map + Distortion toggles (mutually exclusive) ────────────────
-    const _heatStyle = (on) => `padding:1px 6px;font-size:10px;${on ? "background:#2d1b4e;border-color:#a855f7;color:#d8b4fe;font-weight:700" : "color:#94a3b8"}`;
-    const _distStyle = (on) => `padding:1px 6px;font-size:10px;${on ? "background:#431407;border-color:#f97316;color:#fdba74;font-weight:700" : "color:#94a3b8"}`;
+    const _heatStyle = (on) => `padding:1px 6px;font-size:10px;${on ? "background:#2d1b4e;border-color:#a855f7;color:#d8b4fe;font-weight:700" : "color:var(--ps-muted)"}`;
+    const _distStyle = (on) => `padding:1px 6px;font-size:10px;${on ? "background:#431407;border-color:#f97316;color:#fdba74;font-weight:700" : "color:var(--ps-muted)"}`;
     let _ovHeatBtn = null, _ovDistBtn = null;
     let _isoOverlayCtrl = null; // slider bar — toggled by _syncOverlayBtns
     let _heatLegendRefresh = null; // dBm legend in that bar — set once it exists
@@ -2681,7 +2681,7 @@ export function renderClassic(ctx){
 
       const iSaveBtn = document.createElement("button");
       iSaveBtn.className = "btn inline";
-      iSaveBtn.style.cssText = "font-size:10px;padding:2px 8px;color:#52b788;border-color:#2d6a4f";
+      iSaveBtn.style.cssText = "font-size:10px;padding:2px 8px;color:var(--ps-text-accent);border-color:#2d6a4f";
       iSaveBtn.textContent = t("Save");
       iSaveBtn.addEventListener("click", async () => {
         try {
@@ -2703,7 +2703,7 @@ export function renderClassic(ctx){
       progressBar.appendChild(progressFill);
 
       const statusLbl = document.createElement("span");
-      statusLbl.style.cssText = "font-size:10px;color:#64748b;min-width:40px";
+      statusLbl.style.cssText = "font-size:10px;color:var(--ps-faint);min-width:40px";
       statusLbl.textContent = "";
 
       const _showProgress = (pct, text) => {
@@ -2766,7 +2766,7 @@ export function renderClassic(ctx){
       const legendWrap = document.createElement("span");
       legendWrap.style.cssText = "display:none;align-items:center;gap:5px;margin-left:4px";
       const legendLo = document.createElement("span");
-      legendLo.style.cssText = "font-size:10px;color:#94a3b8;font-variant-numeric:tabular-nums";
+      legendLo.style.cssText = "font-size:10px;color:var(--ps-muted);font-variant-numeric:tabular-nums";
       const legendBar = document.createElement("span");
       legendBar.style.cssText = "display:inline-block;width:96px;height:8px;border-radius:4px;border:1px solid #1a4228";
       const legendHi = document.createElement("span");
@@ -2988,7 +2988,7 @@ export function renderClassic(ctx){
     wrap.innerHTML = s;
     if(fp.name){
       const lbl = document.createElement("div");
-      lbl.style.cssText = "color:#94a3b8;font-size:11px;margin-top:4px;text-align:center";
+      lbl.style.cssText = "color:var(--ps-muted);font-size:11px;margin-top:4px;text-align:center";
       lbl.textContent = fp.name;
       wrap.appendChild(lbl);
     }
@@ -3043,7 +3043,7 @@ export function renderClassic(ctx){
       "animation:padspan-suspend-pulse 2s ease-in-out infinite"
     },[
       el("span",{style:"font-size:16px;animation:padspan-suspend-dot 1s ease-in-out infinite"}, "\u26a0"),
-      el("span",{style:"color:#fbbf24;font-weight:700;font-size:13px;letter-spacing:0.3px"},
+      el("span",{style:"color:var(--ps-text-warn);font-weight:700;font-size:13px;letter-spacing:0.3px"},
         t("DATABASES SUSPENDED")),
       el("span",{"data-suspend-countdown":"1",style:"color:#fde68a;font-size:12px;font-weight:400"},
         _countdown),
@@ -3055,9 +3055,9 @@ export function renderClassic(ctx){
   const _buildDiagPanel = () => {
     const wrap = el("div",{class:"card",style:"border-color:#2d4a38"});
     const hdr = el("div",{style:"display:flex;align-items:center;gap:8px;cursor:pointer"});
-    const arrow = el("span",{style:"font-size:11px;color:#52b788;transition:transform .2s"},"\u25B6");
+    const arrow = el("span",{style:"font-size:11px;color:var(--ps-text-accent);transition:transform .2s"},"\u25B6");
     hdr.appendChild(arrow);
-    hdr.appendChild(el("span",{style:"font-weight:700;font-size:13px;color:#52b788"},t("Positioning Diagnostics")));
+    hdr.appendChild(el("span",{style:"font-weight:700;font-size:13px;color:var(--ps-text-accent)"},t("Positioning Diagnostics")));
     hdr.appendChild(el("span",{class:"muted",style:"font-size:11px;flex:1"},t("Tap to load")));
     wrap.appendChild(hdr);
     const body = el("div",{style:"display:none;margin-top:8px"});
@@ -3072,7 +3072,7 @@ export function renderClassic(ctx){
         const devices = res.devices || [];
         if (!devices.length) { body.textContent = t("No labelled devices found."); return; }
         body.textContent = "";
-        const pre = el("pre",{style:"font-size:11px;color:#e2e8f0;background:#071008;padding:10px;border-radius:6px;overflow-x:auto;white-space:pre-wrap;max-height:400px;overflow-y:auto;user-select:all;cursor:text"});
+        const pre = el("pre",{style:"font-size:11px;color:var(--ps-text);background:var(--ps-ground);padding:10px;border-radius:6px;overflow-x:auto;white-space:pre-wrap;max-height:400px;overflow-y:auto;user-select:all;cursor:text"});
         const lines = [];
         // System health summary
         const st = res.stats || {};
@@ -3252,7 +3252,7 @@ export function renderClassic(ctx){
         _quietMode ? null : el("button",{class:"btn", style:"width:auto", onclick: ()=>openObjectsList("unidentified")}, t("Unidentified ({n})", { n: liveLoading ? "--" : unidentifiedCount })),
       ].filter(Boolean)),
       unidentifiedCount > 0 ? el("div",{style:"margin-top:6px"},[
-        el("button",{class:"btn inline",style:"font-size:11px;color:#f87171;border-color:#7f1d1d", onclick: async function(){
+        el("button",{class:"btn inline",style:"font-size:11px;color:var(--ps-text-bad);border-color:var(--ps-bad-line)", onclick: async function(){
           if(!(await ask(ctx, { danger: true, yes: t("Clear unidentified"), text: t("Clear all unidentified objects? Tagged and followed devices will be kept.") }))) return;
           this.disabled = true; this.textContent = t("Clearing...");
           try {
@@ -3270,14 +3270,14 @@ export function renderClassic(ctx){
         el("div",{class:"v"}, liveLoading ? "--" : String(radiosCount)),
       ]),
       (!liveLoading && radioModeLabel)
-        ? el("div",{style:"margin-top:-2px;color:#94a3b8;font-size:12px",
+        ? el("div",{style:"margin-top:-2px;color:var(--ps-muted);font-size:12px",
              title:t("Active receivers transmit scan requests and read the replies. Passive receivers only listen. Set per device in Settings → Devices & Services → ESPHome → Configure.")},
             radioModeLabel)
         : null,
       el("div",{class:"row"},[
         el("button",{class:"btn", style:"width:auto", onclick: openRadiosList}, t("View receivers list")),
       ]),
-      el("div",{style:"margin-top:8px;color:#94a3b8;font-size:12px"}, dataMode==="live" ? t("Live snapshot") : !modeKnown ? t("Connecting to Home Assistant…") : t("Sample data — switch to Live to see your real devices"))
+      el("div",{style:"margin-top:8px;color:var(--ps-muted);font-size:12px"}, dataMode==="live" ? t("Live snapshot") : !modeKnown ? t("Connecting to Home Assistant…") : t("Sample data — switch to Live to see your real devices"))
     ]),
     // Calibration status card
     (() => {
@@ -3304,35 +3304,35 @@ export function renderClassic(ctx){
           el("div",{class:"k"}, t("Calibration")),
           el("div",{class:"v",style:`color:${color}`}, t("{n} pts", { n: usable })),
         ]),
-        el("div",{style:"font-size:11px;color:#94a3b8;margin-top:4px"},
+        el("div",{style:"font-size:11px;color:var(--ps-muted);margin-top:4px"},
           parts.join(" · ") + (cs.scanners ? " · " + tn(cs.scanners, "{n} receiver", "{n} receivers") : "") + (cs.maps ? " · " + tn(cs.maps, "{n} map", "{n} maps") : "")),
         el("div",{style:`font-size:11px;margin-top:4px;color:${color}`,title:algoTech},
           t("Positioning: {status}", { status: statusText })),
-        !storeOk ? el("div",{style:"font-size:11px;margin-top:4px;color:#f87171;font-weight:600"},
+        !storeOk ? el("div",{style:"font-size:11px;margin-top:4px;color:var(--ps-text-bad);font-weight:600"},
           t("CalibrationStore was not loaded at startup. Restart Home Assistant to turn on positioning from calibration points.")) : null,
-        empty > 0 ? el("div",{style:"font-size:11px;margin-top:4px;color:#f59e0b"},
+        empty > 0 ? el("div",{style:"font-size:11px;margin-top:4px;color:var(--ps-text-amber)"},
           tn(empty, "{n} point has no RSSI data — re-calibrate to fix", "{n} points have no RSSI data — re-calibrate to fix")) : null,
         // k-NN diagnostic: collapsible
         cs.source_overlap !== undefined ? (() => {
-          const diagWrap = el("div",{style:"font-size:10px;margin-top:6px;padding:6px;background:#071008;border:1px solid #1b3526;border-radius:4px;color:#94a3b8"});
+          const diagWrap = el("div",{style:"font-size:10px;margin-top:6px;padding:6px;background:var(--ps-ground);border:1px solid var(--ps-line);border-radius:4px;color:var(--ps-muted)"});
           const diagHdr = el("div",{style:"display:flex;align-items:center;gap:6px;cursor:pointer"});
-          const diagArrow = el("span",{style:"font-size:10px;color:#52b788;transition:transform .2s"}, "\u25B6");
+          const diagArrow = el("span",{style:"font-size:10px;color:var(--ps-text-accent);transition:transform .2s"}, "\u25B6");
           diagHdr.appendChild(diagArrow);
-          diagHdr.appendChild(el("span",{style:"font-weight:600;color:#e2e8f0"}, t("{method}: details", { method: algoLabel })));
+          diagHdr.appendChild(el("span",{style:"font-weight:600;color:var(--ps-text)"}, t("{method}: details", { method: algoLabel })));
           diagWrap.appendChild(diagHdr);
           const diagBody = el("div",{style:"display:none;margin-top:4px"});
           diagBody.appendChild(el("div",{}, t("Cal sources: {cal} · Live signal sources: {live} · Overlap: {both}", { cal: (cs.cal_sources||[]).length, live: (cs.ema_sources||[]).length, both: cs.source_overlap })));
-          if (cs.source_overlap === 0) diagBody.appendChild(el("div",{style:"color:#f87171;font-weight:600;margin-top:3px"},
+          if (cs.source_overlap === 0) diagBody.appendChild(el("div",{style:"color:var(--ps-text-bad);font-weight:600;margin-top:3px"},
             t("No receiver overlap between calibration data and live objects — cannot match!")));
           if (cs.source_overlap === 0 && (cs.cal_sources||[]).length > 0 && (cs.ema_sources||[]).length > 0)
-            diagBody.appendChild(el("div",{style:"color:#f59e0b;margin-top:3px"},
+            diagBody.appendChild(el("div",{style:"color:var(--ps-text-amber);margin-top:3px"},
               `Cal: ${(cs.cal_sources||[]).slice(0,3).join(", ")} · Live: ${(cs.ema_sources||[]).slice(0,3).join(", ")}`));
           (cs.knn_diag||[]).forEach(d => {
-            diagBody.appendChild(el("div",{style:"margin-top:3px;border-top:1px solid #1b3526;padding-top:3px"}, [
+            diagBody.appendChild(el("div",{style:"margin-top:3px;border-top:1px solid var(--ps-line);padding-top:3px"}, [
               el("div",{}, t("{key}: {n} smoothed, {shared} overlap cal", { key: d.key, n: d.ema_scanners, shared: d.shared_with_cal })),
-              d.knn_result ? el("div",{style:"color:#52b788"},
+              d.knn_result ? el("div",{style:"color:var(--ps-text-accent)"},
                 `→ conf=${(d.knn_result.confidence*100).toFixed(0)}% room=${d.knn_result.room} k=${d.knn_result.k_used} shared=${d.knn_result.shared_scanners||"?"}`) :
-                el("div",{style:"color:#f87171"}, "→ " + (d.shared_with_cal > 0 ? t("locate returned null") : t("no shared receivers"))),
+                el("div",{style:"color:var(--ps-text-bad)"}, "→ " + (d.shared_with_cal > 0 ? t("locate returned null") : t("no shared receivers"))),
             ]));
           });
           diagWrap.appendChild(diagBody);
@@ -3373,7 +3373,7 @@ export function renderClassic(ctx){
       ]),
       quietRow,
     ]),
-    el("div",{style:"color:#94a3b8;margin-top:2px;margin-bottom:10px"}, t("Mode: {mode}", { mode: modeKnown ? (dataMode === "live" ? t("Live") : t("Sample")).toUpperCase() : "…" }) + ` · ${ctx.state.versionInfo?.version || ""} (${ctx.state.versionInfo?.build_id || ""})`),
+    el("div",{style:"color:var(--ps-muted);margin-top:2px;margin-bottom:10px"}, t("Mode: {mode}", { mode: modeKnown ? (dataMode === "live" ? t("Live") : t("Sample")).toUpperCase() : "…" }) + ` · ${ctx.state.versionInfo?.version || ""} (${ctx.state.versionInfo?.build_id || ""})`),
     sampleBanner,
     whosWhere,
     _buildDiagPanel(),
@@ -3384,9 +3384,9 @@ export function renderClassic(ctx){
     const _hasMaps = _maps2.some(m => (m.receivers||[]).length > 0 || (m.has_room_bounds === true));
     const _hasFabric = Object.keys(ctx.state.model?.scanner_positions_m || {}).length > 0 || Object.keys(ctx.state.model?.room_geometry_m || {}).length > 0;
     if (_hasMaps && !_hasFabric) {
-      section.appendChild(el("div",{style:"padding:10px 14px;border:2px solid #f59e0b;background:rgba(245,158,11,.08);border-radius:8px;margin-bottom:10px"},[
-        el("div",{style:"font-weight:700;color:#fbbf24;font-size:13px"},"\u26a0 " + t("Room and receiver layout not built yet")),
-        el("div",{style:"font-size:11px;color:#e2e8f0;margin-top:4px;display:flex;align-items:center;gap:8px;flex-wrap:wrap"},[
+      section.appendChild(el("div",{style:"padding:10px 14px;border:2px solid var(--ps-amber-line);background:rgba(245,158,11,.08);border-radius:8px;margin-bottom:10px"},[
+        el("div",{style:"font-weight:700;color:var(--ps-text-warn);font-size:13px"},"\u26a0 " + t("Room and receiver layout not built yet")),
+        el("div",{style:"font-size:11px;color:var(--ps-text);margin-top:4px;display:flex;align-items:center;gap:8px;flex-wrap:wrap"},[
           el("span",{},t("Your floor plans have rooms or receivers on them, but the room layout PadSpan works from is still empty. It isn't built by itself: press Put it on the map on Setup's Finish step (in Advanced and Development modes, Commit this layout in Mapping → Layout does it too). There is nothing separate to migrate.")),
           _drawRoomsBtn(ctx),
         ].filter(Boolean)),
@@ -3404,15 +3404,15 @@ export function renderClassic(ctx){
     occCard.addEventListener("mouseenter",()=>{occCard.style.borderColor="#5eead4";});
     occCard.addEventListener("mouseleave",()=>{occCard.style.borderColor="#5eead433";});
     occCard.appendChild(el("div",{style:"display:flex;justify-content:space-between;align-items:baseline;gap:8px"},[
-      el("span",{style:"font-size:10px;text-transform:uppercase;letter-spacing:.04em;color:#94a3b8"},t("People in building")),
-      el("span",{style:"font-size:10px;color:#5eead4;white-space:nowrap"},t("Details ›")),
+      el("span",{style:"font-size:10px;text-transform:uppercase;letter-spacing:.04em;color:var(--ps-muted)"},t("People in building")),
+      el("span",{style:"font-size:10px;color:var(--ps-text-teal);white-space:nowrap"},t("Details ›")),
     ]));
-    const occNum = el("span",{style:"font-weight:800;font-size:26px;line-height:1;color:#5eead4"},"…");
-    const occUnit = el("span",{style:"font-size:12px;color:#94a3b8"},"");
-    const occBadge = el("span",{style:"display:none;font-size:10px;padding:1px 6px;border-radius:10px;background:#0a2a2a;border:1px solid #5eead433;color:#5eead4;white-space:nowrap"});
+    const occNum = el("span",{style:"font-weight:800;font-size:26px;line-height:1;color:var(--ps-text-teal)"},"…");
+    const occUnit = el("span",{style:"font-size:12px;color:var(--ps-muted)"},"");
+    const occBadge = el("span",{style:"display:none;font-size:10px;padding:1px 6px;border-radius:10px;background:#0a2a2a;border:1px solid #5eead433;color:var(--ps-text-teal);white-space:nowrap"});
     occCard.appendChild(el("div",{style:"display:flex;align-items:baseline;gap:8px;margin-top:2px"},[occNum,occUnit,occBadge]));
-    const occWho = el("div",{style:"font-size:11px;color:#e2e8f0;margin-top:4px;line-height:1.4"},t("Loading…"));
-    const occWhy = el("div",{style:"font-size:11px;color:#94a3b8;margin-top:2px;line-height:1.4"},"");
+    const occWho = el("div",{style:"font-size:11px;color:var(--ps-text);margin-top:4px;line-height:1.4"},t("Loading…"));
+    const occWhy = el("div",{style:"font-size:11px;color:var(--ps-muted);margin-top:2px;line-height:1.4"},"");
     occCard.appendChild(occWho);
     occCard.appendChild(occWhy);
     section.appendChild(occCard);
@@ -3463,26 +3463,26 @@ export function renderClassic(ctx){
         const col = _confColor(res.confidence);
         const ev = res.evidence || {};
         const body = el("div",{style:"max-width:520px"});
-        const H = (txt) => el("div",{style:"font-weight:700;font-size:11px;color:#94a3b8;text-transform:uppercase;letter-spacing:.04em;margin:12px 0 4px"},txt);
+        const H = (txt) => el("div",{style:"font-weight:700;font-size:11px;color:var(--ps-muted);text-transform:uppercase;letter-spacing:.04em;margin:12px 0 4px"},txt);
 
         body.appendChild(el("div",{style:"display:flex;align-items:baseline;gap:10px"},[
           el("div",{style:`font-weight:800;font-size:28px;color:${col}`},String(res.total_estimate)),
           el("div",{},[
-            el("div",{style:"font-size:13px;color:#e2e8f0"},res.total_estimate === 1 ? t("person in the building") : t("people in the building")),
-            el("div",{style:"font-size:11px;color:#94a3b8"},
+            el("div",{style:"font-size:13px;color:var(--ps-text)"},res.total_estimate === 1 ? t("person in the building") : t("people in the building")),
+            el("div",{style:"font-size:11px;color:var(--ps-muted)"},
               (res.total_low !== res.total_high ? t("possibly {low}–{high}", { low: res.total_low, high: res.total_high }) + " · " : "")
                 + t("confidence {level}", { level: ({ high: t("high"), medium: t("medium"), low: t("low") })[res.confidence] || res.confidence })),
           ]),
         ]));
 
         body.appendChild(H(t("Counted")));
-        if (!(res.people || []).length) body.appendChild(el("div",{style:"font-size:12px;color:#64748b"},t("Nobody")));
+        if (!(res.people || []).length) body.appendChild(el("div",{style:"font-size:12px;color:var(--ps-faint)"},t("Nobody")));
         for (const p of res.people || []) {
           body.appendChild(el("div",{style:"display:flex;gap:8px;font-size:12px;align-items:baseline;flex-wrap:wrap"},[
             el("span",{style:`color:${p.kind === "known" ? "#52b788" : "#f59e0b"};font-weight:600;min-width:110px`},
               p.name + ((p.aliases || []).length ? ` (${p.aliases.join(", ")})` : "")),
-            el("span",{style:"color:#e2e8f0"},(p.room || t("not placed")) + (p.assumed ? " " + t("(assumed)") : "")),
-            el("span",{style:"color:#64748b;font-size:11px"},p.via || ""),
+            el("span",{style:"color:var(--ps-text)"},(p.room || t("not placed")) + (p.assumed ? " " + t("(assumed)") : "")),
+            el("span",{style:"color:var(--ps-faint);font-size:11px"},p.via || ""),
           ]));
         }
 
@@ -3497,7 +3497,7 @@ export function renderClassic(ctx){
             if (r.occupancy) chips.push(t("occupancy"));
             if (r.motion) chips.push(t("motion"));
             tbl.appendChild(el("div",{style:`color:${rc};font-weight:600`},r.room));
-            tbl.appendChild(el("div",{style:"color:#94a3b8;text-align:right"},chips.join(" · ")));
+            tbl.appendChild(el("div",{style:"color:var(--ps-muted);text-align:right"},chips.join(" · ")));
           }
           body.appendChild(tbl);
         }
@@ -3513,28 +3513,28 @@ export function renderClassic(ctx){
           "→ " + tn(res.unknown || 0, "{n} unknown person beyond the known", "{n} unknown people beyond the known"),
         ];
         if ((ev.stuck_sensors || []).length) how.push(t("ignored, held on for over an hour: {list}", { list: ev.stuck_sensors.join(", ") }));
-        for (const line of how) body.appendChild(el("div",{style:"font-size:11px;color:#94a3b8;line-height:1.5"},line));
+        for (const line of how) body.appendChild(el("div",{style:"font-size:11px;color:var(--ps-muted);line-height:1.5"},line));
 
         if ((ev.things_seen || []).length) {
           body.appendChild(H(t("Seen, not people ({n})", { n: ev.things_seen.length })));
-          body.appendChild(el("div",{style:"font-size:11px;color:#64748b;line-height:1.5"},
+          body.appendChild(el("div",{style:"font-size:11px;color:var(--ps-faint);line-height:1.5"},
             ev.things_seen.map(th => th.label + (th.room ? ` · ${th.room}` : "")).join("  •  ")));
         }
 
-        body.appendChild(el("div",{style:"margin-top:12px;font-size:10px;color:#64748b"},
+        body.appendChild(el("div",{style:"margin-top:12px;font-size:10px;color:var(--ps-faint)"},
           t("Training: {n} obs · Hybrid: {state}", { n: res.training_count, state: res.hybrid_enabled === false ? t("off") : t("on") })));
 
         // Training input
-        body.appendChild(el("div",{style:"margin-top:12px;padding-top:12px;border-top:1px solid #1b3526"}));
-        body.appendChild(el("div",{style:"font-weight:700;font-size:12px;color:#5eead4;margin-bottom:6px"},"🎯 " + t("Record the real count")));
-        body.appendChild(el("div",{style:"font-size:11px;color:#94a3b8;margin-bottom:8px"},
+        body.appendChild(el("div",{style:"margin-top:12px;padding-top:12px;border-top:1px solid var(--ps-line)"}));
+        body.appendChild(el("div",{style:"font-weight:700;font-size:12px;color:var(--ps-text-teal);margin-bottom:6px"},"🎯 " + t("Record the real count")));
+        body.appendChild(el("div",{style:"font-size:11px;color:var(--ps-muted);margin-bottom:8px"},
           t("Enter how many people are actually in the building right now. It is stored beside what the estimate said, so the two can be compared.")));
         const trainRow = el("div",{style:"display:flex;align-items:center;gap:8px"});
         const trainInput = document.createElement("input");
         trainInput.type="number";trainInput.min="0";trainInput.max="500";trainInput.step="1";
         trainInput.placeholder=t("people");
-        trainInput.style.cssText="width:80px;padding:4px 8px;border:1px solid #2d4a38;border-radius:4px;background:#1b3526;color:#e2e8f0;font-size:12px";
-        trainRow.appendChild(el("span",{style:"font-size:11px;color:#94a3b8"},t("Actual count:")));
+        trainInput.style.cssText="width:80px;padding:4px 8px;border:1px solid #2d4a38;border-radius:4px;background:#1b3526;color:var(--ps-text);font-size:12px";
+        trainRow.appendChild(el("span",{style:"font-size:11px;color:var(--ps-muted)"},t("Actual count:")));
         trainRow.appendChild(trainInput);
         const trainBtn = el("button",{class:"btn save-pulse",style:"width:auto;padding:4px 14px;font-size:11px"});
         trainBtn.textContent = "💾 " + t("Save");

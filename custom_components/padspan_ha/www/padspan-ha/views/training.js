@@ -2080,17 +2080,17 @@ export function render(ctx) {
 
   // ── Page header ────────────────────────────────────────────────────────────
   const header = el("div", { style: "display:flex;align-items:center;gap:12px;margin-bottom:18px;flex-wrap:wrap" });
-  header.appendChild(el("div", { style: "font-size:20px;font-weight:700;color:#52b788" }, t("Training Hub")));
+  header.appendChild(el("div", { style: "font-size:20px;font-weight:700;color:var(--ps-text-accent)" }, t("Training Hub")));
   header.appendChild(el("div", { class: "muted", style: "font-size:13px" }, t("Walkthroughs, animated guides, and the full PadSpan manual.")));
   root.appendChild(header);
 
   // ── Tab bar ────────────────────────────────────────────────────────────────
-  const tabBar = el("div", { style: "display:flex;gap:8px;margin-bottom:18px;border-bottom:1px solid #1b3526;padding-bottom:10px;flex-wrap:wrap" });
+  const tabBar = el("div", { style: "display:flex;gap:8px;margin-bottom:18px;border-bottom:1px solid var(--ps-line);padding-bottom:10px;flex-wrap:wrap" });
   for (const [id, label, icon] of [["walkthroughs",t("Walkthroughs"),"📡"],["quickstart",t("Quick Start"),"🗒️"],["manual",t("Full Manual"),"📖"]]) {
     const active = ts.tab === id;
     const btn = el("button", {
       class: "btn inline" + (active ? " on" : ""),
-      style: active ? "border-color:#52b788" : "",
+      style: active ? "border-color:var(--ps-accent-line)" : "",
       onclick: () => { ts.tab = id; ctx.actions.renderRooms(); },
     }, icon + "  " + label);
     tabBar.appendChild(btn);
@@ -2122,15 +2122,15 @@ function _renderWalkthroughs(ctx, el, ts) {
     const grid = el("div", { style: "display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px" });
     for (const wt of WALKTHROUGHS) {
       const card = el("div", {
-        style: "background:#0a150e;border:1px solid #1b3526;border-radius:10px;padding:16px;cursor:pointer;transition:border-color 0.15s",
+        style: "background:var(--ps-bg);border:1px solid var(--ps-line);border-radius:10px;padding:16px;cursor:pointer;transition:border-color 0.15s",
         onclick: () => { ts.walkId = wt.id; ts.walkStep = 0; ctx.actions.renderRooms(); },
       });
       card.addEventListener("mouseenter", () => card.style.borderColor = "#52b788");
       card.addEventListener("mouseleave", () => card.style.borderColor = "#1b3526");
       card.appendChild(el("div", { style: "font-size:26px;margin-bottom:8px" }, wt.icon));
-      card.appendChild(el("div", { style: "font-size:14px;font-weight:600;color:#cbd5e1;margin-bottom:6px" }, wt.title()));
+      card.appendChild(el("div", { style: "font-size:14px;font-weight:600;color:var(--ps-text-soft);margin-bottom:6px" }, wt.title()));
       card.appendChild(el("div", { class: "muted", style: "font-size:12px;line-height:1.5" }, wt.summary()));
-      card.appendChild(el("div", { style: "margin-top:10px;font-size:11px;color:#52b788" }, tn(wt.steps.length, "{n} step →", "{n} steps →")));
+      card.appendChild(el("div", { style: "margin-top:10px;font-size:11px;color:var(--ps-text-accent)" }, tn(wt.steps.length, "{n} step →", "{n} steps →")));
       grid.appendChild(card);
     }
     wrap.appendChild(grid);
@@ -2154,13 +2154,13 @@ function _renderWalkthroughs(ctx, el, ts) {
   const cardHeader = el("div", { style: "display:flex;align-items:center;gap:10px;margin-bottom:14px" });
   cardHeader.appendChild(el("span", { style: "font-size:22px" }, wt.icon));
   const hgroup = el("div", {});
-  hgroup.appendChild(el("div", { style: "font-size:15px;font-weight:700;color:#cbd5e1" }, wt.title()));
+  hgroup.appendChild(el("div", { style: "font-size:15px;font-weight:700;color:var(--ps-text-soft)" }, wt.title()));
   hgroup.appendChild(el("div", { class: "muted", style: "font-size:12px;margin-top:2px" }, t("Step {n} of {total}", { n: ts.walkStep + 1, total: stepCount })));
   cardHeader.appendChild(hgroup);
   card.appendChild(cardHeader);
 
   // Step title
-  card.appendChild(el("div", { style: "font-size:14px;font-weight:600;color:#52b788;margin-bottom:10px" }, step.title()));
+  card.appendChild(el("div", { style: "font-size:14px;font-weight:600;color:var(--ps-text-accent);margin-bottom:10px" }, step.title()));
 
   // SVG diagram
   const svgWrap = el("div", { style: "margin-bottom:14px;border-radius:8px;overflow:hidden" });
@@ -2168,7 +2168,7 @@ function _renderWalkthroughs(ctx, el, ts) {
   card.appendChild(svgWrap);
 
   // Step text
-  card.appendChild(el("div", { style: "font-size:13px;line-height:1.75;color:#94a3b8;margin-bottom:16px" }, step.text()));
+  card.appendChild(el("div", { style: "font-size:13px;line-height:1.75;color:var(--ps-muted);margin-bottom:16px" }, step.text()));
 
   // Step dots + nav
   const navRow = el("div", { style: "display:flex;align-items:center;gap:10px;flex-wrap:wrap" });
@@ -2193,7 +2193,7 @@ function _renderWalkthroughs(ctx, el, ts) {
   if (ts.walkStep < stepCount - 1) {
     navRow.appendChild(el("button", { class: "btn", onclick: () => { ts.walkStep++; ctx.actions.renderRooms(); } }, t("Next →")));
   } else {
-    navRow.appendChild(el("button", { class: "btn", style: "border-color:#52b788", onclick: () => { ts.walkId = null; ts.walkStep = 0; ctx.actions.renderRooms(); } }, t("Done ✓")));
+    navRow.appendChild(el("button", { class: "btn", style: "border-color:var(--ps-accent-line)", onclick: () => { ts.walkId = null; ts.walkStep = 0; ctx.actions.renderRooms(); } }, t("Done ✓")));
   }
 
   card.appendChild(navRow);
@@ -2302,7 +2302,7 @@ const QUICKSTART_SECTIONS = [
 // the same note the help modal opens with, once at the top. English: nothing.
 function _helpNote(ctx, el, wrap) {
   const note = [ctx.helpers.helpNote, ctx.helpers.trainingNote].map(f => (f ? f() : "")).filter(Boolean).join(" ");
-  if (note) wrap.appendChild(el("div", { style: "font-size:13px;margin-bottom:12px;color:#94a3b8;font-style:italic;line-height:1.6" }, note));
+  if (note) wrap.appendChild(el("div", { style: "font-size:13px;margin-bottom:12px;color:var(--ps-muted);font-style:italic;line-height:1.6" }, note));
 }
 
 function _renderQuickStart(ctx, el, ts, HELP) {
@@ -2318,8 +2318,8 @@ function _renderQuickStart(ctx, el, ts, HELP) {
 
     const headerBtn = el("button", {
       style: [
-        "display:flex;align-items:center;gap:10px;width:100%;background:#0a150e",
-        "border:1px solid #1b3526;border-radius:8px;padding:12px 14px;cursor:pointer",
+        "display:flex;align-items:center;gap:10px;width:100%;background:var(--ps-bg)",
+        "border:1px solid var(--ps-line);border-radius:8px;padding:12px 14px;cursor:pointer",
         "text-align:left;transition:border-color 0.15s",
         isOpen ? "border-bottom-left-radius:0;border-bottom-right-radius:0;border-color:#253e2e" : "",
       ].join(";"),
@@ -2329,21 +2329,21 @@ function _renderQuickStart(ctx, el, ts, HELP) {
       },
     });
     headerBtn.appendChild(el("span", { style: "font-size:16px" }, section.icon));
-    headerBtn.appendChild(el("span", { style: "font-size:13px;font-weight:600;color:#cbd5e1;flex:1" }, section.title()));
+    headerBtn.appendChild(el("span", { style: "font-size:13px;font-weight:600;color:var(--ps-text-soft);flex:1" }, section.title()));
     headerBtn.appendChild(el("span", { style: "font-size:12px;color:#4a6052" }, isOpen ? "▲" : "▼"));
     sectionEl.appendChild(headerBtn);
 
     if (isOpen) {
-      const body = el("div", { style: "background:#071008;border:1px solid #253e2e;border-top:none;border-radius:0 0 8px 8px;padding:14px 16px" });
+      const body = el("div", { style: "background:var(--ps-ground);border:1px solid #253e2e;border-top:none;border-radius:0 0 8px 8px;padding:14px 16px" });
 
       if (section.helpKeys && section.helpKeys.length) {
         for (const key of section.helpKeys) {
           const h = HELP[key];
           if (!h) continue;
-          body.appendChild(el("div", { style: "font-size:12px;font-weight:700;color:#52b788;margin-bottom:6px;margin-top:12px" }, h.title));
+          body.appendChild(el("div", { style: "font-size:12px;font-weight:700;color:var(--ps-text-accent);margin-bottom:6px;margin-top:12px" }, h.title));
           const paras = Array.isArray(h.body) ? h.body : [h.body];
           for (const p of paras) {
-            body.appendChild(el("div", { style: "font-size:13px;line-height:1.75;color:#94a3b8;margin-bottom:8px" }, p));
+            body.appendChild(el("div", { style: "font-size:13px;line-height:1.75;color:var(--ps-muted);margin-bottom:8px" }, p));
           }
         }
       }
@@ -2351,7 +2351,7 @@ function _renderQuickStart(ctx, el, ts, HELP) {
       const paragraphs = section.paragraphs ? section.paragraphs() : [];
       if (paragraphs.length) {
         for (const p of paragraphs) {
-          body.appendChild(el("div", { style: "font-size:13px;line-height:1.75;color:#94a3b8;margin-bottom:8px" }, p));
+          body.appendChild(el("div", { style: "font-size:13px;line-height:1.75;color:var(--ps-muted);margin-bottom:8px" }, p));
         }
       }
 
@@ -2380,8 +2380,8 @@ function _renderManual(ctx, el, ts, HELP) {
     // Section header (accordion toggle)
     const headerBtn = el("button", {
       style: [
-        "display:flex;align-items:center;gap:10px;width:100%;background:#0a150e",
-        "border:1px solid #1b3526;border-radius:8px;padding:12px 14px;cursor:pointer",
+        "display:flex;align-items:center;gap:10px;width:100%;background:var(--ps-bg)",
+        "border:1px solid var(--ps-line);border-radius:8px;padding:12px 14px;cursor:pointer",
         "text-align:left;transition:border-color 0.15s",
         isOpen ? "border-bottom-left-radius:0;border-bottom-right-radius:0;border-color:#253e2e" : "",
       ].join(";"),
@@ -2391,22 +2391,22 @@ function _renderManual(ctx, el, ts, HELP) {
       },
     });
     headerBtn.appendChild(el("span", { style: "font-size:16px" }, section.icon));
-    headerBtn.appendChild(el("span", { style: "font-size:13px;font-weight:600;color:#cbd5e1;flex:1" }, section.title()));
+    headerBtn.appendChild(el("span", { style: "font-size:13px;font-weight:600;color:var(--ps-text-soft);flex:1" }, section.title()));
     headerBtn.appendChild(el("span", { style: "font-size:12px;color:#4a6052" }, isOpen ? "▲" : "▼"));
     sectionEl.appendChild(headerBtn);
 
     if (isOpen) {
-      const body = el("div", { style: "background:#071008;border:1px solid #253e2e;border-top:none;border-radius:0 0 8px 8px;padding:14px 16px" });
+      const body = el("div", { style: "background:var(--ps-ground);border:1px solid #253e2e;border-top:none;border-radius:0 0 8px 8px;padding:14px 16px" });
 
       // Render HELP-sourced subsections
       if (section.helpKeys && section.helpKeys.length) {
         for (const key of section.helpKeys) {
           const h = HELP[key];
           if (!h) continue;
-          body.appendChild(el("div", { style: "font-size:12px;font-weight:700;color:#52b788;margin-bottom:6px;margin-top:12px" }, h.title));
+          body.appendChild(el("div", { style: "font-size:12px;font-weight:700;color:var(--ps-text-accent);margin-bottom:6px;margin-top:12px" }, h.title));
           const paras = Array.isArray(h.body) ? h.body : [h.body];
           for (const p of paras) {
-            body.appendChild(el("div", { style: "font-size:13px;line-height:1.75;color:#94a3b8;margin-bottom:8px" }, p));
+            body.appendChild(el("div", { style: "font-size:13px;line-height:1.75;color:var(--ps-muted);margin-bottom:8px" }, p));
           }
         }
       }
@@ -2415,7 +2415,7 @@ function _renderManual(ctx, el, ts, HELP) {
       const paragraphs = section.paragraphs ? section.paragraphs() : [];
       if (paragraphs.length) {
         for (const p of paragraphs) {
-          body.appendChild(el("div", { style: "font-size:13px;line-height:1.75;color:#94a3b8;margin-bottom:8px" }, p));
+          body.appendChild(el("div", { style: "font-size:13px;line-height:1.75;color:var(--ps-muted);margin-bottom:8px" }, p));
         }
       }
 
@@ -2426,7 +2426,7 @@ function _renderManual(ctx, el, ts, HELP) {
   }
 
   // Footer note
-  const footer = el("div", { style: "margin-top:20px;padding:12px;background:#050e08;border:1px solid #1b3526;border-radius:8px" });
+  const footer = el("div", { style: "margin-top:20px;padding:12px;background:#050e08;border:1px solid var(--ps-line);border-radius:8px" });
   footer.appendChild(el("div", { style: "font-size:11px;color:#4a6052;line-height:1.6" },
     t("Manual version: auto-generated from help_content.js. Content marked with a feature section heading reflects the current help text for that tab. To contribute corrections or additions, update help_content.js in the PadSpan HA source.")));
   wrap.appendChild(footer);

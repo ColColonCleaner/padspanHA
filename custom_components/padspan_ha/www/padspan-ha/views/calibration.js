@@ -241,7 +241,7 @@ export function render(ctx) {
   // header's is left out there (one button, not two).
   root.appendChild(el("div", { style: "margin-bottom:10px" }, [
     el("div", { style: "display:flex;align-items:center;gap:8px;flex-wrap:wrap" }, [
-      el("div", { style: "font-weight:700;font-size:16px;color:#52b788" }, t("BLE Location Calibration")),
+      el("div", { style: "font-weight:700;font-size:16px;color:var(--ps-text-accent)" }, t("BLE Location Calibration")),
       ctx.helpers.helpBtn("calibration_overview"),
       cs.tab === "results" ? null : (() => {
         const b = el("button", { class: "btn inline", style: "font-size:11px;margin-left:auto", "data-calib-guided": "header" }, t("🧭 Guided calibration"));
@@ -339,8 +339,8 @@ function _noScaleCard(ctx, el, cs) {
     cs._noScaleSeen = cs.mapId;
     ctx.actions.telemetryEvent("calib_floor_unmeasured");
   }
-  return el("div", { class: "card", style: "border-color:#f59e0b" }, [
-    el("div", { style: "font-weight:700;font-size:14px;color:#f59e0b;margin-bottom:6px" }, t("This floor needs a measurement first")),
+  return el("div", { class: "card", style: "border-color:var(--ps-amber-line)" }, [
+    el("div", { style: "font-weight:700;font-size:14px;color:var(--ps-text-amber);margin-bottom:6px" }, t("This floor needs a measurement first")),
     el("div", { style: "font-size:13px;line-height:1.6;color:#b0c4b1" },
       t("A calibration point is a spot on the floor in metres, and this floor plan has no metre scale yet, so a point placed on it can't be saved.") + " " +
       t("Measure one distance you know on it (a wall, a doorway), then come back here.")),
@@ -379,7 +379,7 @@ function _calibWizardFooter(ctx, el, w, opts) {
   bar.appendChild(left);
   const right = el("div", { style: "display:flex;gap:8px" });
   if (opts.skip) {
-    const sk = el("button", { class: "btn inline", style: "color:#94a3b8" }, opts.skipLabel || t("Skip for now"));
+    const sk = el("button", { class: "btn inline", style: "color:var(--ps-muted)" }, opts.skipLabel || t("Skip for now"));
     sk.addEventListener("click", () => { w.step += 1; ctx.actions.renderRooms(); });
     right.appendChild(sk);
   }
@@ -613,7 +613,7 @@ function _calibSearchSelect(opts) {
   clearBtn.title = t("Clear selection");
   clearBtn.type = "button";
   clearBtn.setAttribute("aria-label", t("Clear selection"));
-  clearBtn.style.cssText = "position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:none;color:#94a3b8;font-size:18px;cursor:pointer;padding:2px 6px;display:" + (showClear ? "block" : "none");
+  clearBtn.style.cssText = "position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--ps-muted);font-size:18px;cursor:pointer;padding:2px 6px;display:" + (showClear ? "block" : "none");
   if (showClear && onClear) {
     clearBtn.addEventListener("click", (ev) => { ev.stopPropagation(); onClear(); });
   }
@@ -671,10 +671,10 @@ function _calibSearchSelect(opts) {
   const _row = (text, isHeader) => {
     const d = document.createElement("div");
     if (isHeader) {
-      d.style.cssText = "padding:6px 12px;font-size:11px;color:#64748b;background:#071008;position:sticky;top:0";
+      d.style.cssText = "padding:6px 12px;font-size:11px;color:var(--ps-faint);background:var(--ps-ground);position:sticky;top:0";
       d.setAttribute("role", "presentation");
     } else {
-      d.style.cssText = "padding:8px 12px;font-size:13px;color:#e2e8f0;cursor:pointer;border-bottom:1px solid #1b3526";
+      d.style.cssText = "padding:8px 12px;font-size:13px;color:var(--ps-text);cursor:pointer;border-bottom:1px solid var(--ps-line)";
     }
     d.textContent = text;
     return d;
@@ -712,7 +712,7 @@ function _calibSearchSelect(opts) {
       row.addEventListener("mouseenter", () => { highlighted = idx; _paintHighlight(); });
       row.addEventListener("mouseleave", () => { _paintHighlight(); });
       row.addEventListener("mousedown", (ev) => { ev.preventDefault(); _pick(item.id); });
-      if (isCur) row.style.cssText += ";background:#1a3a2a;color:#52b788;font-weight:600";
+      if (isCur) row.style.cssText += ";background:#1a3a2a;color:var(--ps-text-accent);font-weight:600";
       list.appendChild(row);
       visibleRows.push(row);
       visibleIds.push(item.id);
@@ -856,8 +856,8 @@ function _setup(ctx, el, cs, calData) {
   const snap = (ctx.state.live && ctx.state.live.snapshot) || null;
 
   // How-it-works explainer
-  wrap.appendChild(el("div", { class: "card", style: "border-color:#52b788" }, [
-    el("div", { style: "font-weight:700;font-size:14px;margin-bottom:8px;color:#52b788" },
+  wrap.appendChild(el("div", { class: "card", style: "border-color:var(--ps-accent-line)" }, [
+    el("div", { style: "font-weight:700;font-size:14px;margin-bottom:8px;color:var(--ps-text-accent)" },
       t("Phone-Based Calibration (Beacon and floor)")),
     el("div", { style: "font-size:13px;line-height:1.7;color:#b0c4b1" }, [
       el("div", {}, t("This tab configures phone-based calibration (Pin & Listen / Roam).")),
@@ -908,7 +908,7 @@ function _setup(ctx, el, cs, calData) {
       onClear: () => pickDevice(""),
     }));
   } else {
-    deviceCard.appendChild(el("div", { style: "font-size:12px;color:#f59e0b;margin-bottom:10px" },
+    deviceCard.appendChild(el("div", { style: "font-size:12px;color:var(--ps-text-amber);margin-bottom:10px" },
       _noLiveDataText(ctx,
         t("No BLE devices visible in snapshot. Switch to Live mode and ensure Bluetooth is active on your phone."),
         t("Home Assistant isn't reporting any BLE devices yet. Make sure Bluetooth is active on your phone and your receivers are online."))));
@@ -960,10 +960,10 @@ function _setup(ctx, el, cs, calData) {
       (o.key || "") === _did
     );
     if (radioCount > 0) {
-      const box = el("div", { style: "background:#0a150e;border:1px solid #1b3526;border-radius:8px;padding:10px;margin-top:6px" });
-      box.appendChild(el("div", { style: "font-weight:600;font-size:13px;color:#52b788;margin-bottom:6px" },
+      const box = el("div", { style: "background:var(--ps-bg);border:1px solid var(--ps-line);border-radius:8px;padding:10px;margin-top:6px" });
+      box.appendChild(el("div", { style: "font-weight:600;font-size:13px;color:var(--ps-text-accent);margin-bottom:6px" },
         tn(radioCount, "✓ {name} — seen by 1 receiver", "✓ {name} — seen by {n} receivers", { name: obj ? pickName(obj, cs.deviceId) : cs.deviceId })));
-      if (obj?.room) box.appendChild(el("div", { style: "font-size:12px;color:#94a3b8;margin-bottom:6px" }, t("Room: {room}", { room: obj.room })));
+      if (obj?.room) box.appendChild(el("div", { style: "font-size:12px;color:var(--ps-muted);margin-bottom:6px" }, t("Room: {room}", { room: obj.room })));
       box.appendChild(el("div", { style: "font-size:11px;color:#78909c;margin-bottom:4px" }, t("Per-radio RSSI:")));
       const sorted = Object.entries(perRadio).sort((a, b) => (b[1].rssi || -200) - (a[1].rssi || -200));
       const _setupTxPower = obj?.tx_power ?? null;
@@ -977,17 +977,17 @@ function _setup(ctx, el, cs, calData) {
       const entityRssi = tag?.rssi || obj?.rssi;
       const entityScanner = tag?.scanner || tag?.nearest_receiver || tag?.receiver;
       if (entityRssi || entityScanner) {
-        const box = el("div", { style: "background:#0a150e;border:1px solid #3d2d0a;border-radius:8px;padding:10px;margin-top:6px" });
-        box.appendChild(el("div", { style: "font-weight:600;font-size:13px;color:#fbbf24;margin-bottom:6px" },
+        const box = el("div", { style: "background:var(--ps-bg);border:1px solid #3d2d0a;border-radius:8px;padding:10px;margin-top:6px" });
+        box.appendChild(el("div", { style: "font-weight:600;font-size:13px;color:var(--ps-text-warn);margin-bottom:6px" },
           t("⚠ {name} — entity data only (no direct BLE advertisements)", { name: obj ? pickName(obj, cs.deviceId) : cs.deviceId })));
-        if (obj?.room) box.appendChild(el("div", { style: "font-size:12px;color:#94a3b8;margin-bottom:6px" }, t("Room: {room}", { room: obj.room })));
-        if (entityRssi) box.appendChild(el("div", { style: "font-size:12px;color:#94a3b8" }, t("RSSI: {dbm} dBm (from entity attributes)", { dbm: entityRssi })));
-        if (entityScanner) box.appendChild(el("div", { style: "font-size:12px;color:#94a3b8" }, t("Nearest receiver: {name}", { name: entityScanner })));
+        if (obj?.room) box.appendChild(el("div", { style: "font-size:12px;color:var(--ps-muted);margin-bottom:6px" }, t("Room: {room}", { room: obj.room })));
+        if (entityRssi) box.appendChild(el("div", { style: "font-size:12px;color:var(--ps-muted)" }, t("RSSI: {dbm} dBm (from entity attributes)", { dbm: entityRssi })));
+        if (entityScanner) box.appendChild(el("div", { style: "font-size:12px;color:var(--ps-muted)" }, t("Nearest receiver: {name}", { name: entityScanner })));
         box.appendChild(el("div", { style: "font-size:11px;color:#78909c;margin-top:8px;line-height:1.5" },
           t("This device uses private BLE (rotating MAC). To get per-radio RSSI, set up the Private BLE Device integration in HA (Settings → Devices & Services → Add → Private BLE Device), or enable iBeacon transmitter in the HA Companion App.")));
         deviceCard.appendChild(box);
       } else {
-        const warnBox = el("div", { style: "font-size:12px;color:#f59e0b;margin-top:6px;padding:10px;background:#0a150e;border-radius:6px;line-height:1.6" });
+        const warnBox = el("div", { style: "font-size:12px;color:var(--ps-text-amber);margin-top:6px;padding:10px;background:var(--ps-bg);border-radius:6px;line-height:1.6" });
         warnBox.appendChild(el("div", { style: "font-weight:600;margin-bottom:4px" }, t("⚠ \"{id}\" not seen in any radio advertisement.", { id: cs.deviceId })));
         warnBox.appendChild(el("div", {}, t("If this is a phone or watch (rotating MAC), you need one of:")));
         warnBox.appendChild(el("div", { style: "padding-left:12px;margin-top:4px" }, t("• Private BLE Device integration (Settings → Devices & Services → Add Integration)")));
@@ -1061,7 +1061,7 @@ function _setup(ctx, el, cs, calData) {
     });
     mapCard.appendChild(mapSel);
   } else {
-    mapCard.appendChild(el("div", { style: "font-size:12px;color:#f59e0b" },
+    mapCard.appendChild(el("div", { style: "font-size:12px;color:var(--ps-text-amber)" },
       t("No maps uploaded yet. Upload a floor plan in Mapping first.")));
   }
   wrap.appendChild(mapCard);
@@ -1107,7 +1107,7 @@ function _setup(ctx, el, cs, calData) {
           nameEl,
           (()=>{ const ss = scannerStatus ? scannerStatus(r, ads) : {label:r.scanning?t("scanning"):t("idle"),cls:r.scanning?"badge":"badge warn",title:""}; const b = el("span",{class:ss.cls,style:"font-size:10px",title:ss.title},ss.label); if(ss.style) b.style.cssText+="font-size:10px;"+ss.style; return b; })(),
           el("span", { class: "muted", style: "font-size:11px;white-space:nowrap" }, tn(seen, "1 device", "{n} devices")),
-          beaconHere ? el("span", { style: "font-size:10px;color:#52b788;white-space:nowrap" }, t("✓ beacon")) : null,
+          beaconHere ? el("span", { style: "font-size:10px;color:var(--ps-text-accent);white-space:nowrap" }, t("✓ beacon")) : null,
         ].filter(Boolean));
         radioCard.appendChild(row);
       }
@@ -1130,7 +1130,7 @@ function _setup(ctx, el, cs, calData) {
   const readyCard = el("div", { class: "card", style: `border-color:${ready ? "#52b788" : "#f59e0b"}` }, [
     el("div", { style: `font-weight:700;font-size:14px;margin-bottom:6px;color:${ready ? "#52b788" : "#f59e0b"}` },
       ready ? t("✓ Ready to calibrate") : t("⚠ Setup incomplete")),
-    el("div", { style: "font-size:12px;color:#94a3b8" }, [
+    el("div", { style: "font-size:12px;color:var(--ps-muted)" }, [
       el("span", { style: `color:${cs.deviceId ? "#52b788" : "#f59e0b"}` },
         (cs.deviceId ? "✓" : "✗") + " " + t("Beacon device selected")),
       el("br"),
@@ -1155,7 +1155,7 @@ function _setup(ctx, el, cs, calData) {
     const mapIds = [...new Set(pts.map(p => p.map_id))];
     wrap.appendChild(el("div", { class: "card" }, [
       el("div", { style: "font-weight:700;font-size:14px;margin-bottom:6px" }, t("Calibration Progress")),
-      el("div", { style: "font-size:13px;color:#94a3b8" },
+      el("div", { style: "font-size:13px;color:var(--ps-muted)" },
         tn(pts.length, "1 point collected", "{n} points collected") + " " + tn(mapIds.length, "across 1 map.", "across {n} maps.")),
       el("button", {
         class: "btn inline",
@@ -1173,8 +1173,8 @@ function _pinAndListen(ctx, el, cs, calData) {
   const wrap = el("div", { style: "display:flex;flex-direction:column;gap:14px" });
 
   if (!cs.deviceId || !cs.mapId) {
-    wrap.appendChild(el("div", { class: "card", style: "border-color:#f59e0b" }, [
-      el("div", { style: "font-size:13px;color:#f59e0b;font-weight:700" }, t("Setup required")),
+    wrap.appendChild(el("div", { class: "card", style: "border-color:var(--ps-amber-line)" }, [
+      el("div", { style: "font-size:13px;color:var(--ps-text-amber);font-weight:700" }, t("Setup required")),
       el("div", { class: "muted", style: "font-size:12px;margin-top:4px" },
         t("Go back to the Beacon and floor tab and pick your beacon device and floor.")),
       el("button", {
@@ -1213,7 +1213,7 @@ function _pinAndListen(ctx, el, cs, calData) {
   // place still works unmodified: getBoundingClientRect() on the SVG
   // already reflects its current on-screen (post-transform) box, so the
   // existing fraction-of-bounding-box math needs no changes.
-  const mapWrap = el("div", { style: "position:relative;border-radius:10px;overflow:hidden;border:2px solid #1b3526;touch-action:none;cursor:grab" });
+  const mapWrap = el("div", { style: "position:relative;border-radius:10px;overflow:hidden;border:2px solid var(--ps-line);touch-action:none;cursor:grab" });
   const mapInner = el("div", { style: "position:absolute;top:0;left:0;width:100%;transform-origin:0 0" });
   mapWrap.appendChild(mapInner);
   const snap = (ctx.state.live && ctx.state.live.snapshot) || null;
@@ -1301,7 +1301,7 @@ function _pinAndListen(ctx, el, cs, calData) {
       pinPanel.appendChild(el("div", { style: "margin-bottom:10px" }, [
         el("div", { style: "font-weight:700;font-size:14px;margin-bottom:4px" },
           t("Pin at: {room}", { room: cs.pinRoom || t("Unknown room") })),
-        el("div", { style: "font-size:12px;color:#94a3b8" },
+        el("div", { style: "font-size:12px;color:var(--ps-muted)" },
           `Position: ${(cs.pinX * 100).toFixed(1)}% × ${(cs.pinY * 100).toFixed(1)}%`),
       ]));
 
@@ -1325,16 +1325,16 @@ function _pinAndListen(ctx, el, cs, calData) {
         (o.key || "") === cs.deviceId || (o.address || "").toUpperCase() === (cs.deviceId || "").toUpperCase() ||
         (o.entity_id || "") === cs.deviceId || (o.canonical_id || "") === cs.deviceId);
       const _pinTxPower = _pinObj?.tx_power ?? null;
-      const signalBox = el("div", { style: `padding:8px 10px;border-radius:8px;margin-bottom:10px;background:#071008;border:1px solid ${pinRadioCount > 0 ? "#1b3526" : "#7d5c2b"}` });
+      const signalBox = el("div", { style: `padding:8px 10px;border-radius:8px;margin-bottom:10px;background:var(--ps-ground);border:1px solid ${pinRadioCount > 0 ? "#1b3526" : "#7d5c2b"}` });
       if (pinRadioCount > 0) {
-        signalBox.appendChild(el("div", { style: "font-size:12px;color:#52b788;font-weight:600;margin-bottom:4px" },
+        signalBox.appendChild(el("div", { style: "font-size:12px;color:var(--ps-text-accent);font-weight:600;margin-bottom:4px" },
           tn(pinRadioCount, "✓ Beacon visible on 1 receiver", "✓ Beacon visible on {n} receivers")));
         const sorted = Object.entries(pinPerRadio).sort((a, b) => (b[1].rssi || -200) - (a[1].rssi || -200));
         for (const [src, info] of sorted) {
           signalBox.appendChild(_rssiRow(el, _rxLine(ctx, src, info.name), info.rssi, null, info.age_s, _pinTxPower, _plOpts(ctx, src)));
         }
       } else {
-        signalBox.appendChild(el("div", { style: "font-size:12px;color:#f59e0b;font-weight:600" },
+        signalBox.appendChild(el("div", { style: "font-size:12px;color:var(--ps-text-amber);font-weight:600" },
           t("⚠ Beacon not currently detected by any receiver")));
         signalBox.appendChild(el("div", { class: "muted", style: "font-size:11px;margin-top:3px" },
           t("Collection will start but may capture no data. Verify beacon is broadcasting.")));
@@ -1366,7 +1366,7 @@ function _buildCollectionUI(ctx, el, cs) {
   // Countdown — updated by collection loop via direct DOM ref stored on cs
   const timerDiv = el("div", {
     id: "collect-timer",
-    style: "font-size:48px;font-weight:900;text-align:center;color:#52b788;font-family:monospace;margin-bottom:4px",
+    style: "font-size:48px;font-weight:900;text-align:center;color:var(--ps-text-accent);font-family:monospace;margin-bottom:4px",
   }, "…");
   cs._timerEl = timerDiv;   // store ref so loop can update without document.getElementById
   wrap.appendChild(timerDiv);
@@ -1478,7 +1478,7 @@ function _startCollection(ctx, cs, _snap, _mapData) {
           cs._scanEl.appendChild(_rssiRow(el, _rxLine(ctx, src, rd.name), Math.round(mean ?? -100), rd.samples.length, null, cs._txPower, _plOpts(ctx, src)));
         }
       } else {
-        cs._scanEl.appendChild(el("div", { style: "font-size:12px;color:#f59e0b;text-align:center;padding:8px" },
+        cs._scanEl.appendChild(el("div", { style: "font-size:12px;color:var(--ps-text-amber);text-align:center;padding:8px" },
           t("Beacon not detected yet. Make sure Bluetooth is on and device is near a receiver.")));
       }
     }
@@ -1503,9 +1503,9 @@ function _buildSavePanel(ctx, el, cs, calData, mapData) {
   const readingsEntries = Object.entries(cs.readings || {});
   const totalSamples = readingsEntries.reduce((s, [, r]) => s + r.samples.length, 0);
 
-  wrap.appendChild(el("div", { style: "font-weight:700;font-size:14px;margin-bottom:8px;color:#52b788" },
+  wrap.appendChild(el("div", { style: "font-weight:700;font-size:14px;margin-bottom:8px;color:var(--ps-text-accent)" },
     t("✓ Collection complete")));
-  wrap.appendChild(el("div", { style: "font-size:12px;color:#94a3b8;margin-bottom:10px" },
+  wrap.appendChild(el("div", { style: "font-size:12px;color:var(--ps-muted);margin-bottom:10px" },
     tn(readingsEntries.length, "1 receiver", "{n} receivers") + " · " + t("{n} total samples", { n: totalSamples }) + " · " + (cs.pinRoom || t("unknown room"))));
 
   // Per-scanner summary
@@ -1515,7 +1515,7 @@ function _buildSavePanel(ctx, el, cs, calData, mapData) {
       wrap.appendChild(_rssiRow(el, _rxLine(ctx, src, rd.name), Math.round(mean ?? -100), rd.samples.length, null, cs._txPower, _plOpts(ctx, src)));
     }
   } else {
-    wrap.appendChild(el("div", { style: "font-size:12px;color:#f59e0b;margin-bottom:8px" },
+    wrap.appendChild(el("div", { style: "font-size:12px;color:var(--ps-text-amber);margin-bottom:8px" },
       t("No receiver data captured. The device was not visible during collection.")));
   }
 
@@ -1587,8 +1587,8 @@ function _roam(ctx, el, cs, calData) {
   const wrap = el("div", { style: "display:flex;flex-direction:column;gap:14px" });
 
   if (!cs.deviceId || !cs.mapId) {
-    wrap.appendChild(el("div", { class: "card", style: "border-color:#f59e0b" }, [
-      el("div", { style: "color:#f59e0b;font-weight:700" }, t("Setup required")),
+    wrap.appendChild(el("div", { class: "card", style: "border-color:var(--ps-amber-line)" }, [
+      el("div", { style: "color:var(--ps-text-amber);font-weight:700" }, t("Setup required")),
       el("button", {
         class: "btn", style: "margin-top:10px",
         onclick: () => { cs.tab = "setup"; ctx.actions.renderRooms(); },
@@ -1647,8 +1647,8 @@ function _roam(ctx, el, cs, calData) {
   const roomConf = calData.model?.coverage_by_map?.[cs.mapId]?.loo_accuracy?.room_confusion;
   const weakRoom = roomConf ? _weakestRoom(roomConf) : null;
   if (weakRoom) {
-    const wCard = el("div", { class: "card", style: "border-color:#f59e0b" });
-    wCard.appendChild(el("div", { style: "font-weight:700;font-size:13px;color:#f59e0b;margin-bottom:4px" },
+    const wCard = el("div", { class: "card", style: "border-color:var(--ps-amber-line)" });
+    wCard.appendChild(el("div", { style: "font-weight:700;font-size:13px;color:var(--ps-text-amber);margin-bottom:4px" },
       t("Priority: {room}", { room: weakRoom.name })));
     wCard.appendChild(el("div", { style: "font-size:12px;margin-bottom:4px" },
       (weakRoom.confusedWith ? t("Only {pct}% of held-out points in {room} are recognized correctly — most often mistaken for {other}.", { pct: Math.round(weakRoom.accuracy * 100), room: weakRoom.name, other: weakRoom.confusedWith })
@@ -1696,7 +1696,7 @@ function _roam(ctx, el, cs, calData) {
   // & Listen already got this; Roam is this map's own direct sibling, same
   // floor-plan SVG, same file, same helper already imported at the top),
   // mapInner the transformed layer, matching _pinAndListen's exact shape.
-  const mapWrap = el("div", { style: "position:relative;border-radius:10px;overflow:hidden;border:2px solid #1b3526;touch-action:none;cursor:grab" });
+  const mapWrap = el("div", { style: "position:relative;border-radius:10px;overflow:hidden;border:2px solid var(--ps-line);touch-action:none;cursor:grab" });
   const mapInner = el("div", { style: "position:absolute;top:0;left:0;width:100%;transform-origin:0 0" });
   mapWrap.appendChild(mapInner);
   // See the matching comment in _pinAndListen: mapInner's real height never
@@ -1716,8 +1716,8 @@ function _roam(ctx, el, cs, calData) {
 
   // Legend
   wrap.appendChild(el("div", { style: "display:flex;gap:14px;font-size:11px;color:#78909c;padding:0 4px" }, [
-    el("span", {}, [el("span", { style: "color:#52b788" }, "■ "), t("Covered")]),
-    el("span", {}, [el("span", { style: "color:#f59e0b" }, "■ "), t("Partial")]),
+    el("span", {}, [el("span", { style: "color:var(--ps-text-accent)" }, "■ "), t("Covered")]),
+    el("span", {}, [el("span", { style: "color:var(--ps-text-amber)" }, "■ "), t("Partial")]),
     el("span", {}, [el("span", { style: "color:#dc2626" }, "■ "), t("Uncovered")]),
     el("span", {}, [el("span", { style: "color:#60a5fa" }, "⊕ "), t("Target")]),
   ]));
@@ -1756,9 +1756,9 @@ function _roam(ctx, el, cs, calData) {
     }
     wrap.appendChild(tgtCard);
   } else {
-    wrap.appendChild(el("div", { class: "card", style: "border-color:#52b788;text-align:center" }, [
+    wrap.appendChild(el("div", { class: "card", style: "border-color:var(--ps-accent-line);text-align:center" }, [
       el("div", { style: "font-size:28px;margin-bottom:8px" }, "🎉"),
-      el("div", { style: "font-weight:700;font-size:15px;color:#52b788;margin-bottom:6px" }, t("Full Coverage!")),
+      el("div", { style: "font-weight:700;font-size:15px;color:var(--ps-text-accent);margin-bottom:6px" }, t("Full Coverage!")),
       el("div", { class: "muted", style: "font-size:12px" },
         t("Every zone has calibration data. Check the Model tab to see accuracy estimates.")),
       el("button", {
@@ -1923,14 +1923,14 @@ function _modelTab(ctx, el, cs, calData) {
     // the points (calibration_compute_model), not raw data; recomputing it
     // from the restored points is the right move, not re-injecting a stale
     // serialized one.
-    const impWrap = el("div", { style: "margin-top:14px;border-top:1px solid #1b3526;padding-top:12px" });
+    const impWrap = el("div", { style: "margin-top:14px;border-top:1px solid var(--ps-line);padding-top:12px" });
     impWrap.appendChild(el("div", { style: "font-weight:600;font-size:13px;margin-bottom:4px" }, t("Import")));
     impWrap.appendChild(el("div", { class: "muted", style: "font-size:12px;margin-bottom:8px" },
       t("Choose a padspan_calibration.json file exported above. Points that already exist (same map, position and collection time) are skipped.")));
 
     const impInput = document.createElement("input");
     impInput.type = "file"; impInput.accept = ".json,application/json"; impInput.style.display = "none";
-    const impPreview = el("div", { style: "font-size:12px;color:#94a3b8;min-height:18px;margin-top:6px" });
+    const impPreview = el("div", { style: "font-size:12px;color:var(--ps-muted);min-height:18px;margin-top:6px" });
     const impStatus = el("div", { class: "muted", style: "font-size:12px;min-height:18px;margin-top:4px" });
     const impBtn = el("button", { class: "btn inline", style: "display:none" }, t("Import Points"));
     let _importData = null;
@@ -1985,7 +1985,7 @@ function _modelTab(ctx, el, cs, calData) {
     // Clear all
     const clearWrap = el("div", { style: "margin-top:10px;display:flex;gap:8px;align-items:center" });
     const makeClearBtn = () => {
-      const b = el("button", { class: "btn inline", style: "border-color:#dc2626;color:#fca5a5" },
+      const b = el("button", { class: "btn inline", style: "border-color:#dc2626;color:var(--ps-text-rose)" },
         t("Erase all points ({n})", { n: pts.length }));
       b.addEventListener("click", () => {
         clearWrap.innerHTML = "";
@@ -2031,7 +2031,7 @@ function _modelTab(ctx, el, cs, calData) {
   const summCard = el("div", { class: "card" });
   summCard.appendChild(el("div", { style: "font-weight:700;font-size:14px;margin-bottom:12px" }, t("Summary")));
   const statGrid = el("div", { style: "display:grid;grid-template-columns:1fr 1fr;gap:10px" });
-  const stat = (label, value, color) => el("div", { style: "background:#0a150e;border:1px solid #1b3526;border-radius:8px;padding:10px;text-align:center" }, [
+  const stat = (label, value, color) => el("div", { style: "background:var(--ps-bg);border:1px solid var(--ps-line);border-radius:8px;padding:10px;text-align:center" }, [
     el("div", { style: `font-size:22px;font-weight:900;color:${color || "#52b788"}` }, String(value)),
     el("div", { style: "font-size:11px;color:#78909c;margin-top:2px" }, label),
   ]);
@@ -2125,7 +2125,7 @@ function _modelTab(ctx, el, cs, calData) {
         ).join("");
         const confSvg = _confusionLinksSvg(mapLoo?.room_confusion, mapData, vbH);
 
-        const miniDiv = el("div", { style: "border-radius:6px;overflow:hidden;border:1px solid #1b3526;margin-bottom:6px" });
+        const miniDiv = el("div", { style: "border-radius:6px;overflow:hidden;border:1px solid var(--ps-line);margin-bottom:6px" });
         _fitPlanToWindow(miniDiv, vbH, 1);
         miniDiv.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 ${vbH}" preserveAspectRatio="none" style="width:100%;display:block">
           <image href="${imgUrl}" x="0" y="0" width="100" height="${vbH}" preserveAspectRatio="none"/>
@@ -2139,7 +2139,7 @@ function _modelTab(ctx, el, cs, calData) {
       }
 
       if (mapLoo) {
-        mapVizContainer.appendChild(el("div", { style: "font-size:12px;color:#94a3b8;margin-bottom:4px" },
+        mapVizContainer.appendChild(el("div", { style: "font-size:12px;color:var(--ps-muted);margin-bottom:4px" },
           t("Cross-validation accuracy: ~{mean}m mean · {max}m max", { mean: mapLoo.mean_error_m, max: mapLoo.max_error_m })));
       }
     };
@@ -2147,7 +2147,7 @@ function _modelTab(ctx, el, cs, calData) {
     // Map selector — dropdown if multiple maps, plain label if single
     if (midsOnFloor.length > 1) {
       const sel = document.createElement("select");
-      sel.style.cssText = "background:#0a150e;color:#e0e0e0;border:1px solid #1b3526;border-radius:6px;padding:6px 10px;font-size:12px;width:100%;margin-bottom:8px;cursor:pointer";
+      sel.style.cssText = "background:var(--ps-bg);color:#e0e0e0;border:1px solid var(--ps-line);border-radius:6px;padding:6px 10px;font-size:12px;width:100%;margin-bottom:8px;cursor:pointer";
       for (const mid of midsOnFloor) {
         const mapData = maps.find(m => m.id === mid);
         const opt = document.createElement("option");
@@ -2159,7 +2159,7 @@ function _modelTab(ctx, el, cs, calData) {
       floorCard.appendChild(sel);
     } else {
       const mapData = maps.find(m => m.id === midsOnFloor[0]);
-      floorCard.appendChild(el("div", { style: "font-weight:600;font-size:12px;color:#94a3b8;margin-bottom:8px" }, mapData?.name || midsOnFloor[0]));
+      floorCard.appendChild(el("div", { style: "font-weight:600;font-size:12px;color:var(--ps-muted);margin-bottom:8px" }, mapData?.name || midsOnFloor[0]));
     }
 
     floorCard.appendChild(mapVizContainer);
@@ -2361,12 +2361,12 @@ function _roomAccuracyCard(ctx, el, roomConf) {
   card.appendChild(rows);
 
   if (roomConf.confusion_pairs.length) {
-    card.appendChild(el("div", { style: "font-weight:600;font-size:12px;color:#94a3b8;margin-bottom:6px" }, t("Confused With")));
+    card.appendChild(el("div", { style: "font-weight:600;font-size:12px;color:var(--ps-muted);margin-bottom:6px" }, t("Confused With")));
     const confList = el("div", { style: "display:flex;flex-direction:column;gap:4px" });
     for (const p of roomConf.confusion_pairs.slice(0, 8)) {
-      confList.appendChild(el("div", { style: "font-size:11px;color:#cbd5e1;display:flex;align-items:center;gap:6px" }, [
+      confList.appendChild(el("div", { style: "font-size:11px;color:var(--ps-text-soft);display:flex;align-items:center;gap:6px" }, [
         el("span", {}, p.true_room),
-        el("span", { style: "color:#f59e0b" }, "→"),
+        el("span", { style: "color:var(--ps-text-amber)" }, "→"),
         el("span", {}, p.pred_room),
         el("span", { class: "badge warn", style: "margin-left:auto;font-size:10px" }, `×${p.count}`),
       ]));
@@ -2520,7 +2520,7 @@ function _matrixTab(ctx, el, cs, calData) {
   const matrixRow = (row) => {
     const cellEls = matrix.scanners.map(src => {
       const c = row.cells[src];
-      if (!c) return el("td", { style: "background:#0a150e;text-align:center;color:#4a6052;font-size:10px" }, "—");
+      if (!c) return el("td", { style: "background:var(--ps-bg);text-align:center;color:#4a6052;font-size:10px" }, "—");
       const color = errorColor(c.error_m);
       const sign = c.error_m > 0 ? "+" : "";
       return el("td", {
@@ -2731,14 +2731,14 @@ function _rssiRow(el, name, rssi, samples, age_s, txPower, opts) {
   return el("div", {
     style: "display:flex;align-items:center;gap:8px;padding:4px 0"
   }, [
-    el("div", { style: "font-size:11px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#94a3b8" }, name || "?"),
+    el("div", { style: "font-size:11px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ps-muted)" }, name || "?"),
     ageEl
       ? el("div", { style: "font-size:10px;color:#78909c;min-width:40px;text-align:right;flex-shrink:0;white-space:nowrap" }, ageEl)
       : null,
     el("div", { style: "width:80px;height:6px;background:#1b3526;border-radius:3px;overflow:hidden;flex-shrink:0" }, [
       el("div", { style: `width:${pct.toFixed(0)}%;height:100%;background:${color}` }),
     ]),
-    el("div", { style: "font-family:monospace;font-size:11px;color:#e2e8f0;width:48px;text-align:right;flex-shrink:0" },
+    el("div", { style: "font-family:monospace;font-size:11px;color:var(--ps-text);width:48px;text-align:right;flex-shrink:0" },
       rssi != null ? rssi + " dBm" : "—"),
     distStr
       ? el("div", { style: "font-size:10px;color:#78909c;width:38px;text-align:right;flex-shrink:0" }, distStr)
@@ -2824,17 +2824,17 @@ function _tuneTab(ctx, el, cs, calData) {
 
   if (!maps_list.length) {
     wrap.appendChild(el("div", { class: "card" }, [
-      el("div", { style: "font-weight:700;font-size:14px;margin-bottom:6px;color:#52b788" }, t("No Maps Uploaded")),
-      el("div", { style: "font-size:12px;color:#94a3b8" },
+      el("div", { style: "font-weight:700;font-size:14px;margin-bottom:6px;color:var(--ps-text-accent)" }, t("No Maps Uploaded")),
+      el("div", { style: "font-size:12px;color:var(--ps-muted)" },
         t("Upload floor plan images in Mapping first, then return here to fine-tune receiver positions.")),
     ]));
     return wrap;
   }
 
   // Explainer card
-  wrap.appendChild(el("div", { class: "card", style: "border-color:#52b788" }, [
-    el("div", { style: "font-weight:700;font-size:14px;margin-bottom:6px;color:#52b788" }, t("Receiver Position Tuning")),
-    el("div", { style: "font-size:12px;color:#94a3b8;line-height:1.5" },
+  wrap.appendChild(el("div", { class: "card", style: "border-color:var(--ps-accent-line)" }, [
+    el("div", { style: "font-weight:700;font-size:14px;margin-bottom:6px;color:var(--ps-text-accent)" }, t("Receiver Position Tuning")),
+    el("div", { style: "font-size:12px;color:var(--ps-muted);line-height:1.5" },
       t("Drag BLE receiver markers to match their real-world positions. The 3D view matches the Overview map. Saves go to the room and receiver layout.")),
   ]));
 
@@ -3099,13 +3099,13 @@ function _tuneTab(ctx, el, cs, calData) {
   isoWrap.style.cssText = "position:relative;margin-top:6px";
 
   const isoDiv = document.createElement("div");
-  isoDiv.style.cssText = "overflow:auto;border-radius:8px;background:#071008;padding:8px;touch-action:none";
+  isoDiv.style.cssText = "overflow:auto;border-radius:8px;background:var(--ps-ground);padding:8px;touch-action:none";
   isoDiv.innerHTML = buildTuneSVG(_getFocusZ(ts.focusIdx));
 
   // Hover tooltip
   const tipEl = document.createElement("div");
   tipEl.style.cssText = "position:absolute;top:8px;left:8px;background:rgba(7,16,8,0.92);" +
-    "border:1px solid #2d6a4f;border-radius:8px;padding:6px 10px;font-size:11px;color:#a7f3d0;" +
+    "border:1px solid #2d6a4f;border-radius:8px;padding:6px 10px;font-size:11px;color:var(--ps-text-mint);" +
     "pointer-events:none;white-space:pre-line;max-width:min(260px,calc(100vw - 40px));z-index:5;display:none;" +
     "font-family:ui-monospace,SFMono-Regular,Consolas,monospace;line-height:1.5";
   isoWrap.appendChild(isoDiv);
@@ -3280,14 +3280,14 @@ function _tuneTab(ctx, el, cs, calData) {
     // Multiple overlapping maps — show disambiguation popup
     ts._confirming = true;
     const popup = document.createElement("div");
-    popup.style.cssText = "position:absolute;z-index:10;background:#0d1f14;border:2px solid #52b788;border-radius:10px;padding:10px 14px;min-width:180px;box-shadow:0 4px 20px rgba(0,0,0,0.5)";
+    popup.style.cssText = "position:absolute;z-index:10;background:#0d1f14;border:2px solid var(--ps-accent-line);border-radius:10px;padding:10px 14px;min-width:180px;box-shadow:0 4px 20px rgba(0,0,0,0.5)";
     // Position near the click
     const rect = isoDiv.getBoundingClientRect();
     popup.style.left = Math.min(e.clientX - rect.left + 8, rect.width - 200) + "px";
     popup.style.top = Math.min(e.clientY - rect.top + 8, rect.height - 100) + "px";
 
     const title = document.createElement("div");
-    title.style.cssText = "font-size:12px;font-weight:700;color:#52b788;margin-bottom:8px";
+    title.style.cssText = "font-size:12px;font-weight:700;color:var(--ps-text-accent);margin-bottom:8px";
     title.textContent = t("Place on which map?");
     popup.appendChild(title);
 
@@ -3308,7 +3308,7 @@ function _tuneTab(ctx, el, cs, calData) {
         const floorCands = candByFloor.get(z);
         const btn = document.createElement("button");
         btn.className = "btn inline";
-        btn.style.cssText = "display:block;width:100%;text-align:left;padding:6px 10px;margin-bottom:4px;font-size:12px;color:#fbbf24;border-color:#92400e;cursor:pointer;font-weight:600";
+        btn.style.cssText = "display:block;width:100%;text-align:left;padding:6px 10px;margin-bottom:4px;font-size:12px;color:var(--ps-text-warn);border-color:#92400e;cursor:pointer;font-weight:600";
         btn.textContent = `${floorName}`;
         btn.addEventListener("click", () => {
           if (isoWrap.contains(popup)) isoWrap.removeChild(popup);
@@ -3327,7 +3327,7 @@ function _tuneTab(ctx, el, cs, calData) {
       sep.style.cssText = "border-top:1px solid #2d6a4f;margin:6px 0;opacity:0.5";
       popup.appendChild(sep);
       const subTitle = document.createElement("div");
-      subTitle.style.cssText = "font-size:10px;color:#94a3b8;margin-bottom:4px";
+      subTitle.style.cssText = "font-size:10px;color:var(--ps-muted);margin-bottom:4px";
       subTitle.textContent = t("Or pick a specific map:");
       popup.appendChild(subTitle);
     }
@@ -3337,7 +3337,7 @@ function _tuneTab(ctx, el, cs, calData) {
       const floorName = floorObj ? (floorObj.name || `L${c.z}`) : `L${c.z}`;
       const btn = document.createElement("button");
       btn.className = "btn inline";
-      btn.style.cssText = "display:block;width:100%;text-align:left;padding:6px 10px;margin-bottom:4px;font-size:12px;color:#a7f3d0;border-color:#2d6a4f;cursor:pointer";
+      btn.style.cssText = "display:block;width:100%;text-align:left;padding:6px 10px;margin-bottom:4px;font-size:12px;color:var(--ps-text-mint);border-color:#2d6a4f;cursor:pointer";
       btn.textContent = `${c.m.name || c.m.id} (${floorName})`;
       btn.addEventListener("click", () => {
         if (isoWrap.contains(popup)) isoWrap.removeChild(popup);
@@ -3348,7 +3348,7 @@ function _tuneTab(ctx, el, cs, calData) {
 
     const cancelBtn = document.createElement("button");
     cancelBtn.className = "btn inline";
-    cancelBtn.style.cssText = "display:block;width:100%;text-align:center;padding:4px 10px;font-size:11px;color:#94a3b8;border-color:#94a3b840;margin-top:4px;cursor:pointer";
+    cancelBtn.style.cssText = "display:block;width:100%;text-align:center;padding:4px 10px;font-size:11px;color:var(--ps-muted);border-color:#94a3b840;margin-top:4px;cursor:pointer";
     cancelBtn.textContent = t("Cancel");
     cancelBtn.addEventListener("click", () => {
       ts._confirming = false;
@@ -3374,7 +3374,7 @@ function _tuneTab(ctx, el, cs, calData) {
 
   // Floor focus
   const focusLbl = document.createElement("span");
-  focusLbl.style.cssText = "font-size:12px;color:#94a3b8;min-width:80px;display:inline-block";
+  focusLbl.style.cssText = "font-size:12px;color:var(--ps-muted);min-width:80px;display:inline-block";
   focusLbl.textContent = _getFocusLbl(ts.focusIdx);
   const focusSlider = document.createElement("input");
   focusSlider.type = "range"; focusSlider.min = "0"; focusSlider.max = String(_isoPos.length - 1);
@@ -3387,7 +3387,7 @@ function _tuneTab(ctx, el, cs, calData) {
   });
 
   const floorLbl = document.createElement("span");
-  floorLbl.style.cssText = "font-size:12px;color:#94a3b8";
+  floorLbl.style.cssText = "font-size:12px;color:var(--ps-muted)";
   floorLbl.textContent = t("Floor:");
   ctrlRow.appendChild(floorLbl);
   ctrlRow.appendChild(focusSlider);
@@ -3395,7 +3395,7 @@ function _tuneTab(ctx, el, cs, calData) {
 
   // Spacing slider
   const gapLbl = document.createElement("span");
-  gapLbl.style.cssText = "font-size:12px;color:#94a3b8;min-width:36px;display:inline-block;text-align:right";
+  gapLbl.style.cssText = "font-size:12px;color:var(--ps-muted);min-width:36px;display:inline-block;text-align:right";
   gapLbl.textContent = String(ts.fg);
   const gapSlider = document.createElement("input");
   gapSlider.type = "range"; gapSlider.min = "60"; gapSlider.max = "340"; gapSlider.step = "10";
@@ -3408,7 +3408,7 @@ function _tuneTab(ctx, el, cs, calData) {
     _refreshSVG();
   });
   const spacingLbl = document.createElement("span");
-  spacingLbl.style.cssText = "font-size:12px;color:#94a3b8;margin-left:8px";
+  spacingLbl.style.cssText = "font-size:12px;color:var(--ps-muted);margin-left:8px";
   spacingLbl.textContent = t("Floor spacing:");
   ctrlRow.appendChild(spacingLbl);
   ctrlRow.appendChild(gapSlider);
@@ -3416,7 +3416,7 @@ function _tuneTab(ctx, el, cs, calData) {
 
   // L/R slider
   const hgLbl = document.createElement("span");
-  hgLbl.style.cssText = "font-size:12px;color:#94a3b8;min-width:36px;display:inline-block;text-align:right";
+  hgLbl.style.cssText = "font-size:12px;color:var(--ps-muted);min-width:36px;display:inline-block;text-align:right";
   hgLbl.textContent = String(ts.hg);
   const hgSlider = document.createElement("input");
   hgSlider.type = "range"; hgSlider.min = "-120"; hgSlider.max = "120"; hgSlider.step = "10";
@@ -3429,7 +3429,7 @@ function _tuneTab(ctx, el, cs, calData) {
     _refreshSVG();
   });
   const lrLbl = document.createElement("span");
-  lrLbl.style.cssText = "font-size:12px;color:#94a3b8;margin-left:8px";
+  lrLbl.style.cssText = "font-size:12px;color:var(--ps-muted);margin-left:8px";
   lrLbl.textContent = "L/R:";
   ctrlRow.appendChild(lrLbl);
   ctrlRow.appendChild(hgSlider);
@@ -3437,7 +3437,7 @@ function _tuneTab(ctx, el, cs, calData) {
 
   // Save button
   const statusLbl = document.createElement("span");
-  statusLbl.style.cssText = "font-size:11px;color:#94a3b8;min-width:90px";
+  statusLbl.style.cssText = "font-size:11px;color:var(--ps-muted);min-width:90px";
   const saveBtn = document.createElement("button");
   saveBtn.className = "btn inline" + (hasDirty ? " save-pulse" : "");
   saveBtn.style.cssText = "padding:2px 10px;font-size:12px";
@@ -3682,7 +3682,7 @@ function _tuneTab(ctx, el, cs, calData) {
 
   // Dirty indicator
   const dirtyLbl = document.createElement("span");
-  dirtyLbl.style.cssText = "font-size:11px;color:#f59e0b;font-weight:600;margin-left:auto";
+  dirtyLbl.style.cssText = "font-size:11px;color:var(--ps-text-amber);font-weight:600;margin-left:auto";
   function _refreshDirtyLabel() {
     const n = Object.keys(ts.dirtyMaps).filter(id => ts.dirtyMaps[id]).length;
     dirtyLbl.textContent = n ? tn(n, "1 map unsaved", "{n} maps unsaved") : "";
@@ -3694,7 +3694,7 @@ function _tuneTab(ctx, el, cs, calData) {
 
   // ── Selected receiver info panel ──────────────────────────────────────────
   const infoCard = document.createElement("div");
-  infoCard.style.cssText = "background:#0d1f14;border:1px solid #1b3526;border-radius:8px;padding:10px 14px;font-size:12px;color:#a7f3d0;min-height:24px";
+  infoCard.style.cssText = "background:#0d1f14;border:1px solid var(--ps-line);border-radius:8px;padding:10px 14px;font-size:12px;color:var(--ps-text-mint);min-height:24px";
   function _refreshInfo() {
     if (!ts.selectedRx) {
       infoCard.textContent = t("Click a receiver marker to select it, then drag to reposition.");
@@ -3714,7 +3714,7 @@ function _tuneTab(ctx, el, cs, calData) {
     const _fabPos = (ctx.state.model?.scanner_positions_m || {})[rx.source];
     const _posStr = _fabPos ? `${_fabPos.x_m?.toFixed(1)}m, ${_fabPos.y_m?.toFixed(1)}m` : `${(rx.x * 100).toFixed(1)}%, ${(rx.y * 100).toFixed(1)}%`;
     const lines = [
-      `<b style="color:#52b788">${_esc(_rxShown(ctx, rx.source, rx.label || rx.id))}</b>`,
+      `<b style="color:var(--ps-text-accent)">${_esc(_rxShown(ctx, rx.source, rx.label || rx.id))}</b>`,
       _esc(t("Floor: {floor}", { floor: _floorName })),
       _esc(t("Room: {room}", { room: rx.room || "\u2014" })),
       _esc(t("Position: {pos}", { pos: _posStr })),
@@ -3727,12 +3727,12 @@ function _tuneTab(ctx, el, cs, calData) {
       const zRow = document.createElement("div");
       zRow.style.cssText = "display:flex;gap:6px;align-items:center;margin-top:6px";
       const zLbl = document.createElement("span");
-      zLbl.style.cssText = "font-size:11px;color:#94a3b8";
+      zLbl.style.cssText = "font-size:11px;color:var(--ps-muted)";
       zLbl.textContent = t("Height above floor (m):");
       const zInp = document.createElement("input");
       zInp.type = "number"; zInp.min = "0"; zInp.max = "100"; zInp.step = "0.1";
       zInp.value = String(_fabPos.z_m != null ? _fabPos.z_m : 2.4);
-      zInp.style.cssText = "width:64px;background:#0a150e;border:1px solid #1b3526;color:#e2e8f0;padding:2px 6px;border-radius:4px;font-size:12px";
+      zInp.style.cssText = "width:64px;background:var(--ps-bg);border:1px solid var(--ps-line);color:var(--ps-text);padding:2px 6px;border-radius:4px;font-size:12px";
       const zBtn = document.createElement("button");
       zBtn.className = "btn inline";
       zBtn.style.cssText = "font-size:10px;padding:2px 10px";
@@ -3791,7 +3791,7 @@ function _tuneTab(ctx, el, cs, calData) {
     const _selRxId = ts.selectedRx.rxId;
     const removeBtn = document.createElement("button");
     removeBtn.className = "btn inline";
-    removeBtn.style.cssText = "font-size:10px;padding:2px 10px;color:#f87171;border-color:#f8717140;margin-top:6px";
+    removeBtn.style.cssText = "font-size:10px;padding:2px 10px;color:var(--ps-text-bad);border-color:#f8717140;margin-top:6px";
     removeBtn.textContent = t("Unplace");
     removeBtn.title = t("Take this receiver off its plan on {floor}", { floor: _floorName });
     removeBtn.addEventListener("click", async () => {
@@ -3860,11 +3860,11 @@ function _tuneTab(ctx, el, cs, calData) {
 
   // ── Placement banner — shows when an unplaced radio is awaiting dblclick ─
   const placeBanner = document.createElement("div");
-  placeBanner.style.cssText = "display:none;background:#1a2e0e;border:2px solid #52b788;border-radius:8px;padding:8px 14px;font-size:12px;color:#a7f3d0;text-align:center";
+  placeBanner.style.cssText = "display:none;background:#1a2e0e;border:2px solid var(--ps-accent-line);border-radius:8px;padding:8px 14px;font-size:12px;color:var(--ps-text-mint);text-align:center";
   function _refreshPlaceBanner() {
     if (ts.pendingPlace) {
       const nm = ts.pendingPlace.shown || ts.pendingPlace.name || ts.pendingPlace.source || t("receiver");
-      placeBanner.innerHTML = `<b style="color:#52b788">${_esc(t("Double-click"))}</b> ${_esc(t("on the 3D map to place {name}")).replace("{name}", `<b style="color:#fbbf24">${_esc(nm)}</b>`)} &nbsp; <span role="button" tabindex="0" style="color:#94a3b8;cursor:pointer;text-decoration:underline" id="_cancelPlace">${_esc(t("Cancel"))}</span>`;
+      placeBanner.innerHTML = `<b style="color:var(--ps-text-accent)">${_esc(t("Double-click"))}</b> ${_esc(t("on the 3D map to place {name}")).replace("{name}", `<b style="color:var(--ps-text-warn)">${_esc(nm)}</b>`)} &nbsp; <span role="button" tabindex="0" style="color:var(--ps-muted);cursor:pointer;text-decoration:underline" id="_cancelPlace">${_esc(t("Cancel"))}</span>`;
       placeBanner.style.display = "block";
       const cancelEl = placeBanner.querySelector("#_cancelPlace");
       if (cancelEl) cancelEl.addEventListener("keydown", ctx.helpers.asButton.onkeydown);
@@ -3887,13 +3887,13 @@ function _tuneTab(ctx, el, cs, calData) {
 
     // Header
     const hdr = document.createElement("div");
-    hdr.style.cssText = "font-weight:700;font-size:13px;margin-bottom:8px;color:#52b788";
+    hdr.style.cssText = "font-weight:700;font-size:13px;margin-bottom:8px;color:var(--ps-text-accent)";
     hdr.textContent = t("Live Receivers ({n})", { n: _liveRadios.length });
     radiosCard.appendChild(hdr);
 
     if (!_liveRadios.length) {
       const msg = document.createElement("div");
-      msg.style.cssText = "font-size:12px;color:#94a3b8";
+      msg.style.cssText = "font-size:12px;color:var(--ps-muted)";
       msg.textContent = _noLiveDataText(ctx,
         t("No live receivers detected. Switch to Live mode and ensure Bluetooth receivers are active."),
         t("Home Assistant isn't reporting any Bluetooth receivers yet. Make sure your Bluetooth proxies are online — they can take a minute to reconnect after a restart."));
@@ -3902,7 +3902,7 @@ function _tuneTab(ctx, el, cs, calData) {
     }
 
     const hint = document.createElement("div");
-    hint.style.cssText = "font-size:11px;color:#94a3b8;margin-bottom:8px";
+    hint.style.cssText = "font-size:11px;color:var(--ps-muted);margin-bottom:8px";
     hint.textContent = t("Click an unplaced receiver, then double-click on the 3D map to place it. Click a placed receiver to select it in the 3D view.");
     radiosCard.appendChild(hint);
 
@@ -3956,7 +3956,7 @@ function _tuneTab(ctx, el, cs, calData) {
       if (isPlaced) {
         // Show which map it's on
         const mapTag = document.createElement("span");
-        mapTag.style.cssText = "font-size:10px;color:#52b788;background:#52b78818;padding:1px 6px;border-radius:4px;white-space:nowrap";
+        mapTag.style.cssText = "font-size:10px;color:var(--ps-text-accent);background:#52b78818;padding:1px 6px;border-radius:4px;white-space:nowrap";
         mapTag.textContent = placements.map(p => p.mapName).join(", ");
         row.appendChild(mapTag);
         // Click to select in 3D view
@@ -3975,7 +3975,7 @@ function _tuneTab(ctx, el, cs, calData) {
         }
 
         const placeTag = document.createElement("span");
-        placeTag.style.cssText = `font-size:10px;padding:1px 6px;border-radius:4px;white-space:nowrap;${isPending ? "color:#fbbf24;background:#fbbf2418;font-weight:600" : "color:#94a3b8;background:#94a3b818"}`;
+        placeTag.style.cssText = `font-size:10px;padding:1px 6px;border-radius:4px;white-space:nowrap;${isPending ? "color:var(--ps-text-warn);background:#fbbf2418;font-weight:600" : "color:var(--ps-muted);background:#94a3b818"}`;
         placeTag.textContent = isPending ? t("Double-click map…") : t("Not placed");
         row.appendChild(placeTag);
 
@@ -3998,7 +3998,7 @@ function _tuneTab(ctx, el, cs, calData) {
       const makeDeleteBtn = () => {
         const db = document.createElement("button");
         db.className = "btn inline";
-        db.style.cssText = "font-size:10px;padding:2px 8px;color:#f87171;border-color:#f8717140";
+        db.style.cssText = "font-size:10px;padding:2px 8px;color:var(--ps-text-bad);border-color:#f8717140";
         db.textContent = t("Reset receiver");
         db.title = t("Erases this receiver's places on every plan, its offset, its calibration readings and its learned room data");
         db.addEventListener("click", async (ev) => {
@@ -4012,7 +4012,7 @@ function _tuneTab(ctx, el, cs, calData) {
           {
             actWrap.innerHTML = "";
             const spin = document.createElement("span");
-            spin.style.cssText = "font-size:10px;color:#94a3b8";
+            spin.style.cssText = "font-size:10px;color:var(--ps-muted)";
             spin.textContent = t("Resetting…");
             actWrap.appendChild(spin);
             try {
@@ -4078,22 +4078,22 @@ function _showPosHelp(ctx) {
   body.style.cssText = "font-size:13px;line-height:1.7;color:#d1d5db;max-width:520px";
   const E = escHtml;
   body.innerHTML = `
-    <p style="margin:0 0 12px"><b style="color:#5eead4">${E(t("Position Percentages (x%, y%)"))}</b></p>
+    <p style="margin:0 0 12px"><b style="color:var(--ps-text-teal)">${E(t("Position Percentages (x%, y%)"))}</b></p>
     <p style="margin:0 0 10px">${E(t("The two percentages represent this beacon's location on the floor plan image as a fraction of the image's width and height:"))}</p>
     <ul style="margin:0 0 12px;padding-left:20px">
-      <li><b style="color:#a7f3d0">x %</b> &mdash; ${E(t("how far across the image from the left edge. 0% is the left edge, 100% is the right edge."))}</li>
-      <li><b style="color:#a7f3d0">y %</b> &mdash; ${E(t("how far down the image from the top edge. 0% is the top edge, 100% is the bottom edge."))}</li>
+      <li><b style="color:var(--ps-text-mint)">x %</b> &mdash; ${E(t("how far across the image from the left edge. 0% is the left edge, 100% is the right edge."))}</li>
+      <li><b style="color:var(--ps-text-mint)">y %</b> &mdash; ${E(t("how far down the image from the top edge. 0% is the top edge, 100% is the bottom edge."))}</li>
     </ul>
     <p style="margin:0 0 10px">${E(t("For example, x 50.0%, y 25.0% means the beacon is centered horizontally and one-quarter of the way down from the top of the map image."))}</p>
-    <p style="margin:0 0 12px;border-top:1px solid #1b3526;padding-top:10px">
-      <b style="color:#f59e0b">${E(t("Why this matters:"))}</b>
+    <p style="margin:0 0 12px;border-top:1px solid var(--ps-line);padding-top:10px">
+      <b style="color:var(--ps-text-amber)">${E(t("Why this matters:"))}</b>
     </p>
     <ul style="margin:0 0 12px;padding-left:20px">
       <li><b>${E(t("Calibration reference"))}</b> &mdash; ${E(t("PadSpan records which Bluetooth receivers can see this beacon at this position, and how strong the signal is. Over time, this builds a radio fingerprint database that maps signal strengths to physical locations."))}</li>
       <li><b>${E(t("Matching to calibration points"))}</b> &mdash; ${E(t("When PadSpan sees a device with similar signal readings to a known calibration point, it estimates the device's position using k-Nearest Neighbors (k-NN). More pinned beacons at accurate positions = better positioning accuracy."))}</li>
       <li><b>${E(t("Sub-room tracking"))}</b> &mdash; ${E(t("Unlike room-level presence which only knows \"Kitchen\" or \"Living Room\", these positions enable within-room tracking on the 3D map — showing exactly where in the room a device is, not just which room."))}</li>
     </ul>
-    <p style="margin:0 0 12px;border-top:1px solid #1b3526;padding-top:10px">
+    <p style="margin:0 0 12px;border-top:1px solid var(--ps-line);padding-top:10px">
       <b style="color:#60a5fa">${E(t("How to set accurate positions:"))}</b>
     </p>
     <ol style="margin:0 0 12px;padding-left:20px">
@@ -4102,19 +4102,19 @@ function _showPosHelp(ctx) {
       <li>${E(t("Multiple beacons spread across different rooms and positions give PadSpan more reference points, dramatically improving positioning accuracy."))}</li>
       <li>${E(t("After placing, PadSpan automatically collects calibration data every 10 minutes by recording RSSI readings at the pinned position."))}</li>
     </ol>
-    <p style="margin:0 0 12px;border-top:1px solid #1b3526;padding-top:10px">
+    <p style="margin:0 0 12px;border-top:1px solid var(--ps-line);padding-top:10px">
       <b style="color:#a78bfa">${E(t("RSSI (Received Signal Strength Indicator)"))}</b>
     </p>
     <p style="margin:0 0 10px">${E(t("RSSI is measured in dBm (decibel-milliwatts) and is always a negative number. It tells you how strong the Bluetooth signal is when it reaches a receiver."))}</p>
     <ul style="margin:0 0 10px;padding-left:20px">
-      <li><b style="color:#52b788">&minus;50 dBm</b> &mdash; ${E(t("strong signal, device is close to the receiver. This is good."))}</li>
-      <li><b style="color:#f59e0b">&minus;75 dBm</b> &mdash; ${E(t("moderate signal, typical for a device one or two rooms away."))}</li>
-      <li><b style="color:#f87171">&minus;95 dBm</b> &mdash; ${E(t("weak signal, device is far away or obstructed by walls/floors."))}</li>
+      <li><b style="color:var(--ps-text-accent)">&minus;50 dBm</b> &mdash; ${E(t("strong signal, device is close to the receiver. This is good."))}</li>
+      <li><b style="color:var(--ps-text-amber)">&minus;75 dBm</b> &mdash; ${E(t("moderate signal, typical for a device one or two rooms away."))}</li>
+      <li><b style="color:var(--ps-text-bad)">&minus;95 dBm</b> &mdash; ${E(t("weak signal, device is far away or obstructed by walls/floors."))}</li>
     </ul>
     <p style="margin:0 0 10px"><b>${E(t("Lower numbers (closer to zero) = stronger signal = better."))}</b>
       ${E(t("Think of it as a score where −40 is excellent and −100 is barely detectable."))}</p>
     <p style="margin:0 0 10px">${E(t("PadSpan uses RSSI from multiple receivers simultaneously to triangulate a device's position. The pattern of strong vs. weak signals across your receivers creates a unique radio fingerprint for each location in your home. This is why calibration data from accurately placed beacons is so valuable — it teaches the system what those fingerprints look like at known positions."))}</p>
-    <p style="margin:0;color:#94a3b8;font-size:11px">${E(t("Tip: Place at least 2–3 beacons per room for best results. Beacons near walls or corners are especially useful for triangulation."))}</p>
+    <p style="margin:0;color:var(--ps-muted);font-size:11px">${E(t("Tip: Place at least 2–3 beacons per room for best results. Beacons near walls or corners are especially useful for triangulation."))}</p>
   `;
   if (ctx?.actions?.openModal) {
     ctx.actions.openModal(t("Position Percentages"), body, t("Beacon Tune · Place Beacons"));
@@ -4193,21 +4193,21 @@ function _beaconTuneTab(ctx, el, cs, calData) {
 
   if (!maps_list.length) {
     wrap.appendChild(el("div", { class: "card" }, [
-      el("div", { style: "font-weight:700;font-size:14px;margin-bottom:6px;color:#52b788" }, t("No Maps Uploaded")),
-      el("div", { style: "font-size:12px;color:#94a3b8" },
+      el("div", { style: "font-weight:700;font-size:14px;margin-bottom:6px;color:var(--ps-text-accent)" }, t("No Maps Uploaded")),
+      el("div", { style: "font-size:12px;color:var(--ps-muted)" },
         t("Upload floor plan images in Mapping first, then return here to mark beacon reference positions.")),
     ]));
     return wrap;
   }
 
   // ── Experimental badge + explainer ────────────────────────────────────
-  wrap.appendChild(el("div", { class: "card", style: "border-color:#f59e0b" }, [
+  wrap.appendChild(el("div", { class: "card", style: "border-color:var(--ps-amber-line)" }, [
     el("div", { style: "display:flex;align-items:center;gap:8px;margin-bottom:6px" }, [
       el("span", { style: "background:#f59e0b;color:#000;font-weight:700;font-size:11px;padding:2px 8px;border-radius:4px" }, t("EXPERIMENTAL")),
-      el("span", { style: "font-weight:700;font-size:14px;color:#f59e0b" }, t("Beacon Tune")),
+      el("span", { style: "font-weight:700;font-size:14px;color:var(--ps-text-amber)" }, t("Beacon Tune")),
       ctx.helpers.helpBtn("calibration_beacon"),
     ]),
-    el("div", { style: "font-size:12px;color:#94a3b8;line-height:1.5" },
+    el("div", { style: "font-size:12px;color:var(--ps-muted);line-height:1.5" },
       t("Mark where beacons (AirTags, Tiles, key fobs) are right now on the 3D floor stack. Drag a beacon to reposition it — a 60-second capture of what the receivers hear starts automatically. After the timer finishes, calibration data is saved. A beacon you place from the list is pinned there as a fixed beacon, unless PadSpan knows it moves (a phone with its IRK, a Find My tag it has followed across an address change, anything you follow): that one goes back to live tracking after the capture, as does a labelled device shown at its room's centre. Moving a beacon that is already pinned moves its pin. Follow a tag that moves before placing it. Green circles show receiver positions for reference.")),
   ]));
 
@@ -4815,7 +4815,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
 
   pickerRow.appendChild(el("span", { style: "font-weight:600;font-size:13px" }, t("Beacon:")));
   pickerRow.appendChild(bkSel);
-  pickerRow.appendChild(el("span", { style: "font-size:12px;color:#94a3b8" }, "on"));
+  pickerRow.appendChild(el("span", { style: "font-size:12px;color:var(--ps-muted)" }, "on"));
   pickerRow.appendChild(bkMapSel);
   pickerRow.appendChild(addBtn);
 
@@ -4836,26 +4836,26 @@ function _beaconTuneTab(ctx, el, cs, calData) {
         const sc = Object.keys(tm.readings).length;
         const sm = Object.values(tm.readings).reduce((tot, r) => tot + r.samples.length, 0);
         const rd = (bs._calibRounds[tm.bk.key] || 0) + 1;
-        span.style.cssText = "font-size:12px;color:#f59e0b;font-weight:600;white-space:nowrap";
+        span.style.cssText = "font-size:12px;color:var(--ps-text-amber);font-weight:600;white-space:nowrap";
         span.textContent = t("{name} — live in {s}s", { name: _bkName(ctx, tm.bk), s: rem });
         if (sm > 0) span.textContent += " " + t("({rx} receivers, {n} samples)", { rx: sc, n: sm });
         if (rd > 1) span.textContent += " " + t("[round {n}]", { n: rd });
       } else {
-        span.style.cssText = "font-size:12px;color:#52b788;font-weight:600;white-space:nowrap";
+        span.style.cssText = "font-size:12px;color:var(--ps-text-accent);font-weight:600;white-space:nowrap";
         span.textContent = t("✓ {name} live", { name: _bkName(ctx, tm.bk) });
       }
       row.appendChild(span);
       // Inline warning
       if (tm.warning && rem > 0) {
         const warn = document.createElement("span");
-        warn.style.cssText = "font-size:11px;color:#f87171;white-space:nowrap";
+        warn.style.cssText = "font-size:11px;color:var(--ps-text-bad);white-space:nowrap";
         warn.textContent = tm.warning;
         row.appendChild(warn);
       }
       // Delete button — removes beacon from draft + stops timer
       const delBtn = document.createElement("button");
       delBtn.className = "btn inline";
-      delBtn.style.cssText = "padding:1px 6px;font-size:10px;color:#f87171;border-color:#f87171;margin-left:4px";
+      delBtn.style.cssText = "padding:1px 6px;font-size:10px;color:var(--ps-text-bad);border-color:#f87171;margin-left:4px";
       delBtn.textContent = t("✖ Unplace from all plans");
       delBtn.title = t("Take this beacon off every plan");
       delBtn.addEventListener("click", async () => {
@@ -4899,7 +4899,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
 
   // Floor focus
   const focusLbl = document.createElement("span");
-  focusLbl.style.cssText = "font-size:12px;color:#94a3b8;min-width:80px;display:inline-block";
+  focusLbl.style.cssText = "font-size:12px;color:var(--ps-muted);min-width:80px;display:inline-block";
   focusLbl.textContent = _getFocusLbl(bs.focusIdx);
   const focusSlider = document.createElement("input");
   focusSlider.type = "range"; focusSlider.min = "0"; focusSlider.max = String(_isoPos.length - 1);
@@ -4912,7 +4912,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
   });
 
   const floorLbl = document.createElement("span");
-  floorLbl.style.cssText = "font-size:12px;color:#94a3b8";
+  floorLbl.style.cssText = "font-size:12px;color:var(--ps-muted)";
   floorLbl.textContent = t("Floor:");
   ctrlRow.appendChild(floorLbl);
   ctrlRow.appendChild(focusSlider);
@@ -4920,7 +4920,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
 
   // Spacing slider
   const gapLbl = document.createElement("span");
-  gapLbl.style.cssText = "font-size:12px;color:#94a3b8;min-width:36px;display:inline-block;text-align:right";
+  gapLbl.style.cssText = "font-size:12px;color:var(--ps-muted);min-width:36px;display:inline-block;text-align:right";
   gapLbl.textContent = String(bs.fg);
   const gapSlider = document.createElement("input");
   gapSlider.type = "range"; gapSlider.min = "60"; gapSlider.max = "340"; gapSlider.step = "10";
@@ -4933,7 +4933,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
     _refreshSVG();
   });
   const spacingLbl = document.createElement("span");
-  spacingLbl.style.cssText = "font-size:12px;color:#94a3b8;margin-left:8px";
+  spacingLbl.style.cssText = "font-size:12px;color:var(--ps-muted);margin-left:8px";
   spacingLbl.textContent = t("Floor spacing:");
   ctrlRow.appendChild(spacingLbl);
   ctrlRow.appendChild(gapSlider);
@@ -4941,7 +4941,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
 
   // L/R slider
   const hgLbl = document.createElement("span");
-  hgLbl.style.cssText = "font-size:12px;color:#94a3b8;min-width:36px;display:inline-block;text-align:right";
+  hgLbl.style.cssText = "font-size:12px;color:var(--ps-muted);min-width:36px;display:inline-block;text-align:right";
   hgLbl.textContent = String(bs.hg);
   const hgSlider = document.createElement("input");
   hgSlider.type = "range"; hgSlider.min = "-120"; hgSlider.max = "120"; hgSlider.step = "10";
@@ -4954,7 +4954,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
     _refreshSVG();
   });
   const lrLbl = document.createElement("span");
-  lrLbl.style.cssText = "font-size:12px;color:#94a3b8;margin-left:8px";
+  lrLbl.style.cssText = "font-size:12px;color:var(--ps-muted);margin-left:8px";
   lrLbl.textContent = "L/R:";
   ctrlRow.appendChild(lrLbl);
   ctrlRow.appendChild(hgSlider);
@@ -5052,7 +5052,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
 
   // Save button
   const statusLbl = document.createElement("span");
-  statusLbl.style.cssText = "font-size:11px;color:#94a3b8;min-width:90px";
+  statusLbl.style.cssText = "font-size:11px;color:var(--ps-muted);min-width:90px";
   const _bsDirty = Object.values(bs.dirtyMaps).some(Boolean);
   const saveBtn = document.createElement("button");
   saveBtn.className = "btn inline" + (_bsDirty ? " save-pulse" : "");
@@ -5173,7 +5173,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
   // Auto-calibrate toggle
   const autoCal = ctx.state.settings?.beacon_auto_calibrate !== false;
   const toggleLbl = document.createElement("span");
-  toggleLbl.style.cssText = "font-size:12px;color:#94a3b8;margin-left:4px";
+  toggleLbl.style.cssText = "font-size:12px;color:var(--ps-muted);margin-left:4px";
   toggleLbl.textContent = t("Auto-Cal:");
   const toggleBtn = document.createElement("button");
   toggleBtn.className = "btn inline";
@@ -5189,7 +5189,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
   // counts as a beacon pinned where the receiver is placed.
   const rxBeacons = ctx.state.settings?.receiver_beacons === true;
   const rxLbl = document.createElement("span");
-  rxLbl.style.cssText = "font-size:12px;color:#94a3b8;margin-left:4px";
+  rxLbl.style.cssText = "font-size:12px;color:var(--ps-muted);margin-left:4px";
   rxLbl.textContent = t("Receivers as beacons:");
   rxLbl.title = t("Each placed receiver that sends PadSpan's receiver iBeacon counts as a beacon pinned at that receiver. The other receivers then calibrate against it.");
   const rxBtn = document.createElement("button");
@@ -5207,7 +5207,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
 
   // Dirty indicator
   const dirtyLbl = document.createElement("span");
-  dirtyLbl.style.cssText = "font-size:11px;color:#f59e0b;font-weight:600;margin-left:auto";
+  dirtyLbl.style.cssText = "font-size:11px;color:var(--ps-text-amber);font-weight:600;margin-left:auto";
   function _refreshDirtyLabel() {
     const n = Object.keys(bs.dirtyMaps).filter(id => bs.dirtyMaps[id]).length;
     dirtyLbl.textContent = n ? tn(n, "1 map unsaved", "{n} maps unsaved") : "";
@@ -5227,7 +5227,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
   // one, so the helper's double-click reset is off — 0 or ⟲ resets instead.
   // Placement reads the SVG's getScreenCTM(), which includes the zoom.
   const isoDiv = document.createElement("div");
-  isoDiv.style.cssText = "position:relative;overflow:hidden;border-radius:8px;background:#071008;padding:8px;touch-action:none;cursor:grab";
+  isoDiv.style.cssText = "position:relative;overflow:hidden;border-radius:8px;background:var(--ps-ground);padding:8px;touch-action:none;cursor:grab";
   const isoInner = document.createElement("div");
   isoInner.style.cssText = "transform-origin:0 0";
   isoDiv.appendChild(isoInner);
@@ -5243,7 +5243,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
   // Hover tooltip
   const tipEl = document.createElement("div");
   tipEl.style.cssText = "position:absolute;top:8px;left:8px;background:rgba(7,16,8,0.92);" +
-    "border:1px solid #2d6a4f;border-radius:8px;padding:6px 10px;font-size:11px;color:#a7f3d0;" +
+    "border:1px solid #2d6a4f;border-radius:8px;padding:6px 10px;font-size:11px;color:var(--ps-text-mint);" +
     "pointer-events:none;white-space:pre-line;max-width:min(260px,calc(100vw - 40px));z-index:5;display:none;" +
     "font-family:ui-monospace,SFMono-Regular,Consolas,monospace;line-height:1.5";
   isoWrap.appendChild(isoDiv);
@@ -5482,12 +5482,12 @@ function _beaconTuneTab(ctx, el, cs, calData) {
     // Disambiguation popup for overlapping maps
     bs._confirming = true;
     const popup = document.createElement("div");
-    popup.style.cssText = "position:absolute;z-index:10;background:#0d1f14;border:2px solid #f59e0b;border-radius:10px;padding:10px 14px;min-width:180px;box-shadow:0 4px 20px rgba(0,0,0,0.5)";
+    popup.style.cssText = "position:absolute;z-index:10;background:#0d1f14;border:2px solid var(--ps-amber-line);border-radius:10px;padding:10px 14px;min-width:180px;box-shadow:0 4px 20px rgba(0,0,0,0.5)";
     const rect = isoDiv.getBoundingClientRect();
     popup.style.left = Math.min(e.clientX - rect.left + 8, rect.width - 200) + "px";
     popup.style.top = Math.min(e.clientY - rect.top + 8, rect.height - 100) + "px";
     const title2 = document.createElement("div");
-    title2.style.cssText = "font-size:12px;font-weight:700;color:#f59e0b;margin-bottom:8px";
+    title2.style.cssText = "font-size:12px;font-weight:700;color:var(--ps-text-amber);margin-bottom:8px";
     title2.textContent = t("Which map is it on right now?");
     popup.appendChild(title2);
 
@@ -5506,7 +5506,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
         const floorCands = candByFloor2.get(z);
         const btn = document.createElement("button");
         btn.className = "btn inline";
-        btn.style.cssText = "display:block;width:100%;text-align:left;padding:6px 10px;margin-bottom:4px;font-size:12px;color:#fbbf24;border-color:#92400e;cursor:pointer;font-weight:600";
+        btn.style.cssText = "display:block;width:100%;text-align:left;padding:6px 10px;margin-bottom:4px;font-size:12px;color:var(--ps-text-warn);border-color:#92400e;cursor:pointer;font-weight:600";
         btn.textContent = `${floorName}`;
         btn.addEventListener("click", () => {
           if (isoWrap.contains(popup)) isoWrap.removeChild(popup);
@@ -5523,7 +5523,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
       sep2.style.cssText = "border-top:1px solid #2d6a4f;margin:6px 0;opacity:0.5";
       popup.appendChild(sep2);
       const subTitle2 = document.createElement("div");
-      subTitle2.style.cssText = "font-size:10px;color:#94a3b8;margin-bottom:4px";
+      subTitle2.style.cssText = "font-size:10px;color:var(--ps-muted);margin-bottom:4px";
       subTitle2.textContent = t("Or pick a specific map:");
       popup.appendChild(subTitle2);
     }
@@ -5533,7 +5533,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
       const floorName = floorObj ? (floorObj.name || `L${c.z}`) : `L${c.z}`;
       const btn = document.createElement("button");
       btn.className = "btn inline";
-      btn.style.cssText = "display:block;width:100%;text-align:left;padding:6px 10px;margin-bottom:4px;font-size:12px;color:#a7f3d0;border-color:#2d6a4f;cursor:pointer";
+      btn.style.cssText = "display:block;width:100%;text-align:left;padding:6px 10px;margin-bottom:4px;font-size:12px;color:var(--ps-text-mint);border-color:#2d6a4f;cursor:pointer";
       btn.textContent = `${c.m.name || c.m.id} (${floorName})`;
       btn.addEventListener("click", () => {
         if (isoWrap.contains(popup)) isoWrap.removeChild(popup);
@@ -5543,7 +5543,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
     }
     const cancelBtn2 = document.createElement("button");
     cancelBtn2.className = "btn inline";
-    cancelBtn2.style.cssText = "display:block;width:100%;text-align:center;padding:4px 10px;font-size:11px;color:#94a3b8;border-color:#94a3b840;margin-top:4px;cursor:pointer";
+    cancelBtn2.style.cssText = "display:block;width:100%;text-align:center;padding:4px 10px;font-size:11px;color:var(--ps-muted);border-color:#94a3b840;margin-top:4px;cursor:pointer";
     cancelBtn2.textContent = t("Cancel");
     cancelBtn2.addEventListener("click", () => {
       bs._confirming = false;
@@ -5893,12 +5893,12 @@ function _beaconTuneTab(ctx, el, cs, calData) {
 
   // ── Placement banner ──────────────────────────────────────────────────────
   const placeBanner = document.createElement("div");
-  placeBanner.style.cssText = "display:none;background:#1a200e;border:2px solid #f59e0b;border-radius:8px;padding:8px 14px;font-size:12px;color:#fef3c7;text-align:center";
+  placeBanner.style.cssText = "display:none;background:#1a200e;border:2px solid var(--ps-amber-line);border-radius:8px;padding:8px 14px;font-size:12px;color:#fef3c7;text-align:center";
   function _refreshPlaceBanner() {
     if (bs.pendingPlace) {
       const nm = _bkName(ctx, bs.pendingPlace, t("beacon"));
       const say = bs._relocating ? t("on the 3D map to relocate {name}") : t("on the 3D map to mark the current location of {name}");
-      placeBanner.innerHTML = `<b style="color:#f59e0b">${_esc(t("Double-click"))}</b> ${_esc(say).replace("{name}", `<b style="color:#5eead4">${_esc(nm)}</b>`)} &nbsp; <span role="button" tabindex="0" style="color:#94a3b8;cursor:pointer;text-decoration:underline" id="_cancelBkPlace">${_esc(t("Cancel"))}</span>`;
+      placeBanner.innerHTML = `<b style="color:var(--ps-text-amber)">${_esc(t("Double-click"))}</b> ${_esc(say).replace("{name}", `<b style="color:var(--ps-text-teal)">${_esc(nm)}</b>`)} &nbsp; <span role="button" tabindex="0" style="color:var(--ps-muted);cursor:pointer;text-decoration:underline" id="_cancelBkPlace">${_esc(t("Cancel"))}</span>`;
       placeBanner.style.display = "block";
       const cancelEl = placeBanner.querySelector("#_cancelBkPlace");
       if (cancelEl) cancelEl.addEventListener("keydown", ctx.helpers.asButton.onkeydown);
@@ -5998,7 +5998,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
       }
     }
   } };
-  infoCard.style.cssText = "background:#0d1f14;border:1px solid #1b3526;border-radius:8px;padding:10px 14px;font-size:12px;color:#a7f3d0;min-height:24px";
+  infoCard.style.cssText = "background:#0d1f14;border:1px solid var(--ps-line);border-radius:8px;padding:10px 14px;font-size:12px;color:var(--ps-text-mint);min-height:24px";
   function _refreshInfo() {
     if (!bs.selectedBk) {
       infoCard.textContent = t("Click a teal diamond to select it, then drag to mark its current location.");
@@ -6020,7 +6020,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
     const _bkPos = _bkPosText(ctx, bk, mapObj?.id);
     const _bkRoom = _bkFab?.room || detectedRoom;
     const lines = [
-      `<b style="color:#5eead4">${_esc(_bkName(ctx, bk))}</b>`,
+      `<b style="color:var(--ps-text-teal)">${_esc(_bkName(ctx, bk))}</b>`,
       _esc(t("Floor: {floor}", { floor: _bkFloor })),
       // The room of its placed spot, which the card's room badge (heard now) can differ from: its own words (T0389).
       _esc(t("Placed in: {room}", { room: _bkRoom || "\u2014" })),
@@ -6034,7 +6034,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
     lineSpan.appendChild(document.createTextNode(` \u00a0\u00b7\u00a0 ${t("Kind: {kind}", { kind: bk.kind || "ble" })}`));
     infoLine.appendChild(lineSpan);
     const posHelp = document.createElement("button");
-    posHelp.style.cssText = "background:none;border:1px solid #4a6052;color:#94a3b8;cursor:pointer;font-size:11px;font-weight:700;width:18px;height:18px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;margin-left:6px;padding:0;flex-shrink:0;line-height:1";
+    posHelp.style.cssText = "background:none;border:1px solid #4a6052;color:var(--ps-muted);cursor:pointer;font-size:11px;font-weight:700;width:18px;height:18px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;margin-left:6px;padding:0;flex-shrink:0;line-height:1";
     posHelp.textContent = "?";
     posHelp.title = t("What do these percentages mean?");
     posHelp.addEventListener("click", (ev) => {
@@ -6055,7 +6055,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
       }
       if (srvParts.length) {
         const srvLine = document.createElement("div");
-        srvLine.style.cssText = "font-size:11px;color:#f59e0b;margin-top:4px";
+        srvLine.style.cssText = "font-size:11px;color:var(--ps-text-amber);margin-top:4px";
         srvLine.textContent = t("Server estimate: {what}", { what: srvParts.join(" · ") });
         infoCard.appendChild(srvLine);
       }
@@ -6066,11 +6066,11 @@ function _beaconTuneTab(ctx, el, cs, calData) {
       const moveRow = document.createElement("div");
       moveRow.style.cssText = "margin-top:8px;display:flex;align-items:center;gap:8px";
       const moveLbl = document.createElement("span");
-      moveLbl.style.cssText = "font-size:11px;color:#94a3b8";
+      moveLbl.style.cssText = "font-size:11px;color:var(--ps-muted)";
       moveLbl.textContent = t("Move to:");
       moveRow.appendChild(moveLbl);
       const moveSel = document.createElement("select");
-      moveSel.style.cssText = "font-size:11px;padding:2px 6px;border-radius:4px;background:#071008;color:#a7f3d0;border:1px solid #2d6a4f";
+      moveSel.style.cssText = "font-size:11px;padding:2px 6px;border-radius:4px;background:var(--ps-ground);color:var(--ps-text-mint);border:1px solid #2d6a4f";
       const defOpt = document.createElement("option");
       defOpt.value = ""; defOpt.textContent = t("— select map —");
       moveSel.appendChild(defOpt);
@@ -6099,8 +6099,8 @@ function _beaconTuneTab(ctx, el, cs, calData) {
         // The sentence split at {ago}: the age between is a live one (views/live_time.js, T0389).
         const AGO = "\u0000";
         const [head, tail] = t("The earlier Beacon Tune points for {name} were erased ({ago}); points collected by carrying it were kept. The new position is locked at 5.0× weight. If the beacon still appears in the wrong location, wait 10–15 seconds for the server to recalculate.", { ago: AGO }).split(AGO);
-        const nameHtml = (s) => _esc(s).replace("{name}", `<b style="color:#5eead4">${_esc(bs._lastRelocation.label)}</b>`);
-        relocBanner.innerHTML = `<b style="color:#f87171">${_esc(t("HARD RELOCATION"))}</b> &mdash; ${nameHtml(head)}`;
+        const nameHtml = (s) => _esc(s).replace("{name}", `<b style="color:var(--ps-text-teal)">${_esc(bs._lastRelocation.label)}</b>`);
+        relocBanner.innerHTML = `<b style="color:var(--ps-text-bad)">${_esc(t("HARD RELOCATION"))}</b> &mdash; ${nameHtml(head)}`;
         relocBanner.appendChild(LT.liveAge(bs._lastRelocation.time, t("{age} ago", { age: "{age}" })));
         relocBanner.appendChild(Object.assign(document.createElement("span"), { innerHTML: nameHtml(tail || "") }));
         infoCard.appendChild(relocBanner);
@@ -6111,7 +6111,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
     delRow.style.cssText = "margin-top:8px;display:flex;align-items:center;gap:8px";
     const delBtn = document.createElement("button");
     delBtn.className = "btn";
-    delBtn.style.cssText = "font-size:11px;padding:3px 10px;background:#3b1219;border-color:#f87171;color:#f87171";
+    delBtn.style.cssText = "font-size:11px;padding:3px 10px;background:#3b1219;border-color:#f87171;color:var(--ps-text-bad)";
     delBtn.textContent = t("Unplace");
     delBtn.title = t("Take this beacon off this plan");
     delBtn.addEventListener("click", async () => {
@@ -6151,7 +6151,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
     });
     delRow.appendChild(delBtn);
     const delHint = document.createElement("span");
-    delHint.style.cssText = "font-size:11px;color:#94a3b8";
+    delHint.style.cssText = "font-size:11px;color:var(--ps-muted)";
     delHint.textContent = t("Take this beacon off this plan");
     delRow.appendChild(delHint);
     infoCard.appendChild(delRow);
@@ -6261,12 +6261,12 @@ function _beaconTuneTab(ctx, el, cs, calData) {
     const hdrRow = document.createElement("div");
     hdrRow.style.cssText = "display:flex;align-items:center;gap:8px;margin-bottom:4px";
     const hdr0 = document.createElement("div");
-    hdr0.style.cssText = "font-weight:700;font-size:13px;flex:1;color:#f59e0b";
+    hdr0.style.cssText = "font-weight:700;font-size:13px;flex:1;color:var(--ps-text-amber)";
     hdr0.textContent = t("BLE Objects for Calibration ({n})", { n: visibleObjs.length });
     hdrRow.appendChild(hdr0);
     if (filteredN > 0) {
       const filterNote = document.createElement("span");
-      filterNote.style.cssText = "font-size:10px;color:#64748b";
+      filterNote.style.cssText = "font-size:10px;color:var(--ps-faint)";
       const parts = [];
       if (entityOnlyN) parts.push(t("{n} entity-only", { n: entityOnlyN }));
       if (hiddenN) parts.push(t("{n} hidden", { n: hiddenN }));
@@ -6290,7 +6290,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
 
     if (!visibleObjs.length) {
       const msg = document.createElement("div");
-      msg.style.cssText = "font-size:12px;color:#94a3b8";
+      msg.style.cssText = "font-size:12px;color:var(--ps-muted)";
       msg.textContent = placedN
         ? t("Every BLE object here is placed. Placed Beacons below lists each one.")
         : t("No BLE objects available. Name them in Devices → By Room or follow them on Follow.");
@@ -6299,14 +6299,14 @@ function _beaconTuneTab(ctx, el, cs, calData) {
     }
 
     const hint0 = document.createElement("div");
-    hint0.style.cssText = "font-size:11px;color:#94a3b8;margin-bottom:8px";
+    hint0.style.cssText = "font-size:11px;color:var(--ps-muted);margin-bottom:8px";
     hint0.textContent = t("Click to select for placement, then double-click on the 3D map. Hide irrelevant objects with ×.");
     availCard.appendChild(hint0);
 
     for (const obj of visibleObjs) {
       const isPending = bs.pendingPlace && bs.pendingPlace.key === obj.key;
       const row = document.createElement("div");
-      row.style.cssText = `display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:6px;cursor:pointer;transition:background 0.15s;${isPending ? "background:#1a200e;border:1px solid #f59e0b;" : ""}`;
+      row.style.cssText = `display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:6px;cursor:pointer;transition:background 0.15s;${isPending ? "background:#1a200e;border:1px solid var(--ps-amber-line);" : ""}`;
       row.addEventListener("mouseenter", () => { if (!isPending) row.style.background = "#0d2818"; });
       row.addEventListener("mouseleave", () => { if (!isPending) row.style.background = ""; });
 
@@ -6320,7 +6320,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
       nameCol.style.cssText = "flex:1;min-width:0;display:flex;flex-direction:column;gap:1px";
       const nameEl = document.createElement("span");
       // The whole name, wrapped, never cut (T0389).
-      nameEl.style.cssText = "font-size:12px;white-space:normal;overflow-wrap:anywhere;color:#e2e8f0;font-weight:600";
+      nameEl.style.cssText = "font-size:12px;white-space:normal;overflow-wrap:anywhere;color:var(--ps-text);font-weight:600";
       nameEl.textContent = pickName(obj, obj.key);
       nameCol.appendChild(nameEl);
       // Detail line: kind + RSSI + room
@@ -6332,7 +6332,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
       if (obj.room) detailParts.push(obj.room);
       if (obj.sources?.length) detailParts.push(tn(nSrc, "1 receiver", "{n} receivers"));
       const detailEl = document.createElement("span");
-      detailEl.style.cssText = "font-size:10px;color:#64748b;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
+      detailEl.style.cssText = "font-size:10px;color:var(--ps-faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
       detailEl.textContent = detailParts.join(" \u00b7 ");
       // The age counts up live (views/live_time.js, T0389), after the fixed parts.
       if (obj.age_s != null) {
@@ -6344,14 +6344,14 @@ function _beaconTuneTab(ctx, el, cs, calData) {
 
       // Status badge
       const tag = document.createElement("span");
-      tag.style.cssText = `font-size:10px;padding:1px 6px;border-radius:4px;white-space:nowrap;${isPending ? "color:#fbbf24;background:#fbbf2418;font-weight:600" : "color:#94a3b8;background:#94a3b818"}`;
+      tag.style.cssText = `font-size:10px;padding:1px 6px;border-radius:4px;white-space:nowrap;${isPending ? "color:var(--ps-text-warn);background:#fbbf2418;font-weight:600" : "color:var(--ps-muted);background:#94a3b818"}`;
       tag.textContent = isPending ? t("Double-click map…") : t("Not placed");
       row.appendChild(tag);
 
       // Detail button — opens the object detail modal (rename, delete, etc.)
       const detailBtn = document.createElement("button");
       detailBtn.className = "btn inline";
-      detailBtn.style.cssText = "font-size:10px;padding:1px 6px;color:#94a3b8;border-color:#94a3b840;flex-shrink:0";
+      detailBtn.style.cssText = "font-size:10px;padding:1px 6px;color:var(--ps-muted);border-color:#94a3b840;flex-shrink:0";
       detailBtn.textContent = t("Details");
       detailBtn.addEventListener("click", (ev) => {
         ev.stopPropagation();
@@ -6364,7 +6364,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
       // below only hides the row in this browser until a reload.
       const ignoreBtn = document.createElement("button");
       ignoreBtn.className = "btn inline";
-      ignoreBtn.style.cssText = "font-size:10px;padding:1px 6px;color:#fbbf24;border-color:#78350f;flex-shrink:0";
+      ignoreBtn.style.cssText = "font-size:10px;padding:1px 6px;color:var(--ps-text-warn);border-color:#78350f;flex-shrink:0";
       ignoreBtn.textContent = t("Ignore device");
       ignoreBtn.setAttribute("data-ignore-device", obj.key || "");
       ignoreBtn.addEventListener("click", async (ev) => {
@@ -6375,7 +6375,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
 
       // Hide button
       const hideBtn = document.createElement("button");
-      hideBtn.style.cssText = "background:none;border:none;color:#64748b;cursor:pointer;font-size:14px;padding:0 4px;line-height:1;flex-shrink:0";
+      hideBtn.style.cssText = "background:none;border:none;color:var(--ps-faint);cursor:pointer;font-size:14px;padding:0 4px;line-height:1;flex-shrink:0";
       hideBtn.textContent = "\u00d7";
       hideBtn.title = t("Hide from this list");
       hideBtn.addEventListener("click", (ev) => {
@@ -6422,16 +6422,16 @@ function _beaconTuneTab(ctx, el, cs, calData) {
     const _appendIgnored = () => {
       if (!ignoredKeys.length) return;
       const box = document.createElement("div");
-      box.style.cssText = "margin-top:12px;padding-top:8px;border-top:1px solid #1b3526";
+      box.style.cssText = "margin-top:12px;padding-top:8px;border-top:1px solid var(--ps-line)";
       const h = document.createElement("div");
-      h.style.cssText = "font-weight:700;font-size:12px;margin-bottom:6px;color:#fbbf24";
+      h.style.cssText = "font-weight:700;font-size:12px;margin-bottom:6px;color:var(--ps-text-warn)";
       h.textContent = t("Ignored devices");
       box.appendChild(h);
       for (const key of ignoredKeys) {
         const line = document.createElement("div");
         line.style.cssText = "display:flex;align-items:center;gap:8px;font-size:11px;margin:2px 0";
         const nm = document.createElement("span");
-        nm.style.cssText = "overflow-wrap:anywhere;color:#cbd5e1";
+        nm.style.cssText = "overflow-wrap:anywhere;color:var(--ps-text-soft)";
         nm.textContent = nameOfKey(ctx, key);
         if (nm.textContent !== key) nm.title = key;
         const showBtn = document.createElement("button");
@@ -6499,7 +6499,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
       nameRow.appendChild(icon);
       const nameEl = document.createElement("span");
       // The whole name, wrapped, never cut (T0389).
-      nameEl.style.cssText = "font-size:12px;font-weight:600;color:#e2e8f0;white-space:normal;overflow-wrap:anywhere";
+      nameEl.style.cssText = "font-size:12px;font-weight:600;color:var(--ps-text);white-space:normal;overflow-wrap:anywhere";
       nameEl.textContent = _bkName(ctx, bk);
       nameEl.title = nameEl.textContent;
       nameRow.appendChild(nameEl);
@@ -6507,7 +6507,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
 
       // Map name (small)
       const mapLbl = document.createElement("div");
-      mapLbl.style.cssText = "font-size:10px;color:#94a3b8;padding-left:16px";
+      mapLbl.style.cssText = "font-size:10px;color:var(--ps-muted);padding-left:16px";
       mapLbl.textContent = map.name || map.id;
       leftCol.appendChild(mapLbl);
 
@@ -6576,7 +6576,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
         if (pinCb.disabled) {
           const isPhone = bk.kind === "private_ble" || !!(obj && obj.kind === "private_ble");
           const why = document.createElement("div");
-          why.style.cssText = "font-size:10px;color:#94a3b8;padding-left:16px;display:flex;flex-wrap:wrap;gap:4px;align-items:center";
+          why.style.cssText = "font-size:10px;color:var(--ps-muted);padding-left:16px;display:flex;flex-wrap:wrap;gap:4px;align-items:center";
           why.appendChild(document.createTextNode(isPhone
             ? t("This phone or watch moves with someone, so it cannot be pinned.")
             : t("PadSpan follows this device, so it counts as one that moves and cannot be pinned.")));
@@ -6609,7 +6609,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
       // in the snapshot, so the dialog gets what the plan holds (T0389).
       const detailBtn = document.createElement("button");
       detailBtn.className = "btn inline";
-      detailBtn.style.cssText = "font-size:10px;padding:1px 6px;color:#94a3b8;border-color:#94a3b840";
+      detailBtn.style.cssText = "font-size:10px;padding:1px 6px;color:var(--ps-muted);border-color:#94a3b840";
       detailBtn.textContent = t("Details");
       detailBtn.addEventListener("click", (ev) => {
         ev.stopPropagation();
@@ -6621,7 +6621,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
       if (bk.key) {
         const relocBtn = document.createElement("button");
         relocBtn.className = "btn inline";
-        relocBtn.style.cssText = "font-size:10px;padding:1px 6px;color:#f59e0b;border-color:#92400e";
+        relocBtn.style.cssText = "font-size:10px;padding:1px 6px;color:var(--ps-text-amber);border-color:#92400e";
         relocBtn.textContent = t("Relocate");
         relocBtn.title = t("Move this beacon to a new spot and re-calibrate");
         relocBtn.setAttribute("data-beacon-relocate", bk.key);
@@ -6636,7 +6636,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
       }
       const rmBtn = document.createElement("button");
       rmBtn.className = "btn inline";
-      rmBtn.style.cssText = "font-size:10px;padding:1px 6px;color:#f87171;border-color:#7f1d1d";
+      rmBtn.style.cssText = "font-size:10px;padding:1px 6px;color:var(--ps-text-bad);border-color:var(--ps-bad-line)";
       rmBtn.textContent = t("Unplace");
       rmBtn.addEventListener("click", async (ev) => {
         ev.stopPropagation();
@@ -6668,7 +6668,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
       if (bk.key) {
         const hideBtn = document.createElement("button");
         hideBtn.className = "btn inline";
-        hideBtn.style.cssText = "font-size:10px;padding:1px 6px;color:#fbbf24;border-color:#78350f";
+        hideBtn.style.cssText = "font-size:10px;padding:1px 6px;color:var(--ps-text-warn);border-color:#78350f";
         hideBtn.textContent = t("Ignore device");
         hideBtn.addEventListener("click", async (ev) => {
           ev.stopPropagation();
@@ -6680,7 +6680,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
       const otherMaps2 = maps_list.filter(m => m.id !== map.id);
       if (otherMaps2.length) {
         const moveSel2 = document.createElement("select");
-        moveSel2.style.cssText = "font-size:10px;padding:1px 4px;border-radius:4px;background:#071008;color:#60a5fa;border:1px solid #2d4a6f;cursor:pointer;max-width:70px";
+        moveSel2.style.cssText = "font-size:10px;padding:1px 4px;border-radius:4px;background:var(--ps-ground);color:#60a5fa;border:1px solid #2d4a6f;cursor:pointer;max-width:70px";
         const def2 = document.createElement("option");
         def2.value = ""; def2.textContent = t("Move…");
         moveSel2.appendChild(def2);
@@ -6701,7 +6701,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
       // Purge all calibration data for this beacon
       const purgeBtn = document.createElement("button");
       purgeBtn.className = "btn inline";
-      purgeBtn.style.cssText = "font-size:10px;padding:1px 6px;color:#f87171;border-color:#7f1d1d";
+      purgeBtn.style.cssText = "font-size:10px;padding:1px 6px;color:var(--ps-text-bad);border-color:var(--ps-bad-line)";
       purgeBtn.textContent = t("Erase calibration points");
       purgeBtn.title = t("Erase every calibration point of this beacon");
       purgeBtn.addEventListener("click", async (ev) => {
@@ -6778,12 +6778,12 @@ function _beaconTuneTab(ctx, el, cs, calData) {
       if (isTimerActive) {
         const rem = Math.max(0, Math.ceil((timerEntry.endTime - Date.now()) / 1000));
         const tmBadge = document.createElement("span");
-        tmBadge.style.cssText = "font-size:10px;padding:1px 6px;border-radius:3px;background:#f59e0b18;color:#f59e0b;border:1px solid #f59e0b40;font-weight:600";
+        tmBadge.style.cssText = "font-size:10px;padding:1px 6px;border-radius:3px;background:#f59e0b18;color:var(--ps-text-amber);border:1px solid #f59e0b40;font-weight:600";
         tmBadge.textContent = t("Calibrating {s}s", { s: rem });
         badgeRow.appendChild(tmBadge);
       } else if (isLive) {
         const liveBadge = document.createElement("span");
-        liveBadge.style.cssText = "font-size:10px;padding:1px 6px;border-radius:3px;background:#52b78818;color:#52b788;border:1px solid #52b78840;font-weight:600";
+        liveBadge.style.cssText = "font-size:10px;padding:1px 6px;border-radius:3px;background:#52b78818;color:var(--ps-text-accent);border:1px solid #52b78840;font-weight:600";
         liveBadge.textContent = t("LIVE");
         badgeRow.appendChild(liveBadge);
       }
@@ -6798,7 +6798,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
 
       // Detail metrics row
       const metricsRow = document.createElement("div");
-      metricsRow.style.cssText = "display:flex;gap:12px;flex-wrap:wrap;font-size:11px;color:#94a3b8";
+      metricsRow.style.cssText = "display:flex;gap:12px;flex-wrap:wrap;font-size:11px;color:var(--ps-muted)";
       // One metric, label and value as nodes; it returns the value node, which a live value marks (_markLive).
       const addMetric = (label, value, color) => {
         const m = document.createElement("span");
@@ -6819,9 +6819,9 @@ function _beaconTuneTab(ctx, el, cs, calData) {
       const posMetric = document.createElement("span");
       posMetric.style.cssText = "white-space:nowrap;display:inline-flex;align-items:center;gap:3px";
       const _posTxt = _bkPosText(ctx, bk, map.id);
-      posMetric.innerHTML = `<span style="color:#64748b">${_esc(t("Pos:"))}</span> <span style="color:#d1d5db">${_esc(_posTxt)}</span>`;
+      posMetric.innerHTML = `<span style="color:var(--ps-faint)">${_esc(t("Pos:"))}</span> <span style="color:#d1d5db">${_esc(_posTxt)}</span>`;
       const posHelp2 = document.createElement("button");
-      posHelp2.style.cssText = "background:none;border:1px solid #4a6052;color:#94a3b8;cursor:pointer;font-size:10px;font-weight:700;width:14px;height:14px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;padding:0;flex-shrink:0;line-height:1";
+      posHelp2.style.cssText = "background:none;border:1px solid #4a6052;color:var(--ps-muted);cursor:pointer;font-size:10px;font-weight:700;width:14px;height:14px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;padding:0;flex-shrink:0;line-height:1";
       posHelp2.textContent = "?";
       posHelp2.title = t("What do these percentages mean?");
       posHelp2.addEventListener("click", (ev) => { ev.stopPropagation(); _showPosHelp(ctx); });
@@ -6856,21 +6856,21 @@ function _beaconTuneTab(ctx, el, cs, calData) {
           const chip = document.createElement("span");
           const rssiColor = (info.rssi || -200) > -70 ? "#52b788" : (info.rssi || -200) > -85 ? "#f59e0b" : "#f87171";
           const shortName = (_rxShown(ctx, src, info.name) || "?").substring(0, 10);
-          chip.style.cssText = `padding:1px 6px;border-radius:3px;background:#0a1a12;border:1px solid #1b3526;color:#d1d5db;white-space:nowrap`;
+          chip.style.cssText = `padding:1px 6px;border-radius:3px;background:#0a1a12;border:1px solid var(--ps-line);color:#d1d5db;white-space:nowrap`;
           chip.innerHTML = `${_esc(shortName)} <span style="color:${rssiColor};font-weight:600">${_esc(String(info.rssi ?? "?"))}</span>`;
-          if (info.age_s != null) chip.innerHTML += ` <span style="color:#64748b">${Math.round(info.age_s)}s</span>`;
+          if (info.age_s != null) chip.innerHTML += ` <span style="color:var(--ps-faint)">${Math.round(info.age_s)}s</span>`;
           radioRow.appendChild(chip);
         }
         if (radioEntries.length > 6) {
           const more = document.createElement("span");
-          more.style.cssText = "color:#64748b;font-size:10px;padding:1px 4px";
+          more.style.cssText = "color:var(--ps-faint);font-size:10px;padding:1px 4px";
           more.textContent = t("+{n} more", { n: radioEntries.length - 6 });
           radioRow.appendChild(more);
         }
         rightCol.appendChild(radioRow);
       } else {
         const noRadio = document.createElement("div");
-        noRadio.style.cssText = "font-size:10px;color:#64748b;font-style:italic";
+        noRadio.style.cssText = "font-size:10px;color:var(--ps-faint);font-style:italic";
         noRadio.textContent = t("No receiver data available");
         rightCol.appendChild(noRadio);
       }
@@ -6985,7 +6985,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
       lbl.textContent = t("Calibration Guide");
       row.appendChild(lbl);
       const desc = document.createElement("span");
-      desc.style.cssText = "font-size:11px;color:#94a3b8;flex:1";
+      desc.style.cssText = "font-size:11px;color:var(--ps-muted);flex:1";
       desc.textContent = t("Guided beacon placement for maximum accuracy.");
       row.appendChild(desc);
       const startBtn = document.createElement("button");
@@ -7015,7 +7015,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
     hdr.appendChild(title);
     // Beacon selector inline in header
     const guideSel = document.createElement("select");
-    guideSel.style.cssText = "max-width:25%;min-width:100px;background:#071008;color:#e2e8f0;border:1px solid #1e40af;border-radius:4px;padding:2px 6px;font-size:11px";
+    guideSel.style.cssText = "max-width:25%;min-width:100px;background:var(--ps-ground);color:var(--ps-text);border:1px solid #1e40af;border-radius:4px;padding:2px 6px;font-size:11px";
     // All tracked beacons on any map
     const allBks = [];
     for (const [mapId, bks] of Object.entries(bs.draftBeacons)) {
@@ -7044,7 +7044,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
     hdr.appendChild(guideSel);
     const closeBtn = document.createElement("button");
     closeBtn.className = "btn inline";
-    closeBtn.style.cssText = "margin-left:auto;font-size:10px;color:#94a3b8;padding:2px 8px";
+    closeBtn.style.cssText = "margin-left:auto;font-size:10px;color:var(--ps-muted);padding:2px 8px";
     closeBtn.textContent = t("Close");
     closeBtn.addEventListener("click", () => {
       bs._guideActive = false;
@@ -7061,7 +7061,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
 
     if (!bs._guideBkKey) {
       const hint = document.createElement("div");
-      hint.style.cssText = "font-size:11px;color:#64748b";
+      hint.style.cssText = "font-size:11px;color:var(--ps-faint)";
       hint.textContent = t("Select a beacon to start guided calibration.");
       guideCard.appendChild(hint);
       return;
@@ -7082,7 +7082,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
       guideCard.appendChild(prog);
       const stopBtn = document.createElement("button");
       stopBtn.className = "btn inline";
-      stopBtn.style.cssText = "display:block;margin:4px auto 0;color:#f87171;border-color:#f87171;font-size:11px;padding:2px 10px";
+      stopBtn.style.cssText = "display:block;margin:4px auto 0;color:var(--ps-text-bad);border-color:#f87171;font-size:11px;padding:2px 10px";
       stopBtn.textContent = t("Cancel Capture");
       stopBtn.addEventListener("click", () => {
         if (bs._guideTimerId) { clearTimeout(bs._guideTimerId); bs._guideTimerId = null; }
@@ -7101,22 +7101,22 @@ function _beaconTuneTab(ctx, el, cs, calData) {
       const saved = document.createElement("div");
       saved.style.cssText = "padding:4px 8px;font-size:11px;line-height:1.5";
       if (bs._guideSaved === "no_signal") {
-        saved.innerHTML = `<span style="color:#f59e0b;font-weight:700">&#9888; No Signal</span>`;
+        saved.innerHTML = `<span style="color:var(--ps-text-amber);font-weight:700">&#9888; No Signal</span>`;
       } else if (bs._guideSaved === "error") {
-        saved.innerHTML = `<span style="color:#f87171;font-weight:700">&#10007; Save Failed</span>`;
+        saved.innerHTML = `<span style="color:var(--ps-text-bad);font-weight:700">&#10007; Save Failed</span>`;
       } else {
-        saved.innerHTML = `<span style="color:#52b788;font-weight:700">&#10003; Saved</span>`;
+        saved.innerHTML = `<span style="color:var(--ps-text-accent);font-weight:700">&#10003; Saved</span>`;
       }
       if (bs._guideReport) {
         const lines = bs._guideReport.split("\n");
-        saved.innerHTML += ` <span style="color:#e2e8f0">${_esc(lines[0])}</span>`;
+        saved.innerHTML += ` <span style="color:var(--ps-text)">${_esc(lines[0])}</span>`;
         for (let i = 1; i < lines.length; i++) {
           const isError = lines[i].includes(t("SAVE FAILED"));
           saved.innerHTML += `<br><span style="color:${isError ? "#f87171" : "#f59e0b"};font-size:10px">${_esc(lines[i])}</span>`;
         }
       }
       if (bs._guideSaved === true) {
-        saved.innerHTML += `<br><span style="color:#94a3b8;font-size:10px">Next location\u2026</span>`;
+        saved.innerHTML += `<br><span style="color:var(--ps-muted);font-size:10px">Next location\u2026</span>`;
       }
       guideCard.appendChild(saved);
       return;
@@ -7124,7 +7124,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
 
     if (!bs._guideTarget) {
       const done = document.createElement("div");
-      done.style.cssText = "text-align:center;padding:4px;font-size:12px;color:#52b788";
+      done.style.cssText = "text-align:center;padding:4px;font-size:12px;color:var(--ps-text-accent)";
       done.innerHTML = `<b>${_esc(t("All areas covered!"))}</b> ${_esc(t("Reset skipped spots or close."))}`;
       guideCard.appendChild(done);
       const resetBtn = document.createElement("button");
@@ -7151,10 +7151,10 @@ function _beaconTuneTab(ctx, el, cs, calData) {
     const suggest = document.createElement("div");
     suggest.style.cssText = "background:rgba(59,130,246,.1);border-radius:6px;padding:6px 10px;margin-bottom:6px;font-size:11px;line-height:1.5";
     suggest.innerHTML = `<span style="font-weight:700;color:#3b82f6">${_esc(t("Next:"))}</span> `
-      + `<b style="color:#5eead4">${_esc(tgt.room)}</b>`
+      + `<b style="color:var(--ps-text-teal)">${_esc(tgt.room)}</b>`
       + (flName ? ` \u2022 ${_esc(flName)}` : "")
       + ` \u2022 ${tgtMap ? _esc(tgtMap.name || tgtMap.id) : "?"}`
-      + ` <span style="color:#94a3b8">(${_esc(tn(tgt.radioCount, "1 receiver", "{n} receivers"))}, ${_esc(t("{n} skipped", { n: bs._guideSkipped.length }))})</span>`
+      + ` <span style="color:var(--ps-muted)">(${_esc(tn(tgt.radioCount, "1 receiver", "{n} receivers"))}, ${_esc(t("{n} skipped", { n: bs._guideSkipped.length }))})</span>`
       + `<br><span style="color:#60a5fa">${_esc(t("Place beacon at the blue spiral on the map, then Start."))}</span>`;
     guideCard.appendChild(suggest);
 
@@ -7168,7 +7168,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
     btnRow.appendChild(goBtn);
     const skipBtn = document.createElement("button");
     skipBtn.className = "btn inline";
-    skipBtn.style.cssText = "color:#94a3b8;font-size:11px;padding:4px 10px";
+    skipBtn.style.cssText = "color:var(--ps-muted);font-size:11px;padding:4px 10px";
     skipBtn.textContent = t("Skip →");
     skipBtn.title = t("Skip this location and suggest the next best spot");
     skipBtn.addEventListener("click", () => {
@@ -7346,7 +7346,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
   // write offset = ref_power - median via padspan_ha/scanner_offset_set.
   const refCard = document.createElement("div");
   refCard.className = "card";
-  refCard.style.cssText = "border-color:#f59e0b;background:rgba(245,158,11,.05)";
+  refCard.style.cssText = "border-color:var(--ps-amber-line);background:rgba(245,158,11,.05)";
   if (!bs._refCal) bs._refCal = {
     active: false, bkKey: null, idx: 0, receivers: [], results: {},
     sampling: false, samples: [], lastSample: {}, endTime: 0,
@@ -7454,9 +7454,9 @@ function _beaconTuneTab(ctx, el, cs, calData) {
       const row = document.createElement("div");
       row.style.cssText = "display:flex;align-items:center;gap:8px";
       row.innerHTML = `<span style="font-size:14px">📏</span>`
-        + `<span style="font-weight:700;font-size:13px;color:#f59e0b">${_esc(t("1 m Reference"))}</span>`
-        + `<span style="font-size:11px;color:#94a3b8;flex:1">${_esc(t("Hold a known tag 1 m from each receiver to auto-set per-receiver RSSI offsets."))}</span>`;
-      row.appendChild(mkBtn(t("Start"), "color:#f59e0b;border-color:#f59e0b;font-weight:700;font-size:12px;padding:3px 12px", () => {
+        + `<span style="font-weight:700;font-size:13px;color:var(--ps-text-amber)">${_esc(t("1 m Reference"))}</span>`
+        + `<span style="font-size:11px;color:var(--ps-muted);flex:1">${_esc(t("Hold a known tag 1 m from each receiver to auto-set per-receiver RSSI offsets."))}</span>`;
+      row.appendChild(mkBtn(t("Start"), "color:var(--ps-text-amber);border-color:var(--ps-amber-line);font-weight:700;font-size:12px;padding:3px 12px", () => {
         Object.assign(rc, { active: true, idx: 0, receivers: _refReceivers(), results: {}, sampling: false, samples: [], done: false, status: "" });
         _refreshRefCard();
       }));
@@ -7465,10 +7465,10 @@ function _beaconTuneTab(ctx, el, cs, calData) {
     }
     const hdr = document.createElement("div");
     hdr.style.cssText = "display:flex;align-items:center;gap:8px;margin-bottom:6px";
-    hdr.innerHTML = `<span style="font-size:14px">📏</span><span style="font-weight:700;font-size:13px;color:#f59e0b;white-space:nowrap">1 m Reference</span>`;
+    hdr.innerHTML = `<span style="font-size:14px">📏</span><span style="font-weight:700;font-size:13px;color:var(--ps-text-amber);white-space:nowrap">1 m Reference</span>`;
     // Tag selector — same tracked-beacon picker as the guide
     const sel = document.createElement("select");
-    sel.style.cssText = "max-width:25%;min-width:100px;background:#071008;color:#e2e8f0;border:1px solid #92600a;border-radius:4px;padding:2px 6px;font-size:11px";
+    sel.style.cssText = "max-width:25%;min-width:100px;background:var(--ps-ground);color:var(--ps-text);border:1px solid #92600a;border-radius:4px;padding:2px 6px;font-size:11px";
     sel.disabled = rc.sampling || rc.idx > 0 || rc.done;
     const allBks2 = [];
     const seenK2 = new Set();
@@ -7486,7 +7486,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
     }
     sel.addEventListener("change", () => { rc.bkKey = sel.value || null; _refreshRefCard(); });
     hdr.appendChild(sel);
-    hdr.appendChild(mkBtn(t("Close"), "margin-left:auto;font-size:10px;color:#94a3b8;padding:2px 8px", () => {
+    hdr.appendChild(mkBtn(t("Close"), "margin-left:auto;font-size:10px;color:var(--ps-muted);padding:2px 8px", () => {
       _refStopSampling();
       Object.assign(rc, { active: false, idx: 0, results: {}, done: false, status: "" });
       _refreshRefCard();
@@ -7495,29 +7495,29 @@ function _beaconTuneTab(ctx, el, cs, calData) {
     const body = document.createElement("div");
     body.style.cssText = "font-size:11px;line-height:1.5";
     if (rc.done) {
-      body.innerHTML = `<span style="color:#52b788;font-weight:700">&#10003; ${_esc(t("Done"))}</span><br>`
+      body.innerHTML = `<span style="color:var(--ps-text-accent);font-weight:700">&#10003; ${_esc(t("Done"))}</span><br>`
         + rc.status.split("\n").map(l => `<span style="color:${l.includes(t("SAVE FAILED")) ? "#f87171" : "#e2e8f0"}">${_esc(l)}</span>`).join("<br>");
     } else if (!rc.bkKey) {
-      body.innerHTML = `<span style="color:#64748b">${_esc(t("Select a known tag to begin."))}</span>`;
+      body.innerHTML = `<span style="color:var(--ps-faint)">${_esc(t("Select a known tag to begin."))}</span>`;
     } else if (!rc.receivers.length) {
-      body.innerHTML = `<span style="color:#f59e0b">${_esc(t("No positioned receivers found — place receivers in the Tune tab first."))}</span>`;
+      body.innerHTML = `<span style="color:var(--ps-text-amber)">${_esc(t("No positioned receivers found — place receivers in the Tune tab first."))}</span>`;
     } else {
       const r = rc.receivers[rc.idx];
-      body.innerHTML = `<span style="color:#94a3b8">${_esc(t("Step {i}/{n}:", { i: rc.idx + 1, n: rc.receivers.length }))}</span> `
-        + _esc(t("hold the tag 1 m from {name}")).replace("{name}", `<b style="color:#5eead4">${_esc(r.name)}</b>`);
+      body.innerHTML = `<span style="color:var(--ps-muted)">${_esc(t("Step {i}/{n}:", { i: rc.idx + 1, n: rc.receivers.length }))}</span> `
+        + _esc(t("hold the tag 1 m from {name}")).replace("{name}", `<b style="color:var(--ps-text-teal)">${_esc(r.name)}</b>`);
       if (rc.sampling) {
         const rem = Math.max(0, Math.ceil((rc.endTime - Date.now()) / 1000)), nSamples = rc.samples.length;
-        body.innerHTML += `<br><span style="color:#f59e0b;font-weight:700">${_esc(t("Sampling… {s}s", { s: rem }) + " • " + tn(nSamples, "1 sample", "{n} samples"))}</span>`;
+        body.innerHTML += `<br><span style="color:var(--ps-text-amber);font-weight:700">${_esc(t("Sampling… {s}s", { s: rem }) + " • " + tn(nSamples, "1 sample", "{n} samples"))}</span>`;
       }
       const bRow = document.createElement("div");
       bRow.style.cssText = "display:flex;gap:6px;margin-top:6px";
       if (rc.sampling) {
-        bRow.appendChild(mkBtn(t("Cancel Sample"), "color:#f87171;border-color:#f87171;font-size:11px;padding:2px 10px", () => {
+        bRow.appendChild(mkBtn(t("Cancel Sample"), "color:var(--ps-text-bad);border-color:#f87171;font-size:11px;padding:2px 10px", () => {
           _refStopSampling(); _refreshRefCard();
         }));
       } else {
-        bRow.appendChild(mkBtn(t("Sample (15 s)"), "background:#3a2a0a;border-color:#f59e0b;color:#fbbf24;font-weight:700;font-size:12px;padding:3px 12px", () => _refStartSample()));
-        bRow.appendChild(mkBtn(t("Skip →"), "color:#94a3b8;font-size:11px;padding:3px 10px", () => _refAdvance(null)));
+        bRow.appendChild(mkBtn(t("Sample (15 s)"), "background:#3a2a0a;border-color:var(--ps-amber-line);color:var(--ps-text-warn);font-weight:700;font-size:12px;padding:3px 12px", () => _refStartSample()));
+        bRow.appendChild(mkBtn(t("Skip →"), "color:var(--ps-muted);font-size:11px;padding:3px 10px", () => _refAdvance(null)));
       }
       body.appendChild(bRow);
     }

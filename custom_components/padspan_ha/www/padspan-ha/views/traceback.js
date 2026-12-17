@@ -64,7 +64,7 @@ export function render(ctx) {
     // one whose photos were deleted) with no way to reach either.
     const msg = document.createElement("div");
     msg.className = "card";
-    msg.style.cssText = "text-align:center;padding:20px;color:#94a3b8";
+    msg.style.cssText = "text-align:center;padding:20px;color:var(--ps-muted)";
     msg.textContent = t("No floor plans yet, so there's no map to replay movement on. Add one in Maps. Insights and Busy Times work without one.");
     outer.appendChild(msg);
     // A render before the maps list arrives lands here too: the deep link
@@ -1061,7 +1061,7 @@ export function render(ctx) {
 
   // ── Map display div ────────────────────────────────────────────────────
   const mapDiv = document.createElement("div");
-  mapDiv.style.cssText = "overflow:auto;border-radius:8px;background:#071008;padding:8px;margin-bottom:10px";
+  mapDiv.style.cssText = "overflow:auto;border-radius:8px;background:var(--ps-ground);padding:8px;margin-bottom:10px";
 
   // ── Playback helpers ───────────────────────────────────────────────────
   // ── Static base SVG (built once — maps, rooms, receivers) ──────────────
@@ -1138,7 +1138,7 @@ export function render(ctx) {
     const errLine = devices && hs.error ? `${_esc(t("House history unavailable: {why}", { why: hs.error.substring(0, 80) }))} ${_retryHtml}` : null;
 
     if (!tb.frames.length) {
-      mapDiv.innerHTML = `<div style="text-align:center;padding:40px;color:#64748b;font-size:14px">${
+      mapDiv.innerHTML = `<div style="text-align:center;padding:40px;color:var(--ps-faint);font-size:14px">${
         !devices ? _esc(t("No beacon activity in this time range. Try a longer range — or turn on 💡 Devices to play the house back."))
         : hs.loading ? _esc(t("Loading house history…")) : errLine || _esc(t("No beacon or house activity in this time range. Try a longer range."))}</div>`;
       _wireRetry();
@@ -1178,9 +1178,9 @@ export function render(ctx) {
         + (frame.house && !(frame.o || []).length ? " · " + _esc(t("no tracked beacon home")) : ""));
     mapDiv.innerHTML =
       `<div style="display:flex;gap:10px;align-items:center;margin-bottom:6px;font-size:12px;flex-wrap:wrap">` +
-      `<span style="font-family:monospace;font-weight:700;color:#fbbf24;font-size:15px">${_esc(_fmtDate(ts))}</span>` +
-      `<span style="color:#94a3b8">${status}</span>` +
-      `<span style="margin-left:auto;color:#64748b;font-family:monospace">${tb.frameIdx + 1} / ${tb.frames.length}</span></div>` + svg;
+      `<span style="font-family:monospace;font-weight:700;color:var(--ps-text-warn);font-size:15px">${_esc(_fmtDate(ts))}</span>` +
+      `<span style="color:var(--ps-muted)">${status}</span>` +
+      `<span style="margin-left:auto;color:var(--ps-faint);font-family:monospace">${tb.frameIdx + 1} / ${tb.frames.length}</span></div>` + svg;
     _wireRetry();
     // The entity registry (rooms for every light) may still be arriving:
     // look again once shortly — one timer per mount, never a chain per render.
@@ -1220,7 +1220,7 @@ export function render(ctx) {
     _evRows = [];
     houseEventsCard.innerHTML = "";
     const head = document.createElement("div");
-    head.style.cssText = "font-weight:700;font-size:13px;margin-bottom:6px;color:#fbbf24";
+    head.style.cssText = "font-weight:700;font-size:13px;margin-bottom:6px;color:var(--ps-text-warn)";
     head.textContent = t("🏠 House activity");
     houseEventsCard.appendChild(head);
     if (!events.length) {
@@ -1246,9 +1246,9 @@ export function render(ctx) {
       const d = new Date(e.t);
       const when = d.toLocaleDateString([], { month: "short", day: "numeric" }) + " "
         + d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-      row.innerHTML = `<span style="font-family:monospace;color:#94a3b8">${_esc(when)}</span>` +
+      row.innerHTML = `<span style="font-family:monospace;color:var(--ps-muted)">${_esc(when)}</span>` +
         `<span style="flex:1">${e.vacation ? `<span title="${_esc(t("Switched by Vacation Mode"))}">🌴 </span>` : ""}${_esc(e.name)}</span>` +
-        `<span style="color:#fbbf24">${_esc(e.from)} → ${_esc(e.to)}</span>`;
+        `<span style="color:var(--ps-text-warn)">${_esc(e.from)} → ${_esc(e.to)}</span>`;
       row.addEventListener("click", () => {
         _stopPlayback();
         // The event has a frame of its own (mergeHouseFrames): land ON it.
@@ -1266,7 +1266,7 @@ export function render(ctx) {
   function _renderFrame() {
     if (_houseActive()) { _renderHouseFrame(); return; }
     if (!tb.frames.length) {
-      mapDiv.innerHTML = `<div style="text-align:center;padding:40px;color:#64748b;font-size:14px">${_esc(t("No traceback frames loaded. Select a time range and press Play."))}</div>`;
+      mapDiv.innerHTML = `<div style="text-align:center;padding:40px;color:var(--ps-faint);font-size:14px">${_esc(t("No traceback frames loaded. Select a time range and press Play."))}</div>`;
       return;
     }
     if (!_staticBase || !_overlayDiv) {
@@ -1446,7 +1446,7 @@ export function render(ctx) {
     const hdr = document.createElement("div");
     hdr.style.cssText = "display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap";
     const title = document.createElement("span");
-    title.style.cssText = "font-weight:700;font-size:15px;color:#fbbf24";
+    title.style.cssText = "font-weight:700;font-size:15px;color:var(--ps-text-warn)";
     title.textContent = t("Traceback Playback");
     hdr.appendChild(title);
     hdr.appendChild(ctx.helpers.helpBtn("traceback_overview"));
@@ -1456,7 +1456,7 @@ export function render(ctx) {
     const rangeRow = document.createElement("div");
     rangeRow.style.cssText = "display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:10px";
     const rangeLbl = document.createElement("span");
-    rangeLbl.style.cssText = "font-size:12px;color:#94a3b8";
+    rangeLbl.style.cssText = "font-size:12px;color:var(--ps-muted)";
     rangeLbl.textContent = t("Time range:");
     rangeRow.appendChild(rangeLbl);
 
@@ -1470,8 +1470,8 @@ export function render(ctx) {
       btn.className = "btn inline";
       const isActive = tb.rangePreset === p.s;
       btn.style.cssText = isActive
-        ? "font-size:11px;padding:2px 8px;background:#92400e;color:#fbbf24;border-color:#fbbf24;font-weight:700"
-        : "font-size:11px;padding:2px 8px;color:#94a3b8";
+        ? "font-size:11px;padding:2px 8px;background:#92400e;color:var(--ps-text-warn);border-color:#fbbf24;font-weight:700"
+        : "font-size:11px;padding:2px 8px;color:var(--ps-muted)";
       btn.textContent = p.label;
       btn.addEventListener("click", async () => {
         _stopPlayback();
@@ -1488,10 +1488,10 @@ export function render(ctx) {
     const _customInput = document.createElement("input");
     _customInput.type = "number"; _customInput.min = "1"; _customInput.max = "99999"; _customInput.step = "1";
     _customInput.placeholder = t("min");
-    _customInput.style.cssText = "width:55px;padding:2px 6px;border:1px solid #2d4a38;border-radius:4px;background:#1b3526;color:#e2e8f0;font-size:10px";
+    _customInput.style.cssText = "width:55px;padding:2px 6px;border:1px solid #2d4a38;border-radius:4px;background:#1b3526;color:var(--ps-text);font-size:10px";
     const _customBtn = document.createElement("button");
     _customBtn.className = "btn inline";
-    _customBtn.style.cssText = "font-size:10px;padding:2px 8px;color:#94a3b8";
+    _customBtn.style.cssText = "font-size:10px;padding:2px 8px;color:var(--ps-muted)";
     _customBtn.textContent = t("Go");
     _customBtn.addEventListener("click", async () => {
       const v = parseInt(_customInput.value);
@@ -1511,7 +1511,7 @@ export function render(ctx) {
     const dtRow = document.createElement("div");
     dtRow.style.cssText = "display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:10px";
     const dtLbl = document.createElement("span");
-    dtLbl.style.cssText = "font-size:12px;color:#94a3b8";
+    dtLbl.style.cssText = "font-size:12px;color:var(--ps-muted)";
     dtLbl.textContent = t("Custom range:");
     dtRow.appendChild(dtLbl);
 
@@ -1520,7 +1520,7 @@ export function render(ctx) {
       const pad = (n) => String(n).padStart(2, "0");
       return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
     };
-    const _dtStyle = "background:#071008;color:#e2e8f0;border:1px solid #2d6a4f;border-radius:4px;padding:3px 6px;font-size:11px";
+    const _dtStyle = "background:var(--ps-ground);color:var(--ps-text);border:1px solid #2d6a4f;border-radius:4px;padding:3px 6px;font-size:11px";
 
     const startInput = document.createElement("input");
     startInput.type = "datetime-local";
@@ -1530,7 +1530,7 @@ export function render(ctx) {
     dtRow.appendChild(startInput);
 
     const toSpan = document.createElement("span");
-    toSpan.style.cssText = "font-size:12px;color:#64748b";
+    toSpan.style.cssText = "font-size:12px;color:var(--ps-faint)";
     toSpan.textContent = t("to");
     dtRow.appendChild(toSpan);
 
@@ -1542,7 +1542,7 @@ export function render(ctx) {
 
     const dtGoBtn = document.createElement("button");
     dtGoBtn.className = "btn inline";
-    dtGoBtn.style.cssText = "font-size:11px;padding:3px 12px;color:#fbbf24;border-color:#92400e;font-weight:600";
+    dtGoBtn.style.cssText = "font-size:11px;padding:3px 12px;color:var(--ps-text-warn);border-color:#92400e;font-weight:600";
     dtGoBtn.textContent = t("Load");
     dtGoBtn.addEventListener("click", async () => {
       const sVal = startInput.value, eVal = endInput.value;
@@ -1566,12 +1566,12 @@ export function render(ctx) {
     const filterRow = document.createElement("div");
     filterRow.style.cssText = "display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px";
     const filterLbl = document.createElement("span");
-    filterLbl.style.cssText = "font-size:12px;color:#94a3b8";
+    filterLbl.style.cssText = "font-size:12px;color:var(--ps-muted)";
     filterLbl.textContent = t("Object:");
     filterRow.appendChild(filterLbl);
 
     const filterSelect = document.createElement("select");
-    filterSelect.style.cssText = "background:#071008;color:#e2e8f0;border:1px solid #2d6a4f;border-radius:4px;padding:3px 8px;font-size:12px;max-width:280px";
+    filterSelect.style.cssText = "background:var(--ps-ground);color:var(--ps-text);border:1px solid #2d6a4f;border-radius:4px;padding:3px 8px;font-size:12px;max-width:280px";
     const allOpt = document.createElement("option");
     allOpt.value = "";
     allOpt.textContent = t("All objects");
@@ -1611,7 +1611,7 @@ export function render(ctx) {
     filterRow.appendChild(filterSelect);
 
     const infoLbl = document.createElement("span");
-    infoLbl.style.cssText = "font-size:11px;color:#64748b;margin-left:auto";
+    infoLbl.style.cssText = "font-size:11px;color:var(--ps-faint);margin-left:auto";
     if (tb.frames.length) {
       const rangeNote = tb._autoExpanded ? t("auto-expanded to full range") : t("{duration} window", { duration: _fmtDuration(tb.rangePreset) });
       infoLbl.textContent = t("{n} frames | {range}", { n: tb.frames.length, range: rangeNote });
@@ -1651,7 +1651,7 @@ export function render(ctx) {
 
     if (!tb.frames.length) {
       const empty = document.createElement("div");
-      empty.style.cssText = "text-align:center;padding:20px;color:#64748b;font-size:13px";
+      empty.style.cssText = "text-align:center;padding:20px;color:var(--ps-faint);font-size:13px";
       if (tb.filterKey) {
         empty.textContent = t("No traceback data found for \"{name}\". This object may not have been seen recently or may not be identified/followed. Only identified and followed objects are recorded.", { name: tb.filterName });
       } else {
@@ -1668,7 +1668,7 @@ export function render(ctx) {
     // Rewind
     const rewBtn = document.createElement("button");
     rewBtn.className = "btn inline";
-    rewBtn.style.cssText = "font-size:14px;padding:2px 8px;color:#fbbf24";
+    rewBtn.style.cssText = "font-size:14px;padding:2px 8px;color:var(--ps-text-warn)";
     rewBtn.innerHTML = "&#9198;";
     rewBtn.title = t("Jump to start");
     rewBtn.addEventListener("click", () => { tb.frameIdx = 0; _renderFrame(); _updateScrubber(); });
@@ -1677,7 +1677,7 @@ export function render(ctx) {
     // Step back
     const stepBackBtn = document.createElement("button");
     stepBackBtn.className = "btn inline";
-    stepBackBtn.style.cssText = "font-size:14px;padding:2px 8px;color:#fbbf24";
+    stepBackBtn.style.cssText = "font-size:14px;padding:2px 8px;color:var(--ps-text-warn)";
     stepBackBtn.innerHTML = "&#124;&#9664;";
     stepBackBtn.title = t("Previous frame");
     stepBackBtn.addEventListener("click", () => {
@@ -1689,8 +1689,8 @@ export function render(ctx) {
     const playBtn = document.createElement("button");
     playBtn.className = "btn inline";
     playBtn.style.cssText = tb.playing
-      ? "font-size:16px;padding:3px 12px;background:#92400e;color:#fbbf24;border-color:#fbbf24;font-weight:700"
-      : "font-size:16px;padding:3px 12px;color:#fbbf24;border-color:#92400e";
+      ? "font-size:16px;padding:3px 12px;background:#92400e;color:var(--ps-text-warn);border-color:#fbbf24;font-weight:700"
+      : "font-size:16px;padding:3px 12px;color:var(--ps-text-warn);border-color:#92400e";
     playBtn.innerHTML = tb.playing ? "&#9646;&#9646;" : "&#9654;";
     playBtn.title = tb.playing ? t("Pause") : t("Play");
     playBtn.addEventListener("click", () => {
@@ -1702,7 +1702,7 @@ export function render(ctx) {
     // Step forward
     const stepFwdBtn = document.createElement("button");
     stepFwdBtn.className = "btn inline";
-    stepFwdBtn.style.cssText = "font-size:14px;padding:2px 8px;color:#fbbf24";
+    stepFwdBtn.style.cssText = "font-size:14px;padding:2px 8px;color:var(--ps-text-warn)";
     stepFwdBtn.innerHTML = "&#9654;&#124;";
     stepFwdBtn.title = t("Next frame");
     stepFwdBtn.addEventListener("click", () => {
@@ -1713,7 +1713,7 @@ export function render(ctx) {
     // Jump to end
     const endBtn = document.createElement("button");
     endBtn.className = "btn inline";
-    endBtn.style.cssText = "font-size:14px;padding:2px 8px;color:#fbbf24";
+    endBtn.style.cssText = "font-size:14px;padding:2px 8px;color:var(--ps-text-warn)";
     endBtn.innerHTML = "&#9197;";
     endBtn.title = t("Jump to end");
     endBtn.addEventListener("click", () => { tb.frameIdx = tb.frames.length - 1; _renderFrame(); _updateScrubber(); });
@@ -1723,7 +1723,7 @@ export function render(ctx) {
     const rtWrap = document.createElement("span");
     rtWrap.style.cssText = "display:flex;align-items:center;gap:6px;margin-left:8px";
     const rtLbl = document.createElement("span");
-    rtLbl.style.cssText = "font-size:11px;color:#94a3b8;white-space:nowrap";
+    rtLbl.style.cssText = "font-size:11px;color:var(--ps-muted);white-space:nowrap";
     rtLbl.textContent = t("Run time:");
     rtWrap.appendChild(rtLbl);
 
@@ -1737,7 +1737,7 @@ export function render(ctx) {
     rtSlider.title = t("How long the full playback takes");
 
     const rtValLbl = document.createElement("span");
-    rtValLbl.style.cssText = "font-size:11px;color:#fbbf24;font-weight:600;min-width:36px;font-family:monospace";
+    rtValLbl.style.cssText = "font-size:11px;color:var(--ps-text-warn);font-weight:600;min-width:36px;font-family:monospace";
     rtValLbl.textContent = _fmtDuration(tb.playDurationS);
 
     rtSlider.addEventListener("input", () => {
@@ -1752,7 +1752,7 @@ export function render(ctx) {
     // Current time display
     const timeLbl = document.createElement("span");
     timeLbl.id = "tb-time-lbl";
-    timeLbl.style.cssText = "font-size:12px;color:#fbbf24;font-weight:600;margin-left:auto;font-family:monospace";
+    timeLbl.style.cssText = "font-size:12px;color:var(--ps-text-warn);font-weight:600;margin-left:auto;font-family:monospace";
     const curTs = tb.frames[tb.frameIdx]?.ts;
     timeLbl.textContent = curTs ? _fmtDate(curTs) : "--";
     transport.appendChild(timeLbl);
@@ -1779,13 +1779,13 @@ export function render(ctx) {
 
     // Time markers
     const markerRow = document.createElement("div");
-    markerRow.style.cssText = "display:flex;justify-content:space-between;font-size:10px;color:#64748b;padding:0 2px";
+    markerRow.style.cssText = "display:flex;justify-content:space-between;font-size:10px;color:var(--ps-faint);padding:0 2px";
     const startStr = tb.frames.length ? _fmtDate(tb.frames[0].ts) : "--";
     const endStr = tb.frames.length ? _fmtDate(tb.frames[tb.frames.length - 1].ts) : "--";
     markerRow.appendChild(document.createTextNode(startStr));
     const progLbl = document.createElement("span");
     progLbl.id = "tb-progress-lbl";
-    progLbl.style.cssText = "color:#94a3b8";
+    progLbl.style.cssText = "color:var(--ps-muted)";
     progLbl.textContent = `${tb.frameIdx + 1} / ${tb.frames.length}`;
     markerRow.appendChild(progLbl);
     markerRow.appendChild(document.createTextNode(endStr));
@@ -1800,7 +1800,7 @@ export function render(ctx) {
 
   // Floor focus slider
   const floorLbl = document.createElement("span");
-  floorLbl.style.cssText = "font-size:12px;color:#94a3b8";
+  floorLbl.style.cssText = "font-size:12px;color:var(--ps-muted)";
   floorLbl.textContent = t("Floor:");
   // A label, its slider and its value are one unit that does not break: when
   // the row wraps (a phone) the whole unit moves to the next line, never the
@@ -1816,7 +1816,7 @@ export function render(ctx) {
   floorUnit.appendChild(floorLbl);
 
   const focusLbl = document.createElement("span");
-  focusLbl.style.cssText = "font-size:12px;color:#94a3b8;min-width:80px;display:inline-block";
+  focusLbl.style.cssText = "font-size:12px;color:var(--ps-muted);min-width:80px;display:inline-block";
   focusLbl.textContent = _getFocusLbl(ctx.state._overviewIsoFocusIdx);
 
   const focusSlider = document.createElement("input");
@@ -1858,13 +1858,13 @@ export function render(ctx) {
 
   // Spacing slider
   const ovSpacingLbl = document.createElement("span");
-  ovSpacingLbl.style.cssText = "font-size:12px;color:#94a3b8;margin-left:8px";
+  ovSpacingLbl.style.cssText = "font-size:12px;color:var(--ps-muted);margin-left:8px";
   ovSpacingLbl.textContent = t("Floor spacing:");
   const gapUnit = _ctrlUnit();
   gapUnit.appendChild(ovSpacingLbl);
 
   const ovGapLbl = document.createElement("span");
-  ovGapLbl.style.cssText = "font-size:12px;color:#94a3b8;min-width:36px;display:inline-block;text-align:right";
+  ovGapLbl.style.cssText = "font-size:12px;color:var(--ps-muted);min-width:36px;display:inline-block;text-align:right";
   ovGapLbl.textContent = String(ctx.state._overviewFloorGap);
   const ovGapSlider = document.createElement("input");
   ovGapSlider.type="range"; ovGapSlider.min="60"; ovGapSlider.max="340"; ovGapSlider.step="10";
@@ -1883,13 +1883,13 @@ export function render(ctx) {
 
   // L/R horizontal offset slider
   const ovLRLbl = document.createElement("span");
-  ovLRLbl.style.cssText = "font-size:12px;color:#94a3b8;margin-left:8px";
+  ovLRLbl.style.cssText = "font-size:12px;color:var(--ps-muted);margin-left:8px";
   ovLRLbl.textContent = "L/R:";
   const lrUnit = _ctrlUnit();
   lrUnit.appendChild(ovLRLbl);
 
   const ovHorizLbl = document.createElement("span");
-  ovHorizLbl.style.cssText = "font-size:12px;color:#94a3b8;min-width:36px;display:inline-block;text-align:right";
+  ovHorizLbl.style.cssText = "font-size:12px;color:var(--ps-muted);min-width:36px;display:inline-block;text-align:right";
   ovHorizLbl.textContent = String(ctx.state._overviewHorizGap);
   const ovHorizSlider = document.createElement("input");
   ovHorizSlider.type="range"; ovHorizSlider.min="-120"; ovHorizSlider.max="120"; ovHorizSlider.step="10";
@@ -1908,7 +1908,7 @@ export function render(ctx) {
 
   // Save button
   const ovSaveLbl = document.createElement("span");
-  ovSaveLbl.style.cssText = "font-size:11px;color:#94a3b8;min-width:50px";
+  ovSaveLbl.style.cssText = "font-size:11px;color:var(--ps-muted);min-width:50px";
   const ovSaveBtn = document.createElement("button");
   ovSaveBtn.className = "btn inline";
   ovSaveBtn.style.cssText = "padding:2px 10px;font-size:12px";
@@ -2011,7 +2011,7 @@ export function render(ctx) {
     title.textContent = t("New Objects Heard");
     hdr.appendChild(title);
     const desc = document.createElement("span");
-    desc.style.cssText = "font-size:11px;color:#94a3b8";
+    desc.style.cssText = "font-size:11px;color:var(--ps-muted)";
     desc.textContent = t("Find objects first discovered in a time window");
     hdr.appendChild(desc);
     discoCard.appendChild(hdr);
@@ -2021,7 +2021,7 @@ export function render(ctx) {
     rangeRow.style.cssText = "display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px";
 
     const fromLbl = document.createElement("span");
-    fromLbl.style.cssText = "font-size:12px;color:#94a3b8";
+    fromLbl.style.cssText = "font-size:12px;color:var(--ps-muted)";
     fromLbl.textContent = t("From");
     rangeRow.appendChild(fromLbl);
 
@@ -2030,17 +2030,17 @@ export function render(ctx) {
     fromInput.min = "0";
     fromInput.max = "10080"; // 7 days in minutes
     fromInput.value = String(tb.discoFromMin);
-    fromInput.style.cssText = "width:70px;background:#071008;color:#e2e8f0;border:1px solid #7c3aed;border-radius:4px;padding:4px 6px;font-size:13px;text-align:center";
+    fromInput.style.cssText = "width:70px;background:var(--ps-ground);color:var(--ps-text);border:1px solid #7c3aed;border-radius:4px;padding:4px 6px;font-size:13px;text-align:center";
     fromInput.addEventListener("change", () => { tb.discoFromMin = Math.max(0, parseInt(fromInput.value, 10) || 0); });
     rangeRow.appendChild(fromInput);
 
     const fromUnit = document.createElement("span");
-    fromUnit.style.cssText = "font-size:12px;color:#94a3b8";
+    fromUnit.style.cssText = "font-size:12px;color:var(--ps-muted)";
     fromUnit.textContent = t("min ago");
     rangeRow.appendChild(fromUnit);
 
     const toLbl = document.createElement("span");
-    toLbl.style.cssText = "font-size:12px;color:#94a3b8;margin-left:6px";
+    toLbl.style.cssText = "font-size:12px;color:var(--ps-muted);margin-left:6px";
     toLbl.textContent = t("to");
     rangeRow.appendChild(toLbl);
 
@@ -2049,12 +2049,12 @@ export function render(ctx) {
     toInput.min = "0";
     toInput.max = "10080";
     toInput.value = String(tb.discoToMin);
-    toInput.style.cssText = "width:70px;background:#071008;color:#e2e8f0;border:1px solid #7c3aed;border-radius:4px;padding:4px 6px;font-size:13px;text-align:center";
+    toInput.style.cssText = "width:70px;background:var(--ps-ground);color:var(--ps-text);border:1px solid #7c3aed;border-radius:4px;padding:4px 6px;font-size:13px;text-align:center";
     toInput.addEventListener("change", () => { tb.discoToMin = Math.max(0, parseInt(toInput.value, 10) || 0); });
     rangeRow.appendChild(toInput);
 
     const toUnit = document.createElement("span");
-    toUnit.style.cssText = "font-size:12px;color:#94a3b8";
+    toUnit.style.cssText = "font-size:12px;color:var(--ps-muted)";
     toUnit.textContent = t("min ago");
     rangeRow.appendChild(toUnit);
 
@@ -2078,7 +2078,7 @@ export function render(ctx) {
     const presetRow = document.createElement("div");
     presetRow.style.cssText = "display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:12px";
     const presetLbl = document.createElement("span");
-    presetLbl.style.cssText = "font-size:11px;color:#64748b";
+    presetLbl.style.cssText = "font-size:11px;color:var(--ps-faint)";
     presetLbl.textContent = t("Quick:");
     presetRow.appendChild(presetLbl);
 
@@ -2098,7 +2098,7 @@ export function render(ctx) {
       const isActive = tb.discoFromMin === p.from && tb.discoToMin === p.to;
       btn.style.cssText = isActive
         ? "font-size:10px;padding:2px 8px;background:#7c3aed;color:#fff;border-color:#e879f9;font-weight:700"
-        : "font-size:10px;padding:2px 8px;color:#94a3b8";
+        : "font-size:10px;padding:2px 8px;color:var(--ps-muted)";
       btn.textContent = p.label;
       btn.addEventListener("click", () => {
         tb.discoFromMin = p.from;
@@ -2116,7 +2116,7 @@ export function render(ctx) {
     // Results
     if (!tb.discoResults.length) {
       const empty = document.createElement("div");
-      empty.style.cssText = "text-align:center;padding:16px;color:#64748b;font-size:13px";
+      empty.style.cssText = "text-align:center;padding:16px;color:var(--ps-faint);font-size:13px";
       empty.textContent = t("No new objects discovered in this time window. Try a wider range or check that objects are within receiver range.");
       discoCard.appendChild(empty);
       return;
@@ -2134,7 +2134,7 @@ export function render(ctx) {
     for (const o of tb.discoResults) { kindCounts[o.kind || "ble"] = (kindCounts[o.kind || "ble"] || 0) + 1; }
     const kindStr = Object.entries(kindCounts).map(([k, v]) => `${v} ${k}`).join(", ");
     const kindLbl = document.createElement("span");
-    kindLbl.style.cssText = "font-size:11px;color:#94a3b8";
+    kindLbl.style.cssText = "font-size:11px;color:var(--ps-muted)";
     kindLbl.textContent = "(" + kindStr + ")";
     summRow.appendChild(kindLbl);
     discoCard.appendChild(summRow);
@@ -2181,13 +2181,13 @@ export function render(ctx) {
       nameTd.appendChild(nameMain);
       if (obj.address && obj.address !== deviceName(obj, "?")) {
         const addrSub = document.createElement("div");
-        addrSub.style.cssText = "font-size:10px;color:#64748b;font-family:monospace";
+        addrSub.style.cssText = "font-size:10px;color:var(--ps-faint);font-family:monospace";
         addrSub.textContent = obj.address;
         nameTd.appendChild(addrSub);
       }
       if (obj.company_name) {
         const compSub = document.createElement("div");
-        compSub.style.cssText = "font-size:10px;color:#94a3b8";
+        compSub.style.cssText = "font-size:10px;color:var(--ps-muted)";
         compSub.textContent = obj.company_name;
         nameTd.appendChild(compSub);
       }
@@ -2260,7 +2260,7 @@ export function render(ctx) {
 
     // Tip
     const tip = document.createElement("div");
-    tip.style.cssText = "font-size:10px;color:#64748b;margin-top:8px";
+    tip.style.cssText = "font-size:10px;color:var(--ps-faint);margin-top:8px";
     tip.textContent = t("Click any row or map pin to view full object details (manufacturer data, services, signal sources, etc.)");
     discoCard.appendChild(tip);
   }
@@ -2308,7 +2308,7 @@ export function render(ctx) {
     const isActive = tb.mode === mode;
     btn.style.cssText = isActive
       ? `font-size:12px;padding:4px 14px;font-weight:700;background:${color}22;color:${color};border-color:${color}`
-      : "font-size:12px;padding:4px 14px;color:#94a3b8;border-color:#1b3526";
+      : "font-size:12px;padding:4px 14px;color:var(--ps-muted);border-color:var(--ps-line)";
     btn.textContent = label;
     btn.addEventListener("click", () => {
       tb.mode = mode;
@@ -2322,7 +2322,7 @@ export function render(ctx) {
           const mCol = MODE_COLOR[m];
           c.style.cssText = `font-size:12px;padding:4px 14px;font-weight:700;background:${mCol}22;color:${mCol};border-color:${mCol}`;
         } else {
-          c.style.cssText = "font-size:12px;padding:4px 14px;color:#94a3b8;border-color:#1b3526";
+          c.style.cssText = "font-size:12px;padding:4px 14px;color:var(--ps-muted);border-color:var(--ps-line)";
         }
       }
       // Re-render map for current mode. The map div was last drawn by
@@ -2353,8 +2353,8 @@ export function render(ctx) {
   const _paintHouseBtn = () => {
     houseBtn.textContent = tb.house.on ? t("🏠 Full house activity: on") : t("🏠 Full house activity");
     houseBtn.style.cssText = "margin-left:auto;font-size:12px;padding:4px 14px;" + (tb.house.on
-      ? "font-weight:700;background:#fbbf2422;color:#fbbf24;border-color:#fbbf24"
-      : "color:#94a3b8;border-color:#1b3526");
+      ? "font-weight:700;background:#fbbf2422;color:var(--ps-text-warn);border-color:#fbbf24"
+      : "color:var(--ps-muted);border-color:var(--ps-line)");
   };
   houseBtn.addEventListener("click", () => {
     tb.house.on = !tb.house.on;
@@ -2383,8 +2383,8 @@ export function render(ctx) {
   const _paintDevicesBtn = () => {
     devicesBtn.textContent = tb.house.devices ? t("💡 Devices: on") : t("💡 Devices");
     devicesBtn.style.cssText = "font-size:12px;padding:4px 14px;" + (tb.house.devices
-      ? "font-weight:700;background:#fbbf2422;color:#fbbf24;border-color:#fbbf24"
-      : "color:#94a3b8;border-color:#1b3526");
+      ? "font-weight:700;background:#fbbf2422;color:var(--ps-text-warn);border-color:#fbbf24"
+      : "color:var(--ps-muted);border-color:var(--ps-line)");
   };
   devicesBtn.addEventListener("click", async () => {
     // One at a time: a second tap during the reload read devices as still
@@ -2449,7 +2449,7 @@ export function render(ctx) {
       }
     }).catch(err => {
       console.error("Traceback load failed:", err);
-      mapDiv.innerHTML = `<div style="text-align:center;padding:40px;color:#f87171;font-size:14px">${_esc(t("Failed to load traceback data: {why}", { why: String(err).substring(0, 100) }))}</div>`;
+      mapDiv.innerHTML = `<div style="text-align:center;padding:40px;color:var(--ps-text-bad);font-size:14px">${_esc(t("Failed to load traceback data: {why}", { why: String(err).substring(0, 100) }))}</div>`;
     });
   } else if (tb.mode === "discovery") {
     _runDiscoverySearch();
@@ -2461,7 +2461,7 @@ export function render(ctx) {
   {
     const distCard = el("div",{class:"card",style:"margin-top:12px"});
     distCard.appendChild(el("div",{style:"display:flex;align-items:center;gap:8px;margin-bottom:4px"},[
-      el("div",{style:"font-weight:700;font-size:14px;color:#5eead4"},t("\ud83d\udeb6 Distance Traveled")),
+      el("div",{style:"font-weight:700;font-size:14px;color:var(--ps-text-teal)"},t("\ud83d\udeb6 Distance Traveled")),
     ]));
     distCard.appendChild(el("div",{class:"muted",style:"font-size:11px;margin-bottom:10px"},
       t("Select a time window and click Load to see how far each object has moved.")));
@@ -2474,8 +2474,8 @@ export function render(ctx) {
     ];
     if (!ctx.state._distWindow) ctx.state._distWindow = 240;
     const _distBtns = [];
-    const _activeStyle = "font-size:10px;padding:2px 8px;background:#134e4a;color:#5eead4;border-color:#5eead4;font-weight:700";
-    const _inactiveStyle = "font-size:10px;padding:2px 8px;color:#94a3b8";
+    const _activeStyle = "font-size:10px;padding:2px 8px;background:#134e4a;color:var(--ps-text-teal);border-color:#5eead4;font-weight:700";
+    const _inactiveStyle = "font-size:10px;padding:2px 8px;color:var(--ps-muted)";
     const _updateDistBtnStyles = () => {
       for (const {btn: b, mins: m} of _distBtns) {
         b.style.cssText = ctx.state._distWindow === m ? _activeStyle : _inactiveStyle;
@@ -2493,7 +2493,7 @@ export function render(ctx) {
     const customInput = document.createElement("input");
     customInput.type = "number"; customInput.min = "1"; customInput.max = "99999"; customInput.step = "1";
     customInput.placeholder = t("min");
-    customInput.style.cssText = "width:60px;padding:2px 6px;border:1px solid #2d4a38;border-radius:4px;background:#1b3526;color:#e2e8f0;font-size:10px";
+    customInput.style.cssText = "width:60px;padding:2px 6px;border:1px solid #2d4a38;border-radius:4px;background:#1b3526;color:var(--ps-text);font-size:10px";
     customInput.value = ctx.state._distWindow && !windows.some(w => w.mins === ctx.state._distWindow) ? ctx.state._distWindow : "";
     const customBtn = el("button",{class:"btn inline",style:"font-size:10px;padding:2px 8px"});
     customBtn.textContent = t("Go");
@@ -2506,7 +2506,7 @@ export function render(ctx) {
     distCard.appendChild(windowRow);
 
     // Active window label
-    const _distWindowLbl = el("div",{style:"font-size:11px;color:#5eead4;margin-bottom:10px;font-weight:600"});
+    const _distWindowLbl = el("div",{style:"font-size:11px;color:var(--ps-text-teal);margin-bottom:10px;font-weight:600"});
     const _updateDistWindowLbl = () => {
       const mins = ctx.state._distWindow;
       const preset = windows.find(w => w.mins === mins);
@@ -2548,7 +2548,7 @@ export function render(ctx) {
 
     async function _loadDist() {
       distResults.innerHTML = "";
-      distResults.appendChild(el("div",{style:"text-align:center;color:#94a3b8;padding:12px"},t("Loading\u2026")));
+      distResults.appendChild(el("div",{style:"text-align:center;color:var(--ps-muted);padding:12px"},t("Loading\u2026")));
       try {
         const now = Date.now() / 1000;
         const mins = ctx.state._distWindow || 240;
@@ -2559,7 +2559,7 @@ export function render(ctx) {
         distResults.innerHTML = "";
 
         if (frames.length < 2) {
-          distResults.appendChild(el("div",{style:"color:#64748b;font-size:12px;padding:8px"}, t("No traceback data in the last {window}.", { window: mins < 60 ? mins+" min" : t("{n} hr", { n: mins/60 }) })));
+          distResults.appendChild(el("div",{style:"color:var(--ps-faint);font-size:12px;padding:8px"}, t("No traceback data in the last {window}.", { window: mins < 60 ? mins+" min" : t("{n} hr", { n: mins/60 }) })));
           return;
         }
 
@@ -2641,14 +2641,14 @@ export function render(ctx) {
 
         const sorted = Object.entries(objDist).sort((a,b) => b[1].dist_m - a[1].dist_m);
         if (!sorted.length) {
-          distResults.appendChild(el("div",{style:"color:#64748b;font-size:12px;padding:8px"}, t("No tracked objects found.")));
+          distResults.appendChild(el("div",{style:"color:var(--ps-faint);font-size:12px;padding:8px"}, t("No tracked objects found.")));
           return;
         }
 
         // Object filter dropdown
         const filterRow = el("div",{style:"display:flex;align-items:center;gap:8px;margin-bottom:8px"});
         const filterSel = document.createElement("select");
-        filterSel.style.cssText = "padding:3px 6px;border:1px solid #2d4a38;border-radius:4px;background:#1b3526;color:#e2e8f0;font-size:11px";
+        filterSel.style.cssText = "padding:3px 6px;border:1px solid #2d4a38;border-radius:4px;background:#1b3526;color:var(--ps-text);font-size:11px";
         const allOpt = document.createElement("option");
         allOpt.value = ""; allOpt.textContent = t("All objects ({n})", { n: sorted.length });
         filterSel.appendChild(allOpt);
@@ -2659,7 +2659,7 @@ export function render(ctx) {
           filterSel.appendChild(opt);
         }
         filterSel.addEventListener("change", () => { ctx.state._distFilter = filterSel.value; _renderTable(); });
-        filterRow.appendChild(el("span",{style:"font-size:10px;color:#64748b;flex:none;white-space:nowrap"},t("Filter:")));
+        filterRow.appendChild(el("span",{style:"font-size:10px;color:var(--ps-faint);flex:none;white-space:nowrap"},t("Filter:")));
         filterRow.appendChild(filterSel);
         distResults.appendChild(filterRow);
 
@@ -2673,7 +2673,7 @@ export function render(ctx) {
           const shown = filter ? sorted.filter(([k]) => k === filter) : sorted;
           const tbl = el("div",{style:"display:grid;grid-template-columns:1fr auto auto auto auto;gap:3px 10px;font-size:11px;align-items:center"});
           for (const h of [t("Object"),t("Distance"),t("Room Changes"),t("Reliability"),""]) {
-            tbl.appendChild(el("div",{style:"font-weight:600;color:#64748b;font-size:10px;text-transform:uppercase"},h));
+            tbl.appendChild(el("div",{style:"font-weight:600;color:var(--ps-faint);font-size:10px;text-transform:uppercase"},h));
           }
           const hrs = Math.max(0.01, mins / 60);
           for (const [key, od] of shown.slice(0, 50)) {
@@ -2685,21 +2685,21 @@ export function render(ctx) {
             const goodSteps = totalSteps - (od.jitter_steps || 0);
             const reliability = Math.round((goodSteps / totalSteps) * 100);
             const relColor = reliability > 80 ? "#52b788" : reliability > 50 ? "#f59e0b" : "#f87171";
-            const nameDiv = el("div",{style:"overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#e2e8f0"});
+            const nameDiv = el("div",{style:"overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ps-text)"});
             nameDiv.textContent = nameOfKey(ctx, key, od.label);
             if (od.isRef) {
-              const refBadge = el("span",{style:"font-size:8px;padding:0 4px;margin-left:4px;border-radius:3px;background:#f59e0b22;color:#f59e0b;border:1px solid #f59e0b44;vertical-align:middle"}, "REF");
+              const refBadge = el("span",{style:"font-size:8px;padding:0 4px;margin-left:4px;border-radius:3px;background:#f59e0b22;color:var(--ps-text-amber);border:1px solid #f59e0b44;vertical-align:middle"}, "REF");
               nameDiv.appendChild(refBadge);
               // For reference devices, distance = phantom jitter (quality metric)
               if (dist > 5) {
-                const warnBadge = el("span",{style:"font-size:8px;padding:0 4px;margin-left:3px;border-radius:3px;background:#f8717122;color:#f87171;border:1px solid #f8717144;vertical-align:middle"}, t("{dist} jitter", { dist: distStr }));
+                const warnBadge = el("span",{style:"font-size:8px;padding:0 4px;margin-left:3px;border-radius:3px;background:#f8717122;color:var(--ps-text-bad);border:1px solid #f8717144;vertical-align:middle"}, t("{dist} jitter", { dist: distStr }));
                 warnBadge.title = t("This stationary device shows phantom distance — indicates BLE positioning noise in your setup");
                 nameDiv.appendChild(warnBadge);
               }
             }
             tbl.appendChild(nameDiv);
             tbl.appendChild(el("div",{style:`color:${distColor};font-weight:600;text-align:right;font-family:monospace`}, distStr));
-            tbl.appendChild(el("div",{style:"text-align:right;color:#94a3b8"}, String(od.transitions)));
+            tbl.appendChild(el("div",{style:"text-align:right;color:var(--ps-muted)"}, String(od.transitions)));
             tbl.appendChild(el("div",{style:`text-align:right;color:${relColor};font-weight:600`}, `${reliability}%`));
             // Action buttons
             const actDiv = el("div",{style:"display:flex;gap:3px;justify-content:flex-end"});
@@ -2722,7 +2722,7 @@ export function render(ctx) {
             actDiv.appendChild(invBtn);
             // Mark as stationary reference — still tracked, but flagged for accuracy monitoring
             const isStationary = _stationarySet.has(String(key).toUpperCase());
-            const statBtn = el("button",{class:"btn tiny",style:`font-size:10px;padding:1px 4px;${isStationary ? "color:#52b788;border-color:#52b788" : "color:#f59e0b;border-color:#92400e"}`}, isStationary ? t("\u2713 Ref") : t("\ud83d\udccc Ref"));
+            const statBtn = el("button",{class:"btn tiny",style:`font-size:10px;padding:1px 4px;${isStationary ? "color:var(--ps-text-accent);border-color:var(--ps-accent-line)" : "color:var(--ps-text-amber);border-color:#92400e"}`}, isStationary ? t("\u2713 Ref") : t("\ud83d\udccc Ref"));
             statBtn.title = isStationary ? t("This device is a stationary reference — click to remove") : t("Mark as stationary reference (known-fixed device for accuracy monitoring)");
             statBtn.addEventListener("click", async () => {
               try {
@@ -2748,7 +2748,7 @@ export function render(ctx) {
           const totalDist = shown.reduce((s,[,od]) => s + od.dist_m, 0);
           const totalStr = totalDist >= 1000 ? `${(totalDist/1000).toFixed(2)} km` : `${totalDist.toFixed(0)} m`;
           const avgReliability = shown.length ? Math.round(shown.reduce((s,[,od]) => s + ((od.steps - (od.jitter_steps||0)) / Math.max(1,od.steps)) * 100, 0) / shown.length) : 0;
-          tblDiv.appendChild(el("div",{style:"margin-top:8px;font-size:10px;color:#64748b"},
+          tblDiv.appendChild(el("div",{style:"margin-top:8px;font-size:10px;color:var(--ps-faint)"},
             t("{objects} \u00b7 {total} total \u00b7 {pct}% avg reliability \u00b7 {frames} frames", { objects: tn(shown.length, "{n} object", "{n} objects"), total: totalStr, pct: avgReliability, frames: frames.length })));
           // Show stationary reference summary
           const refDevices = shown.filter(([,od]) => od.isRef);
@@ -2759,14 +2759,14 @@ export function render(ctx) {
             const jitterColor = refJitter < 10 ? "#52b788" : refJitter < 50 ? "#5eead4" : refJitter < 200 ? "#f59e0b" : "#f87171";
             tblDiv.appendChild(el("div",{style:`margin-top:6px;padding:6px 8px;background:${jitterColor}11;border:1px solid ${jitterColor}33;border-radius:6px;font-size:10px`}, [
               el("span",{style:`color:${jitterColor};font-weight:700`}, t("BLE Accuracy: {quality}", { quality: jitterQuality })),
-              el("span",{style:"color:#94a3b8;margin-left:6px"}, tn(refDevices.length, "{n} stationary ref show {dist} phantom distance (lower = better receiver positioning)", "{n} stationary refs show {dist} phantom distance (lower = better receiver positioning)", { dist: refStr })),
+              el("span",{style:"color:var(--ps-muted);margin-left:6px"}, tn(refDevices.length, "{n} stationary ref show {dist} phantom distance (lower = better receiver positioning)", "{n} stationary refs show {dist} phantom distance (lower = better receiver positioning)", { dist: refStr })),
             ]));
           }
         }
         _renderTable();
       } catch(err) {
         distResults.innerHTML = "";
-        distResults.appendChild(el("div",{style:"color:#f87171;font-size:12px"}, t("Failed to load: {why}", { why: err.message || err })));
+        distResults.appendChild(el("div",{style:"color:var(--ps-text-bad);font-size:12px"}, t("Failed to load: {why}", { why: err.message || err })));
       }
     }
 

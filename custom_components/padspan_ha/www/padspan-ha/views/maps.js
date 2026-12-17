@@ -226,7 +226,7 @@ export function render(ctx){
         : t("Adding a floor plan needs an administrator of this Home Assistant. Ask one to sign in on this phone, or to give the scan file to PadSpan themselves: Mapping → Upload → No floor plan? → Scan the floor.");
       const no = el("div",{class:"card","data-rough":"walk-no",style:"max-width:560px;margin:0 auto"},[
         el("div",{class:"h2",style:"font-size:20px"},t("Scan a floor with an iPhone or iPad")),
-        el("div",{style:"font-size:16px;line-height:1.6;color:#cbd5e1;margin:8px 0"}, why)]);
+        el("div",{style:"font-size:16px;line-height:1.6;color:var(--ps-text-soft);margin:8px 0"}, why)]);
       const ok = el("button",{class:"btn inline","data-rough":"walk-close",style:"font-size:16px;padding:12px 18px;min-height:48px"},t("Close"));
       ok.addEventListener("click", ()=>{ ctx.state._roughPlan.walk = null; ctx.actions.renderRooms(); });
       no.appendChild(ok);
@@ -407,7 +407,7 @@ function _compareAllMaps(ctx, maps, resultDiv) {
   const hiddenIds = (ctx.state.maps && ctx.state.maps._hiddenMapIds) || new Set();
   const visMaps = maps.filter(m => !hiddenIds.has(m.id));
   if (visMaps.length < 2) {
-    resultDiv.appendChild(el("div",{style:"padding:10px;font-size:12px;color:#f59e0b"},
+    resultDiv.appendChild(el("div",{style:"padding:10px;font-size:12px;color:var(--ps-text-amber)"},
       "Need at least 2 visible maps to compare. Toggle visibility in 3D Stack tab."));
     return;
   }
@@ -468,12 +468,12 @@ function _compareAllMaps(ctx, maps, resultDiv) {
   }
 
   const notPlacedNote = () => notPlaced.length
-    ? el("div",{"data-compare-not-placed":"",style:"padding:4px 10px;font-size:11px;color:#f59e0b"},
+    ? el("div",{"data-compare-not-placed":"",style:"padding:4px 10px;font-size:11px;color:var(--ps-text-amber)"},
         "Not placed yet, so not compared: " + notPlaced.join(", ") + ".")
     : null;
 
   if (!pairs.length) {
-    resultDiv.appendChild(el("div",{style:"padding:10px;font-size:12px;color:#94a3b8"},
+    resultDiv.appendChild(el("div",{style:"padding:10px;font-size:12px;color:var(--ps-muted)"},
       "No shared rooms found between visible maps. Room names must match exactly."));
     const n = notPlacedNote();
     if (n) resultDiv.appendChild(n);
@@ -501,12 +501,12 @@ function _compareAllMaps(ctx, maps, resultDiv) {
   // Headline
   const headline = el("div",{style:"display:flex;align-items:center;gap:10px;flex-wrap:wrap"});
   headline.appendChild(el("span",{style:"font-size:14px;font-weight:700;color:" + overallColor}, overallLabel));
-  headline.appendChild(el("span",{style:"font-size:12px;color:#94a3b8"},
+  headline.appendChild(el("span",{style:"font-size:12px;color:var(--ps-muted)"},
     "Worst error: " + _m(worstErr) + " (" + worstRoom + ")"));
-  headline.appendChild(el("span",{style:"font-size:11px;color:#64748b"},
+  headline.appendChild(el("span",{style:"font-size:11px;color:var(--ps-faint)"},
     "Avg: " + _m(avgErr) + " across " + pairs.length + " room pair(s)"));
   card.appendChild(headline);
-  card.appendChild(el("div",{"data-compare-limits":"",style:"font-size:11px;color:#64748b;margin-top:2px"},
+  card.appendChild(el("div",{"data-compare-limits":"",style:"font-size:11px;color:var(--ps-faint);margin-top:2px"},
     "For this house: Excellent under " + _m(0.02) + ", Good under " + _m(0.05) + ", Fair under " + _m(0.10) + "."));
 
   // Detail table
@@ -515,19 +515,19 @@ function _compareAllMaps(ctx, maps, resultDiv) {
     const [lbl, col] = _rating(p.pct);
     const row = el("div",{style:"display:flex;flex-wrap:wrap;gap:0 8px;padding:2px 0;border-bottom:1px solid #1a2a1a"});
     row.appendChild(el("span",{style:"width:100px;color:" + col + ";font-weight:600"}, _m(p.dist)));
-    row.appendChild(el("span",{style:"flex:1 1 120px;color:#e2e8f0"}, p.room));
-    row.appendChild(el("span",{style:"color:#64748b"}, p.mapA + " vs " + p.mapB));
+    row.appendChild(el("span",{style:"flex:1 1 120px;color:var(--ps-text)"}, p.room));
+    row.appendChild(el("span",{style:"color:var(--ps-faint)"}, p.mapA + " vs " + p.mapB));
     table.appendChild(row);
   }
   if (pairs.length > 20) {
-    table.appendChild(el("div",{style:"color:#64748b;padding:4px 0"}, "...and " + (pairs.length - 20) + " more"));
+    table.appendChild(el("div",{style:"color:var(--ps-faint);padding:4px 0"}, "...and " + (pairs.length - 20) + " more"));
   }
   card.appendChild(table);
   { const n = notPlacedNote(); if (n) card.appendChild(n); }
 
   // Tip
   if (worstPct > 5) {
-    const tip = el("div",{style:"margin-top:8px;font-size:11px;color:#f59e0b"});
+    const tip = el("div",{style:"margin-top:8px;font-size:11px;color:var(--ps-text-amber)"});
     tip.textContent = "Tip: Hide the worst map in 3D Stack → Floor Assignment, then re-run Compare to isolate it. " +
       "Worst offender: \"" + worstRoom + "\" between " + worstMaps + ".";
     card.appendChild(tip);
@@ -608,7 +608,7 @@ function _library(ctx, maps, activeId, helpBtn, isBasic){
       el("div",{style:"display:flex;align-items:center;gap:10px;flex-wrap:wrap"},[
         el("div",{class:"muted"}, isBasic ? "Your floor plans" : "Maps Library"),
         el("div",{class:"muted"},`${maps.length} map${maps.length === 1 ? "" : "s"}`),
-        ...(!isBasic && maps.length >= 2 ? [el("button",{class:"btn inline",style:"font-size:11px;padding:2px 10px;background:#0a1a2a;border-color:#1e4976;color:#7dd3fc",
+        ...(!isBasic && maps.length >= 2 ? [el("button",{class:"btn inline",style:"font-size:11px;padding:2px 10px;background:#0a1a2a;border-color:#1e4976;color:var(--ps-text-sky)",
           onclick:()=>{ _compareAllMaps(ctx, maps, _compareResultDiv); }
         }, "Compare Maps")] : []),
         ...(maps.length ? [el("button",{class:"btn inline",style:"font-size:11px;padding:2px 10px",
@@ -659,7 +659,7 @@ function _library(ctx, maps, activeId, helpBtn, isBasic){
     empty.appendChild(startBtn);
     empty.appendChild(el("div",{style:"margin-top:10px"},[
       el("span",{class:"muted", style:"font-size:12px"}, "Prefer to do it by hand? "),
-      (()=>{ const a = el("span",{...ctx.helpers.asButton, style:"font-size:12px;color:#5eead4;cursor:pointer;text-decoration:underline"}, "Go to the Upload tab");
+      (()=>{ const a = el("span",{...ctx.helpers.asButton, style:"font-size:12px;color:var(--ps-text-teal);cursor:pointer;text-decoration:underline"}, "Go to the Upload tab");
         a.addEventListener("click", ()=>ctx.actions.setMapsTab("upload")); return a; })(),
     ]));
     wrap.appendChild(empty);
@@ -675,10 +675,10 @@ function _library(ctx, maps, activeId, helpBtn, isBasic){
     if(tgtMap){
       const undoBanner = el("div",{style:"margin-top:8px;padding:10px 14px;border-radius:8px;background:#2a1a0a;border:1px solid #d97706;display:flex;align-items:center;gap:10px;flex-wrap:wrap"},[
         el("div",{style:"flex:1;min-width:200px"},[
-          el("div",{style:"font-weight:600;color:#fbbf24;font-size:13px"}, `Data migrated from "${_mig.srcMapName}" to "${_mig.targetMapName}"`),
+          el("div",{style:"font-weight:600;color:var(--ps-text-warn);font-size:13px"}, `Data migrated from "${_mig.srcMapName}" to "${_mig.targetMapName}"`),
           el("div",{class:"muted",style:"font-size:11px"}, "Review the target map. If things look wrong, revert the migrated data."),
         ]),
-        el("button",{class:"btn inline", style:"color:#52b788;border-color:#52b788", onclick:()=>_openForEdit(ctx, _mig.targetMapId)}, "Review map"),
+        el("button",{class:"btn inline", style:"color:var(--ps-text-accent);border-color:var(--ps-accent-line)", onclick:()=>_openForEdit(ctx, _mig.targetMapId)}, "Review map"),
         el("button",{class:"btn danger", style:"font-size:12px", onclick:async ()=>{
           if(!(await ask(ctx, { danger: true, text: "Remove all migrated receivers, beacons, and room outlines from the target map?" }))) return;
           // Remove migrated items from target map — computed from a FRESH
@@ -767,7 +767,7 @@ function _library(ctx, maps, activeId, helpBtn, isBasic){
     floorMaps.sort((a, b) => String(a.created || "").localeCompare(String(b.created || "")));
     const floorObj = _floors.find(f => f.id === fid);
     const floorName = fid === OUTSIDE_FLOOR_ID ? _outsideLabel(_floors.filter(f => _floorMap.has(f.id))) : floorObj ? (floorObj.name || fid) : fid;
-    list.appendChild(el("div",{style:"font-weight:700;font-size:13px;color:#52b788;margin-top:8px;margin-bottom:2px;text-transform:uppercase;letter-spacing:.5px"},
+    list.appendChild(el("div",{style:"font-weight:700;font-size:13px;color:var(--ps-text-accent);margin-top:8px;margin-bottom:2px;text-transform:uppercase;letter-spacing:.5px"},
       `${floorName} (${floorMaps.length})`));
 
   for(const m of floorMaps){
@@ -1013,7 +1013,7 @@ function _deleteMapModal(ctx, srcMap, allMaps){
   if(srcRooms.length) dataBadges.push(`${srcRooms.length} room outline(s)`);
 
   const summary = el("div",{style:"margin-bottom:10px"},[
-    el("div",{style:"font-weight:600;margin-bottom:6px;color:#f59e0b"}, "This map has data that will be lost:"),
+    el("div",{style:"font-weight:600;margin-bottom:6px;color:var(--ps-text-amber)"}, "This map has data that will be lost:"),
     el("div",{style:"display:flex;flex-wrap:wrap;gap:6px"},
       dataBadges.map(b => el("span",{class:"badge warn"}, b))
     ),
@@ -1039,7 +1039,7 @@ function _deleteMapModal(ctx, srcMap, allMaps){
 
   // Has same-floor targets → show migration option
   const targetSel = document.createElement("select");
-  targetSel.style.cssText = "padding:6px 10px;border-radius:6px;border:1px solid #334;background:#0a1a10;color:#e2e8f0;width:100%";
+  targetSel.style.cssText = "padding:6px 10px;border-radius:6px;border:1px solid #334;background:#0a1a10;color:var(--ps-text);width:100%";
   for(const tm of sameFloorMaps){
     const opt = document.createElement("option");
     opt.value = tm.id;
@@ -1053,7 +1053,7 @@ function _deleteMapModal(ctx, srcMap, allMaps){
   extendCheckbox.checked = false;
   extendCheckbox.disabled = true;
   extendCheckbox.id = "_mig_extend_cb";
-  const extendLabel = el("label",{for:"_mig_extend_cb", style:"display:none;font-size:12px;color:#7dd3fc;cursor:pointer;align-items:center;gap:6px"},[
+  const extendLabel = el("label",{for:"_mig_extend_cb", style:"display:none;font-size:12px;color:var(--ps-text-sky);cursor:pointer;align-items:center;gap:6px"},[
     extendCheckbox,
     el("span",{}, "Extend target map canvas to fit migrated data"),
   ]);
@@ -1139,14 +1139,14 @@ function _deleteMapModal(ctx, srcMap, allMaps){
 
     previewDiv.innerHTML = "";
     if(willMove.length){
-      previewDiv.appendChild(el("div",{style:"font-size:12px;color:#52b788;margin-bottom:4px;font-weight:600"}, `Will migrate (${willMove.length}):`));
-      previewDiv.appendChild(el("div",{style:"font-size:11px;color:#a7f3d0;max-height:120px;overflow-y:auto;padding-left:8px"},
+      previewDiv.appendChild(el("div",{style:"font-size:12px;color:var(--ps-text-accent);margin-bottom:4px;font-weight:600"}, `Will migrate (${willMove.length}):`));
+      previewDiv.appendChild(el("div",{style:"font-size:11px;color:var(--ps-text-mint);max-height:120px;overflow-y:auto;padding-left:8px"},
         willMove.map(m => el("div",{}, m))
       ));
     }
     if(willSkip.length){
-      previewDiv.appendChild(el("div",{style:"font-size:12px;color:#f59e0b;margin-top:6px;margin-bottom:4px;font-weight:600"}, `Will skip (${willSkip.length}):`));
-      previewDiv.appendChild(el("div",{style:"font-size:11px;color:#fbbf24;max-height:80px;overflow-y:auto;padding-left:8px"},
+      previewDiv.appendChild(el("div",{style:"font-size:12px;color:var(--ps-text-amber);margin-top:6px;margin-bottom:4px;font-weight:600"}, `Will skip (${willSkip.length}):`));
+      previewDiv.appendChild(el("div",{style:"font-size:11px;color:var(--ps-text-warn);max-height:80px;overflow-y:auto;padding-left:8px"},
         willSkip.map(m => el("div",{}, m))
       ));
     }
@@ -1191,7 +1191,7 @@ function _deleteMapModal(ctx, srcMap, allMaps){
         ctx.actions.closeModal();
         ctx.toast(`Deleted "${srcMap.name||srcMap.id}" — data was NOT migrated`);
       }}, "Delete without migrating"),
-      el("button",{class:"btn", style:"background:#1a3a2a;border-color:#52b788;color:#52b788", onclick:async ()=>{
+      el("button",{class:"btn", style:"background:#1a3a2a;border-color:var(--ps-accent-line);color:var(--ps-text-accent)", onclick:async ()=>{
         const tgtId = targetSel.value;
         statusDiv.textContent = "Migrating...";
         try {
@@ -1285,7 +1285,7 @@ function _upload(ctx, helpBtn, isBasic){
 
   // First-upload tip: shown only when no maps exist yet
   if(!(ctx.state.maps?.list||[]).length){
-    card.appendChild(el("div",{style:"margin:10px 0 4px;padding:10px 12px;border-radius:8px;background:#0a1a0a;border:1px solid #52b788;font-size:12px;color:#a7f3d0;line-height:1.6"},
+    card.appendChild(el("div",{style:"margin:10px 0 4px;padding:10px 12px;border-radius:8px;background:#0a1a0a;border:1px solid var(--ps-accent-line);font-size:12px;color:var(--ps-text-mint);line-height:1.6"},
       t("💡 First map tip — Upload your most precise, to-scale floor plan first. ") +
       // Basic has no 3D Stack (review 2026-11-11, C5): what the first plan is for, in Basic's terms.
       (isBasic ? t("PadSpan lines your other floors up with it, so accuracy starts here.")
@@ -1585,7 +1585,7 @@ function _upload(ctx, helpBtn, isBasic){
   card.appendChild(maxw);
   card.appendChild(file);
   card.appendChild(pdfPage);
-  if (_roughOn) card.appendChild(el("label",{style:"display:flex;gap:8px;align-items:center;font-size:12px;color:#94a3b8;margin:8px 0"},
+  if (_roughOn) card.appendChild(el("label",{style:"display:flex;gap:8px;align-items:center;font-size:12px;color:var(--ps-muted);margin:8px 0"},
     [sketch, el("span",{}, t("This is my own sketch, not to scale (PadSpan then takes a length each way)"))]));
   card.appendChild(previewOuter);
   card.appendChild(btn);
@@ -1924,7 +1924,7 @@ function _wizardFooter(ctx, w, opts){
   bar.appendChild(left);
   const right = el("div",{style:"display:flex;gap:8px"});
   if (opts.skip) {
-    const sk = el("button",{class:"btn inline", style:"color:#94a3b8"}, opts.skipLabel || t("Skip for now"));
+    const sk = el("button",{class:"btn inline", style:"color:var(--ps-muted)"}, opts.skipLabel || t("Skip for now"));
     sk.addEventListener("click", ()=>_wizardMove(ctx, w, 1));
     right.appendChild(sk);
   }
@@ -1972,7 +1972,7 @@ function _wizardScale(ctx, map, maps, w){
     : _planHasScale(ctx.state, map && map.id)
       ? t("This plan has a scale. To measure it again, mark two lengths at different angles below; the two together check that the plan picture isn't stretched.")
       : t("This plan has no scale yet. To set it, mark two lengths at different angles below; the two together check that the plan picture isn't stretched.")));
-  if (done && !first) wrap.appendChild(el("div",{style:"margin-bottom:10px;padding:8px 12px;background:#0a1f14;border:1px solid #1a4228;border-radius:6px;color:#a7f3d0;font-size:13px"},
+  if (done && !first) wrap.appendChild(el("div",{style:"margin-bottom:10px;padding:8px 12px;background:#0a1f14;border:1px solid #1a4228;border-radius:6px;color:var(--ps-text-mint);font-size:13px"},
     "✓ " + t("Scale is set for this house.")));
   if (AIW && AIW.stepSeen && !done) AIW.stepSeen(ctx, "scale");          // the rooms helper's pull trigger: met again, unfinished
   const aiw = AIW && AIW.offerLine(ctx, "maps_wizard");
@@ -2002,7 +2002,7 @@ function _wizardRooms(ctx, map, maps, w){
   if (aiw) wrap.appendChild(aiw);
   if (areaNames.length) {
     const check = el("div",{style:"margin-bottom:10px;padding:10px 12px;background:#0a1a12;border:1px solid #1a4228;border-radius:8px"});
-    check.appendChild(el("div",{style:"font-weight:700;font-size:13px;color:#52b788;margin-bottom:6px"},
+    check.appendChild(el("div",{style:"font-weight:700;font-size:13px;color:var(--ps-text-accent);margin-bottom:6px"},
       tn(areaNames.length, "{drawn} of {n} room drawn", "{drawn} of {n} rooms drawn", { drawn: drawnCount })));
     if (undrawn.length) {
       const list = el("div",{style:"display:flex;flex-wrap:wrap;gap:6px"});
@@ -2018,11 +2018,11 @@ function _wizardRooms(ctx, map, maps, w){
         });
         list.appendChild(b);
       }
-      if (now) check.appendChild(el("div",{"data-wiz-room-now":"1", style:"font-size:12px;color:#a7f3d0;margin-bottom:6px"},
+      if (now) check.appendChild(el("div",{"data-wiz-room-now":"1", style:"font-size:12px;color:var(--ps-text-mint);margin-bottom:6px"},
         t("Drawing {room}: click each corner on the plan, then double-click the last one to close it.", { room: now })));
       check.appendChild(list);
     } else {
-      check.appendChild(el("div",{style:"font-size:12px;color:#a7f3d0"}, t("Every room from Home Assistant has a boundary here.")));
+      check.appendChild(el("div",{style:"font-size:12px;color:var(--ps-text-mint)"}, t("Every room from Home Assistant has a boundary here.")));
     }
     wrap.appendChild(check);
   }
@@ -2056,7 +2056,7 @@ function _wizardScanners(ctx, map, maps, w){
   wrap.appendChild(el("div",{class:"muted", style:"margin-bottom:10px;line-height:1.5"},
     t("Place a marker for every Bluetooth receiver on this floor, where it's actually mounted: press Add beside it in Live BLE Receivers, then drag it into position.") + " " +
     t("Or let PadSpan put each one in its room first (below, beside the receiver tools).")));
-  wrap.appendChild(el("div",{"data-wizard-count":"receivers", style:"margin-bottom:10px;padding:8px 12px;background:#0a1a12;border:1px solid #1a4228;border-radius:6px;color:#a7f3d0;font-size:13px"},
+  wrap.appendChild(el("div",{"data-wizard-count":"receivers", style:"margin-bottom:10px;padding:8px 12px;background:#0a1a12;border:1px solid #1a4228;border-radius:6px;color:var(--ps-text-mint);font-size:13px"},
     count ? tn(count, "{n} receiver placed on this floor.", "{n} receivers placed on this floor.") + (onHouse > 0
       ? " " + tn(onHouse, "{n} is on the map of your house, not pinned on this plan: drag it to where it is mounted in Calibration's first step, \"Check receiver positions\".",
         "{n} are on the map of your house, not pinned on this plan: drag them to where they are mounted in Calibration's first step, \"Check receiver positions\".") : "")
@@ -2299,7 +2299,7 @@ function _rxHeightRow(ctx, sel, rerender){
       t("Height: set once this receiver has a position (Save Layout, then Calibration → Tune → Save)."));
   }
   const zInp = el("input",{type:"number", min:"0", max:"100", step:"0.1",
-    style:"width:72px;background:#071008;border:1px solid #2d4a38;color:#e2e8f0;padding:6px 8px;border-radius:8px;font-size:12px"});
+    style:"width:72px;background:var(--ps-ground);border:1px solid #2d4a38;color:var(--ps-text);padding:6px 8px;border-radius:8px;font-size:12px"});
   zInp.value = String(fab.z_m != null ? fab.z_m : 2.4);
   zInp.setAttribute("aria-label", t("Height above floor (m)"));
   const zBtn = el("button",{class:"btn inline", style:"margin-top:0",
@@ -2435,7 +2435,7 @@ function _goStep(ctx, mapId, step, w, counted = true){
 // next (with the rooms helper's line where its rule offers it); rooms and no
 // receivers, the receivers; receivers, calibration until it is done. Read
 // from what is saved, so Save Layout paints it again (Edit's onSaved).
-const _NEXT_BOX = "display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px;color:#a7f3d0;line-height:1.5;margin:6px 0;padding:6px 10px;background:#0a1f14;border:1px solid #1a4228;border-radius:8px";
+const _NEXT_BOX = "display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--ps-text-mint);line-height:1.5;margin:6px 0;padding:6px 10px;background:#0a1f14;border:1px solid #1a4228;border-radius:8px";
 // After Save Floor Heights (review 2026-11-11, C6): the "Next: …" line the other steps have, read from what is saved
 // so the save paints it, on Setup's floors screen (Basic: the card alone; Advanced: 3D Stack) and the wizard's step.
 // Next is the first step after the floors not done; in the wizard its own footer's Next is the button.
@@ -3005,10 +3005,10 @@ function _edit(ctx, map, allMaps, opts){
   // would hide .primary.
   const modeRow = () => el("div",{style:"display:flex;gap:8px;flex-wrap:wrap;align-items:center"},[
     // In build order (review 2026-11-13): measure the plan, draw its rooms, place its receivers, then signal walls.
-    _toolOk("measure") ? el("button",{class:"btn inline"+(ctx.state.maps._mode==="measure"?" primary":""), "data-edit-tool":"measure", style:ctx.state.maps._mode==="measure"?"":"background:#0a1a2a;border-color:#1e4976;color:#7dd3fc", onclick:()=>{ ctx.state.maps._mode="measure"; ctx.state.maps._selectedRxId=null; ctx.state.maps._drawing=null; ctx.state.maps._measurePts=[]; renderAll(); renderTools(); }}, t("\ud83d\udccf Measure")) : null,
+    _toolOk("measure") ? el("button",{class:"btn inline"+(ctx.state.maps._mode==="measure"?" primary":""), "data-edit-tool":"measure", style:ctx.state.maps._mode==="measure"?"":"background:#0a1a2a;border-color:#1e4976;color:var(--ps-text-sky)", onclick:()=>{ ctx.state.maps._mode="measure"; ctx.state.maps._selectedRxId=null; ctx.state.maps._drawing=null; ctx.state.maps._measurePts=[]; renderAll(); renderTools(); }}, t("\ud83d\udccf Measure")) : null,
     _toolOk("rooms") ? el("button",{class:"btn inline"+(ctx.state.maps._mode==="rooms"?" primary":""), "data-edit-tool":"rooms", onclick:()=>{ ctx.state.maps._mode="rooms"; ctx.state.maps._selectedRxId=null; renderAll(); renderTools(); }}, t("Rooms")) : null,
     _toolOk("receivers") ? el("button",{class:"btn inline"+(ctx.state.maps._mode==="receivers"?" primary":""), "data-edit-tool":"receivers", onclick:()=>{ ctx.state.maps._mode="receivers"; ctx.state.maps._drawing=null; renderAll(); renderTools(); }}, t("Receivers")) : null,
-    _toolOk("barriers") ? el("button",{class:"btn inline"+(ctx.state.maps._mode==="barriers"?" primary":""), "data-edit-tool":"barriers", style:ctx.state.maps._mode==="barriers"?"":"background:#1a0a0a;border-color:#7f1d1d;color:#fca5a5", onclick:()=>{ ctx.state.maps._mode="barriers"; ctx.state.maps._selectedRxId=null; ctx.state.maps._drawing=null; ctx.state.maps._openEdgeTap=false; renderAll(); renderTools(); }}, t("Signal walls")) : null,
+    _toolOk("barriers") ? el("button",{class:"btn inline"+(ctx.state.maps._mode==="barriers"?" primary":""), "data-edit-tool":"barriers", style:ctx.state.maps._mode==="barriers"?"":"background:#1a0a0a;border-color:var(--ps-bad-line);color:var(--ps-text-rose)", onclick:()=>{ ctx.state.maps._mode="barriers"; ctx.state.maps._selectedRxId=null; ctx.state.maps._drawing=null; ctx.state.maps._openEdgeTap=false; renderAll(); renderTools(); }}, t("Signal walls")) : null,
     ...(_szOn() ? [el("button",{class:"btn inline"+(ctx.state.maps._mode==="subzones"?" primary":""), "data-edit-tool":"subzones", onclick:()=>{ ctx.state.maps._mode="subzones"; ctx.state.maps._selectedRxId=null; ctx.state.maps._drawing=null; ctx.state.maps._szDrawing=null; _szLoad(); }}, t("Sub-zones"))] : []).filter(() => _toolOk("subzones")),
     el("span",{class:"muted", style:"font-size:12px"}, _modeHelp[ctx.state.maps._mode] || ""),
     helpBtn("maps_edit"),
@@ -3469,7 +3469,7 @@ function _edit(ctx, map, allMaps, opts){
           const bg = radio.disabled ? "rgba(148,100,220,.06)" : radio.lost ? "rgba(245,158,11,.06)" : "#0a150e";
           const row = el("div",{style:`display:flex;align-items:center;gap:6px;padding:4px 6px;border:1px solid ${borderColor};border-radius:6px;background:${bg};opacity:${(radio.lost||radio.disabled)?0.75:1}`});
           // ID pill
-          row.appendChild(el("span",{style:"font-family:monospace;font-weight:700;font-size:10px;color:#94a3b8;white-space:nowrap"}, sid));
+          row.appendChild(el("span",{style:"font-family:monospace;font-weight:700;font-size:10px;color:var(--ps-muted);white-space:nowrap"}, sid));
           // Name + room
           const info = el("div",{style:"flex:1;min-width:0"});
           info.appendChild(el("div",{style:"font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"}, radio.display_name || radio.name || radio.source || t("Unknown")));
@@ -3482,14 +3482,14 @@ function _edit(ctx, map, allMaps, opts){
           if(radio.disabled){
             row.appendChild(el("span",{style:"font-size:10px;color:#c084fc;white-space:nowrap"}, t("⊘ Disabled")));
           } else if(radio.lost){
-            row.appendChild(el("span",{style:"font-size:10px;color:#f59e0b;white-space:nowrap"}, t("⚠ Lost")));
+            row.appendChild(el("span",{style:"font-size:10px;color:var(--ps-text-amber);white-space:nowrap"}, t("⚠ Lost")));
           } else if(alreadyPlaced){
             // Existing room editing: selecting a placed radio loads the same
             // label + room editor above (identical eligibleRooms choices as Add
             // receiver, same draft, same Save Layout persistence). Identity,
             // coordinates and all other properties preserved — only room/label
             // edits change until Save. No backend/schema change.
-            row.appendChild(el("span",{style:"font-size:10px;color:#52b788;white-space:nowrap"}, t("✓ placed")));
+            row.appendChild(el("span",{style:"font-size:10px;color:var(--ps-text-accent);white-space:nowrap"}, t("✓ placed")));
             row.appendChild(el("button",{class:"btn inline", style:"font-size:10px;padding:2px 8px;white-space:nowrap", onclick:()=>{
               ctx.state.maps._selectedRxId = placedRx.id; renderAll(); renderTools();
             }}, t("Edit")));
@@ -3629,7 +3629,7 @@ function _edit(ctx, map, allMaps, opts){
           if(!room){ ctx.toast(t("Choose a room first."), true); return; }
           await _removeOpenEdges(room); renderAll(); renderTools();
         }}, t("Remove open edges"));
-      right.appendChild(el("div",{style:"margin-top:12px;padding-top:8px;border-top:1px solid #1b3526"},[
+      right.appendChild(el("div",{style:"margin-top:12px;padding-top:8px;border-top:1px solid var(--ps-line)"},[
         el("div",{class:"muted",style:"font-size:12px;font-weight:600;margin-bottom:4px"}, t("Open edges")),
         el("div",{style:"display:flex;gap:8px;flex-wrap:wrap;align-items:center"}, oeRooms.length ? [oeTapBtn, oeSel, oeAllBtn, oeRemoveBtn] : [oeTapBtn]),
         el("div",{class:"muted",style:"font-size:11px;margin-top:6px;line-height:1.4"}, oeArmed
@@ -3912,7 +3912,7 @@ function _edit(ctx, map, allMaps, opts){
           if(ctx.actions.modelRefresh) await Promise.resolve(ctx.actions.modelRefresh()).catch(()=>{});
           renderAll(); renderTools();
         }}, t("Add to Home Assistant"));
-        right.appendChild(el("div",{"data-area-add":"box", style:"margin-top:6px;padding:8px 10px;border-radius:8px;background:#0a1f14;border:1px solid #1a4228;font-size:12px;color:#cbd5e1;line-height:1.5"},[
+        right.appendChild(el("div",{"data-area-add":"box", style:"margin-top:6px;padding:8px 10px;border-radius:8px;background:#0a1f14;border:1px solid #1a4228;font-size:12px;color:var(--ps-text-soft);line-height:1.5"},[
           el("div",{}, t("There is no room to choose for this floor yet: rooms are Home Assistant's areas. Name one and it is added to Home Assistant, on this plan's floor.")),
           el("div",{style:"display:flex;gap:8px;margin-top:6px;flex-wrap:wrap"},[nameIn, addBtn]),
         ]));
@@ -3921,12 +3921,12 @@ function _edit(ctx, map, allMaps, opts){
       // Warning if selected room is already drawn on another map
       const _selRoom = ctx.state.maps._selectedRoom;
       if(_selRoom && _roomPlacedOn[_selRoom]){
-        right.appendChild(el("div",{style:"margin-top:6px;padding:6px 10px;border-radius:6px;background:#2a1a0a;border:1px solid #d97706;font-size:11px;color:#fbbf24"},
+        right.appendChild(el("div",{style:"margin-top:6px;padding:6px 10px;border-radius:6px;background:#2a1a0a;border:1px solid #d97706;font-size:11px;color:var(--ps-text-warn)"},
           t("This room already has a boundary on \"{map}\". Drawing it here will create a duplicate.", { map: _roomPlacedOn[_selRoom] })));
       }
 
       // "Enclose" button — auto-generate RF barriers along all edges of this room's polygon
-      const encloseBtn = el("button",{class:"btn inline", style:"color:#f59e0b;border-color:#92400e",
+      const encloseBtn = el("button",{class:"btn inline", style:"color:var(--ps-text-amber);border-color:#92400e",
         title:t("Add weak signal walls (3 dB) along every edge of this room's boundary polygon — models thin interior walls"),
         onclick: async ()=>{
         const r2 = ctx.state.maps._selectedRoom;
@@ -3971,7 +3971,7 @@ function _edit(ctx, map, allMaps, opts){
       right.appendChild(el("div",{style:"display:flex;gap:10px;flex-wrap:wrap;margin-top:8px"},[
         startBtn, undoPt, finishBtn, clearBtn, straightBtn, _toolOk("barriers") ? encloseBtn : null,
       ]));
-      right.appendChild(el("div",{"data-room-snap":"hint", style:"margin-top:6px;font-size:12px;color:#94a3b8"},
+      right.appendChild(el("div",{"data-room-snap":"hint", style:"margin-top:6px;font-size:12px;color:var(--ps-muted)"},
         t("A corner you click near another room's corner or edge lands on it. Hold Alt to place it exactly where you click.")));
       // Rooms on this plan drawn over each other (the report's own check), in metres: needs the plan's scale.
       {
@@ -3986,7 +3986,7 @@ function _edit(ctx, map, allMaps, opts){
       if(ROUGH && ROUGH.hasScanRooms(map)){
         const picking = !!ctx.state.maps._scanPick && !!ctx.state.maps._selectedRoom && !ctx.state.maps._drawing;
         if(!picking) ctx.state.maps._scanPick = false;
-        right.appendChild(el("div",{"data-scan-rooms":"line", style:"display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px;font-size:12px;color:#94a3b8"},[
+        right.appendChild(el("div",{"data-scan-rooms":"line", style:"display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px;font-size:12px;color:var(--ps-muted)"},[
           el("span",{}, picking ? t("Click inside the scanned room that is {room}.", { room: ctx.state.maps._selectedRoom }) : t("Corners you click near a scanned wall end land on it.")),
           ctx.state.maps._selectedRoom && !ctx.state.maps._drawing ? el("button",{class:"btn inline", "data-scan-rooms":"use", style:"font-size:11px;padding:2px 10px", onclick:()=>{
             ctx.state.maps._scanPick = !picking; renderTools();
@@ -4010,7 +4010,7 @@ function _edit(ctx, map, allMaps, opts){
       }
       // What the plan's file had that was left out, said where the rooms are drawn (rough_plan.js skippedLine).
       { const left = ROUGH && ROUGH.skippedLine ? ROUGH.skippedLine(map) : "";
-        if(left) right.appendChild(el("div",{"data-scan-rooms":"skipped", style:"margin-top:6px;font-size:12px;color:#94a3b8"}, left)); }
+        if(left) right.appendChild(el("div",{"data-scan-rooms":"skipped", style:"margin-top:6px;font-size:12px;color:var(--ps-muted)"}, left)); }
 
       const r = ctx.state.maps._selectedRoom;
       if(r){
@@ -4061,10 +4061,10 @@ function _edit(ctx, map, allMaps, opts){
             delete ctx.state.maps._draftRoomBounds[room];
             renderAll(); refreshList(); renderTools();
           });
-          const row = el("div",{style:"display:flex;align-items:center;gap:6px;padding:5px 8px;border:1px solid #1b3526;border-radius:6px;background:#0a150e;margin-bottom:4px"},[
+          const row = el("div",{style:"display:flex;align-items:center;gap:6px;padding:5px 8px;border:1px solid var(--ps-line);border-radius:6px;background:var(--ps-bg);margin-bottom:4px"},[
             el("span",{style:`width:10px;height:10px;border-radius:50%;background:${c};flex-shrink:0`}),
             el("div",{style:"flex:1"},[
-              el("div",{style:`font-size:12px;font-weight:600${isOrphan?";color:#f59e0b":""}`},room+(isOrphan?" " + t("⚠ orphan"):"")),
+              el("div",{style:`font-size:12px;font-weight:600${isOrphan?";color:var(--ps-text-amber)":""}`},room+(isOrphan?" " + t("⚠ orphan"):"")),
               el("div",{class:"muted",style:"font-size:10px"},tn(nPts, "1 point", "{n} points") + (isOrphan ? " · " + t("not in room registry") : "")),
             ]),
             delBtn,
@@ -4087,7 +4087,7 @@ function _edit(ctx, map, allMaps, opts){
       // Feet and inches with the switch on: the number typed is feet, every length said in feet; stored in metres.
       const _ft = PM.feetOn(ctx), _len1 = (v) => (_ft ? PM.feetText(v) : `${v.toFixed(1)}m`);
 
-      mPanel.appendChild(el("div",{style:"font-weight:700;font-size:13px;color:#7dd3fc;margin-bottom:6px"},
+      mPanel.appendChild(el("div",{style:"font-weight:700;font-size:13px;color:var(--ps-text-sky);margin-bottom:6px"},
         t("\ud83d\udccf Reference Distance Calibration")));
       mPanel.appendChild(el("div",{class:"muted",style:"font-size:11px;margin-bottom:8px;line-height:1.5"},
         t("Two measurements at different angles are required to verify the map's aspect ratio. Click two points, enter the real distance, then repeat at a different angle.")));
@@ -4095,21 +4095,21 @@ function _edit(ctx, map, allMaps, opts){
       // Current measurement progress
       const needed = 2 - meas.length;
       if (needed > 0) {
-        mPanel.appendChild(el("div",{style:"font-size:11px;color:#f59e0b;margin-bottom:6px;font-weight:600"},
+        mPanel.appendChild(el("div",{style:"font-size:11px;color:var(--ps-text-amber);margin-bottom:6px;font-weight:600"},
           t("Measurement {n} of 2", { n: meas.length + 1 })));
       }
 
       if (mPts.length === 0) {
-        mPanel.appendChild(el("div",{style:"color:#94a3b8;font-size:12px"}, t("Click the first point on the map\u2026")));
+        mPanel.appendChild(el("div",{style:"color:var(--ps-muted);font-size:12px"}, t("Click the first point on the map\u2026")));
       } else if (mPts.length === 1) {
-        mPanel.appendChild(el("div",{style:"color:#7dd3fc;font-size:12px"}, t("Point 1 set. Now click the second point…")));
+        mPanel.appendChild(el("div",{style:"color:var(--ps-text-sky);font-size:12px"}, t("Point 1 set. Now click the second point…")));
       } else if (mPts.length >= 2) {
         const dx_px = (mPts[1][0] - mPts[0][0]) * imgW;
         const dy_px = (mPts[1][1] - mPts[0][1]) * imgH;
         const dist_px = Math.sqrt(dx_px * dx_px + dy_px * dy_px);
         const angle_deg = Math.round(Math.atan2(Math.abs(dy_px), Math.abs(dx_px)) * 180 / Math.PI);
 
-        mPanel.appendChild(el("div",{style:"color:#52b788;font-size:12px;margin-bottom:4px"},
+        mPanel.appendChild(el("div",{style:"color:var(--ps-text-accent);font-size:12px;margin-bottom:4px"},
           t("Two points selected — {px}px at {deg}°", { px: dist_px.toFixed(1), deg: angle_deg })));
 
         const inputRow = el("div",{style:"display:flex;align-items:center;gap:8px;flex-wrap:wrap"});
@@ -4119,12 +4119,12 @@ function _edit(ctx, map, allMaps, opts){
         if (_ft) { distInput.type = "text"; distInput.setAttribute("data-measure-length", ""); }
         else { distInput.type = "number"; distInput.min = "0.1"; distInput.max = "500"; distInput.step = "0.1"; }
         distInput.placeholder = _ft ? t("13' 9\", 13.5 or 4.2 m") : t("metres");
-        distInput.style.cssText = "width:100px;padding:4px 8px;border:1px solid #2d4a38;border-radius:4px;background:#1b3526;color:#e2e8f0;font-size:12px";
-        inputRow.appendChild(el("span",{style:"font-size:11px;color:#94a3b8"},t("Real distance:")));
+        distInput.style.cssText = "width:100px;padding:4px 8px;border:1px solid #2d4a38;border-radius:4px;background:#1b3526;color:var(--ps-text);font-size:12px";
+        inputRow.appendChild(el("span",{style:"font-size:11px;color:var(--ps-muted)"},t("Real distance:")));
         inputRow.appendChild(distInput);
-        if (!_ft) inputRow.appendChild(el("span",{style:"font-size:11px;color:#94a3b8"},"m"));
+        if (!_ft) inputRow.appendChild(el("span",{style:"font-size:11px;color:var(--ps-muted)"},"m"));
 
-        const addBtn = el("button",{class:"btn inline",style:"font-size:11px;padding:4px 12px;color:#7dd3fc;border-color:#1e4976"},
+        const addBtn = el("button",{class:"btn inline",style:"font-size:11px;padding:4px 12px;color:var(--ps-text-sky);border-color:#1e4976"},
           meas.length === 0 ? t("Add 1st Measurement") : t("Add 2nd Measurement"));
         addBtn.addEventListener("click", async () => {
           let realDist;
@@ -4157,10 +4157,10 @@ function _edit(ctx, map, allMaps, opts){
         const measDiv = el("div",{style:"margin-top:8px;border-top:1px solid #1e3a4a;padding-top:8px"});
         for (let i = 0; i < meas.length; i++) {
           const m2 = meas[i];
-          measDiv.appendChild(el("div",{style:"font-size:11px;color:#7dd3fc;margin-bottom:2px"},
+          measDiv.appendChild(el("div",{style:"font-size:11px;color:var(--ps-text-sky);margin-bottom:2px"},
             t("#{i}: {len} → {ppm} px/m at {deg}°", { i: i+1, len: _ft ? PM.feetText(m2.distance_m) : `${m2.distance_m}m`, ppm: m2.px_per_meter.toFixed(1), deg: m2.angle_deg })));
         }
-        if (_ft && ctx.state.maps._measRead) measDiv.appendChild(el("div",{"data-measure-read":"", style:"font-size:11px;color:#a7f3d0;margin-bottom:2px"}, ctx.state.maps._measRead));
+        if (_ft && ctx.state.maps._measRead) measDiv.appendChild(el("div",{"data-measure-read":"", style:"font-size:11px;color:var(--ps-text-mint);margin-bottom:2px"}, ctx.state.maps._measRead));
         mPanel.appendChild(measDiv);
       }
 
@@ -4178,25 +4178,25 @@ function _edit(ctx, map, allMaps, opts){
         if (angleDiff < 15) {
           analysisDiv.style.background = "rgba(245,158,11,.08)";
           analysisDiv.style.border = "1px solid #f59e0b33";
-          analysisDiv.appendChild(el("div",{style:"font-size:11px;color:#fbbf24;font-weight:600"},
+          analysisDiv.appendChild(el("div",{style:"font-size:11px;color:var(--ps-text-warn);font-weight:600"},
             t("⚠ Measurements are at similar angles ({a}° vs {b}°). For best results, measure at different orientations (e.g., one horizontal, one more vertical).", { a: meas[0].angle_deg, b: meas[1].angle_deg })));
         }
 
         if (diffPct <= 10) {
           analysisDiv.style.background = analysisDiv.style.background || "rgba(82,183,136,.08)";
           analysisDiv.style.border = analysisDiv.style.border || "1px solid #52b78833";
-          analysisDiv.appendChild(el("div",{style:"font-size:12px;color:#52b788;font-weight:700;margin-bottom:4px"},
+          analysisDiv.appendChild(el("div",{style:"font-size:12px;color:var(--ps-text-accent);font-weight:700;margin-bottom:4px"},
             t("✅ Aspect ratio OK — {pct}% difference", { pct: diffPct.toFixed(1) })));
-          analysisDiv.appendChild(el("div",{style:"font-size:11px;color:#94a3b8"},
+          analysisDiv.appendChild(el("div",{style:"font-size:11px;color:var(--ps-muted)"},
             t("Scale: {ppm} px/m (avg of {a} and {b}). Map width = {w}, height = {h}", { ppm: avgPpm.toFixed(1), a: ppm1.toFixed(1), b: ppm2.toFixed(1), w: _len1(imgW/avgPpm), h: _len1(imgH/avgPpm) })));
         } else {
           analysisDiv.style.background = "rgba(248,113,113,.08)";
           analysisDiv.style.border = "1px solid #f8717133";
-          analysisDiv.appendChild(el("div",{style:"font-size:12px;color:#f87171;font-weight:700;margin-bottom:4px"},
+          analysisDiv.appendChild(el("div",{style:"font-size:12px;color:var(--ps-text-bad);font-weight:700;margin-bottom:4px"},
             t("⚠ Map appears stretched — {pct}% scale difference", { pct: diffPct.toFixed(1) })));
-          analysisDiv.appendChild(el("div",{style:"font-size:11px;color:#94a3b8"},
+          analysisDiv.appendChild(el("div",{style:"font-size:11px;color:var(--ps-muted)"},
             t("Measurement 1: {a} px/m at {da}°. Measurement 2: {b} px/m at {db}°. Average: {ppm} px/m", { a: ppm1.toFixed(1), da: meas[0].angle_deg, b: ppm2.toFixed(1), db: meas[1].angle_deg, ppm: avgPpm.toFixed(1) })));
-          analysisDiv.appendChild(el("div",{style:"font-size:10px;color:#fca5a5;margin-top:4px"},
+          analysisDiv.appendChild(el("div",{style:"font-size:10px;color:var(--ps-text-rose);margin-top:4px"},
             t("The floor plan image may have non-uniform scaling. Consider re-exporting the image with correct proportions.")));
         }
         mPanel.appendChild(analysisDiv);
@@ -4206,7 +4206,7 @@ function _edit(ctx, map, allMaps, opts){
         const _preview_y_m = Math.round((imgH / avgPpm) * 10000) / 10000;
 
         // Save button — prominent green to make it clear this is the save action
-        const applyBtn = el("button",{class:"btn save-pulse",style:"margin-top:12px;width:100%;padding:12px;font-size:15px;background:#1a3a0a;border:2px solid #52b788;color:#a7f3d0;font-weight:800;border-radius:8px;cursor:pointer"},
+        const applyBtn = el("button",{class:"btn save-pulse",style:"margin-top:12px;width:100%;padding:12px;font-size:15px;background:#1a3a0a;border:2px solid var(--ps-accent-line);color:var(--ps-text-mint);font-weight:800;border-radius:8px;cursor:pointer"},
           t("💾  Save Scale: {ppm} px/m → {w} × {h}", { ppm: avgPpm.toFixed(1), w: _len1(_preview_x_m), h: _len1(_preview_y_m) }));
         applyBtn.addEventListener("click", async () => {
           applyBtn.disabled = true; applyBtn.textContent = t("Saving\u2026");
@@ -4269,19 +4269,19 @@ function _edit(ctx, map, allMaps, opts){
       // Current scale from fabric transform
       const _fabTx = (ctx.state.model?.map_transforms || {})[map.id];
       if (_fabTx && _fabTx.scale_x_m) {
-        mPanel.appendChild(el("div",{style:"font-size:11px;color:#52b788;margin-top:8px"},
+        mPanel.appendChild(el("div",{style:"font-size:11px;color:var(--ps-text-accent);margin-top:8px"},
           t("Current layout scale: {w} × {h}", { w: _len1(_fabTx.scale_x_m), h: _len1(_fabTx.scale_y_m) })));
-        mPanel.appendChild(el("div",{style:"font-size:10px;color:#64748b;margin-top:2px"},
+        mPanel.appendChild(el("div",{style:"font-size:10px;color:var(--ps-faint);margin-top:2px"},
           t("World origin: ({x}, {y})m — locked; display edits never move it", { x: (_fabTx.origin_x_m||0).toFixed(2), y: (_fabTx.origin_y_m||0).toFixed(2) })));
         // No "Re-anchor origin" button: it sent only the map id, which the
         // backend treats as a no-op (there is no stack placement left to anchor
         // to), and still toasted "Re-anchored". Placement edits go through the
         // align editor, which sends the new pose.
       } else if (cal.px_per_meter) {
-        mPanel.appendChild(el("div",{style:"font-size:11px;color:#f59e0b;margin-top:8px"},
+        mPanel.appendChild(el("div",{style:"font-size:11px;color:var(--ps-text-amber);margin-top:8px"},
           t("Legacy map scale: {ppm} px/m (not in the layout yet)", { ppm: cal.px_per_meter.toFixed(1) })));
       }
-      const resetBtn = el("button",{class:"btn inline",style:"font-size:10px;padding:2px 8px;margin-top:6px;color:#94a3b8"}, t("Start Over"));
+      const resetBtn = el("button",{class:"btn inline",style:"font-size:10px;padding:2px 8px;margin-top:6px;color:var(--ps-muted)"}, t("Start Over"));
       resetBtn.addEventListener("click", () => { ctx.state.maps._measurePts = []; ctx.state.maps._measurements = []; renderAll(); renderTools(); });
       mPanel.appendChild(resetBtn);
 
@@ -4581,7 +4581,7 @@ function _edit(ctx, map, allMaps, opts){
     let _rotAngle = 0;
     const rotStatus = el("div",{class:"mono",style:"font-size:12px;margin-top:6px"}, "0°");
 
-    const rotWrap = el("div",{style:"position:relative;display:inline-block;max-width:100%;border:1px solid #253e2e;border-radius:6px;overflow:visible;background:#0a150e;padding:20px"});
+    const rotWrap = el("div",{style:"position:relative;display:inline-block;max-width:100%;border:1px solid #253e2e;border-radius:6px;overflow:visible;background:var(--ps-bg);padding:20px"});
     const rotImg = document.createElement("img");
     rotImg.src = url;
     rotImg.style.cssText = "display:block;max-width:100%;max-height:320px;transition:transform 0.3s ease";
@@ -4656,7 +4656,7 @@ function _edit(ctx, map, allMaps, opts){
 
     rotatePanel.appendChild(el("div",{class:"muted",style:"font-size:12px;margin-bottom:6px"},t("Preview rotation, then click Apply to bake it into the image:")));
     if((map.receivers||[]).length || Object.keys(map.room_bounds||{}).length){
-      rotatePanel.appendChild(el("div",{style:"font-size:11px;color:#fbbf24;margin-bottom:6px"},t("Receivers and room boundaries will be remapped to match the rotated image.")));
+      rotatePanel.appendChild(el("div",{style:"font-size:11px;color:var(--ps-text-warn);margin-bottom:6px"},t("Receivers and room boundaries will be remapped to match the rotated image.")));
     }
     rotatePanel.appendChild(rotWrap);
     rotatePanel.appendChild(rotBtns);
@@ -4790,7 +4790,7 @@ function _libraryThumb(m, ctx, reco){
 
   const wrap = document.createElement("div");
   wrap.style.cssText = `position:relative;width:${TW}px;height:${TH}px;flex-shrink:0;`
-    + `border-radius:6px;overflow:hidden;border:1px solid #1b3526;background:#071008`;
+    + `border-radius:6px;overflow:hidden;border:1px solid var(--ps-line);background:var(--ps-ground)`;
 
   if(m.image?.filename){
     const img = document.createElement("img");
@@ -5401,13 +5401,13 @@ function _export(ctx, active, maps_list){
   secJ.appendChild(el("div",{style:"display:flex;gap:10px;align-items:center;flex-wrap:wrap"},[backupBtn, backupStatus]));
 
   // ── Restore from backup
-  secJ.appendChild(el("div",{style:"margin-top:14px;border-top:1px solid #1b3526;padding-top:12px;font-weight:600;font-size:13px"},"Restore from Backup"));
+  secJ.appendChild(el("div",{style:"margin-top:14px;border-top:1px solid var(--ps-line);padding-top:12px;font-weight:600;font-size:13px"},"Restore from Backup"));
   secJ.appendChild(el("div",{class:"muted",style:"font-size:12px;margin-bottom:8px"},
     "Choose a maps_backup_*.json file. Maps whose names already exist will be skipped to prevent duplicates."));
 
   const restoreInput = document.createElement("input");
   restoreInput.type = "file"; restoreInput.accept = ".json,application/json"; restoreInput.style.display = "none";
-  const restorePreview = el("div",{style:"font-size:12px;color:#94a3b8;min-height:18px;margin-top:6px"});
+  const restorePreview = el("div",{style:"font-size:12px;color:var(--ps-muted);min-height:18px;margin-top:6px"});
   const restoreStatus = el("div",{class:"muted",style:"font-size:12px;min-height:18px;margin-top:4px"});
   const restoreBtn = el("button",{class:"btn inline",style:"display:none"},"Restore Maps");
   let _restoreData = null;
@@ -5842,7 +5842,7 @@ const BRIGHT_PRO_MANUAL = [
 // lighting half of the product, Bright or not.
 function _renderManualSection(el, sec){
   const card = el("div", {class:"card", style:"margin-bottom:14px"});
-  card.appendChild(el("div", {style:"font-weight:700;font-size:15px;color:#52b788"}, sec.heading));
+  card.appendChild(el("div", {style:"font-weight:700;font-size:15px;color:var(--ps-text-accent)"}, sec.heading));
   if (sec.intro) card.appendChild(el("div", {class:"muted", style:"margin-top:6px;margin-bottom:10px;line-height:1.55"}, sec.intro));
   for (const sub of sec.subsections){
     const subWrap = el("div", {style:"margin-top:12px"});
@@ -5854,7 +5854,7 @@ function _renderManualSection(el, sec){
     }
     if (sub.steps && sub.steps.length){
       const ol = document.createElement("ol");
-      ol.style.cssText = "margin:4px 0 8px 20px;padding:0;line-height:1.6;color:#e2e8f0;font-size:13px";
+      ol.style.cssText = "margin:4px 0 8px 20px;padding:0;line-height:1.6;color:var(--ps-text);font-size:13px";
       for (const s of sub.steps){ const li = document.createElement("li"); li.textContent = s; li.style.marginBottom = "3px"; ol.appendChild(li); }
       subWrap.appendChild(ol);
     }
@@ -5943,12 +5943,12 @@ function _sampleDemo(ctx){
   card.appendChild(el("div",{class:"muted",style:"margin-bottom:12px"},
     "This shows a fully-configured system. Switch to Live mode and upload your own floor plan to get started."));
 
-  const svgWrap = el("div",{style:"overflow:auto;border-radius:8px;background:#071008;padding:8px"});
+  const svgWrap = el("div",{style:"overflow:auto;border-radius:8px;background:var(--ps-ground);padding:8px"});
   svgWrap.innerHTML = _buildDemoSVG(fp);
   card.appendChild(svgWrap);
 
   // Legend
-  const legend = el("div",{style:"display:flex;gap:16px;flex-wrap:wrap;margin-top:12px;font-size:12px;color:#94a3b8"});
+  const legend = el("div",{style:"display:flex;gap:16px;flex-wrap:wrap;margin-top:12px;font-size:12px;color:var(--ps-muted)"});
   [
     ["#52b788", "BLE Receiver"],
     ["#52b788", "HA Entity (phone/tracker)", "circle"],
@@ -6161,7 +6161,7 @@ function _floorHeights(ctx, w = null){
   const _num = (val, min, max, placeholder, title) => el("input",{
     type:"number", min:String(min), max:String(max), step:"0.1", placeholder, title,
     value: val != null ? String(val) : "",
-    style:"width:82px;background:#0a150e;border:1px solid #1b3526;color:#e2e8f0;padding:4px 6px;border-radius:4px",
+    style:"width:82px;background:var(--ps-bg);border:1px solid var(--ps-line);color:var(--ps-text);padding:4px 6px;border-radius:4px",
   });
 
   const rows = floors.map(f => ({
@@ -6171,7 +6171,7 @@ function _floorHeights(ctx, w = null){
   }));
 
   // The shared table with no sortable column: an edit form in stack order, whose rows hold unsaved inputs.
-  const th = { style: "text-align:left;padding:6px 8px;color:#94a3b8;font-weight:500" };
+  const th = { style: "text-align:left;padding:6px 8px;color:var(--ps-muted);font-weight:500" };
   const table = DT.sortableTable({
     el, id: "maps-floor-heights", rows: rows.map((r, i) => ({ ...r, floor: floors[i] })),
     attrs: { style: "width:100%;border-collapse:collapse;font-size:13px;margin-top:8px" },
@@ -6185,7 +6185,7 @@ function _floorHeights(ctx, w = null){
       el("td",{style:"padding:6px 8px;font-weight:500"}, r.floor.name || r.floor.id),
       el("td",{style:"padding:6px 8px"}, r.f2f),
       el("td",{style:"padding:6px 8px"}, r.base),
-      el("td",{style:"padding:6px 8px;color:#94a3b8"}, derived[r.id] != null ? String(derived[r.id]) : "—"),
+      el("td",{style:"padding:6px 8px;color:var(--ps-muted)"}, derived[r.id] != null ? String(derived[r.id]) : "—"),
     ]),
   });
   wrap.appendChild(el("div",{class:"table-scroll",style:"overflow-x:auto"}, table));
@@ -6361,7 +6361,7 @@ function _stack(ctx, maps, helpBtn){
 
   const tableWrap = el("div",{class:"table-scroll",style:"overflow-x:auto;margin-top:8px"});
   // The shared table with no sortable column: an edit form in the maps' order, whose rows hold unsaved inputs.
-  const mapTh = (align = "left") => ({ style: `text-align:${align};padding:6px 8px;color:#94a3b8;font-weight:500` });
+  const mapTh = (align = "left") => ({ style: `text-align:${align};padding:6px 8px;color:var(--ps-muted);font-weight:500` });
   const mapRow = (m) => {
     const stk = m.stack || {z_level:0,ceiling_height_m:2.4};
     const tr = document.createElement("tr");
@@ -6400,7 +6400,7 @@ function _stack(ctx, maps, helpBtn){
     const zLevelInput = document.createElement("input");
     zLevelInput.type = "number"; zLevelInput.min = "0"; zLevelInput.max = "20"; zLevelInput.step = "1";
     zLevelInput.value = String(stk.z_level ?? 0);
-    zLevelInput.style.cssText = "width:52px;background:#0a150e;border:1px solid #1b3526;color:#e2e8f0;padding:4px 6px;border-radius:4px;text-align:center";
+    zLevelInput.style.cssText = "width:52px;background:var(--ps-bg);border:1px solid var(--ps-line);color:var(--ps-text);padding:4px 6px;border-radius:4px;text-align:center";
     const zDn = document.createElement("button"); zDn.className = "btn inline"; zDn.textContent = "↓"; zDn.style.padding = "2px 6px";
     zDn.addEventListener("click", () => { zLevelInput.value = String(Math.max(0, parseInt(zLevelInput.value||"0",10)-1)); });
     const zUp = document.createElement("button"); zUp.className = "btn inline"; zUp.textContent = "↑"; zUp.style.padding = "2px 6px";
@@ -6421,7 +6421,7 @@ function _stack(ctx, maps, helpBtn){
     const ceilInput = document.createElement("input");
     ceilInput.type = "number"; ceilInput.min = "1.5"; ceilInput.max = "100"; ceilInput.step = "0.1";
     ceilInput.value = String(stk.ceiling_height_m || 2.4);
-    ceilInput.style.cssText = "width:70px;background:#0a150e;border:1px solid #1b3526;color:#e2e8f0;padding:4px 6px;border-radius:4px";
+    ceilInput.style.cssText = "width:70px;background:var(--ps-bg);border:1px solid var(--ps-line);color:var(--ps-text);padding:4px 6px;border-radius:4px";
     tdCeil.appendChild(ceilInput);
     tr.appendChild(tdCeil);
 
@@ -6512,7 +6512,7 @@ function _stack(ctx, maps, helpBtn){
   // map an align may not be applied to (#67). What CAN refuse is the commit,
   // and it refuses for a reason the owner can act on: it would strand the
   // calibration pins off the map.
-  const readoutDiv = el("div",{style:"margin-top:8px;font-size:12px;font-family:monospace;color:#94a3b8"});
+  const readoutDiv = el("div",{style:"margin-top:8px;font-size:12px;font-family:monospace;color:var(--ps-muted)"});
   const updateReadout = ()=>{
     const p = alignState.place;
     if(!p){ readoutDiv.textContent = t("Not placed — pick a placed Reference, then press Reset to start this map on top of it."); return; }
@@ -6527,8 +6527,8 @@ function _stack(ctx, maps, helpBtn){
   // remains visible when it overflows the reference map's bounding box.
   // stageWrap: the actual sized container. Its CSS transform:scale() is the
   // "View Zoom" — scaling the whole stage, not individual map layers.
-  const stageOuter = el("div",{style:"margin-top:10px;overflow:auto;max-width:100%;border-radius:8px;background:#071008;padding:60px"});
-  const stageWrap = el("div",{style:`position:relative;overflow:visible;border-radius:6px;background:#071008;width:100%;min-width:220px;transform:scale(${ctx.state.maps._stackViewScale||1.0});transform-origin:50% 50%`});
+  const stageOuter = el("div",{style:"margin-top:10px;overflow:auto;max-width:100%;border-radius:8px;background:var(--ps-ground);padding:60px"});
+  const stageWrap = el("div",{style:`position:relative;overflow:visible;border-radius:6px;background:var(--ps-ground);width:100%;min-width:220px;transform:scale(${ctx.state.maps._stackViewScale||1.0});transform-origin:50% 50%`});
   stageOuter.appendChild(stageWrap);
   card.appendChild(stageOuter);
 
@@ -6786,7 +6786,7 @@ function _stack(ctx, maps, helpBtn){
   }, ctx.state.maps._stackArLocked ? t("Lock AR ✓") : t("Lock AR"));
   lockArBtn.style.cssText = ctx.state.maps._stackArLocked
     ? "background:#52b788;color:#071008;font-weight:700"
-    : "color:#94a3b8";
+    : "color:var(--ps-muted)";
   lockArBtn.onclick = ()=>{
     ctx.state.maps._stackArLocked = !ctx.state.maps._stackArLocked;
     const lk = ctx.state.maps._stackArLocked;
@@ -6815,7 +6815,7 @@ function _stack(ctx, maps, helpBtn){
     class:"btn inline",
     style: ctx.state.maps._stackOutsideMode
       ? "background:#52b788;color:#071008;font-weight:700"
-      : "color:#94a3b8",
+      : "color:var(--ps-muted)",
     title: t("Outside map mode: coarser steps (25% per click) for large outdoor spaces"),
     onclick: ()=>{
       ctx.state.maps._stackOutsideMode = !ctx.state.maps._stackOutsideMode;
@@ -7067,7 +7067,7 @@ function _stack(ctx, maps, helpBtn){
     // ── Modal root (position:fixed covers the viewport) ──
     const overlay = document.createElement("div");
     overlay.style.cssText = "position:fixed;top:0;left:0;right:0;bottom:0;z-index:99999;" +
-      "background:#0a0f0a;display:flex;flex-direction:column;color:#e2e8f0;" +
+      "background:#0a0f0a;display:flex;flex-direction:column;color:var(--ps-text);" +
       "font-family:var(--ha-font-family,Roboto,sans-serif);font-size:13px";
 
     // Helper: get map image URL with cache-buster
@@ -7101,7 +7101,7 @@ function _stack(ctx, maps, helpBtn){
       const phaseColor = phase === "ref" ? "#52b788" : "#f59e0b";
 
       const title = document.createElement("span");
-      title.style.cssText = "font-weight:700;font-size:14px;color:#7dd3fc";
+      title.style.cssText = "font-weight:700;font-size:14px;color:var(--ps-text-sky)";
       title.textContent = t("Point Align");
       toolbar.appendChild(title);
 
@@ -7111,7 +7111,7 @@ function _stack(ctx, maps, helpBtn){
       toolbar.appendChild(status);
 
       const badge = document.createElement("span");
-      badge.style.cssText = "font-size:10px;padding:2px 8px;border-radius:4px;background:#1a2e1a;color:#52b788";
+      badge.style.cssText = "font-size:10px;padding:2px 8px;border-radius:4px;background:#1a2e1a;color:var(--ps-text-accent)";
       badge.textContent = pairs + " pair" + (pairs !== 1 ? "s" : "");
       toolbar.appendChild(badge);
 
@@ -7123,7 +7123,7 @@ function _stack(ctx, maps, helpBtn){
       // Undo button
       const undoBtn = document.createElement("button");
       undoBtn.className = "btn inline";
-      undoBtn.style.cssText = "font-size:11px;padding:3px 10px;color:#e2e8f0;background:#162016;border:1px solid #2d5a2d;border-radius:4px;cursor:pointer";
+      undoBtn.style.cssText = "font-size:11px;padding:3px 10px;color:var(--ps-text);background:#162016;border:1px solid #2d5a2d;border-radius:4px;cursor:pointer";
       undoBtn.textContent = t("Undo");
       undoBtn.onclick = () => {
         if (phase === "ref" && refPts.length > 0) refPts.pop();
@@ -7137,14 +7137,14 @@ function _stack(ctx, maps, helpBtn){
       // Clear button
       const clearBtn = document.createElement("button");
       clearBtn.className = "btn inline";
-      clearBtn.style.cssText = "font-size:11px;padding:3px 10px;color:#e2e8f0;background:#162016;border:1px solid #2d5a2d;border-radius:4px;cursor:pointer";
+      clearBtn.style.cssText = "font-size:11px;padding:3px 10px;color:var(--ps-text);background:#162016;border:1px solid #2d5a2d;border-radius:4px;cursor:pointer";
       clearBtn.textContent = t("Clear");
       clearBtn.onclick = () => { refPts.length = 0; tgtPts.length = 0; phase = "ref"; _rebuild(); };
       toolbar.appendChild(clearBtn);
 
       // Bake checkbox
       const bakeLabel = document.createElement("label");
-      bakeLabel.style.cssText = "display:inline-flex;align-items:center;gap:4px;font-size:11px;color:#94a3b8;cursor:pointer;user-select:none";
+      bakeLabel.style.cssText = "display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--ps-muted);cursor:pointer;user-select:none";
       const bakeCb = document.createElement("input");
       bakeCb.type = "checkbox";
       bakeCb.checked = bake;
@@ -7162,7 +7162,7 @@ function _stack(ctx, maps, helpBtn){
       // Full transform checkbox — OFF (default) = rigid (translate + rotate + scale only),
       // ON = full 6-DOF affine (allows non-uniform stretch / skew / "leaning" output)
       const ftLabel = document.createElement("label");
-      ftLabel.style.cssText = "display:inline-flex;align-items:center;gap:4px;font-size:11px;color:#94a3b8;cursor:pointer;user-select:none";
+      ftLabel.style.cssText = "display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--ps-muted);cursor:pointer;user-select:none";
       const ftCb = document.createElement("input");
       ftCb.type = "checkbox";
       ftCb.checked = fullTransform;
@@ -7176,7 +7176,7 @@ function _stack(ctx, maps, helpBtn){
       const canCompute = pairs >= 3;
       const computeBtn = document.createElement("button");
       computeBtn.style.cssText = "font-size:12px;padding:4px 16px;font-weight:600;border-radius:4px;cursor:pointer;border:1px solid " +
-        (canCompute ? "#52b788;background:#1b4a2e;color:#e2e8f0" : "#333;background:#1a1a1a;color:#555");
+        (canCompute ? "#52b788;background:#1b4a2e;color:var(--ps-text)" : "#333;background:#1a1a1a;color:#555");
       computeBtn.disabled = !canCompute;
       computeBtn.textContent = canCompute ? t("Compute ({n} pairs)", { n: pairs }) : t("Need 3+ pairs");
       computeBtn.onclick = () => {
@@ -7296,7 +7296,7 @@ function _stack(ctx, maps, helpBtn){
 
       // Cancel button
       const cancelBtn = document.createElement("button");
-      cancelBtn.style.cssText = "font-size:11px;padding:3px 10px;color:#f87171;background:#1a0808;border:1px solid #7f1d1d;border-radius:4px;cursor:pointer";
+      cancelBtn.style.cssText = "font-size:11px;padding:3px 10px;color:var(--ps-text-bad);background:#1a0808;border:1px solid var(--ps-bad-line);border-radius:4px;cursor:pointer";
       cancelBtn.textContent = t("Cancel");
       cancelBtn.onclick = _close;
       toolbar.appendChild(cancelBtn);
@@ -7307,7 +7307,7 @@ function _stack(ctx, maps, helpBtn){
       const _buildPanel = (map, label, color, pts, which) => {
         const panel = document.createElement("div");
         panel.style.cssText = "flex:1;display:flex;flex-direction:column;border:2px solid " + color +
-          ";border-radius:8px;overflow:hidden;min-width:200px;background:#071008";
+          ";border-radius:8px;overflow:hidden;min-width:200px;background:var(--ps-ground)";
 
         // Header
         const hdr = document.createElement("div");
@@ -7317,7 +7317,7 @@ function _stack(ctx, maps, helpBtn){
         lbl.textContent = label;
         hdr.appendChild(lbl);
         const nm = document.createElement("span");
-        nm.style.cssText = "font-size:11px;color:#94a3b8";
+        nm.style.cssText = "font-size:11px;color:var(--ps-muted)";
         nm.textContent = map.name || map.id;
         hdr.appendChild(nm);
         if (phase === which) {
@@ -7337,7 +7337,7 @@ function _stack(ctx, maps, helpBtn){
         // producing wrong click coordinates for edge/corner points.
         const stage = document.createElement("div");
         stage.style.cssText = "position:relative;width:auto;height:auto;max-width:100%;" +
-          "max-height:calc(100vh - 120px);aspect-ratio:" + _refAR + ";background:#071008";
+          "max-height:calc(100vh - 120px);aspect-ratio:" + _refAR + ";background:var(--ps-ground)";
 
         // Image — stretched to fill the shared-AR container
         const url = _mapUrl(map);
@@ -7398,7 +7398,7 @@ function _stack(ctx, maps, helpBtn){
 
       // Help text at the bottom of toolbar
       const help = document.createElement("div");
-      help.style.cssText = "width:100%;font-size:10px;color:#64748b;margin-top:4px";
+      help.style.cssText = "width:100%;font-size:10px;color:var(--ps-faint);margin-top:4px";
       help.textContent = t("Click the same real-world point on both maps. Auto-alternates. 3+ pairs required to Compute.");
       toolbar.appendChild(help);
     };
@@ -7440,7 +7440,7 @@ function _stack(ctx, maps, helpBtn){
 
       // -- Toolbar: result summary + Apply/Discard buttons --
       const title = document.createElement("span");
-      title.style.cssText = "font-weight:700;font-size:14px;color:#7dd3fc";
+      title.style.cssText = "font-weight:700;font-size:14px;color:var(--ps-text-sky)";
       title.textContent = t("Preview");
       toolbar.appendChild(title);
 
@@ -7471,7 +7471,7 @@ function _stack(ctx, maps, helpBtn){
         : t("For this plan: Excellent under {good}, Fair under {fair}.", { good: _limM(0.02), fair: _limM(0.05) });
 
       const stats = document.createElement("span");
-      stats.style.cssText = "font-size:11px;color:#94a3b8";
+      stats.style.cssText = "font-size:11px;color:var(--ps-muted)";
       stats.textContent = t("{n} pairs | residual {res} | scale {scale} | rot {deg}°", { n: pairs, res: resText, scale: rScale.toFixed(3), deg: rRotation.toFixed(1) }) +
         (Math.abs(rStretch - 1.0) > 0.005 ? " | " + t("stretch {pct}%", { pct: Math.round(rStretch * 100) }) : "");
       toolbar.appendChild(stats);
@@ -7491,7 +7491,7 @@ function _stack(ctx, maps, helpBtn){
 
       // Back button — go back to point placement
       const backBtn = document.createElement("button");
-      backBtn.style.cssText = "font-size:11px;padding:3px 12px;color:#e2e8f0;background:#162016;border:1px solid #2d5a2d;border-radius:4px;cursor:pointer";
+      backBtn.style.cssText = "font-size:11px;padding:3px 12px;color:var(--ps-text);background:#162016;border:1px solid #2d5a2d;border-radius:4px;cursor:pointer";
       backBtn.textContent = t("Back");
       backBtn.onclick = () => _rebuild();
       toolbar.appendChild(backBtn);
@@ -7499,7 +7499,7 @@ function _stack(ctx, maps, helpBtn){
       // Apply button — stores ONLY decomposed values (same ones used for CSS above)
       const applyBtn = document.createElement("button");
       applyBtn.style.cssText = "font-size:12px;padding:4px 16px;font-weight:600;border-radius:4px;cursor:pointer;" +
-        "border:1px solid #52b788;background:#1b4a2e;color:#e2e8f0";
+        "border:1px solid var(--ps-accent-line);background:#1b4a2e;color:var(--ps-text)";
       applyBtn.textContent = bake ? t("Bake & Apply") : t("Apply");
       applyBtn.onclick = () => {
         if (bake && tgtMap.image && tgtMap.image.filename) {
@@ -7589,7 +7589,7 @@ function _stack(ctx, maps, helpBtn){
 
       // Discard button
       const discardBtn = document.createElement("button");
-      discardBtn.style.cssText = "font-size:11px;padding:3px 10px;color:#f87171;background:#1a0808;border:1px solid #7f1d1d;border-radius:4px;cursor:pointer";
+      discardBtn.style.cssText = "font-size:11px;padding:3px 10px;color:var(--ps-text-bad);background:#1a0808;border:1px solid var(--ps-bad-line);border-radius:4px;cursor:pointer";
       discardBtn.textContent = t("Discard");
       discardBtn.onclick = _close;
       toolbar.appendChild(discardBtn);
@@ -7601,7 +7601,7 @@ function _stack(ctx, maps, helpBtn){
 
       const previewStage = document.createElement("div");
       previewStage.style.cssText = "position:relative;width:100%;max-width:500px;aspect-ratio:" + _refAR +
-        ";background:#071008;border:2px solid #1e4976;border-radius:8px;overflow:visible";
+        ";background:var(--ps-ground);border:2px solid #1e4976;border-radius:8px;overflow:visible";
 
       // Reference map layer (bottom) — shown FLAT
       const refUrl = _mapUrl(refMap);
@@ -7612,7 +7612,7 @@ function _stack(ctx, maps, helpBtn){
         previewStage.appendChild(ri);
       }
       const refLabel = document.createElement("div");
-      refLabel.style.cssText = "position:absolute;top:4px;left:6px;font-size:10px;color:#52b788;font-weight:700;z-index:3;background:#071008aa;padding:1px 6px;border-radius:3px";
+      refLabel.style.cssText = "position:absolute;top:4px;left:6px;font-size:10px;color:var(--ps-text-accent);font-weight:700;z-index:3;background:#071008aa;padding:1px 6px;border-radius:3px";
       refLabel.textContent = t("Ref: {name}", { name: refMap.name || refMap.id });
       previewStage.appendChild(refLabel);
 
@@ -7630,7 +7630,7 @@ function _stack(ctx, maps, helpBtn){
         previewStage.appendChild(tgtLayer);
       }
       const tgtLabel = document.createElement("div");
-      tgtLabel.style.cssText = "position:absolute;top:4px;right:6px;font-size:10px;color:#f59e0b;font-weight:700;z-index:3;background:#071008aa;padding:1px 6px;border-radius:3px";
+      tgtLabel.style.cssText = "position:absolute;top:4px;right:6px;font-size:10px;color:var(--ps-text-amber);font-weight:700;z-index:3;background:#071008aa;padding:1px 6px;border-radius:3px";
       tgtLabel.textContent = t("Tgt: {name}", { name: tgtMap.name || tgtMap.id });
       previewStage.appendChild(tgtLabel);
 
@@ -7640,8 +7640,8 @@ function _stack(ctx, maps, helpBtn){
       for (const pp of (perPoint || [])) {
         // Reference point (green circle) — where the point should be
         const refDot = document.createElement("div");
-        refDot.style.cssText = "position:absolute;width:14px;height:14px;border-radius:50%;border:2px solid #52b788;" +
-          "background:#52b78844;transform:translate(-50%,-50%);font-size:8px;color:#52b788;text-align:center;line-height:10px;" +
+        refDot.style.cssText = "position:absolute;width:14px;height:14px;border-radius:50%;border:2px solid var(--ps-accent-line);" +
+          "background:#52b78844;transform:translate(-50%,-50%);font-size:8px;color:var(--ps-text-accent);text-align:center;line-height:10px;" +
           "left:" + (pp.refX * 100) + "%;top:" + (pp.refY * 100) + "%";
         refDot.textContent = String(pp.idx);
         refDot.title = "Ref " + pp.idx + " (" + pp.refX.toFixed(3) + "," + pp.refY.toFixed(3) + ")";
@@ -7652,8 +7652,8 @@ function _stack(ctx, maps, helpBtn){
           tgtPts[pp.idx - 1].x, tgtPts[pp.idx - 1].y,
           rDx, rDy, rRotation, rScale, rStretch, arHW);
         const predDot = document.createElement("div");
-        predDot.style.cssText = "position:absolute;width:14px;height:14px;border-radius:50%;border:2px solid #f59e0b;" +
-          "background:#f59e0b44;transform:translate(-50%,-50%);font-size:8px;color:#f59e0b;text-align:center;line-height:10px;" +
+        predDot.style.cssText = "position:absolute;width:14px;height:14px;border-radius:50%;border:2px solid var(--ps-amber-line);" +
+          "background:#f59e0b44;transform:translate(-50%,-50%);font-size:8px;color:var(--ps-text-amber);text-align:center;line-height:10px;" +
           "left:" + (predXd * 100) + "%;top:" + (predYd * 100) + "%";
         predDot.textContent = String(pp.idx);
         predDot.title = "Decomposed pred " + pp.idx + " (" + predXd.toFixed(3) + "," + predYd.toFixed(3) + ")";
@@ -7680,7 +7680,7 @@ function _stack(ctx, maps, helpBtn){
       // but the CSS overlay doesn't, the bug is in CSS.  If the canvas is
       // ALSO wrong, the solver math has a bug.
       const canvasTitle = document.createElement("div");
-      canvasTitle.style.cssText = "margin-top:12px;font-size:11px;color:#64748b;text-align:center";
+      canvasTitle.style.cssText = "margin-top:12px;font-size:11px;color:var(--ps-faint);text-align:center";
       canvasTitle.textContent = t("Canvas verification (no CSS transforms):");
       previewPanel.appendChild(canvasTitle);
 
@@ -7748,7 +7748,7 @@ function _stack(ctx, maps, helpBtn){
       zoomRow.style.cssText = "margin-top:6px;display:flex;gap:6px;justify-content:center;align-items:center";
       const _pvZoomBtn = (label, fn) => {
         const b = document.createElement("button");
-        b.style.cssText = "font-size:11px;padding:2px 10px;color:#e2e8f0;background:#162016;border:1px solid #2d5a2d;border-radius:4px;cursor:pointer";
+        b.style.cssText = "font-size:11px;padding:2px 10px;color:var(--ps-text);background:#162016;border:1px solid #2d5a2d;border-radius:4px;cursor:pointer";
         b.textContent = label;
         b.onclick = fn;
         return b;
@@ -7769,7 +7769,7 @@ function _stack(ctx, maps, helpBtn){
 
       // Parameter readout below preview
       const readout = document.createElement("div");
-      readout.style.cssText = "margin-top:8px;font-size:11px;color:#64748b;text-align:center;font-family:monospace";
+      readout.style.cssText = "margin-top:8px;font-size:11px;color:var(--ps-faint);text-align:center;font-family:monospace";
       readout.textContent = "X:" + rDx.toFixed(4) + "  Y:" + rDy.toFixed(4) +
         "  Scale:" + rScale.toFixed(4) + "  Rot:" + rRotation.toFixed(1) + "\u00b0" +
         (Math.abs(rStretch - 1.0) > 0.005 ? "  Stretch:" + rStretch.toFixed(4) : "") +
@@ -7791,13 +7791,13 @@ function _stack(ctx, maps, helpBtn){
         }
         previewPanel.appendChild(ppDiv);
         const lim = document.createElement("div");
-        lim.style.cssText = "margin-top:4px;font-size:10px;color:#64748b;text-align:center";
+        lim.style.cssText = "margin-top:4px;font-size:10px;color:var(--ps-faint);text-align:center";
         lim.textContent = ptLimits;
         previewPanel.appendChild(lim);
         const worstPt = perPoint.reduce((a, b) => b.pct > a.pct ? b : a, perPoint[0]);
         if (worstPt.pct > 3) {
           const tip = document.createElement("div");
-          tip.style.cssText = "margin-top:4px;font-size:10px;color:#f59e0b;text-align:center";
+          tip.style.cssText = "margin-top:4px;font-size:10px;color:var(--ps-text-amber);text-align:center";
           tip.textContent = t("Point {n} has high error ({m} m). Consider going Back and re-placing it.", { n: worstPt.idx, m: worstPt.m.toFixed(2) });
           previewPanel.appendChild(tip);
         }
@@ -7810,7 +7810,7 @@ function _stack(ctx, maps, helpBtn){
     // What to click, said once under the toolbar: between two floors, only what runs through both is the same point.
     const guide = document.createElement("div");
     guide.setAttribute("data-point-align", "guide");
-    guide.style.cssText = "padding:6px 16px;background:#071210;border-bottom:1px solid #12301f;font-size:12px;color:#94a3b8;line-height:1.5;flex-shrink:0";
+    guide.style.cssText = "padding:6px 16px;background:#071210;border-bottom:1px solid #12301f;font-size:12px;color:var(--ps-muted);line-height:1.5;flex-shrink:0";
     guide.textContent = (refMap.floor_id || "") !== (tgtMap.floor_id || "")
       ? t("These plans are of different floors. Click what runs through both: the corners of the stairwell, an elevator or chimney, a plumbing wall, the outside corners of the house. Three or more, spread well apart, fit best; furniture and inside doors don't line up between floors.")
       : t("Click the same real spot on each plan: wall corners and door frames. Three or more, spread well apart, fit best.");
@@ -7837,7 +7837,7 @@ function _stack(ctx, maps, helpBtn){
   };
 
   // Point Align button — opens the modal overlay
-  const ptAlignBtn = el("button",{class:"btn inline",style:"background:#0a1a2a;border-color:#1e4976;color:#7dd3fc;font-size:11px;padding:3px 12px", onclick: _openPointAlignModal}, t("Point Align"));
+  const ptAlignBtn = el("button",{class:"btn inline",style:"background:#0a1a2a;border-color:#1e4976;color:var(--ps-text-sky);font-size:11px;padding:3px 12px", onclick: _openPointAlignModal}, t("Point Align"));
   alignHdrRow.appendChild(ptAlignBtn);
   // Suggest a fit: where this plan would sit over the Reference plan's floor, worked out from the rooms traced on it
   // (padspan_ha/maps_fit_suggest). Only SHOWN here, like a Point Align: it is saved by Save, or not at all.
@@ -7917,13 +7917,13 @@ function _stack(ctx, maps, helpBtn){
     if(!tieIns2.length) return;
     const allM2 = ctx.state.maps.list||maps;
     const row2 = el("div",{style:"display:flex;gap:6px;flex-wrap:wrap;align-items:center"});
-    row2.appendChild(el("span",{style:"font-size:11px;color:#64748b;white-space:nowrap"},t("Tie-ins:")));
+    row2.appendChild(el("span",{style:"font-size:11px;color:var(--ps-faint);white-space:nowrap"},t("Tie-ins:")));
     for(const ti of tieIns2){
       const rM3 = allM2.find(m=>m.id===ti.ref_map_id);
       const rN  = rM3 ? (rM3.name||rM3.id) : (ti.ref_map_id||"?");
-      const chip = el("span",{style:"display:inline-flex;align-items:center;gap:4px;padding:2px 8px;background:#0a2a1a;border:1px solid #2d6a4f;border-radius:12px;font-size:11px;color:#52b788"});
+      const chip = el("span",{style:"display:inline-flex;align-items:center;gap:4px;padding:2px 8px;background:#0a2a1a;border:1px solid #2d6a4f;border-radius:12px;font-size:11px;color:var(--ps-text-accent)"});
       chip.appendChild(document.createTextNode(t("Tied: {name}", { name: rN })));
-      const delX = el("button",{style:"background:none;border:none;color:#64748b;cursor:pointer;font-size:11px;padding:0 0 0 4px;line-height:1",
+      const delX = el("button",{style:"background:none;border:none;color:var(--ps-faint);cursor:pointer;font-size:11px;padding:0 0 0 4px;line-height:1",
         onclick: async(ev3)=>{
           ev3.stopPropagation();
           const tId3 = alignState.targetId || tgtSel.value;
@@ -7983,11 +7983,11 @@ function _stack(ctx, maps, helpBtn){
       return;
     }
     const hasModerate = conflicts.some(c=>c.gapM < TIE_MAJOR_M);
-    let html = `<div style="font-weight:600;color:#f59e0b;margin-bottom:8px">${escN(t("⚠ Alignment Conflicts Detected"))}</div>`;
-    html += `<div style="color:#cbd5e1;margin-bottom:8px;font-size:11px">${escN(t("This position differs from stored tie-in relationships for {map}:", { map: tM.name||tM.id }))}</div>`;
-    html += `<ul style="margin:0 0 10px 14px;padding:0;color:#94a3b8;font-size:11px">`;
+    let html = `<div style="font-weight:600;color:var(--ps-text-amber);margin-bottom:8px">${escN(t("⚠ Alignment Conflicts Detected"))}</div>`;
+    html += `<div style="color:var(--ps-text-soft);margin-bottom:8px;font-size:11px">${escN(t("This position differs from stored tie-in relationships for {map}:", { map: tM.name||tM.id }))}</div>`;
+    html += `<ul style="margin:0 0 10px 14px;padding:0;color:var(--ps-muted);font-size:11px">`;
     for(const c of conflicts){
-      const sev = c.gapM >= TIE_MAJOR_M ? "color:#f87171" : "color:#fbbf24";
+      const sev = c.gapM >= TIE_MAJOR_M ? "color:var(--ps-text-bad)" : "color:var(--ps-text-warn)";
       html += `<li style="margin-bottom:3px">${escN(t("Tied to \"{map}\":", { map: c.refName }))} `
         + `<span style="${sev}">${escN(t("{m} m from where that tie-in puts this map", { m: c.gapM.toFixed(2) }))}</span></li>`;
     }
@@ -7996,11 +7996,11 @@ function _stack(ctx, maps, helpBtn){
       html += `<div style="margin-bottom:10px;padding:7px 10px;border-radius:6px;background:#0a1a2a;border:1px solid #2563eb;font-size:11px;color:#93c5fd">`;
       html += `<strong>${escN(t("↓ Downstream maps tied to \"{map}\":", { map: tM.name||tM.id }))}</strong> `;
       html += downstreamNames.map(n=>`<strong>${escN(n)}</strong>`).join(", ");
-      html += `<div style="color:#64748b;margin-top:3px">${escN(t("Moving this map will invalidate their tie-in constraints. Re-check and update them after saving."))}</div>`;
+      html += `<div style="color:var(--ps-faint);margin-top:3px">${escN(t("Moving this map will invalidate their tie-in constraints. Re-check and update them after saving."))}</div>`;
       html += `</div>`;
     }
     html += `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">`;
-    if(hasModerate) html += `<button id="_wAvgBtn" class="btn inline" style="background:#0a2a1a;border-color:#52b788">${escN(t("Average & Save"))}</button>`;
+    if(hasModerate) html += `<button id="_wAvgBtn" class="btn inline" style="background:#0a2a1a;border-color:var(--ps-accent-line)">${escN(t("Average & Save"))}</button>`;
     html += `<button id="_wOvrBtn" class="btn inline" style="background:#7f1d1d;border-color:#dc2626">${escN(t("Override & Save"))}</button>`;
     html += `<button id="_wCxlBtn" class="btn inline">${escN(t("Cancel"))}</button>`;
     html += `</div>`;
@@ -8056,9 +8056,9 @@ function _stack(ctx, maps, helpBtn){
   renderTieIns();
 
   // ── Emergency Tie-in Recovery ──────────────────────────────────────────────
-  const recovDetailPanel = el("div",{style:"display:none;margin-top:8px;padding:12px;border-radius:8px;background:#140800;border:1px solid #7f1d1d;font-size:12px"});
+  const recovDetailPanel = el("div",{style:"display:none;margin-top:8px;padding:12px;border-radius:8px;background:#140800;border:1px solid var(--ps-bad-line);font-size:12px"});
   const recovBtn = el("button",{class:"btn inline",
-    style:"margin-top:10px;background:#1a0800;border-color:#7f1d1d;color:#fca5a5",
+    style:"margin-top:10px;background:#1a0800;border-color:var(--ps-bad-line);color:var(--ps-text-rose)",
     onclick: ()=>{
       const allM = ctx.state.maps.list||maps;
       const plans = _emergencyRecoverTieIns(allM, ctx.state.model);
@@ -8069,23 +8069,23 @@ function _stack(ctx, maps, helpBtn){
       }
       const escR = escHtml;
       const totalRemoved = plans.reduce((s,p)=>s+p.removedTieIns.length, 0);
-      let html = `<div style="font-weight:600;color:#f87171;margin-bottom:8px">${escR(t("🚑 Emergency Tie-in Recovery"))}</div>`;
-      html += `<div style="color:#cbd5e1;margin-bottom:10px;font-size:11px">${escR(tn(totalRemoved, "Found 1 inconsistent tie-in.", "Found {n} inconsistent tie-ins.") + " " + tn(plans.length, "Maps affected: 1.", "Maps affected: {n}.") + " " + t("Only the most consistent cluster will be kept."))}</div>`;
+      let html = `<div style="font-weight:600;color:var(--ps-text-bad);margin-bottom:8px">${escR(t("🚑 Emergency Tie-in Recovery"))}</div>`;
+      html += `<div style="color:var(--ps-text-soft);margin-bottom:10px;font-size:11px">${escR(tn(totalRemoved, "Found 1 inconsistent tie-in.", "Found {n} inconsistent tie-ins.") + " " + tn(plans.length, "Maps affected: 1.", "Maps affected: {n}.") + " " + t("Only the most consistent cluster will be kept."))}</div>`;
       html += `<div style="margin-bottom:10px">`;
       for(const p of plans){
         const mapName = escR(p.map.name||p.map.id);
         html += `<div style="padding:7px 0;border-bottom:1px solid #2a1000">`;
-        html += `<div style="color:#e2e8f0;font-weight:600">${mapName}</div>`;
-        html += `<div style="color:#94a3b8;font-size:11px;margin-top:2px">${escR(p.reason)}</div>`;
+        html += `<div style="color:var(--ps-text);font-weight:600">${mapName}</div>`;
+        html += `<div style="color:var(--ps-muted);font-size:11px;margin-top:2px">${escR(p.reason)}</div>`;
         if(p.removedTieIns.length){
           const rmN = p.removedTieIns.map(ti=>{ const rm=allM.find(x=>x.id===ti.ref_map_id); return `"${escR(rm?rm.name||rm.id:ti.ref_map_id||"?")}"`;});
-          html += `<div style="color:#f87171;font-size:11px;margin-top:2px">${escR(t("✕ Remove:"))} ${rmN.join(", ")}</div>`;
+          html += `<div style="color:var(--ps-text-bad);font-size:11px;margin-top:2px">${escR(t("✕ Remove:"))} ${rmN.join(", ")}</div>`;
         }
         if(p.keptTieIns.length){
           const kpN = p.keptTieIns.map(ti=>{ const km=allM.find(x=>x.id===ti.ref_map_id); return `"${escR(km?km.name||km.id:ti.ref_map_id||"?")}"`;});
-          html += `<div style="color:#52b788;font-size:11px;margin-top:2px">${escR(t("✔ Keep:"))} ${kpN.join(", ")}</div>`;
+          html += `<div style="color:var(--ps-text-accent);font-size:11px;margin-top:2px">${escR(t("✔ Keep:"))} ${kpN.join(", ")}</div>`;
         } else {
-          html += `<div style="color:#f59e0b;font-size:11px;margin-top:2px">${escR(t("All tie-ins removed (all conflict with saved position)"))}</div>`;
+          html += `<div style="color:var(--ps-text-amber);font-size:11px;margin-top:2px">${escR(t("All tie-ins removed (all conflict with saved position)"))}</div>`;
         }
         html += `</div>`;
       }
@@ -8126,7 +8126,7 @@ function _stack(ctx, maps, helpBtn){
   if(ctx.state.maps._stackFloorGap  === undefined) ctx.state.maps._stackFloorGap  = ctx.state.settings?.maps_iso_floor_gap ?? 200;
   if(ctx.state.maps._stackHorizGap  === undefined) ctx.state.maps._stackHorizGap  = ctx.state.settings?.maps_iso_horiz_gap ?? 0;
   const sortedIsoLevels = [...new Set(maps.map(m=>m.stack?.z_level||0))].sort((a,b)=>a-b);
-  const focusLbl = el("span",{style:"font-size:12px;color:#94a3b8;min-width:80px;display:inline-block"}, t("All floors"));
+  const focusLbl = el("span",{style:"font-size:12px;color:var(--ps-muted);min-width:80px;display:inline-block"}, t("All floors"));
   const focusSlider = document.createElement("input");
   focusSlider.type = "range"; focusSlider.min = "0"; focusSlider.max = String(sortedIsoLevels.length);
   focusSlider.style.cssText = "width:130px;accent-color:#52b788;vertical-align:middle;cursor:pointer";
@@ -8134,7 +8134,7 @@ function _stack(ctx, maps, helpBtn){
     : String(sortedIsoLevels.indexOf(ctx.state.maps._stackIsoFocus) + 1);
 
   // Layer spacing slider
-  const gapLbl = el("span",{style:"font-size:12px;color:#94a3b8;min-width:36px;display:inline-block;text-align:right"},
+  const gapLbl = el("span",{style:"font-size:12px;color:var(--ps-muted);min-width:36px;display:inline-block;text-align:right"},
     String(ctx.state.maps._stackFloorGap));
   const gapSlider = document.createElement("input");
   gapSlider.type = "range"; gapSlider.min = "60"; gapSlider.max = "340"; gapSlider.step = "10";
@@ -8142,14 +8142,14 @@ function _stack(ctx, maps, helpBtn){
   gapSlider.value = String(ctx.state.maps._stackFloorGap);
 
   // L/R horizontal offset slider
-  const horizLbl = el("span",{style:"font-size:12px;color:#94a3b8;min-width:36px;display:inline-block;text-align:right"},
+  const horizLbl = el("span",{style:"font-size:12px;color:var(--ps-muted);min-width:36px;display:inline-block;text-align:right"},
     String(ctx.state.maps._stackHorizGap));
   const horizSlider = document.createElement("input");
   horizSlider.type = "range"; horizSlider.min = "-120"; horizSlider.max = "120"; horizSlider.step = "10";
   horizSlider.style.cssText = "width:100px;accent-color:#52b788;vertical-align:middle;cursor:pointer";
   horizSlider.value = String(ctx.state.maps._stackHorizGap);
 
-  const isoWrap = el("div",{style:"margin-top:8px;overflow:auto;border-radius:8px;background:#071008;padding:8px"});
+  const isoWrap = el("div",{style:"margin-top:8px;overflow:auto;border-radius:8px;background:var(--ps-ground);padding:8px"});
   const rebuildIso = () => {
     isoWrap.innerHTML = _stackIsoSVG(maps, ctx, levelOptions, ctx.state.maps._stackIsoFocus, ctx.state.maps._stackFloorGap, ctx.state.maps._stackHorizGap);
   };
@@ -8179,14 +8179,14 @@ function _stack(ctx, maps, helpBtn){
   const persistentBtn = el("button",{
     class: "btn inline",
     style: ctx.state.maps._persistentPins
-      ? "background:#7f1d1d;border-color:#ef4444;color:#fca5a5;font-weight:700"
-      : "color:#94a3b8",
+      ? "background:#7f1d1d;border-color:#ef4444;color:var(--ps-text-rose);font-weight:700"
+      : "color:var(--ps-muted)",
     title: t("Show last-seen position of away objects as red target pins on the 3D map"),
     onclick: ()=>{
       ctx.state.maps._persistentPins = !ctx.state.maps._persistentPins;
       persistentBtn.style.cssText = ctx.state.maps._persistentPins
-        ? "background:#7f1d1d;border-color:#ef4444;color:#fca5a5;font-weight:700"
-        : "color:#94a3b8";
+        ? "background:#7f1d1d;border-color:#ef4444;color:var(--ps-text-rose);font-weight:700"
+        : "color:var(--ps-muted)";
       rebuildIso();
       rebuildPins();
     }
@@ -8324,15 +8324,15 @@ function _stack(ctx, maps, helpBtn){
   }
   if(roomRows.length){
     // By room name, as Overview's room list (views/data_table.js, T0389).
-    const th = "padding:5px 8px;color:#94a3b8;font-weight:500;text-align:left";
+    const th = "padding:5px 8px;color:var(--ps-muted);font-weight:500;text-align:left";
     const roomColorFn = ctx.helpers.roomColor;
     const stackRoomRow = (rr) => {
       const tr2 = document.createElement("tr");
       tr2.style.cssText = "border-bottom:1px solid #0f2017";
       tr2.innerHTML = `<td style="padding:5px 8px"><span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:${roomColorFn(rr.room)};vertical-align:middle"></span></td>
-        <td style="padding:5px 8px;font-weight:600;color:#e2e8f0">${esc(rr.room)}</td>
-        <td style="padding:5px 8px;color:#94a3b8">${esc(rr.floor)||"—"}</td>
-        <td style="padding:5px 8px;color:#94a3b8">${esc(rr.map)}</td>`;
+        <td style="padding:5px 8px;font-weight:600;color:var(--ps-text)">${esc(rr.room)}</td>
+        <td style="padding:5px 8px;color:var(--ps-muted)">${esc(rr.floor)||"—"}</td>
+        <td style="padding:5px 8px;color:var(--ps-muted)">${esc(rr.map)}</td>`;
       return tr2;
     };
     roomListPanel.appendChild(DT.sortableTable({ el, id: "maps-stack-rooms", rows: roomRows, row: stackRoomRow,
@@ -10038,11 +10038,11 @@ function _wireLightsPicker(ctx, isoDiv, svg, o, toVB) {
     hits.sort((a, b) => a.area - b.area);
 
     const menu = el("div", { class: "lpick", style:
-      "position:fixed;z-index:9999;background:#0a150e;border:1px solid #2d6a4f;"
+      "position:fixed;z-index:9999;background:var(--ps-bg);border:1px solid #2d6a4f;"
       + "border-radius:10px;padding:5px;box-shadow:0 10px 30px rgba(0,0,0,0.7);"
       + "max-height:260px;overflow:auto;min-width:196px" });
     menu.appendChild(el("div", { style:
-      "font-size:10px;color:#64748b;padding:3px 8px 6px;text-transform:uppercase;"
+      "font-size:10px;color:var(--ps-faint);padding:3px 8px 6px;text-transform:uppercase;"
       + "letter-spacing:0.07em;border-bottom:1px solid #16281d;margin-bottom:3px" },
       hits.length + " here · smallest first"));
     for (const h of hits) {
@@ -10412,7 +10412,7 @@ function _lightsTourCard(ctx, wrap, paid, place = paid){
     + "box-shadow:0 8px 28px rgba(0,0,0,.5)" });
 
   const head = el("div", { style: "display:flex;justify-content:space-between;align-items:center;margin-bottom:6px" }, [
-    el("span", { style: "font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:#5eead4;font-weight:700" },
+    el("span", { style: "font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--ps-text-teal);font-weight:700" },
       `Guide · ${tour.step} of ${steps.length}`),
     (() => { const x = el("button", { class: "btn inline", style: "font-size:11px;padding:1px 8px" }, "✕");
       x.addEventListener("click", dismiss);
@@ -10605,7 +10605,7 @@ function _lightsTab(ctx, maps, active) {
       _tierAtLeast(ctx.state.settings?.tier, "pro") ? (() => {
         const away = ctx.state._laWizard && ctx.state._laWizard.away;
         if (away) {
-          const back = el("button", { class: "btn inline", style: "font-size:11px;background:#1b4332;border-color:#52b788;color:#d8f3dc;font-weight:700",
+          const back = el("button", { class: "btn inline", style: "font-size:11px;background:#1b4332;border-color:var(--ps-accent-line);color:#d8f3dc;font-weight:700",
             title: "Back to the step you came from; it checks again what's done" }, "← Back to the setup wizard");
           back.addEventListener("click", () => {
             import(`./aboard_wizard.js${new URL(import.meta.url).search}`)
@@ -10660,14 +10660,14 @@ function _lightsTab(ctx, maps, active) {
         + (_lit || _addonAllowed(ctx.state.settings, "looks") ? ""
           : t("Showcase needs PadSpan Pro or the Looks pack add-on ({price}).", { price: _addonPrice("looks") }) + " ")
         + t("A key goes in Settings → Features → PadSpan licence once you have one.") + " "),
-      el("a", { href: _licBuyUrl(ctx.state.settings), target: "_blank", rel: "noopener", style: "color:#fbbf24;font-weight:700" },
+      el("a", { href: _licBuyUrl(ctx.state.settings), target: "_blank", rel: "noopener", style: "color:var(--ps-text-warn);font-weight:700" },
         "Get PadSpan Pro — " + _licPrice()),
       trialOfferFromCtx(ctx, "maps", { buy: false }),
     ]));
   }
   if (!place) {
     wrap.appendChild(el("div", { class: "card lv-tablecard", style: "padding:10px 12px;border:1px solid rgba(251,191,36,.45);box-shadow:0 0 18px rgba(251,191,36,.07);font-size:12px;margin-bottom:12px" }, [
-      el("span", { style: "font-weight:700;color:#fbbf24" }, "Free lighting map. "),
+      el("span", { style: "font-weight:700;color:var(--ps-text-warn)" }, "Free lighting map. "),
       el("span", { class: "muted" },
         "Placing each light where it really is, with its size and angle, needs PadSpan Pro. "
         // The light design tools are Advanced smart lighting's too, Showcase the Looks pack's (lights_map.js lightsHostForTier).
@@ -10677,7 +10677,7 @@ function _lightsTab(ctx, maps, active) {
         + (_addonAllowed(ctx.state.settings, "looks") || _addonAllowed(ctx.state.settings, "lighting") ? ""
           : "Showcase needs PadSpan Pro or the Looks pack add-on (" + _addonPrice("looks") + "). ")
         + "Already have a key? Enter it in " + _LIC_PATH + ". "),
-      el("a", { href: _licBuyUrl(ctx.state.settings), target: "_blank", rel: "noopener", style: "color:#fbbf24;font-weight:700" },
+      el("a", { href: _licBuyUrl(ctx.state.settings), target: "_blank", rel: "noopener", style: "color:var(--ps-text-warn);font-weight:700" },
         "Get PadSpan Pro \u2014 " + _licPrice()),
       // Want to see it on your own house first? The trial, right here. The
       // banner keeps its own Buy link above, so the card's is off. Counted
@@ -10970,7 +10970,7 @@ function _lightsTab(ctx, maps, active) {
   const dirtyEids = Object.keys(mapState._lightsDraftM || {});
   if (dirtyEids.length) {
     const bar = el("div", { class: "card lv-tablecard", style: "display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 12px;border:1px solid rgba(251,191,36,.5);box-shadow:0 0 18px rgba(251,191,36,.08);margin-bottom:12px" }, [
-      el("span", { style: "font-size:12px;color:#fbbf24;font-weight:600" },
+      el("span", { style: "font-size:12px;color:var(--ps-text-warn);font-weight:600" },
         `${dirtyEids.length} unsaved light placement${dirtyEids.length !== 1 ? "s" : ""}`),
       // lv-btn-big (2026-09-21: "the save button should be bigger")
       // — this is the one button that actually commits placed fixtures;
@@ -11054,7 +11054,7 @@ function _lightsTab(ctx, maps, active) {
   if (mapState._doorCircleEid && mapState._doorCircleM) {
     const doorL = lightsByEid[mapState._doorCircleEid];
     const doorBar = el("div", { class: "card lv-tablecard", style: "display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 12px;border:1px solid rgba(251,191,36,.5);box-shadow:0 0 18px rgba(251,191,36,.08);margin-bottom:12px" }, [
-      el("span", { style: "font-size:12px;color:#fbbf24;font-weight:600" },
+      el("span", { style: "font-size:12px;color:var(--ps-text-warn);font-weight:600" },
         `Unsaved door/window opening — ${doorL ? `${doorL.code} ${doorL.friendly_name}` : mapState._doorCircleEid}`),
       el("button", { class: "btn inline primary", onclick: async (e) => {
         const btn = e.currentTarget;
@@ -12296,21 +12296,21 @@ function _hiddenPinsNote(ctx, rxKeys, bkKeys, scanDraft, bkDraft) {
     ctx.actions.renderRooms();
   };
   const box = el("details", { "data-hidden-pins": "",
-    style: "margin-top:8px;padding:6px 10px;border-radius:6px;background:#1a1f2a;border:1px solid #475569;font-size:12px;color:#cbd5e1;line-height:1.5" });
+    style: "margin-top:8px;padding:6px 10px;border-radius:6px;background:#1a1f2a;border:1px solid #475569;font-size:12px;color:var(--ps-text-soft);line-height:1.5" });
   box.appendChild(el("summary", { style: "cursor:pointer" },
     tn(rows.length, "{n} pin with only an address is not drawn", "{n} pins with only an address are not drawn")));
-  box.appendChild(el("div", { style: "color:#94a3b8;margin:4px 0" },
+  box.appendChild(el("div", { style: "color:var(--ps-muted);margin:4px 0" },
     t("No name is known for these, so nobody can tell where they belong. Remove takes away the saved place of one that Home Assistant no longer lists.")));
   for (const r of rows) {
     box.appendChild(el("div", { style: "display:flex;align-items:center;gap:8px;flex-wrap:wrap" }, [
       el("span", { class: "mono" }, r.id),
       el("span", { class: "muted" }, r.kind),
-      r.gone ? el("button", { type: "button", class: "btn inline", style: "font-size:10px;padding:0 6px;color:#f87171;border-color:#7f1d1d",
+      r.gone ? el("button", { type: "button", class: "btn inline", style: "font-size:10px;padding:0 6px;color:var(--ps-text-bad);border-color:var(--ps-bad-line)",
         onclick: (ev) => { ev.stopPropagation(); run([r]); } }, t("Remove")) : null,
     ].filter(Boolean)));
   }
   if (gone.length > 1) {
-    box.appendChild(el("button", { type: "button", class: "btn inline", style: "margin-top:6px;font-size:11px;color:#f87171;border-color:#7f1d1d",
+    box.appendChild(el("button", { type: "button", class: "btn inline", style: "margin-top:6px;font-size:11px;color:var(--ps-text-bad);border-color:var(--ps-bad-line)",
       onclick: (ev) => { ev.stopPropagation(); run(gone); } }, t("Remove all {n}", { n: gone.length })));
   }
   return box;
@@ -12323,9 +12323,9 @@ function _overlapNote(ctx, roomsM, hint) {
   const ms = ctx.state.maps, key = JSON.stringify(roomsM);
   const fill = (b, pairs) => {
     if (!pairs.length) return;
-    b.setAttribute("style", "margin-top:8px;padding:6px 10px;border-radius:6px;background:#2a1a0a;border:1px solid #d97706;font-size:12px;color:#fbbf24;line-height:1.5");
+    b.setAttribute("style", "margin-top:8px;padding:6px 10px;border-radius:6px;background:#2a1a0a;border:1px solid #d97706;font-size:12px;color:var(--ps-text-warn);line-height:1.5");
     for (const [a, c] of pairs) b.appendChild(el("div", {}, t("{a} and {b} overlap, so the walls between them can't be drawn.", { a, b: c })));
-    b.appendChild(el("div", { style: "color:#94a3b8" }, hint));
+    b.appendChild(el("div", { style: "color:var(--ps-muted)" }, hint));
   };
   let ask = ms._overlapAsk;
   if (!ask || ask.key !== key) {
@@ -12654,7 +12654,7 @@ function _roomsTab(ctx, maps) {
     const addRow = el("div", { style: "display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px" });
     const nameIn = el("input", {
       type: "text", placeholder: t("New room name"),
-      style: "width:150px;box-sizing:content-box;background:#0a150e;color:#e2e8f0;border:1px solid #2d5a3d;border-radius:4px;padding:3px 8px;font-size:12px",
+      style: "width:150px;box-sizing:content-box;background:var(--ps-bg);color:var(--ps-text);border:1px solid #2d5a3d;border-radius:4px;padding:3px 8px;font-size:12px",
     });
     addRow.appendChild(nameIn);
     addRow.appendChild(el("button", {
@@ -13091,7 +13091,7 @@ function _roomsTab(ctx, maps) {
     }
     if (truth === "blended") {
       // Which layouts feed the average — the user decides what's credible.
-      const srcRow = el("div", { style: "display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:11px;color:#94a3b8;margin-left:8px" });
+      const srcRow = el("div", { style: "display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:11px;color:var(--ps-muted);margin-left:8px" });
       srcRow.appendChild(el("span", {}, t("averaging:")));
       const srcs = [["fabric", t("Saved layout"), Object.keys(fabricDraft).length > 0],
                     ["transforms", t("Placements"), !!candidates.transforms]];
@@ -13113,7 +13113,7 @@ function _roomsTab(ctx, maps) {
       selRow.appendChild(srcRow);
     }
     if (truthCache && truthCache.no_world_frame_reason) {
-      selRow.appendChild(el("span", { class: "muted", style: "font-size:10px;color:#f87171" },
+      selRow.appendChild(el("span", { class: "muted", style: "font-size:10px;color:var(--ps-text-bad)" },
         t("no world frame — {why}", { why: truthCache.no_world_frame_reason })));
     }
     if (!truthCache && mapState._roomsTruthLoading) {
@@ -13129,7 +13129,7 @@ function _roomsTab(ctx, maps) {
     const _recon = (truthCache && truthCache.reconcilable) || [];
     if (_recon.length) {
       const rRow = el("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0 8px;padding:8px 10px;background:rgba(245,158,11,.06);border:1px solid #f59e0b33;border-radius:8px" });
-      rRow.appendChild(el("span", { style: "font-size:11px;color:#f59e0b" },
+      rRow.appendChild(el("span", { style: "font-size:11px;color:var(--ps-text-amber)" },
         tn(_recon.length, "⚠ 1 room built from a map whose placement has since changed: {rooms}", "⚠ {n} rooms built from a map whose placement has since changed: {rooms}", { rooms: _recon.map(r => r.room).join(", ") })));
       rRow.appendChild(el("button", {
         class: "btn inline",
@@ -13164,7 +13164,7 @@ function _roomsTab(ctx, maps) {
     if (_dvg.length) {
       const dRow = el("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0 8px;padding:8px 10px;background:rgba(245,158,11,.06);border:1px solid #f59e0b33;border-radius:8px" });
       for (const d of _dvg) {
-        dRow.appendChild(el("span", { style: "font-size:11px;color:#f59e0b" },
+        dRow.appendChild(el("span", { style: "font-size:11px;color:var(--ps-text-amber)" },
           t("⚠ “{map}”: its trace and the saved rooms differ by one shared factor (×{x} across, ×{y} down) — one of the two predates a map change.", { map: d.map_name, x: d.ratio_x, y: d.ratio_y })));
       }
       dRow.appendChild(el("span", { class: "muted", style: "font-size:10px" },
@@ -13210,21 +13210,21 @@ function _roomsTab(ctx, maps) {
       ? t("◫ Stacked comparison ({layouts}) — solid/dashed/dotted per layout", { layouts: _blendLabeledSets().map(s => s.label).join(" + ") })
       : t("👁 {layout} — editable; nothing saved until you commit", { layout: candidates[truth].label })));
   }
-  readout.appendChild(el("span", { class: "mono", style: "color:#94a3b8" },
+  readout.appendChild(el("span", { class: "mono", style: "color:var(--ps-muted)" },
     tn(geoms.length, "1 room", "{n} rooms") + " · " + tn(rxCount, "1 receiver", "{n} receivers") + " · " + t("footprint {w}m × {h}m", { w: (bbox.width).toFixed(1), h: (bbox.height).toFixed(1) })));
   const movedCount = movedScanners.length + movedBeacons.length + movedBarriers.length;
   if (movedCount) {
-    readout.appendChild(el("span", { class: "mono", style: "color:#fbbf24" },
+    readout.appendChild(el("span", { class: "mono", style: "color:var(--ps-text-warn)" },
       t("{n} moved", { n: movedCount })));
   }
   if (geoms.length) {
     readout.appendChild(el("span", {
       class: "mono",
-      style: clusters > 1 ? "color:#f87171;font-weight:700" : "color:#52b788",
+      style: clusters > 1 ? "color:var(--ps-text-bad);font-weight:700" : "color:var(--ps-text-accent)",
     }, clusters > 1 ? t("⚠ {n} disconnected clusters", { n: clusters }) : t("✓ 1 connected cluster")));
   }
   if (sel.size) readout.appendChild(el("span", { class: "mono", style: "color:#e879f9" }, t("{n} selected", { n: sel.size })));
-  if (changedRooms.length) readout.appendChild(el("span", { class: "mono", style: "color:#fbbf24" }, t("{n} unsaved", { n: changedRooms.length })));
+  if (changedRooms.length) readout.appendChild(el("span", { class: "mono", style: "color:var(--ps-text-warn)" }, t("{n} unsaved", { n: changedRooms.length })));
   card.appendChild(readout);
   if (hiddenRx.size || hiddenBk.size) card.appendChild(_hiddenPinsNote(ctx, [...hiddenRx], [...hiddenBk], scanDraft, bkDraft));
   // Rooms of this floor drawn over each other, as they stand in the draft on screen (the report's own check).
@@ -13492,7 +13492,7 @@ ${p.x_m.toFixed(2)}, ${p.y_m.toFixed(2)} m — drag to place`,
       const cap = el("div", {
         style: `position:absolute;left:${((p.x_m - bbox.minX) / bbox.width * 100).toFixed(3)}%;` +
           `top:${((p.y_m - bbox.minY) / bbox.height * 100).toFixed(3)}%;` +
-          `transform:translate(-50%,10px);color:#cbd5e1;font-size:10px;pointer-events:none;` +
+          `transform:translate(-50%,10px);color:var(--ps-text-soft);font-size:10px;pointer-events:none;` +
           `white-space:nowrap;font-family:system-ui,sans-serif;z-index:4;` +
           `text-shadow:0 1px 2px rgba(0,0,0,.8)`,
       }, label);
@@ -13520,7 +13520,7 @@ ${p.x_m.toFixed(2)}, ${p.y_m.toFixed(2)} m — drag to place`,
           title: t("Remove"),
           style: `position:absolute;left:${((p.x_m - bbox.minX) / bbox.width * 100).toFixed(3)}%;` +
             `top:${((p.y_m - bbox.minY) / bbox.height * 100).toFixed(3)}%;` +
-            `transform:translate(-50%,24px);font-size:10px;padding:0 6px;color:#f87171;border-color:#7f1d1d;` +
+            `transform:translate(-50%,24px);font-size:10px;padding:0 6px;color:var(--ps-text-bad);border-color:var(--ps-bad-line);` +
             `pointer-events:auto;z-index:5`,
           onclick: async (ev) => {
             ev.stopPropagation();
@@ -13564,9 +13564,9 @@ ${p.x_m.toFixed(2)}, ${p.y_m.toFixed(2)} m — drag to place`,
         const color = res.delta > 0.05 ? "#52b788" : (res.delta < -0.05 ? "#f87171" : "#94a3b8");
         whatIfScore.innerHTML = "";
         whatIfScore.appendChild(el("div", {
-          style: "font-size:12px;padding:8px;background:#0a150e;border:1px solid #2d5a3d;border-radius:8px",
+          style: "font-size:12px;padding:8px;background:var(--ps-bg);border:1px solid #2d5a3d;border-radius:8px",
         }, [
-          el("span", { style: "color:#94a3b8" }, t("Room-discrimination score: ")),
+          el("span", { style: "color:var(--ps-muted)" }, t("Room-discrimination score: ")),
           el("span", {}, `${res.baseline} dB → ${res.withGhost} dB `),
           el("span", { style: `color:${color};font-weight:700` }, `(${sign}${res.delta} dB)`),
           !res.pairs.length ? el("div", { class: "muted", style: "font-size:11px;margin-top:2px" },
@@ -13639,7 +13639,7 @@ ${p.x_m.toFixed(2)}, ${p.y_m.toFixed(2)} m — drag to place`,
         title: t("Delete \"{wall}\"", { wall: bar.name || t("barrier") }),
         style: `position:absolute;left:${((p0[0] - bbox.minX) / bbox.width * 100).toFixed(3)}%;` +
           `top:${((p0[1] - bbox.minY) / bbox.height * 100).toFixed(3)}%;` +
-          `transform:translate(-50%,-18px);color:#f87171;font-size:11px;font-weight:700;` +
+          `transform:translate(-50%,-18px);color:var(--ps-text-bad);font-size:11px;font-weight:700;` +
           `pointer-events:auto;cursor:pointer;z-index:5;font-family:system-ui,sans-serif;` +
           `text-shadow:0 1px 2px rgba(0,0,0,.9)`,
         onclick: async (ev) => {
@@ -13702,7 +13702,7 @@ ${p.x_m.toFixed(2)}, ${p.y_m.toFixed(2)} m — drag to pin`,
           title: t("Remove"),
           style: `position:absolute;left:${((p.x_m - bbox.minX) / bbox.width * 100).toFixed(3)}%;` +
             `top:${((p.y_m - bbox.minY) / bbox.height * 100).toFixed(3)}%;` +
-            `transform:translate(-50%,24px);font-size:10px;padding:0 6px;color:#f87171;border-color:#7f1d1d;` +
+            `transform:translate(-50%,24px);font-size:10px;padding:0 6px;color:var(--ps-text-bad);border-color:var(--ps-bad-line);` +
             `pointer-events:auto;z-index:5`,
           onclick: async (ev) => {
             ev.stopPropagation();
@@ -13766,7 +13766,7 @@ ${p.x_m.toFixed(2)}, ${p.y_m.toFixed(2)} m — drag to pin`,
           add.setAttribute("data-room-corner-add", String(i));
           add.style.cssText = `position:absolute;left:${((mx - bbox.minX) / bbox.width * 100).toFixed(3)}%;top:${((my - bbox.minY) / bbox.height * 100).toFixed(3)}%;` +
             `width:12px;height:12px;line-height:11px;text-align:center;font:700 11px system-ui,sans-serif;color:#e879f9;transform:translate(-50%,-50%);` +
-            `border-radius:3px;background:#0a150e;border:1px dashed #e879f9;cursor:copy;z-index:4;pointer-events:auto`;
+            `border-radius:3px;background:var(--ps-bg);border:1px dashed #e879f9;cursor:copy;z-index:4;pointer-events:auto`;
           add.addEventListener("mousedown", (ev) => {
             if (ev.button !== 0) return;
             ev.stopPropagation();
@@ -13784,7 +13784,7 @@ ${p.x_m.toFixed(2)}, ${p.y_m.toFixed(2)} m — drag to pin`,
     // Straighten edges (room_snap.js): every outline on this floor, in metres, square to the floor's own walls (a
     // floor placed a degree or two turned is straightened to itself, not bent level); a corner rooms share moves for all.
     if (!blendStacked) {
-      card.appendChild(el("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px;font-size:11px;color:#94a3b8" }, [
+      card.appendChild(el("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px;font-size:11px;color:var(--ps-muted)" }, [
         el("button", { class: "btn inline", "data-room-straighten": "layout", title: t("Make every edge that is less than 5 cm out of square with this floor's walls straight"), onclick: () => {
           const polys = Object.fromEntries(Object.entries(draft).filter(([, o]) => o && o.type === "poly" && Array.isArray(o.points_m) && o.points_m.length >= 3)
             .map(([rn, o]) => [rn, o.points_m]));
@@ -13805,8 +13805,8 @@ ${p.x_m.toFixed(2)}, ${p.y_m.toFixed(2)} m — drag to pin`,
     // A mis-scaled cluster (the fallback-transform disease) needs a group
     // scale to fix — per-vertex dragging can't realistically resize 5 rooms.
     if (sel.size) {
-      const tools = el("div", { style: "display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:8px 10px;background:#0a150e;border-radius:6px;margin-top:8px;font-size:12px" });
-      tools.appendChild(el("span", { style: "color:#94a3b8" }, t("Group of {n}:", { n: sel.size })));
+      const tools = el("div", { style: "display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:8px 10px;background:var(--ps-bg);border-radius:6px;margin-top:8px;font-size:12px" });
+      tools.appendChild(el("span", { style: "color:var(--ps-muted)" }, t("Group of {n}:", { n: sel.size })));
       const selCentroid = () => {
         let sx = 0, sy = 0, n = 0;
         for (const rn of sel) { const [cx, cy] = _geomCentroid(draft[rn]); sx += cx; sy += cy; n++; }
@@ -13822,16 +13822,16 @@ ${p.x_m.toFixed(2)}, ${p.y_m.toFixed(2)} m — drag to pin`,
         ctx.actions.renderRooms();
       };
       const scaleIn = el("input", { type: "number", value: "1.0", step: "0.05", min: "0.05", max: "20",
-        style: "width:64px;background:#0a150e;color:#e2e8f0;border:1px solid #2d5a3d;border-radius:4px;padding:3px 6px" });
-      tools.appendChild(el("label", { style: "display:flex;gap:6px;align-items:center;color:#94a3b8" }, [t("Scale ×"), scaleIn]));
+        style: "width:64px;background:var(--ps-bg);color:var(--ps-text);border:1px solid #2d5a3d;border-radius:4px;padding:3px 6px" });
+      tools.appendChild(el("label", { style: "display:flex;gap:6px;align-items:center;color:var(--ps-muted)" }, [t("Scale ×"), scaleIn]));
       tools.appendChild(el("button", { class: "btn inline", onclick: () => {
         const k = parseFloat(scaleIn.value);
         if (!isFinite(k) || k <= 0) { ctx.toast(t("Enter a valid scale factor")); return; }
         applyXform((x, y) => [x * k, y * k], (r) => r * k);
       } }, t("Apply")));
       const rotIn = el("input", { type: "number", value: "0", step: "1", min: "-359", max: "359",
-        style: "width:64px;background:#0a150e;color:#e2e8f0;border:1px solid #2d5a3d;border-radius:4px;padding:3px 6px" });
-      tools.appendChild(el("label", { style: "display:flex;gap:6px;align-items:center;color:#94a3b8" }, [t("Rotate °"), rotIn]));
+        style: "width:64px;background:var(--ps-bg);color:var(--ps-text);border:1px solid #2d5a3d;border-radius:4px;padding:3px 6px" });
+      tools.appendChild(el("label", { style: "display:flex;gap:6px;align-items:center;color:var(--ps-muted)" }, [t("Rotate °"), rotIn]));
       tools.appendChild(el("button", { class: "btn inline", onclick: () => {
         const deg = parseFloat(rotIn.value);
         if (!isFinite(deg)) { ctx.toast(t("Enter a valid angle")); return; }
@@ -13845,9 +13845,9 @@ ${p.x_m.toFixed(2)}, ${p.y_m.toFixed(2)} m — drag to pin`,
       if (sel.size >= 2 && !previewing) {
         const m = _roomsMergeable(sel, draft, _changed);
         const keepSel = el("select", { "data-rooms-merge-keep": "", title: t("The room that keeps its name"),
-          style: "background:#0a150e;color:#e2e8f0;border:1px solid #2d5a3d;border-radius:4px;padding:3px 6px" },
+          style: "background:var(--ps-bg);color:var(--ps-text);border:1px solid #2d5a3d;border-radius:4px;padding:3px 6px" },
           [...sel].map(r => el("option", { value: r }, r)));
-        tools.appendChild(el("label", { style: "display:flex;gap:6px;align-items:center;color:#94a3b8" }, [t("Merge into"), keepSel]));
+        tools.appendChild(el("label", { style: "display:flex;gap:6px;align-items:center;color:var(--ps-muted)" }, [t("Merge into"), keepSel]));
         const mb = el("button", { class: "btn inline", "data-rooms-merge": "", title: m.ok ? t("One outline round them all; the others are deleted") : m.why, onclick: async (e) => {
           if (!m.ok) { ctx.toast(m.why, true); return; }
           const keep = keepSel.value, others = [...sel].filter(r => r !== keep);
@@ -13881,8 +13881,8 @@ ${p.x_m.toFixed(2)}, ${p.y_m.toFixed(2)} m — drag to pin`,
         const curH = ctx.state.model?.room_meta?.[only]?.height_m;
         const hIn = el("input", { type: "number", min: "1.5", max: "30", step: "0.1", value: curH != null ? String(curH) : "",
           placeholder: t("floor's, {m}", { m: flH }), title: t("For a room taller than its floor (a double-height living room, a hall under a mezzanine): floor to roof for this room only. A height at or below the floor's is drawn as the floor's. Blank = the floor's height (Floor Heights)."),
-          style: "width:84px;background:#0a150e;color:#e2e8f0;border:1px solid #2d5a3d;border-radius:4px;padding:3px 6px" });
-        tools.appendChild(el("label", { style: "display:flex;gap:6px;align-items:center;color:#94a3b8" }, [t("Rises to (m)"), hIn]));
+          style: "width:84px;background:var(--ps-bg);color:var(--ps-text);border:1px solid #2d5a3d;border-radius:4px;padding:3px 6px" });
+        tools.appendChild(el("label", { style: "display:flex;gap:6px;align-items:center;color:var(--ps-muted)" }, [t("Rises to (m)"), hIn]));
         tools.appendChild(el("button", { class: "btn inline", onclick: async () => {
           const raw = String(hIn.value || "").trim(), v = raw === "" ? null : parseFloat(raw);
           if (v !== null && !(isFinite(v) && v >= 1.5 && v <= 30)) { ctx.toast(t("Enter a height in metres (1.5 to 30), or leave it blank for the floor's"), true); return; }
@@ -13902,7 +13902,7 @@ ${p.x_m.toFixed(2)}, ${p.y_m.toFixed(2)} m — drag to pin`,
         const curR = ctx.state.model?.room_meta?.[only]?.floor_raise_m;
         const rIn = el("input", { type: "number", min: "-1.5", max: "3", step: "0.05", value: curR != null ? String(curR) : "", placeholder: "0",
           title: t("For a split level: how far this room's floor sits above the rest of its floor (an office up a longer flight than the bedrooms beside it), or below it with a minus (a step-down living room). Live Aboard draws the room that much higher or lower, and stairs reaching it climb that much further. Blank or 0: level with its floor."),
-          style: "width:72px;background:#0a150e;color:#e2e8f0;border:1px solid #2d5a3d;border-radius:4px;padding:3px 6px" });
+          style: "width:72px;background:var(--ps-bg);color:var(--ps-text);border:1px solid #2d5a3d;border-radius:4px;padding:3px 6px" });
         const rSet = el("button", { class: "btn inline", onclick: async () => {
           const raw = String(rIn.value || "").trim(), v = raw === "" ? null : parseFloat(raw);
           if (v !== null && !(isFinite(v) && v >= -1.5 && v <= 3)) { ctx.toast(t("Enter how far up in metres (up to 3, or down to -1.5), or leave it blank"), true); return; }
@@ -13914,14 +13914,14 @@ ${p.x_m.toFixed(2)}, ${p.y_m.toFixed(2)} m — drag to pin`,
             ctx.actions.renderRooms();
           } catch (err) { ctx.toast(t("Not saved: {why}", { why: ctx.helpers.errorText(err) }), true); }
         } }, t("Set"));
-        const rRow = el("label", { style: `display:${curR ? "flex" : "none"};gap:6px;align-items:center;color:#94a3b8` }, [t("Floor up (+) or down (−), m"), rIn, rSet]);
+        const rRow = el("label", { style: `display:${curR ? "flex" : "none"};gap:6px;align-items:center;color:var(--ps-muted)` }, [t("Floor up (+) or down (−), m"), rIn, rSet]);
         const rLink = el("button", { class: "btn inline", title: t("Only for a split-level house: this room's floor higher or lower than the rest of its floor"),
-          style: `display:${curR ? "none" : ""};background:none;border:none;color:#64748b;font-size:11px;padding:2px 4px;text-decoration:underline`,
+          style: `display:${curR ? "none" : ""};background:none;border:none;color:var(--ps-faint);font-size:11px;padding:2px 4px;text-decoration:underline`,
           onclick: () => { rRow.style.display = "flex"; rLink.style.display = "none"; } }, t("Split level…"));
         tools.appendChild(rLink);
         tools.appendChild(rRow);
         tools.appendChild(el("button", {
-          class: "btn inline", style: "color:#f87171;border-color:#f8717140",
+          class: "btn inline", style: "color:var(--ps-text-bad);border-color:#f8717140",
           onclick: async () => {
             if (!(await ask(ctx, { danger: true, yes: t("Delete"), text: t("Delete room \"{room}\" from the layout? Its shape, adjacency and receiver assignments go with it.", { room: only }) }))) return;
             try {
@@ -14152,12 +14152,12 @@ ${p.x_m.toFixed(2)}, ${p.y_m.toFixed(2)} m — drag to pin`,
   // choose and nothing to warn about.
   const placeRows = (truthCache && truthCache.placements || []).filter(a => a.system);
   if (placeRows.length) {
-    const aCard = el("div", { style: "margin-top:10px;padding:10px;background:#0a150e;border-radius:6px" });
-    aCard.appendChild(el("div", { style: "font-weight:700;font-size:12px;color:#94a3b8;text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px" },
+    const aCard = el("div", { style: "margin-top:10px;padding:10px;background:var(--ps-bg);border-radius:6px" });
+    aCard.appendChild(el("div", { style: "font-weight:700;font-size:12px;color:var(--ps-muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px" },
       t("Map placements")));
     const tbl = el("div", { style: "display:grid;grid-template-columns:1fr auto auto auto;gap:3px 12px;font-size:11px;align-items:center" });
     for (const h of [t("Map"), t("Placed at"), "", ""]) {
-      tbl.appendChild(el("div", { style: "font-weight:600;color:#64748b;font-size:10px;text-transform:uppercase" }, h));
+      tbl.appendChild(el("div", { style: "font-weight:600;color:var(--ps-faint);font-size:10px;text-transform:uppercase" }, h));
     }
     const fmt = (t) => t && t.scale_x_m != null
       ? `${Number(t.scale_x_m).toFixed(1)}×${Number(t.scale_y_m).toFixed(1)}m @ (${Number(t.origin_x_m).toFixed(1)}, ${Number(t.origin_y_m).toFixed(1)})`
@@ -14165,7 +14165,7 @@ ${p.x_m.toFixed(2)}, ${p.y_m.toFixed(2)} m — drag to pin`,
     for (const a of placeRows) {
       const showing = mapState._roomsAlignPreview === a.map_id;
       const fault = a.geometry_fault;
-      tbl.appendChild(el("div", { style: "color:#e2e8f0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" },
+      tbl.appendChild(el("div", { style: "color:var(--ps-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap" },
         a.name + (a.system && a.system.measured ? " 📏" : "")));
       tbl.appendChild(el("div", { class: "mono", style: `color:${fault ? "#f87171" : "#52b788"}` }, fmt(a.system)));
       tbl.appendChild(el("button", {
@@ -14182,11 +14182,11 @@ ${p.x_m.toFixed(2)}, ${p.y_m.toFixed(2)} m — drag to pin`,
       // "measure this map" or "this record is damaged" — so the row says what
       // is wrong and the Health tab says what to do about it.
       tbl.appendChild(fault
-        ? el("div", { style: "color:#f87171;font-size:10px" },
+        ? el("div", { style: "color:var(--ps-text-bad);font-size:10px" },
             (fault.terms || []).includes("unreadable") ? t("⚠ unreadable record")
             : (fault.terms || []).includes("unplaced") ? t("not placed")
             : "⚠ " + (fault.terms || []).join(", "))
-        : el("div", { style: "color:#52b788;font-size:10px" }, "✓"));
+        : el("div", { style: "color:var(--ps-text-accent);font-size:10px" }, "✓"));
     }
     aCard.appendChild(tbl);
     card.appendChild(aCard);

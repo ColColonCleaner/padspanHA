@@ -108,7 +108,7 @@ function _dotNow(ctx) {
     red ? t("Something is broken") : t("Something needs attention")));
   for (const is of issues) {
     card.appendChild(el("div", { "data-health-issue": is.id, style: "display:flex;align-items:center;gap:8px;padding:3px 0;font-size:12px" }, [
-      el("span", { style: "flex:1;min-width:0;color:#e2e8f0" }, is.text + "."),
+      el("span", { style: "flex:1;min-width:0;color:var(--ps-text)" }, is.text + "."),
       _goButton(ctx, is.go),
     ].filter(Boolean)));
   }
@@ -160,7 +160,7 @@ export function render(ctx){
       el("div",{class:"mono"}, refreshMs === null ? t("Refresh: loading…") : t("Refresh: {ms}ms", { ms: refreshMs })),
       // The live poll's failure (panel.js _notePollError), while polls fail in a row (T0389).
       (ctx.state.timing.pollFailStreak && ctx.state.timing.lastPollError)
-        ? el("div",{class:"mono","data-poll-error":"",style:"color:#f87171;overflow-wrap:anywhere"},
+        ? el("div",{class:"mono","data-poll-error":"",style:"color:var(--ps-text-bad);overflow-wrap:anywhere"},
           t("The live poll failed {n} times in a row. Last error: {message} ({where})", {
             n: ctx.state.timing.pollFailStreak,
             message: ctx.state.timing.lastPollError.message,
@@ -213,7 +213,7 @@ export function render(ctx){
     const tbl = el("div",{style:"display:grid;grid-template-columns:auto 1fr auto auto auto;gap:4px 10px;font-size:11px;align-items:center"});
     // Header
     for(const h of ["",t("Receiver"),t("Room"),t("Agreement"),t("Reliability")]){
-      tbl.appendChild(el("div",{style:"font-weight:600;color:#94a3b8;font-size:10px;text-transform:uppercase"},h));
+      tbl.appendChild(el("div",{style:"font-weight:600;color:var(--ps-muted);font-size:10px;text-transform:uppercase"},h));
     }
     for(const [src, d] of entries){
       const rel = d.reliability;
@@ -238,10 +238,10 @@ export function render(ctx){
     // install or newly-added scanner.
     const bad = entries.filter(([,d]) => d.reliability < 0.7 && d.polls >= 12);
     if(bad.length){
-      const warn = el("div",{style:"margin-top:8px;padding:8px;background:rgba(248,113,113,.08);border:1px solid rgba(248,113,113,.2);border-radius:6px;font-size:11px;color:#fca5a5"});
+      const warn = el("div",{style:"margin-top:8px;padding:8px;background:rgba(248,113,113,.08);border:1px solid rgba(248,113,113,.2);border-radius:6px;font-size:11px;color:var(--ps-text-rose)"});
       warn.innerHTML = `<b>\u26a0 ${_escHtml(tn(bad.length, "1 receiver often points to a different room than the others", "{n} receivers often point to a different room than the others"))}</b><br>` +
         bad.map(([src,d]) => _escHtml(t("{name} ({pct}% agreement)", { name: nameMap[src]||src, pct: d.agree_pct }))).join(", ") +
-        `<br><span style="color:#94a3b8;font-size:10px">${_escHtml(t("Check that each is in the right room in Home Assistant and where it is mounted. If it hears devices louder or quieter than it should, change its signal adjustment on the Receivers page. (Each has a reliability below 0.7.)"))}</span>`;
+        `<br><span style="color:var(--ps-muted);font-size:10px">${_escHtml(t("Check that each is in the right room in Home Assistant and where it is mounted. If it hears devices louder or quieter than it should, change its signal adjustment on the Receivers page. (Each has a reliability below 0.7.)"))}</span>`;
       shCard.appendChild(warn);
     }
     root.appendChild(shCard);
@@ -249,7 +249,7 @@ export function render(ctx){
 
   // ── Fabric Health (Phase 1-3 decoupling) ────────────────────────────────
   root.appendChild(el("div",{style:"display:flex;align-items:center;gap:8px;margin-top:16px"},[
-    el("div",{style:"font-weight:700;font-size:14px;color:#52b788"},t("Room and receiver layout")),
+    el("div",{style:"font-weight:700;font-size:14px;color:var(--ps-text-accent)"},t("Room and receiver layout")),
   ]));
   const fabricContainer = el("div",{id:"health-fabric",style:"margin-top:8px"});
   root.appendChild(fabricContainer);
@@ -257,7 +257,7 @@ export function render(ctx){
 
   // ── Phase 4: System Critics ─────────────────────────────────────────────
   root.appendChild(el("div",{style:"display:flex;align-items:center;gap:8px;margin-top:16px"},[
-    el("div",{style:"font-weight:700;font-size:14px;color:#52b788"},t("Problems found")),
+    el("div",{style:"font-weight:700;font-size:14px;color:var(--ps-text-accent)"},t("Problems found")),
     ctx.helpers.helpBtn("health_critics"),
   ]));
   const criticsContainer = el("div",{id:"health-critics",style:"margin-top:8px"});
@@ -297,7 +297,7 @@ async function _fetchAndRenderBrightImport(ctx, container) {
       ? t("Bright holds {what} (stores: {files}).", { what: srcHas.join(", "), files: st.files.join(", ") })
       : t("Bright's stores are here ({files}) but hold no house yet.", { files: st.files.join(", ") })));
   if (st.done_at) {
-    card.appendChild(el("div",{style:"margin-top:8px;font-size:12px;color:#52b788"},
+    card.appendChild(el("div",{style:"margin-top:8px;font-size:12px;color:var(--ps-text-accent)"},
       t("Imported into PadSpan HA on {when}. When the house looks right here, remove PadSpan Bright.", { when: new Date(st.done_at).toLocaleString() })));
     container.appendChild(card);
     return;
@@ -306,12 +306,12 @@ async function _fetchAndRenderBrightImport(ctx, container) {
   card.appendChild(el("div",{class:"muted",style:"margin-top:8px;font-size:12px"},
     t("Import copies Bright's floors, rooms, walls, placed lights, maps and settings into PadSpan HA. A backup of this install's stores is taken first (Backup / Restore). It only runs into an empty house and never merges. PadSpan HA reloads when it is done; Bright's own data is left untouched.")));
   if (blocked) {
-    card.appendChild(el("div",{style:"margin-top:8px;font-size:12px;color:#fca5a5"},
+    card.appendChild(el("div",{style:"margin-top:8px;font-size:12px;color:var(--ps-text-rose)"},
       t("Not offered: this install already holds {what}. Import only runs into an empty house.", { what: blocked.join(", ") })));
     container.appendChild(card);
     return;
   }
-  const status = el("div",{style:"margin-top:8px;font-size:12px;color:#94a3b8"},"");
+  const status = el("div",{style:"margin-top:8px;font-size:12px;color:var(--ps-muted)"},"");
   const btn = el("button",{class:"btn inline primary",style:"margin-top:8px",onclick: async () => {
     btn.disabled = true; status.textContent = t("Backing up, importing…");
     try {
@@ -346,7 +346,7 @@ async function _fetchAndRenderFabric(ctx, container) {
     return;
   }
   container.innerHTML = "";
-  container.appendChild(el("div",{class:"card",style:"text-align:center;color:#94a3b8;padding:16px"},t("Loading layout checks…")));
+  container.appendChild(el("div",{class:"card",style:"text-align:center;color:var(--ps-muted);padding:16px"},t("Loading layout checks…")));
   try {
     const res = await ctx.actions.callWS({ type: "padspan_ha/fabric_health" });
     _fabricCache = res;
@@ -354,7 +354,7 @@ async function _fetchAndRenderFabric(ctx, container) {
     _renderFabric(ctx, container, res);
   } catch (err) {
     container.innerHTML = "";
-    container.appendChild(el("div",{class:"card",style:"color:#fca5a5"},t("Failed: {why}", { why: ctx.helpers.errorText(err) })));
+    container.appendChild(el("div",{class:"card",style:"color:var(--ps-text-rose)"},t("Failed: {why}", { why: ctx.helpers.errorText(err) })));
   }
 }
 
@@ -369,9 +369,9 @@ function _renderFabric(ctx, container, data) {
   // corrupted live data. Rooms are built once in Mapping → Rooms instead.)
   if (scanner_positions_m?.length || room_geometry_m?.length) {
     container.appendChild(el("div",{style:"display:flex;align-items:center;gap:8px;margin-bottom:8px;padding:6px 10px;background:rgba(82,183,136,.06);border:1px solid #52b78833;border-radius:8px"},[
-      el("span",{style:"color:#52b788;font-size:13px"},"✅"),
-      el("span",{style:"font-size:12px;color:#52b788;font-weight:600"},t("Layout active")),
-      el("span",{style:"font-size:11px;color:#94a3b8"},
+      el("span",{style:"color:var(--ps-text-accent);font-size:13px"},"✅"),
+      el("span",{style:"font-size:12px;color:var(--ps-text-accent);font-weight:600"},t("Layout active")),
+      el("span",{style:"font-size:11px;color:var(--ps-muted)"},
         tn(scanner_positions_m?.length || 0, "{n} receiver", "{n} receivers") + " · " + tn(room_geometry_m?.length || 0, "{n} room", "{n} rooms")),
     ]));
   }
@@ -380,18 +380,18 @@ function _renderFabric(ctx, container, data) {
   const _fabricFloors = data.fabric_floors || {};
   if (Object.keys(_fabricFloors).length) {
     const _ffCard = el("div",{class:"card",style:"margin-bottom:8px;padding:12px"});
-    _ffCard.appendChild(el("div",{style:"font-weight:700;font-size:12px;color:#94a3b8;text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px"},
+    _ffCard.appendChild(el("div",{style:"font-weight:700;font-size:12px;color:var(--ps-muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px"},
       t("Room layout by floor")));
     const _ffTbl = el("div",{style:"display:grid;grid-template-columns:1fr auto auto auto;gap:3px 10px;font-size:10px;align-items:center"});
     for (const h of [t("Floor"),t("Rooms"),t("Footprint"),t("Clusters")]) {
-      _ffTbl.appendChild(el("div",{style:"font-weight:600;color:#64748b;text-transform:uppercase"},h));
+      _ffTbl.appendChild(el("div",{style:"font-weight:600;color:var(--ps-faint);text-transform:uppercase"},h));
     }
     for (const [fid, f] of Object.entries(_fabricFloors).sort()) {
       const _cl = f.clusters;
       const _clBad = typeof _cl === "number" && _cl > 1;
-      _ffTbl.appendChild(el("div",{style:"color:#e2e8f0;font-weight:600"},_floorLabel(ctx, fid)));
+      _ffTbl.appendChild(el("div",{style:"color:var(--ps-text);font-weight:600"},_floorLabel(ctx, fid)));
       _ffTbl.appendChild(el("div",{class:"mono",style:"text-align:right"},String(f.rooms ?? 0)));
-      _ffTbl.appendChild(el("div",{class:"mono",style:"color:#94a3b8"},
+      _ffTbl.appendChild(el("div",{class:"mono",style:"color:var(--ps-muted)"},
         f.bbox_w_m != null ? `${f.bbox_w_m}m × ${f.bbox_h_m}m` : "—"));
       _ffTbl.appendChild(el("div",{class:"mono",style:`color:${_clBad?"#f87171":"#52b788"};font-weight:${_clBad?"700":"400"}`},
         _clBad ? `⚠ ${_cl}` : String(_cl ?? "—")));
@@ -409,7 +409,7 @@ function _renderFabric(ctx, container, data) {
       el("div",{class:"pill",style:`background:${color}22;color:${color};font-size:10px;padding:2px 8px`},
         summary.healthy ? t("ALL PASS") : tn(summary.failed, "{n} ISSUE", "{n} ISSUES")),
     ]),
-    el("div",{style:`font-size:11px;color:#94a3b8;margin-top:4px`},
+    el("div",{style:`font-size:11px;color:var(--ps-muted);margin-top:4px`},
       t("{passed}/{total} checks passed", { passed: summary.passed, total: summary.total })),
   ]));
 
@@ -427,14 +427,14 @@ function _renderFabric(ctx, container, data) {
     const gc = checks.filter(c => c.group === g.key);
     if (!gc.length) continue;
     const card = el("div",{class:"card",style:"margin-bottom:8px;padding:12px"});
-    card.appendChild(el("div",{style:"font-weight:700;font-size:12px;color:#94a3b8;text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px"},g.label));
+    card.appendChild(el("div",{style:"font-weight:700;font-size:12px;color:var(--ps-muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px"},g.label));
     const tbl = el("div",{class:"health-checks"});
     for (const c of gc) {
       const dot = c.ok ? "\u2705" : "\u274c";
       tbl.appendChild(el("div",{style:"font-size:13px;line-height:1"},dot));
       tbl.appendChild(el("div",{},[
-        el("span",{style:"font-weight:600;color:#e2e8f0"},c.name),
-        el("span",{style:"color:#64748b;margin-left:6px"},c.detail),
+        el("span",{style:"font-weight:600;color:var(--ps-text)"},c.name),
+        el("span",{style:"color:var(--ps-faint);margin-left:6px"},c.detail),
       ]));
       tbl.appendChild(el("div",{class:"mono",style:`color:${c.ok?"#52b788":"#fca5a5"};font-weight:600`},String(c.value)));
     }
@@ -445,18 +445,18 @@ function _renderFabric(ctx, container, data) {
   // ── Scanner positions (metres) ─────────────────────────────────────────
   if (scanner_positions_m && scanner_positions_m.length) {
     const card = el("div",{class:"card",style:"margin-bottom:8px;padding:12px"});
-    card.appendChild(el("div",{style:"font-weight:700;font-size:12px;color:#94a3b8;text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px"},
+    card.appendChild(el("div",{style:"font-weight:700;font-size:12px;color:var(--ps-muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px"},
       t("Receiver Positions in Metres ({n})", { n: scanner_positions_m.length })));
     const tbl = el("div",{style:"display:grid;grid-template-columns:1fr auto auto auto auto auto;gap:3px 8px;font-size:10px;align-items:center"});
     for (const h of [t("Source"),"X","Y","Z",t("Floor"),t("Origin")]) {
-      tbl.appendChild(el("div",{style:"font-weight:600;color:#64748b;text-transform:uppercase"},h));
+      tbl.appendChild(el("div",{style:"font-weight:600;color:var(--ps-faint);text-transform:uppercase"},h));
     }
     for (const p of scanner_positions_m) {
-      tbl.appendChild(el("div",{style:"overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#e2e8f0"},p.source));
+      tbl.appendChild(el("div",{style:"overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ps-text)"},p.source));
       tbl.appendChild(el("div",{class:"mono",style:"text-align:right"},p.x_m != null ? p.x_m.toFixed(2) : "\u2014"));
       tbl.appendChild(el("div",{class:"mono",style:"text-align:right"},p.y_m != null ? p.y_m.toFixed(2) : "\u2014"));
       tbl.appendChild(el("div",{class:"mono",style:"text-align:right"},p.z_m != null ? p.z_m.toFixed(1) : "\u2014"));
-      tbl.appendChild(el("div",{class:"mono",style:"color:#64748b"},_floorLabel(ctx, p.floor_id)));
+      tbl.appendChild(el("div",{class:"mono",style:"color:var(--ps-faint)"},_floorLabel(ctx, p.floor_id)));
       tbl.appendChild(el("div",{style:`color:${p.origin==="manual"?"#f59e0b":"#52b788"}`},p.origin));
     }
     card.appendChild(tbl);
@@ -466,18 +466,18 @@ function _renderFabric(ctx, container, data) {
   // ── Room geometry (metres) ─────────────────────────────────────────────
   if (room_geometry_m && room_geometry_m.length) {
     const card = el("div",{class:"card",style:"margin-bottom:8px;padding:12px"});
-    card.appendChild(el("div",{style:"font-weight:700;font-size:12px;color:#94a3b8;text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px"},
+    card.appendChild(el("div",{style:"font-weight:700;font-size:12px;color:var(--ps-muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px"},
       t("Room Geometry in Metres ({n})", { n: room_geometry_m.length })));
     const tbl = el("div",{style:"display:grid;grid-template-columns:1fr auto auto auto auto;gap:3px 8px;font-size:10px;align-items:center"});
     for (const h of [t("Room"),t("Type"),t("Centroid"),t("Floor"),t("Origin")]) {
-      tbl.appendChild(el("div",{style:"font-weight:600;color:#64748b;text-transform:uppercase"},h));
+      tbl.appendChild(el("div",{style:"font-weight:600;color:var(--ps-faint);text-transform:uppercase"},h));
     }
     for (const g of room_geometry_m) {
       const cStr = g.centroid_m ? `(${g.centroid_m[0]}, ${g.centroid_m[1]})` : "\u2014";
-      tbl.appendChild(el("div",{style:"color:#e2e8f0;font-weight:600"},g.room));
+      tbl.appendChild(el("div",{style:"color:var(--ps-text);font-weight:600"},g.room));
       tbl.appendChild(el("div",{class:"mono"},g.type));
-      tbl.appendChild(el("div",{class:"mono",style:"color:#94a3b8"},cStr));
-      tbl.appendChild(el("div",{class:"mono",style:"color:#64748b"},_floorLabel(ctx, g.floor_id)));
+      tbl.appendChild(el("div",{class:"mono",style:"color:var(--ps-muted)"},cStr));
+      tbl.appendChild(el("div",{class:"mono",style:"color:var(--ps-faint)"},_floorLabel(ctx, g.floor_id)));
       tbl.appendChild(el("div",{style:`color:${g.origin==="manual"?"#f59e0b":"#52b788"}`},g.origin));
     }
     card.appendChild(tbl);
@@ -488,14 +488,14 @@ function _renderFabric(ctx, container, data) {
   const adjRooms = adjacency ? Object.keys(adjacency).length : 0;
   if (adjRooms) {
     const card = el("div",{class:"card",style:"margin-bottom:8px;padding:12px"});
-    card.appendChild(el("div",{style:"font-weight:700;font-size:12px;color:#94a3b8;text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px"},
+    card.appendChild(el("div",{style:"font-weight:700;font-size:12px;color:var(--ps-muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px"},
       tn(adjRooms, "Room Adjacency ({n} room)", "Room Adjacency ({n} rooms)")));
     const list = el("div",{style:"font-size:11px;line-height:1.8"});
     for (const [room, neighbors] of Object.entries(adjacency).sort()) {
       list.appendChild(el("div",{},[
-        el("span",{style:"font-weight:600;color:#e2e8f0"},room),
-        el("span",{style:"color:#64748b"}," \u2192 "),
-        el("span",{style:"color:#94a3b8"},neighbors.length ? neighbors.join(", ") : t("(none)")),
+        el("span",{style:"font-weight:600;color:var(--ps-text)"},room),
+        el("span",{style:"color:var(--ps-faint)"}," \u2192 "),
+        el("span",{style:"color:var(--ps-muted)"},neighbors.length ? neighbors.join(", ") : t("(none)")),
       ]));
     }
     card.appendChild(list);
@@ -505,17 +505,17 @@ function _renderFabric(ctx, container, data) {
   // ── Scanner mappings table ─────────────────────────────────────────────
   if (scanners && scanners.length) {
     const card = el("div",{class:"card",style:"margin-bottom:8px;padding:12px"});
-    card.appendChild(el("div",{style:"font-weight:700;font-size:12px;color:#94a3b8;text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px"},
+    card.appendChild(el("div",{style:"font-weight:700;font-size:12px;color:var(--ps-muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px"},
       t("Receiver → Room Mappings ({n})", { n: scanners.length })));
     const tbl = el("div",{style:"display:grid;grid-template-columns:1fr 1fr auto auto;gap:3px 8px;font-size:10px;align-items:center"});
     for (const h of [t("Source"),t("Room"),t("Floor"),t("Type")]) {
-      tbl.appendChild(el("div",{style:"font-weight:600;color:#64748b;text-transform:uppercase"},h));
+      tbl.appendChild(el("div",{style:"font-weight:600;color:var(--ps-faint);text-transform:uppercase"},h));
     }
     for (const s of scanners) {
       const typeColor = s.source_type === "manual" ? "#f59e0b" : "#52b788";
-      tbl.appendChild(el("div",{style:"overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#e2e8f0"},s.source));
-      tbl.appendChild(el("div",{style:"color:#94a3b8"},s.room));
-      tbl.appendChild(el("div",{class:"mono",style:"color:#64748b"},_floorLabel(ctx, s.floor_id)));
+      tbl.appendChild(el("div",{style:"overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ps-text)"},s.source));
+      tbl.appendChild(el("div",{style:"color:var(--ps-muted)"},s.room));
+      tbl.appendChild(el("div",{class:"mono",style:"color:var(--ps-faint)"},_floorLabel(ctx, s.floor_id)));
       tbl.appendChild(el("div",{style:`color:${typeColor};font-weight:600`},s.source_type));
     }
     card.appendChild(tbl);
@@ -556,7 +556,7 @@ function _renderFabric(ctx, container, data) {
     actCard.appendChild(resyncBtn);
 
     // Reset spatial model (nuclear option)
-    const resetBtn = el("button",{class:"btn",style:"width:auto;padding:4px 14px;font-size:11px;border-color:#f8717144;color:#fca5a5"},
+    const resetBtn = el("button",{class:"btn",style:"width:auto;padding:4px 14px;font-size:11px;border-color:#f8717144;color:var(--ps-text-rose)"},
       t("Reset Spatial Model"));
     resetBtn.addEventListener("click", async () => {
       if (!(await ask(ctx, { danger: true, yes: t("Reset Spatial Model"), text: t("Clear every receiver position, beacon position and barrier? A backup is taken first (Manage → Backup & Restore). Room shapes, lights, map placements and calibration points are NOT touched.") }))) return;
@@ -574,7 +574,7 @@ function _renderFabric(ctx, container, data) {
     // Migrate Device Identity Registry (if needed)
     const _idCheck = (checks||[]).find(c => c.group === "identity" && c.name === "Identity Migration");
     if (_idCheck && _idCheck.value === "needed") {
-      const idBtn = el("button",{class:"btn save-pulse",style:"width:auto;padding:4px 14px;font-size:11px;background:#92400e;border-color:#f59e0b;color:#fbbf24;font-weight:700"},
+      const idBtn = el("button",{class:"btn save-pulse",style:"width:auto;padding:4px 14px;font-size:11px;background:#92400e;border-color:var(--ps-amber-line);color:var(--ps-text-warn);font-weight:700"},
         "\ud83d\udd11 " + t("Migrate Device Identity"));
       idBtn.addEventListener("click", async () => {
         idBtn.disabled = true; idBtn.textContent = t("Migrating…"); idBtn.classList.remove("save-pulse");
@@ -600,22 +600,22 @@ function _renderFabric(ctx, container, data) {
   const maps = data.maps || [];
   if (maps.length) {
     const card = el("div",{class:"card",style:"margin-bottom:8px;padding:12px"});
-    card.appendChild(el("div",{style:"font-weight:700;font-size:12px;color:#94a3b8;text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px"},
+    card.appendChild(el("div",{style:"font-weight:700;font-size:12px;color:var(--ps-muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px"},
       t("Maps ({n})", { n: maps.length })));
     const tbl = el("div",{style:"display:grid;grid-template-columns:1fr auto auto auto auto auto auto;gap:3px 8px;font-size:10px;align-items:center"});
     for (const h of [t("Name"),t("Size"),"px/m",t("Receivers"),t("Rooms"),t("Barriers"),t("Floor")]) {
-      tbl.appendChild(el("div",{style:"font-weight:600;color:#64748b;text-transform:uppercase"},h));
+      tbl.appendChild(el("div",{style:"font-weight:600;color:var(--ps-faint);text-transform:uppercase"},h));
     }
     for (const m of maps) {
       const ppm = m.px_per_meter;
       const ppmColor = ppm ? "#52b788" : "#f87171";
-      tbl.appendChild(el("div",{style:"overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#e2e8f0"},m.name));
+      tbl.appendChild(el("div",{style:"overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ps-text)"},m.name));
       tbl.appendChild(el("div",{class:"mono",style:"white-space:nowrap"},`${m.width}\u00d7${m.height}`));
       tbl.appendChild(el("div",{class:"mono",style:`color:${ppmColor}`},ppm ? String(Math.round(ppm)) : t("none")));
       tbl.appendChild(el("div",{class:"mono",style:"text-align:center"},String(m.has_receivers)));
       tbl.appendChild(el("div",{class:"mono",style:"text-align:center"},String(m.has_room_bounds)));
       tbl.appendChild(el("div",{class:"mono",style:"text-align:center"},String(m.has_rf_barriers)));
-      tbl.appendChild(el("div",{class:"mono",style:"color:#64748b"},_floorLabel(ctx, m.floor_id)));
+      tbl.appendChild(el("div",{class:"mono",style:"color:var(--ps-faint)"},_floorLabel(ctx, m.floor_id)));
     }
     card.appendChild(tbl);
     container.appendChild(card);
@@ -634,7 +634,7 @@ function _renderFabric(ctx, container, data) {
       auditBtn.disabled = false;
     } catch(e) {
       auditContainer.innerHTML = "";
-      auditContainer.appendChild(el("div",{class:"card",style:"color:#fca5a5"},t("Audit failed: {why}", { why: ctx.helpers.errorText(e) })));
+      auditContainer.appendChild(el("div",{class:"card",style:"color:var(--ps-text-rose)"},t("Audit failed: {why}", { why: ctx.helpers.errorText(e) })));
       auditBtn.textContent = t("Run Receiver Audit"); auditBtn.disabled = false;
     }
   });
@@ -670,9 +670,9 @@ function _renderRadioAudit(ctx, container, data) {
     // Header: source + status
     const hdr = el("div",{style:"display:flex;align-items:center;gap:8px;margin-bottom:6px"});
     hdr.appendChild(el("span",{style:"font-size:13px"},r.ok ? "\u2705" : "\u274c"));
-    hdr.appendChild(el("span",{style:"font-weight:700;color:#e2e8f0;font-size:12px"},r.source));
+    hdr.appendChild(el("span",{style:"font-weight:700;color:var(--ps-text);font-size:12px"},r.source));
     if (r.radio_name && r.radio_name !== r.source) {
-      hdr.appendChild(el("span",{style:"color:#64748b;font-size:11px"},r.radio_name));
+      hdr.appendChild(el("span",{style:"color:var(--ps-faint);font-size:11px"},r.radio_name));
     }
     const age = r.last_heard_s;
     if (age != null) {
@@ -686,7 +686,7 @@ function _renderRadioAudit(ctx, container, data) {
     if (d) {
       const grid = el("div",{style:"display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:10px;margin-bottom:4px"});
       const _row = (label, val, color) => {
-        grid.appendChild(el("div",{style:"color:#64748b;font-weight:600;text-transform:uppercase"},label));
+        grid.appendChild(el("div",{style:"color:var(--ps-faint);font-weight:600;text-transform:uppercase"},label));
         grid.appendChild(el("div",{style:`color:${color||"#94a3b8"}`},String(val || "\u2014")));
       };
       _row(t("HA Name"), d.name_by_user || d.name);
@@ -714,28 +714,28 @@ function _renderRadioAudit(ctx, container, data) {
       }
       rCard.appendChild(grid);
     } else {
-      rCard.appendChild(el("div",{style:"font-size:10px;color:#f87171;margin-bottom:4px"},
+      rCard.appendChild(el("div",{style:"font-size:10px;color:var(--ps-text-bad);margin-bottom:4px"},
         t("No matching HA device found for this receiver source")));
     }
 
     // Fabric info
     const f = r.fabric;
     if (f) {
-      rCard.appendChild(el("div",{style:"font-size:10px;color:#64748b;margin-top:2px"},
+      rCard.appendChild(el("div",{style:"font-size:10px;color:var(--ps-faint);margin-top:2px"},
         t("Layout: {room} ({floor}) [{type}]", { room: f.room, floor: _floorLabel(ctx, f.floor_id), type: f.source_type })));
     }
 
     // Position
     const p = r.position_m;
     if (p) {
-      rCard.appendChild(el("div",{style:"font-size:10px;color:#64748b"},
+      rCard.appendChild(el("div",{style:"font-size:10px;color:var(--ps-faint)"},
         t("Position: ({x}, {y}, z={z}) [{floor}]", { x: p.x_m?.toFixed(1), y: p.y_m?.toFixed(1), z: p.z_m?.toFixed(1), floor: _floorLabel(ctx, p.floor_id) })));
     }
 
     // Mismatches
     if (r.mismatches && r.mismatches.length) {
       for (const m of r.mismatches) {
-        rCard.appendChild(el("div",{style:"font-size:10px;color:#fca5a5;font-weight:600;margin-top:2px"},
+        rCard.appendChild(el("div",{style:"font-size:10px;color:var(--ps-text-rose);font-weight:600;margin-top:2px"},
           `\u26a0 ${m}`));
       }
     }
@@ -762,7 +762,7 @@ async function _fetchAndRenderCritics(ctx, container) {
 
   // Loading state
   container.innerHTML = "";
-  container.appendChild(el("div",{class:"card",style:"text-align:center;color:#94a3b8;padding:20px"},
+  container.appendChild(el("div",{class:"card",style:"text-align:center;color:var(--ps-muted);padding:20px"},
     t("Checking for problems…")
   ));
 
@@ -773,7 +773,7 @@ async function _fetchAndRenderCritics(ctx, container) {
     _renderCritics(ctx, container, res);
   } catch (err) {
     container.innerHTML = "";
-    container.appendChild(el("div",{class:"card",style:"color:#fca5a5"},
+    container.appendChild(el("div",{class:"card",style:"color:var(--ps-text-rose)"},
       t("Could not check for problems: {why}", { why: ctx.helpers.errorText(err) })
     ));
   }
@@ -850,10 +850,10 @@ function _renderCritics(ctx, container, data) {
             <div style="font-weight:700;font-size:12px;color:${sev.text};text-transform:uppercase;letter-spacing:.5px;margin-bottom:2px">
               ${_escHtml(kind)} \u2022 ${_escHtml(SEVERITY_LABELS[critic.severity] || critic.severity)}
             </div>
-            <div style="font-weight:600;font-size:13px;color:#e2e8f0;margin-bottom:4px">${_escHtml(serverText(critic.title, critic.title_key, critic.args))}</div>
-            <div style="font-size:11px;color:#94a3b8;line-height:1.5">${_escHtml(serverText(critic.message, critic.message_key, critic.args))}</div>
-            <div data-critic-action style="font-size:11px;color:#5eead4;margin-top:6px;line-height:1.4;display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span><b>${_escHtml(t("Action:"))}</b> ${_escHtml(serverText(critic.action, critic.action_key, critic.args))}</span></div>
-            ${critic.detail ? `<div data-critic-detail style="font-size:10px;color:#64748b;margin-top:4px;line-height:1.4">${_escHtml(t("Details:"))} ${_escHtml(critic.detail)}</div>` : ""}
+            <div style="font-weight:600;font-size:13px;color:var(--ps-text);margin-bottom:4px">${_escHtml(serverText(critic.title, critic.title_key, critic.args))}</div>
+            <div style="font-size:11px;color:var(--ps-muted);line-height:1.5">${_escHtml(serverText(critic.message, critic.message_key, critic.args))}</div>
+            <div data-critic-action style="font-size:11px;color:var(--ps-text-teal);margin-top:6px;line-height:1.4;display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span><b>${_escHtml(t("Action:"))}</b> ${_escHtml(serverText(critic.action, critic.action_key, critic.args))}</span></div>
+            ${critic.detail ? `<div data-critic-detail style="font-size:10px;color:var(--ps-faint);margin-top:4px;line-height:1.4">${_escHtml(t("Details:"))} ${_escHtml(critic.detail)}</div>` : ""}
           </div>
         </div>
       `;
@@ -874,7 +874,7 @@ function _renderCritics(ctx, container, data) {
     const tbl = el("div",{style:"display:grid;grid-template-columns:1fr 1fr auto auto;gap:4px 10px;font-size:11px;align-items:center"});
     // Header
     for (const h of [t("Room A"),t("Room B"),t("Moves"),t("Share")]) {
-      tbl.appendChild(el("div",{style:"font-weight:600;color:#94a3b8;font-size:10px;text-transform:uppercase"},h));
+      tbl.appendChild(el("div",{style:"font-weight:600;color:var(--ps-muted);font-size:10px;text-transform:uppercase"},h));
     }
     // Find max count for heat coloring
     const maxCount = confusion_matrix.length ? confusion_matrix[0].count : 1;
@@ -900,7 +900,7 @@ function _renderCritics(ctx, container, data) {
 
     const tbl = el("div",{style:"display:grid;grid-template-columns:1fr auto auto auto;gap:4px 10px;font-size:11px;align-items:center"});
     for (const h of [t("Map"),t("Points"),t("Average"),t("Worst")]) {
-      tbl.appendChild(el("div",{style:"font-weight:600;color:#94a3b8;font-size:10px;text-transform:uppercase"},h));
+      tbl.appendChild(el("div",{style:"font-weight:600;color:var(--ps-muted);font-size:10px;text-transform:uppercase"},h));
     }
     for (const m of per_map_quality) {
       // Thresholds in metres, matching CRITIC_*_ERROR_M in const.py.
@@ -956,12 +956,12 @@ function _capClock(secs) {
 function _renderCapture(ctx, container) {
   const { el } = ctx.helpers;
   const card = el("div", {class:"card", style:"margin-bottom:8px;padding:12px"});
-  card.appendChild(el("div", {style:"font-weight:700;font-size:12px;color:#94a3b8;text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px"},
+  card.appendChild(el("div", {style:"font-weight:700;font-size:12px;color:var(--ps-muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px"},
     t("RSSI Vector Capture")));
-  card.appendChild(el("div", {style:"font-size:11px;color:#64748b;margin-bottom:10px"},
+  card.appendChild(el("div", {style:"font-size:11px;color:var(--ps-faint);margin-bottom:10px"},
     t("Record what every receiver heard, walk the house marking the room you are actually in, then export the trace. Nothing is recorded until you press Record.")));
 
-  const status = el("div", {style:"font-size:11px;color:#94a3b8;margin-bottom:8px"}, "…");
+  const status = el("div", {style:"font-size:11px;color:var(--ps-muted);margin-bottom:8px"}, "…");
   const row = el("div", {style:"display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px"});
   const sessions = el("div", {style:"font-size:11px"});
   card.appendChild(status); card.appendChild(row); card.appendChild(sessions);
@@ -1053,12 +1053,12 @@ async function _capList(ctx, host) {
   try { list = (await ctx.actions.callWS({type:"padspan_ha/capture_list"})).sessions || []; }
   catch { return; }
   host.replaceChildren();
-  if (!list.length) { host.appendChild(el("div",{style:"color:#64748b"},t("No recorded sessions."))); return; }
+  if (!list.length) { host.appendChild(el("div",{style:"color:var(--ps-faint)"},t("No recorded sessions."))); return; }
 
   for (const s of list) {
-    const rowEl = el("div", {style:"display:flex;gap:8px;align-items:center;padding:3px 0;border-top:1px solid #1b3526"});
+    const rowEl = el("div", {style:"display:flex;gap:8px;align-items:center;padding:3px 0;border-top:1px solid var(--ps-line)"});
     const when = new Date((s.t0 || 0) * 1000).toLocaleString();
-    rowEl.appendChild(el("div", {style:"flex:1;color:#cbd5e1"},
+    rowEl.appendChild(el("div", {style:"flex:1;color:var(--ps-text-soft)"},
       `${s.label || s.id} · ${when} · ` + t("{n} frames", { n: s.frames }) + ` · ${_capFmt(s.bytes || 0)}`
       + (s.stop_reason && s.stop_reason !== "manual" ? ` · ${s.stop_reason}` : "")
       // A truncated session sampled its site rather than describing it, and
@@ -1089,7 +1089,7 @@ async function _capList(ctx, host) {
     rowEl.appendChild(dl);
 
     const replayBtn = el("button", {class:"btn", style:"width:auto;padding:2px 10px;font-size:10px"}, t("Replay & Score"));
-    const replayPanel = el("div", {style:"display:none;margin:6px 0 4px;padding:8px;background:#0a150e;border:1px solid #1b3526;border-radius:8px;font-size:11px"});
+    const replayPanel = el("div", {style:"display:none;margin:6px 0 4px;padding:8px;background:var(--ps-bg);border:1px solid var(--ps-line);border-radius:8px;font-size:11px"});
     replayBtn.addEventListener("click", async () => {
       const open = replayPanel.style.display !== "none";
       if (open) { replayPanel.style.display = "none"; return; }
@@ -1098,7 +1098,7 @@ async function _capList(ctx, host) {
     });
     rowEl.appendChild(replayBtn);
 
-    const del = el("button", {class:"btn", style:"width:auto;padding:2px 10px;font-size:10px;border-color:#f8717144;color:#fca5a5"}, t("Delete"));
+    const del = el("button", {class:"btn", style:"width:auto;padding:2px 10px;font-size:10px;border-color:#f8717144;color:var(--ps-text-rose)"}, t("Delete"));
     del.addEventListener("click", async () => {
       if (!(await ask(ctx, { danger: true, yes: t("Delete"), text: t("Delete capture session {id}?", { id: s.id }) }))) return;
       try {
@@ -1130,20 +1130,20 @@ async function _renderReplayPanel(ctx, panel, sessionId) {
   try {
     res = await ctx.actions.callWS({type:"padspan_ha/capture_replay", session_id: sessionId});
   } catch(e) {
-    panel.replaceChildren(el("div", {style:"color:#fca5a5"}, t("Replay failed: {why}", { why: ctx.helpers.errorText(e) })));
+    panel.replaceChildren(el("div", {style:"color:var(--ps-text-rose)"}, t("Replay failed: {why}", { why: ctx.helpers.errorText(e) })));
     return;
   }
 
   const scoreRow = (label, score) => el("div", {style:"margin-bottom:4px"}, [
-    el("span", {style:"color:#94a3b8"}, label + ": "),
+    el("span", {style:"color:var(--ps-muted)"}, label + ": "),
     score.room_accuracy != null
       ? el("span", {style:"color:#e0e0e0"},
           t("{pct}% room ({n} labelled)", { pct: Math.round(score.room_accuracy * 100), n: score.room_scored_count }))
-      : el("span", {style:"color:#64748b"}, t("no room labels")),
+      : el("span", {style:"color:var(--ps-faint)"}, t("no room labels")),
     score.mean_error_m != null
       ? el("span", {style:"color:#e0e0e0"},
           " · " + t("{mean}m mean / {max}m max position error ({n} marked)", { mean: score.mean_error_m, max: score.max_error_m, n: score.position_scored_count }))
-      : el("span", {style:"color:#64748b"}, " · " + t("no position marks")),
+      : el("span", {style:"color:var(--ps-faint)"}, " · " + t("no position marks")),
   ]);
 
   panel.replaceChildren();
@@ -1176,7 +1176,7 @@ async function _renderReplayPanel(ctx, panel, sessionId) {
         type:"padspan_ha/capture_replay", session_id: sessionId, settings});
       abResult.replaceChildren(scoreRow(t("Variant ({settings})", { settings: Object.entries(settings).map(([k,v]) => `${k}=${v}`).join(", ") }), ab.variant));
     } catch(e) {
-      abResult.replaceChildren(el("div", {style:"color:#fca5a5"}, t("A/B failed: {why}", { why: ctx.helpers.errorText(e) })));
+      abResult.replaceChildren(el("div", {style:"color:var(--ps-text-rose)"}, t("A/B failed: {why}", { why: ctx.helpers.errorText(e) })));
     }
   });
 }

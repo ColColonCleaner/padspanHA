@@ -201,7 +201,7 @@ export function render(ctx){
     : _rawObjects;
   // Quiet mode on: a muted "N hidden (quiet mode)" beside the heading, so a missing device is explained.
   const _quietHiddenNote = _quietMode && _rawObjects.length > allObjects.length
-    ? el("span",{class:"muted",style:"font-size:11px;color:#64748b;white-space:nowrap"}, t("{n} hidden (quiet mode)", { n: _rawObjects.length - allObjects.length }))
+    ? el("span",{class:"muted",style:"font-size:11px;color:var(--ps-faint);white-space:nowrap"}, t("{n} hidden (quiet mode)", { n: _rawObjects.length - allObjects.length }))
     : null;
   const summary = objModel && objModel.summary ? objModel.summary : null;
 
@@ -343,14 +343,14 @@ export function render(ctx){
       const isF = ctx.actions.followedHas(followKey);
       const btn = el("button",{
         class:"btn tiny",
-        style: isF ? "background:#1a3a2a;border-color:#52b788;color:#52b788" : "",
+        style: isF ? "background:#1a3a2a;border-color:var(--ps-accent-line);color:var(--ps-text-accent)" : "",
       }, isF ? t("✓ Following") : t("Follow"));
       btn.addEventListener("click",(e)=>{
         e.stopPropagation();
         ctx.actions.followedToggle(followKey);
         const nowF = ctx.actions.followedHas(followKey);
         btn.textContent = nowF ? t("✓ Following") : t("Follow");
-        btn.style.cssText = nowF ? "background:#1a3a2a;border-color:#52b788;color:#52b788" : "";
+        btn.style.cssText = nowF ? "background:#1a3a2a;border-color:var(--ps-accent-line);color:var(--ps-text-accent)" : "";
       });
       return el("td",{}, btn);
     })();
@@ -396,9 +396,9 @@ export function render(ctx){
     },[
       el("td",{}, [
         isPrivateBle
-          ? el("span",{class:"badge"+(identified?"":" warn"),style:identified?"background:#1a3a5a;color:#7dd3fc;border-color:#3b82f6":""}, identified?"Private BLE":t("Private BLE?"))
+          ? el("span",{class:"badge"+(identified?"":" warn"),style:identified?"background:#1a3a5a;color:var(--ps-text-sky);border-color:#3b82f6":""}, identified?"Private BLE":t("Private BLE?"))
           : isIbeacon
-            ? el("span",{class:"badge"+(identified?"":" warn"),style:identified?"background:#3a2a0a;color:#fbbf24;border-color:#d97706":""},
+            ? el("span",{class:"badge"+(identified?"":" warn"),style:identified?"background:#3a2a0a;color:var(--ps-text-warn);border-color:#d97706":""},
                 (Array.isArray(o.merged_protocols) && o.merged_protocols.length > 1)
                   ? (identified ? o.merged_protocols.join("+") : o.merged_protocols.join("+")+"?")
                   : (identified?"iBeacon":"iBeacon?"))
@@ -424,7 +424,7 @@ export function render(ctx){
             const pct = Math.min(100, Math.round(sc / _wtiMaxScoreAdv * 100));
             return el("div",{style:"display:flex;align-items:center;gap:4px;margin-top:2px"}, [
               el("span",{style:"font-size:10px;padding:1px 6px;border-radius:3px;background:rgba(168,85,247,.2);color:#d8b4fe;font-weight:700"}, t("Likely in {room}", { room: _wtiRoomAdv })),
-              el("span",{style:"font-size:10px;color:#94a3b8"}, t("{pct}% match", { pct })),
+              el("span",{style:"font-size:10px;color:var(--ps-muted)"}, t("{pct}% match", { pct })),
             ]);
           }
           return null;
@@ -433,24 +433,24 @@ export function render(ctx){
         ((o.company_name || o.service_owner || o.maker_guess || deviceWhat(o) || o.address_kind || (o.service_names && o.service_names.length))
           ? el("div",{style:"display:flex;flex-wrap:wrap;gap:4px;margin-top:2px"}, [
               addressBadge(el, o),
-              o.company_name ? el("span",{class:"badge",style:"font-size:10px;padding:1px 5px;background:#1a2a3a;color:#7dd3fc;border-color:#1e4976"}, o.company_name)
-                : o.service_owner ? el("span",{class:"badge",style:"font-size:10px;padding:1px 5px;background:#1a2a3a;color:#94a3b8;border-color:#334155",title:serviceHow()}, serviceWords(o))
-                : o.maker_guess ? el("span",{class:"badge",style:"font-size:10px;padding:1px 5px;background:#1a2a3a;color:#7dd3fc;border-color:#1e4976"}, t("Probably {maker}", { maker: o.maker_guess })) : null,
+              o.company_name ? el("span",{class:"badge",style:"font-size:10px;padding:1px 5px;background:#1a2a3a;color:var(--ps-text-sky);border-color:#1e4976"}, o.company_name)
+                : o.service_owner ? el("span",{class:"badge",style:"font-size:10px;padding:1px 5px;background:#1a2a3a;color:var(--ps-muted);border-color:#334155",title:serviceHow()}, serviceWords(o))
+                : o.maker_guess ? el("span",{class:"badge",style:"font-size:10px;padding:1px 5px;background:#1a2a3a;color:var(--ps-text-sky);border-color:#1e4976"}, t("Probably {maker}", { maker: o.maker_guess })) : null,
               listWhat(o) ? el("span",{class:"badge",style:"font-size:10px;padding:1px 5px;background:#2a1a3a;color:#c4b5fd;border-color:#5b21b6"}, listWhat(o)) : null,
               ...(o.service_names || []).slice(0,2).map(sn =>
-                el("span",{class:"badge",style:"font-size:10px;padding:1px 5px;background:#1a3a2a;color:#a7f3d0;border-color:#166534"}, sn)
+                el("span",{class:"badge",style:"font-size:10px;padding:1px 5px;background:#1a3a2a;color:var(--ps-text-mint);border-color:#166534"}, sn)
               ),
             ].filter(Boolean))
           : null),
       ].filter(Boolean)),
       el("td",{}, o._ghost
-        ? el("span",{class:"badge",style:"background:#2a1a00;color:#f59e0b;border-color:#92400e;font-size:10px"}, t("No signal"))
+        ? el("span",{class:"badge",style:"background:#2a1a00;color:var(--ps-text-amber);border-color:#92400e;font-size:10px"}, t("No signal"))
         : (rssi && !isAway ? el("span",{class:"badge"}, rssi) : "—")),
       el("td",{}, o._ghost
-        ? el("span",{class:"badge",style:"background:#2a1a00;color:#f59e0b;border-color:#92400e;font-size:10px"}, t("Waiting"))
+        ? el("span",{class:"badge",style:"background:#2a1a00;color:var(--ps-text-amber);border-color:#92400e;font-size:10px"}, t("Waiting"))
         : (isAway
           ? [
-              el("span",{class:"badge",style:"background:#3a0a0a;color:#f87171;border-color:#7f1d1d;font-size:10px"}, t("Away")),
+              el("span",{class:"badge",style:"background:#3a0a0a;color:var(--ps-text-bad);border-color:var(--ps-bad-line);font-size:10px"}, t("Away")),
               age ? el("div",{class:"muted",style:"font-size:10px;margin-top:2px"}, age) : null,
               // Persistent lost-and-found (gap #10) — survives an HA
               // restart, unlike `age`/o.last_room above which are session-only.
@@ -460,7 +460,7 @@ export function render(ctx){
           : (age || "—"))),
       el("td",{class:"muted obj-scanner",style:"font-size:11px;max-width:160px;overflow:hidden;text-overflow:ellipsis",title:scanner},
         o.knn_confidence > 0
-          ? [scannerShort || "—", el("div",{style:"font-size:10px;color:#52b788;margin-top:1px"}, t("Calibrated {pct}%", { pct: Math.round(o.knn_confidence*100) }))]
+          ? [scannerShort || "—", el("div",{style:"font-size:10px;color:var(--ps-text-accent);margin-top:1px"}, t("Calibrated {pct}%", { pct: Math.round(o.knn_confidence*100) }))]
           : (scannerShort || "—")),
       followCell,
       tagCell,
@@ -593,13 +593,13 @@ export function render(ctx){
         const isF = ctx.actions.followedHas(followKey);
         const fBtn = el("button",{
           class:"btn tiny",
-          style: isF ? "background:#1a3a2a;border-color:#52b788;color:#52b788" : "",
+          style: isF ? "background:#1a3a2a;border-color:var(--ps-accent-line);color:var(--ps-text-accent)" : "",
         }, isF ? t("✓ Following") : t("Follow"));
         fBtn.addEventListener("click", ()=>{
           ctx.actions.followedToggle(followKey);
           const nowF = ctx.actions.followedHas(followKey);
           fBtn.textContent = nowF ? t("✓ Following") : t("Follow");
-          fBtn.style.cssText = nowF ? "background:#1a3a2a;border-color:#52b788;color:#52b788" : "";
+          fBtn.style.cssText = nowF ? "background:#1a3a2a;border-color:var(--ps-accent-line);color:var(--ps-text-accent)" : "";
         });
         actions.appendChild(fBtn);
       }
@@ -619,8 +619,8 @@ export function render(ctx){
           el("div",{class:"basic-obj-name",style:"display:flex;align-items:center;gap:6px;flex-wrap:wrap"},[
             el("span",{}, name),
             addressBadge(el, o),
-            o._ghost ? el("span",{class:"badge",style:"background:#2a1a00;color:#f59e0b;border-color:#92400e;font-size:10px"}, t("Waiting for signal")) : null,
-            isObjAway && !o._ghost ? el("span",{class:"badge",style:"background:#3a0a0a;color:#f87171;border-color:#7f1d1d;font-size:10px"}, t("Away")) : null,
+            o._ghost ? el("span",{class:"badge",style:"background:#2a1a00;color:var(--ps-text-amber);border-color:#92400e;font-size:10px"}, t("Waiting for signal")) : null,
+            isObjAway && !o._ghost ? el("span",{class:"badge",style:"background:#3a0a0a;color:var(--ps-text-bad);border-color:var(--ps-bad-line);font-size:10px"}, t("Away")) : null,
           ].filter(Boolean)),
           el("div",{class:"basic-obj-room"}, o._ghost
             ? t("Enable BLE Transmitter in Companion App")
@@ -646,7 +646,7 @@ export function render(ctx){
     root.appendChild(identCard);
 
     if(unidentified.length){
-      const clearUnidentBtn = el("button",{class:"btn inline",style:"font-size:11px;color:#f87171;border-color:#7f1d1d"}, t("Clear unidentified"));
+      const clearUnidentBtn = el("button",{class:"btn inline",style:"font-size:11px;color:var(--ps-text-bad);border-color:var(--ps-bad-line)"}, t("Clear unidentified"));
       clearUnidentBtn.title = t("Remove all unidentified objects. Tagged and followed devices are kept.");
       clearUnidentBtn.addEventListener("click", async()=>{
         if(!(await ask(ctx, { danger: true, yes: t("Clear unidentified"), text: t("Clear all unidentified objects?") + "\n\n" + t("Tagged and followed devices will be kept.") }))) return;
@@ -723,7 +723,7 @@ export function render(ctx){
       let wtiBar = null;
       if (_wtiEnabled && isLive) {
         const rooms = (liveSnap && liveSnap.rooms_discovered) || Object.keys(ctx.state.roomTagMap || {});
-        const roomSel = el("select", {style:"font-size:11px;padding:2px 6px;background:#0a1a12;color:#e2e8f0;border:1px solid #2d6a4f;border-radius:6px"});
+        const roomSel = el("select", {style:"font-size:11px;padding:2px 6px;background:#0a1a12;color:var(--ps-text);border:1px solid #2d6a4f;border-radius:6px"});
         roomSel.appendChild(el("option",{value:""}, t("— select room —")));
         for (const r of rooms) roomSel.appendChild(el("option",{value:r}, r));
         if (_wtiRoom) roomSel.value = _wtiRoom;
@@ -738,7 +738,7 @@ export function render(ctx){
           _wtiScores = _computeWtiScores(room);
           ctx.actions.renderRooms();
         });
-        const wtiClear = _wtiRoom ? el("button",{class:"btn inline",style:"font-size:10px;color:#94a3b8"}, t("Clear")) : null;
+        const wtiClear = _wtiRoom ? el("button",{class:"btn inline",style:"font-size:10px;color:var(--ps-muted)"}, t("Clear")) : null;
         if (wtiClear) wtiClear.addEventListener("click", () => {
           ctx.state._wtiRoom = null;
           _wtiRoom = null;
@@ -821,7 +821,7 @@ export function render(ctx){
             const scorePct = Math.min(100, Math.round(score / _wtiMaxScore * 100));
             card.appendChild(el("div",{style:"display:flex;align-items:center;gap:4px;margin-top:4px"}, [
               el("span",{style:"font-size:10px;padding:1px 6px;border-radius:3px;background:rgba(168,85,247,.2);color:#d8b4fe;font-weight:700"}, t("Likely in {room}", { room: _wtiRoom })),
-              el("span",{style:"font-size:10px;color:#94a3b8"}, t("{pct}% match", { pct: scorePct })),
+              el("span",{style:"font-size:10px;color:var(--ps-muted)"}, t("{pct}% match", { pct: scorePct })),
             ]));
           }
         }
@@ -857,22 +857,22 @@ export function render(ctx){
       el("div",{class:"h2",style:"flex:1"}, _quietMode ? t("Tracked Objects") : t("BLE Receiver Detections")),
       helpBtn("objects"),
       _quietMode
-        ? el("span",{class:"badge",style:"background:#0a2a1a;color:#52b788;border-color:#166534;font-weight:700"}, t("Quiet Mode"))
+        ? el("span",{class:"badge",style:"background:#0a2a1a;color:var(--ps-text-accent);border-color:#166534;font-weight:700"}, t("Quiet Mode"))
         : null,
       _quietHiddenNote,
       _quietMode ? null : (summary ? _mkFilterBadge(`${summary.ble||0} BLE`, "", "ble", "all") : null),
-      _quietMode ? null : (summary && summary.ibeacon ? _mkFilterBadge(`${summary.ibeacon} iBeacon`, "background:#2a1a00;color:#fbbf24;border-color:#92400e", "ibeacon", "all") : null),
+      _quietMode ? null : (summary && summary.ibeacon ? _mkFilterBadge(`${summary.ibeacon} iBeacon`, "background:#2a1a00;color:var(--ps-text-warn);border-color:#92400e", "ibeacon", "all") : null),
       _quietMode ? null : (summary && summary.private_ble ? _mkFilterBadge(`${summary.private_ble} Private BLE`, "background:#0a1a3a;color:#93c5fd;border-color:#1e4976", "private_ble", "all") : null),
       _quietMode ? null : (summary ? _mkFilterBadge(t("{n} unidentified", { n: summary.unidentified||0 }), "", "all", "unidentified", true) : null),
       summary ? _mkFilterBadge(t("{n} entities", { n: summary.entities||0 }), "", "entity", "all") : null,
-      awayCount ? _mkFilterBadge(t("{n} away", { n: awayCount }), "background:#3a0a0a;color:#f87171;border-color:#7f1d1d", "all", "away") : null,
+      awayCount ? _mkFilterBadge(t("{n} away", { n: awayCount }), "background:#3a0a0a;color:var(--ps-text-bad);border-color:var(--ps-bad-line)", "all", "away") : null,
     ].filter(Boolean)),
     el("div",{class:"toolbar"},[objSearchInput, objKindSel, objStatusSel,
       el("div",{style:"display:flex;align-items:center;gap:6px"},
         [el("span",{class:"muted",style:"font-size:12px;white-space:nowrap"}, t("History:")), objAgeSlider, objAgeLabel]),
       objStats,
       (() => {
-        const clrBtn = el("button",{class:"btn inline",style:"font-size:11px;color:#f87171;border-color:#7f1d1d;margin-left:auto;white-space:nowrap"}, t("Clear unidentified"));
+        const clrBtn = el("button",{class:"btn inline",style:"font-size:11px;color:var(--ps-text-bad);border-color:var(--ps-bad-line);margin-left:auto;white-space:nowrap"}, t("Clear unidentified"));
         clrBtn.title = t("Remove all unidentified objects. Tagged and followed devices are kept.");
         clrBtn.addEventListener("click", async () => {
           if (!(await ask(ctx, { danger: true, yes: t("Clear unidentified"), text: t("Clear all unidentified objects?") + "\n\n" + t("Tagged and followed devices will be kept.") }))) return;
@@ -898,7 +898,7 @@ export function render(ctx){
   // ── Walk-to-Identify bar (advanced/dev mode) ─────────────────────────────
   if (_wtiEnabledAdv && isLive) {
     const _wtiRooms = (liveSnap && liveSnap.rooms_discovered) || Object.keys(ctx.state.roomTagMap || {});
-    const roomSel = el("select", {style:"font-size:11px;padding:2px 6px;background:#0a1a12;color:#e2e8f0;border:1px solid #2d6a4f;border-radius:6px"});
+    const roomSel = el("select", {style:"font-size:11px;padding:2px 6px;background:#0a1a12;color:var(--ps-text);border:1px solid #2d6a4f;border-radius:6px"});
     roomSel.appendChild(el("option",{value:""}, t("— select room —")));
     for (const r of _wtiRooms) roomSel.appendChild(el("option",{value:r}, r));
     if (_wtiRoomAdv) roomSel.value = _wtiRoomAdv;
@@ -912,7 +912,7 @@ export function render(ctx){
       ctx.state.objStatus = "unidentified";
       ctx.actions.renderRooms();
     });
-    const wtiClear = _wtiRoomAdv ? el("button",{class:"btn inline",style:"font-size:10px;color:#94a3b8"}, t("Clear")) : null;
+    const wtiClear = _wtiRoomAdv ? el("button",{class:"btn inline",style:"font-size:10px;color:var(--ps-muted)"}, t("Clear")) : null;
     if (wtiClear) wtiClear.addEventListener("click", () => {
       ctx.state._wtiRoom = null;
       ctx.actions.renderRooms();

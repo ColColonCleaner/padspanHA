@@ -79,14 +79,14 @@ export function render(ctx){
   // In sample mode, an extra line tells the user to switch to Live.
   root.appendChild(el("div",{style:"background:#3d0c0c;border:2px solid #dc2626;border-radius:12px;padding:16px;margin-bottom:12px"},[
     el("div",{style:"display:flex;align-items:center;gap:8px;margin-bottom:6px"},[
-      el("div",{style:"font-weight:800;font-size:15px;color:#fca5a5"},t("⚠  Danger Zone — Read before proceeding")),
+      el("div",{style:"font-weight:800;font-size:15px;color:var(--ps-text-rose)"},t("⚠  Danger Zone — Read before proceeding")),
       ctx.helpers.helpBtn("manage_data"),
     ]),
     el("div",{style:"font-size:13px;color:#fcd5d5;line-height:1.6"},
       t("Actions here directly modify Home Assistant. Deleting areas, entities, or BLE labels cannot be undone. Only proceed if you understand what you are changing.")
     ),
     dataMode !== "live"
-      ? el("div",{style:"margin-top:10px;font-weight:700;color:#fbbf24"},t("⚡ Switch to Live mode to enable management actions."))
+      ? el("div",{style:"margin-top:10px;font-weight:700;color:var(--ps-text-warn)"},t("⚡ Switch to Live mode to enable management actions."))
       : null,
   ].filter(Boolean)));
 
@@ -119,12 +119,12 @@ export function render(ctx){
     }
 
     if(orphans.length){
-      const orphCard = el("div",{class:"card",style:"border-color:#f59e0b"});
+      const orphCard = el("div",{class:"card",style:"border-color:var(--ps-amber-line)"});
       orphCard.appendChild(el("div",{class:"row",style:"margin-bottom:6px"},[
         el("div",{style:"font-weight:700;font-size:14px"},t("Orphan Room Polygons")),
         el("span",{class:"badge warn",style:"margin-left:8px"},tn(orphans.length, "{n} found", "{n} found")),
       ]));
-      orphCard.appendChild(el("div",{style:"font-size:12px;color:#f59e0b;margin-bottom:10px"},
+      orphCard.appendChild(el("div",{style:"font-size:12px;color:var(--ps-text-amber);margin-bottom:10px"},
         t("These room polygons are in your map data but the room name does not exist in your HA area registry. They are likely ghost entries from sample mode.")
       ));
 
@@ -179,7 +179,7 @@ export function render(ctx){
         };
         bw.appendChild(makeBtn());
         return el("tr",{},[
-          el("td",{style:"font-weight:600;color:#f59e0b"},room),
+          el("td",{style:"font-weight:600;color:var(--ps-text-amber)"},room),
           el("td",{class:"muted",style:"font-size:11px"},map.name||map.id),
           el("td",{class:"muted",style:"font-size:11px"},t("{n} pts", { n: (b.points||[]).length })),
           el("td",{},bw),
@@ -344,23 +344,23 @@ export function render(ctx){
   const realObjs    = entityObjs.filter(o => !o.missing);
   // Phantom entities card — purges stale room_tag_map entries via WS call
   if(phantomObjs.length){
-    const phantomCard = el("div",{class:"card",style:"border-color:#f59e0b"});
+    const phantomCard = el("div",{class:"card",style:"border-color:var(--ps-amber-line)"});
     phantomCard.appendChild(el("div",{class:"row",style:"margin-bottom:6px"},[
       el("div",{style:"font-weight:700;font-size:14px"},t("Phantom Room Entries")),
       el("span",{class:"badge warn",style:"margin-left:8px"},tn(phantomObjs.length, "{n} found", "{n} found")),
     ]));
-    phantomCard.appendChild(el("div",{style:"font-size:12px;color:#f59e0b;margin-bottom:4px"},
+    phantomCard.appendChild(el("div",{style:"font-size:12px;color:var(--ps-text-amber);margin-bottom:4px"},
       t("These entity IDs appear in PadSpan's room map but do not exist in Home Assistant. They are typically leftover sample data or stale entries from a previous install.")
     ));
-    phantomCard.appendChild(el("div",{style:"font-size:11px;color:#78909c;margin-bottom:10px;padding:6px 8px;background:#0a150e;border-radius:6px;border:1px solid #2a1f00"},
+    phantomCard.appendChild(el("div",{style:"font-size:11px;color:#78909c;margin-bottom:10px;padding:6px 8px;background:var(--ps-bg);border-radius:6px;border:1px solid #2a1f00"},
       t("Removing them clears the phantom entries from PadSpan's room tracking — no HA entities are modified or deleted.")
     ));
 
     const phantomList = el("div",{style:"display:flex;flex-direction:column;gap:3px;max-height:200px;overflow-y:auto;margin-bottom:10px"});
     for(const o of phantomObjs){
-      phantomList.appendChild(el("div",{style:"display:flex;align-items:center;gap:6px;padding:4px 8px;background:#0a150e;border:1px solid #2a1f00;border-radius:6px"},[
-        el("span",{style:"font-family:monospace;font-size:11px;color:#94a3b8;flex:1"},o.entity_id),
-        o.room ? el("span",{style:"font-size:11px;color:#f59e0b"},o.room) : null,
+      phantomList.appendChild(el("div",{style:"display:flex;align-items:center;gap:6px;padding:4px 8px;background:var(--ps-bg);border:1px solid #2a1f00;border-radius:6px"},[
+        el("span",{style:"font-family:monospace;font-size:11px;color:var(--ps-muted);flex:1"},o.entity_id),
+        o.room ? el("span",{style:"font-size:11px;color:var(--ps-text-amber)"},o.room) : null,
       ].filter(Boolean)));
     }
     phantomCard.appendChild(phantomList);
@@ -408,7 +408,7 @@ export function render(ctx){
   entCard.appendChild(el("div",{class:"muted",style:"font-size:12px;margin-bottom:4px"},
     t("Permanently remove entities from Home Assistant's entity registry. Use this to clean up stale or duplicate tracker entities. Automations that reference removed entities will break.")
   ));
-  entCard.appendChild(el("div",{style:"font-size:11px;color:#78909c;margin-bottom:10px;padding:6px 8px;background:#0a150e;border-radius:6px;border:1px solid #1b3526"},
+  entCard.appendChild(el("div",{style:"font-size:11px;color:#78909c;margin-bottom:10px;padding:6px 8px;background:var(--ps-bg);border-radius:6px;border:1px solid var(--ps-line)"},
     t("⚠ Entities managed by active integrations (e.g. Bermuda) will be recreated on the next integration poll. To remove permanently, disable the device or integration in HA.")
   ));
   if(realObjs.length){
@@ -472,11 +472,11 @@ export function render(ctx){
         };
         btnWrap.appendChild(makeDelBtn());
 
-        row = el("div",{style:"display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid #1b3526;border-radius:8px;background:#0a150e"},[
+        row = el("div",{style:"display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid var(--ps-line);border-radius:8px;background:var(--ps-bg)"},[
           el("div",{style:"flex:1;min-width:0"},[
-            el("div",{style:"font-size:12px;font-family:monospace;color:#94a3b8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"},o.entity_id),
-            o.name ? el("div",{style:"font-size:11px;color:#e2e8f0"},o.name) : null,
-            o.room ? el("div",{style:"font-size:11px;color:#52b788"},t("room: {room}", { room: o.room })) : null,
+            el("div",{style:"font-size:12px;font-family:monospace;color:var(--ps-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap"},o.entity_id),
+            o.name ? el("div",{style:"font-size:11px;color:var(--ps-text)"},o.name) : null,
+            o.room ? el("div",{style:"font-size:11px;color:var(--ps-text-accent)"},t("room: {room}", { room: o.room })) : null,
             statusDiv,
           ].filter(Boolean)),
           btnWrap,
@@ -539,7 +539,7 @@ export function render(ctx){
       return el("tr",{},[
         el("td",{style:"font-weight:600"},area.name),
         el("td",{class:"muted"},floorLabel),
-        el("td",{style:"font-family:monospace;font-size:11px;color:#94a3b8"},
+        el("td",{style:"font-family:monospace;font-size:11px;color:var(--ps-muted)"},
           idParts.flatMap((part,i)=> i < idParts.length-1 ? [part+"_", el("wbr")] : [part])),
         el("td",{},areaBtnWrap),
       ]);
@@ -683,7 +683,7 @@ export function render(ctx){
             btn.addEventListener("click", () => {
               restoreWrap.innerHTML = "";
               const dialog = el("div",{style:"padding:10px 12px;border:1px solid #1e4976;border-radius:8px;background:#0a1a2a;margin-top:6px"});
-              dialog.appendChild(el("div",{style:"font-weight:600;font-size:12px;margin-bottom:8px;color:#7dd3fc"},t("Choose items to restore:")));
+              dialog.appendChild(el("div",{style:"font-weight:600;font-size:12px;margin-bottom:8px;color:var(--ps-text-sky)"},t("Choose items to restore:")));
               const checkboxes = [];
               const storeKeys = bk.store_keys || [];
               for(const sk of storeKeys){
@@ -738,7 +738,7 @@ export function render(ctx){
               dialog.appendChild(selRow);
               // Confirm / cancel
               const btnRow = el("div",{style:"display:flex;gap:8px;margin-top:10px"});
-              const confirmBtn = el("button",{class:"btn",style:"background:#1b4a2e;border-color:#52b788;font-size:12px"},t("Restore selected"));
+              const confirmBtn = el("button",{class:"btn",style:"background:#1b4a2e;border-color:var(--ps-accent-line);font-size:12px"},t("Restore selected"));
               confirmBtn.addEventListener("click", async()=>{
                 // Split selections: real store keys vs the synthetic __map_images__ key
                 const selected = checkboxes.filter(c=>c.checked).map(c=>c.value);
@@ -778,7 +778,7 @@ export function render(ctx){
           // Delete button
           const delWrap = el("div",{style:"display:flex;gap:8px;align-items:center"});
           const makeDelBtn = () => {
-            const btn = el("button",{class:"btn tiny",style:"color:#f87171;border-color:#7f1d1d"+(disabled?" ;opacity:0.4":"")}, t("Delete"));
+            const btn = el("button",{class:"btn tiny",style:"color:var(--ps-text-bad);border-color:var(--ps-bad-line)"+(disabled?" ;opacity:0.4":"")}, t("Delete"));
             if(disabled) btn.disabled = true;
             btn.addEventListener("click", async () => {
               if(!(await ask(ctx, { title: t("Delete backup"), danger: true, yes: t("Delete"),
@@ -799,7 +799,7 @@ export function render(ctx){
           bkListWrap.appendChild(bkRow);
         }
       } catch(e){
-        bkListWrap.appendChild(el("div",{style:"color:#f87171;font-size:12px"},t("Failed to load backups: {why}", { why: String(e) })));
+        bkListWrap.appendChild(el("div",{style:"color:var(--ps-text-bad);font-size:12px"},t("Failed to load backups: {why}", { why: String(e) })));
       }
     };
 
@@ -921,7 +921,7 @@ function _haBleReseedSection(ctx, el, settings){
   header.appendChild(el("span",{style:"font-size:10px;padding:2px 8px;border-radius:10px;border:1px solid #26c6da;color:#26c6da"},"HA 2026.4+"));
   card.appendChild(header);
 
-  card.appendChild(el("div",{style:"font-size:12px;color:#94a3b8;line-height:1.5;margin-bottom:10px"},
+  card.appendChild(el("div",{style:"font-size:12px;color:var(--ps-muted);line-height:1.5;margin-bottom:10px"},
     t("Enable this if Shelly BLE proxies or other passive Bluetooth relay receivers aren't showing RSSI values during calibration. This increases the BLE data reseed frequency from every 30 seconds to every 5 seconds, working around a deduplication change in HA 2026.4.")
   ));
 
@@ -934,8 +934,8 @@ function _haBleReseedSection(ctx, el, settings){
     ctx.actions.renderRooms();
   });
   card.appendChild(el("div",{style:"display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px"},[
-    el("span",{style:"color:#e2e8f0"}, settings.aggressive_ble_reseed === true ? t("Aggressive BLE reseed is on.") : t("Aggressive BLE reseed is off.")),
-    el("span",{style:"color:#94a3b8"},t("Set it in Settings → Tracking → Receivers (Bluetooth refresh interval).")),
+    el("span",{style:"color:var(--ps-text)"}, settings.aggressive_ble_reseed === true ? t("Aggressive BLE reseed is on.") : t("Aggressive BLE reseed is off.")),
+    el("span",{style:"color:var(--ps-muted)"},t("Set it in Settings → Tracking → Receivers (Bluetooth refresh interval).")),
     // The Bluetooth refresh interval is receiver tuning, Advanced's: Basic
     // has no Tracking tab to open, so no button (views/focus.js).
     FOCUS.expertLinks(ctx.state) ? go : null,
@@ -954,13 +954,13 @@ function _haBleReseedSection(ctx, el, settings){
 function _haEntitiesIntro(el, helpBtn){
   return el("div",{class:"card",style:"border-color:#1b4a2e"},[
     el("div",{style:"display:flex;align-items:center;gap:8px"},[
-      el("div",{style:"font-weight:800;font-size:15px;color:#5eead4;margin-bottom:6px"},t("PadSpan HA — Entity Reference")),
+      el("div",{style:"font-weight:800;font-size:15px;color:var(--ps-text-teal);margin-bottom:6px"},t("PadSpan HA — Entity Reference")),
       helpBtn ? helpBtn("manage_entities") : null,
     ]),
-    el("div",{style:"font-size:13px;color:#94a3b8;line-height:1.6"},
+    el("div",{style:"font-size:13px;color:var(--ps-muted);line-height:1.6"},
       t("PadSpan creates up to four HA entities for every labelled BLE device. This reference documents each entity type, its state values, attributes, and provides ready-to-paste automation examples.")
     ),
-    el("div",{style:"font-size:12px;color:#64748b;margin-top:6px"},
+    el("div",{style:"font-size:12px;color:var(--ps-faint);margin-top:6px"},
       t("Tip: PadSpan's room_confidence and rssi_margin_confidence attributes let you build flicker-free automations that competing integrations cannot match.")
     ),
   ]);
@@ -988,7 +988,7 @@ function _haEntityControls(ctx, el, settings){
   ];
 
   for(const typ of types){
-    const row = el("div",{style:"display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid #1b3526"});
+    const row = el("div",{style:"display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--ps-line)"});
     const chk = el("input",{type:"checkbox"});
     chk.checked = settings[typ.key] !== false;
     chk.addEventListener("change", async()=>{
@@ -999,7 +999,7 @@ function _haEntityControls(ctx, el, settings){
     });
     row.appendChild(chk);
     row.appendChild(el("div",{style:"flex:1"},[
-      el("div",{style:"font-family:monospace;font-size:12px;color:#5eead4"},typ.label),
+      el("div",{style:"font-family:monospace;font-size:12px;color:var(--ps-text-teal)"},typ.label),
       el("div",{class:"muted",style:"font-size:11px"},typ.desc),
     ]));
     card.appendChild(row);
@@ -1046,7 +1046,7 @@ function _haEntityAudit(ctx, el){
     const summary = el("div",{style:"display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px"});
     const _pill = (label, count, color) => el("div",{style:`display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:12px;border:1px solid ${color};font-size:11px`},[
       el("span",{style:`color:${color};font-weight:700`},String(count)),
-      el("span",{style:"color:#94a3b8"},label),
+      el("span",{style:"color:var(--ps-muted)"},label),
     ]);
     const bh = res.by_health || {};
     summary.appendChild(_pill(t("total"), res.total, "#5eead4"));
@@ -1095,8 +1095,8 @@ function _haEntityAudit(ctx, el){
 
       // Entity ID (monospace) + device label
       const idCell = el("td",{},[
-        el("div",{style:"font-family:monospace;font-size:11px;color:#5eead4;word-break:break-all"},ent.entity_id),
-        ent.device_label ? el("div",{style:"font-size:10px;color:#64748b"},ent.device_label) : null,
+        el("div",{style:"font-family:monospace;font-size:11px;color:var(--ps-text-teal);word-break:break-all"},ent.entity_id),
+        ent.device_label ? el("div",{style:"font-size:10px;color:var(--ps-faint)"},ent.device_label) : null,
       ].filter(Boolean));
 
       // Type badge
@@ -1108,19 +1108,19 @@ function _haEntityAudit(ctx, el){
       );
 
       // State
-      const stateStyle = ent.state === "not_home" ? "color:#f87171" :
-                         ent.state === "unavailable" ? "color:#64748b;font-style:italic" :
-                         ent.state === "unknown" ? "color:#94a3b8;font-style:italic" :
-                         "color:#e2e8f0";
+      const stateStyle = ent.state === "not_home" ? "color:var(--ps-text-bad)" :
+                         ent.state === "unavailable" ? "color:var(--ps-faint);font-style:italic" :
+                         ent.state === "unknown" ? "color:var(--ps-muted);font-style:italic" :
+                         "color:var(--ps-text)";
       const stateCell = el("td",{},[
         el("div",{style:`font-size:12px;font-weight:600;${stateStyle};max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap`},ent.state || "—"),
-        ent.room_confidence != null ? el("div",{style:"font-size:10px;color:#64748b"},t("conf: {pct}%", { pct: Math.round(ent.room_confidence * 100) })) : null,
+        ent.room_confidence != null ? el("div",{style:"font-size:10px;color:var(--ps-faint)"},t("conf: {pct}%", { pct: Math.round(ent.room_confidence * 100) })) : null,
       ].filter(Boolean));
 
       // Last changed
       const changedCell = el("td",{},[
-        el("div",{style:"font-size:11px;color:#94a3b8;white-space:nowrap"},LT.liveAge(_changedMs(ent.last_changed), t("{age} ago", { age: "{age}" }))),
-        ent.health === "stale" && ent.health_detail ? el("div",{style:"font-size:10px;color:#f59e0b"},ent.health_detail.replace(/— .*/,"")) : null,
+        el("div",{style:"font-size:11px;color:var(--ps-muted);white-space:nowrap"},LT.liveAge(_changedMs(ent.last_changed), t("{age} ago", { age: "{age}" }))),
+        ent.health === "stale" && ent.health_detail ? el("div",{style:"font-size:10px;color:var(--ps-text-amber)"},ent.health_detail.replace(/— .*/,"")) : null,
       ].filter(Boolean));
 
       // Used by automations/scripts
@@ -1128,22 +1128,22 @@ function _haEntityAudit(ctx, el){
       if(ent.automations.length){
         usedParts.push(el("div",{style:"font-size:10px;color:#8b5cf6"},tn(ent.automations.length, "{n} automation", "{n} automations")));
         for(const a of ent.automations.slice(0,2)){
-          usedParts.push(el("div",{style:"font-size:10px;color:#64748b;padding-left:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:160px"},a));
+          usedParts.push(el("div",{style:"font-size:10px;color:var(--ps-faint);padding-left:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:160px"},a));
         }
-        if(ent.automations.length > 2) usedParts.push(el("div",{style:"font-size:10px;color:#64748b;padding-left:6px"},t("+{n} more", { n: ent.automations.length-2 })));
+        if(ent.automations.length > 2) usedParts.push(el("div",{style:"font-size:10px;color:var(--ps-faint);padding-left:6px"},t("+{n} more", { n: ent.automations.length-2 })));
       }
       if(ent.scripts.length){
         usedParts.push(el("div",{style:"font-size:10px;color:#06b6d4"},tn(ent.scripts.length, "{n} script", "{n} scripts")));
       }
       if(!usedParts.length){
-        usedParts.push(el("div",{style:"font-size:10px;color:#64748b;font-style:italic"},t("unused")));
+        usedParts.push(el("div",{style:"font-size:10px;color:var(--ps-faint);font-style:italic"},t("unused")));
       }
       const usedCell = el("td",{},usedParts);
 
       // Suggestion hint
       const hintCell = el("td",{});
       if(ent.suggestion){
-        hintCell.appendChild(el("div",{style:"font-size:10px;color:#fbbf24;max-width:180px;line-height:1.3"},ent.suggestion));
+        hintCell.appendChild(el("div",{style:"font-size:10px;color:var(--ps-text-warn);max-width:180px;line-height:1.3"},ent.suggestion));
       }
 
       return el("tr",{style:ent.health === "disabled" ? "opacity:0.45" : ""},[
@@ -1198,14 +1198,14 @@ function _haEntityAudit(ctx, el){
       const insightWrap = el("div",{style:"margin-top:10px;display:flex;flex-direction:column;gap:6px"});
       insightWrap.appendChild(el("div",{style:"font-weight:600;font-size:12px;margin-bottom:2px"},t("Tips")));
       for(const ins of insights){
-        insightWrap.appendChild(el("div",{style:`font-size:11px;color:${ins.color};padding:4px 8px;background:#0a150e;border:1px solid #1b3526;border-radius:6px;line-height:1.4`},ins.text));
+        insightWrap.appendChild(el("div",{style:`font-size:11px;color:${ins.color};padding:4px 8px;background:var(--ps-bg);border:1px solid var(--ps-line);border-radius:6px;line-height:1.4`},ins.text));
       }
       body.appendChild(insightWrap);
     }
 
   }).catch(err => {
     body.innerHTML = "";
-    body.appendChild(el("div",{style:"font-size:12px;color:#f87171;padding:8px 0"},
+    body.appendChild(el("div",{style:"font-size:12px;color:var(--ps-text-bad);padding:8px 0"},
       t("Failed to load entity data: {why}", { why: String(err?.message || err) })
     ));
   });
@@ -1221,7 +1221,7 @@ function _haEntityAudit(ctx, el){
  */
 function _haEntityLibrary(ctx, el){
   const wrap = el("div",{style:"display:flex;flex-direction:column;gap:12px"});
-  wrap.appendChild(el("div",{style:"font-weight:700;font-size:14px;color:#94a3b8;margin-bottom:2px"},t("Entity Type Library")));
+  wrap.appendChild(el("div",{style:"font-weight:700;font-size:14px;color:var(--ps-muted);margin-bottom:2px"},t("Entity Type Library")));
 
   // ── 1. device_tracker — person-linkable room tracker ────────────────────
   wrap.appendChild(_entityCard(el, {
@@ -1509,14 +1509,14 @@ function _entityCard(el, cfg){
 
   // Header
   const header = el("div",{style:"display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap"});
-  header.appendChild(el("span",{style:"font-family:monospace;font-size:13px;font-weight:700;color:#5eead4"},cfg.id));
+  header.appendChild(el("span",{style:"font-family:monospace;font-size:13px;font-weight:700;color:var(--ps-text-teal)"},cfg.id));
   header.appendChild(el("span",{style:`font-size:10px;padding:2px 8px;border-radius:10px;border:1px solid ${cfg.badgeColor};color:${cfg.badgeColor}`},cfg.badge));
   card.appendChild(header);
 
   // State
   card.appendChild(el("div",{style:"margin-bottom:8px"},[
     el("div",{style:"font-weight:600;font-size:12px;margin-bottom:2px"},t("State")),
-    el("div",{style:"font-size:12px;color:#94a3b8"},cfg.state),
+    el("div",{style:"font-size:12px;color:var(--ps-muted)"},cfg.state),
   ]));
 
   // Attributes table
@@ -1543,16 +1543,16 @@ function _entityCard(el, cfg){
  * Starts collapsed (arrow ▶); click toggles the code panel.
  */
 function _exampleBlock(el, ex){
-  const wrap = el("div",{style:"margin-bottom:8px;border:1px solid #1b3526;border-radius:8px;overflow:hidden"});
+  const wrap = el("div",{style:"margin-bottom:8px;border:1px solid var(--ps-line);border-radius:8px;overflow:hidden"});
 
   const expanded = {v: false};
   const codeWrap = el("div",{style:"display:none"});
 
-  const headerBtn = el("button",{style:"display:flex;align-items:center;gap:8px;width:100%;padding:8px 10px;background:#0a150e;border:none;cursor:pointer;text-align:left;color:#e2e8f0;font-size:12px"});
-  const arrow = el("span",{style:"color:#5eead4;font-size:10px;transition:transform 0.15s"},"▶");
+  const headerBtn = el("button",{style:"display:flex;align-items:center;gap:8px;width:100%;padding:8px 10px;background:var(--ps-bg);border:none;cursor:pointer;text-align:left;color:var(--ps-text);font-size:12px"});
+  const arrow = el("span",{style:"color:var(--ps-text-teal);font-size:10px;transition:transform 0.15s"},"▶");
   headerBtn.appendChild(arrow);
   headerBtn.appendChild(el("span",{style:"font-weight:600;flex:1"},ex.title));
-  headerBtn.appendChild(el("span",{style:"font-size:10px;color:#64748b;border:1px solid #2d4a38;padding:1px 6px;border-radius:8px"},"YAML"));
+  headerBtn.appendChild(el("span",{style:"font-size:10px;color:var(--ps-faint);border:1px solid #2d4a38;padding:1px 6px;border-radius:8px"},"YAML"));
 
   headerBtn.addEventListener("click",()=>{
     expanded.v = !expanded.v;
@@ -1562,16 +1562,16 @@ function _exampleBlock(el, ex){
   wrap.appendChild(headerBtn);
 
   if(ex.desc){
-    const descDiv = el("div",{style:"padding:4px 10px 6px 28px;font-size:11px;color:#64748b;background:#0a150e"});
+    const descDiv = el("div",{style:"padding:4px 10px 6px 28px;font-size:11px;color:var(--ps-faint);background:var(--ps-bg)"});
     descDiv.textContent = ex.desc;
     wrap.appendChild(descDiv);
   }
 
   const pre = document.createElement("pre");
-  pre.style.cssText = "margin:0;padding:10px 12px;font-size:11px;line-height:1.5;overflow-x:auto;background:#060d08;color:#a7f3d0;white-space:pre;";
+  pre.style.cssText = "margin:0;padding:10px 12px;font-size:11px;line-height:1.5;overflow-x:auto;background:#060d08;color:var(--ps-text-mint);white-space:pre;";
   pre.textContent = ex.yaml;
 
-  const copyBtn = el("button",{style:"position:absolute;top:4px;right:4px;background:#1b3526;border:1px solid #2d5a3e;color:#5eead4;font-size:10px;padding:2px 8px;border-radius:6px;cursor:pointer"},t("Copy"));
+  const copyBtn = el("button",{style:"position:absolute;top:4px;right:4px;background:#1b3526;border:1px solid #2d5a3e;color:var(--ps-text-teal);font-size:10px;padding:2px 8px;border-radius:6px;cursor:pointer"},t("Copy"));
   copyBtn.addEventListener("click", async()=>{
     try { await navigator.clipboard.writeText(ex.yaml); copyBtn.textContent = t("Copied!"); } catch(e){
       try {
@@ -1599,18 +1599,18 @@ function _exampleBlock(el, ex){
  * to Node-RED or non-HA systems. Toggle persisted to settings store.
  */
 function _haMqttSection(ctx, el, settings){
-  const card = el("div",{class:"card",style:"border-color:#f59e0b"});
+  const card = el("div",{class:"card",style:"border-color:var(--ps-amber-line)"});
 
   const header = el("div",{style:"display:flex;align-items:center;gap:8px;margin-bottom:6px"});
   header.appendChild(el("span",{style:"font-weight:700;font-size:14px"},t("MQTT Publishing")));
-  header.appendChild(el("span",{style:"font-size:10px;padding:2px 8px;border-radius:10px;border:1px solid #f59e0b;color:#f59e0b"},t("Experimental")));
+  header.appendChild(el("span",{style:"font-size:10px;padding:2px 8px;border-radius:10px;border:1px solid var(--ps-amber-line);color:var(--ps-text-amber)"},t("Experimental")));
   card.appendChild(header);
 
-  card.appendChild(el("div",{style:"font-size:12px;color:#94a3b8;line-height:1.5;margin-bottom:10px"},
+  card.appendChild(el("div",{style:"font-size:12px;color:var(--ps-muted);line-height:1.5;margin-bottom:10px"},
     t("When enabled, PadSpan publishes device presence data to MQTT alongside HA entities. Useful for bridging to Node-RED, external dashboards, or non-HA systems.")
   ));
 
-  card.appendChild(el("div",{style:"font-size:11px;color:#64748b;margin-bottom:8px;padding:6px 8px;background:#1a1200;border:1px solid #3d2e00;border-radius:6px"},
+  card.appendChild(el("div",{style:"font-size:11px;color:var(--ps-faint);margin-bottom:8px;padding:6px 8px;background:#1a1200;border:1px solid #3d2e00;border-radius:6px"},
     t("Topics: padspan/devices/{label}/state • padspan/devices/{label}/area • padspan/devices/{label}/distance — Schema may change without notice.")
   ));
 
@@ -1628,7 +1628,7 @@ function _haMqttSection(ctx, el, settings){
   ]));
 
   if(settings.mqtt_publish_enabled){
-    card.appendChild(el("div",{style:"font-size:12px;color:#f59e0b;margin-bottom:8px"},t("MQTT publishing is active. Ensure MQTT integration is configured in HA.")));
+    card.appendChild(el("div",{style:"font-size:12px;color:var(--ps-text-amber);margin-bottom:8px"},t("MQTT publishing is active. Ensure MQTT integration is configured in HA.")));
     card.appendChild(_exampleBlock(el, {
       title: t("MQTT automation example"),
       desc: t("Trigger a Node-RED flow or external system when a device enters a room via MQTT."),
@@ -1664,7 +1664,7 @@ function _haTasmotaSection(ctx, el, settings){
     el("span",{style:"font-weight:700;font-size:14px"},"Tasmota BLE"),
     el("span",{style:"font-size:10px;padding:2px 8px;border-radius:10px;border:1px solid #8b5cf6;color:#8b5cf6"},t("Experimental")),
   ]));
-  card.appendChild(el("div",{style:"font-size:12px;color:#94a3b8;line-height:1.5;margin-bottom:10px"},
+  card.appendChild(el("div",{style:"font-size:12px;color:var(--ps-muted);line-height:1.5;margin-bottom:10px"},
     t("Use Tasmota devices on ESP32 (smart plugs, Sonoff switches) as Bluetooth receivers. PadSpan reads the device list each one publishes on {topic} over MQTT, and after a Tasmota restart it sends that device BLEDevices to start the list again. Requires HA's MQTT integration.", { topic: "tele/<topic>/BLE" })
   ));
   const chk = el("input",{type:"checkbox"});
@@ -1682,15 +1682,15 @@ function _haTasmotaSection(ctx, el, settings){
   // Tasmota's defaults are built for an occasional device list, not room
   // presence: a 300 s TelePeriod, a device kept listed 600 s after it was
   // last heard, and random addresses (phones, tags) filtered out.
-  card.appendChild(el("div",{style:"font-size:11px;color:#94a3b8;line-height:1.6;margin-top:8px"},[
+  card.appendChild(el("div",{style:"font-size:11px;color:var(--ps-muted);line-height:1.6;margin-top:8px"},[
     el("div",{},t("On each Tasmota, in its console:")),
-    el("div",{style:"font-family:monospace;color:#e2e8f0"},"TelePeriod 10"),
-    el("div",{style:"font-family:monospace;color:#e2e8f0"},"BLEMaxAge 30"),
-    el("div",{style:"font-family:monospace;color:#e2e8f0"},"BLEAddrFilter 1"),
+    el("div",{style:"font-family:monospace;color:var(--ps-text)"},"TelePeriod 10"),
+    el("div",{style:"font-family:monospace;color:var(--ps-text)"},"BLEMaxAge 30"),
+    el("div",{style:"font-family:monospace;color:var(--ps-text)"},"BLEAddrFilter 1"),
     el("div",{},t("Readings older than about 15 s don't count for rooms; a device that left stays listed for BLEMaxAge; and without BLEAddrFilter 1 phones and tags with random addresses are never reported.")),
   ]));
   if(settings.tasmota_ble_enabled){
-    card.appendChild(el("div",{style:"font-size:11px;color:#64748b;padding:6px 8px;margin-top:8px;background:#0f0a1a;border:1px solid #2d1b4e;border-radius:6px"},
+    card.appendChild(el("div",{style:"font-size:11px;color:var(--ps-faint);padding:6px 8px;margin-top:8px;background:#0f0a1a;border:1px solid #2d1b4e;border-radius:6px"},
       t("Topics: tele/+/BLE \u2022 stat/+/BLE. Place each Tasmota receiver in its room (Mapping) like any other.")
     ));
   }
@@ -1705,7 +1705,7 @@ function _haEspresenseSection(ctx, el, settings){
   header.appendChild(el("span",{style:"font-size:10px;padding:2px 8px;border-radius:10px;border:1px solid #8b5cf6;color:#8b5cf6"},t("Experimental")));
   card.appendChild(header);
 
-  card.appendChild(el("div",{style:"font-size:12px;color:#94a3b8;line-height:1.5;margin-bottom:10px"},
+  card.appendChild(el("div",{style:"font-size:12px;color:var(--ps-muted);line-height:1.5;margin-bottom:10px"},
     t("Subscribe to ESPresense MQTT topics to receive BLE receiver data. Enable this if your ESP32 nodes run ESPresense firmware and publish to MQTT. Requires HA's MQTT integration to be configured.")
   ));
 
@@ -1728,9 +1728,9 @@ function _haEspresenseSection(ctx, el, settings){
 
     // Topic prefix
     const prefixRow = el("div",{style:"display:flex;align-items:center;gap:8px;margin-bottom:10px"});
-    prefixRow.appendChild(el("span",{style:"font-size:12px;color:#94a3b8;white-space:nowrap"},t("Topic prefix:")));
+    prefixRow.appendChild(el("span",{style:"font-size:12px;color:var(--ps-muted);white-space:nowrap"},t("Topic prefix:")));
     const prefixInput = el("input",{type:"text",value:settings.espresense_topic_prefix||"espresense",placeholder:"espresense"});
-    prefixInput.style.cssText = "background:#0a150e;border:1px solid #2d5a3d;border-radius:6px;color:#e2e8f0;padding:4px 8px;font-size:12px;width:180px;box-sizing:content-box";
+    prefixInput.style.cssText = "background:var(--ps-bg);border:1px solid #2d5a3d;border-radius:6px;color:var(--ps-text);padding:4px 8px;font-size:12px;width:180px;box-sizing:content-box";
     const prefixSave = el("button",{class:"btn inline",style:"font-size:11px;padding:3px 10px"});
     prefixSave.textContent = t("Save");
     prefixSave.addEventListener("click", async()=>{
@@ -1750,7 +1750,7 @@ function _haEspresenseSection(ctx, el, settings){
     prefixRow.appendChild(prefixSave);
     card.appendChild(prefixRow);
 
-    card.appendChild(el("div",{style:"font-size:11px;color:#64748b;padding:6px 8px;background:#0f0a1a;border:1px solid #2d1b4e;border-radius:6px"},
+    card.appendChild(el("div",{style:"font-size:11px;color:var(--ps-faint);padding:6px 8px;background:#0f0a1a;border:1px solid #2d1b4e;border-radius:6px"},
       t("Topics: {list}", { list: (settings.espresense_topic_prefix||"espresense") + "/devices/# \u2022 " + (settings.espresense_topic_prefix||"espresense") + "/rooms/#" })
     ));
   }
@@ -1762,14 +1762,14 @@ function _haEspresenseSection(ctx, el, settings){
     el("span",{style:"font-size:10px;padding:2px 8px;border-radius:10px;border:1px solid #8b5cf6;color:#8b5cf6"},t("Experimental")),
     ctx.helpers.helpBtn("manage_espresense_import"),
   ]));
-  card.appendChild(el("div",{style:"font-size:11px;color:#94a3b8;line-height:1.5;margin-bottom:8px"},
+  card.appendChild(el("div",{style:"font-size:11px;color:var(--ps-muted);line-height:1.5;margin-bottom:8px"},
     t("Import floor layouts, room boundaries, and receiver/node positions from ESPresense Companion. Coordinates are in metres — PadSpan imports them directly into its room and receiver layout. This is a merge — existing PadSpan data is preserved.")
   ));
 
   const urlRow = el("div",{style:"display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap"});
-  urlRow.appendChild(el("span",{style:"font-size:12px;color:#94a3b8;white-space:nowrap"}, t("Companion URL:")));
+  urlRow.appendChild(el("span",{style:"font-size:12px;color:var(--ps-muted);white-space:nowrap"}, t("Companion URL:")));
   const urlInput = el("input",{type:"text",value:settings.espresense_companion_url||"",placeholder:"http://espresense:8267"});
-  urlInput.style.cssText = "background:#0a150e;border:1px solid #2d5a3d;border-radius:6px;color:#e2e8f0;padding:4px 8px;font-size:12px;width:240px;box-sizing:content-box";
+  urlInput.style.cssText = "background:var(--ps-bg);border:1px solid #2d5a3d;border-radius:6px;color:var(--ps-text);padding:4px 8px;font-size:12px;width:240px;box-sizing:content-box";
   const urlSave = el("button",{class:"btn inline",style:"font-size:11px;padding:3px 10px"});
   urlSave.textContent = t("Save URL");
   urlSave.addEventListener("click", async()=>{
@@ -1787,7 +1787,7 @@ function _haEspresenseSection(ctx, el, settings){
   card.appendChild(urlRow);
 
   // Import button (only enabled when URL is configured)
-  const importStatus = el("div",{style:"font-size:11px;color:#94a3b8;margin-top:6px"});
+  const importStatus = el("div",{style:"font-size:11px;color:var(--ps-muted);margin-top:6px"});
   const importBtn = el("button",{class:"btn inline",style:"font-size:12px;padding:4px 14px;border-color:#8b5cf6;color:#a78bfa"});
   importBtn.textContent = t("\u2B07 Import Now");
   if(!settings.espresense_companion_url){
@@ -1834,7 +1834,7 @@ function _history(ctx, el){
     else { ctx.state.view = "history"; ctx.actions.renderRooms(); }
   };
   return el("div",{class:"card","data-manage-history":"",style:"display:flex;align-items:center;gap:10px;flex-wrap:wrap"},[
-    el("span",{style:"font-size:13px;color:#cbd5e1"},
+    el("span",{style:"font-size:13px;color:var(--ps-text-soft)"},
       t("The saved room changes (who moved from which room to which, and when) are on the History screen, under Movement.")),
     el("button",{class:"btn inline","data-goto":"history-movement",onclick:open},t("Open History")),
   ]);
@@ -1862,9 +1862,9 @@ function _events(ctx, el){
     wrap.appendChild(_buildNotifications(ctx, el));
   } catch(e) {
     console.error("_buildNotifications crashed:", e);
-    wrap.appendChild(el("div",{class:"card",style:"border-color:#7f1d1d"},[
-      el("div",{style:"font-weight:700;color:#fca5a5"},t("Email Notifications — Error")),
-      el("div",{style:"font-size:11px;color:#f87171;font-family:monospace;word-break:break-all;margin-top:4px"}, String(e?.message || e)),
+    wrap.appendChild(el("div",{class:"card",style:"border-color:var(--ps-bad-line)"},[
+      el("div",{style:"font-weight:700;color:var(--ps-text-rose)"},t("Email Notifications — Error")),
+      el("div",{style:"font-size:11px;color:var(--ps-text-bad);font-family:monospace;word-break:break-all;margin-top:4px"}, String(e?.message || e)),
     ]));
   }
 
@@ -1874,7 +1874,7 @@ function _events(ctx, el){
     else { ctx.state.view = "history"; ctx.actions.renderRooms(); }
   };
   wrap.appendChild(el("div",{class:"card","data-manage-events-history":"",style:"display:flex;align-items:center;gap:10px;flex-wrap:wrap"},[
-    el("span",{style:"font-size:13px;color:#cbd5e1"},
+    el("span",{style:"font-size:13px;color:var(--ps-text-soft)"},
       t("The room changes of your devices (who moved from which room to which, and when) are on the History screen, under Movement.")),
     el("button",{class:"btn inline","data-goto":"history-movement",onclick:openHistory},t("Open History")),
   ]));
@@ -1978,8 +1978,8 @@ function _buildNotifications(ctx, el){
     el("div",{style:"font-weight:700;font-size:14px"},t("Saved Alerts")),
     ctx.helpers.helpBtn ? ctx.helpers.helpBtn("manage_events") : null,
     activeCount > 0
-      ? el("span",{class:"badge",style:"margin-left:8px;border-color:#52b788;color:#52b788"},tn(activeCount, "{n} active", "{n} active"))
-      : el("span",{class:"badge",style:"margin-left:8px;border-color:#64748b;color:#64748b"},t("none active")),
+      ? el("span",{class:"badge",style:"margin-left:8px;border-color:var(--ps-accent-line);color:var(--ps-text-accent)"},tn(activeCount, "{n} active", "{n} active"))
+      : el("span",{class:"badge",style:"margin-left:8px;border-color:#64748b;color:var(--ps-faint)"},t("none active")),
   ]));
   savedCard.appendChild(el("div",{class:"muted",style:"font-size:12px;margin-bottom:10px"},
     t("All saved email alert configurations. Alerts fire when a device changes rooms (via HA notify service).")
@@ -2003,7 +2003,7 @@ function _buildNotifications(ctx, el){
       const rooms = (cfg.watch_rooms && cfg.watch_rooms.length) ? cfg.watch_rooms.join(", ") : "all";
       const active = cfg.on_room_change;
 
-      const delBtn = el("button",{class:"btn tiny",style:"color:#ef5350;border-color:#7f1d1d;padding:2px 8px;font-size:11px"}, t("Delete"));
+      const delBtn = el("button",{class:"btn tiny",style:"color:#ef5350;border-color:var(--ps-bad-line);padding:2px 8px;font-size:11px"}, t("Delete"));
       delBtn.addEventListener("click", async ()=>{
         if(!(await ask(ctx, { title: t("Delete alert"), danger: true, yes: t("Delete"),
             text: t("Delete alert for \"{name}\"?", { name: label }) }))) return;
@@ -2025,8 +2025,8 @@ function _buildNotifications(ctx, el){
         el("td",{class:"muted",style:"font-size:11px;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"},rooms),
         el("td",{},
           active
-            ? el("span",{style:"color:#52b788;font-size:11px;font-weight:600"},t("Active"))
-            : el("span",{style:"color:#64748b;font-size:11px"},t("Off"))
+            ? el("span",{style:"color:var(--ps-text-accent);font-size:11px;font-weight:600"},t("Active"))
+            : el("span",{style:"color:var(--ps-faint);font-size:11px"},t("Off"))
         ),
         el("td",{},[delBtn]),
       ]);
@@ -2073,7 +2073,7 @@ function _buildNotifications(ctx, el){
   ));
 
   if(disabled){
-    editCard.appendChild(el("div",{style:"font-size:12px;color:#fbbf24;margin-bottom:10px"},
+    editCard.appendChild(el("div",{style:"font-size:12px;color:var(--ps-text-warn);margin-bottom:10px"},
       t("Switch to Live mode to configure and save alert settings.")
     ));
   }
@@ -2086,21 +2086,21 @@ function _buildNotifications(ctx, el){
     ctx.actions.renderRooms();
   });
   if(_svcList.length === 0){
-    editCard.appendChild(el("div",{style:"background:#1a0a0a;border:1px solid #7f1d1d;border-radius:8px;padding:12px 14px;margin-bottom:12px"},[
+    editCard.appendChild(el("div",{style:"background:#1a0a0a;border:1px solid var(--ps-bad-line);border-radius:8px;padding:12px 14px;margin-bottom:12px"},[
       el("div",{style:"display:flex;align-items:center;gap:8px;margin-bottom:4px"},[
-        el("div",{style:"font-weight:700;font-size:13px;color:#fca5a5"},t("No notification services found")),
+        el("div",{style:"font-weight:700;font-size:13px;color:var(--ps-text-rose)"},t("No notification services found")),
         refreshBtn,
       ]),
-      el("div",{style:"font-size:12px;color:#fca5a5;line-height:1.5"},
+      el("div",{style:"font-size:12px;color:var(--ps-text-rose);line-height:1.5"},
         t("PadSpan sends alerts via Home Assistant's notify integration. You need to set up a notification provider first:")
       ),
-      el("div",{style:"font-size:11px;color:#94a3b8;margin-top:6px;line-height:1.6;padding-left:10px"},
+      el("div",{style:"font-size:11px;color:var(--ps-muted);margin-top:6px;line-height:1.6;padding-left:10px"},
         t("1. Go to HA Settings → Devices & Services → Add Integration\n2. Search for your notification provider (e.g. SMTP, Mobile App, Pushover, Telegram)\n3. Configure it with your email/credentials\n4. Restart HA, then click Refresh Services above")
       ),
     ]));
   } else {
     editCard.appendChild(el("div",{style:"display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap"},[
-      el("span",{class:"badge",style:"border-color:#52b788;color:#52b788"},tn(_svcList.length, "{n} service found", "{n} services found")),
+      el("span",{class:"badge",style:"border-color:var(--ps-accent-line);color:var(--ps-text-accent)"},tn(_svcList.length, "{n} service found", "{n} services found")),
       el("span",{class:"muted",style:"font-size:10px"}, _svcList.join(", ")),
       refreshBtn,
     ]));
@@ -2125,15 +2125,15 @@ function _buildNotifications(ctx, el){
     if(!configs[addr]) configs[addr] = cfg;
     const isActive = !!(cfg.on_room_change && cfg.email);
 
-    const row = el("div",{style:"padding:10px 12px;border:1px solid " + (isActive ? "#1b4a2e" : "#1b3526") + ";border-radius:8px;background:#0a150e"});
+    const row = el("div",{style:"padding:10px 12px;border:1px solid " + (isActive ? "#1b4a2e" : "#1b3526") + ";border-radius:8px;background:var(--ps-bg)"});
 
     // Header row: name + status
     row.appendChild(el("div",{style:"display:flex;align-items:center;gap:8px;margin-bottom:8px"},[
-      el("span",{style:"font-weight:600;font-size:13px;color:#5eead4"},name),
+      el("span",{style:"font-weight:600;font-size:13px;color:var(--ps-text-teal)"},name),
       el("span",{class:"muted",style:"font-size:10px;font-family:monospace"},addr),
       isActive
-        ? el("span",{class:"badge",style:"margin-left:auto;border-color:#52b788;color:#52b788;font-size:10px"},t("Active"))
-        : el("span",{class:"badge",style:"margin-left:auto;border-color:#64748b;color:#64748b;font-size:10px"},t("Off")),
+        ? el("span",{class:"badge",style:"margin-left:auto;border-color:var(--ps-accent-line);color:var(--ps-text-accent);font-size:10px"},t("Active"))
+        : el("span",{class:"badge",style:"margin-left:auto;border-color:#64748b;color:var(--ps-faint);font-size:10px"},t("Off")),
     ]));
 
     // Email + service row
@@ -2214,7 +2214,7 @@ function _buildNotifications(ctx, el){
 
     // Save + Test
     const saveStatus = el("span",{class:"muted",style:"font-size:11px;max-width:300px;line-height:1.3"});
-    const saveBtn = el("button",{class:"btn"+(disabled?" disabled":""),style:"background:#1b4a2e;border-color:#52b788;font-weight:700"}, t("Save Alert"));
+    const saveBtn = el("button",{class:"btn"+(disabled?" disabled":""),style:"background:#1b4a2e;border-color:var(--ps-accent-line);font-weight:700"}, t("Save Alert"));
     if(disabled) saveBtn.disabled = true;
     saveBtn.addEventListener("click", async () => {
       if(disabled){ saveStatus.textContent = t("Live mode required."); saveStatus.style.color = "#fbbf24"; return; }
@@ -2345,7 +2345,7 @@ function _logs(ctx, el) {
     return wrap;
   }
 
-  const logList = el("div", { style: "display:flex;flex-direction:column;gap:1px;font-family:monospace;font-size:11px;max-height:70vh;overflow-y:auto;background:#0a150e;border:1px solid #1b3526;border-radius:8px;padding:4px" });
+  const logList = el("div", { style: "display:flex;flex-direction:column;gap:1px;font-family:monospace;font-size:11px;max-height:70vh;overflow-y:auto;background:var(--ps-bg);border:1px solid var(--ps-line);border-radius:8px;padding:4px" });
 
   for (const e of entries) {
     const ts = e.ts ? new Date(e.ts * 1000) : null;
@@ -2355,10 +2355,10 @@ function _logs(ctx, el) {
     const bgColor = e.level === "ERROR" || e.level === "CRITICAL" ? "rgba(248,113,113,.08)" : e.level === "WARNING" ? "rgba(251,191,36,.05)" : "transparent";
 
     const row = el("div", { style: `display:flex;gap:8px;padding:3px 6px;background:${bgColor};border-radius:3px;align-items:flex-start` }, [
-      el("span", { style: "color:#64748b;white-space:nowrap;min-width:68px" }, timeStr),
+      el("span", { style: "color:var(--ps-faint);white-space:nowrap;min-width:68px" }, timeStr),
       el("span", { style: `color:${color};font-weight:700;min-width:56px` }, e.level),
-      el("span", { style: "color:#64748b;min-width:90px;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap", title: e.logger || "" }, e.logger || ""),
-      el("span", { style: "color:#e2e8f0;word-break:break-word;flex:1" }, e.message || ""),
+      el("span", { style: "color:var(--ps-faint);min-width:90px;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap", title: e.logger || "" }, e.logger || ""),
+      el("span", { style: "color:var(--ps-text);word-break:break-word;flex:1" }, e.message || ""),
     ]);
     row.title = `${dateStr} ${timeStr} [${e.level}] ${e.logger}: ${e.message}`;
     logList.appendChild(row);
@@ -2390,10 +2390,10 @@ function _beaconChars(ctx, el){
 
   // Header
   wrap.appendChild(el("div",{style:"display:flex;align-items:center;gap:8px"},[
-    el("div",{style:"font-weight:700;font-size:16px;color:#e2e8f0;margin-bottom:8px"}, t("Beacon Signal Profiles")),
+    el("div",{style:"font-weight:700;font-size:16px;color:var(--ps-text);margin-bottom:8px"}, t("Beacon Signal Profiles")),
     ctx.helpers.helpBtn ? ctx.helpers.helpBtn("manage_beacon_chars") : null,
   ]));
-  wrap.appendChild(el("div",{style:"font-size:12px;color:#94a3b8;margin-bottom:12px;line-height:1.5"},
+  wrap.appendChild(el("div",{style:"font-size:12px;color:var(--ps-muted);margin-bottom:12px;line-height:1.5"},
     t("Per-beacon signal characteristics computed from calibration data, grouped by model (iBeacon UUID prefix, manufacturer, BLE name). A report: it shows how each beacon reads, and nothing here changes positioning.")));
 
   // ── Master toggle ──
@@ -2403,7 +2403,7 @@ function _beaconChars(ctx, el){
   // Show/hide only: nothing in the backend reads beacon_profiling_enabled for
   // positioning (it said "model defaults applied" / "raw calibration data
   // only" — neither was true).
-  toggleRow.appendChild(el("div",{style:"font-weight:700;font-size:13px;color:#e2e8f0;flex:1"},
+  toggleRow.appendChild(el("div",{style:"font-weight:700;font-size:13px;color:var(--ps-text);flex:1"},
     t("Beacon profiles")));
   const masterBtn = el("button",{
     style:`font-size:12px;padding:4px 14px;border-radius:4px;cursor:pointer;font-weight:700;border:1px solid ${masterEnabled?"#16a34a":"#dc2626"};background:${masterEnabled?"#052e16":"#3d0c0c"};color:${masterEnabled?"#4ade80":"#fca5a5"}`,
@@ -2418,13 +2418,13 @@ function _beaconChars(ctx, el){
     });
   });
   toggleRow.appendChild(masterBtn);
-  toggleRow.appendChild(el("div",{style:"font-size:11px;color:#94a3b8"},
+  toggleRow.appendChild(el("div",{style:"font-size:11px;color:var(--ps-muted)"},
     masterEnabled ? t("Showing the signal profile report")
                   : t("The report is hidden")));
   wrap.appendChild(toggleRow);
 
   if (!masterEnabled) {
-    wrap.appendChild(el("div",{style:"color:#94a3b8;font-size:13px;padding:20px;text-align:center"},
+    wrap.appendChild(el("div",{style:"color:var(--ps-muted);font-size:13px;padding:20px;text-align:center"},
       t("Show beacon profiles above to see the report.")));
     return wrap;
   }
@@ -2471,17 +2471,17 @@ function _beaconChars(ctx, el){
   // Auto-fetch on first render
   if (!ctx.state._bcProfiles && !ctx.state._bcLoading) {
     setTimeout(refresh, 50);
-    wrap.appendChild(el("div",{style:"color:#94a3b8;font-size:13px;padding:20px"},t("Loading profiles…")));
+    wrap.appendChild(el("div",{style:"color:var(--ps-muted);font-size:13px;padding:20px"},t("Loading profiles…")));
     return wrap;
   }
   if (ctx.state._bcLoading) {
-    wrap.appendChild(el("div",{style:"color:#94a3b8;font-size:13px;padding:20px"},t("Loading…")));
+    wrap.appendChild(el("div",{style:"color:var(--ps-muted);font-size:13px;padding:20px"},t("Loading…")));
     return wrap;
   }
 
   const profiles = ctx.state._bcProfiles;
   if (!profiles || !profiles.beacons || profiles.beacons.length === 0) {
-    wrap.appendChild(el("div",{style:"color:#94a3b8;font-size:13px;padding:20px"},
+    wrap.appendChild(el("div",{style:"color:var(--ps-muted);font-size:13px;padding:20px"},
       t("No beacon calibration data yet. Use Beacon Tune or Calibration Guide to collect data.")));
     return wrap;
   }
@@ -2518,12 +2518,12 @@ function _beaconChars(ctx, el){
     // Model header
     const hdr = el("div",{style:"display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"});
     hdr.appendChild(el("div",{style:"font-weight:700;font-size:14px;color:#60a5fa"}, mk));
-    hdr.appendChild(el("div",{style:"font-size:11px;color:#94a3b8"},
+    hdr.appendChild(el("div",{style:"font-size:11px;color:var(--ps-muted)"},
       tn(group.length, "{n} beacon", "{n} beacons") + " · " + t("{n} cal points", { n: mData.total_cal_points||0 })));
     card.appendChild(hdr);
 
     // Model defaults row
-    const defaults = el("div",{style:"display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:#cbd5e1;margin-bottom:10px;padding:6px 8px;background:rgba(59,130,246,.06);border-radius:6px"});
+    const defaults = el("div",{style:"display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--ps-text-soft);margin-bottom:10px;padding:6px 8px;background:rgba(59,130,246,.06);border-radius:6px"});
     if (mData.default_avg_rssi != null) defaults.appendChild(el("span",{},t("Avg RSSI: {v} dBm", { v: mData.default_avg_rssi })));
     if (mData.default_avg_std != null) defaults.appendChild(el("span",{},t("Variance: ±{v}", { v: mData.default_avg_std })));
     if (mData.default_scanner_reach != null) defaults.appendChild(el("span",{},t("Reach: {v} receivers", { v: mData.default_scanner_reach })));
@@ -2535,8 +2535,8 @@ function _beaconChars(ctx, el){
     // (device_name.js nameOfKey), whole: it was its label or its id cut to 16 characters (T0389).
     const beaconName = (b) => nameOfKey(ctx, b.device_id, b.label);
     const beaconRow = (b) => {
-      const tr = el("tr",{style:"border-bottom:1px solid #1b3526"});
-      tr.appendChild(el("td",{style:"padding:4px 6px;color:#e2e8f0",title:b.device_id},beaconName(b)));
+      const tr = el("tr",{style:"border-bottom:1px solid var(--ps-line)"});
+      tr.appendChild(el("td",{style:"padding:4px 6px;color:var(--ps-text)",title:b.device_id},beaconName(b)));
       tr.appendChild(el("td",{style:"padding:4px 6px"},String(b.cal_points)));
       tr.appendChild(el("td",{style:"padding:4px 6px"},String(b.scanners_total)));
       tr.appendChild(el("td",{style:"padding:4px 6px"},String(b.avg_scanner_reach)));
@@ -2569,7 +2569,7 @@ function _beaconChars(ctx, el){
       if (group.length > 1 || isOverridden) {
         if (!isOverridden) {
           const ungroupBtn = el("button",{
-            style:"font-size:10px;padding:2px 6px;border-radius:3px;cursor:pointer;border:1px solid #f59e0b;background:#451a03;color:#fcd34d",
+            style:"font-size:10px;padding:2px 6px;border-radius:3px;cursor:pointer;border:1px solid var(--ps-amber-line);background:#451a03;color:#fcd34d",
           },t("Ungroup"));
           ungroupBtn.title = t("Show this beacon on its own row (the report only)");
           ungroupBtn.addEventListener("click", () => {
@@ -2639,8 +2639,8 @@ function _beaconChars(ctx, el){
             get: b => { const ps = (b.per_scanner || {})[src]; return ps ? Number(ps.mean_rssi) : null; }, type: "num", attrs: sTh(src) })),
         ],
         row: (b) => {
-        const sr = el("tr",{style:"border-bottom:1px solid #1b3526"});
-        sr.appendChild(el("td",{style:"padding:3px 5px;color:#cbd5e1"},beaconName(b)));
+        const sr = el("tr",{style:"border-bottom:1px solid var(--ps-line)"});
+        sr.appendChild(el("td",{style:"padding:3px 5px;color:var(--ps-text-soft)"},beaconName(b)));
         for (const src of allScanners) {
           const ps = (b.per_scanner || {})[src];
           if (ps) {
@@ -2648,7 +2648,7 @@ function _beaconChars(ctx, el){
             sr.appendChild(el("td",{style:`padding:3px 5px;color:${color}`},
               `${ps.mean_rssi} (±${ps.std_rssi}) ×${ps.point_count}`));
           } else {
-            sr.appendChild(el("td",{style:"padding:3px 5px;color:#64748b"},"—"));
+            sr.appendChild(el("td",{style:"padding:3px 5px;color:var(--ps-faint)"},"—"));
           }
         }
         return sr;
@@ -2685,7 +2685,7 @@ function _beaconChars(ctx, el){
 function _factoryReset(ctx, el){
   const wrap = el("div",{class:"card",style:"max-width:640px"});
   wrap.appendChild(el("div",{style:"display:flex;align-items:center;gap:8px;margin-bottom:12px"},[
-    el("div",{style:"font-weight:700;font-size:15px;color:#fca5a5"},t("Factory Reset")),
+    el("div",{style:"font-weight:700;font-size:15px;color:var(--ps-text-rose)"},t("Factory Reset")),
     ctx.helpers.helpBtn("manage_factory_reset"),
   ]));
 
@@ -2694,10 +2694,10 @@ function _factoryReset(ctx, el){
 
   // Warning banner
   wrap.appendChild(el("div",{style:"background:#3d0c0c;border:3px solid #dc2626;border-radius:12px;padding:20px;margin-bottom:16px"},[
-    el("div",{style:"font-weight:900;font-size:18px;color:#fca5a5;margin-bottom:10px"},t("⚠  FACTORY RESET")),
+    el("div",{style:"font-weight:900;font-size:18px;color:var(--ps-text-rose);margin-bottom:10px"},t("⚠  FACTORY RESET")),
     el("div",{style:"font-size:14px;color:#fcd5d5;line-height:1.7"},[
       t("This will "),
-      el("strong",{style:"color:#f87171"},t("permanently delete ALL PadSpan data")),
+      el("strong",{style:"color:var(--ps-text-bad)"},t("permanently delete ALL PadSpan data")),
       t(" and return the integration to a blank state. This includes:"),
     ].filter(Boolean)),
     el("ul",{style:"color:#fcd5d5;font-size:13px;line-height:1.8;margin:10px 0 0 16px"},[
@@ -2713,14 +2713,14 @@ function _factoryReset(ctx, el){
     ]),
   ]));
 
-  wrap.appendChild(el("div",{style:"background:#1b3526;border:1px solid #2d4a38;border-radius:8px;padding:14px;margin-bottom:16px;font-size:13px;color:#94a3b8;line-height:1.6"},[
-    el("strong",{style:"color:#e2e8f0"},t("What this does NOT delete: ")),
+  wrap.appendChild(el("div",{style:"background:#1b3526;border:1px solid #2d4a38;border-radius:8px;padding:14px;margin-bottom:16px;font-size:13px;color:var(--ps-muted);line-height:1.6"},[
+    el("strong",{style:"color:var(--ps-text)"},t("What this does NOT delete: ")),
     t("Home Assistant areas, floors, entities, and devices are managed by HA itself and will not be touched. "),
     t("You may want to remove those separately from Settings > Devices & Services after the reset."),
   ]));
 
   if(disabled){
-    wrap.appendChild(el("div",{style:"font-weight:700;color:#fbbf24;font-size:14px;margin-bottom:12px"},
+    wrap.appendChild(el("div",{style:"font-weight:700;color:var(--ps-text-warn);font-size:14px;margin-bottom:12px"},
       t("⚡ Switch to Live mode to enable factory reset.")
     ));
     return wrap;
@@ -2728,7 +2728,7 @@ function _factoryReset(ctx, el){
 
   // Confirmation input — user must type "FACTORY RESET" exactly to unlock the button
   const confirmWrap = el("div",{style:"margin-bottom:16px"});
-  confirmWrap.appendChild(el("div",{style:"font-size:13px;color:#94a3b8;margin-bottom:6px"},
+  confirmWrap.appendChild(el("div",{style:"font-size:13px;color:var(--ps-muted);margin-bottom:6px"},
     t("To confirm, type FACTORY RESET in the box below:")
   ));
 
@@ -2737,7 +2737,7 @@ function _factoryReset(ctx, el){
     placeholder:t("Type FACTORY RESET here"),
     autocomplete:"off",
     spellcheck:"false",
-    style:"width:100%;max-width:300px;padding:8px 12px;background:#071008;border:2px solid #2d4a38;border-radius:6px;color:#e2e8f0;font-size:14px;font-family:monospace",
+    style:"width:100%;max-width:300px;padding:8px 12px;background:var(--ps-ground);border:2px solid #2d4a38;border-radius:6px;color:var(--ps-text);font-size:14px;font-family:monospace",
   });
   confirmWrap.appendChild(input);
   wrap.appendChild(confirmWrap);
@@ -2747,11 +2747,11 @@ function _factoryReset(ctx, el){
 
   const resetBtn = el("button",{
     class:"btn",
-    style:"background:#7f1d1d;border:2px solid #dc2626;color:#fca5a5;font-weight:800;padding:10px 24px;font-size:14px;opacity:0.4;cursor:not-allowed",
+    style:"background:#7f1d1d;border:2px solid #dc2626;color:var(--ps-text-rose);font-weight:800;padding:10px 24px;font-size:14px;opacity:0.4;cursor:not-allowed",
     disabled:true,
   },t("Erase All Data & Reset"));
 
-  const status = el("span",{style:"font-size:13px;color:#64748b"});
+  const status = el("span",{style:"font-size:13px;color:var(--ps-faint)"});
 
   // Enable button only when input matches
   input.addEventListener("input", ()=>{
@@ -2768,9 +2768,9 @@ function _factoryReset(ctx, el){
   const progressFill = el("div",{style:"width:0%;height:100%;background:#52b788;border-radius:4px;transition:width 0.3s ease"});
   progressBar.appendChild(progressFill);
   progressWrap.appendChild(progressBar);
-  const stepLabel = el("div",{style:"font-size:13px;color:#94a3b8;min-height:20px"});
+  const stepLabel = el("div",{style:"font-size:13px;color:var(--ps-muted);min-height:20px"});
   progressWrap.appendChild(stepLabel);
-  const stepLog = el("div",{style:"font-size:11px;color:#64748b;margin-top:6px;max-height:180px;overflow-y:auto;font-family:monospace;line-height:1.7"});
+  const stepLog = el("div",{style:"font-size:11px;color:var(--ps-faint);margin-top:6px;max-height:180px;overflow-y:auto;font-family:monospace;line-height:1.7"});
   progressWrap.appendChild(stepLog);
 
   const _setProgress = (pct, label, isError=false) => {

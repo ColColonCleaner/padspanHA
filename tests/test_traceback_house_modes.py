@@ -188,7 +188,7 @@ ctx.state._traceback.active = false;
 const B = H.TB.render(ctx);
 await settle();
 for (let i = 0; i < 4; i++) { for (const r of pending.splice(0)) r({}); await settle(); }
-out.status = (String(B.children[2].innerHTML).match(/color:#94a3b8">([^<]*)</) || [])[1];
+out.status = (String(B.children[2].innerHTML).match(/color:var\(--ps-muted\)">([^<]*)</) || [])[1];
 """)
     assert out["status"] and "Loading" not in out["status"]
 
