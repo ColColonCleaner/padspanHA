@@ -490,9 +490,15 @@ def test_the_photo_step_knows_where_the_backup_would_send_a_photo(monkeypatch, t
 
 def test_a_stair_read_that_worked_is_never_counted_failed():
     """Review 2026-10-30: `if (r.by_backup) …; else failed++` counted every
-    plan read by the main one as failed ("The AI couldn't read the plans")."""
-    fu = (WWW / "views" / "live_aboard_furnish.js").read_text(encoding="utf-8").replace("\r\n", "\n")
-    assert ("          if (r && r.ok) {\n"
-            "            for (const st of r.stairs || []) found.push({ ...st, plan: canon(m.floor_id) });\n"
-            "            if (r.by_backup) byBackup = true;\n"
-            "          } else failed++;") in fu
+    plan read by the main one as failed ("The AI couldn't read the plans").
+
+    RUN (tests/js/live_aboard_furnish.mjs, its "stairs:" case, T0389): a plan the main AI read with no stairs says
+    "No stairs found", and a read that failed says the AI couldn't read the plans. The old code fails the case."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    res = subprocess.run([node, str(ROOT / "tests" / "js" / "live_aboard_furnish.mjs"), str(WWW)],
+                         capture_output=True, text=True, encoding="utf-8", timeout=240)
+    out = json.loads([ln for ln in res.stdout.splitlines() if ln.startswith("{")][-1])
+    got = {k: v for k, v in out["cases"].items() if k.startswith("stairs:")}
+    assert len(got) == 1 and all(got.values()), [f for f in out["failures"] if f["name"].startswith("stairs:")]

@@ -245,6 +245,33 @@ try {
       check("receiver: Save corrections writes it", set, [["hci0", 4, 1, 2.4, "main"]]);
     }
   }
+
+  // The robot vacuum's import (vacuum_import.js): in the floor plan import's card, after its .sh3d import, while
+  // Robot Vacuum Import is on and for an administrator only (test_vacuum_import.py, T0389).
+  {
+    const place = () => {
+      const r = maps.render(ctx);
+      const sh3d = all(r).find(n => n.localName === "button" && /^📐 Import floorplan \(\.sh3d/.test(textOf(n)));
+      let card = sh3d;
+      while (card && !(card.className && /\bcard\b/.test(card.className))) card = card.parentNode;
+      if (!card) return { sh3d: !!sh3d, card: false };
+      const kids = Array.from(card.children || []);
+      const rowOf = (n) => kids.findIndex(k => k === n || all(k).includes(n));
+      const block = all(card).find(n => n.localName === "button" && textOf(n) === "🤖 Import from a robot vacuum");
+      return { sh3d: true, card: true, block: !!block, after: !!block && rowOf(block) > rowOf(sh3d) };
+    };
+    const was = state.settings, admin = ctx.hass.user.is_admin;
+    state.settings = { ...was, vacuum_import_enabled: true };
+    const on = place();
+    ctx.hass.user.is_admin = false;
+    const notAdmin = place();
+    ctx.hass.user.is_admin = admin;
+    state.settings = { ...was, vacuum_import_enabled: false };
+    const off = place();
+    state.settings = was;
+    check("import: the robot vacuum's import sits after the .sh3d import, while on, for an administrator",
+      [on, notAdmin.block, off.block], [{ sh3d: true, card: true, block: true, after: true }, false, false]);
+  }
 } catch (e) {
   failures.push(String(e && e.stack || e));
 }

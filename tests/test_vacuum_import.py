@@ -460,10 +460,22 @@ def test_marker_in_the_3d_house_only_with_a_linked_vacuum():
 
 
 def test_import_block_sits_beside_the_sh3d_import_and_is_closed_by_default():
+    """RUN (tests/js/maps_layout_rooms.mjs, its "import:" case, T0389): Mapping → Layout draws the block in the floor
+    plan import's card, after its .sh3d import, while Robot Vacuum Import is on and for an administrator only. A
+    mutant without the admin check, or drawn with the setting off, fails it. Closed by default:
+    test_import_block_is_closed_and_reads_nothing_until_opened. What stays text: the optional module load, and the
+    rule that the block never writes calibration itself."""
+    import shutil
+    import subprocess
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    res = subprocess.run([node, str(ROOT / "tests" / "js" / "maps_layout_rooms.mjs"), str(_WWW / "views")],
+                         capture_output=True, text=True, encoding="utf-8", timeout=120)
+    out = json.loads([ln for ln in res.stdout.splitlines() if ln.startswith("{")][-1])
+    got = {k: v for k, v in out["cases"].items() if k.startswith("import:")}
+    assert len(got) == 1 and all(v == "ok" for v in got.values()), got
     maps = (_WWW / "views" / "maps.js").read_text(encoding="utf-8")
-    sh3d = maps.index('"📐 Import floorplan (.sh3d)"')
-    hook = maps.index("VACUUM.vacuumImportBlock(ctx, floorId")
-    assert 0 < hook - sh3d < 3000
     assert ".catch(err => { console.warn(\"PadSpan: vacuum_import failed to load\"" in maps
     js = (_WWW / "views" / "vacuum_import.js").read_text(encoding="utf-8")
     # The panel never writes calibration itself: only the accept command does.

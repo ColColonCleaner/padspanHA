@@ -1031,4 +1031,33 @@ await tryCase("robot+sectional: a piece in an L's empty corner hides no shape; s
   ROBOT = null; slot.reload(); await settle(20);
 });
 
+// ── stairs read off the plans (Settings → AI) ───────────────────────────────
+// Review 2026-10-30: `if (r.by_backup) …; else failed++` counted every plan the main AI read as failed, so a read
+// that worked and found no stairs said "The AI couldn't read the plans" (test_ai_backup.py, T0389).
+await tryCase("stairs: a plan read that worked is never counted failed; one that failed says so", async () => {
+  const name = "stairs: a plan read that worked is never counted failed; one that failed says so";
+  const AI = { ai_plans_enabled: true, ai_stairs_enabled: true, atlas_3d_ai_task_entity: "ai_task.house" };
+  const read = async (answer) => {
+    const asked = [];
+    over = { furnish: { ...P0().furnish, settings: { ...P0().furnish.settings, ...AI }, callWS: async (msg) => {
+      if (msg.type === "padspan_ha/house3d_stairs_plans") return { plans: [{ map_id: "m_main", floor_id: "main", name: "Main plan" }] };
+      if (msg.type === "padspan_ha/house3d_stairs_read") { asked.push(msg.map_id); return clone(answer); }
+      return callWS(msg);
+    } } };
+    poll(); await settle(20);
+    click("Build ▾", "la3d-tools");
+    const offered = click("Read stairs off the plans (AI)", "la3d-furmenu");
+    await settle(20);
+    return { offered, asked, text: root().textContent };
+  };
+  const none = await read({ ok: true, stairs: [] });
+  const bad = await read({ ok: false });
+  over = {}; poll(); await settle(20);
+  const said = (r, s) => r.text.includes(s);
+  check(name, none.offered && none.asked.length === 1 && said(none, "No stairs found on the plans")
+    && !said(none, "couldn't read the plans") && bad.offered && said(bad, "The AI couldn't read the plans"),
+    { none: { offered: none.offered, asked: none.asked, found: said(none, "No stairs found"), failed: said(none, "couldn't read") },
+      bad: { offered: bad.offered, failed: said(bad, "couldn't read") } });
+});
+
 console.log(JSON.stringify({ cases, failures, payloads, live: LIVE }));
