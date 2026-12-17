@@ -429,7 +429,17 @@ def test_the_panel_hands_the_atlas_its_switches(result) -> None:
         "hooked": True, "plain": off, "pulse": {**off, "alertPulse": True},
         "heatPro": {**off, "onHeatmap": "function", "tier": "pro"}, "heatOff": {**off, "tier": "pro"}, "heatFree": off,
         "robot": {**off, "robot": True}, "robotOff": {**off, "robot": False},
+        # The weather's closed words reach the opt-in report only while it is on (test_atlas_weather.py).
+        "weatherReportOn": {**off, "weatherSent": 1}, "weatherReportOff": {**off, "weatherSent": 0},
     }, h
+
+
+def test_the_panel_reports_uncaught_errors_while_on_the_page_and_lets_go(result) -> None:
+    """While connected, the panel listens for "error" and "unhandledrejection" on the window; an error with PadSpan
+    code on its stack goes to the opt-in report; on disconnect both listeners go (test_telemetry.py, T0389). A mutant
+    that keeps the rejection listener, or reports nothing, fails this."""
+    assert result["uiErrors"] == {"error": 1, "rejection": 1, "reported": True, "removedError": True,
+                                  "removedRejection": True}, result["uiErrors"]
 
 
 def test_the_trial_card_under_the_free_map_is_offered_once_per_home(result) -> None:

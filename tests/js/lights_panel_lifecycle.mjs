@@ -1255,9 +1255,18 @@ if (Cls) {
     await el._boot(); await flush(); await flush();
     el._render(); await flush(); await flush();
     const h = atlasHosts[atlasHosts.length - 1] || null;
+    // The weather's closed words go to the opt-in report only while it is on.
+    let weatherSent = null;
+    if (h && h.weather && typeof h.weather.telemetry === "function") {
+      const before = hass.calls.ws.length;
+      h.weather.telemetry("weather_rain_shown");
+      await flush();
+      weatherSent = hass.calls.ws.slice(before).filter(t => t === "padspan_ha/telemetry_event").length;
+    }
     el.disconnectedCallback(); document.body.children.length = 0;
     return h && { alertPulse: h.alertPulse === true, onHeatmap: typeof h.onHeatmap, tier: h.tier,
-      robot: h.house3d && h.house3d.settings ? h.house3d.settings.vacuum_import_enabled === true : null };
+      robot: h.house3d && h.house3d.settings ? h.house3d.settings.vacuum_import_enabled === true : null,
+      ...(weatherSent === null ? {} : { weatherSent }) };
   };
   try {
     hostOpts.hooked = typeof nodeModule.registerHooks === "function";
@@ -1268,7 +1277,41 @@ if (Cls) {
     hostOpts.heatFree = await open({ tier: "free", atlas_heatmap_enabled: true });
     hostOpts.robot = await open({ tier: "free", atlas_3d_enabled: false, vacuum_import_enabled: true });
     hostOpts.robotOff = await open({ tier: "free", atlas_3d_enabled: false, vacuum_import_enabled: false });
+    // The panel reads the report's switch with the licence fields (pro_has_key present), as the backend sends them.
+    hostOpts.weatherReportOn = await open({ tier: "free", pro_has_key: false, atlas_weather_enabled: true, telemetry_enabled: true });
+    hostOpts.weatherReportOff = await open({ tier: "free", pro_has_key: false, atlas_weather_enabled: true, telemetry_enabled: false });
   } catch (e) { fail("host options", "lifecycle", e); }
 }
 
-process.stdout.write(JSON.stringify({ scenarios, failures, blip, weatherKept, restart, emergency, emerg2, emerg3, emerg4, savedFloor, alarm, roomCtl, energy, robot, tell, trial, hostOpts }) + "\n", () => process.exit(failures.length ? 1 : 0));   // exit only once the result is written (a pipe holds 64 KiB)
+// ── Uncaught errors: the panel listens while it is on the page, and lets go (T0389) ──
+// The window's listeners, kept for this scenario: an "error" and an "unhandledrejection" listener while connected,
+// an error with PadSpan code on its stack goes to the opt-in report, and both listeners are removed on disconnect.
+const uiErrors = {};
+if (Cls) {
+  const realAdd = globalThis.addEventListener, realRemove = globalThis.removeEventListener;
+  const added = [], removed = [];
+  globalThis.addEventListener = (t, f) => { added.push([t, f]); };
+  globalThis.removeEventListener = (t, f) => { removed.push([t, f]); };
+  try {
+    const hass = makeHass({ settings: { ...BASE, atlas_layout_v2: true } });
+    const el = new Cls();
+    el.connectedCallback();
+    el.hass = hass;
+    await el._boot(); await flush(); await flush();
+    el._render(); await flush(); await flush();
+    const on = (t) => added.filter(([x]) => x === t).map(([, f]) => f);
+    const errs = on("error"), rejs = on("unhandledrejection");
+    const before = hass.calls.ws.length;
+    const S = "http://192.168.0.11:8123/padspan_ha_static/padspan-ha";
+    for (const f of errs) f({ type: "error", error: { stack: `TypeError: x is undefined\n    at fn (${S}/views/overview.js?b=x:10:5)` }, filename: "", message: "boom" });
+    await flush(); await flush();
+    const sent = hass.calls.ws.slice(before).filter(t => t === "padspan_ha/telemetry_event").length;
+    el.disconnectedCallback(); document.body.children.length = 0;
+    const gone = (t, fs) => fs.length > 0 && fs.every(f => removed.some(([x, g]) => x === t && g === f));
+    Object.assign(uiErrors, { error: errs.length, rejection: rejs.length, reported: sent > 0,
+      removedError: gone("error", errs), removedRejection: gone("unhandledrejection", rejs) });
+  } catch (e) { fail("ui errors", "lifecycle", e); }
+  finally { globalThis.addEventListener = realAdd; globalThis.removeEventListener = realRemove; }
+}
+
+process.stdout.write(JSON.stringify({ scenarios, failures, blip, weatherKept, restart, emergency, emerg2, emerg3, emerg4, savedFloor, alarm, roomCtl, energy, robot, tell, trial, hostOpts, uiErrors }) + "\n", () => process.exit(failures.length ? 1 : 0));   // exit only once the result is written (a pipe holds 64 KiB)

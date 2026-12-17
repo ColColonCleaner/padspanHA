@@ -132,11 +132,10 @@ def test_nothing_is_counted_while_the_report_is_off() -> None:
 
 
 def test_the_frontend_sends_only_while_the_report_is_on() -> None:
-    lp = (_WWW / "lights_panel.js").read_text(encoding="utf-8")
-    block = lp[lp.index("weather: this.state._weather ?"):]
-    block = block[:block.index("} : null,")]
-    assert "if(!this.state._telemetryOn || !this._hass) return;" in block
-    assert 'type:"padspan_ha/telemetry_event"' in block
+    """The sidebar panel RUNS in tests/js/lights_panel_lifecycle.mjs (test_lights_panel_lifecycle.py
+    test_the_panel_hands_the_atlas_its_switches, T0389): the weather host's telemetry sends one telemetry_event with
+    the report on and none with it off. A mutant without the report check fails it. What stays text: Mapping's
+    host in maps.js, which no harness mounts."""
     maps = (_VIEWS / "maps.js").read_text(encoding="utf-8")
     assert 'slot: "builder"' in maps and "ctx.actions.telemetryEvent(name)" in maps
     assert "weather: ctx.state.settings && ctx.state.settings.atlas_weather_enabled !== undefined ?" in maps

@@ -873,24 +873,25 @@ def test_every_padspan_file_the_panel_can_name_is_an_allowed_ui_error():
 
 
 def test_both_panels_install_the_error_listeners_and_remove_them():
+    """The Atlas panel (lights_panel.js) RUNS in tests/js/lights_panel_lifecycle.mjs (test_lights_panel_lifecycle.py
+    test_the_panel_reports_uncaught_errors_while_on_the_page_and_lets_go, T0389). What stays text: panel.js, which
+    no harness mounts as an element, and each panel's optional import of ui_error.js."""
     from pathlib import Path
     www = (Path(__file__).resolve().parents[1] / "custom_components" / "padspan_ha"
            / "www" / "padspan-ha")
     for name in ("panel.js", "lights_panel.js"):
         src = (www / name).read_text(encoding="utf-8")
-        assert 'window.addEventListener("error", this._uiErrorHandler)' in src, name
-        assert 'window.removeEventListener("error", this._uiErrorHandler)' in src, name
-        assert "UI_ERROR.reportUiError(ev," in src, name
         # The attribution module is optional: its import failing must not
         # take the panel down (a top-level await would).
         assert "import(`./views/ui_error.js" in src and "await import(`./views/ui_error.js" not in src, name
     panel = (www / "panel.js").read_text(encoding="utf-8")
+    assert 'window.addEventListener("error", this._uiErrorHandler)' in panel
+    assert 'window.removeEventListener("error", this._uiErrorHandler)' in panel
+    assert "UI_ERROR.reportUiError(ev," in panel
     assert 'window.addEventListener("unhandledrejection", this._uiRejectionHandler)' in panel
     assert 'window.removeEventListener("unhandledrejection", this._uiRejectionHandler)' in panel
     # The old attribution — whatever tab was open — must be gone.
     assert '"ui_error:" + view' not in panel
-    atlas = (www / "lights_panel.js").read_text(encoding="utf-8")
-    assert 'window.removeEventListener("unhandledrejection", this._uiErrorHandler)' in atlas
 
 
 def test_the_settings_path_is_right_everywhere_it_is_stated():
