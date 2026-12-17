@@ -214,7 +214,8 @@ export function miniMap(rooms, lights, { w = 140, h = 80, pad = 6, turn = false 
   return out;
 }
 
-const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+// The one HTML escape (views/util_html.js).
+const { esc } = await import(`./util_html.js${new URL(import.meta.url).search}`);
 const LIT = "#fbbf24";                       // a lit light's colour when its own isn't known (the Atlas's amber)
 /** The mini map as SVG: the floor's outline round its rooms, the rooms, every
  *  other light faint, the scene's own lit (a glow round those on now). */

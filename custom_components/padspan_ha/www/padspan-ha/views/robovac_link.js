@@ -193,7 +193,9 @@ function startPlace(rooms, cand) {
 }
 
 // Text inside the drawing's markup (not the panel's ctx.helpers.esc: this module draws without the view context).
-export const xml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+// The one HTML escape (views/util_html.js), under the name this module's drawing code uses.
+const { esc: _esc } = await import(`./util_html.js${new URL(import.meta.url).search}`);
+export const xml = _esc;
 export const q = (v) => String(Math.round(v * 1000) / 1000);
 const shape = (r, attrs) => (r.circle
   ? `<circle cx="${q(r.circle[0])}" cy="${q(r.circle[1])}" r="${q(r.circle[2])}" ${attrs}/>`

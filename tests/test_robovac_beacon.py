@@ -81,7 +81,9 @@ def test_the_block_calls_exactly_its_six_commands():
     assert "fetch(" not in src and "callWS" not in src and "padspan_ha/" not in src and "/api/" not in src
     # Its only imports: its words, its line module and its tightening (robovac_tighten.js, 2026-11-29), each with the
     # view's own ?v= stamp.
-    assert re.findall(r"import\(`\./([a-z0-9_]+\.js)", src) == ["i18n.js", "robovac_beacon_line.js", "robovac_tighten.js"]
+    # util_html.js: the one HTML escape, which imports nothing and sends nothing.
+    assert re.findall(r"import\(`\./([a-z0-9_]+\.js)", src) == ["i18n.js", "robovac_beacon_line.js", "robovac_tighten.js",
+                                                                "util_html.js"]
     assert "const L = await import(`./robovac_beacon_line.js${new URL(import.meta.url).search}`);" in src
     # The SVG is made as a string, and every name that goes into it is escaped.
     assert "createElementNS" not in src and "svg.innerHTML = mapSvg(res);" in src and "${esc(o.room)}" in src

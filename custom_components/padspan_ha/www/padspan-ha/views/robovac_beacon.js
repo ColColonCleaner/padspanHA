@@ -87,7 +87,8 @@ export const DOT = { right: "#52b788", wrong_room: "#fbbf24", wrong_floor: "#f87
 export const RESULTS_EVERY_MS = 60000;
 export const EXPORT_FILE = "padspan-beacon-readings.jsonl";
 
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+// The one HTML escape (views/util_html.js).
+const { esc } = await import(`./util_html.js${new URL(import.meta.url).search}`);
 const num = (v) => (Math.round(Number(v) * 100) / 100).toString();
 /** Seconds as "4 min 51 s", or "45 s" under a minute. */
 export function duration(sec){

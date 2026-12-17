@@ -217,7 +217,8 @@ export function occupancyOf(list, walkers, states, motionMap){
 
 const PX_PER_M = 40, MARGIN_M = 1;
 
-function esc(s){ return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]); }
+// The one HTML escape (views/util_html.js).
+const { esc } = await import(`./views/util_html.js${new URL(import.meta.url).search}`);
 
 /**
  * Each floor as an uploaded, measured plan: a drawing of its rooms (an SVG,

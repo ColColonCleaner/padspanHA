@@ -26,7 +26,9 @@ CAPS: dict[str, tuple[str, int]] = {
     # A full view redraw.
     "full redraws": (r'\.renderRooms\s*\(\s*\)', 455),
     # An HTML escape of a file's own, not views/util_html.js esc: the "&amp;" it writes.
-    "own HTML escapes": (r'["\']&amp;["\']', 6),
+    # 1: panel.js's own esc, the original that util_html.js copies. The panel draws before any view module loads,
+    # and a top-level await import would blank it on a failed load (tests/test_whats_new_card.py).
+    "own HTML escapes": (r'["\']&amp;["\']', 1),
 }
 # The shared modules themselves: each builds what the others must not build by hand.
 _OWN = {"views/data_table.js", "views/live_time.js", "views/ask.js", "views/util_html.js"}

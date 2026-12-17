@@ -15,10 +15,8 @@
 // keeps it a pure, easily-tested string builder with no dependency on the
 // map's floor/elevation model.
 
-function _esc(s) {
-  return String(s == null ? "" : s)
-    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-}
+// The one HTML escape (views/util_html.js), which imports nothing.
+const { esc: _esc } = await import(`./util_html.js${new URL(import.meta.url).search}`);
 
 /**
  * scanners: [{source, name, x_m, y_m, distance_m}] — x_m/y_m/distance_m

@@ -532,14 +532,14 @@
       },
       "_last_room_change_mono": 10002.5,
       "_room_dwell_start": 10002.5,
-      "_adaptive_last_obs": 10442.5,
+      "_adaptive_last_obs": 10602.5,
       "_adaptive_last_vec": {
-       "AA:00:00:00:00:05": -83.7588434,
-       "AA:00:00:00:00:03": -81.8987524,
-       "AA:00:00:00:01:04": -87.4314463,
-       "AA:00:00:00:02:01": -88.166321,
-       "AA:00:00:00:00:02": -89.6460309,
-       "AA:00:00:00:00:06": -68.6183126
+       "AA:00:00:00:00:05": -84.2473925,
+       "AA:00:00:00:00:03": -80.7502126,
+       "AA:00:00:00:01:04": -89.5084713,
+       "AA:00:00:00:02:01": -87.947237,
+       "AA:00:00:00:01:03": -93.6978688,
+       "AA:00:00:00:01:01": -92.5430717
       },
       "_ema_rssi": {
        "AA:00:00:00:00:05": -84.2473925,
@@ -1201,7 +1201,7 @@
     },
     "_door_debounce": {},
     "_alert_last_sent": {},
-    "_adaptive_save_counter": 10,
+    "_adaptive_save_counter": 11,
     "_fusion_nudges": 0,
     "_preferred_method": "spatial",
     "_corr_cache": {
@@ -1224,7 +1224,7 @@
    "filter_state_with_no_object": {},
    "saved_points": [],
    "calibration_points": 42,
-   "learned": "860ec64b33"
+   "learned": "5b63bfd116"
   }
  }
 }

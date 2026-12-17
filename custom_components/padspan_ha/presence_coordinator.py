@@ -4171,25 +4171,33 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # gates (dwell stability, novelty, ground-truth corroboration) keep
         # self-reinforcing or redundant observations out of the fingerprints
         # — see _adaptive_obs_quality_ok.
-        _is_identified_device = self.is_identified_object(key)
-        if _adaptive_on and confirmed and confidence >= 0.7 and _live_ema and _is_identified_device:
+        # A pinned beacon (an owner's pin, or a receiver's own beacon at its
+        # receiver, receiver_beacons.py) is in its pin's room for certain: its
+        # room is declared, not solved. So it records whatever the vote's
+        # confidence, identified or not, and with no motion check (T0389).
+        _pin_room = self._pin_rooms.get(key)
+        _learn_room = _pin_room or confirmed
+        _sure_room = bool(_pin_room)
+        if _adaptive_on and _learn_room and _live_ema and (
+                _sure_room or (confidence >= 0.7 and self.is_identified_object(key))):
             try:
                 _now_mono = _t_now
                 _last = self._adaptive_last_obs.get(key, 0.0)
                 if (_now_mono - _last >= 300.0
-                        and self._adaptive_obs_quality_ok(key, confirmed, dict(_live_ema), _now_mono)):
+                        and self._adaptive_obs_quality_ok(key, _learn_room, dict(_live_ema), _now_mono,
+                                                          sure_room=_sure_room)):
                     self._adaptive_last_obs[key] = _now_mono
                     self._adaptive_last_vec[key] = dict(_live_ema)
                     _ad = self.hass.data.get(DOMAIN, {}).get(DATA_ADAPTIVE)
                     if _ad:
-                        # Derive floor of confirmed room
+                        # The learned room's floor: the floor of a receiver in that room.
                         _conf_floor = None
                         if source_to_floor:
                             for _src, _area in source_to_area.items():
-                                if _area == confirmed and _src in (source_to_floor or {}):
+                                if _area == _learn_room and _src in (source_to_floor or {}):
                                     _conf_floor = source_to_floor[_src]
                                     break
-                        _ad.observe(confirmed, _conf_floor, dict(_live_ema), source_to_area, source_to_floor or {})
+                        _ad.observe(_learn_room, _conf_floor, dict(_live_ema), source_to_area, source_to_floor or {})
                         # Record transitions
                         for _chg_key, _old, _new in self._pending_room_changes:
                             if _chg_key == key:
@@ -4279,7 +4287,7 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     # ── Adaptive observation quality gates ───────────────────────────────
 
     def _adaptive_obs_quality_ok(
-        self, key: str, room: str, ema: dict[str, float], now_mono: float
+        self, key: str, room: str, ema: dict[str, float], now_mono: float, *, sure_room: bool = False
     ) -> bool:
         """Quality gates for adaptive-learning observations.
 
@@ -4297,6 +4305,8 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         3. Ground truth — if the room's HA area has motion/occupancy/presence
            sensors, one must corroborate.  Rooms without such sensors record
            as before (no evidence either way is not counted against).
+           sure_room (a pinned beacon's declared room) skips this gate: motion
+           says whether a person is there, and the beacon's room is known.
         """
         _dwell_start = self._room_dwell_start.get(key)
         if _dwell_start and now_mono - _dwell_start < 120.0:
@@ -4308,7 +4318,7 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         ):
             return False
 
-        return self._room_corroborated(room) is not False
+        return sure_room or self._room_corroborated(room) is not False
 
     def _room_corroborated(self, room: str) -> bool | None:
         """Check for independent HA evidence that a person is in `room`.
