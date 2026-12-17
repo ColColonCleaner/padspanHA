@@ -4045,7 +4045,8 @@ const _sceneCounted = new Set();
 // (the rain, the people, Live Aboard, the double-tap and the touch wiring)
 // kept as it is. Anything else the card is built from (_cardSig: a setting,
 // the tier, the layout, the floor, the spacing, an alert, the legend, another
-// map) builds a new card, as before. The Mapping tab hands no keepCard.
+// map) builds a new card, as before. Mapping's Atlas builder hands one too, with no patchSvg: each rebuild draws a
+// new drawing into the kept stage, and its wiring is safe to repeat (maps.js _wireLightsBuild, T0389 A183).
 const _CARD_DATA = new Set(["lightsByEid", "byRoom", "hiddenEids", "hiddenEidsMap", "ambient", "states", "entities", "config",
   "regIds", "emergency", "floodLatches", "model", "floors", "view", "lightsLoading", "shownAt", "keepTable", "keepFocused", "keepCard",
   "scenes"]);

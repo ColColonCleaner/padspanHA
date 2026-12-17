@@ -11978,6 +11978,10 @@ function _lightsTab(ctx, maps, active) {
     onNotLeakSensor: ctx.hass?.user?.is_admin ? (eid) => markNotLeakSensor(ctx, eid) : null,
     // 2D Map Mode: this tab places devices, so it draws top-down when the setting is on.
     flat: !!(ctx.state.settings && ctx.state.settings.overview_2d_mode),
+    // The card stays across a full draw of Mapping while what it is built from stays the same, as the sidebar's does
+    // (buildLightsMapCard, host.keepCard): its devices are drawn again in place. Its wiring is safe to repeat
+    // (_wireLightsBuild, T0389 A183). An unsaved placement makes a new model object, and so a new card, as before.
+    keepCard: mapState._atlasKeepCard || (mapState._atlasKeepCard = {}),
   };
   const mapCardEl = buildLightsMapCard(host);
   // Mapping → Furnish (P2): the same card, its 3D house in the Furnish tool;
