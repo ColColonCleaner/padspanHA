@@ -228,9 +228,16 @@ def test_what_calibration_saves_and_matches_on_keeps_the_raw_name(line) -> None:
 
 
 def test_live_tracker_changed_its_search_text_only() -> None:
-    src = (_VIEWS / "purelive.js").read_text(encoding="utf-8")
-    assert 'search: [label, o.address, ...(o.all_addresses || [])].join(" ")' in src
-    assert "filter(r => (r.search || r.label).toLowerCase().includes(q))" in src
+    """tests/js/purelive_search.mjs lifts Pure Live's search (T0389): a device is found by its name, its address or an
+    address it used before, and listed by its name. Dropping the old addresses, or searching names only, fails it."""
+    if _NODE is None:
+        pytest.skip("node is not installed")
+    res = subprocess.run([_NODE, str(_ROOT / "tests" / "js" / "purelive_search.mjs"), str(_VIEWS)],
+                         capture_output=True, text=True, encoding="utf-8", timeout=60)
+    lines = [ln for ln in res.stdout.strip().splitlines() if ln.startswith("{")]
+    assert lines, res.stderr[-3000:]
+    out = json.loads(lines[-1])
+    assert len(out["cases"]) == 5 and not out["failures"], out
 
 
 def test_monitor_still_hands_out_hide_irks() -> None:
