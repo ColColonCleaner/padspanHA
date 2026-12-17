@@ -1271,7 +1271,9 @@ if (Cls) {
       const before = msgs.length;
       const ok = await h.house3d.saveNorth(123.5);
       await flush();
-      saved = { ok, sent: msgs.slice(before), kept: el.state._house3d && el.state._house3d.fabric_bearing_deg };
+      saved = { ok, sent: msgs.slice(before), kept: el.state._house3d && el.state._house3d.fabric_bearing_deg,
+        // The 3D look handed over with the house's settings (test_live_aboard_one_look.py).
+        look: h.house3d.settings ? h.house3d.settings.atlas_3d_look : null };
     }
     el.disconnectedCallback(); document.body.children.length = 0;
     return h && { alertPulse: h.alertPulse === true, onHeatmap: typeof h.onHeatmap, tier: h.tier,
@@ -1290,7 +1292,7 @@ if (Cls) {
     // The panel reads the report's switch with the licence fields (pro_has_key present), as the backend sends them.
     hostOpts.weatherReportOn = await open({ tier: "free", pro_has_key: false, atlas_weather_enabled: true, telemetry_enabled: true });
     hostOpts.weatherReportOff = await open({ tier: "free", pro_has_key: false, atlas_weather_enabled: true, telemetry_enabled: false });
-    hostOpts.north = await open({ tier: "pro", pro_has_key: true, atlas_3d_enabled: true }, { north: true });
+    hostOpts.north = await open({ tier: "pro", pro_has_key: true, atlas_3d_enabled: true, atlas_3d_look: "studio" }, { north: true });
   } catch (e) { fail("host options", "lifecycle", e); }
 }
 

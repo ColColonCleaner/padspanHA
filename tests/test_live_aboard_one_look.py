@@ -120,8 +120,8 @@ def test_the_hosts_hand_over_the_look_and_nothing_reads_the_old_switch() -> None
     assert ('atlasLook: { on: !!host.showcase, key: host.showcaseTheme || "classic",\n'
             '                       theme: SHOWCASE_THEMES[host.showcaseTheme] || SHOWCASE_THEMES.classic },') in lm
     assert "atlas_3d_showcase" not in lm, "the flat Atlas's card never reads the older switch"
-    lp = (_WWW / "lights_panel.js").read_text(encoding="utf-8")
-    assert "atlas_3d_look: s.atlas_3d_look," in lp
+    # The sidebar panel hands the look over with the house's settings: RUN in tests/js/lights_panel_lifecycle.mjs
+    # (test_lights_panel_lifecycle.py test_the_panel_hands_the_atlas_its_switches, T0389).
     maps = (_VIEWS / "maps.js").read_text(encoding="utf-8")
     block = maps[maps.index("house3d: ctx.state.settings && ctx.state.settings.atlas_3d_enabled !== undefined ?"):]
     assert 'slot: "builder", settings: ctx.state.settings,' in block[:200], "Mapping hands over the whole settings payload"
