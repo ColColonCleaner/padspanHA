@@ -671,6 +671,34 @@ await tryCase("names: a sunken room's name shows with its own floor, which is op
   LA.releaseLiveAboardSlot("scr-sunk");
 });
 
+// three.js hangs a listener on the one geometry all sprites share for every renderer that draws one, and
+// renderer.dispose() never takes it off: the teardown disposes that geometry before the renderer
+// (test_live_aboard_view.py, T0389). The geometry's disposal is recorded on three.js's own prototype, the module the view
+// loads; the renderer sets its dispose on each instance, and its dispose takes the canvas's webglcontextlost listener off.
+await tryCase("release: switching off disposes the sprites' shared geometry before the renderer", async () => {
+  const THREE = await import(pathToFileURL(join(WWW, "vendor", "three", "three.module.min.js")).href);
+  const shared = new THREE.Sprite().geometry;
+  const order = [];
+  const geoDispose = THREE.BufferGeometry.prototype.dispose;
+  THREE.BufferGeometry.prototype.dispose = function(){ if (this === shared) order.push("sprites"); return geoDispose.call(this); };
+  try {
+    const { slot } = await newSlot("scr-release");
+    const cv = canvasOf(slot);
+    if (cv) {
+      const off = cv.removeEventListener.bind(cv);
+      cv.removeEventListener = (t, f, o) => { if (t === "webglcontextlost") order.push("renderer"); return off(t, f, o); };
+    }
+    order.length = 0;
+    LA.releaseLiveAboardSlot("scr-release");
+    await settle();
+    check("release: switching off disposes the sprites' shared geometry before the renderer",
+      // The view takes its own webglcontextlost listener off first; three.js's renderer takes its own off last.
+      !!cv && order.indexOf("sprites") >= 0 && order.lastIndexOf("renderer") > order.indexOf("sprites"), { canvas: !!cv, order });
+  } finally {
+    THREE.BufferGeometry.prototype.dispose = geoDispose;
+  }
+});
+
 // ── phone ───────────────────────────────────────────────────────────────────
 await tryCase("phone: one compact row; upright, room scale with the long side up the screen", async () => {
   store.set("explode", "0");                              // one floor's room scale (pulled apart: opening:)
