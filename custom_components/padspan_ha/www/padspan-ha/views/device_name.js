@@ -163,7 +163,7 @@ export function addressBadge(el, o){
   return el("span", {
     class: "badge",
     style: "font-size:10px;padding:1px 5px;" + (o.address_kind === "fixed"
-      ? "background:#1a3a2a;color:var(--ps-text-mint);border-color:#166534" : "background:#2a2a1a;color:#fde68a;border-color:#854d0e"),
+      ? "background:var(--ps-moss);color:var(--ps-text-mint);border-color:#166534" : "background:#2a2a1a;color:var(--ps-text-sand);border-color:#854d0e"),
     title: word[1],
   }, word[0]);
 }

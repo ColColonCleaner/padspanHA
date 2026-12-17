@@ -364,9 +364,9 @@ export function teamSection(teamEid, o){
   // Each field's value is set as the field's own (an attribute is only its starting value, and not every page reads it).
   const field = (attrs, value) => { const n = el("input", attrs); n.value = String(value ?? ""); return n; };
   const numIn = (value, lo, hi, step, w = 70) => field({ type: "number", min: String(lo), max: String(hi), step: String(step),
-    style: `width:${w}px;background:#1a2e1e;color:var(--ps-text);border:1px solid #2d4a36;border-radius:6px;padding:4px;font-size:12px;font-family:inherit` }, value);
+    style: `width:${w}px;background:var(--ps-fern);color:var(--ps-text);border:1px solid var(--ps-sage2-line);border-radius:6px;padding:4px;font-size:12px;font-family:inherit` }, value);
   const timeIn = (value, data) => field({ type: "time", ...data,
-    style: "background:#1a2e1e;color:var(--ps-text);border:1px solid #2d4a36;border-radius:6px;padding:3px;font-size:12px;font-family:inherit" }, value);
+    style: "background:var(--ps-fern);color:var(--ps-text);border:1px solid var(--ps-sage2-line);border-radius:6px;padding:3px;font-size:12px;font-family:inherit" }, value);
   const row = (label, ...nodes) => el("label", { style: "display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--ps-text-soft);margin-top:6px" },
     [el("span", {}, label), el("span", { style: "display:flex;align-items:center;gap:4px" }, nodes)]);
 
@@ -383,7 +383,7 @@ export function teamSection(teamEid, o){
     return box;
   };
   const selectOf = (pairs, value, data) => {
-    const sel = el("select", { ...data, style: "background:#1a2e1e;color:var(--ps-text);border:1px solid #2d4a36;border-radius:6px;padding:4px;font-size:12px;font-family:inherit;max-width:170px" });
+    const sel = el("select", { ...data, style: "background:var(--ps-fern);color:var(--ps-text);border:1px solid var(--ps-sage2-line);border-radius:6px;padding:4px;font-size:12px;font-family:inherit;max-width:170px" });
     for (const [v, words] of pairs) sel.appendChild(el("option", { value: String(v) }, words));
     sel.value = String(value);
     return sel;
@@ -538,7 +538,7 @@ export function teamSection(teamEid, o){
       let offSel = null;
       if (stored.power) {
         offSel = el("select", { "data-team-off": "1",
-          style: "background:#1a2e1e;color:var(--ps-text);border:1px solid #2d4a36;border-radius:6px;padding:4px;font-size:12px;font-family:inherit;max-width:170px" });
+          style: "background:var(--ps-fern);color:var(--ps-text);border:1px solid var(--ps-sage2-line);border-radius:6px;padding:4px;font-size:12px;font-family:inherit;max-width:170px" });
         offSel.appendChild(el("option", { value: "bulbs" }, "Turns the bulbs off (power stays on)"));
         offSel.appendChild(el("option", { value: "power" }, "Cuts the power"));
         offSel.value = stored.off === "bulbs" ? "bulbs" : "power";

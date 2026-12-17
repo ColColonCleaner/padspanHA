@@ -1505,7 +1505,7 @@ function checkScreen(ctx, S, box) {
     tick.checked = S.ticks.has(r.id);
     tick.addEventListener("change", () => { if (tick.checked) S.ticks.add(r.id); else S.ticks.delete(r.id); keepTicks(ctx, S); rerender(ctx); });
     const name = el("input", { type: "text", list: "aiw-areas", maxlength: "40", "data-aiw": "name-" + r.id,
-      style: "flex:0 1 200px;min-width:110px;background:var(--ps-bg);border:1px solid #2d5a3d;border-radius:6px;color:var(--ps-text);padding:3px 6px;font-size:13px" });
+      style: "flex:0 1 200px;min-width:110px;background:var(--ps-bg);border:1px solid var(--ps-fern-line);border-radius:6px;color:var(--ps-text);padding:3px 6px;font-size:13px" });
     name.value = typeof S.names[r.id] === "string" ? S.names[r.id] : r.name;
     if (r.his || S.busy) name.disabled = true;
     // Typing stays here (S.names): no answer or redraw takes it away. Left (change), the name is kept on the session

@@ -301,7 +301,7 @@ function _buildGuidance(ctx, self, target) {
     trail.appendChild(el("span", {
       style: `padding:4px 10px;border-radius:12px;font-size:11px;` +
         (isLast ? "background:#3a0a0a;color:var(--ps-text-bad);border:1px solid var(--ps-bad-line);" :
-         isNext ? "background:#1b3526;color:var(--ps-text-accent);border:1px solid var(--ps-accent-line);font-weight:700;" :
+         isNext ? "background:var(--ps-rail);color:var(--ps-text-accent);border:1px solid var(--ps-accent-line);font-weight:700;" :
          i === 0 ? "background:var(--ps-bg);color:var(--ps-muted);border:1px solid var(--ps-line);" :
          "background:var(--ps-bg);color:#4a6052;border:1px solid var(--ps-line);")
     }, room));

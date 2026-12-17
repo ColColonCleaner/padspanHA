@@ -219,7 +219,7 @@ export function returnBar(ctx) {
   const id = stepNow(ctx.state);
   const steps = setupSteps(ctx.state), i = steps.findIndex(s => s.id === id);
   const { el } = ctx.helpers;
-  const bar = el("div", { "data-setup": "return", style: "display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#0a1f14;border:1px solid #1a4228;border-radius:8px;padding:6px 12px;margin-bottom:12px" });
+  const bar = el("div", { "data-setup": "return", style: "display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--ps-deep);border:1px solid var(--ps-moss-line);border-radius:8px;padding:6px 12px;margin-bottom:12px" });
   bar.appendChild(el("div", { style: "flex:1 1 auto;min-width:0;font-size:12px;color:var(--ps-muted)" }, [
     el("span", { style: "color:var(--ps-text-accent);font-weight:700" }, t("Setup")),
     // A step this house's list leaves out (floor heights on one floor, opened by a link): its name, no number.
@@ -415,7 +415,7 @@ function _helperUndo(ctx, u) {
     box.appendChild(b(AIW.undoTitle ? AIW.undoTitle() : AIW.UNDO_TITLE, "helper-undo-ask", () => { _undoAsking = true; _undoSaid = ""; ctx.actions.renderRooms(); }));
     return box;
   }
-  box.appendChild(el("div", { style: "color:#fde68a;margin-top:2px" }, AIW.undoSure(u)));
+  box.appendChild(el("div", { style: "color:var(--ps-text-sand);margin-top:2px" }, AIW.undoSure(u)));
   box.appendChild(b(t("Undo it (experimental)"), "helper-undo-go", async () => {
     _undoBusy = true; ctx.actions.renderRooms();
     let out;
@@ -536,7 +536,7 @@ export function render(ctx) {
   card.appendChild(dots);
 
   if (d.allDone) {
-    card.appendChild(el("div", { "data-setup": "all-done", style: "margin-top:10px;padding:8px 12px;background:#0a1f14;border:1px solid #1a4228;border-radius:8px;color:var(--ps-text-mint);font-size:13px" },
+    card.appendChild(el("div", { "data-setup": "all-done", style: "margin-top:10px;padding:8px 12px;background:var(--ps-deep);border:1px solid var(--ps-moss-line);border-radius:8px;color:var(--ps-text-mint);font-size:13px" },
       t("Your house is set up. Every step stays here if you want to change one.")));
     // Finished: counted once per install, and only by a house that used Setup.
     if ((progress.at || progress.skipped.length) && !progress.done && !_demo(st)) {

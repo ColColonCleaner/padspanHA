@@ -1156,7 +1156,7 @@ const replay = (first, next) => { let n = 0; return () => (n++ === 0 ? first : n
   await tick(); await tick();
   await press(btn("Den"));
   check("presets-start", btn("Full house").style.getPropertyValue("border") === "2px solid #52b788"
-    && btn("Full house").style.getPropertyValue("background") !== "#2d6a4f" && btn("✓ Den").style.getPropertyValue("background") === "#2d6a4f",
+    && btn("Full house").style.getPropertyValue("background") !== "var(--ps-pine)" && btn("✓ Den").style.getPropertyValue("background") === "var(--ps-pine)",
     [btn("Full house").style.cssText, btn("✓ Den").style.cssText]);
   RC.closeRobovacCard();
   // A start on its way: every start button greyed, so a draw meanwhile (a room tapped) never brings back a live Go or

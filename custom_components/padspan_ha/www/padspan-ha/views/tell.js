@@ -48,7 +48,7 @@ const C = {
   btn: "font-size:12px;font-weight:600;padding:6px 14px;border-radius:8px;cursor:pointer;min-height:34px;"
     + "background:rgba(255,255,255,.03);border:1px solid rgba(120,190,155,.18);color:rgba(226,240,232,.85)",
   primary: "font-size:12px;font-weight:600;padding:6px 14px;border-radius:8px;cursor:pointer;min-height:34px;"
-    + "color:var(--ps-text);background:#2d6a4f;border:1px solid var(--ps-accent-line)",
+    + "color:var(--ps-text);background:var(--ps-pine);border:1px solid var(--ps-accent-line)",
   input: "font:13px/1.45 Inter,system-ui,sans-serif;padding:6px 8px;border-radius:6px;border:1px solid rgba(120,190,155,.25);"
     + "background:#0a140e;color:var(--ps-text);box-sizing:border-box;width:100%",
   close: "all:unset;cursor:pointer;padding:0 4px;font-size:18px;line-height:1;color:rgba(226,240,232,.7)",
@@ -238,7 +238,7 @@ export function openAnnounce(api, room){
     mic.addEventListener("click", (e) => {
       e.stopPropagation();
       if (h) { h.stop(); return; }                                  // Stop: what was said so far is heard
-      mic.style.cssText = C.primary + BIG + ";background:#7f1d1d;border-color:#f87171";
+      mic.style.cssText = C.primary + BIG + ";background:var(--ps-alarm-fill);border-color:#f87171";
       mic.textContent = `■ ${t("Stop")}`;
       h = hear(hass, {
         onState: (st) => { if (_open === o && st === "hearing") { mic.disabled = true; mic.textContent = t("Hearing…"); } },

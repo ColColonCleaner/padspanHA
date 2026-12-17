@@ -408,7 +408,7 @@ const S = {
   btn: "min-width:38px;min-height:36px;padding:4px 10px;border-radius:8px;cursor:pointer;font-size:14px;font-weight:700;line-height:1;"
     + "background:rgba(255,255,255,.04);border:1px solid rgba(120,190,155,.22);color:var(--ps-text)",
   primary: "min-height:36px;padding:6px 14px;border-radius:8px;cursor:pointer;font-size:12px;font-weight:700;"
-    + "color:var(--ps-text);background:#2d6a4f;border:1px solid var(--ps-accent-line)",
+    + "color:var(--ps-text);background:var(--ps-pine);border:1px solid var(--ps-accent-line)",
   quiet: "min-height:36px;padding:4px 12px;border-radius:8px;cursor:pointer;font-size:12px;font-weight:600;"
     + "background:rgba(255,255,255,.03);border:1px solid rgba(120,190,155,.18);color:rgba(226,240,232,.75)",
   level: "min-width:36px;text-align:center;font-variant-numeric:tabular-nums;font-weight:800;font-size:14px",
@@ -430,7 +430,7 @@ const S = {
     + "background:rgba(255,255,255,.03);border:1px solid rgba(120,190,155,.18);color:rgba(226,240,232,.8)",
   sound: "margin:0 0 6px;padding:2px 0 2px 10px;border-left:2px solid rgba(82,183,136,.35)",
   select: "min-height:36px;max-width:220px;border-radius:8px;padding:4px 6px;background:#0b1710;color:var(--ps-text);border:1px solid rgba(120,190,155,.3);font-size:13px",
-  danger: "min-height:36px;padding:4px 12px;border-radius:8px;cursor:pointer;font-size:12px;font-weight:700;background:#7f1d1d;border:1px solid #dc2626;color:#fecaca",
+  danger: "min-height:36px;padding:4px 12px;border-radius:8px;cursor:pointer;font-size:12px;font-weight:700;background:var(--ps-alarm-fill);border:1px solid var(--ps-red-line);color:var(--ps-text-blush)",
   // The Play card's item: its picture, its name and who it is by, one button as wide as the card.
   item: "display:flex;align-items:center;gap:10px;width:100%;min-height:44px;margin:0 0 4px;padding:4px 8px;box-sizing:border-box;border-radius:8px;"
     + "cursor:pointer;text-align:left;font-family:inherit;background:rgba(255,255,255,.03);border:1px solid rgba(120,190,155,.18);color:var(--ps-text)",

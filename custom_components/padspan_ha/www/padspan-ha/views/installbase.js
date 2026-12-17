@@ -1760,7 +1760,7 @@ function styleEl() {
 #installbase .ib-pin-title{margin-top:10px;font-size:18px;font-weight:800;text-transform:uppercase;letter-spacing:-.005em}
 #installbase .ib-pin-sub{margin-top:6px;font-size:12px;color:var(--ib-ink2)}
 #installbase .ib-pin-row{display:flex;gap:8px;margin-top:16px}
-#installbase .ib-pin-input{flex:1;min-width:0;margin:0;padding:9px 12px;border-radius:10px;border:1px solid #2d6a4f;background:var(--ps-bg);color:var(--ib-ink);font-size:16px;letter-spacing:.3em;text-align:center}
+#installbase .ib-pin-input{flex:1;min-width:0;margin:0;padding:9px 12px;border-radius:10px;border:1px solid var(--ps-pine-line);background:var(--ps-bg);color:var(--ib-ink);font-size:16px;letter-spacing:.3em;text-align:center}
 #installbase .ib-pin-input:focus{outline:2px solid var(--ib-accent);outline-offset:1px}
 #installbase .ib-pin-btn{width:auto;margin:0;padding:9px 14px;border-radius:10px;border:1px solid var(--ib-accent);background:rgba(69,168,120,.18);color:var(--ib-ink);font-weight:700;cursor:pointer}
 #installbase .ib-pin-btn:hover{background:rgba(69,168,120,.3)}

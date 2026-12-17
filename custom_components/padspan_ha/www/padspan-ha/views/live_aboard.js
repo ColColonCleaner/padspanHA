@@ -354,7 +354,7 @@ const CSS = `
 .la3d .lv-dot{display:inline-block;flex:none;box-sizing:border-box}
 .la3d-menu .lv-dot{margin-left:7px;vertical-align:1px}
 .la3d .la3d-fb,.la3d-menu .la3d-fb{display:inline-flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;
-  min-width:18px;height:18px;padding:0 4px;border-radius:9px;font:700 11px/1 system-ui,"Segoe UI",Roboto,sans-serif;color:#071008}
+  min-width:18px;height:18px;padding:0 4px;border-radius:9px;font:700 11px/1 system-ui,"Segoe UI",Roboto,sans-serif;color:var(--ps-text-ground)}
 .la3d-menu .la3d-fb{margin-right:7px;vertical-align:1px}
 .la3d.la3d-narrow .la3d-floor .la3d-fname:has(.la3d-fb) .la3d-fn{display:none}
 .la3d-corner{all:unset;box-sizing:border-box;position:absolute;left:12px;bottom:12px;z-index:4;display:inline-flex;align-items:center;gap:6px;
@@ -383,7 +383,7 @@ const CSS = `
 .la3d-menu .la3d-mrow{flex:none}
 .la3d-menu button[role="menuitemcheckbox"]::before{content:"";display:inline-block;width:12px;height:12px;margin-right:8px;vertical-align:-1px;
   border:2px solid #64748b;border-radius:4px}
-.la3d-menu button[role="menuitemcheckbox"][aria-checked="true"]::before{background:#52b788;border-color:var(--ps-accent-line)}
+.la3d-menu button[role="menuitemcheckbox"][aria-checked="true"]::before{background:var(--ps-accent-fill);border-color:var(--ps-accent-line)}
 .la3d-tip{position:absolute;left:50%;top:12px;z-index:2;transform:translateX(-50%);max-width:calc(100% - 340px);padding:4px 12px;
   border-radius:999px;background:rgba(6,14,9,.6);color:var(--ps-muted);font-size:12px;white-space:nowrap;overflow:hidden;
   text-overflow:ellipsis;pointer-events:none}
@@ -413,7 +413,7 @@ const CSS = `
 .la3d-card a.la3d-guide{display:block;margin:-4px 0 12px;color:var(--ps-text-mint);font-size:13px;text-decoration:underline}
 .la3d-card li{margin:3px 0}
 .la3d-card button{all:unset;box-sizing:border-box;cursor:pointer;padding:7px 16px;border-radius:9px;font-weight:700;
-  background:#2d6a4f;border:1px solid var(--ps-accent-line);color:var(--ps-text);float:right}
+  background:var(--ps-pine);border:1px solid var(--ps-accent-line);color:var(--ps-text);float:right}
 @media (prefers-reduced-motion:reduce){.la3d.la3d-cover,.la3d-bar,.la3d-compass,.la3d-tip{transition:none}}
 /* Wall mode (?kiosk=1 on the sidebar Atlas; styles.css .lv-wall): the view
    takes what the legend leaves beside the scaled rail, its controls grow with

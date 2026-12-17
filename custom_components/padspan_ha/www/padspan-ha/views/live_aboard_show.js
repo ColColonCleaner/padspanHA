@@ -416,8 +416,8 @@ const CSS = `
 .la3d-show .la3d-stick{flex:1;min-width:0;display:flex;align-items:center;gap:10px;min-height:40px;padding:5px 6px;border-radius:10px}
 .la3d-show .la3d-stick:focus-visible{outline:2px solid var(--ps-accent-line)}
 .la3d-show .la3d-sbox{flex:none;width:22px;height:22px;border-radius:6px;border:2px solid #64748b;box-sizing:border-box;display:flex;
-  align-items:center;justify-content:center;font:900 14px/1 system-ui,sans-serif;color:#071008}
-.la3d-show .la3d-stick[aria-checked="true"] .la3d-sbox{background:#52b788;border-color:var(--ps-accent-line)}
+  align-items:center;justify-content:center;font:900 14px/1 system-ui,sans-serif;color:var(--ps-text-ground)}
+.la3d-show .la3d-stick[aria-checked="true"] .la3d-sbox{background:var(--ps-accent-fill);border-color:var(--ps-accent-line)}
 .la3d-show .la3d-stick[aria-checked="true"] .la3d-sbox::before{content:"✓"}
 .la3d-show .la3d-stick[aria-checked="false"] .la3d-sname{color:var(--ps-muted)}
 .la3d-show .la3d-stick[aria-disabled="true"]{cursor:default}
@@ -429,9 +429,9 @@ const CSS = `
 .la3d-show .la3d-slink{flex:none;margin:6px 2px 0 0;padding:6px 8px;border-radius:8px;font-size:11.5px;font-weight:700;color:var(--ps-text-sky);white-space:nowrap}
 .la3d-show .la3d-slink:hover,.la3d-show .la3d-slink:focus-visible{background:rgba(125,211,252,.12)}
 .la3d-show .la3d-setup{margin:-2px 6px 5px 38px;padding:4px 4px 4px 9px;border-radius:9px;background:rgba(251,191,36,.08);border:1px solid rgba(251,191,36,.28);
-  font-size:12px;color:#fde68a;display:flex;align-items:center;gap:8px}
+  font-size:12px;color:var(--ps-text-sand);display:flex;align-items:center;gap:8px}
 .la3d-show .la3d-setup span{flex:1;min-width:0}
-.la3d-show .la3d-setup button{flex:none;min-height:30px;padding:5px 11px;border-radius:8px;font-weight:700;color:#071008;background:#fbbf24;white-space:nowrap}
+.la3d-show .la3d-setup button{flex:none;min-height:30px;padding:5px 11px;border-radius:8px;font-weight:700;color:var(--ps-text-ground);background:#fbbf24;white-space:nowrap}
 .la3d-show .la3d-setup button:hover,.la3d-show .la3d-setup button:focus-visible{background:#fcd34d}
 .la3d-show .la3d-sfoot{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px 10px;border-top:1px solid rgba(120,190,155,.18)}
 .la3d-show .la3d-sfoot button{padding:8px 12px;border-radius:9px;font-weight:700}
@@ -442,11 +442,11 @@ const CSS = `
 .la3d-show .la3d-stip{margin:0 10px 6px;padding:8px 10px;border-radius:10px;background:rgba(82,183,136,.08);border:1px solid rgba(82,183,136,.25);
   font-size:12px;line-height:1.4;color:var(--ps-text-soft);display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
 .la3d-show .la3d-stip > span{flex:1 1 240px;min-width:0}
-.la3d-show .la3d-stip b{color:#8ee5b4}
+.la3d-show .la3d-stip b{color:var(--ps-text-jade)}
 .la3d-show .la3d-stip button{min-height:36px;padding:6px 11px;border-radius:8px;font-weight:700;color:var(--ps-muted)}
 .la3d-show .la3d-stip button:hover,.la3d-show .la3d-stip button:focus-visible{background:rgba(255,255,255,.08);color:var(--ps-text)}
-.la3d-show .la3d-stip .la3d-stipgo{color:#071008;background:#52b788}
-.la3d-show .la3d-stip .la3d-stipgo:hover,.la3d-show .la3d-stip .la3d-stipgo:focus-visible{background:#74c69d;color:#071008}
+.la3d-show .la3d-stip .la3d-stipgo{color:var(--ps-text-ground);background:var(--ps-accent-fill)}
+.la3d-show .la3d-stip .la3d-stipgo:hover,.la3d-show .la3d-stip .la3d-stipgo:focus-visible{background:#74c69d;color:var(--ps-text-ground)}
 .la3d-show .la3d-srow.la3d-spoint{outline:2px solid var(--ps-accent-line);outline-offset:-2px}
 :host([data-wall]) .la3d-show .la3d-stip{display:none}
 :host([data-wall]) .la3d-more,:host([data-wall]) .la3d-show{zoom:var(--wall-ctl,var(--wall-ui,1))}

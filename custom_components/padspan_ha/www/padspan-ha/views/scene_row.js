@@ -330,12 +330,12 @@ const CSS = `
    so only a name longer than the tile is cut (the tooltip names it in full). */
 .psc-line{display:flex;flex-wrap:wrap;align-items:center;gap:1px 6px;margin-top:5px;min-width:0}
 .psc-dot{flex:none;width:10px;height:10px;border-radius:50%;box-sizing:border-box;border:2px solid #64748b}
-.psc-tile[data-state="on"] .psc-dot{background:#52b788;border-color:var(--ps-accent-line)}
-.psc-tile[data-state="mixed"] .psc-dot{border-color:#fbbf24;background:linear-gradient(90deg,#fbbf24 50%,transparent 50%)}
+.psc-tile[data-state="on"] .psc-dot{background:var(--ps-accent-fill);border-color:var(--ps-accent-line)}
+.psc-tile[data-state="mixed"] .psc-dot{border-color:var(--ps-warn-line);background:linear-gradient(90deg,#fbbf24 50%,transparent 50%)}
 .psc-name{flex:0 1 auto;min-width:0;max-width:calc(100% - 16px);font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .psc-word{flex:none;margin-left:auto;font-size:11px;font-weight:600;color:var(--ps-muted)}
 .psc-tile[data-state="on"] .psc-word{color:var(--ps-text-mint)}
-.psc-tile[data-state="mixed"] .psc-word{color:#fde68a}
+.psc-tile[data-state="mixed"] .psc-word{color:var(--ps-text-sand)}
 .psc-floor{position:absolute;left:11px;top:67px;max-width:122px;padding:1px 6px;border-radius:6px;background:rgba(6,14,9,.82);
   font-size:10.5px;font-weight:600;color:var(--ps-text-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
 .psc-mark{position:absolute;left:11px;top:11px;padding:1px 6px;border-radius:6px;background:#7c3aed;color:#f5f3ff;
@@ -353,10 +353,10 @@ button.psc-new{-webkit-appearance:none;appearance:none;margin:0;cursor:pointer}
 button.psc-new:hover{background:rgba(45,106,79,.5);border-color:var(--ps-accent-line)}
 .psc-new.psc-say{width:180px;color:var(--ps-text-soft);font-size:11.5px;cursor:default}
 .psc-note{display:flex;align-items:center;gap:8px;margin:0 auto 6px;width:max-content;max-width:100%;box-sizing:border-box;padding:5px 6px 5px 11px;
-  border-radius:10px;background:rgba(6,14,9,.95);border:1px solid rgba(251,191,36,.4);color:#fde68a;font-size:12px}
+  border-radius:10px;background:rgba(6,14,9,.95);border:1px solid rgba(251,191,36,.4);color:var(--ps-text-sand);font-size:12px}
 .psc-note span{flex:1;min-width:0}
 .psc-note button{all:unset;box-sizing:border-box;cursor:pointer;flex:none;padding:5px 10px;border-radius:8px;font-weight:700;white-space:nowrap}
-.psc-note .psc-ok{color:#071008;background:#fbbf24}
+.psc-note .psc-ok{color:var(--ps-text-ground);background:#fbbf24}
 .psc-note .psc-x{color:var(--ps-muted)}
 /* Under the flat Atlas: beside the sidebar's rail, as the map is. A map
    taller than the screen: the row waits at the bottom of the screen (pinned,

@@ -161,7 +161,7 @@ export function overlayAsk({ label = "", title = "", text = "", field = null, ye
     }
     const yesBtn = el("button", { "data-ask": "yes",
       style: "flex:1;padding:9px;font-weight:700;font-size:13px;border-radius:10px;cursor:pointer;color:var(--ps-text);"
-        + (danger ? "background:rgba(127,29,29,.9);border:1px solid rgba(248,113,113,.6)" : "background:#2d6a4f;border:1px solid var(--ps-accent-line)"),
+        + (danger ? "background:rgba(127,29,29,.9);border:1px solid rgba(248,113,113,.6)" : "background:var(--ps-pine);border:1px solid var(--ps-accent-line)"),
       onclick: (e) => { e.stopPropagation(); accept(); },
     }, yes || t("OK"));
     const noBtn = no === false ? null : el("button", { "data-ask": "no",

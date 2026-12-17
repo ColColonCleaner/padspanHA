@@ -34,10 +34,10 @@ const S = {
   bad: "font-size:12px;color:var(--ps-text-bad);font-weight:600",
   row: "display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px",
   item: "border-top:1px solid var(--ps-line);padding:8px 0",
-  btn: "background:#13251a;color:var(--ps-text);border:1px solid #2d5a3d;border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer",
-  primary: "background:#2d6a4f;color:#fff;border:1px solid var(--ps-accent-line);border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer",
-  danger: "background:#7f1d1d;color:#fff;border:1px solid #dc2626;border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer",
-  confirm: "background:#0d1f14;border:1px solid #2d5a3d;border-radius:8px;padding:8px;margin-top:6px",
+  btn: "background:#13251a;color:var(--ps-text);border:1px solid var(--ps-fern-line);border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer",
+  primary: "background:var(--ps-pine);color:#fff;border:1px solid var(--ps-accent-line);border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer",
+  danger: "background:var(--ps-alarm-fill);color:#fff;border:1px solid var(--ps-red-line);border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer",
+  confirm: "background:#0d1f14;border:1px solid var(--ps-fern-line);border-radius:8px;padding:8px;margin-top:6px",
 };
 const day = (v) => {
   const d = typeof v === "number" ? new Date(v * 1000) : new Date(v);

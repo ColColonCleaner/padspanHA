@@ -298,7 +298,7 @@ async function _setRoom(ctx, row, msg, ok) {
 
 // ── The page ────────────────────────────────────────────────────────────────
 
-const INPUT = "width:76px;background:var(--ps-ground);color:var(--ps-text);border:1px solid #2d4a38;border-radius:6px;padding:4px 6px;font-size:12px";
+const INPUT = "width:76px;background:var(--ps-ground);color:var(--ps-text);border:1px solid var(--ps-sage-line);border-radius:6px;padding:4px 6px;font-size:12px";
 const LABEL = "font-size:11px;color:var(--ps-muted);margin-bottom:3px";
 const LINKBTN = "background:none;border:none;color:var(--ps-text-accent);font-size:12px;padding:0;text-decoration:underline;cursor:pointer";
 
@@ -317,7 +317,7 @@ function _row(ctx, el, row, readOnly = false, presence = true) {
   const card = el("div", { style: "border-top:1px solid var(--ps-line);padding:12px 0", "data-room": row.name });
 
   // Name, colour, and where to rename it.
-  const col = el("input", { type: "color", title: t("Room colour, on every map"), style: "width:34px;height:26px;padding:0;border:1px solid #2d4a38;border-radius:6px;background:var(--ps-ground);cursor:pointer" });
+  const col = el("input", { type: "color", title: t("Room colour, on every map"), style: "width:34px;height:26px;padding:0;border:1px solid var(--ps-sage-line);border-radius:6px;background:var(--ps-ground);cursor:pointer" });
   col.value = row.color;
   col.setAttribute("data-edit", "color");
   col.addEventListener("change", () => { if (col.value && col.value.toLowerCase() !== row.color) _setColor(ctx, row, col.value.toLowerCase()); });

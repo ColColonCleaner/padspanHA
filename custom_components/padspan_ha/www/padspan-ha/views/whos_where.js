@@ -134,7 +134,7 @@ export function whosWhereCard(ctx){
     isScanner: ctx.helpers.isScanner,
   };
 
-  const card = el("div", { class: "card", style: "border-color:#2d6a4f;margin-bottom:10px", "data-whos-where": "1" });
+  const card = el("div", { class: "card", style: "border-color:var(--ps-pine-line);margin-bottom:10px", "data-whos-where": "1" });
   card.appendChild(el("div", { style: "display:flex;align-items:baseline;gap:10px;flex-wrap:wrap" }, [
     el("div", { class: "h2", style: "margin:0" }, t("Who's where now")),
     el("span", { class: "muted", style: "font-size:12px" }, t("From your Bluetooth receivers and the Home Assistant area each one is in. No floor plan needed.")),
@@ -228,7 +228,7 @@ export function whosWhereCard(ctx){
       if (!r.people.length && !r.others) who.appendChild(el("span", { class: "muted" }, t("empty")));
       r.people.forEach((p, i) => {
         if (i) who.appendChild(document.createTextNode(" · "));
-        who.appendChild(el("span", { style: p.track ? "color:var(--ps-text-teal)" : "font-weight:600;color:#d8f3dc" }, p.name));
+        who.appendChild(el("span", { style: p.track ? "color:var(--ps-text-teal)" : "font-weight:600;color:var(--ps-text-pale)" }, p.name));
         const tb = p.track ? trackBtn(p) : null;
         if (tb) who.appendChild(tb);
       });

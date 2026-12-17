@@ -93,7 +93,7 @@ export function phoneTrackingList(ctx) {
           irkInput.placeholder = t("Paste IRK (hex or base64)");
           // "Save unverified" is for the key it was offered for: an edited key is checked again.
           irkInput.addEventListener("input", () => { if (irkSaveBtn._force) { irkSaveBtn._force = false; irkSaveBtn.textContent = t("Save"); irkSaveBtn.style.color = "#4ade80"; irkSaveBtn.style.borderColor = "#16a34a"; } });
-          irkInput.style.cssText = "font-size:10px;padding:2px 6px;background:var(--ps-ground);color:var(--ps-text);border:1px solid #2d4a38;border-radius:3px;width:220px;box-sizing:content-box;display:none;font-family:monospace";
+          irkInput.style.cssText = "font-size:10px;padding:2px 6px;background:var(--ps-ground);color:var(--ps-text);border:1px solid var(--ps-sage-line);border-radius:3px;width:220px;box-sizing:content-box;display:none;font-family:monospace";
           const irkSaveBtn = document.createElement("button");
           irkSaveBtn.style.cssText = "font-size:10px;padding:2px 8px;border-radius:3px;cursor:pointer;border:1px solid #16a34a;background:#052e16;color:#4ade80;display:none";
           irkSaveBtn.textContent = t("Save");
@@ -155,7 +155,7 @@ export function phoneTrackingList(ctx) {
           meta.textContent = (phone.model ? phone.model + " · " : "") + (_iphone ? iphoneMeta() : t("BLE Transmitter sensor not enabled in Companion App"));
           const setupBtn = document.createElement("button");
           setupBtn.className = "btn inline";
-          setupBtn.style.cssText = "font-size:12px;padding:4px 14px;color:var(--ps-text-amber);border-color:#92400e;font-weight:600;white-space:nowrap";
+          setupBtn.style.cssText = "font-size:12px;padding:4px 14px;color:var(--ps-text-amber);border-color:var(--ps-rust-line);font-weight:600;white-space:nowrap";
           setupBtn.textContent = t("Setup");
           setupBtn.addEventListener("click", () => {
             tell(ctx, { title: t("Setup"), text: _iphone ? iphoneSetupAlert() : androidSetupAlert() });
@@ -169,7 +169,7 @@ export function phoneTrackingList(ctx) {
         if (phone.is_disabled) {
           const enableBtn = document.createElement("button");
           enableBtn.className = "btn inline";
-          enableBtn.style.cssText = "font-size:12px;padding:4px 14px;color:var(--ps-text-amber);border-color:#92400e;font-weight:600;white-space:nowrap";
+          enableBtn.style.cssText = "font-size:12px;padding:4px 14px;color:var(--ps-text-amber);border-color:var(--ps-rust-line);font-weight:600;white-space:nowrap";
           enableBtn.textContent = t("Enable & Track");
           enableBtn.addEventListener("click", async () => {
             enableBtn.disabled = true;
@@ -213,7 +213,7 @@ export function phoneTrackingList(ctx) {
             badge.style.cssText = "font-size:11px;color:#4ade80;font-weight:600;padding:3px 8px;border:1px solid #065f46;border-radius:4px";
             badge.textContent = t("Tracked");
           } else if (phone.is_transmitting) {
-            badge.style.cssText = "font-size:11px;color:var(--ps-text-warn);font-weight:600;padding:3px 8px;border:1px solid #92400e;border-radius:4px";
+            badge.style.cssText = "font-size:11px;color:var(--ps-text-warn);font-weight:600;padding:3px 8px;border:1px solid var(--ps-rust-line);border-radius:4px";
             badge.textContent = t("Waiting for signal");
           } else {
             badge.style.cssText = "font-size:11px;color:var(--ps-text-bad);font-weight:600;padding:3px 8px;border:1px solid var(--ps-bad-line);border-radius:4px";
@@ -252,7 +252,7 @@ export function phoneTrackingList(ctx) {
           // Follow button
           const btn = document.createElement("button");
           btn.className = "btn inline";
-          btn.style.cssText = "font-size:12px;padding:4px 14px;color:#60a5fa;border-color:#2563eb;font-weight:600";
+          btn.style.cssText = "font-size:12px;padding:4px 14px;color:var(--ps-text-blue);border-color:#2563eb;font-weight:600";
           btn.textContent = t("Track this phone");
           btn.addEventListener("click", async () => {
             btn.disabled = true;
@@ -276,11 +276,11 @@ export function phoneTrackingList(ctx) {
                   meta.textContent = t("Tagged as \"{label}\" · visible to receivers", { label: r.verified_label });
                 } else if (phone.is_transmitting || r.transmitter_enabled) {
                   btn.textContent = t("Registered — waiting for signal");
-                  btn.style.cssText = "font-size:12px;padding:4px 14px;color:var(--ps-text-warn);border-color:#92400e;font-weight:600";
+                  btn.style.cssText = "font-size:12px;padding:4px 14px;color:var(--ps-text-warn);border-color:var(--ps-rust-line);font-weight:600";
                   meta.textContent = t("Tagged as \"{label}\" · BLE active but not yet seen by receivers. Walk near a receiver.", { label: r.verified_label });
                 } else {
                   btn.textContent = t("Registered — enable BLE");
-                  btn.style.cssText = "font-size:12px;padding:4px 14px;color:var(--ps-text-amber);border-color:#92400e;font-weight:600";
+                  btn.style.cssText = "font-size:12px;padding:4px 14px;color:var(--ps-text-amber);border-color:var(--ps-rust-line);font-weight:600";
                   meta.textContent = t("Tagged as \"{label}\" · BLE transmitter is OFF. Enable it in Companion App → Settings → Companion app → Manage sensors → BLE Transmitter.", { label: r.verified_label });
                 }
               } else {

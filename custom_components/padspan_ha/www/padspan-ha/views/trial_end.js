@@ -265,7 +265,7 @@ export function overviewCard(ctx, now = Date.now(), opts = {}) {
   const words = cardTexts(settings, _answer, now);
   const hide = (all) => { _hidden = all === true ? "all" : phase; _rerender(ctx); };
   const card = el("div", { "data-trial-end": "card",
-    style: "background:#0a1f14;border:1px solid #1a4228;border-radius:8px;padding:10px 14px;margin-bottom:12px" });
+    style: "background:var(--ps-deep);border:1px solid var(--ps-moss-line);border-radius:8px;padding:10px 14px;margin-bottom:12px" });
   const close = el("button", { class: "btn inline", "data-trial-end": "close", title: t("Hide this"),
     style: "margin-left:auto;font-size:12px;padding:0 8px;color:var(--ps-muted)" }, "✕");
   close.addEventListener("click", () => hide(false));
@@ -279,7 +279,7 @@ export function overviewCard(ctx, now = Date.now(), opts = {}) {
   try { tabOk = !TRIAL || !TRIAL.newTabOk || TRIAL.newTabOk(!!(st && st.kioskMode)); } catch (_) { tabOk = true; }
   const buy = tabOk
     ? el("a", { class: "btn inline", "data-trial-end": "buy", href: ED.buyUrl(settings), target: "_blank", rel: "noopener",
-        style: "background:#0a2a1a;border-color:var(--ps-accent-line);color:var(--ps-text-accent);font-weight:700;text-decoration:none" }, words.buy)
+        style: "background:var(--ps-well);border-color:var(--ps-accent-line);color:var(--ps-text-accent);font-weight:700;text-decoration:none" }, words.buy)
     : el("span", { "data-trial-end": "buy-text", style: "font-size:12px;color:var(--ps-text-accent);font-weight:600;align-self:center" }, t("At padspan.traks.ca"));
   if (tabOk) buy.addEventListener("click", () => _tell(ctx, "buy"));
   const no = el("button", { class: "btn inline", "data-trial-end": "no", style: "color:var(--ps-muted)" }, words.no);

@@ -103,7 +103,7 @@ export function renderWalk(ctx, el, cs, calData, h) {
     ring.innerHTML = ringSvg(0, String(WALK_S));
     w._ringEl = ring;
     card.appendChild(ring);
-    const count = el("div", { style: "font-size:11px;text-align:center;color:#78909c;font-family:monospace" }, "…");
+    const count = el("div", { style: "font-size:11px;text-align:center;color:var(--ps-text-slate);font-family:monospace" }, "…");
     w._countEl = count;
     card.appendChild(count);
     card.appendChild(el("ul", { style: "font-size:12px;color:var(--ps-muted);line-height:1.6;margin:10px 0 0 18px;padding:0" }, [

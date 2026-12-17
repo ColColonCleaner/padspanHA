@@ -87,7 +87,7 @@ const CSS = `
   border:2px solid #fff;background:#fbbf24;box-shadow:0 0 0 2px rgba(0,0,0,.35);pointer-events:none}
 .la3d-sdot.on{background:#ef4444;width:22px;height:22px;margin:-11px 0 0 -11px}
 .la3d-sring{position:absolute;z-index:3;display:none;box-sizing:border-box;width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:50%;
-  border:3px solid #fbbf24;pointer-events:none}
+  border:3px solid var(--ps-warn-line);pointer-events:none}
 .la3d-spill{position:absolute;z-index:3;display:none;transform:translate(-50%,-50%);padding:3px 9px;border-radius:999px;
   background:rgba(6,14,9,.95);border:1px solid rgba(255,255,255,.3);color:#fff;font:700 12px system-ui,sans-serif;
   white-space:nowrap;pointer-events:none;font-variant-numeric:tabular-nums}

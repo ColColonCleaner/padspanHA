@@ -128,7 +128,7 @@ export function testerCardDue(settings, positioned, nowMs = Date.now()) {
 const _claim = { email: "", busy: false, error: "", done: null };
 export function _resetProInvite() { Object.assign(_claim, { email: "", busy: false, error: "", done: null }); _counted.clear(); }
 
-const _cardStyle = "background:#0a1f14;border:1px solid #1a4228;border-radius:8px;padding:10px 14px;margin-bottom:12px;text-align:left";
+const _cardStyle = "background:var(--ps-deep);border:1px solid var(--ps-moss-line);border-radius:8px;padding:10px 14px;margin-bottom:12px;text-align:left";
 
 /**
  * The invite card, or null.
@@ -167,12 +167,12 @@ export function inviteCard(host, opts = {}) {
 
   const input = el("input", { type: "email", "data-invite": "email", autocomplete: "email", maxlength: "254",
     placeholder: "you@example.com",
-    style: "flex:1;min-width:180px;max-width:300px;box-sizing:border-box;background:var(--ps-bg);border:1px solid #2d5a3d;" +
+    style: "flex:1;min-width:180px;max-width:300px;box-sizing:border-box;background:var(--ps-bg);border:1px solid var(--ps-fern-line);" +
       "border-radius:6px;color:var(--ps-text);padding:5px 8px;font-size:13px" });
   input.value = _claim.email;
   input.addEventListener("input", () => { _claim.email = input.value; });
   const go = el("button", { class: "btn inline", "data-invite": "claim",
-    style: "background:#0a2a1a;border-color:var(--ps-accent-line);color:var(--ps-text-accent);font-weight:700;font-size:12px" },
+    style: "background:var(--ps-well);border-color:var(--ps-accent-line);color:var(--ps-text-accent);font-weight:700;font-size:12px" },
     _claim.busy ? "Claiming…" : INVITE_BUTTON);
   const no = el("button", { class: "btn inline", "data-invite": "decline", style: "color:var(--ps-muted);font-size:12px" }, "No thanks");
   if (_claim.busy) { go.disabled = true; input.disabled = true; no.disabled = true; }
@@ -242,7 +242,7 @@ export function testerCard(host, { onSignUp, onNo, onClose }) {
       TESTER_CARD_REPORT_OFF));
   }
   const yes = el("button", { class: "btn inline", "data-tester-card": "yes",
-    style: "background:#0a2a1a;border-color:var(--ps-accent-line);color:var(--ps-text-accent);font-weight:700" }, TESTER_CARD_BUTTON);
+    style: "background:var(--ps-well);border-color:var(--ps-accent-line);color:var(--ps-text-accent);font-weight:700" }, TESTER_CARD_BUTTON);
   yes.addEventListener("click", () => onSignUp());
   const no = el("button", { class: "btn inline", "data-tester-card": "no", style: "color:var(--ps-muted)" }, "No thanks");
   no.addEventListener("click", () => { _count(host, "free_pro_card_no"); onNo(); });

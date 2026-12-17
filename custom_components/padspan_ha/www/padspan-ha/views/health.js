@@ -1124,7 +1124,7 @@ async function _capList(ctx, host) {
 // accuracy row is shown twice.
 async function _renderReplayPanel(ctx, panel, sessionId) {
   const { el } = ctx.helpers;
-  panel.replaceChildren(el("div", {style:"color:#78909c"}, t("Replaying…")));
+  panel.replaceChildren(el("div", {style:"color:var(--ps-text-slate)"}, t("Replaying…")));
 
   let res;
   try {
@@ -1170,7 +1170,7 @@ async function _renderReplayPanel(ctx, panel, sessionId) {
       if (isFinite(v)) settings[key] = v;
     }
     if (!Object.keys(settings).length) { ctx.toast(t("Enter at least one setting to compare.")); return; }
-    abResult.replaceChildren(el("div", {style:"color:#78909c"}, t("Replaying variant…")));
+    abResult.replaceChildren(el("div", {style:"color:var(--ps-text-slate)"}, t("Replaying variant…")));
     try {
       const ab = await ctx.actions.callWS({
         type:"padspan_ha/capture_replay", session_id: sessionId, settings});

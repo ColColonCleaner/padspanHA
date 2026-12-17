@@ -221,7 +221,7 @@ export function render(ctx){
       col.appendChild(el("div",{style:`font-size:10px;font-weight:800;color:var(--ps-text);text-align:center;margin-bottom:4px;text-transform:uppercase;letter-spacing:.06em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap`}, fo.label));
 
       // Tower body
-      const tower = el("div",{style:"border-radius:6px;overflow:hidden;border:1px solid #1e3a2a;background:#0a1a0f"});
+      const tower = el("div",{style:"border-radius:6px;overflow:hidden;border:1px solid var(--ps-deep-line);background:#0a1a0f"});
 
       if(floorRooms.length === 0){
         tower.appendChild(el("div",{style:"height:40px;display:flex;align-items:center;justify-content:center;color:#253e2e;font-size:10px;font-style:italic"},"empty"));
@@ -285,7 +285,7 @@ export function render(ctx){
       }));
       const col = el("div",{style:"flex:1;min-width:120px;display:flex;flex-direction:column;align-items:stretch"});
       col.appendChild(el("div",{style:"font-size:10px;font-weight:800;color:var(--ps-text);text-align:center;margin-bottom:4px;text-transform:uppercase;letter-spacing:.06em"}, "All Rooms"));
-      const tower = el("div",{style:"border-radius:6px;overflow:hidden;border:1px solid #1e3a2a;background:#0a1a0f"});
+      const tower = el("div",{style:"border-radius:6px;overflow:hidden;border:1px solid var(--ps-deep-line);background:#0a1a0f"});
       for(let i = 0; i < allRooms.length; i++){
         const r = allRooms[i];
         const band = el("div",{style:`min-height:26px;padding:3px 6px;cursor:pointer;background:linear-gradient(135deg, ${ctx.helpers.roomColorAlpha(r.color, "18")} 0%, ${ctx.helpers.roomColorAlpha(r.color, "35")} 100%);border-bottom:${i < allRooms.length-1 ? `1px solid ${ctx.helpers.roomColorAlpha(r.color, "20")}` : "none"};display:flex;align-items:center;gap:4px`});
@@ -331,8 +331,8 @@ export function render(ctx){
         el("span",{style:"font-family:monospace;font-weight:700;letter-spacing:.04em;margin-right:4px"}, rsid),
         el("span",{class:"muted"}, radio.name || radio.source),
       ]));
-      row.appendChild(el("div",{style:"flex:1;background:#1a2e1e;border-radius:3px;height:12px"}, [
-        el("div",{style:`width:${pct}%;height:100%;background:#52b788;border-radius:3px;min-width:2px;transition:width 0.3s`}),
+      row.appendChild(el("div",{style:"flex:1;background:var(--ps-fern);border-radius:3px;height:12px"}, [
+        el("div",{style:`width:${pct}%;height:100%;background:var(--ps-accent-fill);border-radius:3px;min-width:2px;transition:width 0.3s`}),
       ]));
       row.appendChild(el("div",{style:"width:30px;text-align:right;font-size:11px;font-weight:600"}, String(count)));
       barList.appendChild(row);

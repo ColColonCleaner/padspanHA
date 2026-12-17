@@ -96,7 +96,7 @@ const CSS = `
 .la3d:has(.la3d-tools.on) .la3d-tip,.la3d:has(.la3d-tools.on) .la3d-mchip,.la3d:has(.la3d-tools.on) .la3d-wet{visibility:hidden;opacity:0}
 .la3d-tools > *{pointer-events:auto}
 .la3d .la3d-tools button:disabled{opacity:.38;cursor:default}
-.la3d-tools .la3d-save{color:#06210f!important;background:#52b788!important;font-weight:700}
+.la3d-tools .la3d-save{color:#06210f!important;background:var(--ps-accent-fill)!important;font-weight:700}
 .la3d-tools .la3d-save:disabled{background:rgba(82,183,136,.25)!important;color:#cfe9da!important}
 .la3d-hint{flex-basis:100%;font-size:12px;line-height:1.35;color:#d6e6dc;text-shadow:0 1px 3px #000;pointer-events:none}
 .la3d-hint.bad{color:var(--ps-text-rose)}
@@ -128,20 +128,20 @@ const CSS = `
 .la3d-len{position:absolute;z-index:3;display:none;transform:translate(-50%,-50%);padding:3px 9px;border-radius:999px;
   background:rgba(6,14,9,.95);border:1px solid rgba(255,255,255,.3);color:#fff;font:700 12px system-ui,sans-serif;
   white-space:nowrap;pointer-events:none;font-variant-numeric:tabular-nums}
-.la3d-len.bad{border-color:#ef4444;color:#fecaca}
+.la3d-len.bad{border-color:#ef4444;color:var(--ps-text-blush)}
 .la3d-dot{position:absolute;z-index:3;display:none;box-sizing:border-box;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;
   border:2px solid #fff;background:#3b82f6;box-shadow:0 0 0 3px rgba(0,0,0,.35);pointer-events:none}
 .la3d-dot.stop{background:#ef4444}
-.la3d-dot.ring{background:transparent;border:3px solid #fbbf24;width:34px;height:34px;margin:-17px 0 0 -17px}
-.la3d-hline{position:absolute;z-index:3;display:none;width:0;border-left:2px dashed #fbbf24;transform-origin:0 0;pointer-events:none;
+.la3d-dot.ring{background:transparent;border:3px solid var(--ps-warn-line);width:34px;height:34px;margin:-17px 0 0 -17px}
+.la3d-hline{position:absolute;z-index:3;display:none;width:0;border-left:2px dashed var(--ps-warn-line);transform-origin:0 0;pointer-events:none;
   filter:drop-shadow(0 0 2px rgba(0,0,0,.7))}
 .la3d-hfoot{position:absolute;z-index:3;display:none;box-sizing:border-box;width:18px;height:9px;margin:-4.5px 0 0 -9px;border-radius:50%;
-  border:2px solid #fbbf24;box-shadow:0 0 0 2px rgba(0,0,0,.3);pointer-events:none}
+  border:2px solid var(--ps-warn-line);box-shadow:0 0 0 2px rgba(0,0,0,.3);pointer-events:none}
 .la3d-sheet .la3d-spots{display:flex;flex-wrap:wrap;gap:5px;margin:4px 0 2px}
 .la3d-sheet .la3d-spots button{all:unset;cursor:pointer;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:600;
   color:rgba(226,240,232,.8);background:rgba(255,255,255,.04);border:1px solid rgba(120,190,155,.26)}
 .la3d-sheet .la3d-spots button:hover{border-color:rgba(120,190,155,.6);color:#fff}
-.la3d-sheet .la3d-spots button[aria-pressed=true]{color:#1a1205;background:#fbbf24;border-color:#fbbf24}`;
+.la3d-sheet .la3d-spots button[aria-pressed=true]{color:#1a1205;background:#fbbf24;border-color:var(--ps-warn-line)}`;
 
 /**
  * ctx = {

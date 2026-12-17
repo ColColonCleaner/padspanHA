@@ -139,7 +139,7 @@ const when = (iso) => {
     + d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 };
 // "Beacon fell off on last run" flashes; steady red where the device asks for less motion.
-const TAG_OFF_CSS = "@keyframes padspanTagOff{0%,100%{background:#7f1d1d}50%{background:#c81e1e}}"
+const TAG_OFF_CSS = "@keyframes padspanTagOff{0%,100%{background:var(--ps-alarm-fill)}50%{background:#c81e1e}}"
   + ".padspan-tag-off{animation:padspanTagOff 1.2s ease-in-out infinite}"
   + "@media (prefers-reduced-motion: reduce){.padspan-tag-off{animation:none;background:#991b1b}}";
 

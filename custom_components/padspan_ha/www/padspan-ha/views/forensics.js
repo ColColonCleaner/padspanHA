@@ -65,7 +65,7 @@ export function render(ctx){
     el("span",{style:"font-size:18px"}, "⚠️"),
     el("div",{style:"flex:1"},[
       el("div",{style:"color:var(--ps-text-rose);font-weight:700;font-size:13px"}, "Investigative leads, not proof"),
-      el("div",{style:"color:#fecaca;font-size:12px;margin-top:2px"},
+      el("div",{style:"color:var(--ps-text-blush);font-size:12px;margin-top:2px"},
         "A Bluetooth address is not a person: phones rotate their addresses (15 min–24 h), " +
         "addresses can be spoofed, and absence of a record is not absence of a device. " +
         "Results mostly surface fixed-address devices (earbuds, trackers, gadgets)."),
@@ -104,7 +104,7 @@ export function render(ctx){
     if(m < 60) return `${m}m`;
     return `${Math.floor(m/60)}h ${m%60}m`;
   };
-  const _dtStyle = "background:var(--ps-ground);color:var(--ps-text);border:1px solid #2d6a4f;border-radius:4px;padding:4px 8px;font-size:12px";
+  const _dtStyle = "background:var(--ps-ground);color:var(--ps-text);border:1px solid var(--ps-pine-line);border-radius:4px;padding:4px 8px;font-size:12px";
 
   const startInput = document.createElement("input");
   startInput.type = "datetime-local";
@@ -116,7 +116,7 @@ export function render(ctx){
   endInput.style.cssText = _dtStyle;
   endInput.value = _toLocalISO(ctx.state._forensicsTo);
 
-  const searchBtn = el("button",{class:"btn inline",style:"color:var(--ps-text-warn);border-color:#92400e;font-weight:600"},"Search window");
+  const searchBtn = el("button",{class:"btn inline",style:"color:var(--ps-text-warn);border-color:var(--ps-rust-line);font-weight:600"},"Search window");
   const statusSpan = el("span",{class:"muted",style:"font-size:12px"});
 
   searchBtn.addEventListener("click", async () => {
@@ -250,8 +250,8 @@ export function render(ctx){
           name ? el("div",{style:"font-weight:600"},name) : null,
           el("div",{style:"font-family:monospace;font-size:11px;color:var(--ps-muted)"},r.address),
           (r.company_name || deviceWhat(r)) ? el("div",{style:"display:flex;flex-wrap:wrap;gap:4px;margin-top:2px"},[
-            r.company_name ? el("span",{class:"badge",style:"font-size:10px;padding:1px 5px;background:#1a2a3a;color:var(--ps-text-sky);border-color:#1e4976"}, r.company_name) : null,
-            deviceWhat(r) ? el("span",{class:"badge",style:"font-size:10px;padding:1px 5px;background:#2a1a3a;color:#c4b5fd;border-color:#5b21b6"}, deviceWhat(r)) : null,
+            r.company_name ? el("span",{class:"badge",style:"font-size:10px;padding:1px 5px;background:#1a2a3a;color:var(--ps-text-sky);border-color:var(--ps-navy-line)"}, r.company_name) : null,
+            deviceWhat(r) ? el("span",{class:"badge",style:"font-size:10px;padding:1px 5px;background:#2a1a3a;color:var(--ps-text-violet);border-color:#5b21b6"}, deviceWhat(r)) : null,
           ].filter(Boolean)) : null,
         ].filter(Boolean)),
         el("td",{style:"font-size:11px"},sessStr),

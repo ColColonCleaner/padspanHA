@@ -117,7 +117,7 @@ async function _loadOccupancy(ctx, el, container) {
         grid.appendChild(el("div", { class: "occ-room", style: `color:${rc};font-weight:600` }, r.room));
         grid.appendChild(el("div", { style: "color:var(--ps-text-accent)" }, (r.people || []).join(", ") || "—"));
         grid.appendChild(el("div", { style: "text-align:right;color:#a78bfa;font-family:monospace" }, String(r.phones || 0)));
-        grid.appendChild(el("div", { style: "color:#60a5fa" }, sensors || "—"));
+        grid.appendChild(el("div", { style: "color:var(--ps-text-blue)" }, sensors || "—"));
         grid.appendChild(el("div", { style: `color:${agreeColor};white-space:nowrap` }, agreeText));
       }
       roomCard.appendChild(grid);
@@ -239,7 +239,7 @@ async function _loadOccupancy(ctx, el, container) {
     const trainInput = document.createElement("input");
     trainInput.type = "number"; trainInput.min = "0"; trainInput.max = "500"; trainInput.step = "1";
     trainInput.placeholder = t("Actual headcount");
-    trainInput.style.cssText = "width:120px;padding:6px 10px;border:1px solid #2d4a38;border-radius:6px;background:#1b3526;color:var(--ps-text);font-size:13px";
+    trainInput.style.cssText = "width:120px;padding:6px 10px;border:1px solid var(--ps-sage-line);border-radius:6px;background:var(--ps-rail);color:var(--ps-text);font-size:13px";
     trainRow.appendChild(trainInput);
     const trainBtn = el("button", { class: "btn inline", style: "padding:6px 16px;font-size:12px" }, t("Save"));
     trainBtn.addEventListener("click", async () => {

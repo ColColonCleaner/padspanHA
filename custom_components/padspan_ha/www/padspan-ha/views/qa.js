@@ -122,7 +122,7 @@ export function render(ctx){
           return link;
         })() : null,
       ].filter(Boolean)) : null,
-      c.warn && c.fix ? el("div",{style:"font-size:11px;color:#ffd54f;margin-top:2px"}, c.fix) : null,
+      c.warn && c.fix ? el("div",{style:"font-size:11px;color:var(--ps-text-gold);margin-top:2px"}, c.fix) : null,
     ].filter(Boolean)));
     checkList.appendChild(row);
   }
@@ -146,13 +146,13 @@ export function render(ctx){
       const chips = el("div",{style:"display:flex;flex-wrap:wrap;gap:4px;margin-top:4px"});
       for(const o of orphaned.slice(0, 5)){
         const name = nameOfKey(ctx, o.key || o.address, o.user_label || o.name);
-        const chip = el("span",{...ctx.helpers.asButton, style:"font-size:11px;color:#ffd54f;cursor:pointer;text-decoration:underline;text-decoration-style:dotted"}, name);
+        const chip = el("span",{...ctx.helpers.asButton, style:"font-size:11px;color:var(--ps-text-gold);cursor:pointer;text-decoration:underline;text-decoration-style:dotted"}, name);
         chip.addEventListener("click", ()=>ctx.actions.showObjectDetail(o));
         chips.appendChild(chip);
       }
       if(orphaned.length > 5) chips.appendChild(el("span",{class:"muted",style:"font-size:11px"}, `+${orphaned.length-5} more`));
       issues.push(el("div",{style:"font-size:12px;margin-bottom:6px"},[
-        el("span",{style:"color:#ffd54f;font-weight:600"}, `${orphaned.length} orphaned object${orphaned.length>1?"s":""} (in unknown rooms):`),
+        el("span",{style:"color:var(--ps-text-gold);font-weight:600"}, `${orphaned.length} orphaned object${orphaned.length>1?"s":""} (in unknown rooms):`),
         chips,
       ]));
     }
@@ -165,12 +165,12 @@ export function render(ctx){
       const chips = el("div",{style:"display:flex;flex-wrap:wrap;gap:4px;margin-top:4px"});
       for(const s of unmapped){
         const chipLabel = (_sid(s.source||"") ? _sid(s.source||"")+" " : "") + (s.display_name||s.name||s.source);
-        const chip = el("span",{...ctx.helpers.asButton, style:"font-size:11px;color:#ffd54f;cursor:pointer;text-decoration:underline;text-decoration-style:dotted"}, chipLabel);
+        const chip = el("span",{...ctx.helpers.asButton, style:"font-size:11px;color:var(--ps-text-gold);cursor:pointer;text-decoration:underline;text-decoration-style:dotted"}, chipLabel);
         chip.addEventListener("click", ()=>ctx.actions.showScannerDetail(s));
         chips.appendChild(chip);
       }
       issues.push(el("div",{style:"font-size:12px;margin-bottom:6px"},[
-        el("span",{style:"color:#ffd54f;font-weight:600"}, `${unmapped.length} unmapped receiver${unmapped.length>1?"s":""}:`),
+        el("span",{style:"color:var(--ps-text-gold);font-weight:600"}, `${unmapped.length} unmapped receiver${unmapped.length>1?"s":""}:`),
         chips,
       ]));
     }
@@ -256,7 +256,7 @@ export function render(ctx){
         el("span",{class:"muted"}, label),
         el("span",{style:`font-weight:600;color:${color}`}, typeof value==="number" && max<=1 ? `${Math.round(value*100)}%` : String(Math.round(value))),
       ]),
-      el("div",{style:"background:#1b3526;border-radius:4px;height:6px;overflow:hidden"},[
+      el("div",{style:"background:var(--ps-rail);border-radius:4px;height:6px;overflow:hidden"},[
         el("div",{style:`width:${pct}%;height:100%;background:${color};border-radius:4px;transition:width .3s`}),
       ]),
     ]);
@@ -425,7 +425,7 @@ export function render(ctx){
         finally{ resetAdBtn.disabled=false; }
       });
       resetRow.appendChild(resetAdBtn);
-      const resetCalBtn = el("button",{class:"btn",style:"font-size:11px;background:#7f1d1d;border-color:var(--ps-bad-line)"},"Reset All Calibration");
+      const resetCalBtn = el("button",{class:"btn",style:"font-size:11px;background:var(--ps-alarm-fill);border-color:var(--ps-bad-line)"},"Reset All Calibration");
       resetCalBtn.addEventListener("click", async()=>{
         const typed = await askText(ctx, { text: "This removes ALL calibration data including manual pin-and-listen points. This cannot be undone. Type RESET to confirm:", yes: "Reset All Calibration" });
         if(typed !== "RESET") return;
@@ -462,7 +462,7 @@ export function render(ctx){
   backupCard.appendChild(el("div",{class:"muted",style:"font-size:12px;margin-bottom:10px"},
     "Create a snapshot of all PadSpan data before enabling experimental features. Restore to roll back if needed."));
 
-  const noteInp = el("input",{type:"text",placeholder:"Optional note (e.g. Before adaptive learning)",style:"flex:1;min-width:180px;padding:4px 8px;border-radius:4px;border:1px solid #2d4a38;background:var(--ps-ground);color:var(--ps-text);font-size:12px"});
+  const noteInp = el("input",{type:"text",placeholder:"Optional note (e.g. Before adaptive learning)",style:"flex:1;min-width:180px;padding:4px 8px;border-radius:4px;border:1px solid var(--ps-sage-line);background:var(--ps-ground);color:var(--ps-text);font-size:12px"});
   const createBkBtn = el("button",{class:"btn",style:"font-size:12px"},"Create Backup");
   createBkBtn.addEventListener("click", async()=>{
     createBkBtn.disabled=true; createBkBtn.textContent="Saving\u2026";
@@ -762,7 +762,7 @@ export function render(ctx){
         el("span",{class:"muted"}, label),
         el("span",{style:`font-weight:600;color:${color}`}, `${value}/100`),
       ]),
-      el("div",{style:"background:#1b3526;border-radius:3px;height:5px;overflow:hidden"},[
+      el("div",{style:"background:var(--ps-rail);border-radius:3px;height:5px;overflow:hidden"},[
         el("div",{style:`width:${value}%;height:100%;background:${color};border-radius:3px;transition:width .3s`}),
       ]),
     ]);

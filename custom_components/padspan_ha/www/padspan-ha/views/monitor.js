@@ -244,13 +244,13 @@ export function render(ctx){
     grid.appendChild(el("div",{class:"card"},[
       el("div",{style:"font-weight:700;margin-bottom:8px"},"Advertisement Freshness"),
       el("div",{style:"display:flex;height:18px;border-radius:4px;overflow:hidden;margin-bottom:8px"},[
-        fresh > 0 ? el("div",{style:`width:${freshPct}%;background:#52b788`}) : null,
+        fresh > 0 ? el("div",{style:`width:${freshPct}%;background:var(--ps-accent-fill)`}) : null,
         stale > 0 ? el("div",{style:`width:${stalePct}%;background:#ffd54f`}) : null,
         old > 0 ? el("div",{style:`width:${oldPct}%;background:#ef5350`}) : null,
       ].filter(Boolean)),
       el("div",{style:"display:flex;gap:16px;font-size:12px"},[
         el("span",{}, [el("span",{style:"color:var(--ps-text-accent);font-weight:600"}, `${fresh}`), ` fresh (<10s)`]),
-        el("span",{}, [el("span",{style:"color:#ffd54f;font-weight:600"}, `${stale}`), ` stale (10-60s)`]),
+        el("span",{}, [el("span",{style:"color:var(--ps-text-gold);font-weight:600"}, `${stale}`), ` stale (10-60s)`]),
         el("span",{}, [el("span",{style:"color:#ef5350;font-weight:600"}, `${old}`), ` old (>60s)`]),
       ]),
     ]));
@@ -480,7 +480,7 @@ function _insights(ctx, el, _sid){
       row.addEventListener("mouseleave", ()=>{ row.style.background = ""; });
       row.addEventListener("click", ()=>ctx.actions.showRoomDetail(room));
       row.appendChild(el("div",{style:"width:100px;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex-shrink:0"}, room));
-      row.appendChild(el("div",{style:"flex:1;background:#1a2e1e;border-radius:3px;height:14px;position:relative"}, [
+      row.appendChild(el("div",{style:"flex:1;background:var(--ps-fern);border-radius:3px;height:14px;position:relative"}, [
         el("div",{style:`width:${pct}%;height:100%;background:${rc};border-radius:3px;min-width:2px`}),
       ]));
       row.appendChild(el("div",{style:"width:24px;text-align:right;font-size:12px;font-weight:600"}, String(count)));
@@ -557,12 +557,12 @@ function _insights(ctx, el, _sid){
   if(emptyRooms.length > 0){
     const roomLinks = el("div",{style:"display:flex;flex-wrap:wrap;gap:4px;margin-top:4px"});
     for(const r of emptyRooms){
-      const chip = el("span",{...ctx.helpers.asButton, style:"font-size:11px;color:#ffd54f;cursor:pointer;text-decoration:underline;text-decoration-style:dotted"}, r);
+      const chip = el("span",{...ctx.helpers.asButton, style:"font-size:11px;color:var(--ps-text-gold);cursor:pointer;text-decoration:underline;text-decoration-style:dotted"}, r);
       chip.addEventListener("click", ()=>ctx.actions.showRoomDetail(r));
       roomLinks.appendChild(chip);
     }
     gapItems.push(el("div",{style:"font-size:12px;margin-bottom:6px"},[
-      el("span",{style:"color:#ffd54f;font-weight:600"}, `${emptyRooms.length} empty room${emptyRooms.length>1?"s":""}:`),
+      el("span",{style:"color:var(--ps-text-gold);font-weight:600"}, `${emptyRooms.length} empty room${emptyRooms.length>1?"s":""}:`),
       roomLinks,
     ]));
   }
@@ -575,12 +575,12 @@ function _insights(ctx, el, _sid){
   if(unmappedScanners.length > 0){
     const scanLinks = el("div",{style:"display:flex;flex-wrap:wrap;gap:4px;margin-top:4px"});
     for(const s of unmappedScanners){
-      const chip = el("span",{...ctx.helpers.asButton, style:"font-size:11px;color:#ffd54f;cursor:pointer;text-decoration:underline;text-decoration-style:dotted"}, s.display_name||s.name||s.source);
+      const chip = el("span",{...ctx.helpers.asButton, style:"font-size:11px;color:var(--ps-text-gold);cursor:pointer;text-decoration:underline;text-decoration-style:dotted"}, s.display_name||s.name||s.source);
       chip.addEventListener("click", ()=>ctx.actions.showScannerDetail(s));
       scanLinks.appendChild(chip);
     }
     gapItems.push(el("div",{style:"font-size:12px;margin-bottom:6px"},[
-      el("span",{style:"color:#ffd54f;font-weight:600"}, `${unmappedScanners.length} receiver${unmappedScanners.length>1?"s":""} not on any map:`),
+      el("span",{style:"color:var(--ps-text-gold);font-weight:600"}, `${unmappedScanners.length} receiver${unmappedScanners.length>1?"s":""} not on any map:`),
       scanLinks,
     ]));
   }

@@ -77,7 +77,7 @@ export function render(ctx){
 
   // Danger zone banner — prominent red warning at top of the Data tab.
   // In sample mode, an extra line tells the user to switch to Live.
-  root.appendChild(el("div",{style:"background:#3d0c0c;border:2px solid #dc2626;border-radius:12px;padding:16px;margin-bottom:12px"},[
+  root.appendChild(el("div",{style:"background:#3d0c0c;border:2px solid var(--ps-red-line);border-radius:12px;padding:16px;margin-bottom:12px"},[
     el("div",{style:"display:flex;align-items:center;gap:8px;margin-bottom:6px"},[
       el("div",{style:"font-weight:800;font-size:15px;color:var(--ps-text-rose)"},t("⚠  Danger Zone — Read before proceeding")),
       ctx.helpers.helpBtn("manage_data"),
@@ -352,7 +352,7 @@ export function render(ctx){
     phantomCard.appendChild(el("div",{style:"font-size:12px;color:var(--ps-text-amber);margin-bottom:4px"},
       t("These entity IDs appear in PadSpan's room map but do not exist in Home Assistant. They are typically leftover sample data or stale entries from a previous install.")
     ));
-    phantomCard.appendChild(el("div",{style:"font-size:11px;color:#78909c;margin-bottom:10px;padding:6px 8px;background:var(--ps-bg);border-radius:6px;border:1px solid #2a1f00"},
+    phantomCard.appendChild(el("div",{style:"font-size:11px;color:var(--ps-text-slate);margin-bottom:10px;padding:6px 8px;background:var(--ps-bg);border-radius:6px;border:1px solid #2a1f00"},
       t("Removing them clears the phantom entries from PadSpan's room tracking — no HA entities are modified or deleted.")
     ));
 
@@ -371,7 +371,7 @@ export function render(ctx){
       if(disabled) b.disabled = true;
       b.addEventListener("click", ()=>{
         purgeWrap.innerHTML = "";
-        const yes = el("button",{class:"btn",style:"background:#7f1d1d;border-color:#dc2626;white-space:nowrap"},tn(phantomObjs.length, "Yes, remove {n} phantom entry", "Yes, remove {n} phantom entries"));
+        const yes = el("button",{class:"btn",style:"background:var(--ps-alarm-fill);border-color:var(--ps-red-line);white-space:nowrap"},tn(phantomObjs.length, "Yes, remove {n} phantom entry", "Yes, remove {n} phantom entries"));
         const no  = el("button",{class:"btn inline"},t("Cancel"));
         yes.addEventListener("click", async()=>{
           purgeWrap.innerHTML = "";
@@ -408,7 +408,7 @@ export function render(ctx){
   entCard.appendChild(el("div",{class:"muted",style:"font-size:12px;margin-bottom:4px"},
     t("Permanently remove entities from Home Assistant's entity registry. Use this to clean up stale or duplicate tracker entities. Automations that reference removed entities will break.")
   ));
-  entCard.appendChild(el("div",{style:"font-size:11px;color:#78909c;margin-bottom:10px;padding:6px 8px;background:var(--ps-bg);border-radius:6px;border:1px solid var(--ps-line)"},
+  entCard.appendChild(el("div",{style:"font-size:11px;color:var(--ps-text-slate);margin-bottom:10px;padding:6px 8px;background:var(--ps-bg);border-radius:6px;border:1px solid var(--ps-line)"},
     t("⚠ Entities managed by active integrations (e.g. Bermuda) will be recreated on the next integration poll. To remove permanently, disable the device or integration in HA.")
   ));
   if(realObjs.length){
@@ -682,7 +682,7 @@ export function render(ctx){
             if(disabled) btn.disabled = true;
             btn.addEventListener("click", () => {
               restoreWrap.innerHTML = "";
-              const dialog = el("div",{style:"padding:10px 12px;border:1px solid #1e4976;border-radius:8px;background:#0a1a2a;margin-top:6px"});
+              const dialog = el("div",{style:"padding:10px 12px;border:1px solid var(--ps-navy-line);border-radius:8px;background:#0a1a2a;margin-top:6px"});
               dialog.appendChild(el("div",{style:"font-weight:600;font-size:12px;margin-bottom:8px;color:var(--ps-text-sky)"},t("Choose items to restore:")));
               const checkboxes = [];
               const storeKeys = bk.store_keys || [];
@@ -1552,7 +1552,7 @@ function _exampleBlock(el, ex){
   const arrow = el("span",{style:"color:var(--ps-text-teal);font-size:10px;transition:transform 0.15s"},"▶");
   headerBtn.appendChild(arrow);
   headerBtn.appendChild(el("span",{style:"font-weight:600;flex:1"},ex.title));
-  headerBtn.appendChild(el("span",{style:"font-size:10px;color:var(--ps-faint);border:1px solid #2d4a38;padding:1px 6px;border-radius:8px"},"YAML"));
+  headerBtn.appendChild(el("span",{style:"font-size:10px;color:var(--ps-faint);border:1px solid var(--ps-sage-line);padding:1px 6px;border-radius:8px"},"YAML"));
 
   headerBtn.addEventListener("click",()=>{
     expanded.v = !expanded.v;
@@ -1571,7 +1571,7 @@ function _exampleBlock(el, ex){
   pre.style.cssText = "margin:0;padding:10px 12px;font-size:11px;line-height:1.5;overflow-x:auto;background:#060d08;color:var(--ps-text-mint);white-space:pre;";
   pre.textContent = ex.yaml;
 
-  const copyBtn = el("button",{style:"position:absolute;top:4px;right:4px;background:#1b3526;border:1px solid #2d5a3e;color:var(--ps-text-teal);font-size:10px;padding:2px 8px;border-radius:6px;cursor:pointer"},t("Copy"));
+  const copyBtn = el("button",{style:"position:absolute;top:4px;right:4px;background:var(--ps-rail);border:1px solid #2d5a3e;color:var(--ps-text-teal);font-size:10px;padding:2px 8px;border-radius:6px;cursor:pointer"},t("Copy"));
   copyBtn.addEventListener("click", async()=>{
     try { await navigator.clipboard.writeText(ex.yaml); copyBtn.textContent = t("Copied!"); } catch(e){
       try {
@@ -1730,7 +1730,7 @@ function _haEspresenseSection(ctx, el, settings){
     const prefixRow = el("div",{style:"display:flex;align-items:center;gap:8px;margin-bottom:10px"});
     prefixRow.appendChild(el("span",{style:"font-size:12px;color:var(--ps-muted);white-space:nowrap"},t("Topic prefix:")));
     const prefixInput = el("input",{type:"text",value:settings.espresense_topic_prefix||"espresense",placeholder:"espresense"});
-    prefixInput.style.cssText = "background:var(--ps-bg);border:1px solid #2d5a3d;border-radius:6px;color:var(--ps-text);padding:4px 8px;font-size:12px;width:180px;box-sizing:content-box";
+    prefixInput.style.cssText = "background:var(--ps-bg);border:1px solid var(--ps-fern-line);border-radius:6px;color:var(--ps-text);padding:4px 8px;font-size:12px;width:180px;box-sizing:content-box";
     const prefixSave = el("button",{class:"btn inline",style:"font-size:11px;padding:3px 10px"});
     prefixSave.textContent = t("Save");
     prefixSave.addEventListener("click", async()=>{
@@ -1769,7 +1769,7 @@ function _haEspresenseSection(ctx, el, settings){
   const urlRow = el("div",{style:"display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap"});
   urlRow.appendChild(el("span",{style:"font-size:12px;color:var(--ps-muted);white-space:nowrap"}, t("Companion URL:")));
   const urlInput = el("input",{type:"text",value:settings.espresense_companion_url||"",placeholder:"http://espresense:8267"});
-  urlInput.style.cssText = "background:var(--ps-bg);border:1px solid #2d5a3d;border-radius:6px;color:var(--ps-text);padding:4px 8px;font-size:12px;width:240px;box-sizing:content-box";
+  urlInput.style.cssText = "background:var(--ps-bg);border:1px solid var(--ps-fern-line);border-radius:6px;color:var(--ps-text);padding:4px 8px;font-size:12px;width:240px;box-sizing:content-box";
   const urlSave = el("button",{class:"btn inline",style:"font-size:11px;padding:3px 10px"});
   urlSave.textContent = t("Save URL");
   urlSave.addEventListener("click", async()=>{
@@ -2517,7 +2517,7 @@ function _beaconChars(ctx, el){
 
     // Model header
     const hdr = el("div",{style:"display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"});
-    hdr.appendChild(el("div",{style:"font-weight:700;font-size:14px;color:#60a5fa"}, mk));
+    hdr.appendChild(el("div",{style:"font-weight:700;font-size:14px;color:var(--ps-text-blue)"}, mk));
     hdr.appendChild(el("div",{style:"font-size:11px;color:var(--ps-muted)"},
       tn(group.length, "{n} beacon", "{n} beacons") + " · " + t("{n} cal points", { n: mData.total_cal_points||0 })));
     card.appendChild(hdr);
@@ -2612,7 +2612,7 @@ function _beaconChars(ctx, el){
 
     // Per-scanner breakdown (collapsed by default)
     const detailBtn = el("button",{
-      style:"font-size:11px;color:#60a5fa;background:none;border:none;cursor:pointer;margin-top:6px;padding:2px 0",
+      style:"font-size:11px;color:var(--ps-text-blue);background:none;border:none;cursor:pointer;margin-top:6px;padding:2px 0",
     },t("Show per-receiver details ▸"));
     const detailDiv = el("div",{style:"display:none;margin-top:8px"});
 
@@ -2693,7 +2693,7 @@ function _factoryReset(ctx, el){
   const disabled = dataMode !== "live";
 
   // Warning banner
-  wrap.appendChild(el("div",{style:"background:#3d0c0c;border:3px solid #dc2626;border-radius:12px;padding:20px;margin-bottom:16px"},[
+  wrap.appendChild(el("div",{style:"background:#3d0c0c;border:3px solid var(--ps-red-line);border-radius:12px;padding:20px;margin-bottom:16px"},[
     el("div",{style:"font-weight:900;font-size:18px;color:var(--ps-text-rose);margin-bottom:10px"},t("⚠  FACTORY RESET")),
     el("div",{style:"font-size:14px;color:#fcd5d5;line-height:1.7"},[
       t("This will "),
@@ -2713,7 +2713,7 @@ function _factoryReset(ctx, el){
     ]),
   ]));
 
-  wrap.appendChild(el("div",{style:"background:#1b3526;border:1px solid #2d4a38;border-radius:8px;padding:14px;margin-bottom:16px;font-size:13px;color:var(--ps-muted);line-height:1.6"},[
+  wrap.appendChild(el("div",{style:"background:var(--ps-rail);border:1px solid var(--ps-sage-line);border-radius:8px;padding:14px;margin-bottom:16px;font-size:13px;color:var(--ps-muted);line-height:1.6"},[
     el("strong",{style:"color:var(--ps-text)"},t("What this does NOT delete: ")),
     t("Home Assistant areas, floors, entities, and devices are managed by HA itself and will not be touched. "),
     t("You may want to remove those separately from Settings > Devices & Services after the reset."),
@@ -2737,7 +2737,7 @@ function _factoryReset(ctx, el){
     placeholder:t("Type FACTORY RESET here"),
     autocomplete:"off",
     spellcheck:"false",
-    style:"width:100%;max-width:300px;padding:8px 12px;background:var(--ps-ground);border:2px solid #2d4a38;border-radius:6px;color:var(--ps-text);font-size:14px;font-family:monospace",
+    style:"width:100%;max-width:300px;padding:8px 12px;background:var(--ps-ground);border:2px solid var(--ps-sage-line);border-radius:6px;color:var(--ps-text);font-size:14px;font-family:monospace",
   });
   confirmWrap.appendChild(input);
   wrap.appendChild(confirmWrap);
@@ -2747,7 +2747,7 @@ function _factoryReset(ctx, el){
 
   const resetBtn = el("button",{
     class:"btn",
-    style:"background:#7f1d1d;border:2px solid #dc2626;color:var(--ps-text-rose);font-weight:800;padding:10px 24px;font-size:14px;opacity:0.4;cursor:not-allowed",
+    style:"background:var(--ps-alarm-fill);border:2px solid var(--ps-red-line);color:var(--ps-text-rose);font-weight:800;padding:10px 24px;font-size:14px;opacity:0.4;cursor:not-allowed",
     disabled:true,
   },t("Erase All Data & Reset"));
 
@@ -2764,8 +2764,8 @@ function _factoryReset(ctx, el){
   // ── Progress UI (hidden until reset starts) ──
   // Shows a green progress bar, step label, and scrollable log of completed steps.
   const progressWrap = el("div",{style:"display:none;margin-top:16px"});
-  const progressBar = el("div",{style:"width:100%;height:8px;background:#1b3526;border-radius:4px;overflow:hidden;margin-bottom:10px"});
-  const progressFill = el("div",{style:"width:0%;height:100%;background:#52b788;border-radius:4px;transition:width 0.3s ease"});
+  const progressBar = el("div",{style:"width:100%;height:8px;background:var(--ps-rail);border-radius:4px;overflow:hidden;margin-bottom:10px"});
+  const progressFill = el("div",{style:"width:0%;height:100%;background:var(--ps-accent-fill);border-radius:4px;transition:width 0.3s ease"});
   progressBar.appendChild(progressFill);
   progressWrap.appendChild(progressBar);
   const stepLabel = el("div",{style:"font-size:13px;color:var(--ps-muted);min-height:20px"});

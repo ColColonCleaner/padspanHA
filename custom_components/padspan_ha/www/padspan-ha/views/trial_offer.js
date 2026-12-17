@@ -227,9 +227,9 @@ export function trialOfferCard(host, surface, opts = {}) {
   if (!_shown.has(surface)) { _shown.add(surface); tel("trial_offer_shown:" + surface); }
 
   const card = el("div", { "data-trial": "card", "data-surface": surface,
-    style: "padding:10px 12px;border:1px solid #2d5a3d;border-radius:8px;background:#0a1f14;margin:8px 0;text-align:left" });
+    style: "padding:10px 12px;border:1px solid var(--ps-fern-line);border-radius:8px;background:var(--ps-deep);margin:8px 0;text-align:left" });
   const head = el("div", { style: "display:flex;align-items:center;gap:8px" }, [
-    el("div", { style: "font-weight:700;font-size:13px;color:#8ee5b4" }, TRIAL_TITLE),
+    el("div", { style: "font-weight:700;font-size:13px;color:var(--ps-text-jade)" }, TRIAL_TITLE),
   ]);
   if (typeof opts.onDismiss === "function") {
     const x = el("button", { class: "btn inline", "data-trial": "dismiss", title: "Hide this",
@@ -252,12 +252,12 @@ export function trialOfferCard(host, surface, opts = {}) {
   } else {
     const input = el("input", { type: "email", "data-trial": "email", autocomplete: "email", maxlength: "254",
       placeholder: "you@example.com",
-      style: "flex:1;min-width:180px;max-width:300px;box-sizing:border-box;background:var(--ps-bg);border:1px solid #2d5a3d;" +
+      style: "flex:1;min-width:180px;max-width:300px;box-sizing:border-box;background:var(--ps-bg);border:1px solid var(--ps-fern-line);" +
         "border-radius:6px;color:var(--ps-text);padding:5px 8px;font-size:13px" });
     input.value = st.email;
     input.addEventListener("input", () => { st.email = input.value; });
     const go = el("button", { class: "btn inline", "data-trial": "start",
-      style: "background:#0a2a1a;border-color:var(--ps-accent-line);color:var(--ps-text-accent);font-weight:700;font-size:12px" },
+      style: "background:var(--ps-well);border-color:var(--ps-accent-line);color:var(--ps-text-accent);font-weight:700;font-size:12px" },
       st.busy ? "Starting…" : TRIAL_BUTTON);
     if (st.busy) { go.disabled = true; input.disabled = true; }
     // The usage report: on already, or asked for here.
@@ -347,7 +347,7 @@ export function trialOfferCard(host, surface, opts = {}) {
 function _startedCard(el, done, basic) {
   const days = Number(done && done.days_left);
   return el("div", { "data-trial": "started",
-    style: "padding:10px 12px;border:1px solid #2d5a3d;border-radius:8px;background:#0a1f14;margin:8px 0;font-size:12px;color:var(--ps-text-mint);line-height:1.55" },
+    style: "padding:10px 12px;border:1px solid var(--ps-fern-line);border-radius:8px;background:var(--ps-deep);margin:8px 0;font-size:12px;color:var(--ps-text-mint);line-height:1.55" },
     "✓ Your 90-day PadSpan Pro trial has started" + (Number.isFinite(days) && days > 0 ? ` (${days} days left)` : "") +
     // Basic's Mapping has no Atlas builder (review 2026-11-11, C5): say it is in Advanced mode.
     `. Start by placing your lights in Mapping → Atlas builder${basic ? " (in Advanced mode)" : ""} — drag each one to where it really hangs.` +

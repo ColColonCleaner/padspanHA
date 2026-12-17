@@ -231,7 +231,7 @@ function _buildSelector(ctx, el, helpBtn, allObjects, currentAddr, isBasic) {
 
   // Dropdown results list
   const list = document.createElement("div");
-  list.style.cssText = "position:absolute;left:0;right:0;top:100%;max-height:280px;overflow-y:auto;background:#1b3526;border:1px solid #2d4a38;border-radius:0 0 8px 8px;z-index:100;display:none";
+  list.style.cssText = "position:absolute;left:0;right:0;top:100%;max-height:280px;overflow-y:auto;background:var(--ps-rail);border:1px solid var(--ps-sage-line);border-radius:0 0 8px 8px;z-index:100;display:none";
 
   const _select = (id) => {
     list.style.display = "none";
@@ -264,7 +264,7 @@ function _buildSelector(ctx, el, helpBtn, allObjects, currentAddr, isBasic) {
       row.addEventListener("mouseenter", () => { row.style.background = "#1b3526"; });
       row.addEventListener("mouseleave", () => { row.style.background = ""; });
       row.addEventListener("mousedown", (ev) => { ev.preventDefault(); _select(item.id); });
-      if (item.id === currentAddr) row.style.cssText += ";background:#1a3a2a;color:var(--ps-text-accent);font-weight:600";
+      if (item.id === currentAddr) row.style.cssText += ";background:var(--ps-moss);color:var(--ps-text-accent);font-weight:600";
       list.appendChild(row);
     }
   };
@@ -344,7 +344,7 @@ function _buildStatus(ctx, el, helpBtn, chosen, haAreas, haFloors, ads, dataMode
     ? el("span", { class: "badge" }, t("identified"))
     : el("span", { class: "badge warn" }, t("unidentified"));
   const knnBadge = obj.knn_confidence > 0
-    ? el("span", { class: "badge", style: "background:#1a3a2a;color:var(--ps-text-accent);border:1px solid #2d6a4f" },
+    ? el("span", { class: "badge", style: "background:var(--ps-moss);color:var(--ps-text-accent);border:1px solid var(--ps-pine-line)" },
         t("Calibrated {pct}%", { pct: Math.round(obj.knn_confidence * 100) }))
     : null;
 

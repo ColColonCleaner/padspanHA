@@ -172,7 +172,7 @@ const refusal = (code, message) => Object.assign(new Error(message), { code });
   const { hass } = await open(SAVED);
   const b = btn("Map again");
   check("setup-again", b && !btn("Map this floor") && part().textContent.includes("✓ The robot has saved its map.") && !part().textContent.includes("not saved"), part().textContent);
-  check("setup-again", b && !b.style.cssText.includes("#2d6a4f"), b && b.style.cssText);
+  check("setup-again", b && !/2d6a4f|var\(--ps-pine\)/i.test(b.style.cssText), b && b.style.cssText);
   let asked = null;
   globalThis.confirm = (q) => { asked = q; return false; };
   await press(b);
@@ -324,7 +324,7 @@ const refusal = (code, message) => Object.assign(new Error(message), { code });
 // false, map_count 0, no rooms): said as such, Map this floor stays the step (primary), and naming says why it has to
 // wait. Only a saved map or rooms of its own make Map this floor a second choice ("Map again").
 {
-  const primary = (b) => !!b && /2d6a4f/i.test(b.style.cssText || "");
+  const primary = (b) => !!b && /2d6a4f|var\(--ps-pine\)/i.test(b.style.cssText || "");
   await open(setup({ working: true, has_rooms: false }));
   let text = part().textContent;
   check("setup-working", text.includes("✗ The robot has a working map but hasn't saved it, so it has no rooms of its own yet. Map this floor saves the map and divides it into rooms; then step 3 gives them your room names.")

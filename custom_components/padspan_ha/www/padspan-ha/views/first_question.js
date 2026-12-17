@@ -160,7 +160,7 @@ export function sampleLine(ctx) {
   if (!SAMPLE_BLOCKED.includes(key)) return null;
   if (st.dataMode !== "sample") { st._fqSampleStep = null; return null; }
   const { el } = ctx.helpers;
-  const box = el("div", { "data-first-question": "sample", style: "display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px;padding:10px 12px;background:#0f2a1a;border:1px solid #2d5a3d;border-radius:8px" });
+  const box = el("div", { "data-first-question": "sample", style: "display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px;padding:10px 12px;background:#0f2a1a;border:1px solid var(--ps-fern-line);border-radius:8px" });
   box.appendChild(el("span", { style: "font-size:13px;color:var(--ps-text);flex:1;min-width:12em" }, SAMPLE_WORDS()[key]));
   const go = el("button", { class: "btn inline primary", "data-first-question": "sample-go" }, t("Back to my house"));
   go.addEventListener("click", async () => {
@@ -201,7 +201,7 @@ function answers(ctx, order, onChange, attr) {
 export function askCard(ctx) {
   const { el } = ctx.helpers;
   const order = [];
-  const card = el("div", { "data-first-question": "card", style: "margin:0 0 12px;padding:12px 14px;background:#0f2a1a;border:1px solid #2d5a3d;border-radius:8px" });
+  const card = el("div", { "data-first-question": "card", style: "margin:0 0 12px;padding:12px 14px;background:#0f2a1a;border:1px solid var(--ps-fern-line);border-radius:8px" });
   card.appendChild(el("div", { style: "font-weight:700;font-size:15px;color:var(--ps-text)" }, QUESTION()));
   card.appendChild(el("div", { style: "font-size:12px;color:var(--ps-muted);margin-top:2px" },
     t("Tick any. Each opens its own first step, and Settings → Appearance changes it later.")));

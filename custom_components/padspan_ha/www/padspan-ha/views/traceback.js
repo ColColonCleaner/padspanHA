@@ -1437,7 +1437,7 @@ export function render(ctx) {
   // ── Controls card ──────────────────────────────────────────────────────
   const ctrlCard = document.createElement("div");
   ctrlCard.className = "card";
-  ctrlCard.style.cssText = "border-color:#92400e;background:#0f0a00";
+  ctrlCard.style.cssText = "border-color:var(--ps-rust-line);background:#0f0a00";
 
   function _buildControls() {
     ctrlCard.innerHTML = "";
@@ -1470,7 +1470,7 @@ export function render(ctx) {
       btn.className = "btn inline";
       const isActive = tb.rangePreset === p.s;
       btn.style.cssText = isActive
-        ? "font-size:11px;padding:2px 8px;background:#92400e;color:var(--ps-text-warn);border-color:#fbbf24;font-weight:700"
+        ? "font-size:11px;padding:2px 8px;background:#92400e;color:var(--ps-text-warn);border-color:var(--ps-warn-line);font-weight:700"
         : "font-size:11px;padding:2px 8px;color:var(--ps-muted)";
       btn.textContent = p.label;
       btn.addEventListener("click", async () => {
@@ -1488,7 +1488,7 @@ export function render(ctx) {
     const _customInput = document.createElement("input");
     _customInput.type = "number"; _customInput.min = "1"; _customInput.max = "99999"; _customInput.step = "1";
     _customInput.placeholder = t("min");
-    _customInput.style.cssText = "width:55px;padding:2px 6px;border:1px solid #2d4a38;border-radius:4px;background:#1b3526;color:var(--ps-text);font-size:10px";
+    _customInput.style.cssText = "width:55px;padding:2px 6px;border:1px solid var(--ps-sage-line);border-radius:4px;background:var(--ps-rail);color:var(--ps-text);font-size:10px";
     const _customBtn = document.createElement("button");
     _customBtn.className = "btn inline";
     _customBtn.style.cssText = "font-size:10px;padding:2px 8px;color:var(--ps-muted)";
@@ -1520,7 +1520,7 @@ export function render(ctx) {
       const pad = (n) => String(n).padStart(2, "0");
       return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
     };
-    const _dtStyle = "background:var(--ps-ground);color:var(--ps-text);border:1px solid #2d6a4f;border-radius:4px;padding:3px 6px;font-size:11px";
+    const _dtStyle = "background:var(--ps-ground);color:var(--ps-text);border:1px solid var(--ps-pine-line);border-radius:4px;padding:3px 6px;font-size:11px";
 
     const startInput = document.createElement("input");
     startInput.type = "datetime-local";
@@ -1542,7 +1542,7 @@ export function render(ctx) {
 
     const dtGoBtn = document.createElement("button");
     dtGoBtn.className = "btn inline";
-    dtGoBtn.style.cssText = "font-size:11px;padding:3px 12px;color:var(--ps-text-warn);border-color:#92400e;font-weight:600";
+    dtGoBtn.style.cssText = "font-size:11px;padding:3px 12px;color:var(--ps-text-warn);border-color:var(--ps-rust-line);font-weight:600";
     dtGoBtn.textContent = t("Load");
     dtGoBtn.addEventListener("click", async () => {
       const sVal = startInput.value, eVal = endInput.value;
@@ -1571,7 +1571,7 @@ export function render(ctx) {
     filterRow.appendChild(filterLbl);
 
     const filterSelect = document.createElement("select");
-    filterSelect.style.cssText = "background:var(--ps-ground);color:var(--ps-text);border:1px solid #2d6a4f;border-radius:4px;padding:3px 8px;font-size:12px;max-width:280px";
+    filterSelect.style.cssText = "background:var(--ps-ground);color:var(--ps-text);border:1px solid var(--ps-pine-line);border-radius:4px;padding:3px 8px;font-size:12px;max-width:280px";
     const allOpt = document.createElement("option");
     allOpt.value = "";
     allOpt.textContent = t("All objects");
@@ -1689,8 +1689,8 @@ export function render(ctx) {
     const playBtn = document.createElement("button");
     playBtn.className = "btn inline";
     playBtn.style.cssText = tb.playing
-      ? "font-size:16px;padding:3px 12px;background:#92400e;color:var(--ps-text-warn);border-color:#fbbf24;font-weight:700"
-      : "font-size:16px;padding:3px 12px;color:var(--ps-text-warn);border-color:#92400e";
+      ? "font-size:16px;padding:3px 12px;background:#92400e;color:var(--ps-text-warn);border-color:var(--ps-warn-line);font-weight:700"
+      : "font-size:16px;padding:3px 12px;color:var(--ps-text-warn);border-color:var(--ps-rust-line)";
     playBtn.innerHTML = tb.playing ? "&#9646;&#9646;" : "&#9654;";
     playBtn.title = tb.playing ? t("Pause") : t("Play");
     playBtn.addEventListener("click", () => {
@@ -2353,7 +2353,7 @@ export function render(ctx) {
   const _paintHouseBtn = () => {
     houseBtn.textContent = tb.house.on ? t("🏠 Full house activity: on") : t("🏠 Full house activity");
     houseBtn.style.cssText = "margin-left:auto;font-size:12px;padding:4px 14px;" + (tb.house.on
-      ? "font-weight:700;background:#fbbf2422;color:var(--ps-text-warn);border-color:#fbbf24"
+      ? "font-weight:700;background:#fbbf2422;color:var(--ps-text-warn);border-color:var(--ps-warn-line)"
       : "color:var(--ps-muted);border-color:var(--ps-line)");
   };
   houseBtn.addEventListener("click", () => {
@@ -2383,7 +2383,7 @@ export function render(ctx) {
   const _paintDevicesBtn = () => {
     devicesBtn.textContent = tb.house.devices ? t("💡 Devices: on") : t("💡 Devices");
     devicesBtn.style.cssText = "font-size:12px;padding:4px 14px;" + (tb.house.devices
-      ? "font-weight:700;background:#fbbf2422;color:var(--ps-text-warn);border-color:#fbbf24"
+      ? "font-weight:700;background:#fbbf2422;color:var(--ps-text-warn);border-color:var(--ps-warn-line)"
       : "color:var(--ps-muted);border-color:var(--ps-line)");
   };
   devicesBtn.addEventListener("click", async () => {
@@ -2493,7 +2493,7 @@ export function render(ctx) {
     const customInput = document.createElement("input");
     customInput.type = "number"; customInput.min = "1"; customInput.max = "99999"; customInput.step = "1";
     customInput.placeholder = t("min");
-    customInput.style.cssText = "width:60px;padding:2px 6px;border:1px solid #2d4a38;border-radius:4px;background:#1b3526;color:var(--ps-text);font-size:10px";
+    customInput.style.cssText = "width:60px;padding:2px 6px;border:1px solid var(--ps-sage-line);border-radius:4px;background:var(--ps-rail);color:var(--ps-text);font-size:10px";
     customInput.value = ctx.state._distWindow && !windows.some(w => w.mins === ctx.state._distWindow) ? ctx.state._distWindow : "";
     const customBtn = el("button",{class:"btn inline",style:"font-size:10px;padding:2px 8px"});
     customBtn.textContent = t("Go");
@@ -2648,7 +2648,7 @@ export function render(ctx) {
         // Object filter dropdown
         const filterRow = el("div",{style:"display:flex;align-items:center;gap:8px;margin-bottom:8px"});
         const filterSel = document.createElement("select");
-        filterSel.style.cssText = "padding:3px 6px;border:1px solid #2d4a38;border-radius:4px;background:#1b3526;color:var(--ps-text);font-size:11px";
+        filterSel.style.cssText = "padding:3px 6px;border:1px solid var(--ps-sage-line);border-radius:4px;background:var(--ps-rail);color:var(--ps-text);font-size:11px";
         const allOpt = document.createElement("option");
         allOpt.value = ""; allOpt.textContent = t("All objects ({n})", { n: sorted.length });
         filterSel.appendChild(allOpt);
@@ -2722,7 +2722,7 @@ export function render(ctx) {
             actDiv.appendChild(invBtn);
             // Mark as stationary reference — still tracked, but flagged for accuracy monitoring
             const isStationary = _stationarySet.has(String(key).toUpperCase());
-            const statBtn = el("button",{class:"btn tiny",style:`font-size:10px;padding:1px 4px;${isStationary ? "color:var(--ps-text-accent);border-color:var(--ps-accent-line)" : "color:var(--ps-text-amber);border-color:#92400e"}`}, isStationary ? t("\u2713 Ref") : t("\ud83d\udccc Ref"));
+            const statBtn = el("button",{class:"btn tiny",style:`font-size:10px;padding:1px 4px;${isStationary ? "color:var(--ps-text-accent);border-color:var(--ps-accent-line)" : "color:var(--ps-text-amber);border-color:var(--ps-rust-line)"}`}, isStationary ? t("\u2713 Ref") : t("\ud83d\udccc Ref"));
             statBtn.title = isStationary ? t("This device is a stationary reference — click to remove") : t("Mark as stationary reference (known-fixed device for accuracy monitoring)");
             statBtn.addEventListener("click", async () => {
               try {

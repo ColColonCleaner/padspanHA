@@ -67,7 +67,7 @@ const M = await import(`./robovac_mode.js${new URL(import.meta.url).search}`).ca
 // "Beacon fell off on last run" (the owner, 2026-12-11): the round button's ring and the card's line flash red; steady
 // red where the device asks for less motion.
 const TAG_OFF_CSS = "@keyframes padspanTagOffFab{0%,100%{box-shadow:0 0 0 3px #7f1d1d}50%{box-shadow:0 0 0 8px #ef4444}}"
-  + "@keyframes padspanTagOffLine{0%,100%{background:#7f1d1d}50%{background:#c81e1e}}"
+  + "@keyframes padspanTagOffLine{0%,100%{background:var(--ps-alarm-fill)}50%{background:#c81e1e}}"
   + ".padspan-tag-off-fab{animation:padspanTagOffFab 1.2s ease-in-out infinite;border-color:#ef4444!important}"
   + ".padspan-tag-off-line{animation:padspanTagOffLine 1.2s ease-in-out infinite;color:#fff;border-radius:6px;padding:2px 6px}"
   + "@media (prefers-reduced-motion: reduce){.padspan-tag-off-fab{animation:none;box-shadow:0 0 0 5px #b91c1c}"
@@ -240,7 +240,7 @@ const C = {
     + "text-align:center;font:600 13px/1.2 Inter,system-ui,sans-serif;color:var(--ps-text);background:rgba(255,255,255,.04);"
     + "border:1px solid rgba(120,190,155,.26)",
   modeOn: "box-sizing:border-box;flex:1 1 auto;min-width:0;min-height:44px;padding:8px 10px;border-radius:10px;cursor:pointer;"
-    + "text-align:center;font:700 13px/1.2 Inter,system-ui,sans-serif;color:#fff;background:#2d6a4f;border:2px solid var(--ps-accent-line)",
+    + "text-align:center;font:700 13px/1.2 Inter,system-ui,sans-serif;color:#fff;background:var(--ps-pine);border:2px solid var(--ps-accent-line)",
   room: "box-sizing:border-box;flex:1 1 96px;min-width:0;min-height:44px;padding:8px 10px;border-radius:10px;cursor:pointer;"
     + "text-align:left;overflow-wrap:anywhere;font:600 13px/1.25 Inter,system-ui,sans-serif;color:var(--ps-text);"
     + "background:rgba(255,255,255,.04);border:1px solid rgba(120,190,155,.26)",
@@ -248,7 +248,7 @@ const C = {
   // a wall too). Only a picked room is filled: Full house is an outline (full).
   roomOn: "box-sizing:border-box;flex:1 1 96px;min-width:0;min-height:44px;padding:8px 10px;border-radius:10px;cursor:pointer;"
     + "text-align:left;overflow-wrap:anywhere;font:700 13px/1.25 Inter,system-ui,sans-serif;color:#fff;"
-    + "background:#2d6a4f;border:2px solid var(--ps-accent-line)",
+    + "background:var(--ps-pine);border:2px solid var(--ps-accent-line)",
   // Full house: set apart by an accent outline, never filled, so it never looks picked (review 2026-12-04).
   full: "box-sizing:border-box;width:100%;min-height:44px;padding:8px 12px;border-radius:10px;cursor:pointer;text-align:left;"
     + "font:700 13px/1.25 Inter,system-ui,sans-serif;color:var(--ps-text);background:rgba(255,255,255,.04);border:2px solid var(--ps-accent-line)",
@@ -263,13 +263,13 @@ const C = {
     + "background:radial-gradient(circle at 40% 35%,#40916c,#2d6a4f 60%,#1b4332);border:2px solid #b7e4c7;"
     + "box-shadow:0 0 0 2px rgba(27,67,50,.7);pointer-events:none",
   primary: "box-sizing:border-box;width:100%;min-height:44px;padding:8px 12px;border-radius:10px;cursor:pointer;text-align:left;"
-    + "font:700 13px/1.25 Inter,system-ui,sans-serif;color:var(--ps-text);background:#2d6a4f;border:1px solid var(--ps-accent-line)",
+    + "font:700 13px/1.25 Inter,system-ui,sans-serif;color:var(--ps-text);background:var(--ps-pine);border:1px solid var(--ps-accent-line)",
   // The robots' tabs, with two robots or more (robovac_fleet.js tabsRow): small, side by side, still finger-sized.
   tabs: "display:flex;gap:6px;flex-wrap:wrap",
   tab: "box-sizing:border-box;min-height:36px;padding:6px 10px;border-radius:9px;cursor:pointer;"
     + "font:600 12px/1.2 Inter,system-ui,sans-serif;color:var(--ps-text);background:rgba(255,255,255,.04);border:1px solid rgba(120,190,155,.26)",
   tabOn: "box-sizing:border-box;min-height:36px;padding:6px 10px;border-radius:9px;cursor:pointer;"
-    + "font:700 12px/1.2 Inter,system-ui,sans-serif;color:var(--ps-text);background:#2d6a4f;border:1px solid var(--ps-accent-line)",
+    + "font:700 12px/1.2 Inter,system-ui,sans-serif;color:var(--ps-text);background:var(--ps-pine);border:1px solid var(--ps-accent-line)",
 };
 
 /**

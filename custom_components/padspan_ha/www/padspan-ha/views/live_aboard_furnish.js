@@ -95,10 +95,10 @@ const CSS = `
 .la3d-sheet .la3d-cols label{display:flex;gap:5px;align-items:center;font-size:12px;color:rgba(226,240,232,.75)}
 .la3d-sheet input[type=color]{width:34px;height:24px;padding:0;border:1px solid rgba(255,255,255,.25);border-radius:6px;background:none}
 .la3d-sheet .la3d-sec{margin:10px 0 2px;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ps-muted)}
-.la3d-sheet .la3d-warn{margin:8px 0 2px;padding:6px 8px;border-radius:8px;border:1px solid var(--ps-amber-line);background:rgba(245,158,11,.1);color:#fde68a;font-size:12px}
+.la3d-sheet .la3d-warn{margin:8px 0 2px;padding:6px 8px;border-radius:8px;border:1px solid var(--ps-amber-line);background:rgba(245,158,11,.1);color:var(--ps-text-sand);font-size:12px}
 .la3d-sheet .la3d-warn div+div{margin-top:3px}
 .la3d-sheet .la3d-badge{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:700;
-  color:#06210f;background:#52b788;vertical-align:1px}
+  color:#06210f;background:var(--ps-accent-fill);vertical-align:1px}
 .la3d-sheet .la3d-ents{max-height:180px;overflow:auto;margin-top:6px;border-radius:8px;border:1px solid rgba(120,190,155,.18)}
 .la3d-sheet .la3d-ents button{all:unset;box-sizing:border-box;display:block;width:100%;padding:6px 8px;cursor:pointer;font-size:12px;color:var(--ps-text)}
 .la3d-sheet .la3d-ents button small{display:block;color:var(--ps-muted);font-size:11px}

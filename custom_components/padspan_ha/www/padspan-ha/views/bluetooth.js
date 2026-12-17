@@ -776,7 +776,7 @@ function renderScanners(ctx, radios, sources, adsAll, objIndex, filter = "") {
       offsetInput,
       el("span", { class: "muted", style: "font-size:10px" }, "dBm"),
       offsetSaveBtn,
-      currentOffset !== 0 ? el("span", { class: "badge", style: "font-size:10px;background:#1a3a2a;color:var(--ps-text-accent)" }, t("{db} dBm active", { db: `${currentOffset > 0 ? "+" : ""}${currentOffset}` })) : null,
+      currentOffset !== 0 ? el("span", { class: "badge", style: "font-size:10px;background:var(--ps-moss);color:var(--ps-text-accent)" }, t("{db} dBm active", { db: `${currentOffset > 0 ? "+" : ""}${currentOffset}` })) : null,
     ].filter(Boolean));
 
     // ── Exclude from positioning (issue #59) ────────────────────────────────
@@ -3150,7 +3150,7 @@ button:
       el("div", { style: "display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap" }, [
         el("div", {}, [
           el("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:4px" }, [
-            el("span", { style: "font-weight:800;font-size:14px;color:#8ee5b4" }, "Recommended: ESP32-S3 Ethernet board"),
+            el("span", { style: "font-weight:800;font-size:14px;color:var(--ps-text-jade)" }, "Recommended: ESP32-S3 Ethernet board"),
             el("span", { class: "bt-chip good" }, "tested"),
           ]),
           el("div", { class: "muted", style: "font-size:12px;line-height:1.6;max-width:600px" },

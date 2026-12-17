@@ -572,14 +572,14 @@ const CSS = `
 .lal button{font:inherit;color:var(--ps-text);background:#16241c;border:1px solid #2d4a37;border-radius:9px;padding:7px 12px;cursor:pointer;min-height:36px}
 .lal button:hover{border-color:var(--ps-accent-line)}
 .lal button:disabled{opacity:.45;cursor:default}
-.lal button.lal-go{background:#2d6a4f;color:var(--ps-text);border-color:var(--ps-accent-line);font-weight:700}
+.lal button.lal-go{background:var(--ps-pine);color:var(--ps-text);border-color:var(--ps-accent-line);font-weight:700}
 .lal button.lal-link{background:none;border:none;color:var(--ps-text-mint);padding:4px 6px;min-height:0;text-decoration:underline}
 .lal input[type=text],.lal input[type=search],.lal input[type=number],.lal select{font:inherit;color:var(--ps-text);background:var(--ps-bg);
   border:1px solid #2d4a37;border-radius:8px;padding:7px 9px;min-height:36px;max-width:100%}
 .lal-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0}
 .lal-row > label{display:flex;align-items:center;gap:6px;color:var(--ps-text)}
 .lal-search{flex:1 1 220px;min-width:0}
-.lal-filters{display:none;padding:8px;border:1px solid #1e3a2a;border-radius:10px;margin:6px 0 4px;background:#0d1a13}
+.lal-filters{display:none;padding:8px;border:1px solid var(--ps-deep-line);border-radius:10px;margin:6px 0 4px;background:#0d1a13}
 .lal-filters.on{display:block}
 .lal-filters select{flex:1 1 140px;min-width:0}
 .lal-chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
@@ -615,7 +615,7 @@ const CSS = `
 .lal-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:0 12px}
 .lal-fixed{font-size:13px;color:var(--ps-text);padding:6px 0}
 .lal-note{font-size:12px;color:var(--ps-muted)}
-.lal-msg{margin:8px 0;padding:8px 10px;border-radius:9px;background:#3a1212;color:#fecaca;font-size:13px;display:none}
+.lal-msg{margin:8px 0;padding:8px 10px;border-radius:9px;background:#3a1212;color:var(--ps-text-blush);font-size:13px;display:none}
 .lal-msg.on{display:block}
 .lal-msg.good{background:#0f2e1d;color:#bbf7d0}
 @media (max-width:560px){.lal{padding:10px}.lal-sheet{grid-template-columns:1fr}.lal-sheet .lal-side canvas{max-width:220px}

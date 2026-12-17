@@ -247,7 +247,7 @@ export function gettingStartedRow(ctx) {
   const { el } = ctx.helpers;
   const row = el("div", { "data-aiw": "gs-row", style: "display:flex;align-items:center;gap:8px;padding:4px 8px;border-radius:4px;font-size:12px;cursor:pointer;background:#0f2a1a;margin-left:22px" }, [
     el("span", { style: "font-size:14px" }, "✨"),
-    el("span", { style: "color:#8ee5b4" }, t("Or let Claude draw the rooms from your plan (experimental) →")),
+    el("span", { style: "color:var(--ps-text-jade)" }, t("Or let Claude draw the rooms from your plan (experimental) →")),
   ]);
   row.addEventListener("click", () => openWizard(ctx, "getting_started"));
   return row;
@@ -259,7 +259,7 @@ export function overviewCard(ctx) {
   const { el } = ctx.helpers;
   const w = (_info.push && _info.push.wizard) || {};
   const back = w.started && ["rooms_read", "rooms_check"].includes(w.started.at);
-  const card = el("div", { "data-aiw": "card", style: "background:#0a1f14;border:1px solid #1a4228;border-radius:8px;padding:10px 14px;margin-bottom:12px" });
+  const card = el("div", { "data-aiw": "card", style: "background:var(--ps-deep);border:1px solid var(--ps-moss-line);border-radius:8px;padding:10px 14px;margin-bottom:12px" });
   card.appendChild(el("div", { style: "font-weight:700;font-size:13px;color:var(--ps-text-accent)" },
     [back ? t("Pick up where you left off with Claude and your plan.") : t("Your floor plan is in. Want Claude to draw the rooms?"), chip(el)]));
   card.appendChild(el("div", { style: "font-size:12px;color:var(--ps-text-soft);line-height:1.55;margin:4px 0 8px" }, back

@@ -937,7 +937,7 @@ class PadSpanLightsApp extends HTMLElement {
       const dim = busy ? ";opacity:.55;cursor:progress" : "";
       sheet.appendChild(el("div",{style:"display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px",
         "aria-busy": busy ? "true" : null},[
-        el("button",{style: act + (active ? ";background:#7f1d1d;border-color:#dc2626;color:#fff" : "") + dim,
+        el("button",{style: act + (active ? ";background:var(--ps-alarm-fill);border-color:var(--ps-red-line);color:#fff" : "") + dim,
           onclick:()=>this._emergencyToggle()}, active ? t("End test") : t("Start test")),
         ...(active ? [el("button",{style: act + (armed ? ";background:#dc2626;border-color:#fecaca;color:#fff" : "") + dim,
           title: armed ? t("Tap again to turn off every emergency light")
@@ -953,14 +953,14 @@ class PadSpanLightsApp extends HTMLElement {
         const on = st === "on";
         const dead = st === "unavailable" || st === "missing" || st === undefined;
         const tags = [];
-        if(active && (test.kept_on || []).includes(m.entity_id)) tags.push(chip(t("was on"), "color:#fde68a;border:1px solid rgba(251,191,36,.45)"));
+        if(active && (test.kept_on || []).includes(m.entity_id)) tags.push(chip(t("was on"), "color:var(--ps-text-sand);border:1px solid rgba(251,191,36,.45)"));
         if(active && (test.manual || []).includes(m.entity_id)) tags.push(chip(t("set here"), "color:#bfdbfe;border:1px solid rgba(96,165,250,.45)"));
         const row = el("div",{style:"display:flex;align-items:center;gap:8px;padding:8px 2px;border-bottom:1px solid rgba(252,165,165,.1)"},[
           el("span",{style:"flex:1;font-size:13px;min-width:0;overflow:hidden;text-overflow:ellipsis"}, m.name || m.entity_id),
           ...tags,
           chip(dead ? t("Unavailable") : on ? t("On") : t("Off"),
             dead ? "color:rgba(226,240,232,.4);border:1px dashed rgba(226,240,232,.25)"
-              : on ? "color:#111827;background:#fbbf24;border:1px solid #fbbf24"
+              : on ? "color:#111827;background:#fbbf24;border:1px solid var(--ps-warn-line)"
               : "color:rgba(226,240,232,.55);border:1px solid rgba(226,240,232,.2)"),
           // Fixed widths, and a blank where a row has no "⋯", so the state
           // chips and buttons line up down the list.

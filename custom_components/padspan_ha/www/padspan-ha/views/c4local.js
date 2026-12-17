@@ -294,7 +294,7 @@ export function overviewCard(ctx, now = Date.now()) {
   const { el } = ctx.helpers;
   const offer = st.allowed ? null : _offer(el, st, now, ctx);
   if (!st.allowed && !offer) return null;
-  const card = el("div", { "data-c4local": "overview", style: "background:#0a1f14;border:1px solid #1a4228;border-radius:8px;padding:10px 14px;margin-bottom:12px" });
+  const card = el("div", { "data-c4local": "overview", style: "background:var(--ps-deep);border:1px solid var(--ps-moss-line);border-radius:8px;padding:10px 14px;margin-bottom:12px" });
   card.appendChild(el("div", { style: "font-weight:700;font-size:13px;color:var(--ps-text-accent);margin-bottom:4px" }, _word()));
   const found = _findings(el, st);
   if (found) card.appendChild(found);

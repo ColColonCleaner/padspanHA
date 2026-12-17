@@ -43,7 +43,7 @@ export function choices(states){
 
 // onOffer / onBuy: the usage report's add-on funnel (settings.js): Advanced smart lighting offered here, its link opened.
 export function powerTeamsSection(ctx, el, { lightingPrice = "", addonsUrl = "", onOffer = null, onBuy = null } = {}){
-  const box = el("div", { "data-focus-part": "power_teams", style: "margin-top:14px;padding-top:12px;border-top:1px solid #1e3a2a" });
+  const box = el("div", { "data-focus-part": "power_teams", style: "margin-top:14px;padding-top:12px;border-top:1px solid var(--ps-deep-line)" });
   box.appendChild(el("div", { style: "font-weight:600;font-size:14px;color:var(--ps-text);margin-bottom:4px" }, "💡 Power teams"));
   box.appendChild(el("div", { style: "font-size:11px;color:var(--ps-muted);line-height:1.5;margin-bottom:8px" },
     "Smart colour bulbs in sockets fed by a wall dimmer or switch. A team makes them one light in Home Assistant: turning it on puts the power on at full, " +
@@ -75,7 +75,7 @@ export function powerTeamsSection(ctx, el, { lightingPrice = "", addonsUrl = "",
   // A row is laid out by its own display, which `hidden` alone does not beat.
   const showRow = (n, on) => { n.hidden = !on; n.style.display = on ? "flex" : "none"; };
   function teamBox(t, i){
-    const b = el("div", { "data-team": String(i), style: "border:1px solid #1e3a2a;border-radius:8px;padding:8px 10px;margin-top:8px" });
+    const b = el("div", { "data-team": String(i), style: "border:1px solid var(--ps-deep-line);border-radius:8px;padding:8px 10px;margin-top:8px" });
     const row = (label, node) => b.appendChild(el("div", { style: "display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:6px" },
       [el("span", { style: "color:var(--ps-text-soft);font-size:13px;min-width:130px" }, label), node]));     // returns the row
     const name = el("input", { type: "text", class: "input", value: t.name || "", placeholder: "Bedroom lights", maxlength: "60" });
@@ -106,7 +106,7 @@ export function powerTeamsSection(ctx, el, { lightingPrice = "", addonsUrl = "",
     if (powerTwin) b.appendChild(powerTwin);
     const offRow = row("Off", off);
     showRow(offRow, !!t.power);
-    const listStyle = "max-height:150px;overflow:auto;border:1px solid #1e3a2a;border-radius:6px;padding:4px 8px;min-width:240px";
+    const listStyle = "max-height:150px;overflow:auto;border:1px solid var(--ps-deep-line);border-radius:6px;padding:4px 8px;min-width:240px";
     const list = el("div", { style: listStyle }), onlyList = el("div", { style: listStyle.replace("150px", "260px") }), onlyRow = [];
     const inTeam = (eid) => (t.bulbs || []).includes(eid), only = (eid) => (t.colour_only || []).find(c => c.light === eid);
     const bulbs = pick.bulbs.filter(([eid]) => inTeam(eid) || only(eid) || !dup(eid));
@@ -198,7 +198,7 @@ export function powerTeamsSection(ctx, el, { lightingPrice = "", addonsUrl = "",
   // no way to make, change or remove one (power_teams_set refuses it). They keep switching as one light each.
   function lockedBox(t){
     const l = t.id ? live[t.id] : null;
-    return el("div", { "data-team": t.id || "", style: "border:1px solid #1e3a2a;border-radius:8px;padding:8px 10px;margin-top:6px;font-size:12px;color:var(--ps-text-soft)" }, [
+    return el("div", { "data-team": t.id || "", style: "border:1px solid var(--ps-deep-line);border-radius:8px;padding:8px 10px;margin-top:6px;font-size:12px;color:var(--ps-text-soft)" }, [
       el("div", { style: "font-weight:600;color:var(--ps-text)" }, t.name || "A team"),
       el("div", { style: "color:var(--ps-muted);margin-top:2px" }, (t.power ? `Power: ${t.power}. ` : "No power source. ") + `Bulbs: ${(t.bulbs || []).join(", ") || "none"}.`
         + ((t.colour_only || []).length ? ` Same colour, own on and off: ${t.colour_only.map(c => c.light).join(", ")}.` : "")

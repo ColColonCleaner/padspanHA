@@ -100,7 +100,7 @@ export const SHEET = {
   btn: "font-size:12px;font-weight:600;padding:6px 14px;border-radius:8px;cursor:pointer;min-height:34px;"
     + "background:rgba(255,255,255,.03);border:1px solid rgba(120,190,155,.18);color:rgba(226,240,232,.85)",
   primary: "font-size:12px;font-weight:600;padding:6px 14px;border-radius:8px;cursor:pointer;min-height:34px;"
-    + "color:var(--ps-text);background:#2d6a4f;border:1px solid var(--ps-accent-line)",
+    + "color:var(--ps-text);background:var(--ps-pine);border:1px solid var(--ps-accent-line)",
   input: "font-size:12px;padding:5px 8px;border-radius:6px;border:1px solid rgba(120,190,155,.25);background:#0a140e;color:var(--ps-text);min-width:200px",
   warn: "font-size:12px;color:var(--ps-text-warn)",
   close: "all:unset;cursor:pointer;padding:0 4px;font-size:18px;line-height:1;color:rgba(226,240,232,.7)",

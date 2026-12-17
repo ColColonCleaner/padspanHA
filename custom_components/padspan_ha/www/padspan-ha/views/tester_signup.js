@@ -172,7 +172,7 @@ export function testerSection(ctx, reportOn){
   const focus = ctx.state._testerFocus === true;
   if (!reportOn && !signedUp) {
     if (!focus) return null;
-    const hint = el("div", { "data-tester": "section", style: "margin-top:16px;padding-top:14px;border-top:1px solid #1e3a2a" }, [
+    const hint = el("div", { "data-tester": "section", style: "margin-top:16px;padding-top:14px;border-top:1px solid var(--ps-deep-line)" }, [
       el("div", { style: "font-weight:700;font-size:14px;color:var(--ps-text-mint);margin-bottom:6px" }, "Become a tester"),
       el("div", { "data-tester": "needs-report", style: "font-size:12px;color:var(--ps-text-soft);line-height:1.55" },
         "Switch the usage report on above (Preview shows exactly what it sends), and the sign-up opens right here."),
@@ -181,7 +181,7 @@ export function testerSection(ctx, reportOn){
     return hint;
   }
   const box = el("div", { "data-tester": "section",
-    style: "margin-top:16px;padding-top:14px;border-top:1px solid #1e3a2a" });
+    style: "margin-top:16px;padding-top:14px;border-top:1px solid var(--ps-deep-line)" });
   box.appendChild(el("div", { style: "font-weight:700;font-size:14px;color:var(--ps-text-mint);margin-bottom:6px" }, "Become a tester"));
   const isAdmin = !!(ctx.hass && ctx.hass.user && ctx.hass.user.is_admin);
   if (!isAdmin) {
@@ -303,7 +303,7 @@ function _testerForm(ctx, s){
   const f = s.form || (s.form = testerDraft(s.status));
   const lines = Array.isArray(s.status && s.status.setup) ? s.status.setup : [];
   const updating = !!(s.status && s.status.signed_up === true);
-  const inputStyle = "width:100%;max-width:360px;box-sizing:border-box;background:var(--ps-bg);border:1px solid #2d5a3d;" +
+  const inputStyle = "width:100%;max-width:360px;box-sizing:border-box;background:var(--ps-bg);border:1px solid var(--ps-fern-line);" +
     "border-radius:6px;color:var(--ps-text);padding:5px 8px;font-size:13px";
   const cbStyle = "width:15px;height:15px;accent-color:#52b788;cursor:pointer;flex-shrink:0";
   const label = (t) => el("div", { style: "font-size:12px;color:var(--ps-text-mint);margin:12px 0 4px" }, t);
@@ -401,7 +401,7 @@ function _testerForm(ctx, s){
 
   const previewBtn = el("button", { class: "btn inline", "data-tester": "preview-btn" }, "Preview what will be sent");
   const sendBtn = el("button", { class: "btn inline", "data-tester": "send",
-    style: "background:#0a2a1a;border-color:var(--ps-accent-line);color:var(--ps-text-accent);font-weight:700" },
+    style: "background:var(--ps-well);border-color:var(--ps-accent-line);color:var(--ps-text-accent);font-weight:700" },
     s.busy ? "Sending…" : (updating ? "Send update" : "Send sign-up"));
   const cancelBtn = el("button", { class: "btn inline", "data-tester": "cancel" }, "Cancel");
   if (s.busy) { previewBtn.disabled = true; sendBtn.disabled = true; cancelBtn.disabled = true; }

@@ -672,7 +672,7 @@ function h(tag, attrs, kids) {
 const BTN = "min-height:36px;padding:6px 12px;font-size:12px";
 function _button(label, attrs, onclick, accent) {
   const b = h("button", { class: "btn inline", type: "button", ...attrs,
-    style: BTN + (accent ? ";background:#0a2a1a;border-color:var(--ps-accent-line);color:var(--ps-text-accent);font-weight:700" : ";color:var(--ps-muted)") }, label);
+    style: BTN + (accent ? ";background:var(--ps-well);border-color:var(--ps-accent-line);color:var(--ps-text-accent);font-weight:700" : ";color:var(--ps-muted)") }, label);
   b.addEventListener("click", (e) => { if (e && e.stopPropagation) e.stopPropagation(); onclick(); });
   return b;
 }
@@ -691,7 +691,7 @@ export function overviewCard(host, now = Date.now()) {
   const tip = currentTip(host, "overview", "overview", now);
   if (!tip) return null;
   const card = h("div", { "data-feature-tip": tip.id, role: "note",
-    style: "background:#0a1f14;border:1px solid #1a4228;border-radius:8px;padding:10px 14px;margin-bottom:12px" });
+    style: "background:var(--ps-deep);border:1px solid var(--ps-moss-line);border-radius:8px;padding:10px 14px;margin-bottom:12px" });
   const x = h("button", { class: "btn inline", type: "button", "data-feature-tip-act": "dismiss", title: t("Hide this tip"), "aria-label": t("Hide this tip"),
     style: "margin-left:auto;min-width:36px;min-height:36px;padding:0 8px;font-size:13px;color:var(--ps-muted)" }, "✕");
   x.addEventListener("click", () => answer(host, tip, "dismiss"));
@@ -714,7 +714,7 @@ export function adjustLine(host, spot, now = Date.now()) {
   if (!tip) return null;
   return h("div", { "data-feature-tip": tip.id, "data-feature-tip-spot": spot, role: "note",
     style: "display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;margin:0 0 12px;padding:8px 12px;border-radius:8px;"
-      + "border:1px solid #1a4228;border-left:3px solid var(--ps-accent-line);background:rgba(82,183,136,.06);font-size:12px;color:var(--ps-text-soft)" }, [
+      + "border:1px solid var(--ps-moss-line);border-left:3px solid var(--ps-accent-line);background:rgba(82,183,136,.06);font-size:12px;color:var(--ps-text-soft)" }, [
     h("div", { style: "flex:1 1 260px;min-width:0;line-height:1.5" }, [
       h("span", { style: "color:var(--ps-text-accent);font-weight:700" }, tip.title + ". "),
       h("span", {}, tip.body),

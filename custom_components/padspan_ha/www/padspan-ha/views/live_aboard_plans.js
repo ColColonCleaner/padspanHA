@@ -48,7 +48,7 @@ const CSS = `
 .la3d-sheet.plans{max-height:calc(100% - 120px);overflow-y:auto;width:min(520px,calc(100% - 24px))}
 @media (max-width:600px){.la3d-sheet.plans{left:10px;right:10px;width:auto;top:auto!important;bottom:58px;max-height:60%}}
 .la3d-sheet.plans h4 .pl-chip{flex:none}
-.la3d-sheet.plans .pl-ban{font-size:11px;line-height:1.45;color:#fde68a;border:1px solid rgba(251,191,36,.45);border-radius:8px;padding:6px 8px;margin:0 0 8px}
+.la3d-sheet.plans .pl-ban{font-size:11px;line-height:1.45;color:var(--ps-text-sand);border:1px solid rgba(251,191,36,.45);border-radius:8px;padding:6px 8px;margin:0 0 8px}
 .la3d-sheet.plans .pl-chip{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.06em;color:var(--ps-text-warn);border:1px solid rgba(251,191,36,.45);border-radius:999px;padding:0 7px;margin-left:6px;vertical-align:middle}
 .la3d-sheet.plans .pl-sum{font-size:12px;color:var(--ps-text-soft);line-height:1.5;margin:0 0 8px}
 .la3d-sheet.plans h5{font-size:12px;color:var(--ps-text-mint);margin:10px 0 4px}
@@ -61,20 +61,20 @@ const CSS = `
 .la3d-sheet.plans .pl-sub{font-size:11px;color:var(--ps-muted)}
 .la3d-sheet.plans .pl-rel{display:inline-block;font-size:10px;font-weight:700;border-radius:999px;padding:0 7px;margin-right:6px;border:1px solid}
 .la3d-sheet.plans .pl-rel.new{color:var(--ps-text-amber);border-color:rgba(245,158,11,.5)}
-.la3d-sheet.plans .pl-rel.correction{color:#60a5fa;border-color:rgba(96,165,250,.5)}
-.la3d-sheet.plans .pl-rel.stacked{color:#c4b5fd;border-color:rgba(196,181,253,.5)}
+.la3d-sheet.plans .pl-rel.correction{color:var(--ps-text-blue);border-color:rgba(96,165,250,.5)}
+.la3d-sheet.plans .pl-rel.stacked{color:var(--ps-text-violet);border-color:rgba(196,181,253,.5)}
 .la3d-sheet.plans .pl-rel.stale{color:var(--ps-muted);border-color:rgba(148,163,184,.5)}
 .la3d-sheet.plans .pl-rel.kept{color:#6ee7b7;border-color:rgba(110,231,183,.5)}
 .la3d-sheet.plans .pl-choose{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:6px;font-size:11px;color:var(--ps-muted)}
 .la3d-sheet.plans .pl-choose button{font:inherit;font-size:11px;padding:4px 8px;border-radius:8px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:var(--ps-text);cursor:pointer;min-height:28px}
-.la3d-sheet.plans .pl-choose button[aria-pressed="true"]{background:#1b4332;border-color:var(--ps-accent-line);color:#d8f3dc}
-.la3d-sheet.plans .pl-foot button.go{background:#1b4332;border-color:var(--ps-accent-line);color:#d8f3dc;font-weight:700}
-.la3d-sheet.plans .pl-acts button:focus-visible,.la3d-sheet.plans .pl-foot button:focus-visible{outline:2px solid #fbbf24;outline-offset:1px}
+.la3d-sheet.plans .pl-choose button[aria-pressed="true"]{background:#1b4332;border-color:var(--ps-accent-line);color:var(--ps-text-pale)}
+.la3d-sheet.plans .pl-foot button.go{background:#1b4332;border-color:var(--ps-accent-line);color:var(--ps-text-pale);font-weight:700}
+.la3d-sheet.plans .pl-acts button:focus-visible,.la3d-sheet.plans .pl-foot button:focus-visible{outline:2px solid var(--ps-warn-line);outline-offset:1px}
 .la3d-sheet.plans .pl-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .la3d-sheet.plans .pl-acts button{font:inherit;font-size:11px;padding:6px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:var(--ps-text);cursor:pointer;min-height:32px}
 .la3d-sheet.plans .pl-acts button[disabled]{opacity:.45;cursor:default}
-.la3d-sheet.plans .pl-acts button.go{background:#1b4332;border-color:var(--ps-accent-line);color:#d8f3dc;font-weight:700}
-.la3d-sheet.plans .pl-acts button.why{border-color:rgba(245,158,11,.5);color:#fde68a}
+.la3d-sheet.plans .pl-acts button.go{background:#1b4332;border-color:var(--ps-accent-line);color:var(--ps-text-pale);font-weight:700}
+.la3d-sheet.plans .pl-acts button.why{border-color:rgba(245,158,11,.5);color:var(--ps-text-sand)}
 .la3d-sheet.plans label.pl-tick{display:flex;gap:8px;align-items:flex-start;font-size:12px;color:var(--ps-text);padding:4px 0;cursor:pointer}
 .la3d-sheet.plans label.pl-tick input{margin-top:2px}
 .la3d-sheet.plans label.pl-tick img{flex:none;width:44px;height:32px;object-fit:cover;border-radius:4px;background:#0b1510;border:1px solid rgba(255,255,255,.1)}
@@ -89,17 +89,17 @@ const CSS = `
 /* The vetting map's card: one card, the item first, everything else folded away. */
 .la3d-sheet.plans.map{width:min(330px,calc(100% - 20px));max-height:calc(100% - 96px);padding:10px 12px}
 .la3d-sheet.plans.map h4{font-size:13px;margin:0}
-.la3d-sheet.plans.map .pl-strip{font-size:11px;line-height:1.35;color:#fde68a;margin:3px 0 8px}
+.la3d-sheet.plans.map .pl-strip{font-size:11px;line-height:1.35;color:var(--ps-text-sand);margin:3px 0 8px}
 .la3d-sheet.plans.map .pl-q{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--ps-muted);font-variant-numeric:tabular-nums}
 .la3d-sheet.plans.map .pl-q button{all:unset;cursor:pointer;width:26px;height:26px;line-height:24px;text-align:center;border-radius:7px;border:1px solid rgba(255,255,255,.16);color:var(--ps-text);font-size:15px}
 .la3d-sheet.plans.map .pl-q button:hover{background:rgba(255,255,255,.08)}
-.la3d-sheet.plans.map .pl-q button:focus-visible{outline:2px solid #fbbf24;outline-offset:1px}
+.la3d-sheet.plans.map .pl-q button:focus-visible{outline:2px solid var(--ps-warn-line);outline-offset:1px}
 .la3d-sheet.plans.map .pl-q .pl-of{white-space:nowrap}
 .la3d-sheet.plans.map .pl-title{font-size:14px;font-weight:700;color:#f3f6f4;line-height:1.3}
 .la3d-sheet.plans.map .pl-q .pl-title{flex:1;min-width:0}
 .la3d:has(.la3d-sheet.plans.map) .la3d-hint{flex:0 1 auto;width:fit-content;padding:2px 7px;border-radius:6px;background:rgba(6,14,9,.82);text-shadow:none}
 .la3d-sheet.plans.map .pl-sub2{font-size:12px;color:var(--ps-muted);line-height:1.4;margin-top:1px}
-.la3d-sheet.plans.map .pl-cue{font-size:12px;color:#fde68a;line-height:1.4;margin-top:6px}
+.la3d-sheet.plans.map .pl-cue{font-size:12px;color:var(--ps-text-sand);line-height:1.4;margin-top:6px}
 .la3d-sheet.plans.map .pl-say{font-size:12px;color:var(--ps-text);line-height:1.4;margin-top:6px}
 .la3d-sheet.plans.map .pl-say b{color:#fff}
 .la3d-sheet.plans.map .pl-rec{font-size:11px;color:var(--ps-text-mint);margin-top:6px}
@@ -107,8 +107,8 @@ const CSS = `
 .la3d-sheet.plans.map .pl-v button{font:inherit;font-size:12px;font-weight:600;min-height:34px;padding:4px 4px;border-radius:8px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:var(--ps-text);cursor:pointer;white-space:normal;line-height:1.15}
 .la3d-sheet.plans.map .pl-v button:hover:not([disabled]){background:rgba(255,255,255,.12)}
 .la3d-sheet.plans.map .pl-v button[disabled]{opacity:.35;cursor:default}
-.la3d-sheet.plans.map .pl-v button:focus-visible{outline:2px solid #fbbf24;outline-offset:1px}
-.la3d-sheet.plans.map .pl-v button.new{background:#1b4332;border-color:var(--ps-accent-line);color:#d8f3dc}
+.la3d-sheet.plans.map .pl-v button:focus-visible{outline:2px solid var(--ps-warn-line);outline-offset:1px}
+.la3d-sheet.plans.map .pl-v button.new{background:#1b4332;border-color:var(--ps-accent-line);color:var(--ps-text-pale)}
 .la3d-sheet.plans.map .pl-v button.cor{background:#172c4d;border-color:#60a5fa;color:#dbeafe}
 .la3d-sheet.plans.map .pl-v button.bad{border-color:rgba(148,163,184,.6);color:var(--ps-text-soft)}
 .la3d-sheet.plans.map .pl-v.four{grid-template-columns:repeat(4,1fr);margin-top:5px}
@@ -117,10 +117,10 @@ const CSS = `
 .la3d-sheet.plans.map .pl-ctl{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:11px;color:var(--ps-muted)}
 .la3d-sheet.plans.map .pl-ctl input[type=range]{flex:1;min-width:0}
 .la3d-sheet.plans.map .pl-mini{font:inherit;font-size:11px;padding:3px 9px;min-height:26px;border-radius:999px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.05);color:var(--ps-text-soft);cursor:pointer;white-space:nowrap}
-.la3d-sheet.plans.map .pl-mini[aria-pressed="true"]{background:#1b4332;border-color:var(--ps-accent-line);color:#d8f3dc}
-.la3d-sheet.plans.map .pl-mini:focus-visible{outline:2px solid #fbbf24;outline-offset:1px}
+.la3d-sheet.plans.map .pl-mini[aria-pressed="true"]{background:#1b4332;border-color:var(--ps-accent-line);color:var(--ps-text-pale)}
+.la3d-sheet.plans.map .pl-mini:focus-visible{outline:2px solid var(--ps-warn-line);outline-offset:1px}
 .la3d-sheet.plans.map .pl-plans{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
-.la3d-sheet.plans.map .pl-keep{width:100%;font:inherit;font-size:12px;font-weight:700;min-height:36px;margin-top:9px;padding:6px 8px;border-radius:8px;border:1px solid var(--ps-accent-line);background:#52b788;color:#06210f;cursor:pointer}
+.la3d-sheet.plans.map .pl-keep{width:100%;font:inherit;font-size:12px;font-weight:700;min-height:36px;margin-top:9px;padding:6px 8px;border-radius:8px;border:1px solid var(--ps-accent-line);background:var(--ps-accent-fill);color:#06210f;cursor:pointer}
 .la3d-sheet.plans.map .pl-keep[disabled]{opacity:.5;cursor:default}
 .la3d-sheet.plans.map .pl-more{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
 .la3d-sheet.plans.map .pl-sep{border-top:1px solid rgba(255,255,255,.08);margin-top:9px;padding-top:7px}
@@ -143,18 +143,18 @@ const CSS = `
 .pl-pin{position:absolute;left:0;top:0;display:flex;align-items:center;justify-content:center;gap:3px;box-sizing:border-box;height:28px;min-width:40px;padding:0 7px;margin:0;
   pointer-events:auto;touch-action:none;cursor:pointer;border-radius:999px;border:2px solid #fff;font:700 12px/1 system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#241703;background:#f59e0b;box-shadow:0 1px 5px rgba(0,0,0,.6)}
 .pl-pin svg{width:13px;height:13px;flex:none}
-.pl-pin[data-state="new"],.pl-pin[data-state="kept_new"]{background:#52b788;color:#06210f}
+.pl-pin[data-state="new"],.pl-pin[data-state="kept_new"]{background:var(--ps-accent-fill);color:#06210f}
 .pl-pin[data-state="correction"],.pl-pin[data-state="kept_correction"]{background:#60a5fa;color:#071a33}
 .pl-pin[data-state="failure"],.pl-pin[data-state="unmatched"]{background:#64748b;color:#f1f5f9;border-color:#cbd5e1}
-.pl-pin[data-state="later"]{background:rgba(6,14,9,.88);color:#fde68a;border-color:var(--ps-amber-line)}
+.pl-pin[data-state="later"]{background:rgba(6,14,9,.88);color:var(--ps-text-sand);border-color:var(--ps-amber-line)}
 .pl-pin[data-state="right"]{background:rgba(6,14,9,.88);color:var(--ps-text-mint);border-color:var(--ps-accent-line)}
 .pl-pin[data-state="stale"]{background:repeating-linear-gradient(45deg,#64748b 0 5px,#334155 5px 10px);color:#f8fafc;border-color:#cbd5e1}
 .pl-pin.cur{box-shadow:0 0 0 3px #06210f,0 0 0 5px #fff,0 2px 8px rgba(0,0,0,.6);z-index:2}
 .pl-pin.moving{cursor:grab}
-.pl-pin:focus-visible{outline:3px solid #fbbf24;outline-offset:3px}
+.pl-pin:focus-visible{outline:3px solid var(--ps-warn-line);outline-offset:3px}
 .pl-pins.touch .pl-pin{height:44px;min-width:44px;font-size:14px;padding:0 9px}
 .pl-pins.touch .pl-pin svg{width:15px;height:15px}
-.pl-tag{position:absolute;left:0;top:0;padding:2px 8px;border-radius:999px;background:rgba(6,14,9,.92);border:1px solid rgba(245,158,11,.6);color:#fde68a;font:600 11px/1.4 system-ui,sans-serif;white-space:nowrap;pointer-events:none}
+.pl-tag{position:absolute;left:0;top:0;padding:2px 8px;border-radius:999px;background:rgba(6,14,9,.92);border:1px solid rgba(245,158,11,.6);color:var(--ps-text-sand);font:600 11px/1.4 system-ui,sans-serif;white-space:nowrap;pointer-events:none}
 `;
 const BANNER = "Experimental. On a small local AI about 2 in 10 stair suggestions are wrong and 2-3 in 10 real stairs are missed; railings about half; "
   + "lights only where the plan draws them. Doors and windows aren't offered: the local model got them mostly wrong.";

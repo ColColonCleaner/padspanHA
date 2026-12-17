@@ -373,7 +373,7 @@ export function renderResults(ctx, el, cs, calData, deps) {
       (r.needsWork ? list : fineList).appendChild(el("div", { "data-cal-room": r.name, "data-needs-work": String(r.needsWork), style: "display:flex;align-items:center;gap:8px;flex-wrap:wrap" }, [
         el("span", { style: `font-size:12px;color:${r.needsWork ? "#f59e0b" : "#52b788"};width:14px;flex-shrink:0` }, r.needsWork ? "!" : "✓"),
         el("div", { style: "flex:1 1 120px;min-width:0;font-size:12px;color:var(--ps-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap" }, r.name),
-        el("div", { style: "flex:0 0 72px;height:8px;background:#1b3526;border-radius:4px;overflow:hidden" }, [
+        el("div", { style: "flex:0 0 72px;height:8px;background:var(--ps-rail);border-radius:4px;overflow:hidden" }, [
           el("div", { style: `width:${r.pc ?? 0}%;height:100%;background:${_pcColor(r.pc)}` }),
         ]),
         el("div", { style: `font-size:11px;color:${_pcColor(r.pc)};width:36px;text-align:right;flex-shrink:0` }, r.pc == null ? "–" : `${r.pc}%`),

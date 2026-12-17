@@ -207,7 +207,7 @@ export function measurePicture(ctx, sc, map, on) {
 export function lengthField(ctx, side, text, { busy = false, onInput, key = "scale-length", label = t("Its length:") }) {
   const { el } = ctx.helpers;
   const len = el("input", { type: "text", maxlength: "40", "data-aiw": key, placeholder: feetOn(ctx) ? t("e.g. 13' 9\" or 4.2 m") : t("e.g. 4.2 m or 13' 9\""),
-    style: "flex:0 1 180px;min-width:120px;background:var(--ps-bg);border:1px solid #2d5a3d;border-radius:6px;color:var(--ps-text);padding:4px 8px;font-size:14px" });
+    style: "flex:0 1 180px;min-width:120px;background:var(--ps-bg);border:1px solid var(--ps-fern-line);border-radius:6px;color:var(--ps-text);padding:4px 8px;font-size:14px" });
   len.value = text;
   if (busy) len.disabled = true;
   len.addEventListener("input", () => onInput(String(len.value || "")));

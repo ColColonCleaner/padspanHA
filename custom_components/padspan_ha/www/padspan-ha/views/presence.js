@@ -131,12 +131,12 @@ export function render(ctx){
           const followBtn = (() => {
             if(!followKey) return null;
             const isF = ctx.actions.followedHas(followKey);
-            const btn = el("button",{class:"btn tiny", style: isF ? "background:#1a3a2a;border-color:var(--ps-accent-line);color:var(--ps-text-accent)" : ""}, isF ? "Following" : "Follow");
+            const btn = el("button",{class:"btn tiny", style: isF ? "background:var(--ps-moss);border-color:var(--ps-accent-line);color:var(--ps-text-accent)" : ""}, isF ? "Following" : "Follow");
             btn.addEventListener("click",()=>{
               ctx.actions.followedToggle(followKey);
               const nowF = ctx.actions.followedHas(followKey);
               btn.textContent = nowF ? "Following" : "Follow";
-              btn.style.cssText = nowF ? "background:#1a3a2a;border-color:var(--ps-accent-line);color:var(--ps-text-accent)" : "";
+              btn.style.cssText = nowF ? "background:var(--ps-moss);border-color:var(--ps-accent-line);color:var(--ps-text-accent)" : "";
             });
             return btn;
           })();

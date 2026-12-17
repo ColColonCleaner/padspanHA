@@ -608,7 +608,7 @@ function _library(ctx, maps, activeId, helpBtn, isBasic){
       el("div",{style:"display:flex;align-items:center;gap:10px;flex-wrap:wrap"},[
         el("div",{class:"muted"}, isBasic ? "Your floor plans" : "Maps Library"),
         el("div",{class:"muted"},`${maps.length} map${maps.length === 1 ? "" : "s"}`),
-        ...(!isBasic && maps.length >= 2 ? [el("button",{class:"btn inline",style:"font-size:11px;padding:2px 10px;background:#0a1a2a;border-color:#1e4976;color:var(--ps-text-sky)",
+        ...(!isBasic && maps.length >= 2 ? [el("button",{class:"btn inline",style:"font-size:11px;padding:2px 10px;background:#0a1a2a;border-color:var(--ps-navy-line);color:var(--ps-text-sky)",
           onclick:()=>{ _compareAllMaps(ctx, maps, _compareResultDiv); }
         }, "Compare Maps")] : []),
         ...(maps.length ? [el("button",{class:"btn inline",style:"font-size:11px;padding:2px 10px",
@@ -635,7 +635,7 @@ function _library(ctx, maps, activeId, helpBtn, isBasic){
   }
 
   if(!maps.length){
-    const empty = el("div",{style:"margin-top:14px;padding:18px;border-radius:10px;background:#0a1a12;border:1px solid #1a4228;text-align:center"});
+    const empty = el("div",{style:"margin-top:14px;padding:18px;border-radius:10px;background:var(--ps-night);border:1px solid var(--ps-moss-line);text-align:center"});
     // No drawing at all: a first map from Home Assistant's own floors and areas (rough_plan.js starterOffer), on a press.
     { const o = ROUGH && ROUGH.starterOffer ? ROUGH.starterOffer(ctx, { onMade: (made) => { if (made[0]) ctx.state.activeMapId = made[0].id; } }) : null;
       if (o) empty.appendChild(o); }
@@ -1191,7 +1191,7 @@ function _deleteMapModal(ctx, srcMap, allMaps){
         ctx.actions.closeModal();
         ctx.toast(`Deleted "${srcMap.name||srcMap.id}" — data was NOT migrated`);
       }}, "Delete without migrating"),
-      el("button",{class:"btn", style:"background:#1a3a2a;border-color:var(--ps-accent-line);color:var(--ps-text-accent)", onclick:async ()=>{
+      el("button",{class:"btn", style:"background:var(--ps-moss);border-color:var(--ps-accent-line);color:var(--ps-text-accent)", onclick:async ()=>{
         const tgtId = targetSel.value;
         statusDiv.textContent = "Migrating...";
         try {
@@ -1972,7 +1972,7 @@ function _wizardScale(ctx, map, maps, w){
     : _planHasScale(ctx.state, map && map.id)
       ? t("This plan has a scale. To measure it again, mark two lengths at different angles below; the two together check that the plan picture isn't stretched.")
       : t("This plan has no scale yet. To set it, mark two lengths at different angles below; the two together check that the plan picture isn't stretched.")));
-  if (done && !first) wrap.appendChild(el("div",{style:"margin-bottom:10px;padding:8px 12px;background:#0a1f14;border:1px solid #1a4228;border-radius:6px;color:var(--ps-text-mint);font-size:13px"},
+  if (done && !first) wrap.appendChild(el("div",{style:"margin-bottom:10px;padding:8px 12px;background:var(--ps-deep);border:1px solid var(--ps-moss-line);border-radius:6px;color:var(--ps-text-mint);font-size:13px"},
     "✓ " + t("Scale is set for this house.")));
   if (AIW && AIW.stepSeen && !done) AIW.stepSeen(ctx, "scale");          // the rooms helper's pull trigger: met again, unfinished
   const aiw = AIW && AIW.offerLine(ctx, "maps_wizard");
@@ -2001,7 +2001,7 @@ function _wizardRooms(ctx, map, maps, w){
   const aiw = AIW && AIW.offerLine(ctx, "maps_wizard");
   if (aiw) wrap.appendChild(aiw);
   if (areaNames.length) {
-    const check = el("div",{style:"margin-bottom:10px;padding:10px 12px;background:#0a1a12;border:1px solid #1a4228;border-radius:8px"});
+    const check = el("div",{style:"margin-bottom:10px;padding:10px 12px;background:var(--ps-night);border:1px solid var(--ps-moss-line);border-radius:8px"});
     check.appendChild(el("div",{style:"font-weight:700;font-size:13px;color:var(--ps-text-accent);margin-bottom:6px"},
       tn(areaNames.length, "{drawn} of {n} room drawn", "{drawn} of {n} rooms drawn", { drawn: drawnCount })));
     if (undrawn.length) {
@@ -2056,7 +2056,7 @@ function _wizardScanners(ctx, map, maps, w){
   wrap.appendChild(el("div",{class:"muted", style:"margin-bottom:10px;line-height:1.5"},
     t("Place a marker for every Bluetooth receiver on this floor, where it's actually mounted: press Add beside it in Live BLE Receivers, then drag it into position.") + " " +
     t("Or let PadSpan put each one in its room first (below, beside the receiver tools).")));
-  wrap.appendChild(el("div",{"data-wizard-count":"receivers", style:"margin-bottom:10px;padding:8px 12px;background:#0a1a12;border:1px solid #1a4228;border-radius:6px;color:var(--ps-text-mint);font-size:13px"},
+  wrap.appendChild(el("div",{"data-wizard-count":"receivers", style:"margin-bottom:10px;padding:8px 12px;background:var(--ps-night);border:1px solid var(--ps-moss-line);border-radius:6px;color:var(--ps-text-mint);font-size:13px"},
     count ? tn(count, "{n} receiver placed on this floor.", "{n} receivers placed on this floor.") + (onHouse > 0
       ? " " + tn(onHouse, "{n} is on the map of your house, not pinned on this plan: drag it to where it is mounted in Calibration's first step, \"Check receiver positions\".",
         "{n} are on the map of your house, not pinned on this plan: drag them to where they are mounted in Calibration's first step, \"Check receiver positions\".") : "")
@@ -2132,7 +2132,7 @@ function _wizardFinish(ctx, map, w){
   const plan = traced ? planHouse(traced, ctx.state.model) : null;
   const writeBlock = TSP ? TSP.tuneWriteBlock(ctx.state) : null;
   if (plan && (plan.rooms.length || plan.scanners.length)) {
-    const box = el("div",{style:"padding:10px 12px;border:1px solid #2d6a4f;border-radius:8px;margin-bottom:14px","data-wizard-build":"1"});
+    const box = el("div",{style:"padding:10px 12px;border:1px solid var(--ps-pine-line);border-radius:8px;margin-bottom:14px","data-wizard-build":"1"});
     if (writeBlock) {
       box.appendChild(el("div",{style:"font-size:13px"}, writeBlock));
     } else if (!plan.readable) {
@@ -2299,7 +2299,7 @@ function _rxHeightRow(ctx, sel, rerender){
       t("Height: set once this receiver has a position (Save Layout, then Calibration → Tune → Save)."));
   }
   const zInp = el("input",{type:"number", min:"0", max:"100", step:"0.1",
-    style:"width:72px;background:var(--ps-ground);border:1px solid #2d4a38;color:var(--ps-text);padding:6px 8px;border-radius:8px;font-size:12px"});
+    style:"width:72px;background:var(--ps-ground);border:1px solid var(--ps-sage-line);color:var(--ps-text);padding:6px 8px;border-radius:8px;font-size:12px"});
   zInp.value = String(fab.z_m != null ? fab.z_m : 2.4);
   zInp.setAttribute("aria-label", t("Height above floor (m)"));
   const zBtn = el("button",{class:"btn inline", style:"margin-top:0",
@@ -2435,7 +2435,7 @@ function _goStep(ctx, mapId, step, w, counted = true){
 // next (with the rooms helper's line where its rule offers it); rooms and no
 // receivers, the receivers; receivers, calibration until it is done. Read
 // from what is saved, so Save Layout paints it again (Edit's onSaved).
-const _NEXT_BOX = "display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--ps-text-mint);line-height:1.5;margin:6px 0;padding:6px 10px;background:#0a1f14;border:1px solid #1a4228;border-radius:8px";
+const _NEXT_BOX = "display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--ps-text-mint);line-height:1.5;margin:6px 0;padding:6px 10px;background:var(--ps-deep);border:1px solid var(--ps-moss-line);border-radius:8px";
 // After Save Floor Heights (review 2026-11-11, C6): the "Next: …" line the other steps have, read from what is saved
 // so the save paints it, on Setup's floors screen (Basic: the card alone; Advanced: 3D Stack) and the wizard's step.
 // Next is the first step after the floors not done; in the wizard its own footer's Next is the button.
@@ -3005,7 +3005,7 @@ function _edit(ctx, map, allMaps, opts){
   // would hide .primary.
   const modeRow = () => el("div",{style:"display:flex;gap:8px;flex-wrap:wrap;align-items:center"},[
     // In build order (review 2026-11-13): measure the plan, draw its rooms, place its receivers, then signal walls.
-    _toolOk("measure") ? el("button",{class:"btn inline"+(ctx.state.maps._mode==="measure"?" primary":""), "data-edit-tool":"measure", style:ctx.state.maps._mode==="measure"?"":"background:#0a1a2a;border-color:#1e4976;color:var(--ps-text-sky)", onclick:()=>{ ctx.state.maps._mode="measure"; ctx.state.maps._selectedRxId=null; ctx.state.maps._drawing=null; ctx.state.maps._measurePts=[]; renderAll(); renderTools(); }}, t("\ud83d\udccf Measure")) : null,
+    _toolOk("measure") ? el("button",{class:"btn inline"+(ctx.state.maps._mode==="measure"?" primary":""), "data-edit-tool":"measure", style:ctx.state.maps._mode==="measure"?"":"background:#0a1a2a;border-color:var(--ps-navy-line);color:var(--ps-text-sky)", onclick:()=>{ ctx.state.maps._mode="measure"; ctx.state.maps._selectedRxId=null; ctx.state.maps._drawing=null; ctx.state.maps._measurePts=[]; renderAll(); renderTools(); }}, t("\ud83d\udccf Measure")) : null,
     _toolOk("rooms") ? el("button",{class:"btn inline"+(ctx.state.maps._mode==="rooms"?" primary":""), "data-edit-tool":"rooms", onclick:()=>{ ctx.state.maps._mode="rooms"; ctx.state.maps._selectedRxId=null; renderAll(); renderTools(); }}, t("Rooms")) : null,
     _toolOk("receivers") ? el("button",{class:"btn inline"+(ctx.state.maps._mode==="receivers"?" primary":""), "data-edit-tool":"receivers", onclick:()=>{ ctx.state.maps._mode="receivers"; ctx.state.maps._drawing=null; renderAll(); renderTools(); }}, t("Receivers")) : null,
     _toolOk("barriers") ? el("button",{class:"btn inline"+(ctx.state.maps._mode==="barriers"?" primary":""), "data-edit-tool":"barriers", style:ctx.state.maps._mode==="barriers"?"":"background:#1a0a0a;border-color:var(--ps-bad-line);color:var(--ps-text-rose)", onclick:()=>{ ctx.state.maps._mode="barriers"; ctx.state.maps._selectedRxId=null; ctx.state.maps._drawing=null; ctx.state.maps._openEdgeTap=false; renderAll(); renderTools(); }}, t("Signal walls")) : null,
@@ -3649,7 +3649,7 @@ function _edit(ctx, map, allMaps, opts){
         const dmBar = _fabricWallsHere().find(b => b.id === ctx.state.maps._doorMarkBarrierId);
         const dmPts = ctx.state.maps._doorMarkPts || [];
         const panel = el("div",{style:"margin-top:12px;padding:10px;border:1px solid #7c3aed;border-radius:8px;background:#1a1030"});
-        panel.appendChild(el("div",{style:"font-size:12px;font-weight:600;color:#c4b5fd"},
+        panel.appendChild(el("div",{style:"font-size:12px;font-weight:600;color:var(--ps-text-violet)"},
           t("Marking a door/window on \"{wall}\"", { wall: (dmBar && dmBar.name) || t("wall") })));
         if(!dmBar){
           panel.appendChild(el("div",{class:"muted",style:"font-size:11px;margin-top:6px"}, t("That wall no longer exists.")));
@@ -3759,7 +3759,7 @@ function _edit(ctx, map, allMaps, opts){
           row.appendChild(el("div",{style:"flex:1"},[
             el("div",{style:"font-size:12px;font-weight:600"}, bar.name || t("Barrier {n}", { n: bi+1 })),
             el("div",{class:"muted",style:"font-size:10px"}, bar.material === "open" ? t("Open (Loft) · {n} pts", { n: (bar.points||[]).length }) : t("{material} · {db}dB · {n} pts", { material: _matLower(bar.material), db: bar.attenuation_dbm, n: (bar.points||[]).length })),
-            linkedName ? el("div",{style:"font-size:10px;color:#c4b5fd;margin-top:2px"}, `🚪 ${linkedName}`) : null,
+            linkedName ? el("div",{style:"font-size:10px;color:var(--ps-text-violet);margin-top:2px"}, `🚪 ${linkedName}`) : null,
           ]));
           // An Open (Loft) edge's railing in Live Aboard (2026-11-02): the
           // barrier's own choice (rail "glass" or "none"). One drawn before
@@ -3912,7 +3912,7 @@ function _edit(ctx, map, allMaps, opts){
           if(ctx.actions.modelRefresh) await Promise.resolve(ctx.actions.modelRefresh()).catch(()=>{});
           renderAll(); renderTools();
         }}, t("Add to Home Assistant"));
-        right.appendChild(el("div",{"data-area-add":"box", style:"margin-top:6px;padding:8px 10px;border-radius:8px;background:#0a1f14;border:1px solid #1a4228;font-size:12px;color:var(--ps-text-soft);line-height:1.5"},[
+        right.appendChild(el("div",{"data-area-add":"box", style:"margin-top:6px;padding:8px 10px;border-radius:8px;background:var(--ps-deep);border:1px solid var(--ps-moss-line);font-size:12px;color:var(--ps-text-soft);line-height:1.5"},[
           el("div",{}, t("There is no room to choose for this floor yet: rooms are Home Assistant's areas. Name one and it is added to Home Assistant, on this plan's floor.")),
           el("div",{style:"display:flex;gap:8px;margin-top:6px;flex-wrap:wrap"},[nameIn, addBtn]),
         ]));
@@ -3926,7 +3926,7 @@ function _edit(ctx, map, allMaps, opts){
       }
 
       // "Enclose" button — auto-generate RF barriers along all edges of this room's polygon
-      const encloseBtn = el("button",{class:"btn inline", style:"color:var(--ps-text-amber);border-color:#92400e",
+      const encloseBtn = el("button",{class:"btn inline", style:"color:var(--ps-text-amber);border-color:var(--ps-rust-line)",
         title:t("Add weak signal walls (3 dB) along every edge of this room's boundary polygon — models thin interior walls"),
         onclick: async ()=>{
         const r2 = ctx.state.maps._selectedRoom;
@@ -4077,7 +4077,7 @@ function _edit(ctx, map, allMaps, opts){
 
     // ── Measure tool panel (two-measurement aspect ratio validation) ─────
     if (ctx.state.maps._mode === "measure") {
-      const mPanel = el("div",{style:"margin-top:10px;padding:10px;border:1px solid #1e4976;border-radius:8px;background:#0a1a2a"});
+      const mPanel = el("div",{style:"margin-top:10px;padding:10px;border:1px solid var(--ps-navy-line);border-radius:8px;background:#0a1a2a"});
       const mPts = ctx.state.maps._measurePts || [];
       const imgW = map.image?.width || 800;
       const imgH = map.image?.height || 600;
@@ -4119,12 +4119,12 @@ function _edit(ctx, map, allMaps, opts){
         if (_ft) { distInput.type = "text"; distInput.setAttribute("data-measure-length", ""); }
         else { distInput.type = "number"; distInput.min = "0.1"; distInput.max = "500"; distInput.step = "0.1"; }
         distInput.placeholder = _ft ? t("13' 9\", 13.5 or 4.2 m") : t("metres");
-        distInput.style.cssText = "width:100px;padding:4px 8px;border:1px solid #2d4a38;border-radius:4px;background:#1b3526;color:var(--ps-text);font-size:12px";
+        distInput.style.cssText = "width:100px;padding:4px 8px;border:1px solid var(--ps-sage-line);border-radius:4px;background:var(--ps-rail);color:var(--ps-text);font-size:12px";
         inputRow.appendChild(el("span",{style:"font-size:11px;color:var(--ps-muted)"},t("Real distance:")));
         inputRow.appendChild(distInput);
         if (!_ft) inputRow.appendChild(el("span",{style:"font-size:11px;color:var(--ps-muted)"},"m"));
 
-        const addBtn = el("button",{class:"btn inline",style:"font-size:11px;padding:4px 12px;color:var(--ps-text-sky);border-color:#1e4976"},
+        const addBtn = el("button",{class:"btn inline",style:"font-size:11px;padding:4px 12px;color:var(--ps-text-sky);border-color:var(--ps-navy-line)"},
           meas.length === 0 ? t("Add 1st Measurement") : t("Add 2nd Measurement"));
         addBtn.addEventListener("click", async () => {
           let realDist;
@@ -6218,8 +6218,8 @@ export function _staleReceivers(maps, isLive){
 // take one off a floor plan today; it has no button of its own and writes
 // nothing.
 export function _staleReceiversBox(el, list){
-  return el("div",{class:"stale-rx-box",style:"margin-top:8px;padding:8px 10px;border:1px solid #92400e;border-radius:6px;font-size:12px"},[
-    el("div",{style:"color:#ffd54f;margin-bottom:4px"},
+  return el("div",{class:"stale-rx-box",style:"margin-top:8px;padding:8px 10px;border:1px solid var(--ps-rust-line);border-radius:6px;font-size:12px"},[
+    el("div",{style:"color:var(--ps-text-gold);margin-bottom:4px"},
       tn(list.length, "1 receiver on your maps that Home Assistant doesn't hear right now", "{n} receivers on your maps that Home Assistant doesn't hear right now")),
     el("div",{class:"muted",style:"margin-bottom:6px"},
       t("A receiver that is offline, unplugged or renamed in Home Assistant shows here too. Nothing has been removed.")),
@@ -6727,7 +6727,7 @@ function _stack(ctx, maps, helpBtn){
 
   // A Reference plan with no scale yet has nothing to line a plan up to (Reset and Point Align
   // refuse it): said in plain words under the buttons, with Measure for that plan.
-  const noScaleRef = el("div",{"data-stack":"ref-no-scale", style:"display:none;font-size:12px;color:#fde68a;margin-top:8px;line-height:1.5"});
+  const noScaleRef = el("div",{"data-stack":"ref-no-scale", style:"display:none;font-size:12px;color:var(--ps-text-sand);margin-top:8px;line-height:1.5"});
   const paintNoScaleRef = () => {
     const ref = maps.find(m=>m.id===refSel.value) || null;
     noScaleRef.innerHTML = "";
@@ -6785,7 +6785,7 @@ function _stack(ctx, maps, helpBtn){
     title:t("Lock aspect ratio: Scale +/− resizes both axes equally. Unlock to enable X-only stretch."),
   }, ctx.state.maps._stackArLocked ? t("Lock AR ✓") : t("Lock AR"));
   lockArBtn.style.cssText = ctx.state.maps._stackArLocked
-    ? "background:#52b788;color:#071008;font-weight:700"
+    ? "background:var(--ps-accent-fill);color:var(--ps-text-ground);font-weight:700"
     : "color:var(--ps-muted)";
   lockArBtn.onclick = ()=>{
     ctx.state.maps._stackArLocked = !ctx.state.maps._stackArLocked;
@@ -6814,7 +6814,7 @@ function _stack(ctx, maps, helpBtn){
   const outsideBtn = el("button",{
     class:"btn inline",
     style: ctx.state.maps._stackOutsideMode
-      ? "background:#52b788;color:#071008;font-weight:700"
+      ? "background:var(--ps-accent-fill);color:var(--ps-text-ground);font-weight:700"
       : "color:var(--ps-muted)",
     title: t("Outside map mode: coarser steps (25% per click) for large outdoor spaces"),
     onclick: ()=>{
@@ -7079,7 +7079,7 @@ function _stack(ctx, maps, helpBtn){
 
     // ── Toolbar (top bar) ──
     const toolbar = document.createElement("div");
-    toolbar.style.cssText = "padding:10px 16px;background:#071210;border-bottom:1px solid #1e4976;" +
+    toolbar.style.cssText = "padding:10px 16px;background:#071210;border-bottom:1px solid var(--ps-navy-line);" +
       "display:flex;align-items:center;gap:10px;flex-wrap:wrap;flex-shrink:0";
 
     // Reference aspect ratio — used for BOTH panels so coordinates share the same space.
@@ -7601,7 +7601,7 @@ function _stack(ctx, maps, helpBtn){
 
       const previewStage = document.createElement("div");
       previewStage.style.cssText = "position:relative;width:100%;max-width:500px;aspect-ratio:" + _refAR +
-        ";background:var(--ps-ground);border:2px solid #1e4976;border-radius:8px;overflow:visible";
+        ";background:var(--ps-ground);border:2px solid var(--ps-navy-line);border-radius:8px;overflow:visible";
 
       // Reference map layer (bottom) — shown FLAT
       const refUrl = _mapUrl(refMap);
@@ -7687,7 +7687,7 @@ function _stack(ctx, maps, helpBtn){
       const cvs = document.createElement("canvas");
       const cvsW = 600, cvsH = Math.round(600 * arHW);
       cvs.width = cvsW; cvs.height = cvsH;
-      cvs.style.cssText = "border:1px solid #1e4976;border-radius:4px;max-width:100%";
+      cvs.style.cssText = "border:1px solid var(--ps-navy-line);border-radius:4px;max-width:100%";
       previewPanel.appendChild(cvs);
 
       // Load both images and draw
@@ -7837,7 +7837,7 @@ function _stack(ctx, maps, helpBtn){
   };
 
   // Point Align button — opens the modal overlay
-  const ptAlignBtn = el("button",{class:"btn inline",style:"background:#0a1a2a;border-color:#1e4976;color:var(--ps-text-sky);font-size:11px;padding:3px 12px", onclick: _openPointAlignModal}, t("Point Align"));
+  const ptAlignBtn = el("button",{class:"btn inline",style:"background:#0a1a2a;border-color:var(--ps-navy-line);color:var(--ps-text-sky);font-size:11px;padding:3px 12px", onclick: _openPointAlignModal}, t("Point Align"));
   alignHdrRow.appendChild(ptAlignBtn);
   // Suggest a fit: where this plan would sit over the Reference plan's floor, worked out from the rooms traced on it
   // (padspan_ha/maps_fit_suggest). Only SHOWN here, like a Point Align: it is saved by Save, or not at all.
@@ -7921,7 +7921,7 @@ function _stack(ctx, maps, helpBtn){
     for(const ti of tieIns2){
       const rM3 = allM2.find(m=>m.id===ti.ref_map_id);
       const rN  = rM3 ? (rM3.name||rM3.id) : (ti.ref_map_id||"?");
-      const chip = el("span",{style:"display:inline-flex;align-items:center;gap:4px;padding:2px 8px;background:#0a2a1a;border:1px solid #2d6a4f;border-radius:12px;font-size:11px;color:var(--ps-text-accent)"});
+      const chip = el("span",{style:"display:inline-flex;align-items:center;gap:4px;padding:2px 8px;background:var(--ps-well);border:1px solid var(--ps-pine-line);border-radius:12px;font-size:11px;color:var(--ps-text-accent)"});
       chip.appendChild(document.createTextNode(t("Tied: {name}", { name: rN })));
       const delX = el("button",{style:"background:none;border:none;color:var(--ps-faint);cursor:pointer;font-size:11px;padding:0 0 0 4px;line-height:1",
         onclick: async(ev3)=>{
@@ -8000,8 +8000,8 @@ function _stack(ctx, maps, helpBtn){
       html += `</div>`;
     }
     html += `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">`;
-    if(hasModerate) html += `<button id="_wAvgBtn" class="btn inline" style="background:#0a2a1a;border-color:var(--ps-accent-line)">${escN(t("Average & Save"))}</button>`;
-    html += `<button id="_wOvrBtn" class="btn inline" style="background:#7f1d1d;border-color:#dc2626">${escN(t("Override & Save"))}</button>`;
+    if(hasModerate) html += `<button id="_wAvgBtn" class="btn inline" style="background:var(--ps-well);border-color:var(--ps-accent-line)">${escN(t("Average & Save"))}</button>`;
+    html += `<button id="_wOvrBtn" class="btn inline" style="background:var(--ps-alarm-fill);border-color:var(--ps-red-line)">${escN(t("Override & Save"))}</button>`;
     html += `<button id="_wCxlBtn" class="btn inline">${escN(t("Cancel"))}</button>`;
     html += `</div>`;
     warnDiv.innerHTML = html;
@@ -8025,7 +8025,7 @@ function _stack(ctx, maps, helpBtn){
   // particular reference, plus a date. Several of them from different
   // references make a constraint network, and a later Save that disagrees
   // with them is either averaged (within a metre) or warned about.
-  const addTieInBtn = el("button",{class:"btn inline",style:"margin-left:4px;background:#0a2a1a;border-color:#2d6a4f",
+  const addTieInBtn = el("button",{class:"btn inline",style:"margin-left:4px;background:var(--ps-well);border-color:var(--ps-pine-line)",
     onclick: async()=>{
       const tId = alignState.targetId || tgtSel.value;
       const tM  = (ctx.state.maps.list||[]).find(m=>m.id===tId) || maps.find(m=>m.id===tId);
@@ -8091,7 +8091,7 @@ function _stack(ctx, maps, helpBtn){
       }
       html += `</div>`;
       html += `<div style="display:flex;gap:8px;align-items:center">`;
-      html += `<button id="_rConfBtn" class="btn inline" style="background:#7f1d1d;border-color:#dc2626">${escR(t("Confirm Recovery"))}</button>`;
+      html += `<button id="_rConfBtn" class="btn inline" style="background:var(--ps-alarm-fill);border-color:var(--ps-red-line)">${escR(t("Confirm Recovery"))}</button>`;
       html += `<button id="_rCxlBtn" class="btn inline">${escR(t("Cancel"))}</button>`;
       html += `</div>`;
       recovDetailPanel.innerHTML = html;
@@ -8179,13 +8179,13 @@ function _stack(ctx, maps, helpBtn){
   const persistentBtn = el("button",{
     class: "btn inline",
     style: ctx.state.maps._persistentPins
-      ? "background:#7f1d1d;border-color:#ef4444;color:var(--ps-text-rose);font-weight:700"
+      ? "background:var(--ps-alarm-fill);border-color:#ef4444;color:var(--ps-text-rose);font-weight:700"
       : "color:var(--ps-muted)",
     title: t("Show last-seen position of away objects as red target pins on the 3D map"),
     onclick: ()=>{
       ctx.state.maps._persistentPins = !ctx.state.maps._persistentPins;
       persistentBtn.style.cssText = ctx.state.maps._persistentPins
-        ? "background:#7f1d1d;border-color:#ef4444;color:var(--ps-text-rose);font-weight:700"
+        ? "background:var(--ps-alarm-fill);border-color:#ef4444;color:var(--ps-text-rose);font-weight:700"
         : "color:var(--ps-muted)";
       rebuildIso();
       rebuildPins();
@@ -8277,7 +8277,7 @@ function _stack(ctx, maps, helpBtn){
   const cleanLbl = el("span",{class:"muted",style:"font-size:11px;min-width:50px"}, "");
   const staleBox = staleCount > 0 ? _staleReceiversBox(el, staleList) : null;
   if(staleBox && !ctx.state.maps._staleListOpen) staleBox.style.display = "none";
-  const cleanBtn = el("button",{class:"btn inline",style:"padding:2px 10px;font-size:12px" + (staleCount > 0 ? ";color:#ffd54f;border-color:#92400e" : ";opacity:0.5"),
+  const cleanBtn = el("button",{class:"btn inline",style:"padding:2px 10px;font-size:12px" + (staleCount > 0 ? ";color:var(--ps-text-gold);border-color:var(--ps-rust-line)" : ";opacity:0.5"),
     title: staleCount > 0 ? tn(staleCount, "1 receiver Home Assistant doesn't hear right now — click to see which", "{n} receivers Home Assistant doesn't hear right now — click to see which") : t("Home Assistant hears every receiver on your maps"),
     onclick: ()=>{
       if(!staleCount){ cleanLbl.textContent = t("All clean"); setTimeout(()=>{ cleanLbl.textContent = ""; }, 2000); return; }
@@ -10038,7 +10038,7 @@ function _wireLightsPicker(ctx, isoDiv, svg, o, toVB) {
     hits.sort((a, b) => a.area - b.area);
 
     const menu = el("div", { class: "lpick", style:
-      "position:fixed;z-index:9999;background:var(--ps-bg);border:1px solid #2d6a4f;"
+      "position:fixed;z-index:9999;background:var(--ps-bg);border:1px solid var(--ps-pine-line);"
       + "border-radius:10px;padding:5px;box-shadow:0 10px 30px rgba(0,0,0,0.7);"
       + "max-height:260px;overflow:auto;min-width:196px" });
     menu.appendChild(el("div", { style:
@@ -10408,7 +10408,7 @@ function _lightsTourCard(ctx, wrap, paid, place = paid){
 
   const card = el("div", { style:
     "position:fixed;right:18px;bottom:18px;width:320px;max-width:calc(100vw - 36px);z-index:400;"
-    + "background:#0a1a12;border:1px solid #2d6a4f;border-radius:12px;padding:14px 16px;"
+    + "background:var(--ps-night);border:1px solid var(--ps-pine-line);border-radius:12px;padding:14px 16px;"
     + "box-shadow:0 8px 28px rgba(0,0,0,.5)" });
 
   const head = el("div", { style: "display:flex;justify-content:space-between;align-items:center;margin-bottom:6px" }, [
@@ -10574,7 +10574,7 @@ function _lightsTab(ctx, maps, active) {
       // map that both operates and moves devices is a mode error waiting to
       // happen, so the badge (and the drafting grid on the stage) say which
       // one you are in at every moment.
-      ...(place ? [el("span", { class: "lv-editing", style: preview ? "color:#8ee5b4;border-color:rgba(82,183,136,.55);background:rgba(82,183,136,.1)" : "" },
+      ...(place ? [el("span", { class: "lv-editing", style: preview ? "color:var(--ps-text-jade);border-color:rgba(82,183,136,.55);background:rgba(82,183,136,.1)" : "" },
         preview ? "Preview · as the sidebar" : "Editing")] : []),
       ...(hintClosed ? [] : [
         el("span", { class: "lv-hint" }, place
@@ -10605,7 +10605,7 @@ function _lightsTab(ctx, maps, active) {
       _tierAtLeast(ctx.state.settings?.tier, "pro") ? (() => {
         const away = ctx.state._laWizard && ctx.state._laWizard.away;
         if (away) {
-          const back = el("button", { class: "btn inline", style: "font-size:11px;background:#1b4332;border-color:var(--ps-accent-line);color:#d8f3dc;font-weight:700",
+          const back = el("button", { class: "btn inline", style: "font-size:11px;background:#1b4332;border-color:var(--ps-accent-line);color:var(--ps-text-pale);font-weight:700",
             title: "Back to the step you came from; it checks again what's done" }, "← Back to the setup wizard");
           back.addEventListener("click", () => {
             import(`./aboard_wizard.js${new URL(import.meta.url).search}`)
@@ -12053,7 +12053,7 @@ function _lightsTab(ctx, maps, active) {
     if (l.isWled) insp.appendChild(el("span", { class: "lv-chip violet" }, "WLED"));
     if (l.isPartition) insp.appendChild(el("span", { class: "lv-chip blue" }, "PARTITION"));
     // Provenance: an accepted room-centre guess is APPROXIMATE until moved.
-    if (entry && entry.source === "auto") insp.appendChild(el("span", { class: "lv-chip", style: "color:#fde68a;border:1px solid rgba(251,191,36,.45);background:rgba(251,191,36,.1)", title: "Placed at its room's centre by Accept room centres — drag it to where it really is" }, "APPROXIMATE"));
+    if (entry && entry.source === "auto") insp.appendChild(el("span", { class: "lv-chip", style: "color:var(--ps-text-sand);border:1px solid rgba(251,191,36,.45);background:rgba(251,191,36,.1)", title: "Placed at its room's centre by Accept room centres — drag it to where it really is" }, "APPROXIMATE"));
     // Several selected: this light's look can be copied to all of them.
     if (paid && selSet.size > 1 && entry) insp.appendChild(el("button", {
       class: "lv-act", title: "Copy this light's colour, size, rotation and margin to every selected light",
@@ -12654,7 +12654,7 @@ function _roomsTab(ctx, maps) {
     const addRow = el("div", { style: "display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px" });
     const nameIn = el("input", {
       type: "text", placeholder: t("New room name"),
-      style: "width:150px;box-sizing:content-box;background:var(--ps-bg);color:var(--ps-text);border:1px solid #2d5a3d;border-radius:4px;padding:3px 8px;font-size:12px",
+      style: "width:150px;box-sizing:content-box;background:var(--ps-bg);color:var(--ps-text);border:1px solid var(--ps-fern-line);border-radius:4px;padding:3px 8px;font-size:12px",
     });
     addRow.appendChild(nameIn);
     addRow.appendChild(el("button", {
@@ -13564,7 +13564,7 @@ ${p.x_m.toFixed(2)}, ${p.y_m.toFixed(2)} m — drag to place`,
         const color = res.delta > 0.05 ? "#52b788" : (res.delta < -0.05 ? "#f87171" : "#94a3b8");
         whatIfScore.innerHTML = "";
         whatIfScore.appendChild(el("div", {
-          style: "font-size:12px;padding:8px;background:var(--ps-bg);border:1px solid #2d5a3d;border-radius:8px",
+          style: "font-size:12px;padding:8px;background:var(--ps-bg);border:1px solid var(--ps-fern-line);border-radius:8px",
         }, [
           el("span", { style: "color:var(--ps-muted)" }, t("Room-discrimination score: ")),
           el("span", {}, `${res.baseline} dB → ${res.withGhost} dB `),
@@ -13822,7 +13822,7 @@ ${p.x_m.toFixed(2)}, ${p.y_m.toFixed(2)} m — drag to pin`,
         ctx.actions.renderRooms();
       };
       const scaleIn = el("input", { type: "number", value: "1.0", step: "0.05", min: "0.05", max: "20",
-        style: "width:64px;background:var(--ps-bg);color:var(--ps-text);border:1px solid #2d5a3d;border-radius:4px;padding:3px 6px" });
+        style: "width:64px;background:var(--ps-bg);color:var(--ps-text);border:1px solid var(--ps-fern-line);border-radius:4px;padding:3px 6px" });
       tools.appendChild(el("label", { style: "display:flex;gap:6px;align-items:center;color:var(--ps-muted)" }, [t("Scale ×"), scaleIn]));
       tools.appendChild(el("button", { class: "btn inline", onclick: () => {
         const k = parseFloat(scaleIn.value);
@@ -13830,7 +13830,7 @@ ${p.x_m.toFixed(2)}, ${p.y_m.toFixed(2)} m — drag to pin`,
         applyXform((x, y) => [x * k, y * k], (r) => r * k);
       } }, t("Apply")));
       const rotIn = el("input", { type: "number", value: "0", step: "1", min: "-359", max: "359",
-        style: "width:64px;background:var(--ps-bg);color:var(--ps-text);border:1px solid #2d5a3d;border-radius:4px;padding:3px 6px" });
+        style: "width:64px;background:var(--ps-bg);color:var(--ps-text);border:1px solid var(--ps-fern-line);border-radius:4px;padding:3px 6px" });
       tools.appendChild(el("label", { style: "display:flex;gap:6px;align-items:center;color:var(--ps-muted)" }, [t("Rotate °"), rotIn]));
       tools.appendChild(el("button", { class: "btn inline", onclick: () => {
         const deg = parseFloat(rotIn.value);
@@ -13845,7 +13845,7 @@ ${p.x_m.toFixed(2)}, ${p.y_m.toFixed(2)} m — drag to pin`,
       if (sel.size >= 2 && !previewing) {
         const m = _roomsMergeable(sel, draft, _changed);
         const keepSel = el("select", { "data-rooms-merge-keep": "", title: t("The room that keeps its name"),
-          style: "background:var(--ps-bg);color:var(--ps-text);border:1px solid #2d5a3d;border-radius:4px;padding:3px 6px" },
+          style: "background:var(--ps-bg);color:var(--ps-text);border:1px solid var(--ps-fern-line);border-radius:4px;padding:3px 6px" },
           [...sel].map(r => el("option", { value: r }, r)));
         tools.appendChild(el("label", { style: "display:flex;gap:6px;align-items:center;color:var(--ps-muted)" }, [t("Merge into"), keepSel]));
         const mb = el("button", { class: "btn inline", "data-rooms-merge": "", title: m.ok ? t("One outline round them all; the others are deleted") : m.why, onclick: async (e) => {
@@ -13881,7 +13881,7 @@ ${p.x_m.toFixed(2)}, ${p.y_m.toFixed(2)} m — drag to pin`,
         const curH = ctx.state.model?.room_meta?.[only]?.height_m;
         const hIn = el("input", { type: "number", min: "1.5", max: "30", step: "0.1", value: curH != null ? String(curH) : "",
           placeholder: t("floor's, {m}", { m: flH }), title: t("For a room taller than its floor (a double-height living room, a hall under a mezzanine): floor to roof for this room only. A height at or below the floor's is drawn as the floor's. Blank = the floor's height (Floor Heights)."),
-          style: "width:84px;background:var(--ps-bg);color:var(--ps-text);border:1px solid #2d5a3d;border-radius:4px;padding:3px 6px" });
+          style: "width:84px;background:var(--ps-bg);color:var(--ps-text);border:1px solid var(--ps-fern-line);border-radius:4px;padding:3px 6px" });
         tools.appendChild(el("label", { style: "display:flex;gap:6px;align-items:center;color:var(--ps-muted)" }, [t("Rises to (m)"), hIn]));
         tools.appendChild(el("button", { class: "btn inline", onclick: async () => {
           const raw = String(hIn.value || "").trim(), v = raw === "" ? null : parseFloat(raw);
@@ -13902,7 +13902,7 @@ ${p.x_m.toFixed(2)}, ${p.y_m.toFixed(2)} m — drag to pin`,
         const curR = ctx.state.model?.room_meta?.[only]?.floor_raise_m;
         const rIn = el("input", { type: "number", min: "-1.5", max: "3", step: "0.05", value: curR != null ? String(curR) : "", placeholder: "0",
           title: t("For a split level: how far this room's floor sits above the rest of its floor (an office up a longer flight than the bedrooms beside it), or below it with a minus (a step-down living room). Live Aboard draws the room that much higher or lower, and stairs reaching it climb that much further. Blank or 0: level with its floor."),
-          style: "width:72px;background:var(--ps-bg);color:var(--ps-text);border:1px solid #2d5a3d;border-radius:4px;padding:3px 6px" });
+          style: "width:72px;background:var(--ps-bg);color:var(--ps-text);border:1px solid var(--ps-fern-line);border-radius:4px;padding:3px 6px" });
         const rSet = el("button", { class: "btn inline", onclick: async () => {
           const raw = String(rIn.value || "").trim(), v = raw === "" ? null : parseFloat(raw);
           if (v !== null && !(isFinite(v) && v >= -1.5 && v <= 3)) { ctx.toast(t("Enter how far up in metres (up to 3, or down to -1.5), or leave it blank"), true); return; }

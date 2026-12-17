@@ -107,8 +107,8 @@ await tryCase("docked-presets", async () => {
   // Full house first and set apart by an accent outline, never filled (only a picked room is: review 2026-12-04); the
   // named one plain; every button a finger's size.
   const full = buttons(el)[0], named = buttons(el).find(b => b.textContent === "Kitchen + hall");
-  check("docked-presets", full.style.getPropertyValue("background") !== "#2d6a4f" && full.style.getPropertyValue("border") === "2px solid var(--ps-accent-line)"
-    && named.style.getPropertyValue("background") !== "#2d6a4f"
+  check("docked-presets", full.style.getPropertyValue("background") !== "var(--ps-pine)" && full.style.getPropertyValue("border") === "2px solid var(--ps-accent-line)"
+    && named.style.getPropertyValue("background") !== "var(--ps-pine)"
     && buttons(el).every(b => b.style.getPropertyValue("min-height") === "44px"), [full.style.cssText, named.style.cssText]);
   // Named presets only while the robot can clean rooms from here.
   reset();
@@ -588,9 +588,9 @@ await tryCase("pick-go", async () => {
   // A tap picks: filled with the accent and a ✓; Go after the row (not inside its scrolled part), with the count.
   await press(room("Kitchen"));
   const k = room("Kitchen");
-  check("pick-go", k.textContent === "✓ Kitchen" && k.getAttribute("aria-pressed") === "true" && k.style.getPropertyValue("background") === "#2d6a4f"
+  check("pick-go", k.textContent === "✓ Kitchen" && k.getAttribute("aria-pressed") === "true" && k.style.getPropertyValue("background") === "var(--ps-pine)"
     && k.style.getPropertyValue("border") === "2px solid var(--ps-accent-line)"
-    && room("Hall").style.getPropertyValue("background") !== "#2d6a4f" && m.log.acts.length === 0 && m.log.asks.length === 0, k.style.cssText);
+    && room("Hall").style.getPropertyValue("background") !== "var(--ps-pine)" && m.log.acts.length === 0 && m.log.asks.length === 0, k.style.cssText);
   check("pick-go", !!goBtn() && goBtn().textContent === "Go · 1 room" && goBtn().parentNode === row().parentNode
     && [...row().parentNode.children].indexOf(goBtn()) === [...row().parentNode.children].indexOf(row()) + 1
     && goBtn().style.getPropertyValue("min-height") === "44px", words(el()));

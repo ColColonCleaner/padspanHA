@@ -1109,7 +1109,7 @@ class PadSpanHaApp extends HTMLElement {
             <button class="mobile-topbar-pill" id="mobileDataPill">…</button>
             <span class="mobile-topbar-pill hidden" id="mobileDataAge"></span>
             <button class="mobile-topbar-pill" id="mobileModePill">${esc(t("Advanced"))}</button>
-            <button class="mobile-topbar-pill hidden" id="mobileEmergencyPill" style="background:#7f1d1d;border-color:#dc2626;color:#fecaca">🚨 0</button>
+            <button class="mobile-topbar-pill hidden" id="mobileEmergencyPill" style="background:var(--ps-alarm-fill);border-color:var(--ps-red-line);color:var(--ps-text-blush)">🚨 0</button>
           </div>
           <div class="row desktop-topbar" style="margin-bottom:10px;align-items:center">
             <span class="pill" id="cloudBadge">${esc(t("Cloud disabled"))}</span>
@@ -1417,7 +1417,7 @@ class PadSpanHaApp extends HTMLElement {
 
     if (!seen) { remember(null); return null; }   // first sight: record, show nothing
 
-    const card = el("div", { style: "background:#0a1f14;border:1px solid #1a4228;border-radius:8px;padding:10px 14px;margin-bottom:12px" });
+    const card = el("div", { style: "background:var(--ps-deep);border:1px solid var(--ps-moss-line);border-radius:8px;padding:10px 14px;margin-bottom:12px" });
     card.appendChild(el("div", { style: "font-weight:700;font-size:13px;color:var(--ps-text-accent);margin-bottom:4px" },
       t("PadSpan HA updated to v{version}", { version: APP_VERSION })));
     card.appendChild(el("div", { style: "font-size:12px;color:var(--ps-text-soft);line-height:1.55;margin-bottom:8px" },
@@ -1482,7 +1482,7 @@ class PadSpanHaApp extends HTMLElement {
       const open = !!this.state._bannerTrialOpen;
       if (trialLine) {
         const row = el("div", { "data-trial-line": "update_banner",
-          style: "display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;color:#8ee5b4;line-height:1.55;margin-bottom:8px" });
+          style: "display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--ps-text-jade);line-height:1.55;margin-bottom:8px" });
         row.appendChild(el("span", {}, TRIAL.TRIAL_NEWS_LINE + " "));
         row.appendChild(el("span", { style: "color:var(--ps-muted)" }, TRIAL.TRIAL_HONESTY));
         const tryIt = el("button", { class: "btn inline", "data-trial-open": "update_banner",
@@ -1502,7 +1502,7 @@ class PadSpanHaApp extends HTMLElement {
     // padspan.traks.ca in a new tab, and a wall screen (Chrome --kiosk, touch
     // only) has no way to close one: the screen was stuck on the website.
     const notes = el("button", { class: "btn inline", "data-whatsnew-notes": "open",
-      style: "background:#0a2a1a;border-color:var(--ps-accent-line);color:var(--ps-text-accent);font-weight:700" },
+      style: "background:var(--ps-well);border-color:var(--ps-accent-line);color:var(--ps-text-accent);font-weight:700" },
       t("See what changed"));
     notes.addEventListener("click", () => { remember(null); this._openReleaseNotes(); });
     const dismiss = el("button", { class: "btn inline", style: "color:var(--ps-muted)" }, t("Dismiss"));
@@ -1619,7 +1619,7 @@ class PadSpanHaApp extends HTMLElement {
       if (!VIEWS[this.state.view] && _VIEW_PATHS[this.state.view]) _loadView(this.state.view).then(() => this._scheduleRender());
       if (this.actions?.renderRooms) this.actions.renderRooms(); else this._scheduleRender();
     };
-    const card = el("div", { "data-accuracy-tips": "card", style: "background:#0a1f14;border:1px solid #1a4228;border-radius:8px;padding:8px 12px;margin-bottom:12px" });
+    const card = el("div", { "data-accuracy-tips": "card", style: "background:var(--ps-deep);border:1px solid var(--ps-moss-line);border-radius:8px;padding:8px 12px;margin-bottom:12px" });
     const hdr = el("div", { style: "display:flex;align-items:center;justify-content:space-between;margin-bottom:4px" });
     hdr.appendChild(el("div", { style: "font-weight:700;font-size:12px;color:var(--ps-text-accent)" }, t("Improve accuracy")));
     const off = el("span", { "data-accuracy-tips": "off", ...asButton, style: "cursor:pointer;font-size:10px;color:var(--ps-faint);text-decoration:underline" }, t("Hide these tips"));
@@ -1810,7 +1810,7 @@ class PadSpanHaApp extends HTMLElement {
         .catch(() => {});
     }
     const card = el("div", { "data-launch-card": "card",
-      style: "background:#0a1f14;border:1px solid #1a4228;border-radius:8px;padding:10px 14px;margin-bottom:12px" });
+      style: "background:var(--ps-deep);border:1px solid var(--ps-moss-line);border-radius:8px;padding:10px 14px;margin-bottom:12px" });
     card.appendChild(el("div", { style: "font-weight:700;font-size:13px;color:var(--ps-text-accent);margin-bottom:4px" }, EDITIONS.LIFETIME_CARD_TITLE));
     const annual = typeof EDITIONS.launchCardAnnual === "function" && EDITIONS.launchCardAnnual(st);
     card.appendChild(el("div", { style: "font-size:12px;color:var(--ps-text-soft);line-height:1.55;margin-bottom:8px" },
@@ -1821,7 +1821,7 @@ class PadSpanHaApp extends HTMLElement {
     try { tabOk = !TRIAL || !TRIAL.newTabOk || TRIAL.newTabOk(this.state.kioskMode); } catch (_) { tabOk = true; }
     const buy = tabOk
       ? el("a", { class: "btn inline", "data-launch-card": "buy", href: EDITIONS.buyUrl(st), target: "_blank", rel: "noopener",
-          style: "background:#0a2a1a;border-color:var(--ps-accent-line);color:var(--ps-text-accent);font-weight:700;text-decoration:none" }, "Get Pro for life")
+          style: "background:var(--ps-well);border-color:var(--ps-accent-line);color:var(--ps-text-accent);font-weight:700;text-decoration:none" }, "Get Pro for life")
       : el("span", { "data-launch-card": "buy-text", style: "font-size:12px;color:var(--ps-text-accent);font-weight:600;align-self:center" }, "At padspan.traks.ca");
     const no = el("button", { class: "btn inline", "data-launch-card": "no", style: "color:var(--ps-muted)" }, "No thanks");
     no.addEventListener("click", () => { v.hidden = true; this._scheduleRender(); });
@@ -1862,7 +1862,7 @@ class PadSpanHaApp extends HTMLElement {
       vacuum: t("Robot vacuum"), energy: t("Energy") };
     const list = EDITIONS.addonSaleCardPicks(st).map(n => (NAMES[n] || n) + " " + EDITIONS.addonPrice(n)).join(", ");
     const card = el("div", { "data-sale-card": "card",
-      style: "background:#0a1f14;border:1px solid #1a4228;border-radius:8px;padding:10px 14px;margin-bottom:12px" });
+      style: "background:var(--ps-deep);border:1px solid var(--ps-moss-line);border-radius:8px;padding:10px 14px;margin-bottom:12px" });
     card.appendChild(el("div", { style: "font-weight:700;font-size:13px;color:var(--ps-text-accent);margin-bottom:4px" }, t("Half off every add-on through January 1")));
     card.appendChild(el("div", { style: "font-size:12px;color:var(--ps-text-soft);line-height:1.55;margin-bottom:8px" },
       t("Now {list}. Each is paid once and covers 2 years.", { list })));
@@ -1871,7 +1871,7 @@ class PadSpanHaApp extends HTMLElement {
     try { tabOk = !TRIAL || !TRIAL.newTabOk || TRIAL.newTabOk(this.state.kioskMode); } catch (_) { tabOk = true; }
     const see = tabOk
       ? el("a", { class: "btn inline", "data-sale-card": "see", href: EDITIONS.ADDONS_URL, target: "_blank", rel: "noopener",
-          style: "background:#0a2a1a;border-color:var(--ps-accent-line);color:var(--ps-text-accent);font-weight:700;text-decoration:none" }, t("See the add-ons"))
+          style: "background:var(--ps-well);border-color:var(--ps-accent-line);color:var(--ps-text-accent);font-weight:700;text-decoration:none" }, t("See the add-ons"))
       : el("span", { "data-sale-card": "see-text", style: "font-size:12px;color:var(--ps-text-accent);font-weight:600;align-self:center" }, t("At padspan.traks.ca"));
     if (tabOk) see.addEventListener("click", () => this._telemetryEvent("addon_sale_card:clicked"));
     const no = el("button", { class: "btn inline", "data-sale-card": "no", style: "color:var(--ps-muted)" }, t("No thanks"));
@@ -1906,7 +1906,7 @@ class PadSpanHaApp extends HTMLElement {
         .catch(() => {});
     }
     const card = el("div", { "data-free-house-card": "card",
-      style: "background:#0a1f14;border:1px solid #1a4228;border-radius:8px;padding:10px 14px;margin-bottom:12px" });
+      style: "background:var(--ps-deep);border:1px solid var(--ps-moss-line);border-radius:8px;padding:10px 14px;margin-bottom:12px" });
     card.appendChild(el("div", { style: "font-weight:700;font-size:13px;color:var(--ps-text-accent);margin-bottom:4px" }, t("The 3D house is now free")));
     card.appendChild(el("div", { style: "font-size:12px;color:var(--ps-text-soft);line-height:1.55;margin-bottom:8px" },
       t("Exact placement of your lights and devices, the plain wall screen and the 3D house (Live Aboard in the Atlas) are free now, with no key. PadSpan Pro adds Furnish, people in 3D and the 3D editor.")));
@@ -1972,7 +1972,7 @@ class PadSpanHaApp extends HTMLElement {
     };
 
     const card = el("div", { "data-trial-milestone": "card",
-      style: "background:#0a1f14;border:1px solid #1a4228;border-radius:8px;padding:10px 14px;margin-bottom:12px" });
+      style: "background:var(--ps-deep);border:1px solid var(--ps-moss-line);border-radius:8px;padding:10px 14px;margin-bottom:12px" });
     const close = el("button", { class: "btn inline", "data-trial-milestone": "close", title: "Hide this",
       style: "margin-left:auto;font-size:12px;padding:0 8px;color:var(--ps-muted)" }, "✕");
     close.addEventListener("click", hide);
@@ -1985,7 +1985,7 @@ class PadSpanHaApp extends HTMLElement {
       if (offer) card.appendChild(offer);
     } else {
       const tryIt = el("button", { class: "btn inline", "data-trial-milestone": "try",
-        style: "background:#0a2a1a;border-color:var(--ps-accent-line);color:var(--ps-text-accent);font-weight:700" }, "Try it");
+        style: "background:var(--ps-well);border-color:var(--ps-accent-line);color:var(--ps-text-accent);font-weight:700" }, "Try it");
       tryIt.addEventListener("click", () => { m.open = true; this._scheduleRender(); });
       const no = el("button", { class: "btn inline", "data-trial-milestone": "no", style: "color:var(--ps-muted)" }, "No thanks");
       no.addEventListener("click", hide);
@@ -2041,8 +2041,8 @@ class PadSpanHaApp extends HTMLElement {
     // Not beside the first-run question or its sample-house line (views/first_question.js): one thing at a time.
     try { if (FQ && (FQ.due(this._ctx()) || FQ.sampleLineShown(this.state))) return null; } catch(e) { /* asked as before */ }
     const cardStyle = compact
-      ? "margin-top:8px;padding:8px 10px;border-top:1px solid #1a4228"
-      : "background:#0a1f14;border:1px solid #1a4228;border-radius:8px;padding:10px 14px;margin-bottom:12px";
+      ? "margin-top:8px;padding:8px 10px;border-top:1px solid var(--ps-moss-line)"
+      : "background:var(--ps-deep);border:1px solid var(--ps-moss-line);border-radius:8px;padding:10px 14px;margin-bottom:12px";
     // One optional question, once per install: where they heard about
     // PadSpan. The backend makes it due when the report is turned on (this
     // card, Settings, a trial's tick box) or a free licence starts (trial,
@@ -2103,7 +2103,7 @@ class PadSpanHaApp extends HTMLElement {
        t("Never addresses, keys, names, coordinates or timestamps. Off until you say yes, and Settings → Tracking turns it off again any time."),
        t("Now and then the developer invites houses that report to try something, like a free year of Pro. You can say no.")].join(" ")));
     const out = el("pre", { class: "pre", style: "display:none;margin:0 0 8px;max-height:260px;overflow:auto;font-size:11px" });
-    const yes = el("button", { class: "btn inline", "data-ask": "yes", style: "background:#0a2a1a;border-color:var(--ps-accent-line);color:var(--ps-text-accent);font-weight:700" }, t("Share usage report"));
+    const yes = el("button", { class: "btn inline", "data-ask": "yes", style: "background:var(--ps-well);border-color:var(--ps-accent-line);color:var(--ps-text-accent);font-weight:700" }, t("Share usage report"));
     yes.addEventListener("click", () => decide(true));
     const prev = el("button", { class: "btn inline" }, t("Preview what would be sent"));
     prev.addEventListener("click", async () => {
@@ -4157,7 +4157,7 @@ class PadSpanHaApp extends HTMLElement {
           e.stopPropagation();
           wrap.innerHTML = "";
           const yes = document.createElement("button");
-          yes.className = "btn tiny"; yes.style.cssText = "background:#7f1d1d;border-color:#dc2626;color:#fecaca";
+          yes.className = "btn tiny"; yes.style.cssText = "background:var(--ps-alarm-fill);border-color:var(--ps-red-line);color:var(--ps-text-blush)";
           yes.textContent = t("Yes");
           const no = document.createElement("button");
           no.className = "btn tiny"; no.textContent = t("No");
@@ -5161,16 +5161,16 @@ class PadSpanHaApp extends HTMLElement {
       obj.entity_id ? el("div", {class:"muted", style:"font-size:12px"}, t("Entity: {id}", { id: obj.entity_id })) : null,
       obj.ibeacon_key ? el("div", {class:"muted", style:"font-size:11px;color:var(--ps-text-warn)"}, t("Linked iBeacon: {key}", { key: obj.ibeacon_key })) : null,
       (Array.isArray(obj.linked_entities) && obj.linked_entities.length)
-        ? el("div", {class:"muted", style:"font-size:11px;color:#60a5fa"}, t("Linked entities: {list}", { list: obj.linked_entities.join(", ") }))
+        ? el("div", {class:"muted", style:"font-size:11px;color:var(--ps-text-blue)"}, t("Linked entities: {list}", { list: obj.linked_entities.join(", ") }))
         : null,
       // Enrichment badges
       ((obj.service_names && obj.service_names.length) || obj.connectable != null)
         ? el("div", {style:"display:flex;flex-wrap:wrap;gap:5px;margin-top:6px"}, [
             ...(obj.service_names || []).map(sn =>
-              el("span",{class:"badge",style:"background:#1a3a2a;color:var(--ps-text-mint);border-color:#166534"}, sn)
+              el("span",{class:"badge",style:"background:var(--ps-moss);color:var(--ps-text-mint);border-color:#166534"}, sn)
             ),
             obj.connectable === true  ? el("span",{class:"badge",style:"font-size:10px"}, t("Connectable")) : null,
-            obj.connectable === false ? el("span",{class:"badge",style:"font-size:10px;background:#2a1a0a;color:var(--ps-text-warn);border-color:#92400e"}, t("Non-connectable")) : null,
+            obj.connectable === false ? el("span",{class:"badge",style:"font-size:10px;background:#2a1a0a;color:var(--ps-text-warn);border-color:var(--ps-rust-line)"}, t("Non-connectable")) : null,
           ].filter(Boolean))
         : null,
     ].filter(Boolean)));
@@ -5214,11 +5214,11 @@ class PadSpanHaApp extends HTMLElement {
         // RSSI summary
         if (obj.rssi != null) {
           const pct = rssiToPercent(obj.rssi);
-          const bar = el("div", {style:`width:${pct.toFixed(0)}%;height:6px;background:#52b788;border-radius:3px;min-width:2px`});
+          const bar = el("div", {style:`width:${pct.toFixed(0)}%;height:6px;background:var(--ps-accent-fill);border-radius:3px;min-width:2px`});
           statusItems.push(el("div", {style:"display:flex;align-items:center;gap:8px;margin-top:2px"}, [
             el("span", {style:"font-weight:600"}, t("Signal:")),
             el("span", {}, `${obj.rssi} dBm`),
-            el("div", {style:"width:80px;background:#1a2e1e;border-radius:3px"}, bar),
+            el("div", {style:"width:80px;background:var(--ps-fern);border-radius:3px"}, bar),
           ]));
         }
         // iBeacon details
@@ -5229,7 +5229,7 @@ class PadSpanHaApp extends HTMLElement {
           // Merged protocols badge (iBeacon + Eddystone, etc.)
           if (Array.isArray(obj.merged_protocols) && obj.merged_protocols.length > 1) {
             statusItems.push(el("div", {style:"display:flex;gap:4px;flex-wrap:wrap;margin-top:2px"},
-              obj.merged_protocols.map(p => el("span", {class:"badge", style:"font-size:10px;background:#2a1a3a;color:#c4b5fd;border-color:#5b21b6"}, p))
+              obj.merged_protocols.map(p => el("span", {class:"badge", style:"font-size:10px;background:#2a1a3a;color:var(--ps-text-violet);border-color:#5b21b6"}, p))
             ));
           }
           // Eddystone service data (UUID feaa)
@@ -5303,8 +5303,8 @@ class PadSpanHaApp extends HTMLElement {
       const _friendlySource = (src) => _radioMap[src] || src || "—";
       const makeSourceRow = (srcName, rssi, age_s) => {
         const pct = rssiToPercent(rssi);
-        const bar = el("div", {style:`width:${pct.toFixed(0)}%;height:6px;background:#52b788;border-radius:3px;min-width:2px`});
-        const barWrap = el("div", {style:"width:80px;background:#1a2e1e;border-radius:3px"}, bar);
+        const bar = el("div", {style:`width:${pct.toFixed(0)}%;height:6px;background:var(--ps-accent-fill);border-radius:3px;min-width:2px`});
+        const barWrap = el("div", {style:"width:80px;background:var(--ps-fern);border-radius:3px"}, bar);
         return el("tr", {}, [
           el("td", {style:"font-size:11px;max-width:200px;overflow:hidden;text-overflow:ellipsis"}, _friendlySource(srcName)),
           el("td", {}, barWrap),
@@ -5348,7 +5348,7 @@ class PadSpanHaApp extends HTMLElement {
           el("div", {style:"font-weight:600;margin-bottom:6px"}, t("Why this room?")),
           ...roomBars.map(({room, pct}) => el("div", {style:"display:flex;align-items:center;gap:8px;margin-bottom:3px"}, [
             el("span", {style:"width:90px;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex-shrink:0"}, room),
-            el("div", {style:"flex:1;background:#1a2e1e;border-radius:3px"},
+            el("div", {style:"flex:1;background:var(--ps-fern);border-radius:3px"},
               el("div", {style:`width:${pct}%;height:6px;background:${room===objRoom?"#52b788":"#4a6052"};border-radius:3px;min-width:2px`})),
             el("span", {class:"muted", style:"font-size:11px;width:30px;text-align:right;flex-shrink:0"}, `${pct}%`),
           ])),
@@ -5533,7 +5533,7 @@ class PadSpanHaApp extends HTMLElement {
       const _isFollowed = this.state.followedAddrs.has(_followKey);
       const followBtn = el("button",{
         class:"btn inline",
-        style: _isFollowed ? "background:#1a3a2a;border-color:var(--ps-accent-line);color:var(--ps-text-accent)" : "",
+        style: _isFollowed ? "background:var(--ps-moss);border-color:var(--ps-accent-line);color:var(--ps-text-accent)" : "",
       }, _isFollowed ? t("Following") : t("Follow"));
       followBtn.addEventListener("click", ()=>{
         const wasFollowed = this.state.followedAddrs.has(_followKey);
@@ -5548,7 +5548,7 @@ class PadSpanHaApp extends HTMLElement {
         const nowFollowed = this.state.followedAddrs.has(_followKey);
         followBtn.textContent = nowFollowed ? t("Following") : t("Follow");
         followBtn.style.cssText = nowFollowed
-          ? "width:auto;margin-top:0;background:#1a3a2a;border-color:var(--ps-accent-line);color:var(--ps-text-accent)" : "width:auto;margin-top:0";
+          ? "width:auto;margin-top:0;background:var(--ps-moss);border-color:var(--ps-accent-line);color:var(--ps-text-accent)" : "width:auto;margin-top:0";
       });
       actionsRow.appendChild(followBtn);
     }
@@ -5650,7 +5650,7 @@ class PadSpanHaApp extends HTMLElement {
         const oRow = el("div", {style:"display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #0d1f12"}, [
           el("span", {style:`width:8px;height:8px;border-radius:50%;background:${oc};flex-shrink:0`}),
           el("div", {style:"flex:1"}, oName),
-          isFollowed ? el("span", {class:"badge", style:"background:#fbbf2422;color:var(--ps-text-warn);border-color:#fbbf24"}, t("Following")) : null,
+          isFollowed ? el("span", {class:"badge", style:"background:#fbbf2422;color:var(--ps-text-warn);border-color:var(--ps-warn-line)"}, t("Following")) : null,
           rssiTxt ? el("span", {class:"badge"}, rssiTxt) : null,
           ageTxt ? el("span", {class:"muted", style:"font-size:11px"}, ageTxt) : null,
           el("button", {class:"btn tiny", onclick:()=>{ this._closeModal(); this._showObjectDetail(o); }}, t("Details")),
@@ -5801,8 +5801,8 @@ class PadSpanHaApp extends HTMLElement {
         const dName = DEVICE_NAME ? DEVICE_NAME.deviceName(d, t("Unknown")) : (d.best_name || d.user_label || d.name || d.address || t("Unknown"));
         const rssi = d.srcRssi;
         const pct = rssiToPercent(rssi);
-        const bar = el("div", {style:`width:${pct.toFixed(0)}%;height:5px;background:#52b788;border-radius:2px`});
-        const barWrap = el("div", {style:"width:60px;background:#1a2e1e;border-radius:2px"}, bar);
+        const bar = el("div", {style:`width:${pct.toFixed(0)}%;height:5px;background:var(--ps-accent-fill);border-radius:2px`});
+        const barWrap = el("div", {style:"width:60px;background:var(--ps-fern);border-radius:2px"}, bar);
         const ageTxt = d.srcAge != null ? (()=>{ const s=Math.round(Number(d.srcAge)); if(s<60) return s+"s"; const m=Math.floor(s/60); if(m<60) return m+"m"; return Math.floor(m/60)+"h"; })() : "";
         const dRow = el("div", {style:"display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid #0d1f12"}, [
           el("div", {style:"flex:1"}, [
@@ -6334,7 +6334,7 @@ class PadSpanHaApp extends HTMLElement {
         // Opt-in usage report: the card was seen, once per page.
         if (!this._gettingStartedCounted) { this._gettingStartedCounted = true; this._telemetryEvent("getting_started_shown"); }
         this._overviewCardShown = true;   // the trial milestone waits for another page load
-        const bar = el("div",{"data-getting-started":"card",style:"background:#0a1f14;border:1px solid #1a4228;border-radius:8px;padding:10px 14px;margin-bottom:12px"});
+        const bar = el("div",{"data-getting-started":"card",style:"background:var(--ps-deep);border:1px solid var(--ps-moss-line);border-radius:8px;padding:10px 14px;margin-bottom:12px"});
         // Header
         const hdr = el("div",{style:"display:flex;align-items:center;justify-content:space-between;margin-bottom:8px"});
         // A live house with no room drawn already has Who's where now on the
@@ -6415,9 +6415,9 @@ class PadSpanHaApp extends HTMLElement {
         let _trialOffer = false;
         try { _trialOffer = !!(TRIAL && TRIAL.trialOfferable(this.state.settings)); } catch(e) { /* no offer */ }
         if (TRIAL && (_trialOffer || this.state._gettingStartedTrialOpen)) {
-          const row = el("div",{"data-getting-started":"step-trial",style:"display:flex;align-items:center;gap:8px;padding:4px 8px;border-radius:4px;font-size:12px;cursor:pointer;margin-top:2px;border-top:1px solid #1a4228"});
+          const row = el("div",{"data-getting-started":"step-trial",style:"display:flex;align-items:center;gap:8px;padding:4px 8px;border-radius:4px;font-size:12px;cursor:pointer;margin-top:2px;border-top:1px solid var(--ps-moss-line)"});
           row.appendChild(el("span",{style:"font-size:14px"}, "✨"));
-          row.appendChild(el("span",{style:"color:#8ee5b4"}, t("Try all of PadSpan Pro on your house — 90 days free, no card")));
+          row.appendChild(el("span",{style:"color:var(--ps-text-jade)"}, t("Try all of PadSpan Pro on your house — 90 days free, no card")));
           row.addEventListener("click", () => {
             this.state._gettingStartedTrialOpen = !this.state._gettingStartedTrialOpen;
             if (this.state._gettingStartedTrialOpen) this._telemetryEvent("getting_started_step:trial");

@@ -197,7 +197,7 @@ function _renderAll(ctx) {
     const isActive = filter === filterVal;
     const kpi = el("div", {
       class: "kpi",
-      style: `cursor:pointer;${isActive ? "border:1px solid var(--ps-accent-line);border-radius:8px;background:#0a2a1a" : ""}`,
+      style: `cursor:pointer;${isActive ? "border:1px solid var(--ps-accent-line);border-radius:8px;background:var(--ps-well)" : ""}`,
       title: t("Click to filter: {label}", { label }),
     }, [
       el("div", { class: "kpi-num" }, num),
@@ -249,8 +249,8 @@ function _renderAll(ctx) {
   const _devHay = (d) => `${d.name} ${d.id} ${d.room} ${d.stateRaw} ${d.type} ${deviceWhat(d.obj) || ""} ${(d.obj && d.obj.company_name) || ""} ${(d.obj && d.obj.label_link && d.obj.label_link.address) || ""}`.toLowerCase();
   const _devRow = (d, grouped) => {
     const kindBadge = d.type === "entity"      ? el("span", { class: "badge", style: "font-size:10px" }, t("Entity"))
-                    : d.type === "private_ble"  ? el("span", { class: "badge", style: "font-size:10px;background:#1a2a3a;color:var(--ps-text-sky);border-color:#1e4976" }, "Private BLE")
-                    : d.type === "ibeacon"      ? el("span", { class: "badge", style: "font-size:10px;background:#2a1a3a;color:#c4b5fd;border-color:#5b21b6" }, "iBeacon")
+                    : d.type === "private_ble"  ? el("span", { class: "badge", style: "font-size:10px;background:#1a2a3a;color:var(--ps-text-sky);border-color:var(--ps-navy-line)" }, "Private BLE")
+                    : d.type === "ibeacon"      ? el("span", { class: "badge", style: "font-size:10px;background:#2a1a3a;color:var(--ps-text-violet);border-color:#5b21b6" }, "iBeacon")
                     : d.tagged                  ? el("span", { class: "badge", style: "font-size:10px" }, t("Tagged"))
                     : el("span", { class: "badge warn", style: "font-size:10px" }, t("Unnamed"));
 
@@ -555,7 +555,7 @@ async function _loadRegistryAsync(ctx, el, container) {
       const lblInput = document.createElement("input");
       lblInput.type = "text"; lblInput.value = d.label || "";
       lblInput.placeholder = "unlabeled";
-      lblInput.style.cssText = "background:transparent;border:1px solid #2d4a38;border-radius:4px;padding:2px 6px;color:var(--ps-text);font-size:12px;font-weight:600;width:140px;box-sizing:content-box";
+      lblInput.style.cssText = "background:transparent;border:1px solid var(--ps-sage-line);border-radius:4px;padding:2px 6px;color:var(--ps-text);font-size:12px;font-weight:600;width:140px;box-sizing:content-box";
       lblInput.addEventListener("keydown", async (e) => {
         if (e.key !== "Enter") return;
         const newLabel = lblInput.value.trim();
@@ -597,11 +597,11 @@ async function _loadRegistryAsync(ctx, el, container) {
       // Add Identity inline
       const addRow = el("div", { style: "display:none;margin-top:4px;gap:4px;align-items:center;font-size:10px" });
       const addKind = document.createElement("select");
-      addKind.style.cssText = "padding:2px;border:1px solid #2d4a38;border-radius:3px;background:#1b3526;color:var(--ps-text);font-size:10px";
+      addKind.style.cssText = "padding:2px;border:1px solid var(--ps-sage-line);border-radius:3px;background:var(--ps-rail);color:var(--ps-text);font-size:10px";
       for (const k of ["mac","ibeacon","irk","entity"]) { const o = document.createElement("option"); o.value = k; o.textContent = k; addKind.appendChild(o); }
       const addVal = document.createElement("input");
       addVal.type = "text"; addVal.placeholder = t("address or key");
-      addVal.style.cssText = "flex:1;padding:2px 4px;border:1px solid #2d4a38;border-radius:3px;background:#1b3526;color:var(--ps-text);font-size:10px;min-width:120px";
+      addVal.style.cssText = "flex:1;padding:2px 4px;border:1px solid var(--ps-sage-line);border-radius:3px;background:var(--ps-rail);color:var(--ps-text);font-size:10px;min-width:120px";
       const addGo = el("button", { class: "btn tiny", style: "font-size:10px;padding:1px 6px" }, t("Add"));
       addGo.addEventListener("click", async () => {
         const v = addVal.value.trim(); if (!v) return;
@@ -1166,7 +1166,7 @@ function _sensorCandidates(states) {
 
 function _relaySelect(candidates, placeholder) {
   const sel = document.createElement("select");
-  sel.style.cssText = "width:100%;background:#1a2e1e;color:var(--ps-text);border:1px solid #2d4a36;border-radius:8px;padding:7px;font-size:12px;margin-bottom:8px";
+  sel.style.cssText = "width:100%;background:var(--ps-fern);color:var(--ps-text);border:1px solid var(--ps-sage2-line);border-radius:8px;padding:7px;font-size:12px;margin-bottom:8px";
   const none = document.createElement("option"); none.value = ""; none.textContent = placeholder;
   sel.appendChild(none);
   for (const c of candidates) {
@@ -1236,10 +1236,10 @@ function _renderRelayWizard(ctx) {
   const sensorCandidates = _sensorCandidates(states).filter(c => !_dup(ctx, c.entity_id));
   const usedRelays = new Set(composites.flatMap(c => c.relays || []));
 
-  const form = el("div", { style: "border:1px solid #2d4a36;border-radius:10px;padding:12px;margin-top:8px;background:#0d1f14" });
+  const form = el("div", { style: "border:1px solid var(--ps-sage2-line);border-radius:10px;padding:12px;margin-top:8px;background:#0d1f14" });
 
   const kindSel = document.createElement("select");
-  kindSel.style.cssText = "width:100%;background:#1a2e1e;color:var(--ps-text);border:1px solid #2d4a36;border-radius:8px;padding:7px;font-size:12px;margin-bottom:10px";
+  kindSel.style.cssText = "width:100%;background:var(--ps-fern);color:var(--ps-text);border:1px solid var(--ps-sage2-line);border-radius:8px;padding:7px;font-size:12px;margin-bottom:10px";
   for (const k of kinds) {
     const o = document.createElement("option"); o.value = k.id; o.textContent = k.label; if (k.id === kind) o.selected = true;
     kindSel.appendChild(o);
@@ -1249,7 +1249,7 @@ function _renderRelayWizard(ctx) {
 
   const nameInput = document.createElement("input");
   nameInput.type = "text"; nameInput.placeholder = t("Name (e.g. \"Back Door Strike\", \"Bedroom2 Window\")");
-  nameInput.style.cssText = "width:100%;background:#1a2e1e;color:var(--ps-text);border:1px solid #2d4a36;border-radius:8px;padding:7px;font-size:13px;margin-bottom:8px";
+  nameInput.style.cssText = "width:100%;background:var(--ps-fern);color:var(--ps-text);border:1px solid var(--ps-sage2-line);border-radius:8px;padding:7px;font-size:13px;margin-bottom:8px";
   form.appendChild(nameInput);
 
   const relaySel1 = _relaySelect(relayCandidates, kind === "two_direction_opener" ? t("— open relay —") : t("— relay —"));
@@ -1267,7 +1267,7 @@ function _renderRelayWizard(ctx) {
   let classSel = null;
   if (kind === "two_direction_opener") {
     classSel = document.createElement("select");
-    classSel.style.cssText = "width:100%;background:#1a2e1e;color:var(--ps-text);border:1px solid #2d4a36;border-radius:8px;padding:7px;font-size:12px;margin-bottom:8px";
+    classSel.style.cssText = "width:100%;background:var(--ps-fern);color:var(--ps-text);border:1px solid var(--ps-sage2-line);border-radius:8px;padding:7px;font-size:12px;margin-bottom:8px";
     for (const dc of _COVER_DEVICE_CLASSES) {
       const o = document.createElement("option"); o.value = dc; o.textContent = dc[0].toUpperCase() + dc.slice(1);
       classSel.appendChild(o);
@@ -1284,7 +1284,7 @@ function _renderRelayWizard(ctx) {
     const secondsLabel = kind === "two_direction_opener" ? t("Travel time, seconds (full open or close)")
       : kind === "momentary_lock" ? t("Unlock pulse, seconds") : t("Pulse, seconds");
     form.appendChild(el("div", { style: "font-size:10px;color:var(--ps-faint);margin-bottom:2px" }, secondsLabel));
-    secondsInput.style.cssText = "width:100%;background:#1a2e1e;color:var(--ps-text);border:1px solid #2d4a36;border-radius:8px;padding:7px;font-size:13px;margin-bottom:8px";
+    secondsInput.style.cssText = "width:100%;background:var(--ps-fern);color:var(--ps-text);border:1px solid var(--ps-sage2-line);border-radius:8px;padding:7px;font-size:13px;margin-bottom:8px";
     form.appendChild(secondsInput);
   }
 
@@ -1293,7 +1293,7 @@ function _renderRelayWizard(ctx) {
     relockInput = document.createElement("input");
     relockInput.type = "number"; relockInput.min = "1"; relockInput.value = "5";
     form.appendChild(el("div", { style: "font-size:10px;color:var(--ps-faint);margin-bottom:2px" }, t("Auto re-lock after, seconds")));
-    relockInput.style.cssText = "width:100%;background:#1a2e1e;color:var(--ps-text);border:1px solid #2d4a36;border-radius:8px;padding:7px;font-size:13px;margin-bottom:8px";
+    relockInput.style.cssText = "width:100%;background:var(--ps-fern);color:var(--ps-text);border:1px solid var(--ps-sage2-line);border-radius:8px;padding:7px;font-size:13px;margin-bottom:8px";
     form.appendChild(relockInput);
   }
 

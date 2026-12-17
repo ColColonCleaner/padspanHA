@@ -129,7 +129,7 @@ export function liveSwitch(ctx){
   const btn = (on, label, title, val) => {
     const b = el("button", { class: "btn inline", title, "aria-pressed": String(on),
       style: "font-size:12px;padding:4px 12px;border-radius:999px;" + (on
-        ? "background:#1b4332;border-color:var(--ps-accent-line);color:#d8f3dc;font-weight:700"
+        ? "background:#1b4332;border-color:var(--ps-accent-line);color:var(--ps-text-pale);font-weight:700"
         : "background:transparent;border-color:#2d4a3a;color:var(--ps-muted)") }, label);
     b.addEventListener("click", () => {
       if (ctx.state._liveClassic === val) return;
@@ -226,8 +226,8 @@ export function renderClassic(ctx){
   const whosWhere = (dataMode === "live" && liveSnap && _noRoomsDrawn) ? whosWhereCard(ctx) : null;
   // The demo house says so, with the way back, where it can't be missed.
   const sampleBanner = (modeKnown && dataMode === "sample")
-    ? el("div",{style:"display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 12px;border:1px solid #92400e;background:rgba(245,158,11,.08);border-radius:8px;margin-bottom:10px","data-sample-banner":"1"},[
-        el("span",{style:"font-size:13px;color:#fde68a;flex:1;min-width:12em"}, t("You're looking at a sample house, with every feature set up.")),
+    ? el("div",{style:"display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 12px;border:1px solid var(--ps-rust-line);background:rgba(245,158,11,.08);border-radius:8px;margin-bottom:10px","data-sample-banner":"1"},[
+        el("span",{style:"font-size:13px;color:var(--ps-text-sand);flex:1;min-width:12em"}, t("You're looking at a sample house, with every feature set up.")),
         // The first-run question's sample line shows its own "Back to my house" above (views/first_question.js): one only.
         ctx.state._fqSampleLineShown ? null : (() => {
           const b = el("button",{class:"btn inline",style:"font-size:12px;font-weight:700"}, t("Back to my house"));
@@ -616,14 +616,14 @@ export function renderClassic(ctx){
         const isF = ctx.actions.followedHas(followKey);
         const btn = el("button",{
           class: "btn tiny",
-          style: isF ? "background:#1a3a2a;border-color:var(--ps-accent-line);color:var(--ps-text-accent)" : "",
+          style: isF ? "background:var(--ps-moss);border-color:var(--ps-accent-line);color:var(--ps-text-accent)" : "",
         }, isF ? "✓ " + t("Following") : t("Follow"));
         btn.addEventListener("click",(e)=>{
           e.stopPropagation();
           ctx.actions.followedToggle(followKey);
           const nowF = ctx.actions.followedHas(followKey);
           btn.textContent = nowF ? "✓ " + t("Following") : t("Follow");
-          btn.style.cssText = nowF ? "background:#1a3a2a;border-color:var(--ps-accent-line);color:var(--ps-text-accent)" : "";
+          btn.style.cssText = nowF ? "background:var(--ps-moss);border-color:var(--ps-accent-line);color:var(--ps-text-accent)" : "";
         });
         return el("td",{}, btn);
       })();
@@ -678,11 +678,11 @@ export function renderClassic(ctx){
           ((o.company_name || o.service_owner || deviceWhat(o) || o.address_kind || (o.service_names && o.service_names.length))
             ? el("div",{style:"display:flex;flex-wrap:wrap;gap:4px;margin-top:2px"}, [
                 addressBadge(el, o),
-                o.company_name ? el("span",{style:"font-size:10px;padding:1px 5px;border-radius:4px;background:#1a2a3a;color:var(--ps-text-sky);border:1px solid #1e4976"}, o.company_name)
+                o.company_name ? el("span",{style:"font-size:10px;padding:1px 5px;border-radius:4px;background:#1a2a3a;color:var(--ps-text-sky);border:1px solid var(--ps-navy-line)"}, o.company_name)
                   : o.service_owner ? el("span",{style:"font-size:10px;padding:1px 5px;border-radius:4px;background:#1a2a3a;color:var(--ps-muted);border:1px solid #334155",title:serviceHow()}, serviceWords(o)) : null,
-                listWhat(o) ? el("span",{style:"font-size:10px;padding:1px 5px;border-radius:4px;background:#2a1a3a;color:#c4b5fd;border:1px solid #5b21b6"}, listWhat(o)) : null,
+                listWhat(o) ? el("span",{style:"font-size:10px;padding:1px 5px;border-radius:4px;background:#2a1a3a;color:var(--ps-text-violet);border:1px solid #5b21b6"}, listWhat(o)) : null,
                 ...(o.service_names || []).slice(0,3).map(sn =>
-                  el("span",{style:"font-size:10px;padding:1px 5px;border-radius:4px;background:#1a3a2a;color:var(--ps-text-mint);border:1px solid #166534"}, sn)
+                  el("span",{style:"font-size:10px;padding:1px 5px;border-radius:4px;background:var(--ps-moss);color:var(--ps-text-mint);border:1px solid #166534"}, sn)
                 ),
               ].filter(Boolean))
             : (kind==="ble" && o.manufacturer_data && Object.keys(o.manufacturer_data).length ? el("div",{style:"color:var(--ps-muted);font-size:11px"}, t("Manuf ID: {list}", { list: Object.keys(o.manufacturer_data).slice(0,3).join(", ") })) : null)),
@@ -2201,7 +2201,7 @@ export function renderClassic(ctx){
     // Hover info overlay — upper-left corner of the map
     const isoTipEl = document.createElement("div");
     isoTipEl.style.cssText = "position:absolute;top:8px;left:8px;background:rgba(7,16,8,0.92);" +
-      "border:1px solid #2d6a4f;border-radius:8px;padding:6px 10px;font-size:11px;color:var(--ps-text-mint);" +
+      "border:1px solid var(--ps-pine-line);border-radius:8px;padding:6px 10px;font-size:11px;color:var(--ps-text-mint);" +
       "pointer-events:none;white-space:pre-line;max-width:min(260px,calc(100vw - 40px));z-index:5;display:none;" +
       "font-family:ui-monospace,SFMono-Regular,Consolas,monospace;line-height:1.5";
     isoWrap.appendChild(isoDiv);
@@ -2553,7 +2553,7 @@ export function renderClassic(ctx){
 
     const ovPersistentBtn = document.createElement("button");
     ovPersistentBtn.className = "btn inline";
-    const _pinStyle = (on) => `padding:1px 6px;font-size:10px;${on ? "background:#7f1d1d;border-color:#ef4444;color:var(--ps-text-rose);font-weight:700" : "color:var(--ps-muted)"}`;
+    const _pinStyle = (on) => `padding:1px 6px;font-size:10px;${on ? "background:var(--ps-alarm-fill);border-color:#ef4444;color:var(--ps-text-rose);font-weight:700" : "color:var(--ps-muted)"}`;
     ovPersistentBtn.style.cssText = _pinStyle(ctx.state._overviewPersistentPins);
     ovPersistentBtn.textContent = ctx.state._overviewPersistentPins ? t("Pins ON") : t("Pins");
     ovPersistentBtn.addEventListener("click", ()=>{
@@ -2584,7 +2584,7 @@ export function renderClassic(ctx){
     // tracking line" reads as clutter until asked for.
     const ovTrailsBtn = document.createElement("button");
     ovTrailsBtn.className = "btn inline";
-    const _trailStyle = (on) => `padding:1px 6px;font-size:10px;${on ? "background:#422006;border-color:#fbbf24;color:#fde68a;font-weight:700" : "color:var(--ps-muted)"}`;
+    const _trailStyle = (on) => `padding:1px 6px;font-size:10px;${on ? "background:#422006;border-color:var(--ps-warn-line);color:var(--ps-text-sand);font-weight:700" : "color:var(--ps-muted)"}`;
     ovTrailsBtn.style.cssText = _trailStyle(ctx.state._overviewShowTrails);
     ovTrailsBtn.textContent = ctx.state._overviewShowTrails ? t("Trails ON") : t("Trails");
     ovTrailsBtn.addEventListener("click", ()=>{
@@ -2660,7 +2660,7 @@ export function renderClassic(ctx){
       _isoOverlayCtrl = document.createElement("div");
       const isoOverlayCtrl = _isoOverlayCtrl;
       isoOverlayCtrl.style.cssText = (ctx.state._overviewShowHeatmap || ctx.state._overviewShowDistortion)
-        ? "display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;padding:6px 10px;background:#0a1a12;border:1px solid #1a4228;border-radius:8px"
+        ? "display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;padding:6px 10px;background:var(--ps-night);border:1px solid var(--ps-moss-line);border-radius:8px"
         : "display:none";
 
       const _mkSlider = (label, min, max, value, color, width) => {
@@ -2681,7 +2681,7 @@ export function renderClassic(ctx){
 
       const iSaveBtn = document.createElement("button");
       iSaveBtn.className = "btn inline";
-      iSaveBtn.style.cssText = "font-size:10px;padding:2px 8px;color:var(--ps-text-accent);border-color:#2d6a4f";
+      iSaveBtn.style.cssText = "font-size:10px;padding:2px 8px;color:var(--ps-text-accent);border-color:var(--ps-pine-line)";
       iSaveBtn.textContent = t("Save");
       iSaveBtn.addEventListener("click", async () => {
         try {
@@ -2697,9 +2697,9 @@ export function renderClassic(ctx){
 
       // Loading progress bar for overlay rendering
       const progressBar = document.createElement("div");
-      progressBar.style.cssText = "width:60px;height:4px;background:#1a2e1e;border-radius:2px;overflow:hidden;flex-shrink:0";
+      progressBar.style.cssText = "width:60px;height:4px;background:var(--ps-fern);border-radius:2px;overflow:hidden;flex-shrink:0";
       const progressFill = document.createElement("div");
-      progressFill.style.cssText = "width:0;height:100%;background:#52b788;border-radius:2px;transition:width 0.3s";
+      progressFill.style.cssText = "width:0;height:100%;background:var(--ps-accent-fill);border-radius:2px;transition:width 0.3s";
       progressBar.appendChild(progressFill);
 
       const statusLbl = document.createElement("span");
@@ -2768,7 +2768,7 @@ export function renderClassic(ctx){
       const legendLo = document.createElement("span");
       legendLo.style.cssText = "font-size:10px;color:var(--ps-muted);font-variant-numeric:tabular-nums";
       const legendBar = document.createElement("span");
-      legendBar.style.cssText = "display:inline-block;width:96px;height:8px;border-radius:4px;border:1px solid #1a4228";
+      legendBar.style.cssText = "display:inline-block;width:96px;height:8px;border-radius:4px;border:1px solid var(--ps-moss-line)";
       const legendHi = document.createElement("span");
       legendHi.style.cssText = legendLo.style.cssText;
       legendWrap.append(legendLo, legendBar, legendHi);
@@ -3019,7 +3019,7 @@ export function renderClassic(ctx){
     }
 
     const cancelBtn = el("button",{style:
-      "background:#991b1b;color:#fecaca;border:1px solid #b91c1c;border-radius:4px;" +
+      "background:#991b1b;color:var(--ps-text-blush);border:1px solid #b91c1c;border-radius:4px;" +
       "padding:3px 12px;font-size:11px;font-weight:600;cursor:pointer;margin-left:12px"
     }, t("Resume Normal"));
     cancelBtn.addEventListener("click", async () => {
@@ -3045,7 +3045,7 @@ export function renderClassic(ctx){
       el("span",{style:"font-size:16px;animation:padspan-suspend-dot 1s ease-in-out infinite"}, "\u26a0"),
       el("span",{style:"color:var(--ps-text-warn);font-weight:700;font-size:13px;letter-spacing:0.3px"},
         t("DATABASES SUSPENDED")),
-      el("span",{"data-suspend-countdown":"1",style:"color:#fde68a;font-size:12px;font-weight:400"},
+      el("span",{"data-suspend-countdown":"1",style:"color:var(--ps-text-sand);font-size:12px;font-weight:400"},
         _countdown),
       cancelBtn,
     ]);
@@ -3053,7 +3053,7 @@ export function renderClassic(ctx){
 
   // ── Positioning Diagnostics panel ────────────────────────────────────
   const _buildDiagPanel = () => {
-    const wrap = el("div",{class:"card",style:"border-color:#2d4a38"});
+    const wrap = el("div",{class:"card",style:"border-color:var(--ps-sage-line)"});
     const hdr = el("div",{style:"display:flex;align-items:center;gap:8px;cursor:pointer"});
     const arrow = el("span",{style:"font-size:11px;color:var(--ps-text-accent);transition:transform .2s"},"\u25B6");
     hdr.appendChild(arrow);
@@ -3533,7 +3533,7 @@ export function renderClassic(ctx){
         const trainInput = document.createElement("input");
         trainInput.type="number";trainInput.min="0";trainInput.max="500";trainInput.step="1";
         trainInput.placeholder=t("people");
-        trainInput.style.cssText="width:80px;padding:4px 8px;border:1px solid #2d4a38;border-radius:4px;background:#1b3526;color:var(--ps-text);font-size:12px";
+        trainInput.style.cssText="width:80px;padding:4px 8px;border:1px solid var(--ps-sage-line);border-radius:4px;background:var(--ps-rail);color:var(--ps-text);font-size:12px";
         trainRow.appendChild(el("span",{style:"font-size:11px;color:var(--ps-muted)"},t("Actual count:")));
         trainRow.appendChild(trainInput);
         const trainBtn = el("button",{class:"btn save-pulse",style:"width:auto;padding:4px 14px;font-size:11px"});

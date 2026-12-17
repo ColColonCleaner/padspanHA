@@ -209,7 +209,7 @@ export async function openLiveAboardWizard(ctx, step) {
     if (where.toast && ctx.toast) ctx.toast(where.toast);
   };
   const btn = (label, fn, primary) => {
-    const b = el("button", { class: "btn inline", style: primary ? "background:#1b4332;border-color:var(--ps-accent-line);color:#d8f3dc;font-weight:700" : "" }, label);
+    const b = el("button", { class: "btn inline", style: primary ? "background:#1b4332;border-color:var(--ps-accent-line);color:var(--ps-text-pale);font-weight:700" : "" }, label);
     b.addEventListener("click", fn);
     return b;
   };
@@ -420,8 +420,8 @@ export async function openLiveAboardWizard(ctx, step) {
     const rail = el("div", { style: "display:flex;flex-wrap:wrap;gap:4px;margin-bottom:12px" });
     STEPS.forEach((t, i) => {
       const b = el("button", { class: "btn inline", title: c[t.id].line,
-        style: "font-size:11px;padding:2px 8px;border-radius:999px;" + (i === W.i ? "background:#1b4332;border-color:var(--ps-accent-line);color:#d8f3dc;font-weight:700"
-          : c[t.id].done ? "border-color:#2d6a4f;color:#74c69d" : "border-color:#3f3f46;color:var(--ps-muted)") },
+        style: "font-size:11px;padding:2px 8px;border-radius:999px;" + (i === W.i ? "background:#1b4332;border-color:var(--ps-accent-line);color:var(--ps-text-pale);font-weight:700"
+          : c[t.id].done ? "border-color:var(--ps-pine-line);color:#74c69d" : "border-color:#3f3f46;color:var(--ps-muted)") },
         `${c[t.id].done ? "✓" : i + 1} ${t.title}`);
       b.addEventListener("click", () => { W.i = i; draw(); });
       rail.appendChild(b);

@@ -1578,7 +1578,7 @@ const _S = {
   act: "font-size:12px;font-weight:600;padding:6px 14px;border-radius:8px;cursor:pointer;min-height:36px;"
     + "background:rgba(255,255,255,.03);border:1px solid rgba(120,190,155,.18);color:rgba(226,240,232,.75)",
   actPrimary: "font-size:12px;font-weight:600;padding:6px 14px;border-radius:8px;cursor:pointer;min-height:36px;"
-    + "color:var(--ps-text);background:#2d6a4f;border:1px solid var(--ps-accent-line)",
+    + "color:var(--ps-text);background:var(--ps-pine);border:1px solid var(--ps-accent-line)",
   actions: "display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px",
   row: "display:flex;align-items:center;gap:10px;padding:8px 2px;border-bottom:1px solid rgba(120,190,155,.08)",
   code: "font-family:ui-monospace,monospace;font-weight:700;font-size:12px;min-width:34px",
@@ -1680,7 +1680,7 @@ export function openAggregateSheet(api, spec, o = {}){
             b.addEventListener("click", (e) => {
               e.stopPropagation();
               wrap.innerHTML = "";
-              const yes = mk("button", _S.act + ";padding:3px 10px;min-height:26px;font-size:10px;background:#7f1d1d;border-color:#dc2626;color:#fecaca", t("Yes, clear it"));
+              const yes = mk("button", _S.act + ";padding:3px 10px;min-height:26px;font-size:10px;background:var(--ps-alarm-fill);border-color:var(--ps-red-line);color:var(--ps-text-blush)", t("Yes, clear it"));
               const no = mk("button", _S.act + ";padding:3px 10px;min-height:26px;font-size:10px", t("No"));
               yes.addEventListener("click", (e2) => { e2.stopPropagation(); wrap.innerHTML = ""; api.onFloodReset(l.entity_id); });
               no.addEventListener("click", (e2) => { e2.stopPropagation(); wrap.innerHTML = ""; wrap.appendChild(makeResetBtn()); });
@@ -2458,7 +2458,7 @@ export function openControlCard(hass, eid, api){
   // scene_row.js keeps it, and the dialog's settings lead off it.
   const details = () => (api && api.kiosk ? null : el("button", {
     style: "display:block;margin:12px auto 0;padding:4px 8px;background:none;border:none;cursor:pointer;"
-      + "font-size:12px;color:#8ee5b4;text-decoration:underline;font-family:inherit",
+      + "font-size:12px;color:var(--ps-text-jade);text-decoration:underline;font-family:inherit",
     onclick: () => { close(); openMoreInfo(eid); },
   }, t("Details")));
   if (isLockDomain && st.state === "jammed") {
@@ -2468,7 +2468,7 @@ export function openControlCard(hass, eid, api){
   // ── Fan card ─────────────────────────────────────────────────────────
   if (domain === "fan") {
     const lblStyle = "font-size:12px;color:var(--ps-muted);margin-bottom:4px";
-    const selStyle = "width:100%;background:#1a2e1e;color:var(--ps-text-accent);border:1px solid #2d4a36;border-radius:8px;padding:6px";
+    const selStyle = "width:100%;background:var(--ps-fern);color:var(--ps-text-accent);border:1px solid var(--ps-sage2-line);border-radius:8px;padding:6px";
     const pillStyle = (active) => "flex:1;padding:8px;border-radius:8px;cursor:pointer;font-weight:700;font-size:12px;"
       + (active ? "background:rgba(52,211,153,.18);color:#6ee7b7;border:1px solid rgba(52,211,153,.45);"
                 : "background:rgba(255,255,255,.04);color:var(--ps-muted);border:1px solid rgba(120,190,155,.18);");
@@ -2642,7 +2642,7 @@ export function openControlCard(hass, eid, api){
 
   if (effectList.length && !isTeam) {
     const effSel = document.createElement("select");
-    effSel.style.cssText = "width:100%;background:rgba(15,26,18,.9);color:#8ee5b4;border:1px solid rgba(120,190,155,.26);"
+    effSel.style.cssText = "width:100%;background:rgba(15,26,18,.9);color:var(--ps-text-jade);border:1px solid rgba(120,190,155,.26);"
       + "border-radius:8px;padding:7px;font-size:12px;cursor:pointer";
     effSel.disabled = na;
     for (const eff of effectList) {
@@ -2666,7 +2666,7 @@ export function openControlCard(hass, eid, api){
         "IP: ",
         el("a", {
           href: `http://${api.ip}`, target: "_blank", rel: "noopener noreferrer",
-          style: "color:#8ee5b4;text-decoration:underline;cursor:pointer",
+          style: "color:var(--ps-text-jade);text-decoration:underline;cursor:pointer",
           onclick: (e) => e.stopPropagation(),
         }, api.ip),
       ]));
@@ -2836,7 +2836,7 @@ function _pickEntityOverlay(title, candidates, onPick){
       t("Nothing available to link yet.")));
   }
   const sel = document.createElement("select");
-  sel.style.cssText = "width:100%;background:#1a2e1e;color:var(--ps-text);border:1px solid #2d4a36;"
+  sel.style.cssText = "width:100%;background:var(--ps-fern);color:var(--ps-text);border:1px solid var(--ps-sage2-line);"
     + "border-radius:8px;padding:7px;font-size:13px;margin-bottom:12px";
   const none = document.createElement("option"); none.value = ""; none.textContent = t("— choose —");
   sel.appendChild(none);
@@ -2849,7 +2849,7 @@ function _pickEntityOverlay(title, candidates, onPick){
   box.appendChild(el("div", { style: "display:flex;gap:8px" }, [
     el("button", {
       style: "flex:1;padding:9px;font-weight:700;font-size:13px;border-radius:10px;cursor:pointer;"
-        + "background:#2d6a4f;color:var(--ps-text);border:1px solid var(--ps-accent-line)",
+        + "background:var(--ps-pine);color:var(--ps-text);border:1px solid var(--ps-accent-line)",
       onclick: () => { if (!sel.value) return; onPick(sel.value); close(); },
     }, t("Link")),
     el("button", {
@@ -6600,7 +6600,7 @@ export function buildLightsTable(hostIn, lights){
             b.addEventListener("click", (e) => {
               e.stopPropagation();
               wrap.innerHTML = "";
-              const yes = el("button", { class: "btn tiny", style: "font-size:10px;padding:2px 8px;background:#7f1d1d;border-color:#dc2626;color:#fecaca" }, t("Yes, clear it"));
+              const yes = el("button", { class: "btn tiny", style: "font-size:10px;padding:2px 8px;background:var(--ps-alarm-fill);border-color:var(--ps-red-line);color:var(--ps-text-blush)" }, t("Yes, clear it"));
               const no = el("button", { class: "btn tiny", style: "font-size:10px;padding:2px 8px" }, t("No"));
               yes.addEventListener("click", (e2) => { e2.stopPropagation(); wrap.innerHTML = ""; host.onFloodReset(l.entity_id); });
               no.addEventListener("click", (e2) => { e2.stopPropagation(); wrap.innerHTML = ""; wrap.appendChild(makeResetBtn()); });

@@ -99,7 +99,7 @@ export function lightsFollowSection(ctx, el){
   function roomBlock(name){
     const r = rooms[name];
     const now = info && info.now && info.now[name];
-    const box = el("div", { "data-room": name, style: "border:1px solid #2d4a38;border-radius:8px;padding:10px;margin:8px 0" });
+    const box = el("div", { "data-room": name, style: "border:1px solid var(--ps-sage-line);border-radius:8px;padding:10px;margin:8px 0" });
     const remove = el("button", { class: "btn inline", "data-remove": name }, t("Remove"));
     remove.addEventListener("click", async () => { delete rooms[name]; draw(); await saveRooms(); });
     box.appendChild(el("div", { style: "display:flex;align-items:center;gap:8px" }, [
