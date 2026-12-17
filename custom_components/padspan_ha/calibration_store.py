@@ -56,6 +56,11 @@ async def train_in_executor(hass, points, excluded) -> RandomForestLocator:
 GRID_N = 10           # 10×10 coverage grid per floor map
 SIGMA_CELLS = 1.8     # Gaussian sigma in grid-cell units (~20% of map width)
 KNN_K = 3             # k for k-NN fingerprint matching
+# A neighbour's weight falls with this power of its RMS distance in dB (knn_weight), so a spot that matches clearly
+# best holds the place. On two capture sessions of the owner's house (Projects T0389 A195), 92% to 94% of the pinned
+# devices' 60 s medians fell under 1 m with 8, and 43% to 46% with the earlier power of 1. With each device's own
+# points left out, the share stayed at 20% to 24% for every power.
+KNN_WEIGHT_POWER = 8.0
 MIN_SCANNER_SAMPLES = 3   # scanner readings below this are dropped from a stored point
 HIGH_STD_DBM = 8.0        # per-scanner std above this is flagged (not rejected)
 BEACON_TUNE_SOURCE = "beacon_tune"  # source on points Beacon Tune saved (hard relocation replaces only these)
@@ -94,6 +99,12 @@ def fingerprint_matrix(fps: list[dict[str, float]]) -> FingerprintMatrix:
             values[r, index[s]] = v
             heard[r, index[s]] = True
     return FingerprintMatrix(index, values, heard, heard.sum(axis=1))
+
+
+def knn_weight(dist_sq: float, point_weight: float = 1.0) -> float:
+    """A neighbour's weight in the match's floor vote and centroid: its point weight over its RMS distance in dB to the
+    power KNN_WEIGHT_POWER. dist_sq is fp_distances' mean squared difference in dB."""
+    return point_weight / (max(float(dist_sq), 0.0) ** (KNN_WEIGHT_POWER / 2.0) + 1e-3)
 
 
 def fp_distances(fpm: FingerprintMatrix, query: dict[str, float],
@@ -1327,8 +1338,7 @@ class CalibrationStore:
             # All points share one coordinate space; group by floor_id.
             floor_weights: dict[str, float] = {}
             for dist_sq, _n_shared, pt in top_k:
-                pw = float(pt.get("weight") or 1.0)
-                w = pw / (math.sqrt(dist_sq) + 1e-3)
+                w = knn_weight(dist_sq, float(pt.get("weight") or 1.0))
                 fl = pt.get("floor_id", "")
                 if fl:
                     floor_weights[fl] = floor_weights.get(fl, 0.0) + w
@@ -1339,8 +1349,7 @@ class CalibrationStore:
             for dist_sq, _n_shared, pt in top_k:
                 if best_floor and pt.get("floor_id", "") != best_floor:
                     continue
-                pw = float(pt.get("weight") or 1.0)
-                w = pw / (math.sqrt(dist_sq) + 1e-3)
+                w = knn_weight(dist_sq, float(pt.get("weight") or 1.0))
                 wx_m += w * float(pt["x_m"])
                 wy_m += w * float(pt["y_m"])
                 total_w += w
@@ -2053,7 +2062,7 @@ def _loo_knn(rows: list[tuple], fps: list[dict[str, float]], keysets: list[set[s
         top_k = [(float(dist[j]), j) for j in order]
         total_w_m, wx_m, wy_m = 0.0, 0.0, 0.0
         for dist_sq, j in top_k:
-            w = 1.0 / (math.sqrt(dist_sq) + 1e-3)
+            w = knn_weight(dist_sq)
             wx_m += w * float(rows[j][0])
             wy_m += w * float(rows[j][1])
             total_w_m += w

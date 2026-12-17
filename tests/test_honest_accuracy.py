@@ -169,9 +169,12 @@ def digest(rows: list[Any]) -> str:
 # (Projects T0389 A190) when the trained model's place became the one the map draws,
 # kept at any confidence: every room, confidence, solver position and candidate of the
 # walk is what it was (compared row by row), and the fingerprint's position is now kept
-# below the room threshold too. With the three settings off, the pipeline must give
-# exactly this.
-GOLDEN_0_38_164 = "5c0e1e947ffd5fdc96b7496f7d387ccb5fd4276cb23007515da4ede54e0cd19e"
+# below the room threshold too, and once more on 2026-12-17 (Projects T0389 A195) when
+# a fingerprint neighbour's weight fell with the 8th power of its RMS distance
+# (calibration_store.knn_weight): every room, confidence, solver position and candidate
+# of the walk is what it was (compared row by row), and only the fingerprint's position
+# moved, in all 120 rows. With the three settings off, the pipeline must give exactly this.
+GOLDEN_0_38_164 = "0a26282bfc573d43e9e23b63430be332911c65636518e6310b9175d70fb9cb83"
 
 
 def test_settings_off_give_exactly_what_0_38_164_gave():

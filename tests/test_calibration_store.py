@@ -601,7 +601,9 @@ def _loo_as_it_was(store: CalibrationStore) -> dict | None:
     """loo_accuracy's k-NN path in its plain, slow form: the reference the faster one must equal exactly. Each point
     is answered without its spot (T0389): none of its own pinned beacon's [auto] copies, and no point within
     heldout.HELDOUT_RADIUS_M of it on its floor."""
-    from custom_components.padspan_ha.calibration_store import MISSING_SCANNER_PENALTY_DB, is_beacon_auto_point  # noqa: PLC0415
+    from custom_components.padspan_ha.calibration_store import (  # noqa: PLC0415
+        KNN_WEIGHT_POWER, MISSING_SCANNER_PENALTY_DB, is_beacon_auto_point,
+    )
     from custom_components.padspan_ha.heldout import HELDOUT_RADIUS_M  # noqa: PLC0415
     pts = [p for p in store.data.get("points", []) if p.get("x_m") is not None and p.get("y_m") is not None]
     if len(pts) < KNN_K + 1:
@@ -639,7 +641,8 @@ def _loo_as_it_was(store: CalibrationStore) -> dict | None:
         top_k = scored[:KNN_K]
         tw = wx = wy = 0.0
         for d, p2 in top_k:
-            w = 1.0 / (math.sqrt(d) + 1e-3)
+            # The match's neighbour weight, written out (calibration_store.knn_weight).
+            w = 1.0 / (math.sqrt(d) ** KNN_WEIGHT_POWER + 1e-3)
             wx += w * float(p2["x_m"])
             wy += w * float(p2["y_m"])
             tw += w

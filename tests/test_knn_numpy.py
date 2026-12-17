@@ -13,8 +13,13 @@ import math
 import random
 
 from custom_components.padspan_ha.calibration_store import (
-    KNN_K, MISSING_SCANNER_PENALTY_DB, CalibrationStore, fingerprint_matrix, fp_distances,
+    KNN_K, KNN_WEIGHT_POWER, MISSING_SCANNER_PENALTY_DB, CalibrationStore, fingerprint_matrix, fp_distances,
 )
+
+
+def _w(d: float) -> float:
+    """A neighbour's weight, written out: 1 over its RMS distance to the power KNN_WEIGHT_POWER."""
+    return 1.0 / (math.sqrt(d) ** KNN_WEIGHT_POWER + 1e-3)
 
 
 def _old_dist(query: dict[str, float], fp: dict[str, float], symmetric: bool = True) -> float | None:
@@ -88,9 +93,9 @@ def test_knn_locate_gives_the_old_top_k() -> None:
             # The same k points: their weighted centroid on the winning floor is what knn_locate returns.
             fl_w: dict[str, float] = {}
             for d, i in old:
-                fl_w[pts[i]["floor_id"]] = fl_w.get(pts[i]["floor_id"], 0.0) + 1.0 / (math.sqrt(d) + 1e-3)
+                fl_w[pts[i]["floor_id"]] = fl_w.get(pts[i]["floor_id"], 0.0) + _w(d)
             best = max(fl_w, key=fl_w.get)
-            w = [(1.0 / (math.sqrt(d) + 1e-3), i) for d, i in old if pts[i]["floor_id"] == best]
+            w = [(_w(d), i) for d, i in old if pts[i]["floor_id"] == best]
             x = sum(ww * pts[i]["x_m"] for ww, i in w) / sum(ww for ww, _ in w)
             assert got is not None and got["floor_id"] == best
             assert abs(got["x_m"] - round(x, 3)) < 2e-3, (seed, q, got, x)
@@ -109,7 +114,7 @@ def test_fewer_points_share_a_receiver_than_k() -> None:
     got = CalibrationStore.knn_locate(_Store(pts), {"s1": -60.0, "s2": -70.0})
     fps = [CalibrationStore._readings_to_map(p, frozenset()) for p in pts[-2:]]
     d = [_old_dist({"s1": -60.0, "s2": -70.0}, fp) for fp in fps]
-    w = [1.0 / (math.sqrt(x) + 1e-3) for x in d]
+    w = [_w(x) for x in d]
     assert got is not None and got["nearest_room"] == "Den", got
     assert abs(got["y_m"] - 8.0) < 2e-3 and abs(got["x_m"] - round((w[0] * 2.0 + w[1] * 4.0) / sum(w), 3)) < 2e-3, got
     assert CalibrationStore.knn_locate(_Store(pts[:18]), {"s1": -60.0}) is None
