@@ -932,16 +932,25 @@ def test_the_panel_asks_in_both_places_and_only_until_answered():
              / "www" / "padspan-ha" / "panel.js").read_text(encoding="utf-8")
     # one card, built once
     assert panel.count("_telemetryAskCard(compact){") == 1
-    # gone after any answer, never shown to someone already opted in, and not
-    # before settings have loaded (tests/js/whats_new_card.mjs runs it)
-    assert 'if (!st || !("telemetry_enabled" in st) || st.telemetry_enabled || st.telemetry_asked) return null;' in panel
     # inside the setup checklist …
     assert "const _ask = this._telemetryAskCard(true);\n        if (_ask) bar.appendChild(_ask);" in panel
     # … and on Overview once the checklist is gone
     assert "const _ask = this._telemetryAskCard(false);\n        if (_ask) frag.appendChild(_ask);" in panel
-    # both answers record that the question was asked; only yes turns it on
-    assert "{ telemetry_enabled: true, telemetry_asked: true }" in panel
-    assert ": { telemetry_asked: true }" in panel
+    # Run in tests/js/whats_new_card.mjs's "usage ask" cases (T0389): gone after any answer, never shown to someone
+    # already opted in, not before settings have loaded; both answers record that it was asked, only yes turns it on.
+    # A gate without "asked", or a No that saves no "asked", fails them.
+    import shutil
+    import subprocess
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    root = Path(__file__).resolve().parents[1]
+    res = subprocess.run([node, str(root / "tests" / "js" / "whats_new_card.mjs"),
+                          str(root / "custom_components" / "padspan_ha" / "www" / "padspan-ha" / "panel.js")],
+                         capture_output=True, text=True, encoding="utf-8", timeout=60)
+    for name in ("usage ask: nothing until settings have loaded (it latched the milestone off on every load)",
+                 "usage ask: one optional question once the report goes on or a free licence starts; an answer or Skip ends it"):
+        assert f"ok   {name}" in res.stdout, (name, res.stdout[-2000:])
     # the person can see the report before deciding
     assert 'this._callWS({ type: "padspan_ha/telemetry_preview" })' in panel
     # and the pitch says what it is, plainly: what PadSpan does first, then why the report helps (2026-11-26: no
