@@ -4058,7 +4058,7 @@ function _tuneTab(ctx, el, cs, calData) {
 function _showPosHelp(ctx) {
   const body = document.createElement("div");
   body.style.cssText = "font-size:13px;line-height:1.7;color:#d1d5db;max-width:520px";
-  const E = (k) => String(k).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const E = escHtml;
   body.innerHTML = `
     <p style="margin:0 0 12px"><b style="color:#5eead4">${E(t("Position Percentages (x%, y%)"))}</b></p>
     <p style="margin:0 0 10px">${E(t("The two percentages represent this beacon's location on the floor plan image as a fraction of the image's width and height:"))}</p>

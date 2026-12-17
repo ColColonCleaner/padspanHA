@@ -28,6 +28,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.views_mjs import copy_views
+
 _ROOT = Path(__file__).resolve().parents[1]
 _WWW = _ROOT / "custom_components" / "padspan_ha" / "www" / "padspan-ha"
 _VIEWS = _WWW / "views"
@@ -36,18 +38,11 @@ _NODE = shutil.which("node")
 
 pytestmark = pytest.mark.skipif(_NODE is None, reason="node is not installed")
 
-_QUERY = "${new URL(import.meta.url).search}"
 
 
 def _stage(tmp_path: Path) -> None:
     """Copy the shared lights pipeline and its imports to .mjs, specifiers rewritten."""
-    for name in ("lights_map", "iso_lights", "light_codes", "room_color", "editions", "wall_geom"):
-        src = (_VIEWS / f"{name}.js").read_text(encoding="utf-8")
-        for dep in ("iso_lights", "light_codes", "editions"):
-            src = src.replace(f"./{dep}.js{_QUERY}", f"./{dep}.mjs")
-        src = src.replace("./room_color.js${new URL(import.meta.url).search}", "./room_color.mjs")
-        src = src.replace("./wall_geom.js${new URL(import.meta.url).search}", "./wall_geom.mjs")
-        (tmp_path / f"{name}.mjs").write_text(src, encoding="utf-8")
+    copy_views(tmp_path, ("lights_map", "iso_lights", "light_codes", "room_color", "editions", "wall_geom"))
     shutil.copy(_SHIM, tmp_path / "dom_shim.mjs")
 
 

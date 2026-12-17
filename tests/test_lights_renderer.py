@@ -21,6 +21,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.views_mjs import copy_views
+
 _WWW = Path(__file__).resolve().parents[1] / "custom_components" / "padspan_ha" / "www" / "padspan-ha"
 _VIEWS = _WWW / "views"
 _NODE = shutil.which("node")
@@ -35,13 +37,7 @@ def _run_js(tmp_path: Path, script: str) -> dict:
     import.meta.url; copying to .mjs and rewriting that one specifier is all
     node needs to run the real file rather than a reimplementation of it.
     """
-    for name in ("iso_lights", "light_codes", "room_color", "wall_geom", "map_marks"):
-        src = (_VIEWS / f"{name}.js").read_text(encoding="utf-8")
-        src = src.replace("./light_codes.js${new URL(import.meta.url).search}", "./light_codes.mjs")
-        src = src.replace("./room_color.js${new URL(import.meta.url).search}", "./room_color.mjs")
-        src = src.replace("./wall_geom.js${new URL(import.meta.url).search}", "./wall_geom.mjs")
-        src = src.replace("./map_marks.js${new URL(import.meta.url).search}", "./map_marks.mjs")
-        (tmp_path / f"{name}.mjs").write_text(src, encoding="utf-8")
+    copy_views(tmp_path, ("iso_lights", "light_codes", "room_color", "wall_geom", "map_marks"))
     (tmp_path / "run.mjs").write_text(script, encoding="utf-8")
     # encoding is explicit: text=True decodes with the locale codepage, which
     # on Windows mangles the module's UTF-8 arrows and dashes into mojibake.

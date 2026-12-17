@@ -30,6 +30,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.views_mjs import copy_views
+
 _WWW = Path(__file__).resolve().parents[1] / "custom_components" / "padspan_ha" / "www" / "padspan-ha"
 _VIEWS = _WWW / "views"
 _NODE = shutil.which("node")
@@ -38,12 +40,7 @@ pytestmark = pytest.mark.skipif(_NODE is None, reason="node is not installed")
 
 
 def _run_js(tmp_path: Path, script: str) -> dict:
-    for name in ("iso_lights", "light_codes", "room_color", "wall_geom"):
-        src = (_VIEWS / f"{name}.js").read_text(encoding="utf-8")
-        src = src.replace("./light_codes.js${new URL(import.meta.url).search}", "./light_codes.mjs")
-        src = src.replace("./room_color.js${new URL(import.meta.url).search}", "./room_color.mjs")
-        src = src.replace("./wall_geom.js${new URL(import.meta.url).search}", "./wall_geom.mjs")
-        (tmp_path / f"{name}.mjs").write_text(src, encoding="utf-8")
+    copy_views(tmp_path, ("iso_lights", "light_codes", "room_color", "wall_geom"))
     (tmp_path / "run.mjs").write_text(script, encoding="utf-8")
     res = subprocess.run([_NODE, str(tmp_path / "run.mjs")], capture_output=True,
                          text=True, encoding="utf-8", timeout=60)

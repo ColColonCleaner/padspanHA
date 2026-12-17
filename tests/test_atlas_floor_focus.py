@@ -25,6 +25,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.views_mjs import copy_views
+
 _ROOT = Path(__file__).resolve().parents[1]
 _WWW = _ROOT / "custom_components" / "padspan_ha" / "www" / "padspan-ha"
 _VIEWS = _WWW / "views"
@@ -70,11 +72,7 @@ def _draw(tmp_path: Path, calls: dict, model: dict | None = None, lbe: dict | No
     """{name: [focusZ, opts]} through the real renderer -> {name: svg}."""
     if _NODE is None:
         pytest.skip("node is not installed")
-    for name in ("iso_lights", "light_codes", "room_color", "wall_geom"):
-        src = (_VIEWS / f"{name}.js").read_text(encoding="utf-8")
-        src = src.replace("./light_codes.js${new URL(import.meta.url).search}", "./light_codes.mjs")
-        src = src.replace("./room_color.js${new URL(import.meta.url).search}", "./room_color.mjs").replace("./wall_geom.js${new URL(import.meta.url).search}", "./wall_geom.mjs")
-        (tmp_path / f"{name}.mjs").write_text(src, encoding="utf-8")
+    copy_views(tmp_path, ("iso_lights", "light_codes", "room_color", "wall_geom"))
     script = (
         "import * as M from './iso_lights.mjs';\n"
         f"const MODEL={json.dumps(model or _MODEL)},FLOORS={json.dumps(_FLOORS)},LBE={json.dumps(lbe or _LBE)},BY={json.dumps(_BY_ROOM)};\n"

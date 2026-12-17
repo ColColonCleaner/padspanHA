@@ -18,6 +18,8 @@ const FOCUS = await import(`./focus.js${new URL(import.meta.url).search}`);
 // System Critics' sentences from the server by their template, or else their exact English (views/ui_error.js serverText).
 const { t, tn } = await import(`./i18n.js${new URL(import.meta.url).search}`);
 const { ask, askText } = await import(`./ask.js${new URL(import.meta.url).search}`);
+// The one HTML escape (views/util_html.js): it keeps 0 and escapes '.
+const { esc: escHtml } = await import(`./util_html.js${new URL(import.meta.url).search}`);
 const { serverText } = await import(`./ui_error.js${new URL(import.meta.url).search}`).catch(() => ({ serverText: (s) => String(s ?? "") }));
 
 // ── "Go there" (2026-11-21) ─────────────────────────────────────────────
@@ -928,13 +930,7 @@ function _renderCritics(ctx, container, data) {
   container.appendChild(refreshBtn);
 }
 
-function _escHtml(str) {
-  return String(str)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
+const _escHtml = escHtml;
 
 // ── RSSI vector capture ───────────────────────────────────────────────────
 // Record a session, mark where the device really is, export the trace —

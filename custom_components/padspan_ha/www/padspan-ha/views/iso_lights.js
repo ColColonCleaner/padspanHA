@@ -42,7 +42,8 @@ const HEATMAP = await import(`./atlas_heatmap.js${new URL(import.meta.url).searc
 // tiles at true scale. Optional the same way: missing, every room as before.
 const SURF = await import(`./outdoor_space.js${new URL(import.meta.url).search}`).catch(() => null);
 
-function escSVG(s){ return String(s??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;"); }
+// The one HTML escape (views/util_html.js), for text placed in SVG markup: it keeps 0 and escapes '.
+const { esc: escSVG } = await import(`./util_html.js${new URL(import.meta.url).search}`);
 
 /** A linked door/window/lock with nothing to say: no state at all (a
  * dangling link, a replay whose history isn't in or failed) or HA's

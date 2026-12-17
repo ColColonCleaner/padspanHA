@@ -25,6 +25,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.views_mjs import copy_views
+
 _ROOT = Path(__file__).resolve().parents[1]
 _VIEWS = _ROOT / "custom_components" / "padspan_ha" / "www" / "padspan-ha" / "views"
 _NODE = shutil.which("node")
@@ -33,16 +35,9 @@ _NODE = shutil.which("node")
 def _run(tmp_path: Path, script: str, doors: bool = True) -> dict:
     if _NODE is None:
         pytest.skip("node is not installed")
-    for name in ("iso_lights", "light_codes", "room_color", "wall_geom", "door_types", "outdoor_space"):
-        if name == "door_types" and not doors:
-            continue
-        src = (_VIEWS / f"{name}.js").read_text(encoding="utf-8")
-        src = src.replace("./light_codes.js${new URL(import.meta.url).search}", "./light_codes.mjs")
-        src = src.replace("./door_types.js${new URL(import.meta.url).search}", "./door_types.mjs")
-        src = src.replace("./outdoor_space.js${new URL(import.meta.url).search}", "./outdoor_space.mjs")
-        src = src.replace("./room_color.js${new URL(import.meta.url).search}", "./room_color.mjs")
-        src = src.replace("./wall_geom.js${new URL(import.meta.url).search}", "./wall_geom.mjs")
-        (tmp_path / f"{name}.mjs").write_text(src, encoding="utf-8")
+    # With doors off, door_types is left out, so iso_lights' import of it fails into its own .catch().
+    copy_views(tmp_path, [n for n in ("iso_lights", "light_codes", "room_color", "wall_geom", "door_types", "outdoor_space")
+                          if doors or n != "door_types"])
     (tmp_path / "run.mjs").write_text(script, encoding="utf-8")
     res = subprocess.run([_NODE, str(tmp_path / "run.mjs")], capture_output=True, text=True, encoding="utf-8", timeout=60)
     assert res.returncode == 0, f"node failed:\n{res.stderr}"

@@ -20,16 +20,21 @@ CAPS: dict[str, tuple[str, int]] = {
     # An age formatter of a view's own, not views/live_time.js formatAge.
     "own age formatters": (r'(?:function\s+(?:\w*[Aa]go\w*|fmtAge\w*|agoText|_ago)\s*\(|const\s+(?:\w*[Aa]go\w*|fmtAge\w*|agoText|_ago)\s*=\s*\()', 1),
     # The browser's blocking dialogs.
-    "browser dialogs": (r'(?<![\w.])(?:alert|confirm|prompt)\s*\(', 10),
+    "browser dialogs": (r'(?<![\w.])(?:alert|confirm|prompt)\s*\(', 0),
     # A hex colour written in a view's code.
-    "hex colours in code": (r'#[0-9a-fA-F]{6}\b', 7704),
+    "hex colours in code": (r'#[0-9a-fA-F]{6}\b', 7691),
     # A full view redraw.
-    "full redraws": (r'\.renderRooms\s*\(\s*\)', 456),
+    "full redraws": (r'\.renderRooms\s*\(\s*\)', 455),
     # An HTML escape of a file's own, not views/util_html.js esc: the "&amp;" it writes.
-    "own HTML escapes": (r'["\']&amp;["\']', 10),
+    "own HTML escapes": (r'["\']&amp;["\']', 6),
 }
 # The shared modules themselves: each builds what the others must not build by hand.
 _OWN = {"views/data_table.js", "views/live_time.js", "views/ask.js", "views/util_html.js"}
+
+
+# A whole line that is a comment: a // line, or a line inside a /* */ block that starts with * or /*. A comment that
+# names an old paradigm ("in place of the browser's confirm()") is not one.
+_COMMENT_LINE = re.compile(r"^\s*(?://|/\*|\*).*$", re.M)
 
 
 def _sources() -> dict[str, str]:
@@ -38,7 +43,7 @@ def _sources() -> dict[str, str]:
         rel = p.relative_to(_WWW).as_posix()
         if rel.startswith(("lib/", "vendor/")) or rel in _OWN:
             continue
-        out[rel] = p.read_text(encoding="utf-8")
+        out[rel] = _COMMENT_LINE.sub("", p.read_text(encoding="utf-8"))
     return out
 
 

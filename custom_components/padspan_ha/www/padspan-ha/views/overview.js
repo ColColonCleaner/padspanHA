@@ -181,7 +181,7 @@ function _presentInRoom(ctx, o, room){
 // named, the guest's name leads with a small amber "Guest" pill, and the
 // tag's own label stays in the tooltip. No o.guest, nothing changes.
 // A translation placed inside SVG markup: plain text, escaped.
-const _escT = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const _escT = escHtml;
 function _guestName(o){ return (o && o.guest && o.guest.name) ? String(o.guest.name) : ""; }
 const _GUEST_PILL_CSS = "display:inline-block;font-size:10px;line-height:14px;padding:0 6px;border-radius:999px;"
   + "background:#f59e0b1f;color:#fbbf24;border:1px solid #f59e0b88;font-weight:600;white-space:nowrap;vertical-align:middle";
