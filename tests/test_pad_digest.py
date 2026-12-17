@@ -892,13 +892,8 @@ def test_digest_php_serves_the_root_owned_model_only_to_a_signed_in_session():
     assert "$model = '/var/lib/pad-digest/model.json';" in src and "private" not in src
 
 
-# The page's shift colours and its stale model: tests/test_pad_page.py runs pad.js in node, on every machine (T0389).
-
-
-def test_the_page_takes_launch_dates_from_the_markers_and_shows_the_sub_line():
-    js = (SRV / "pad.js").read_text(encoding="utf-8")
-    assert "Nov 4" not in js and "M.markers && M.markers.ranges" in js
-    assert "if (t.sub)" in js
+# The page's shift colours, its stale model, its launch dates from the markers and its sub line: tests/test_pad_page.py
+# runs pad.js in node, on every machine (T0389).
 
 
 def test_github_refresh_keeps_what_it_got_when_paging_fails(tmp_path):

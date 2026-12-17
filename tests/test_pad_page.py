@@ -53,3 +53,11 @@ def test_a_stale_model_is_never_shown_as_all_normal():
     assert 'isStale() ? `As of ${M.generated}' in js, "the digest's closing line too"
     css = (SRV / "pad.css").read_text(encoding="utf-8")
     assert ".tiles.stale { filter:grayscale(1); opacity:.55; }" in css and ".pill.stale { color:var(--muted); }" in css
+
+
+def test_the_page_takes_launch_dates_from_the_markers_and_shows_the_sub_line():
+    """"markers:" and "sub:": the growth chart's campaign comes from the model's markers.ranges, never from a date in
+    the page, and a tile shows its sub line. A mutant that ignores the ranges, or drops the sub line, fails it."""
+    cases = _page_run()
+    assert [k for k in cases if k.startswith("markers:")] and [k for k in cases if k.startswith("sub:")], cases
+    assert "Nov 4" not in (SRV / "pad.js").read_text(encoding="utf-8")

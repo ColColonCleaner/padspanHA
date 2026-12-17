@@ -67,6 +67,7 @@ async function page(model) {
     pillStale: status.classList.contains("stale"), staleBox: byId("stale") && !byId("stale").hidden ? byId("stale").textContent : null,
     shifts: all(byId("tiles")).filter(n => /\bst\b/.test(n.className || "")).map(n => [n.className, n.textContent]),
     refetched: fetched.length - before,
+    legend: byId("ns-legend").textContent, tiles: byId("tiles").textContent,
   };
 }
 
@@ -93,6 +94,16 @@ try {
   check("shift: above and below normal coloured by direction",
     shifted.shifts, [["st above shift-good", "↑ above normal"], ["st below shift-bad", "↓ below normal"],
                      ["st above shift-bad", "↑ above normal"], ["st normal", "normal"]]);
+
+  // The growth chart's campaigns come from the model's markers (markers.ranges), never from dates in the page; a tile
+  // carries its sub line under its unit.
+  const days = ["2026-12-10", "2026-12-11", "2026-12-12", "2026-12-13", "2026-12-14"];
+  const marked = await page(MODEL({
+    ns: { yday: 120, typ: 110, goal: 1000 }, series: days.map((d, i) => ({ d, v: 100 + i, avg: 100 + i, lo: 95, hi: 115 })),
+    markers: { ranges: [{ label: "Forum launch week", from: "2026-12-11", to: "2026-12-13", kind: "launch" }] },
+    tiles: [{ ...tile("Homes", "normal", "up"), sub: "of 140 opted in" }] }));
+  check("markers: the growth chart's campaign comes from markers.ranges", marked.legend.includes("Forum launch week"), true);
+  check("sub: a tile shows its sub line", marked.tiles.includes("of 140 opted in"), true);
 } catch (e) {
   failures.push(String(e && e.stack || e));
 }
