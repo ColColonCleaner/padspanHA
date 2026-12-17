@@ -582,4 +582,22 @@ await tryCase("camera-robot", async () => {
   delete store[FL.LAST_KEY];
 });
 
+// Find mistakes: the findings card reads the findings of the robot whose card opened it; robot 1's request names none.
+await tryCase("findings", async () => {
+  const FI = await import(pathToFileURL(join(WWW, "views", "robovac_findings.js")).href);
+  const last = { id: "rr_7", started: "2026-11-24T18:02:11+00:00", state: "finished", added: 4, skipped: 0, points_kept: 4, undone: false };
+  for (const robot of ["2", "1"]) {
+    const h = fakeHass({ ...BASE, fleet: FLEET, runs: [last] });
+    RC.openRobovacCard({ hass: h, toast: () => {} }, { lines: [], robot });
+    await settle();
+    const b = btn("Find mistakes");
+    if (b) await press(b);
+    const asked = h.sent.filter(m => m.type === "padspan_ha/vacuum_findings");
+    check("findings", !!b && asked.length === 1 && (robot === "1" ? !("robot" in asked[0]) : asked[0].robot === robot), { robot, b: !!b, asked });
+    FI.closeFindings();
+    RC.closeRobovacCard();
+    delete store[FL.LAST_KEY];
+  }
+});
+
 process.stdout.write(JSON.stringify({ cases, failures }) + "\n", () => process.exit(0));

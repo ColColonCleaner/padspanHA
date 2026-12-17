@@ -11,6 +11,7 @@ Health shows the kept failure (views/health.js).
 
 from __future__ import annotations
 
+import json
 import re
 import shutil
 import subprocess
@@ -42,6 +43,13 @@ def test_the_harness_ran_its_cases(run) -> None:
 
 
 def test_health_shows_the_kept_failure() -> None:
-    src = (_WWW / "views" / "health.js").read_text(encoding="utf-8")
-    assert "ctx.state.timing.pollFailStreak && ctx.state.timing.lastPollError" in src
-    assert 't("The live poll failed {n} times in a row. Last error: {message} ({where})"' in src
+    """RUN (tests/js/health_poll_failure.mjs): Health draws the line while polls fail in a row, with "?" for an
+    unknown source, and none after a good poll or with no error kept. A mutant without the streak check, or without
+    the "?", fails a case (T0389)."""
+    if shutil.which("node") is None:
+        pytest.skip("node is not installed")
+    r = subprocess.run([shutil.which("node"), str(Path(__file__).parent / "js" / "health_poll_failure.mjs"),
+                        str(_ROOT).replace("\\", "/")], capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert r.returncode == 0, r.stdout + r.stderr
+    out = json.loads(r.stdout.strip().splitlines()[-1])
+    assert out == {"shown": True, "where_unknown": True, "gone_after_a_good_poll": True, "none_without_an_error": True}, out

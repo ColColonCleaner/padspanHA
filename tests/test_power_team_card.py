@@ -32,9 +32,9 @@ def test_the_team_card_and_the_map_run() -> None:
     assert len(out["cases"]) >= 18
 
 
-def test_the_map_loads_the_card_optionally_and_a_team_light_is_never_a_strip() -> None:
+def test_the_map_loads_the_card_optionally() -> None:
+    """A team light is never a strip: power_team_card.mjs's marker case runs light_codes.js's isWledLight on the team's
+    own light, and a mutant without its power_team check fails it (T0389)."""
     lm = (VIEWS / "lights_map.js").read_text(encoding="utf-8")
     assert "const TEAM = await import(`./power_team_card.js${new URL(import.meta.url).search}`)" in lm
     assert '.catch(err => { console.warn("PadSpan: power_team_card failed to load", err); return null; });' in lm
-    codes = (VIEWS / "light_codes.js").read_text(encoding="utf-8")
-    assert "if (l.power_team) return false;" in codes
