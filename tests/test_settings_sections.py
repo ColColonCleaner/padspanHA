@@ -127,10 +127,18 @@ def test_become_a_tester_opens_the_reports_section(drawn):
 
 
 def test_the_guests_link_opens_the_guest_tags_section():
-    guests = (VIEWS / "guests.js").read_text(encoding="utf-8")
     # Settings -> Tracking with its Phones and guest tags section open; in
-    # Basic only the Guest tags card (views/focus.js PARTS.guestTags).
-    assert 'ctx.state._presenceReveal = "phones"; FOCUS.openFocus(ctx, FOCUS.part("guestTags"));' in guests
+    # Basic only the Guest tags card (views/focus.js PARTS.guestTags). Pressed
+    # in tests/js/basic_focus.mjs (T0389); without the section opened, it fails.
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    r = subprocess.run([node, str(ROOT / "tests" / "js" / "basic_focus.mjs"), str(ROOT).replace("\\", "/")],
+                       capture_output=True, text=True, encoding="utf-8", timeout=120)
+    got = json.loads(r.stdout.strip().splitlines()[-1])
+    for name in ("settings: Guests' Open Settings opens only the Guest tags card, back to Guests",
+                 "settings: Guests' Open Settings opens the Phones and guest tags section"):
+        assert got.get(name, {}).get("ok") is True, (name, got.get(name))
 
 
 # ── One place per setting ────────────────────────────────────────────────────

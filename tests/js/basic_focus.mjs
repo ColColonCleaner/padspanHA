@@ -149,6 +149,9 @@ for (const [btn, part, mustNot] of [
   const f = ctx.state._focus || {};
   check("settings: Guests' Open Settings opens only the Guest tags card, back to Guests",
     ctx.state.view === "settings" && f.part === "guest_tags" && f.back && f.back.view === "guests" && noSwitch(calls), f);
+  // In Advanced, Settings → Tracking opens with its Phones and guest tags section open (T0389).
+  check("settings: Guests' Open Settings opens the Phones and guest tags section", ctx.state._presenceReveal === "phones",
+    ctx.state._presenceReveal);
   const root = SET.render(ctx);
   check("settings: Guests' link draws the Guest tags card alone", focusedOnly(root, "guest_tags") && !/Help improve PadSpan/.test(text(root)), text(root).slice(0, 200));
   click(attr(root, "data-focus-back", "guests"));
