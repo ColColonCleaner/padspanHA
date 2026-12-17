@@ -32,7 +32,7 @@ import math
 import statistics
 from typing import Any, Callable
 
-from .calibration_store import is_beacon_auto_point, is_robot_point
+from .point_labels import is_beacon_auto_point, is_robot_point   # no Home Assistant: fabric_worker.py (T0389)
 from .room_walk import is_walk_point
 
 CELL_M = 0.5                 # one spot

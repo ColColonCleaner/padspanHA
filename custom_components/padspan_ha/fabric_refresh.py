@@ -37,10 +37,11 @@ import time
 from typing import Any
 
 from . import fabric_judge as fj
-from . import pin_tune as pt
 from . import radio_model as rm
-from .calibration_store import is_beacon_auto_point
 from .const import DATA_CALIBRATION, DATA_MODEL, DATA_SETTINGS, DOMAIN
+from .fabric_process import work_in_process
+from .fabric_work import VISITS_KINDS, work  # noqa: F401 - work: the remake itself, which _in_executor runs
+from .point_labels import is_beacon_auto_point
 from .quiet_errors import note as _quiet_error
 
 _LOGGER = logging.getLogger(__name__)
@@ -53,7 +54,6 @@ RETRY_S = 3600.0                  # a try that failed is not made again before t
 COPY_STEPS = (3, 20)              # a pinned beacon's points at one spot: few, some, plenty
 SHIFT_DB = 3.0
 SHIFT_N = 0.3
-VISITS_KINDS = ("visits", "visits_robot")
 MODEL_KINDS = (*VISITS_KINDS, "pins")   # kinds with numbers of their own per receiver, kept in "rx"
 PIN_STEP_DB = 3.0                 # a pin's reading counts as changed when it crosses a step this wide
 PIN_REMAKE_S = 3600.0             # the pins' readings alone make the model again at most this often
@@ -196,32 +196,16 @@ def in_use(cal: Any) -> str:
     return k if k in fj.KINDS else ("lines" if cal.path_loss_by_source() else "default")
 
 
-def work(points: list[dict], site: Any, geometry: dict, readings: list[dict], excluded: frozenset[str], current: str,
-         learn: bool = False) -> dict:
-    """Judged and made, off the event loop, on copies only. learn: adaptive learning on, so "pins" is judged too; off,
-    a house that used it goes back to the others as if it used the settings' numbers."""
-    kinds = fj.KINDS if learn else fj.BASE_KINDS
-    current = current if current in kinds else "default"
-    res = fj.judge(points, site, fj.rooms(geometry), readings=readings, excluded=excluded, kinds=kinds)
-    kind, why = fj.choose(res, current)
-    out: dict[str, Any] = {"kind": kind, "why": why, "by": fj.deciding(res),
-                           "scores": {s: v.get(kind) for s, v in res.items()}, "before": {s: v.get(current) for s, v in res.items()}}
-    if kind in VISITS_KINDS and why != "too_few":
-        vs = [v for v in rm.visits(points, excluded) if kind == "visits_robot" or not v["robot"]]
-        tm = rm.terms(vs, site)
-        model = rm.solve(rm.cells(vs, tm), site)
-        out.update(visits=len(vs), rx={s: [*v, rm.r_squared(vs, tm, model, s)] for s, v in model["rx"].items()},
-                   level=model["level"], house=model["house"])
-    elif kind == "pins" and why != "too_few":
-        pins = pt.pin_visits(rm.visits(points, excluded))
-        tuned = pt.tune(site, pins)
-        heard = {s: sum(1 for v in pins if s in v["rx"]) for s in site.positions}
-        model = {"rx": {s: (*tuned.get(s, (0.0, site.n_exp)), heard[s]) for s in site.positions}, "level": {},
-                 "house": site.ref}
-        tm = rm.terms(pins, site)
-        out.update(visits=len(pins), rx={s: [round(v[0], 1), v[1], v[2], rm.r_squared(pins, tm, model, s)]
-                                         for s, v in model["rx"].items()}, level={}, house=site.ref)
-    return out
+async def _in_executor(hass, *args) -> dict:
+    """fabric_work.work in Home Assistant's executor. Only tests make the model this way (_make), so that each making
+    runs at once and can be counted: in an executor thread the remake stopped Home Assistant for minutes (T0389 A186)."""
+    return await hass.async_add_executor_job(lambda: work(*args))
+
+
+# How the model is made: in a child process (fabric_process.py), so that it holds no lock in Home Assistant. A child
+# that cannot start, fails or runs out of time is a failed making (_run): the model in use stays, and it is tried again
+# after RETRY_S. It never falls back to Home Assistant's own process.
+_make = work_in_process
 
 
 def moved_on(old: dict, new: dict, geo_changed: bool) -> bool:
@@ -248,7 +232,7 @@ async def async_make(coord: Any, sig: str | None = None) -> dict:
     site = coord.spatial_site(list(mdl.scanner_positions_m() or {}), walls=mdl.rf_barriers_m() or [])
     points = list(cal.data.get("points") or [])
     geometry = dict(mdl.room_geometry_m() or {})
-    got = await hass.async_add_executor_job(work, points, site, geometry, await _readings(hass), excluded, current, learn)
+    got = await _make(hass, points, site, geometry, await _readings(hass), excluded, current, learn)
     if cal.data.get("points") is None or dom.get(DATA_CALIBRATION) is not cal:
         return {}
     geo_changed = bool(old.get("sig")) and str(old["sig"]).split(".")[-1] != sig.split(".")[-1]

@@ -47,7 +47,7 @@ import operator
 import random
 from typing import Any, Callable
 
-from .calibration_store import is_robot_point
+from .point_labels import is_beacon_auto_point, is_robot_point   # no Home Assistant: fabric_worker.py (T0389)
 from .room_walk import is_walk_point
 from .quiet_errors import note as _quiet_error
 
@@ -74,12 +74,10 @@ MIN_VERDICT_SPOTS = 10
 def _is_auto(p: dict[str, Any]) -> bool:
     """A pinned beacon's [auto] point: copies of one spot. A robot run's points
     are each a spot of their own, so each is a test spot (2026-11-24)."""
-    from .calibration_store import is_beacon_auto_point  # noqa: PLC0415
     return is_beacon_auto_point(p.get("label"))
 
 
 def _is_robot(p: dict[str, Any]) -> bool:
-    from .calibration_store import is_robot_point  # noqa: PLC0415
     return is_robot_point(p.get("label"))
 
 

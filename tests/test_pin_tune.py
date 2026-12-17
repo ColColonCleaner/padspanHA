@@ -107,6 +107,8 @@ def house(monkeypatch):
     h.now, h.wall = 1000.0, 1.8e9
     monkeypatch.setattr(fr.time, "monotonic", lambda: h.now)
     monkeypatch.setattr(fr.time, "time", lambda: h.wall + h.now)
+    # Each making here runs at once in the stand-in executor; the child process is tests/test_fabric_process.py's.
+    monkeypatch.setattr(fr, "_make", fr._in_executor)
 
     async def _none(hass):
         return []

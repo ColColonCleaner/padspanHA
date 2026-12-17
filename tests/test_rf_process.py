@@ -5,25 +5,27 @@
 no lock in Home Assistant.
 
 On the house's NAS, an executor training on 1,395 points stopped Home Assistant from answering for about 3 minutes,
-about every 20 minutes (Projects T0395 A055, T0389). The event loop gives up the global interpreter lock at each I/O
-call, and with a CPU-bound thread beside it each such call could wait out the thread's switch interval. The loop
-here gives the lock up the same way, with time.sleep(0), and counts how often it gets it back."""
+about every 20 minutes (Projects T0395 A055, T0389). Each piece is tested on its own, in this process: no test here
+starts a process (the operator, 2026-12-17: a unit test does not run across processes). The child process is a
+stand-in that runs the worker's own main() on the request it is sent."""
 
 from __future__ import annotations
 
 import asyncio
 import inspect
+import io
+import json
 import logging
 import math
 import random
-import threading
-import time
+import re
+import sys
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
 
 import pytest
 
 from custom_components.padspan_ha import rf_process as RP
+from custom_components.padspan_ha import rf_worker as RW
 from custom_components.padspan_ha.calibration_store import CalibrationStore, train_in_executor
 from custom_components.padspan_ha.random_forest import RandomForestLocator
 
@@ -50,10 +52,56 @@ def _same(a: RandomForestLocator, b: RandomForestLocator) -> bool:
 
 
 class _Hass:
-    """The executor, as Home Assistant's: a thread of the running loop's pool."""
-
     async def async_add_executor_job(self, fn, *args):
-        return await asyncio.get_running_loop().run_in_executor(None, fn, *args)
+        return fn(*args)
+
+
+def _worker(body: bytes, monkeypatch) -> tuple[int, bytes]:
+    """rf_worker.main on `body` as its stdin: its exit code and its stdout."""
+    out = io.StringIO()
+    with monkeypatch.context() as m:
+        m.setattr(sys, "stdin", SimpleNamespace(buffer=io.BytesIO(body)))
+        m.setattr(sys, "stdout", out)
+        try:
+            code = RW.main()
+        except Exception:  # noqa: BLE001 - a child that fails exits non-zero
+            code = 1
+    return code, out.getvalue().encode("utf-8")
+
+
+class _Proc:
+    """A stand-in child: the worker's main() on what it is sent; or an exit code; or no answer at all."""
+
+    def __init__(self, monkeypatch, code=None, err=b"", hang=False):
+        self.mp, self.code, self.err, self.hang = monkeypatch, code, err, hang
+        self.returncode = None
+        self.killed = False
+
+    async def communicate(self, body):
+        if self.hang:
+            await asyncio.sleep(3600)
+        if self.code is None:
+            self.returncode, out = _worker(body, self.mp)
+            return out, b""
+        self.returncode = self.code
+        return b"", self.err
+
+    def kill(self):
+        self.killed = True
+        self.returncode = -9
+
+    async def wait(self):
+        return self.returncode
+
+
+def _start(monkeypatch, proc):
+    started = []
+
+    async def _exec(*argv, **kw):
+        started.append(argv)
+        return proc
+    monkeypatch.setattr(RP.asyncio, "create_subprocess_exec", _exec)
+    return started
 
 
 def test_a_forest_comes_back_from_its_plain_data_the_same() -> None:
@@ -65,48 +113,27 @@ def test_a_forest_comes_back_from_its_plain_data_the_same() -> None:
     assert _same(rf, back)
 
 
-async def test_the_child_process_trains_the_same_forest() -> None:
+def test_the_worker_trains_the_same_forest(monkeypatch) -> None:
     pts = _points(150)
     here = RandomForestLocator()
     here.train(pts, frozenset())
+    code, out = _worker(RP._request(pts, frozenset()), monkeypatch)
+    assert code == 0 and _same(here, RandomForestLocator.from_dict(json.loads(out), pts))
+
+
+async def test_the_child_is_the_worker_and_its_forest_comes_back(monkeypatch) -> None:
+    pts = _points(80)
+    started = _start(monkeypatch, _Proc(monkeypatch))
     there = await RP.train_in_process(_Hass(), pts, frozenset())
+    here = RandomForestLocator()
+    here.train(pts, frozenset())
+    assert started[0][1:] == ("-I", str(RP.WORKER)) and RP.WORKER.name == "rf_worker.py"
     assert there.is_trained and _same(here, there)
 
 
-def _loop_turns(seconds: float) -> int:
-    """How often a thread that gives the interpreter lock up at each step, as the event loop does at each I/O call,
-    gets it back within `seconds`."""
-    n, end = 0, time.perf_counter() + seconds
-    while time.perf_counter() < end:
-        time.sleep(0)
-        n += 1
-    return n
-
-
-async def test_the_loop_keeps_its_pace_while_the_child_trains() -> None:
-    pts = _points(900)
-    base = _loop_turns(0.3)
-    task = asyncio.ensure_future(RP.train_in_process(_Hass(), pts, frozenset()))
-    await asyncio.sleep(0.4)                     # the child has started and trains
-    during_process = _loop_turns(0.3)
-    rf = await task
-    assert rf.is_trained
-    # The control: the same training in a thread of this process.
-    busy = threading.Thread(target=RandomForestLocator().train, args=(pts, frozenset()))
-    busy.start()
-    time.sleep(0.1)
-    during_thread = _loop_turns(0.3)
-    busy.join()
-    print(f"loop turns in 0.3 s: {base} alone, {during_process} beside the child, {during_thread} beside a thread")
-    # The stall's mechanism, measured: a training thread takes most of the loop's turns.
-    assert during_thread < 0.3 * base, (base, during_thread)
-    # The child takes none of them: what it costs the loop is a CPU core, which a parallel test run also shares, so
-    # the bound is against the thread case and loose against the base.
-    assert during_process > 4 * during_thread and during_process > 0.2 * base, (base, during_process, during_thread)
-
-
-async def test_the_store_trains_through_the_child_process() -> None:
+async def test_the_store_trains_through_the_child_process(monkeypatch) -> None:
     pts = _points(80)
+    _start(monkeypatch, _Proc(monkeypatch))
     store = CalibrationStore.__new__(CalibrationStore)
     store.hass = _Hass()
     store.data = {"points": pts, "model": {}, "settings": {}}
@@ -121,7 +148,7 @@ async def test_the_store_trains_through_the_child_process() -> None:
     assert store._rf.is_trained and _same(store._rf, here) and not store.rf_stale
 
 
-async def test_a_training_that_cannot_start_keeps_the_old_forest_and_says_so(caplog) -> None:
+async def test_a_training_that_cannot_start_keeps_the_old_forest_and_says_so(monkeypatch, caplog) -> None:
     pts = _points(40)
     old = RandomForestLocator()
     old.train(pts, frozenset())
@@ -133,19 +160,27 @@ async def test_a_training_that_cannot_start_keeps_the_old_forest_and_says_so(cap
     store._model = None
     store.excluded_sources = lambda: frozenset()
 
-    async def no_python(hass, points, excluded):
-        return await RP.train_in_process(hass, points, excluded, python="/no/such/python")
-    store._rf_trainer = no_python
+    async def _cannot(*a, **k):
+        raise OSError("no such file")
+    monkeypatch.setattr(RP.asyncio, "create_subprocess_exec", _cannot)
     with caplog.at_level(logging.WARNING):
         await store._async_train_rf()
     assert store._rf is old and store.rf_stale and store._rf_running == 0
     assert "did not train" in caplog.text and "could not start" in caplog.text
 
 
-async def test_a_child_that_fails_is_a_training_that_failed() -> None:
-    with pytest.raises(RP.TrainingFailed):
-        await RP.train_in_process(_Hass(), [{"x_m": "not a number", "y_m": 0, "scanner_readings": [{"source": "a", "mean_rssi": -60}]}] * 5,
-                                  frozenset())
+async def test_a_child_that_fails_is_a_training_that_failed(monkeypatch) -> None:
+    _start(monkeypatch, _Proc(monkeypatch, code=1, err=b"Traceback\nValueError: boom"))
+    with pytest.raises(RP.TrainingFailed, match=re.escape("exited with 1: Traceback | ValueError: boom")):
+        await RP.train_in_process(_Hass(), _points(10), frozenset())
+
+
+async def test_a_child_out_of_time_is_stopped(monkeypatch) -> None:
+    proc = _Proc(monkeypatch, hang=True)
+    _start(monkeypatch, proc)
+    with pytest.raises(asyncio.TimeoutError):
+        await RP.train_in_process(_Hass(), _points(10), frozenset(), timeout=0.05)
+    assert proc.killed
 
 
 def test_the_scheduling_tests_still_have_the_executor_trainer() -> None:

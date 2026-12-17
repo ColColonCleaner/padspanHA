@@ -67,31 +67,10 @@ BEACON_TUNE_SOURCE = "beacon_tune"  # source on points Beacon Tune saved (hard r
 MISSING_SCANNER_PENALTY_DB = 12.0
 _LOO_CACHE_MAX = 8        # leave-one-out answers kept (the house's, each plan's)
 
-# Who made a point, from its label (the owner, 2026-11-24: robot points are
-# automatic, not hand-placed). A pinned beacon's automatic points read
-# "[auto] …" (presence_coordinator); a robot vacuum run's "[robot] <run> …"
-# (vacuum_run.py). Both are PadSpan's, not the owner's own. Only the beacon's
-# are housekeeping's to cap, prune or replace: a run's points leave through
-# that run's Undo and nothing else.
-AUTO_LABEL = "[auto]"
-ROBOT_LABEL = "[robot]"
+# Who made a point, from its label: point_labels.py, which the radio model's remake reads in its own process without
+# Home Assistant (Projects T0389). Handed on here under the same names.
+from .point_labels import AUTO_LABEL, ROBOT_LABEL, is_beacon_auto_point, is_owner_point, is_robot_point  # noqa: E402,F401
 ROBOT_SHARE_MIN = 1e-3      # the least a robot visit in a spot group weighs (vacuum_use.SHARE_MIN)
-
-
-def is_owner_point(label: Any) -> bool:
-    """A point the owner collected: neither a pinned beacon's [auto] nor a robot run's [robot]."""
-    s = str(label or "")
-    return not (s.startswith(AUTO_LABEL) or s.startswith(ROBOT_LABEL))
-
-
-def is_robot_point(label: Any) -> bool:
-    """A robot vacuum run's point: an exact spot, the robot's own (vacuum_findings.py reads only these)."""
-    return str(label or "").startswith(ROBOT_LABEL)
-
-
-def is_beacon_auto_point(label: Any) -> bool:
-    """A pinned beacon's own automatic point: the only kind its caps and prunes may remove."""
-    return str(label or "").startswith(AUTO_LABEL)
 
 
 @dataclass(frozen=True)
