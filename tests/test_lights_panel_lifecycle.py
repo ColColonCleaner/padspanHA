@@ -307,7 +307,12 @@ def test_room_controls_through_the_panel(result) -> None:
     module, and nothing is counted; ticked on this screen, the speaker beside the room whose player is on, its sheet's
     Audio, a press one service call (a household member's too, who cannot match rooms), counted on and up."""
     r = result["roomCtl"]
-    assert r["offSvgSame"] and r["offSheetSame"] and r["offSent"] == [], r
+    # Both drawings' text where they part, as two short lines that pytest prints whole (it cuts a message above 8
+    # lines or 640 characters): this case fails now and then in a full parallel run only, and 48 to 96 parallel runs,
+    # a fast clock, each module loaded late and 60 Math.random seeds never repeated it (Projects T0389 A154, A156).
+    d = r.get("offSvgDiff") or {}
+    assert r["offSvgSame"], f"at {d.get('at')}\nbare: {d.get('bare')!r}\nnow:  {d.get('now')!r}"
+    assert r["offSheetSame"] and r["offSent"] == [], r
     assert r["onIcon"] and r["onAudio"], r
     assert r["onSvc"] == ["media_player.volume_up:media_player.c4_kitchen"], r
     assert r["onSent"] == ["room_controls:on", "room_controls:up"], r
