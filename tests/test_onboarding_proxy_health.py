@@ -31,8 +31,6 @@ from custom_components.padspan_ha import telemetry as T
 from custom_components.padspan_ha.const import DATA_SETTINGS, DOMAIN
 from tests.test_telemetry import _hass as _report_hass
 
-_CC = Path(__file__).resolve().parents[1] / "custom_components" / "padspan_ha"
-_VIEWS = _CC / "www" / "padspan-ha" / "views"
 
 
 def _run(coro):
@@ -384,14 +382,10 @@ def test_the_report_has_a_bucket_never_the_number():
     assert not any(k.startswith("proxy_rate") for k in T.build_payload(h)["usage"])
 
 
-def test_the_health_view_note_is_drawn_only_for_a_drop():
-    src = (_VIEWS / "health.js").read_text(encoding="utf-8")
-    assert "r.adv_rate_low === true" in src
-    note = src[src.index("// ── A proxy that suddenly hears much less"):src.index("// ── PadSpan Bright → PadSpan HA import")]
-    assert "if (deaf.length)" in note
-
-
 def test_the_health_note_rendered():
+    """The Health view's note is drawn only for a proxy whose rate dropped (adv_rate_low), and a healthy house draws
+    the same page as before. Run in tests/js/proxy_health_note.mjs; a note for every radio fails it, so its text check
+    went (T0389)."""
     node = shutil.which("node")
     if not node:
         import pytest
