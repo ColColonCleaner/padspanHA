@@ -37,9 +37,10 @@ const Host = new Function(`return class Host {${src.slice(h, t)}}`)();
 let now = 1_000_000;
 globalThis.performance = { ...(globalThis.performance || {}), now: () => now };
 
-function host(view, { sinceRender = null, focused = "", fail = false, locate = false, liveView = null } = {}) {
+function host(view, { sinceRender = null, focused = "", fail = false, locate = false, liveView = null, detail = false } = {}) {
   const p = new Host();
-  const log = { renders: [], locate: 0, live: 0 };
+  const log = { renders: [], locate: 0, live: 0, detail: 0 };
+  if (detail) p._detailLive = { key: "k", update: () => { log.detail++; } };
   p._hass = {};
   p.state = { view, dataMode: "live", settings: {}, maps: { list: [{ id: "m1" }] }, model: { floors: [{ id: "main" }] },
     timing: {}, live: {} };
@@ -58,7 +59,9 @@ function host(view, { sinceRender = null, focused = "", fail = false, locate = f
 async function poll(view, opts) {
   const { p, log } = host(view, opts);
   await p._pollTick();
-  return { renders: log.renders.length, locate: log.locate, live: log.live };
+  const out = { renders: log.renders.length, locate: log.locate, live: log.live };
+  if (opts && opts.detail) out.detail = log.detail;
+  return out;
 }
 
 check("Overview draws again on every poll", (await poll("overview", { sinceRender: 1000 })).renders, 1);
@@ -82,6 +85,55 @@ check("a failed poll draws again a polled page more than 10 s old", (await poll(
 check("a failed poll leaves a polled page drawn 5 s ago", (await poll("overview", { sinceRender: 5000, fail: true })).renders, 0);
 check("a failed poll never rebuilds a page drawn once, such as Calibration",
   (await poll("calibration", { sinceRender: 60000, fail: true })).renders, 0);
+// An open device dialog draws its live sections again at each good poll, on any page (T0389: the dialog did not
+// update).
+check("an open device dialog is drawn again at each poll", (await poll("settings", { sinceRender: 60000, detail: true })).detail, 1);
+check("a failed poll leaves the device dialog as it was", (await poll("overview", { fail: true, detail: true })).detail, 0);
+
+// ── The device dialog's update (panel.js _showObjectDetail, this._detailLive), lifted from the shipped file: it
+// draws the live sections again from the newest snapshot's object with the same key, never under a focused field,
+// keeps the old box when the object left the snapshot, and lets go once the dialog closed.
+{
+  const dh = src.indexOf("    const detailKey = obj.key || obj.address || obj.entity_id");
+  const dt = src.indexOf("    } };\n", dh);
+  if (dh < 0 || dt < 0) { failures.push("lift: the device dialog's update not found"); }
+  else {
+    const make = new Function("obj", "drawLive", "liveBox", `${src.slice(dh, dt + 8)}\nreturn () => liveBox;`);
+    const box = (o) => {
+      const b = { obj: o, isConnected: true, kids: [] };
+      b.contains = (n) => b.kids.includes(n);
+      b.replaceWith = (n) => { b.isConnected = false; n.isConnected = true; };
+      return b;
+    };
+    const dialog = ({ list, focused = null, closed = false }) => {
+      const drawn = [];
+      const draw = (o) => { drawn.push(o); return box(o); };
+      const p = { state: { live: { snapshot: { objects: { list } } } }, shadowRoot: { activeElement: null } };
+      const first = box({ key: "k", age_s: 9 });
+      if (focused) { const f = { tagName: focused }; first.kids.push(f); p.shadowRoot.activeElement = f; }
+      if (closed) first.isConnected = false;
+      const current = make.call(p, first.obj, draw, first);
+      p._detailLive.update();
+      return { p, drawn, current: current() };
+    };
+    const fresh = { key: "k", age_s: 1 };
+    {
+      const { drawn, current } = dialog({ list: [{ key: "other" }, fresh] });
+      check("the dialog draws its live sections from the snapshot's object with its key",
+        [drawn.length, drawn[0] === fresh, current.obj === fresh, current.isConnected], [1, true, true, true]);
+    }
+    check("the dialog is not drawn again under a focused field",
+      dialog({ list: [fresh], focused: "INPUT" }).drawn.length, 0);
+    check("a focused button does not hold the dialog",
+      dialog({ list: [fresh], focused: "BUTTON" }).drawn.length, 1);
+    check("the dialog keeps its sections when the object left the snapshot",
+      dialog({ list: [{ key: "other" }] }).drawn.length, 0);
+    {
+      const { p, drawn } = dialog({ list: [fresh], closed: true });
+      check("a closed dialog lets go of its update", [drawn.length, p._detailLive], [0, null]);
+    }
+  }
+}
 
 // ── The snapshot fetch (panel.js _getLiveSnapshot): each snapshot carries the browser's time at arrival, which every
 // age in it counts from (views/live_time.js), so a clock difference between Home Assistant and the browser never

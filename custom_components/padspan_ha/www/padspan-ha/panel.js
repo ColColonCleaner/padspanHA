@@ -2648,6 +2648,10 @@ class PadSpanHaApp extends HTMLElement {
       if (_lp && _lp.view === this.state.view && typeof _lp.update === "function") {
         try { _lp.update(); } catch(e) { console.warn("PadSpan: live values update failed", e); }
       }
+      // An open device dialog draws its live sections again from the new snapshot (_showObjectDetail, T0389).
+      if (this._detailLive && typeof this._detailLive.update === "function") {
+        try { this._detailLive.update(); } catch(e) { console.warn("PadSpan: device dialog update failed", e); }
+      }
 
       // Re-render views that show live data.
       // Overview uses its own efficient _isoUpdateObjects() path (no full rebuild)
@@ -5166,198 +5170,221 @@ class PadSpanHaApp extends HTMLElement {
         : null,
     ].filter(Boolean)));
 
-    // Status / Last seen
-    {
-      const statusItems = [];
-      // Last seen age
-      if (obj.age_s != null) {
-        const ageStr = fmtAgo(obj.age_s);
-        const objIsAway = isAway(obj, awayTimeoutS(this.state.settings));
-        // Counts up each second while the dialog is open (views/live_time.js, T0389).
-        const ageNode = LIVE_TIME ? LIVE_TIME.liveAgeOf(this._ctx(), obj.age_s, t("{age} ago", { age: "{age}" }))
-          : el("span", {}, t("{age} ago", { age: ageStr }));
-        statusItems.push(el("div", {style:"display:flex;align-items:center;gap:8px"}, [
-          el("span", {style:"font-weight:600"}, t("Last seen:")),
-          ageNode,
-          objIsAway ? el("span", {class:"badge", style:"background:#3a0a0a;color:#f87171;border-color:#7f1d1d;font-size:10px"}, t("Away")) : null,
-        ].filter(Boolean)));
-      }
-      // Last seen timestamp
-      if (obj.last_seen) {
-        try {
-          const d = new Date(obj.last_seen);
-          statusItems.push(el("div", {class:"muted", style:"font-size:11px"}, t("Last seen: {ago}", { ago: d.toLocaleString() })));
-        } catch(e){}
-      }
-      // First seen timestamp
-      if (obj.first_seen) {
-        try {
-          const d = new Date(obj.first_seen);
-          statusItems.push(el("div", {class:"muted", style:"font-size:11px"}, t("First seen: {when}", { when: d.toLocaleString() })));
-        } catch(e){}
-      }
-      // RSSI summary
-      if (obj.rssi != null) {
-        const pct = rssiToPercent(obj.rssi);
-        const bar = el("div", {style:`width:${pct.toFixed(0)}%;height:6px;background:#52b788;border-radius:3px;min-width:2px`});
-        statusItems.push(el("div", {style:"display:flex;align-items:center;gap:8px;margin-top:2px"}, [
-          el("span", {style:"font-weight:600"}, t("Signal:")),
-          el("span", {}, `${obj.rssi} dBm`),
-          el("div", {style:"width:80px;background:#1a2e1e;border-radius:3px"}, bar),
-        ]));
-      }
-      // iBeacon details
-      if (kind === "ibeacon") {
-        if (obj.ibeacon_uuid) statusItems.push(el("div", {class:"muted", style:"font-size:11px;font-family:monospace"}, `UUID: ${obj.ibeacon_uuid}`));
-        if (obj.ibeacon_major != null) statusItems.push(el("div", {class:"muted", style:"font-size:11px"}, `Major: ${obj.ibeacon_major} · Minor: ${obj.ibeacon_minor}`));
-        if (obj.tx_power != null) statusItems.push(el("div", {class:"muted", style:"font-size:11px"}, t("TX Power: {db} dBm (factory calibrated at 1m)", { db: obj.tx_power })));
-        // Merged protocols badge (iBeacon + Eddystone, etc.)
-        if (Array.isArray(obj.merged_protocols) && obj.merged_protocols.length > 1) {
-          statusItems.push(el("div", {style:"display:flex;gap:4px;flex-wrap:wrap;margin-top:2px"},
-            obj.merged_protocols.map(p => el("span", {class:"badge", style:"font-size:10px;background:#2a1a3a;color:#c4b5fd;border-color:#5b21b6"}, p))
-          ));
+    // The live sections (status, location, detection sources, why this room, evidence) are drawn from the
+    // object into their own box, and each poll draws them again from the newest snapshot while the dialog stays
+    // open (this._detailLive, called from _pollTick beside state._liveParts), except while a box in them has
+    // focus (T0389: the dialog did not update).
+    const drawLive = (obj) => {
+      const live = el("div", {style:"display:flex;flex-direction:column;gap:14px", "data-detail-live": ""});
+      // Status / Last seen
+      {
+        const statusItems = [];
+        // Last seen age
+        if (obj.age_s != null) {
+          const ageStr = fmtAgo(obj.age_s);
+          const objIsAway = isAway(obj, awayTimeoutS(this.state.settings));
+          // Counts up each second while the dialog is open (views/live_time.js, T0389).
+          const ageNode = LIVE_TIME ? LIVE_TIME.liveAgeOf(this._ctx(), obj.age_s, t("{age} ago", { age: "{age}" }))
+            : el("span", {}, t("{age} ago", { age: ageStr }));
+          statusItems.push(el("div", {style:"display:flex;align-items:center;gap:8px"}, [
+            el("span", {style:"font-weight:600"}, t("Last seen:")),
+            ageNode,
+            objIsAway ? el("span", {class:"badge", style:"background:#3a0a0a;color:#f87171;border-color:#7f1d1d;font-size:10px"}, t("Away")) : null,
+          ].filter(Boolean)));
         }
-        // Eddystone service data (UUID feaa)
-        const svcData = obj.service_data || {};
-        const eddyPayload = svcData["0000feaa-0000-1000-8000-00805f9b34fb"] || svcData["feaa"];
-        if (eddyPayload) {
-          statusItems.push(el("div", {style:"margin-top:4px"}, [
-            el("span", {style:"font-weight:600;font-size:12px;color:#fbbf24"}, "Eddystone: "),
-            el("span", {class:"muted", style:"font-family:monospace;font-size:11px"}, String(eddyPayload)),
+        // Last seen timestamp
+        if (obj.last_seen) {
+          try {
+            const d = new Date(obj.last_seen);
+            statusItems.push(el("div", {class:"muted", style:"font-size:11px"}, t("Last seen: {ago}", { ago: d.toLocaleString() })));
+          } catch(e){}
+        }
+        // First seen timestamp
+        if (obj.first_seen) {
+          try {
+            const d = new Date(obj.first_seen);
+            statusItems.push(el("div", {class:"muted", style:"font-size:11px"}, t("First seen: {when}", { when: d.toLocaleString() })));
+          } catch(e){}
+        }
+        // RSSI summary
+        if (obj.rssi != null) {
+          const pct = rssiToPercent(obj.rssi);
+          const bar = el("div", {style:`width:${pct.toFixed(0)}%;height:6px;background:#52b788;border-radius:3px;min-width:2px`});
+          statusItems.push(el("div", {style:"display:flex;align-items:center;gap:8px;margin-top:2px"}, [
+            el("span", {style:"font-weight:600"}, t("Signal:")),
+            el("span", {}, `${obj.rssi} dBm`),
+            el("div", {style:"width:80px;background:#1a2e1e;border-radius:3px"}, bar),
+          ]));
+        }
+        // iBeacon details
+        if (kind === "ibeacon") {
+          if (obj.ibeacon_uuid) statusItems.push(el("div", {class:"muted", style:"font-size:11px;font-family:monospace"}, `UUID: ${obj.ibeacon_uuid}`));
+          if (obj.ibeacon_major != null) statusItems.push(el("div", {class:"muted", style:"font-size:11px"}, `Major: ${obj.ibeacon_major} · Minor: ${obj.ibeacon_minor}`));
+          if (obj.tx_power != null) statusItems.push(el("div", {class:"muted", style:"font-size:11px"}, t("TX Power: {db} dBm (factory calibrated at 1m)", { db: obj.tx_power })));
+          // Merged protocols badge (iBeacon + Eddystone, etc.)
+          if (Array.isArray(obj.merged_protocols) && obj.merged_protocols.length > 1) {
+            statusItems.push(el("div", {style:"display:flex;gap:4px;flex-wrap:wrap;margin-top:2px"},
+              obj.merged_protocols.map(p => el("span", {class:"badge", style:"font-size:10px;background:#2a1a3a;color:#c4b5fd;border-color:#5b21b6"}, p))
+            ));
+          }
+          // Eddystone service data (UUID feaa)
+          const svcData = obj.service_data || {};
+          const eddyPayload = svcData["0000feaa-0000-1000-8000-00805f9b34fb"] || svcData["feaa"];
+          if (eddyPayload) {
+            statusItems.push(el("div", {style:"margin-top:4px"}, [
+              el("span", {style:"font-weight:600;font-size:12px;color:#fbbf24"}, "Eddystone: "),
+              el("span", {class:"muted", style:"font-family:monospace;font-size:11px"}, String(eddyPayload)),
+            ]));
+          }
+        }
+        // Private BLE details
+        if (kind === "private_ble") {
+          if (obj.private_ble_name) statusItems.push(el("div", {class:"muted", style:"font-size:11px"}, t("Identity: {name}", { name: obj.private_ble_name })));
+          if (Array.isArray(obj.all_addresses) && obj.all_addresses.length > 1)
+            statusItems.push(el("div", {class:"muted", style:"font-size:11px"}, t("Active rotating MACs: {n}", { n: obj.all_addresses.length })));
+        }
+        // Unsure (positioning_unsure, off by default): the room is kept on thin evidence
+        if (obj.room_unsure) {
+          statusItems.push(el("div", {class:"muted", style:"font-size:11px"},
+            obj.room_unsure === "few_scanners" ? t("Room unsure: fewer than 3 receivers hear it") : t("Room unsure: no calibration point matches it well")));
+        }
+        // KNN calibration confidence
+        if (obj.knn_confidence > 0) {
+          statusItems.push(el("div", {style:"display:flex;align-items:center;gap:8px;margin-top:2px"}, [
+            el("span", {style:"font-weight:600"}, t("Calibrated:")),
+            el("span", {style:"color:#52b788"}, t("{pct}% confidence", { pct: Math.round(obj.knn_confidence * 100) })),
+          ]));
+        }
+        // Its own strength at 1m, and a pinned beacon's height above its floor (views/tx_strength_ui.js,
+        // views/pin_height_ui.js, T0389): the same rows as Calibration → Beacon Tune's.
+        const _detKey = obj.key || obj.address || "";
+        const _detPinned = !!(((this.state.model && this.state.model.beacon_positions_m) || {})[_detKey]);
+        if (_detKey && TX_STRENGTH_UI) statusItems.push(TX_STRENGTH_UI.strengthRow(this._ctx(), _detKey, { pinned: _detPinned }));
+        if (_detKey && _detPinned && PIN_HEIGHT_UI) statusItems.push(PIN_HEIGHT_UI.heightRow(this._ctx(), _detKey));
+        if (statusItems.length) {
+          live.appendChild(el("div", {}, [
+            el("div", {style:"font-weight:600;margin-bottom:4px"}, t("Status")),
+            ...statusItems,
           ]));
         }
       }
-      // Private BLE details
-      if (kind === "private_ble") {
-        if (obj.private_ble_name) statusItems.push(el("div", {class:"muted", style:"font-size:11px"}, t("Identity: {name}", { name: obj.private_ble_name })));
-        if (Array.isArray(obj.all_addresses) && obj.all_addresses.length > 1)
-          statusItems.push(el("div", {class:"muted", style:"font-size:11px"}, t("Active rotating MACs: {n}", { n: obj.all_addresses.length })));
+
+      // Location — an away object is shown as where it was LAST, not where it is.
+      const _objAway = isAway(obj, awayTimeoutS(this.state.settings));
+      // A departed object has no current room; the snapshot moves where it was
+      // last seen to last_room.
+      const objRoom = obj.room || obj.last_room || "—";
+      const haArea = (this.state.model?.areas||[]).find(a => a.name === objRoom);
+      const floorName = haArea ? this._floorName(haArea.floor_id) : "—";
+      const rc = roomColor(objRoom, this.state.model);
+      live.appendChild(el("div", {}, [
+        el("div", {style:"font-weight:600;margin-bottom:4px"}, _objAway ? t("Last location") : t("Location")),
+        el("div", {style:"display:flex;align-items:center;gap:8px;flex-wrap:wrap"}, [
+          el("span", {class:"dot", style:`background:${rc}`}),
+          el("span", {}, objRoom),
+          el("span", {class:"muted"}, `· ${floorName}`),
+        ]),
+        obj.nearest_receiver ? el("div", {class:"muted", style:"font-size:12px;margin-top:4px"}, t("Nearest: {receiver}", { receiver: obj.nearest_receiver })) : null,
+      ].filter(Boolean)));
+
+      // Detection sources table
+      const sources = obj.sources || [];
+      // Build source→name lookup from live radios so we show friendly names
+      const _radioMap = {};
+      const _radios = this.state.live?.snapshot?.ble?.radios || [];
+      for(const r of _radios){
+        if(r.source) _radioMap[r.source] = r.display_name || r.name || r.source;
       }
-      // Unsure (positioning_unsure, off by default): the room is kept on thin evidence
-      if (obj.room_unsure) {
-        statusItems.push(el("div", {class:"muted", style:"font-size:11px"},
-          obj.room_unsure === "few_scanners" ? t("Room unsure: fewer than 3 receivers hear it") : t("Room unsure: no calibration point matches it well")));
+      const _friendlySource = (src) => _radioMap[src] || src || "—";
+      const makeSourceRow = (srcName, rssi, age_s) => {
+        const pct = rssiToPercent(rssi);
+        const bar = el("div", {style:`width:${pct.toFixed(0)}%;height:6px;background:#52b788;border-radius:3px;min-width:2px`});
+        const barWrap = el("div", {style:"width:80px;background:#1a2e1e;border-radius:3px"}, bar);
+        return el("tr", {}, [
+          el("td", {style:"font-size:11px;max-width:200px;overflow:hidden;text-overflow:ellipsis"}, _friendlySource(srcName)),
+          el("td", {}, barWrap),
+          el("td", {}, rssi != null ? `${rssi}` : "—"),
+          el("td", {class:"muted", style:"font-size:11px"}, LIVE_TIME ? LIVE_TIME.liveAgeOf(this._ctx(), age_s) : fmtAgo(age_s)),
+        ]);
+      };
+      if(sources.length || obj.rssi != null){
+        // One row for each receiver, strongest signal first: the nearest receiver leads (T0389).
+        const srcRows = sources.length
+          ? sources.map(s => ({
+              src: typeof s === "string" ? s : (s.source || ""),
+              rssi: typeof s === "object" ? s.rssi : obj.rssi,
+              age_s: typeof s === "object" ? s.age_s : obj.age_s,
+            }))
+          : [{ src: obj.source || "unknown", rssi: obj.rssi, age_s: obj.age_s }];
+        const _num = (v) => (v === null || v === undefined || v === "" ? null : Number(v));
+        const srcColumns = [
+          { key: "source", label: t("Source"), get: r => _friendlySource(r.src) },
+          { key: "signal", label: t("Signal") },
+          { key: "rssi", label: "dBm", get: r => _num(r.rssi), type: "num", first: "desc" },
+          { key: "age", label: t("Age"), get: r => _num(r.age_s), type: "num", first: "asc" },
+        ];
+        const srcRow = (r) => makeSourceRow(r.src, r.rssi, r.age_s);
+        const srcTable = shellTable({ id: "object-detail-sources", columns: srcColumns, rows: srcRows, row: srcRow,
+                                      defaultSort: { key: "rssi", dir: "desc" } });
+        const srcSection = el("div", {}, [
+          el("div", {style:"font-weight:600;margin-bottom:6px"}, t("Detection sources")),
+          srcTable,
+        ]);
+        live.appendChild(srcSection);
       }
-      // KNN calibration confidence
-      if (obj.knn_confidence > 0) {
-        statusItems.push(el("div", {style:"display:flex;align-items:center;gap:8px;margin-top:2px"}, [
-          el("span", {style:"font-weight:600"}, t("Calibrated:")),
-          el("span", {style:"color:#52b788"}, t("{pct}% confidence", { pct: Math.round(obj.knn_confidence * 100) })),
+
+      // "Why this room?" — the k-NN/RF room vote normalised to fractions
+      // (gap #2, best-in-class roadmap), not just the single winning number
+      // the "Calibrated: X% confidence" line above already showed. A single
+      // room with 100% of the vote is not a "why" worth a bar chart.
+      const roomBars = roomScoreBars(obj.room_scores);
+      if (roomBars.length > 1) {
+        live.appendChild(el("div", {style:"margin-top:2px"}, [
+          el("div", {style:"font-weight:600;margin-bottom:6px"}, t("Why this room?")),
+          ...roomBars.map(({room, pct}) => el("div", {style:"display:flex;align-items:center;gap:8px;margin-bottom:3px"}, [
+            el("span", {style:"width:90px;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex-shrink:0"}, room),
+            el("div", {style:"flex:1;background:#1a2e1e;border-radius:3px"},
+              el("div", {style:`width:${pct}%;height:6px;background:${room===objRoom?"#52b788":"#4a6052"};border-radius:3px;min-width:2px`})),
+            el("span", {class:"muted", style:"font-size:11px;width:30px;text-align:right;flex-shrink:0"}, `${pct}%`),
+          ])),
         ]));
       }
-      // Its own strength at 1m, and a pinned beacon's height above its floor (views/tx_strength_ui.js,
-      // views/pin_height_ui.js, T0389): the same rows as Calibration → Beacon Tune's.
-      const _detKey = obj.key || obj.address || "";
-      const _detPinned = !!(((this.state.model && this.state.model.beacon_positions_m) || {})[_detKey]);
-      if (_detKey && TX_STRENGTH_UI) statusItems.push(TX_STRENGTH_UI.strengthRow(this._ctx(), _detKey, { pinned: _detPinned }));
-      if (_detKey && _detPinned && PIN_HEIGHT_UI) statusItems.push(PIN_HEIGHT_UI.heightRow(this._ctx(), _detKey));
-      if (statusItems.length) {
-        body.appendChild(el("div", {}, [
-          el("div", {style:"font-weight:600;margin-bottom:4px"}, t("Status")),
-          ...statusItems,
+
+      // Evidence diagram — a dashed ring per scanner at its estimated distance
+      // for this object; where the rings overlap is the position's evidence,
+      // the same idea the spatial solver's multilateration uses (gap #2).
+      const _scanPosM = this.state.model?.scanner_positions_m || {};
+      const _evidenceScanners = Object.entries(obj.source_distances_m || {}).map(([src, dist]) => {
+        const p = _scanPosM[src] || {};
+        return { source: src, name: _friendlySource(src), x_m: p.x_m, y_m: p.y_m, distance_m: dist };
+      });
+      const _objXY = (typeof obj.x_m === "number" && typeof obj.y_m === "number") ? [obj.x_m, obj.y_m] : null;
+      const evidenceSvg = buildEvidenceSvg({ objXY: _objXY, scanners: _evidenceScanners });
+      if (evidenceSvg) {
+        const diagWrap = el("div", {});
+        diagWrap.innerHTML = evidenceSvg;
+        live.appendChild(el("div", {}, [
+          el("div", {style:"font-weight:600;margin-bottom:6px"}, t("Evidence — distance from each receiver")),
+          diagWrap,
         ]));
       }
-    }
 
-    // Location — an away object is shown as where it was LAST, not where it is.
-    const _objAway = isAway(obj, awayTimeoutS(this.state.settings));
-    // A departed object has no current room; the snapshot moves where it was
-    // last seen to last_room.
-    const objRoom = obj.room || obj.last_room || "—";
-    const haArea = (this.state.model?.areas||[]).find(a => a.name === objRoom);
-    const floorName = haArea ? this._floorName(haArea.floor_id) : "—";
-    const rc = roomColor(objRoom, this.state.model);
-    body.appendChild(el("div", {}, [
-      el("div", {style:"font-weight:600;margin-bottom:4px"}, _objAway ? t("Last location") : t("Location")),
-      el("div", {style:"display:flex;align-items:center;gap:8px;flex-wrap:wrap"}, [
-        el("span", {class:"dot", style:`background:${rc}`}),
-        el("span", {}, objRoom),
-        el("span", {class:"muted"}, `· ${floorName}`),
-      ]),
-      obj.nearest_receiver ? el("div", {class:"muted", style:"font-size:12px;margin-top:4px"}, t("Nearest: {receiver}", { receiver: obj.nearest_receiver })) : null,
-    ].filter(Boolean)));
-
-    // Detection sources table
-    const sources = obj.sources || [];
-    // Build source→name lookup from live radios so we show friendly names
-    const _radioMap = {};
-    const _radios = this.state.live?.snapshot?.ble?.radios || [];
-    for(const r of _radios){
-      if(r.source) _radioMap[r.source] = r.display_name || r.name || r.source;
-    }
-    const _friendlySource = (src) => _radioMap[src] || src || "—";
-    const makeSourceRow = (srcName, rssi, age_s) => {
-      const pct = rssiToPercent(rssi);
-      const bar = el("div", {style:`width:${pct.toFixed(0)}%;height:6px;background:#52b788;border-radius:3px;min-width:2px`});
-      const barWrap = el("div", {style:"width:80px;background:#1a2e1e;border-radius:3px"}, bar);
-      return el("tr", {}, [
-        el("td", {style:"font-size:11px;max-width:200px;overflow:hidden;text-overflow:ellipsis"}, _friendlySource(srcName)),
-        el("td", {}, barWrap),
-        el("td", {}, rssi != null ? `${rssi}` : "—"),
-        el("td", {class:"muted", style:"font-size:11px"}, LIVE_TIME ? LIVE_TIME.liveAgeOf(this._ctx(), age_s) : fmtAgo(age_s)),
-      ]);
+      return live;
     };
-    if(sources.length || obj.rssi != null){
-      // One row for each receiver, strongest signal first: the nearest receiver leads (T0389).
-      const srcRows = sources.length
-        ? sources.map(s => ({
-            src: typeof s === "string" ? s : (s.source || ""),
-            rssi: typeof s === "object" ? s.rssi : obj.rssi,
-            age_s: typeof s === "object" ? s.age_s : obj.age_s,
-          }))
-        : [{ src: obj.source || "unknown", rssi: obj.rssi, age_s: obj.age_s }];
-      const _num = (v) => (v === null || v === undefined || v === "" ? null : Number(v));
-      const srcColumns = [
-        { key: "source", label: t("Source"), get: r => _friendlySource(r.src) },
-        { key: "signal", label: t("Signal") },
-        { key: "rssi", label: "dBm", get: r => _num(r.rssi), type: "num", first: "desc" },
-        { key: "age", label: t("Age"), get: r => _num(r.age_s), type: "num", first: "asc" },
-      ];
-      const srcRow = (r) => makeSourceRow(r.src, r.rssi, r.age_s);
-      const srcTable = shellTable({ id: "object-detail-sources", columns: srcColumns, rows: srcRows, row: srcRow,
-                                    defaultSort: { key: "rssi", dir: "desc" } });
-      const srcSection = el("div", {}, [
-        el("div", {style:"font-weight:600;margin-bottom:6px"}, t("Detection sources")),
-        srcTable,
-      ]);
-      body.appendChild(srcSection);
-    }
-
-    // "Why this room?" — the k-NN/RF room vote normalised to fractions
-    // (gap #2, best-in-class roadmap), not just the single winning number
-    // the "Calibrated: X% confidence" line above already showed. A single
-    // room with 100% of the vote is not a "why" worth a bar chart.
-    const roomBars = roomScoreBars(obj.room_scores);
-    if (roomBars.length > 1) {
-      body.appendChild(el("div", {style:"margin-top:2px"}, [
-        el("div", {style:"font-weight:600;margin-bottom:6px"}, t("Why this room?")),
-        ...roomBars.map(({room, pct}) => el("div", {style:"display:flex;align-items:center;gap:8px;margin-bottom:3px"}, [
-          el("span", {style:"width:90px;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex-shrink:0"}, room),
-          el("div", {style:"flex:1;background:#1a2e1e;border-radius:3px"},
-            el("div", {style:`width:${pct}%;height:6px;background:${room===objRoom?"#52b788":"#4a6052"};border-radius:3px;min-width:2px`})),
-          el("span", {class:"muted", style:"font-size:11px;width:30px;text-align:right;flex-shrink:0"}, `${pct}%`),
-        ])),
-      ]));
-    }
-
-    // Evidence diagram — a dashed ring per scanner at its estimated distance
-    // for this object; where the rings overlap is the position's evidence,
-    // the same idea the spatial solver's multilateration uses (gap #2).
-    const _scanPosM = this.state.model?.scanner_positions_m || {};
-    const _evidenceScanners = Object.entries(obj.source_distances_m || {}).map(([src, dist]) => {
-      const p = _scanPosM[src] || {};
-      return { source: src, name: _friendlySource(src), x_m: p.x_m, y_m: p.y_m, distance_m: dist };
-    });
-    const _objXY = (typeof obj.x_m === "number" && typeof obj.y_m === "number") ? [obj.x_m, obj.y_m] : null;
-    const evidenceSvg = buildEvidenceSvg({ objXY: _objXY, scanners: _evidenceScanners });
-    if (evidenceSvg) {
-      const diagWrap = el("div", {});
-      diagWrap.innerHTML = evidenceSvg;
-      body.appendChild(el("div", {}, [
-        el("div", {style:"font-weight:600;margin-bottom:6px"}, t("Evidence — distance from each receiver")),
-        diagWrap,
-      ]));
-    }
+    let liveBox = drawLive(obj);
+    body.appendChild(liveBox);
+    const detailKey = obj.key || obj.address || obj.entity_id || "";
+    this._detailLive = { key: detailKey, update: () => {
+      if (!liveBox.isConnected) { this._detailLive = null; return; }
+      const act = this.shadowRoot && this.shadowRoot.activeElement;
+      if (act && liveBox.contains(act) && (act.tagName === "INPUT" || act.tagName === "SELECT" || act.tagName === "TEXTAREA")) return;
+      const list = (this.state.live && this.state.live.snapshot && this.state.live.snapshot.objects && this.state.live.snapshot.objects.list) || [];
+      const fresh = list.find(o => (o.key || o.address || o.entity_id || "") === detailKey);
+      if (!fresh) return;
+      const next = drawLive(fresh);
+      liveBox.replaceWith(next);
+      liveBox = next;
+    } };
 
     // Device info
     if(obj.device && (obj.device.manufacturer || obj.device.model || obj.device.name)){

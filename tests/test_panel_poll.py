@@ -34,4 +34,4 @@ def test_the_poll_draws_each_page_again_as_it_should() -> None:
     assert lines, f"the harness itself failed:\n{res.stderr[-3000:]}"
     out = json.loads(lines[-1])
     assert not out["failures"], {k: out["cases"].get(k) for k in out["failures"]}
-    assert len(out["cases"]) >= 14
+    assert len(out["cases"]) >= 28
