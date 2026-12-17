@@ -45,6 +45,13 @@ def test_the_card(run: dict, prefix: str, least: int) -> None:
 
 
 def test_it_is_last_in_line_on_the_overview() -> None:
-    src = (_WWW / "panel.js").read_text(encoding="utf-8")
-    slot = src[src.index("const _ms = this._trialEndCard() || this._launchPriceCard() || this._proInviteOverviewCard()"):][:650]
-    assert "if (_ms) frag.appendChild(_ms);" in slot and "else { const _tips = this._accuracyTipsCard();" in slot
+    """RUN (tests/js/overview_card_slot.mjs, case "last"): the slot lifted from panel.js shows the accuracy tips only
+    when no card and no feature tip is due, and never asks for them beside another card. A mutant that drops the
+    else fails it (T0389)."""
+    if _NODE is None:
+        pytest.skip("node is not installed")
+    res = subprocess.run([_NODE, str(Path(__file__).parent / "js" / "overview_card_slot.mjs"), str(_WWW)],
+                         capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert res.returncode == 0, res.stdout + res.stderr
+    out = json.loads(res.stdout.strip().splitlines()[-1])
+    assert not out["failures"] and out["cases"].get("last") == "ok", out

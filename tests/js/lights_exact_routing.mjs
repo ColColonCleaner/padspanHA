@@ -277,6 +277,19 @@ async function drag(hass, eid) {
     notAdmin: !!(await card("light.far_west", { tier: "free", isAdmin: false })).btn,
     licensed: !!(await card("light.far_west", { tier: "pro", isAdmin: true })).btn,
   };
+  // A member of a team PadSpan runs: the whole team goes back to WLED sync at once (wled_team_mode), never one member
+  // (T0389: the fallback card skipped team members, so a lapsed licence left no way back).
+  const findTeam = (o) => all(o).find(n => n.tagName === "BUTTON" && n.textContent === "Give the whole team back to WLED sync");
+  const team = await card("light.upper_north", { tier: "free", isAdmin: true });
+  const teamBtn = findTeam(team.overlay);
+  const before = sent.length;
+  if (teamBtn) { teamBtn.click(); await flush(); await flush(); }
+  out.lapsed.team = {
+    shown: !!teamBtn,
+    sent: sent.slice(before).filter(m => m.type === "padspan_ha/wled_team_mode" || m.type === "padspan_ha/wled_exact_set"),
+    solo: !!findTeam((await card("light.far_west", { tier: "free", isAdmin: true })).overlay),
+    licensed: !!findTeam((await card("light.upper_north", { tier: "pro", isAdmin: true })).overlay),
+  };
 }
 
 console.log(JSON.stringify(out));

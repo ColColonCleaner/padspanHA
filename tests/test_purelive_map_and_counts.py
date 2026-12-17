@@ -41,17 +41,31 @@ console.log(JSON.stringify({
 """
 
 
-def test_pure_live_takes_the_classic_overview_map() -> None:
-    src = _PL.read_text(encoding="utf-8")
-    assert '(typeof ov.renderClassic === "function" ? ov.renderClassic : ov.render)(ctx)' in src
-    assert "const section = ov.render(ctx);" not in src
+@pytest.fixture(scope="module")
+def mounted() -> dict:
+    """tests/js/purelive_map_counts.mjs mounts Pure Live: its map from the overview's renderClassic (from render on
+    an overview without it), and each receiver's count, tooltip and strip line from heardCount. A mutant on ov.render
+    alone, or a count or strip line on device_count, fails a case (T0389)."""
+    if _NODE is None:
+        pytest.skip("node is not installed")
+    res = subprocess.run([_NODE, str(Path(__file__).parent / "js" / "purelive_map_counts.mjs"), str(_VIEWS.parent)],
+                         capture_output=True, text=True, encoding="utf-8", timeout=120)
+    assert res.returncode == 0, res.stdout + res.stderr
+    return json.loads(res.stdout.strip().splitlines()[-1])
+
+
+def test_pure_live_takes_the_classic_overview_map(mounted) -> None:
+    assert not mounted["failures"], mounted
+    assert sorted(k for k in mounted["cases"] if k.startswith("map:")) == [
+        "map: an overview with render alone gives its map", "map: the classic Overview's map, with the Atlas on Overview"]
     assert "export function renderClassic(ctx){" in (_VIEWS / "overview.js").read_text(encoding="utf-8")
 
 
-def test_each_receiver_count_reads_heard_count() -> None:
-    src = _PL.read_text(encoding="utf-8")
-    assert "device_count ?? 0" not in src
-    assert src.count("heardCount(ctx, r)") - src.count("function heardCount(ctx, r)") == 3
+def test_each_receiver_count_reads_heard_count(mounted) -> None:
+    assert not mounted["failures"], mounted
+    assert sorted(k for k in mounted["cases"] if k.startswith("counts:")) == [
+        "counts: each receiver's count", "counts: each receiver's tooltip", "counts: the strip under the map"]
+    assert all(v == "ok" for v in mounted["cases"].values()), mounted["cases"]
 
 
 def test_heard_count_counts_recent_distinct_addresses() -> None:

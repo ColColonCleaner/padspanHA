@@ -279,14 +279,19 @@ def test_a_factory_reset_keeps_the_invite(monkeypatch):
 
 
 def test_one_overview_card_per_page_load_and_basic_mode_reaches_the_sign_up():
+    """RUN (tests/js/overview_card_slot.mjs): the slot lifted from panel.js shows the first card due, in its order
+    ("order"), and the invite and the tester card each hold the slot for the page load and wait while another holds
+    it ("hold"). tests/js/whats_new_card.mjs runs the trial's card the same way. A mutant that swaps the invite and
+    the tester card, or drops a hold, fails a case (T0389). What stays text below: the tester sign-up's route."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    res = subprocess.run([node, str(_ROOT / "tests" / "js" / "overview_card_slot.mjs"), str(_CC / "www" / "padspan-ha")],
+                         capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert res.returncode == 0, res.stdout + res.stderr
+    out = json.loads(res.stdout.strip().splitlines()[-1])
+    assert not out["failures"] and out["cases"].get("order") == out["cases"].get("hold") == "ok", out
     src = (_CC / "www" / "padspan-ha" / "panel.js").read_text(encoding="utf-8")
-    for fn in ("_proInviteOverviewCard(){", "_testerOverviewCard(positioned){", "_trialMilestoneCard(positioned){"):
-        body = src[src.index(fn):][:1500]
-        assert "this._overviewCardShown = true" in body[:body.index("visible = true") + 120], f"{fn} does not hold the slot"
-    # The trial's end card (tests/test_trial_end.py), then the launch price's (tests/test_launch_price_card.py); then the
-    # invite, the tester card, the trial's.
-    slot = src[src.index("const _ms = this._trialEndCard() || this._launchPriceCard() || this._proInviteOverviewCard()"):][:300]
-    assert slot.index("_proInviteOverviewCard") < slot.index("_testerOverviewCard") < slot.index("_trialMilestoneCard")
     sign = src[src.index("_openTesterSignup(){"):][:600]
     # Basic reaches it without a mode switch: in Basic just the report's card
     # (views/focus.js), in Advanced Settings -> Tracking.
