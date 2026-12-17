@@ -1593,10 +1593,17 @@ class CalibrationStore:
     async def async_prepare_model(self) -> None:
         """Work out, in the executor, the leave-one-out answers compute_model
         asks for (each plan's and the whole house's), so that compute_model,
-        run on the event loop next, finds them kept."""
+        run on the event loop next, finds them kept. With the forest in use, its
+        out-of-bag answers, unless the forest is out of date (compute_model then
+        reports none)."""
+        pts = self.data.get("points", [])
+        if self._active_algorithm() == "rf":
+            if not self.rf_stale:
+                for mid in list({p["map_id"] for p in pts if p.get("map_id")}) + [None]:
+                    await self._async_rf_oob(mid)
+            return
         if self._active_algorithm() != "knn":
             return
-        pts = self.data.get("points", [])
         for mid in list({p["map_id"] for p in pts if p.get("map_id")}) + [None]:
             await self.async_loo_accuracy(mid)
 
@@ -1637,6 +1644,31 @@ class CalibrationStore:
                  str(p.get("device_id") or "") if is_beacon_auto_point(p.get("label")) else "") for p in pts]
         return _loo_cache_key(pts, fps), rows, fps, keysets
     def _rf_oob_accuracy(self, map_id: str | None = None) -> dict[str, Any] | None:
+        """_rf_oob_compute for the forest in use, kept for that forest object: a training puts a new object in
+        self._rf and never changes the old one, so an answer kept for the object in use is current. async_prepare_model
+        works the answers out in the executor; on the event loop it took over a second at the house's 1,500 points
+        (Projects T0389)."""
+        rf = self._rf
+        kept = self.__dict__.setdefault("_rf_oob_kept", {})
+        entry = kept.get(map_id)
+        if entry is not None and entry[0] is rf:
+            return copy.deepcopy(entry[1])
+        result = CalibrationStore._rf_oob_compute(rf, map_id)
+        kept[map_id] = (rf, copy.deepcopy(result))
+        return result
+
+    async def _async_rf_oob(self, map_id: str | None) -> None:
+        """_rf_oob_accuracy's answer for map_id, worked out in the executor and kept for the forest in use."""
+        rf = self._rf
+        kept = self.__dict__.setdefault("_rf_oob_kept", {})
+        entry = kept.get(map_id)
+        if entry is not None and entry[0] is rf:
+            return
+        result = await self.hass.async_add_executor_job(CalibrationStore._rf_oob_compute, rf, map_id)
+        kept[map_id] = (rf, copy.deepcopy(result))
+
+    @staticmethod
+    def _rf_oob_compute(rf: Any, map_id: str | None = None) -> dict[str, Any] | None:
         """Out-of-bag validation accuracy for the trained Random Forest.
 
         True LOO would retrain the whole forest once per held-out point —
@@ -1648,7 +1680,6 @@ class CalibrationStore:
         Returns the same shape as the knn path (algorithm="rf",
         validation="oob").
         """
-        rf = self._rf
         if not rf.is_trained or not rf._points:
             return None
         src_idx = {s: i for i, s in enumerate(rf._sources)}
