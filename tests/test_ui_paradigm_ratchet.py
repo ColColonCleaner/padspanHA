@@ -22,7 +22,7 @@ CAPS: dict[str, tuple[str, int]] = {
     # The browser's blocking dialogs.
     "browser dialogs": (r'(?<![\w.])(?:alert|confirm|prompt)\s*\(', 0),
     # A hex colour written in a view's code.
-    "hex colours in code": (r'#[0-9a-fA-F]{6}\b', 7691),
+    "hex colours in code": (r'#[0-9a-fA-F]{6}\b', 7315),
     # A full view redraw.
     "full redraws": (r'\.renderRooms\s*\(\s*\)', 455),
     # An HTML escape of a file's own, not views/util_html.js esc: the "&amp;" it writes.

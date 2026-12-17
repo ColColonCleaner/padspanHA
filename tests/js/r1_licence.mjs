@@ -126,7 +126,7 @@ run("copy", () => {
                       license_home_status: "activation_rate" };
   const ADDON_OVER = { ...ADDON_KEY, pro_active: false, pro_days_left: -20, addons_licensed: [] };
   const homesLines = (s) => licenceCard(ctxFor(s))._all()
-    .filter(n => /color:#fbbf24;line-height:1.5;margin-bottom:8px/.test(n.getAttribute && n.getAttribute("style") || ""))
+    .filter(n => /color:var\(--ps-text-warn\);line-height:1.5;margin-bottom:8px/.test(n.getAttribute && n.getAttribute("style") || ""))
     .map(n => n.textContent);
   const forensicsLine = (s) => {
     const card = S.render(ctxFor(s))._all().find(n => (n.className || "") === "card" && /Enable presence-session recording/.test(n.textContent || ""));
@@ -164,7 +164,7 @@ run("copy", () => {
     // The other refusals' lines in the Homes part, each starting with its cause.
     homes: Object.fromEntries(["activation_limit", "homes_frozen", "removed", "needs_report"].map(st => [st,
       licenceCard(ctxFor({ ...OVER, license_home_status: st }))._all()
-        .filter(n => /color:#fbbf24;line-height:1.5;margin-bottom:8px/.test(n.getAttribute && n.getAttribute("style") || ""))
+        .filter(n => /color:var\(--ps-text-warn\);line-height:1.5;margin-bottom:8px/.test(n.getAttribute && n.getAttribute("style") || ""))
         .map(n => n.textContent)])),
     buttons: plainButtonsOf(OVER),
     buttonsCounted: plainButtonsOf({ ...OVER, license_home_status: "" }),
@@ -190,7 +190,7 @@ run("copy", () => {
     buttonsRate: buttonsOf({ ...OVER, license_home_status: "activation_rate" }),
     buttonsLifetime: buttonsOf({ ...OVER, forensics_license_expires: "2099-12-31" }),
     homesAll: licenceCard(ctxFor({ ...OVER, ...ALL }))._all()
-      .filter(n => /color:#fbbf24;line-height:1.5;margin-bottom:8px/.test(n.getAttribute && n.getAttribute("style") || ""))
+      .filter(n => /color:var\(--ps-text-warn\);line-height:1.5;margin-bottom:8px/.test(n.getAttribute && n.getAttribute("style") || ""))
       .map(n => n.textContent),
     forensicsAll: forensicsLine({ ...OVER, ...ALL }),
     pitchAll: ED.proPitch({ ...OVER, ...ALL }),

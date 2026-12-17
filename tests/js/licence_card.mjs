@@ -120,7 +120,7 @@ if (S.reportOffConfirmText({ ...KINDS.addons, license_homes_used: 3 }) !== "")
 const GRACE = { tier: "pro", pro_has_key: true, pro_active: true, license_tier: "pro", pro_days_left: -3,
                 forensics_license_expires: "2026-11-20" };   // 11 days of grace left
 const statusOf = (s) => { const n = licenceCard(s)._all().find(x => /margin:8px 0 10px/.test(x.getAttribute && x.getAttribute("style") || "")); return n ? n.textContent : ""; };
-const footOf = (s) => { const n = licenceCard(s)._all().find(x => /font-size:11px;color:#94a3b8;margin-top:10px/.test(x.getAttribute && x.getAttribute("style") || "")); return n ? n.textContent : ""; };
+const footOf = (s) => { const n = licenceCard(s)._all().find(x => /font-size:11px;color:var\(--ps-muted\);margin-top:10px/.test(x.getAttribute && x.getAttribute("style") || "")); return n ? n.textContent : ""; };
 const wizardOf = (step) => (s) => renderFeatures(s, { _tiersWizard: { step } }).textContent;
 const BR = { edition: "bright" };
 const FB_SENTENCES = [
