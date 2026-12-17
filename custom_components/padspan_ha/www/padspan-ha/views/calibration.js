@@ -2431,7 +2431,11 @@ function _matrixTab(ctx, el, cs, calData) {
   if (anchors.length) {
     const driftColor = { ok: "#52b788", warn: "#f59e0b", bad: "#f87171", unknown: "#4a6052" };
     const driftCard = el("div", { class: "card" });
-    driftCard.appendChild(el("div", { style: "font-weight:700;font-size:14px;margin-bottom:8px" }, t("📍 Anchored Beacon Drift")));
+    // The number is a position error, not a drift: a beacon placed in the same wrong spot every poll has a steady
+    // error, and "drift" said that something moved (T0389).
+    driftCard.appendChild(el("div", { style: "font-weight:700;font-size:14px;margin-bottom:4px" }, t("📍 Pinned beacons: position error")));
+    driftCard.appendChild(el("div", { class: "muted", style: "font-size:12px;margin-bottom:8px" },
+      t("How far PadSpan places each pinned beacon from its pin, live. A beacon never moves, so each metre here is PadSpan's own error.")));
     // The largest drift first: the beacon that most needs a look (views/data_table.js, T0389).
     const sevRank = { bad: 0, warn: 1, ok: 2, unknown: 3 };
     const driftRow = (o) => {
@@ -2449,7 +2453,7 @@ function _matrixTab(ctx, el, cs, calData) {
       columns: [
         { key: "beacon", label: t("Beacon"), get: (o) => deviceName(o, o.key) },
         { key: "room", label: t("Room"), get: (o) => o.room || "" },
-        { key: "drift", label: t("Drift"), get: (o) => o.anchor_drift_m, type: "num", first: "desc" },
+        { key: "drift", label: t("Error"), get: (o) => o.anchor_drift_m, type: "num", first: "desc" },
         { key: "status", label: t("Status"), get: (o) => sevRank[o.anchor_drift_severity || "unknown"] ?? 3, type: "num", first: "asc" },
       ] })));
     wrap.appendChild(driftCard);
