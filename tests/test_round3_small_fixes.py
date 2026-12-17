@@ -126,13 +126,31 @@ def test_lost_and_found_is_fetched_again_after_a_minute():
 def test_insights_and_busy_times_need_no_floor_plan():
     """Traceback returned "No maps uploaded yet" before anything else, and
     Insights/Busy Times live only inside it - a rooms-only house had history
-    but no way to see it."""
-    src = (_VIEWS / "traceback.js").read_text(encoding="utf-8")
-    block = src[src.index("if (!maps_list.length) {"):]
-    block = block[:block.index("return outer;")]
-    assert "insightsView.render(ctx)" in block and "busyTimesView.render(ctx)" in block
+    but no way to see it. Run in tests/js/traceback_bits.mjs (T0389)."""
+    cases = _traceback_bits()
+    assert cases.get("no plan: Traceback says why and still offers Insights and Busy Times") == "ok", cases
+
+
+def _traceback_bits() -> dict:
+    """tests/js/traceback_bits.mjs: the real traceback.js drawn through tests/js/traceback_harness.mjs (T0389)."""
+    import json
+    import shutil
+    import subprocess
+
+    import pytest
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    res = subprocess.run([node, str(Path(__file__).parent / "js" / "traceback_bits.mjs")],
+                         capture_output=True, text=True, encoding="utf-8", timeout=90)
+    lines = [ln for ln in res.stdout.strip().splitlines() if ln.startswith("{")]
+    assert lines, res.stderr[-3000:]
+    return json.loads(lines[-1])["cases"]
 
 
 def test_a_backwards_custom_range_is_swapped():
-    src = (_VIEWS / "traceback.js").read_text(encoding="utf-8")
-    assert "if (tb.startTs > tb.endTs) [tb.startTs, tb.endTs] = [tb.endTs, tb.startTs];" in src
+    """A custom range typed the wrong way round is swapped before Load asks for it; without the swap, it fails."""
+    cases = _traceback_bits()
+    for name in ("range: Playback offers a custom range with Load", "range: a range typed backwards is swapped before it loads",
+                 "range: the load asks for the swapped range"):
+        assert cases.get(name) == "ok", (name, cases.get(name))
