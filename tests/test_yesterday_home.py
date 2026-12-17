@@ -395,14 +395,25 @@ def test_the_link_opens_traceback_on_that_day(monkeypatch) -> None:
 
 
 def test_the_panel_opens_that_window_in_traceback() -> None:
+    """The link opened while PadSpan is open runs in tests/js/panel_poll.mjs (T0389): _urlLinks and _tracebackWindow
+    open Traceback with the window in milliseconds as its preset, and a link with no usable window opens nothing
+    there. The page load's own call stays a text check, as it sits in connectedCallback. Traceback's use of a
+    preset with no object (every object over the window) runs in test_guest_display.py."""
+    import json
+    import shutil
+    import subprocess
     panel = (WWW / "panel.js").read_text(encoding="utf-8")
     assert 'if (reqView === "traceback") this._tracebackWindow(q);' in panel
-    assert 'if(q.get("view") === "traceback" && this._tracebackWindow(q)){' in panel
-    assert "this.state._tracebackPreset = { start_ms: Math.round(a * 1000), end_ms: Math.round(b * 1000) };" in panel
-    tb = (WWW / "views" / "traceback.js").read_text(encoding="utf-8")
-    # A window with no object: every object over it (the guest report's preset keeps its one object).
-    assert "if (Number.isFinite(s0) && Number.isFinite(s1)) {" in tb
-    assert 'tb.filterKey = _preset.key ? String(_preset.key) : null;' in tb
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    res = subprocess.run([node, str(ROOT / "tests" / "js" / "panel_poll.mjs"), str(WWW).replace("\\", "/")],
+                         capture_output=True, text=True, encoding="utf-8", timeout=120)
+    lines = [ln for ln in res.stdout.strip().splitlines() if ln.startswith("{")]
+    assert lines, res.stderr[-3000:]
+    cases = json.loads(lines[-1])["cases"]
+    for name in ("a Traceback link opens Traceback on that window", "a Traceback link with no usable window opens nothing there"):
+        assert cases.get(name) == "ok", (name, cases.get(name))
 
 
 # ── settings ────────────────────────────────────────────────────────────────

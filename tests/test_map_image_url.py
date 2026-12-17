@@ -54,19 +54,27 @@ def test_only_the_helper_builds_map_image_urls():
 
 
 def test_helper_hands_out_the_signed_link():
-    """The helper returns the backend's signed link and builds nothing."""
+    """The helper returns the backend's signed link and builds nothing. tests/js/map_image_urls.mjs lifts the helper,
+    the map list read and the renewal from panel.js (T0389): the list sets the links, new signatures are swapped in,
+    and a changed picture reads the map list again (issue #62), or waits mid-edit in Mapping. A helper that builds a
+    path, or a renewal that skips a changed picture, fails a case."""
+    import json
+    import shutil
+    import subprocess
+
+    import pytest
     src = _PANEL.read_text(encoding="utf-8", errors="replace")
-    assert "function mapImageUrl(" in src, "panel.js lost the mapImageUrl helper"
-    body = src[src.index("function mapImageUrl("):]
-    body = body[:body.index("\n}\n") + 3]
-    assert "_mapImageUrls[map.id]" in body
     # The links arrive from maps_list and maps_image_urls, and nothing else sets them.
     assert src.count("_mapImageUrls = ") == 4, "declared once, set by maps_list and by the renewal (in full, or kept per map mid-edit)"
-    assert "_mapImageUrls = res.image_urls" in src
-    renew = src[src.index("async _renewMapImageUrls("):src.index("async _getMapsList(")]
-    assert "padspan_ha/maps_image_urls" in renew and "_mapImageUrls = fresh" in renew
-    # A changed picture re-reads the map list, so its size and picture match (issue #62).
-    assert "this._getMapsList(false)" in renew
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    res = subprocess.run([node, str(Path(__file__).parent / "js" / "map_image_urls.mjs"), str(_WWW / "padspan-ha")],
+                         capture_output=True, text=True, encoding="utf-8", timeout=60)
+    lines = [ln for ln in res.stdout.strip().splitlines() if ln.startswith("{")]
+    assert lines, res.stderr[-3000:]
+    out = json.loads(lines[-1])
+    assert len(out["cases"]) == 6 and not out["failures"], out
 
 
 def test_the_backend_versions_the_link():

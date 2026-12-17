@@ -257,4 +257,35 @@ check("a failed poll leaves the device dialog as it was", (await poll("overview"
   }
 }
 
+// ── Yesterday at home's link while PadSpan is open (panel.js _urlLinks, _tracebackWindow): ?view=traceback&from=&to=
+// (epoch seconds) opens Traceback with that window as its one-shot preset; a link with no usable window opens
+// nothing there (T0389). ────────────────────────────────────────────────────────────────────────────────────────
+{
+  const uh = src.indexOf("  _urlLinks(){");
+  const ut = src.indexOf("\n  /** ?view=maps&robot=refit", uh);
+  const wh = src.indexOf("  _tracebackWindow(q){");
+  const wt = src.indexOf("\n  }\n", wh);
+  if (uh < 0 || ut < 0 || wh < 0 || wt < 0) failures.push("lift: _urlLinks or _tracebackWindow not found");
+  else {
+    const window0 = globalThis.window;
+    const L = new Function("_VIEW_PATHS", `return class L {${src.slice(uh, ut)}\n${src.slice(wh, wt + 4)}}`)({ traceback: "./views/traceback.js" });
+    const follow = (search) => {
+      globalThis.window = { location: { search, pathname: "/padspan-ha", href: "http://ha/padspan-ha" + search } };
+      const p = new L();
+      const opened = [];
+      p.state = {};
+      p._openCountedView = (v) => opened.push(v);
+      p._robotRefitLink = () => false;
+      p._openPage = () => opened.push("page");
+      p._urlLinks();
+      return [p.state._tracebackPreset || null, opened];
+    };
+    check("a Traceback link opens Traceback on that window",
+      follow("?view=traceback&from=1000&to=2000"), [{ start_ms: 1000000, end_ms: 2000000 }, ["traceback"]]);
+    check("a Traceback link with no usable window opens nothing there",
+      [follow("?view=traceback&from=abc&to=2000"), follow("?view=traceback&from=0&to=5")], [[null, []], [null, []]]);
+    globalThis.window = window0;
+  }
+}
+
 console.log(JSON.stringify({ cases, failures }));
