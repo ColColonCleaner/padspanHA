@@ -418,6 +418,20 @@ def test_tell_a_person_through_the_panel_off_is_what_it_was(result) -> None:
                        "announceOff": 0}, t
 
 
+def test_the_panel_hands_the_atlas_its_switches(result) -> None:
+    """The host the panel hands buildLightsMapCard (kept by the harness's load hook, T0389): the Alerts banner's pulse
+    only while atlas_alert_pulse is on; the heatmap chip only on Pro (or the Climate map add-on) with the heatmap on;
+    the settings' tier; and the robot vacuum's link in the 3D house's settings. A mutant on any of these reads changes
+    this (test_alert_pulse.py, test_atlas_heatmap.py, test_lights_free_gate.py, test_robovac_card.py)."""
+    h = result["hostOpts"]
+    off = {"alertPulse": False, "onHeatmap": "object", "tier": "free", "robot": None}
+    assert h == {
+        "hooked": True, "plain": off, "pulse": {**off, "alertPulse": True},
+        "heatPro": {**off, "onHeatmap": "function", "tier": "pro"}, "heatOff": {**off, "tier": "pro"}, "heatFree": off,
+        "robot": {**off, "robot": True}, "robotOff": {**off, "robot": False},
+    }, h
+
+
 def test_the_trial_card_under_the_free_map_is_offered_once_per_home(result) -> None:
     """The 90-day trial's card on the Atlas (lights_panel.js _trialCard): no key, or only an add-on key, is offered the
     trial; a home that had its trial (the backend's trial_had) is not, an add-on key's home after its trial too (review of

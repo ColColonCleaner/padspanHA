@@ -598,6 +598,27 @@ await tryCase("live: on the sidebar, one read serves both views at Overview's in
   check("live: on the sidebar, one read serves both views at Overview's interval, through the same reader; none while off",
     one === 1 && shared === 1 && next === 2 && offReads === 0 && offLayer === 0 && !!off.svg, { one, shared, next, offReads, offLayer });
 });
+await tryCase("live: a linked robot vacuum is read with people and tags off, below Pro, wherever the add-on reaches; never without it", async () => {
+  // The owner, 2026-11-24: the hold must always be possible. Robot Vacuum Import on: the snapshot is read for the robot
+  // alone; people and tags keep their Pro switches (test_robovac_card.py, T0389).
+  const ROBOT = { atlas_3d_people: false, atlas_3d_tags: false, vacuum_import_enabled: true };
+  const readsFor = async (h, tier, more = {}) => {
+    reads = 0; SCREEN.dropReads();
+    const now = Date.now, later = now() + 60000;
+    Date.now = () => later;                                       // past the last case's shared read
+    card({ house3d: h, tier, more }); await settle(); await sleep(5);
+    Date.now = now;
+    return reads;
+  };
+  const free = await readsFor(H3(false, ROBOT), "free");
+  const sale = await readsFor(H3(false, ROBOT), "free", { addonsOnSale: ["vacuum"] });   // the add-on on sale, not bought
+  const unlinked = await readsFor(H3(false, { ...ROBOT, vacuum_import_enabled: false }), "free");
+  // Below Pro with Show people and Show tags ticked: the robot's read draws neither.
+  const asked = await readsFor(H3(false, { ...ROBOT, atlas_3d_people: true, atlas_3d_tags: true }), "free");
+  const drawn = AB.liveLayer("atlas").state().map(i => i.key).filter(k => k !== "vacuum");
+  check("live: a linked robot vacuum is read with people and tags off, below Pro, wherever the add-on reaches; never without it",
+    free === 1 && sale === 0 && unlinked === 0 && asked === 1 && drawn.length === 0, { free, sale, unlinked, asked, drawn });
+});
 await tryCase("live: device codes hidden or zoomed out, a tag keeps its name drawn; hidden, the scanners' squares go too", async () => {
   SCREEN.dropReads();
   const h = H3(false, { atlas_3d_people: true, atlas_3d_tags: true });

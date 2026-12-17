@@ -1350,12 +1350,14 @@ def test_the_tip_is_for_a_house_with_people_on_the_map_and_somewhere_for_a_messa
 # ── the panel: off is what it was ───────────────────────────────────────────
 
 def test_the_panel_fetches_tell_js_only_from_the_atlas_page_and_only_while_it_is_on() -> None:
+    """The panel's own gate RUNS in tests/js/lights_panel_lifecycle.mjs (test_lights_panel_lifecycle.py's Tell a person
+    test): off, or on where the licence lacks it, the panel hands no host. A mutant that drops the licence check, or
+    the gate in _tell(), fails it (T0389). What stays text: which file imports tell.js, and how each map takes the
+    host's tell, which no harness mounts with a person's card."""
     users = [p.relative_to(_WWW).as_posix() for p in _WWW.rglob("*.js")
              if "vendor" not in p.parts and re.search(r"import\(`[^`]*tell\.js", p.read_text(encoding="utf-8"))]
     assert users == ["lights_panel.js"], users
     lp = (_WWW / "lights_panel.js").read_text(encoding="utf-8").replace("\r\n", "\n")
-    assert "if(this.state._tellOn !== true) return null;" in lp
-    assert "if (s.tell_enabled !== undefined) this.state._tellOn = s.tell_enabled === true && s.tell_allowed === true;" in lp
     assert lp.count("import(`./views/tell.js${STAMP}`)") == 1 and "const load = ()=>import(`./views/tell.js${STAMP}`);" in lp
     # The cards take the host's word for it: none handed in, nothing drawn or asked.
     flat = (_WWW / "views" / "atlas_aboard.js").read_text(encoding="utf-8")

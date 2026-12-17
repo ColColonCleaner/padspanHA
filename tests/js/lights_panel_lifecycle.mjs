@@ -20,6 +20,7 @@
 // usage: lights_panel_lifecycle.mjs <www/padspan-ha dir>
 // prints one JSON line: { scenarios: [...], failures: [...], blip: {...}, restart: {...} }
 
+import * as nodeModule from "node:module";
 import { pathToFileURL } from "node:url";
 import { join } from "node:path";
 import { install, flush } from "./dom_shim.mjs";
@@ -27,6 +28,20 @@ import { fakeConnection } from "./fake_ha_connection.mjs";
 
 const WWW = process.argv[2];
 if (!WWW) { console.error("usage: lights_panel_lifecycle.mjs <www/padspan-ha dir>"); process.exit(2); }
+
+// The host the panel hands the Atlas card, kept as it arrives (T0389): the load hook adds one line at the top of
+// views/lights_map.js's buildLightsMapCard that keeps its argument. Nothing else in the module changes.
+const atlasHosts = [];
+globalThis.__atlasHosts = atlasHosts;
+if (typeof nodeModule.registerHooks === "function") {
+  nodeModule.registerHooks({ load(url, context, nextLoad) {
+    const r = nextLoad(url, context);
+    if (!/\/views\/lights_map\.js(\?|$)/.test(url)) return r;
+    const s = typeof r.source === "string" ? r.source : Buffer.from(r.source).toString("utf-8");
+    const head = "export function buildLightsMapCard(hostIn){";
+    return s.includes(head) ? { ...r, source: s.replace(head, `${head} globalThis.__atlasHosts.push(hostIn);`) } : r;
+  } });
+}
 
 install(globalThis);
 
@@ -1226,4 +1241,34 @@ if (Cls) {
   } catch (e) { fail("trial card", "lifecycle", e); }
 }
 
-process.stdout.write(JSON.stringify({ scenarios, failures, blip, weatherKept, restart, emergency, emerg2, emerg3, emerg4, savedFloor, alarm, roomCtl, energy, robot, tell, trial }) + "\n", () => process.exit(failures.length ? 1 : 0));   // exit only once the result is written (a pipe holds 64 KiB)
+// ── The host the panel hands the Atlas card, from its settings (T0389) ──────
+// The Alerts banner's pulse, the heatmap chip, the tier and the robot vacuum's link, each read from the panel's
+// settings and handed on; the load hook above keeps each host buildLightsMapCard gets.
+const hostOpts = {};
+if (Cls) {
+  const open = async (more = {}) => {
+    const hass = makeHass({ settings: { ...BASE, atlas_layout_v2: true, ...more } });
+    const el = new Cls();
+    el.connectedCallback();
+    el.hass = hass;
+    atlasHosts.length = 0;
+    await el._boot(); await flush(); await flush();
+    el._render(); await flush(); await flush();
+    const h = atlasHosts[atlasHosts.length - 1] || null;
+    el.disconnectedCallback(); document.body.children.length = 0;
+    return h && { alertPulse: h.alertPulse === true, onHeatmap: typeof h.onHeatmap, tier: h.tier,
+      robot: h.house3d && h.house3d.settings ? h.house3d.settings.vacuum_import_enabled === true : null };
+  };
+  try {
+    hostOpts.hooked = typeof nodeModule.registerHooks === "function";
+    hostOpts.plain = await open({ tier: "free" });
+    hostOpts.pulse = await open({ tier: "free", atlas_alert_pulse: true });
+    hostOpts.heatPro = await open({ tier: "pro", pro_has_key: true, atlas_heatmap_enabled: true });
+    hostOpts.heatOff = await open({ tier: "pro", pro_has_key: true, atlas_heatmap_enabled: false });
+    hostOpts.heatFree = await open({ tier: "free", atlas_heatmap_enabled: true });
+    hostOpts.robot = await open({ tier: "free", atlas_3d_enabled: false, vacuum_import_enabled: true });
+    hostOpts.robotOff = await open({ tier: "free", atlas_3d_enabled: false, vacuum_import_enabled: false });
+  } catch (e) { fail("host options", "lifecycle", e); }
+}
+
+process.stdout.write(JSON.stringify({ scenarios, failures, blip, weatherKept, restart, emergency, emerg2, emerg3, emerg4, savedFloor, alarm, roomCtl, energy, robot, tell, trial, hostOpts }) + "\n", () => process.exit(failures.length ? 1 : 0));   // exit only once the result is written (a pipe holds 64 KiB)

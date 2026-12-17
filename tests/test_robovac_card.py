@@ -161,16 +161,23 @@ def test_the_card_calls_only_the_backend_never_the_robot():
 
 def test_the_robot_is_drawn_whenever_its_link_is_on():
     """The owner, 2026-11-24: the hold must always be possible. With Robot Vacuum Import on, the flat Atlas and
-    the 3D house read the snapshot for the robot alone; people and tags keep their own switches."""
+    the 3D house read the snapshot for the robot alone; people and tags keep their own switches.
+
+    RUN for the flat Atlas (tests/js/atlas_gets_la.mjs, its "a linked robot vacuum is read" case, T0389): read below
+    Pro with people and tags off, never without the add-on or the link, and below Pro no person or tag drawn though
+    their switches are on. A mutant without the robot's read, without hostVacuum, or without the Pro gate on people
+    and tags fails it. The sidebar panel hands the 3D house's settings the link (tests/js/lights_panel_lifecycle.mjs,
+    test_lights_panel_lifecycle.py test_the_panel_hands_the_atlas_its_switches). What stays text below: the 3D house's
+    robot option and live_aboard.js's reader choice, which no harness mounts with a robot."""
+    if _NODE is None:
+        pytest.skip("node is not installed")
+    r = subprocess.run([_NODE, str(Path(__file__).parent / "js" / "atlas_gets_la.mjs"), str(_WWW)], capture_output=True,
+                       text=True, encoding="utf-8", timeout=300)
+    out = json.loads([ln for ln in r.stdout.splitlines() if ln.startswith("{")][-1])
+    name = [k for k in out["cases"] if k.startswith("live: a linked robot vacuum is read")]
+    assert len(name) == 1 and out["cases"][name[0]] is True, [f for f in out["failures"] if f["name"] in name]
     lm = _src("lights_map.js")
-    # Where this install has the Robot vacuum add-on (hostVacuum: everyone's until it is on sale; test_free_basics_dec1).
-    assert '|| (abSet.vacuum_import_enabled === true && hostVacuum(host))));' in lm
     assert 'robot: h3.settings.vacuum_import_enabled === true && hostVacuum(host) && h3.people ? abReader(h3.people) : null,' in lm
-    # People and tags keep exactly their old gate (Pro), the robot's own read or not (review, 2026-11-24).
-    assert "people: abPro && abSet.atlas_3d_people === true, tags: abPro && abSet.atlas_3d_tags === true," in lm
-    assert 'const abPro = tierAtLeast(host.tier, "pro");' in lm
-    lp = (_WWW / "lights_panel.js").read_text(encoding="utf-8")
-    assert "vacuum_import_enabled: s.vacuum_import_enabled," in lp
     la = _src("live_aboard.js")
     assert la.count("on(p.tags) ? p.tags : on(p.robot) ? p.robot : null;") == 2
 

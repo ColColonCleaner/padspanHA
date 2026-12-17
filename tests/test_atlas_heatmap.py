@@ -64,14 +64,14 @@ def test_its_errors_are_attributed() -> None:
 
 
 def test_off_by_default_in_both_hosts() -> None:
+    """RUN for the sidebar panel (tests/js/lights_panel_lifecycle.mjs, test_lights_panel_lifecycle.py
+    test_the_panel_hands_the_atlas_its_switches, T0389): no heatmap chip until it is on in Settings, and on, only on
+    Pro or with the Climate map add-on. A mutant that drops either check fails it. What stays text: the remembered
+    kind's read, and Mapping's host in maps.js, which no harness mounts."""
     panel = (_WWW / "lights_panel.js").read_text(encoding="utf-8")
     maps = (_VIEWS / "maps.js").read_text(encoding="utf-8")
     assert "localStorage.getItem(LS_HEAT)||null" in panel
     assert "heatmap: _heatPro(ctx) ? (mapState._lightsHeatmap || null) : null," in maps
-    lp = (_WWW / "lights_panel.js").read_text(encoding="utf-8")
-    assert "onHeatmap: !this._heatmapPro() ? null :" in lp, "no chip until it is turned on in Settings"
-    # PadSpan Pro's or the Climate map add-on's (editions.js addonAllowed; tests/test_addon_gates.py).
-    assert 'return this._addon("climate") && !!this.state._heatmapOn;' in lp, "PadSpan Pro's or the add-on's"
     assert 'return _addonAllowed(s, "climate") && s.atlas_heatmap_enabled === true;' in maps
     st = (_WWW / "views" / "settings.js").read_text(encoding="utf-8").replace("\r\n", "\n")
     assert 'if (addonAllowed(settings, "climate")) {\n  const heatRow' in st, "no Settings row without Pro or the add-on"

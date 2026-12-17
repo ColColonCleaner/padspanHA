@@ -1509,10 +1509,13 @@ console.log(JSON.stringify({ rowClicked }));
 
 def test_both_hosts_pass_the_tier():
     """The gate is only as good as its callers: both hosts hand settings.tier
-    to gatherLights and to the card, and neither re-derives the ladder."""
+    to gatherLights and to the card, and neither re-derives the ladder.
+
+    The sidebar panel's tier to the card RUNS in tests/js/lights_panel_lifecycle.mjs (test_lights_panel_lifecycle.py
+    test_the_panel_hands_the_atlas_its_switches, T0389): a mutant that drops its read of settings.tier fails it. What
+    stays text: the tier with the add-ons into gatherLights in both hosts, and Mapping's host."""
     panel = (_WWW / "lights_panel.js").read_text(encoding="utf-8")
     maps = (_VIEWS / "maps.js").read_text(encoding="utf-8")
-    assert "this.state._tier" in panel and "tier: this.state._tier" in panel
     # gatherLights gets the tier with the install's add-ons (Advanced smart lighting: lights_map.js designUnlocked).
     assert "gatherLights(this._hass?.states||{}, reg.areaMap, this.state._shapeOverrides, { tier: this.state._tier, addons: this.state._addons }, reg.platformMap, this.state._typeOverrides, reg.pairMap, reg.manufacturerMap, undefined, false, this.state._motionReconnects," in panel
     assert "gatherLights(ctx.hass?.states || {}, reg.areaMap, shapeOverrides, { tier, addons: ctx.state.settings?.addons_licensed }, reg.platformMap, typeOverrides, reg.pairMap, reg.manufacturerMap,\n    undefined, false, ctx.state._motionReconnects," in maps
