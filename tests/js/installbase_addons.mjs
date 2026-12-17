@@ -68,6 +68,12 @@ const USAGE = {
 const stats = (usage) => ({
   generated: "2026-11-25T12:00:00", window_days: 30, installs: { reporting_window: 6 }, pings: {},
   dist: { version: { "0.38.300": 6 } }, usage, addons: ADDONS,
+  // Three installs for the Installs table (stats.php `table`): the shared sortable table with its filter.
+  table: [
+    { id: "aa11bb22", first: "2026-10-01", last: "2026-11-25", days: 40, stage: "", version: "0.38.300", ha: "2026.11", tier: "pro", scanners: 9, floors: 3, rooms: 20, maps: 3, cal: 600, irks: 2, irks_resolving: 2, objects: 300, identified: 30, pbd: 0, uptime: "2d", flags: [] },
+    { id: "cc33dd44", first: "2026-11-20", last: "2026-11-25", days: 5, stage: "", version: "0.38.290", ha: "2026.10", tier: "free", scanners: 2, floors: 1, rooms: 4, maps: 1, cal: 0, irks: 0, irks_resolving: 0, objects: 40, identified: 0, pbd: 1, bermuda: true, uptime: "5h", flags: [] },
+    { id: "ee55ff66", first: "2026-11-01", last: "2026-11-24", days: 18, stage: "", version: "0.38.300", ha: "2026.11", tier: "free", scanners: 4, floors: 2, rooms: 9, maps: 2, cal: 80, irks: 1, irks_resolving: 0, objects: 120, identified: 5, pbd: 0, uptime: "1d", flags: [] },
+  ],
 });
 let STATS = stats(USAGE);
 const ctx = (mode) => ({
@@ -108,6 +114,36 @@ check("licence: by its plain word", labels.includes("An add-on key") && labels.i
 const alarmKeys = cellRow("Alarm & security");
 check("keys: each add-on held, by time left", !!alarmKeys && alarmKeys[1] === "2" && alarmKeys.length === 9, alarmKeys);
 check("keys: Pro over a kept key is said", (sec ? sec.textContent : "").includes("1 on Pro over a kept add-on key (a trial or a Pro invite's year)"));
+// The keys table is the shared sortable table (views/data_table.js): a click on a count's header sorts by it,
+// largest first, and a second click turns the order round.
+const keysTable = sec ? sec.querySelectorAll("table").find(tb => tb.querySelectorAll("tr").some(r => (r.children[0] || {}).textContent === "Alarm & security")) : null;
+const colOf = (tb, i) => (tb.querySelector("tbody") || { children: [] }).children
+  .map(r => Number(String((r.children[i] || {}).textContent).replace(/[,%]/g, "")));
+const th1 = keysTable ? keysTable.querySelectorAll("th").find(h => h.getAttribute("data-sort-key") === "1") : null;
+if (th1) th1.dispatchEvent(new Event("click"));
+const down = keysTable ? colOf(keysTable, 1) : [];
+if (th1) th1.dispatchEvent(new Event("click"));
+const upward = keysTable ? colOf(keysTable, 1) : [];
+check("keys: a header click sorts by that count, largest first, then the other way",
+  !!th1 && down.length > 1 && down.every((v, i) => i === 0 || down[i - 1] >= v) && upward.every((v, i) => i === 0 || upward[i - 1] <= v)
+  && th1.getAttribute("aria-sort") === "ascending", { down, upward, sort: th1 && th1.getAttribute("aria-sort") });
+// The Installs table: newest report first as stats.php sends it, a click on "days" sorts by it, each header keeps
+// what its column means as its tooltip, and the filter narrows the rows that sort.
+const instSec = root ? root.querySelectorAll(".ib-sec").find(s => (s.querySelector(".ib-h") || {}).textContent === "Installs") : null;
+const instTable = instSec ? instSec.querySelector("table") : null;
+const idsOf = () => instTable ? (instSec.querySelector("table").querySelector("tbody") || { children: [] }).children.map(r => r.children[0].textContent) : [];
+const before = idsOf();
+const daysTh = instTable ? instTable.querySelectorAll("th").find(h => h.getAttribute("data-sort-key") === "days") : null;
+if (daysTh) daysTh.dispatchEvent(new Event("click"));
+const byDays = idsOf();
+check("installs: drawn in stats.php's order, then by days, most first, on a header click",
+  before.join() === "aa11bb22,cc33dd44,ee55ff66" && byDays.join() === "aa11bb22,ee55ff66,cc33dd44", { before, byDays });
+check("installs: a header keeps what its column means as its tooltip",
+  !!daysTh && daysTh.getAttribute("title") === "Days it has sent a report", daysTh && daysTh.getAttribute("title"));
+const filter = instSec ? instSec.querySelector(".ib-filter") : null;
+if (filter) { filter.value = "bermuda"; filter.dispatchEvent(new Event("input")); }
+const filtered = instSec && instSec.querySelector("table") ? (instSec.querySelector("table").querySelector("tbody") || { children: [] }).children.map(r => r.children[0].textContent) : [];
+check("installs: the filter reads what each cell shows", filtered.join() === "cc33dd44", filtered);
 const up = cellRow("An add-on key → Pro, a year");
 check("changes: add-on key to Pro, latest and across reports", !!up && up[1] === "1" && up[2] === "1", up);
 const fa = cellRow("Free → An add-on key");
