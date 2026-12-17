@@ -128,7 +128,7 @@ def test_the_panels_parts_set_clear_and_take_a_pins_value_only_on_set():
                        text=True, encoding="utf-8", timeout=120)
     assert r.returncode == 0, r.stderr
     out = json.loads(r.stdout.strip().splitlines()[-1])
-    assert len(out["cases"]) == 9 and all(out["cases"].values()), out["failures"]
+    assert len(out["cases"]) == 12 and all(out["cases"].values()), out["failures"]
 
 
 def test_a_pins_strength_comes_from_its_known_distances():

@@ -42,19 +42,27 @@ function btn(label, onClick) {
 export function strengthRow(ctx, key, { pinned = false } = {}) {
   const row = mk("div", { "data-tx-strength": key, class: "muted", style: "display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:10px;padding-left:16px" });
   const said = mk("span");
-  const input = mk("input", { type: "number", step: "1", min: "-100", max: "-20", placeholder: "-59",
+  const input = mk("input", { type: "number", step: "1", min: "-100", max: "-20", placeholder: "dBm",
                               "aria-label": t("Strength at 1m in dBm"), style: "width:58px;font-size:10px" });
   const note = mk("span");
+  // A page that draws this row again at each update (Beacon Tune follows every poll) gets back what the box held:
+  // a value worked out or typed and not yet kept (ctx.state._txPending), else the device's kept value.
+  const pending = (ctx.state._txPending = ctx.state._txPending || {});
+  input.addEventListener("input", () => { pending[key] = { value: input.value, note: "" }; });
   const paint = (st) => {
     const own = st && st.devices ? st.devices[key] : undefined;
-    said.textContent = own !== undefined && own !== null
+    const kept = own !== undefined && own !== null;
+    said.textContent = kept
       ? t("Strength at 1m: {v} dBm, set for this device", { v: own })
       : t("Strength at 1m: from its advert, its type or the house");
-    clear.hidden = own === undefined || own === null;
+    clear.hidden = !kept;
+    if (pending[key]) { input.value = pending[key].value; note.textContent = pending[key].note; }
+    else input.value = kept ? String(own) : "";
   };
   const send = async (value) => {
     try {
       ctx.state._txStrength = await ctx.actions.wsCall("padspan_ha/tx_strength_device_set", { key, rssi_1m: value });
+      delete pending[key];
       note.textContent = "";
       paint(ctx.state._txStrength);
     } catch (err) {
@@ -75,6 +83,7 @@ export function strengthRow(ctx, key, { pinned = false } = {}) {
         if (r && r.rssi_1m !== null && r.rssi_1m !== undefined) {
           input.value = String(r.rssi_1m);
           note.textContent = t("Worked out from what its receivers hear at its pin: press Set to keep it.");
+          pending[key] = { value: input.value, note: note.textContent };
         } else {
           note.textContent = t("Too few receivers hear it on its floor to work it out.");
         }

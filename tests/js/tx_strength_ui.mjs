@@ -60,14 +60,25 @@ button(row, "From its pin").click();
 await flush();
 check("row: From its pin fills the box and says to press Set; nothing is kept yet",
   input.value === "-64.5" && words(row).includes("press Set to keep it") && server.devices["ble:AA"] === undefined, { v: input.value });
+// The page draws the row again at its next update (Beacon Tune follows every poll): the value worked out and not
+// yet kept stays in the box, with its note (the operator's report of 2026-12-16: it showed -59 again).
+const again = TXS.strengthRow(ctx, "ble:AA", { pinned: true });
+check("row: drawn again before Set, the worked-out value and its note stay",
+  again.querySelector("input").value === "-64.5" && words(again).includes("press Set to keep it"),
+  { v: again.querySelector("input").value });
 button(row, "Set").click();
 await flush();
+const afterSet = TXS.strengthRow(ctx, "ble:AA", { pinned: true });
+check("row: drawn again after Set, the box holds the kept value, never a placeholder",
+  afterSet.querySelector("input").value === "-64.5" && afterSet.querySelector("input").getAttribute("placeholder") === "dBm"
+  && !words(afterSet).includes("press Set to keep it"), { v: afterSet.querySelector("input").value });
 check("row: Set keeps the value, and the row says so",
   server.devices["ble:AA"] === -64.5 && words(row).includes("Strength at 1m: -64.5 dBm, set for this device") && !button(row, "Clear").hidden,
   words(row));
 button(row, "Clear").click();
 await flush();
 check("row: Clear removes it", server.devices["ble:AA"] === undefined && button(row, "Clear").hidden === true);
+check("row: drawn again after Clear, the box is empty", TXS.strengthRow(ctx, "ble:AA", { pinned: true }).querySelector("input").value === "");
 const plain = TXS.strengthRow(ctx, "ble:BB");
 check("row: a device that is not pinned has no From its pin", !button(plain, "From its pin"));
 
