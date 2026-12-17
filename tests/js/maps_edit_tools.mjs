@@ -264,4 +264,48 @@ for (const [complexity, step, want] of [["advanced", 2, "measure"], ["advanced",
     JSON.stringify(offered) === JSON.stringify(["binary_sensor.bath", "binary_sensor.front", "binary_sensor.garage", "binary_sensor.patio"]), offered);
 }
 
+// ── The wall tool's rows: Door only on a wall with no linked sensor, Invert only on one linked to a contact sensor (a
+// lock reads locked or unlocked), Invert sends the wall's own record in metres with the reading flipped, and Cancel
+// on a door being marked clears both pieces of its state. ────────────────────────────────────────────────────────
+{
+  const ctx = makeCtx("advanced");
+  const W = (id, name, extra, y) => ({ id, name, floor_id: "main", material: "brick", attenuation_dbm: 6, points_m: [[1, y], [9, y]], ...extra });
+  const raw = [W("w1", "Plain wall", {}, 1), W("w2", "Front door", { linked_entity_id: "binary_sensor.front", invert_state: false, door_material: "wood" }, 3),
+    W("w3", "Lock wall", { linked_entity_id: "lock.front" }, 5)];
+  ctx.state.model = { ...ctx.state.model, map_transforms: { m1: { origin_x_m: 0, origin_y_m: 0, scale_x_m: 10, scale_y_m: 8, rotation_rad: 0, shear_rad: 0 } },
+    rf_barriers_m: JSON.parse(JSON.stringify(raw)) };
+  const called = [];
+  ctx.actions.callWS = async (m) => { called.push(m); return {}; };
+  maps.render(ctx); await flush();
+  ctx.state.maps._mode = "barriers";
+  let root = maps.render(ctx); await flush();
+  const rowsWith = (label) => all(root, (n) => n.localName === "button" && /^(Door|Invert|Inverted)$/.test(textOf(n)) && textOf(n) === label)
+    .map((b) => ["Plain wall", "Front door", "Lock wall"].find((w) => textOf(b.parentNode).includes(w)) || "?");
+  check("wall rows: Door only on the wall with no linked sensor", JSON.stringify(rowsWith("Door")) === '["Plain wall"]', rowsWith("Door"));
+  check("wall rows: Invert only on the wall linked to a contact sensor", JSON.stringify(rowsWith("Invert")) === '["Front door"]', rowsWith("Invert"));
+  const inv = all(root, (n) => n.localName === "button" && textOf(n) === "Invert")[0];
+  if (inv) {
+    for (const f of (inv._listeners.click || []).slice()) await f({ stopPropagation() {} });
+    await flush();
+    const sentBar = called.filter((m) => m.type === "padspan_ha/fabric_rf_barrier_set").map((m) => m.barrier);
+    check("wall rows: Invert sends the wall's own record in metres, reading flipped",
+      JSON.stringify(sentBar) === JSON.stringify([{ ...raw[1], invert_state: true }]), sentBar);
+  }
+  root = maps.render(ctx); await flush();
+  const door = all(root, (n) => n.localName === "button" && textOf(n) === "Door")[0];
+  if (door) {
+    for (const f of (door._listeners.click || []).slice()) f({ stopPropagation() {} });
+    await flush();
+    root = maps.render(ctx); await flush();
+    const armed = [ctx.state.maps._doorMarkBarrierId, JSON.stringify(ctx.state.maps._doorMarkPts)];
+    const cancel = all(root, (n) => n.localName === "button" && textOf(n) === "Cancel"
+      && n.parentNode && /Marking a door\/window on "Plain wall"/.test(textOf(n.parentNode)))[0];
+    if (cancel) cancel.click();
+    await flush();
+    check("door marking: Door arms it on that wall, and Cancel clears both pieces",
+      JSON.stringify([armed, ctx.state.maps._doorMarkBarrierId, ctx.state.maps._doorMarkPts]) === JSON.stringify([["w1", "[]"], null, null]),
+      [armed, ctx.state.maps._doorMarkBarrierId, ctx.state.maps._doorMarkPts, !!cancel]);
+  }
+}
+
 console.log(JSON.stringify(results));

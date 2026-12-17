@@ -320,48 +320,47 @@ def test_the_door_segment_alone_carries_the_linked_entity_id():
         )
 
 
-def test_cancel_clears_both_pieces_of_door_marking_state():
-    src = _MAPS.read_text(encoding="utf-8", errors="replace")
-    block = src[src.index("const _cancelDoorMark"):]
-    block = block[:block.index("\n  };") + 5]
-    assert "_doorMarkBarrierId = null" in block and "_doorMarkPts = null" in block, block
+@pytest.fixture(scope="module")
+def edit_tools() -> dict:
+    """tests/js/maps_edit_tools.mjs draws Mapping → Edit's wall tool and presses its row buttons (T0389)."""
+    res = subprocess.run([_NODE, str(Path(__file__).parent / "js" / "maps_edit_tools.mjs"), str(_VIEWS)],
+                         capture_output=True, text=True, encoding="utf-8", timeout=120)
+    assert res.returncode == 0, res.stderr[-2000:]
+    return json.loads(res.stdout.strip().splitlines()[-1])
 
 
-def test_the_door_button_is_withheld_once_a_wall_is_already_a_door():
+def _ok(got: dict, name: str) -> None:
+    assert got.get(name, {}).get("ok") is True, (name, got.get(name))
+
+
+def test_cancel_clears_both_pieces_of_door_marking_state(edit_tools):
+    """Door arms the marking on its wall, and the panel's Cancel clears both the wall and the points."""
+    _ok(edit_tools, "door marking: Door arms it on that wall, and Cancel clears both pieces")
+
+
+def test_the_door_button_is_withheld_once_a_wall_is_already_a_door(edit_tools):
     """A barrier row only offers "Door" when it has no linked_entity_id yet
     — marking a second door out of an already-carved section is confusing,
     not harmful, so the button is hidden rather than merely discouraged."""
-    src = _MAPS.read_text(encoding="utf-8", errors="replace")
-    idx = src.index('doorBtn.title = t("Mark a door/window on this wall")')
-    gate = src[:idx][-400:]
-    assert "if(!bar.linked_entity_id){" in gate, gate
+    _ok(edit_tools, "wall rows: Door only on the wall with no linked sensor")
 
 
-def test_the_invert_button_only_offers_itself_for_a_linked_non_lock_barrier():
+def test_the_invert_button_only_offers_itself_for_a_linked_non_lock_barrier(edit_tools):
     """At least one real sensor (Upper Garage Car Door Contact) reports
     backwards -- the Invert toggle flips a barrier's open/closed reading.
     Locks read "locked"/"unlocked", not "on"/"off", so inverting one would
     be meaningless; the toggle must only appear for a linked door/window
     contact sensor."""
-    src = _MAPS.read_text(encoding="utf-8", errors="replace")
-    idx = src.index('invertBtn.title = t("This sensor reports backwards')
-    gate = src[:idx][-400:]
-    assert 'if(bar.linked_entity_id && !bar.linked_entity_id.startsWith("lock.")){' in gate, gate
+    _ok(edit_tools, "wall rows: Invert only on the wall linked to a contact sensor")
 
 
-def test_invert_button_flips_the_barriers_own_invert_state_by_id():
+def test_invert_button_flips_the_barriers_own_invert_state_by_id(edit_tools):
     """The toggle must update the barrier BY ID with its own raw record
     (from rf_barriers_m, in real metres) -- not the transformed row object
     _fabricWallsHere() builds for display, which only carries fractional
     map coordinates and would corrupt the wall's geometry if resent as
     points_m."""
-    src = _MAPS.read_text(encoding="utf-8", errors="replace")
-    idx = src.index('invertBtn.addEventListener("click"')
-    block = src[idx:]
-    block = block[:block.index("\n            });") + len("\n            });")]
-    assert "ctx.state.model?.rf_barriers_m || []).find(b => b.id === bar.id)" in block, block
-    assert "invert_state: !raw.invert_state" in block, block
-    assert "...raw" in block, block
+    _ok(edit_tools, "wall rows: Invert sends the wall's own record in metres, reading flipped")
 
 
 # ── Mapping → Lights: doors take no part in point-placement ─────────────────
