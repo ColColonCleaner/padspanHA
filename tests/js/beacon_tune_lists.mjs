@@ -435,4 +435,23 @@ const tile = obj("AA:00:00:00:00:05", "Keys Tile");
   check("scale gate: before the model has answered, nothing is blocked", says("pin", {}, false), false);
 }
 
+{
+  // The Cleanup card on Calibration → Model (T0389): an administrator's only, and shown only for a house with robot
+  // vacuum readings, its only evidence here; it asks the server for that evidence alone.
+  const model = async (admin, spots) => {
+    // One calibration point: the tab draws its points list, and the card after it.
+    const T = tab({ placed: [deck], unplaced: [], points: [{ id: "p1", room: "Kitchen", floor_id: "main", x_m: 1, y_m: 1, ts: 1, readings: {} }] });
+    const asked = [];
+    T.ctx.hass.user.is_admin = admin;
+    T.ctx.actions.callWS = async (m) => { asked.push(m); return m.type === "padspan_ha/cleanup_get" ? { robot_spots: spots } : {}; };
+    T.state._calib.tab = "model";
+    const root = CAL.render(T.ctx);
+    for (let i = 0; i < 4; i++) await flush();
+    const card = root.querySelectorAll("div").find((n) => n.getAttribute("data-cleanup") === "card");    return [!!card, card ? !card.hidden : null, asked.filter((m) => m.type === "padspan_ha/cleanup_get").map((m) => m.evidence_only)];
+  };
+  check("cleanup card: an administrator's, shown with robot vacuum readings", await model(true, 3), [true, true, [true]]);
+  check("cleanup card: hidden with no robot vacuum readings", await model(true, 0), [true, false, [true]]);
+  check("cleanup card: none for someone who is not an administrator, and nothing asked", await model(false, 3), [false, null, []]);
+}
+
 console.log(JSON.stringify({ cases, failures }));
