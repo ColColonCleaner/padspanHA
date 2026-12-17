@@ -217,6 +217,28 @@ await tryCase("floors: Other floors, faded ticked here: one floor chosen, the ot
   click(tickOf(k, "other_floors"));
   check("floors: Other floors, faded ticked here: one floor chosen, the others drawn faded at once", alone === 0 && faded > 0 && ghosts() === 0, { alone, faded, back: ghosts() });
 });
+await tryCase("floor chips: choosing a floor leaves the page where it is", async () => {
+  // T0389: the floor chips change the floor shown and scroll nothing on the page; each floor keeps its own camera.
+  kept.clear();
+  const view = newView();
+  const k = card(view, { slot: "flat-f" });
+  const proto = Object.getPrototypeOf(document.createElement("div"));
+  const scroll0 = proto.scrollIntoView;
+  let scrolled = 0;
+  proto.scrollIntoView = function () { scrolled++; };
+  const chips = k.c._all().filter((n) => n.localName === "button" && String(n.className || "").includes("lv-chipbtn floor"));
+  const chip = (idx) => chips.find((b) => b._floorIdx === idx);
+  try {
+    if (chip(1)) chip(1).click();
+    const first = [view.focusIdx, scrolled];
+    if (chip(0)) chip(0).click();
+    check("floor chips: choosing a floor leaves the page where it is",
+      chips.length >= 2 && JSON.stringify(first) === JSON.stringify([1, 0]) && view.focusIdx === 0 && scrolled === 0
+      && !!(view.cameras && view.cameras[1]), { chips: chips.length, first, now: view.focusIdx, scrolled, cameras: view.cameras });
+  } finally {
+    proto.scrollIntoView = scroll0;
+  }
+});
 await tryCase("shared: the 3D look's tick is the flat Map's, and the flat Map's is the 3D look's (one pref per screen)", async () => {
   kept.clear();
   // As Live Aboard's own list writes it (live_aboard.js toggleShow: SHOW.withTick into SHOW.prefKey(slot)).

@@ -216,12 +216,23 @@ def test_live_tracker_does_not_draw_with_this_renderer() -> None:
         assert all("buildIsoSVG" not in i for i in imported), name
 
 
+def _flat_show() -> dict:
+    """tests/js/atlas_flat_show.mjs: the sidebar's display card drawn and pressed (T0389)."""
+    if _NODE is None:
+        pytest.skip("node is not installed")
+    res = subprocess.run([_NODE, str(_ROOT / "tests" / "js" / "atlas_flat_show.mjs"), str(_WWW)],
+                         capture_output=True, text=True, encoding="utf-8", timeout=120)
+    lines = [ln for ln in res.stdout.strip().splitlines() if ln.startswith("{")]
+    assert lines, res.stderr[-3000:]
+    return json.loads(lines[-1])["cases"]
+
+
 def test_choosing_a_floor_leaves_the_page_where_it_is() -> None:
+    """A floor chip pressed changes the floor and scrolls nothing, each floor keeping its own camera (run in
+    tests/js/atlas_flat_show.mjs, T0389). The one scroll is when the page opens: run in tests/js/atlas_keep_card.mjs and
+    lights_panel_lifecycle.mjs."""
+    assert _flat_show().get("floor chips: choosing a floor leaves the page where it is") is True
     lm = (_VIEWS / "lights_map.js").read_text(encoding="utf-8").replace("\r\n", "\n")
-    i = lm.index("const switchTo = (idx) => {")
-    assert "scrollIntoView" not in lm[i:lm.index("\n      };\n", i)]
-    assert "chosenIntoView" not in lm[i:lm.index("\n      };\n", i)]
-    # The one scroll is when the page opens: run in tests/js/atlas_keep_card.mjs and lights_panel_lifecycle.mjs.
     assert lm.count("chosenIntoView(") == 2 and "scrollToChosen" not in (_VIEWS / "maps.js").read_text(encoding="utf-8")
 
 
@@ -551,9 +562,11 @@ def test_alone_gives_way_to_an_alarm_on_another_floor(tmp_path) -> None:
 
 
 def test_only_the_sidebar_atlas_draws_a_floor_alone() -> None:
+    # Run in tests/js/atlas_flat_show.mjs (T0389): the sidebar draws the chosen floor alone, unless this screen's ⋯
+    # list has "Other floors, faded" ticked, which draws the others faded at once.
+    assert _flat_show().get("floors: Other floors, faded ticked here: one floor chosen, the others drawn faded at once") is True
     src = (_VIEWS / "lights_map.js").read_text(encoding="utf-8")
-    # ... unless this screen's ⋯ list has "Other floors, faded" ticked; and the choice makes a new drawing.
-    assert 'focusAlone: DISPLAY && flatShow("other_floors") !== true' in src
+    # The choice is in the drawing's key, so it makes a new drawing (the stand-in page redraws anyway, so this stays text).
     assert "o.underlay ? o.underlay.length : 0, o.focusAlone])" in src     # 2026-11-16: a scan's furniture joins the underlay
     # Mapping's tools go by the faded floors (plate lookup, the door circle's toast).
     assert "focusAlone" not in (_VIEWS / "maps.js").read_text(encoding="utf-8")
