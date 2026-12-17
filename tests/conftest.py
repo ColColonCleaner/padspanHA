@@ -551,3 +551,10 @@ def maps_store_with(maps: list) -> Any:
 from custom_components.padspan_ha import device_tables as _device_tables  # noqa: E402
 
 _device_tables.load_tables()
+
+# The run's log: a line for each test with its result and time, a line every few seconds while a test runs, and the
+# longest test files first (tests/run_log.py, Projects T0389). Hooks in a conftest module are found by their names.
+from tests.run_log import (  # noqa: E402,F401
+    pytest_collection_modifyitems, pytest_configure, pytest_report_teststatus, pytest_runtest_logreport,
+    pytest_runtest_logstart, pytest_sessionfinish,
+)

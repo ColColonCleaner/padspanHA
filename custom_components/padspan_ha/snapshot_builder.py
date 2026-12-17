@@ -421,11 +421,26 @@ async def _findmy_step(hass: HomeAssistant, ble_by_addr: dict, canonical_by_addr
 SCREEN_SNAPSHOT_AGE_S = 4.5
 
 
+def screen_snapshot_age_s(hass: HomeAssistant) -> float:
+    """How old a shared build a screen takes: SCREEN_SNAPSHOT_AGE_S, snapshot_ttl_s, or the presence poll's interval
+    and a second, whichever is longest. The positions change only at each presence poll, so a build one poll old shows
+    the screen the same positions; at a 10 s poll, screens out of step started a build of about 0.4 s every 5 s between
+    the polls at the 4.5 s limit (Projects T0389 A188)."""
+    age = max(SCREEN_SNAPSHOT_AGE_S, snapshot_ttl_s(hass))
+    try:
+        interval = getattr((hass.data.get(DOMAIN) or {}).get("presence_coordinator"), "update_interval", None)
+        if interval is not None:
+            age = max(age, float(interval.total_seconds()) + 1.0)
+    except Exception:  # noqa: BLE001
+        _quiet_error("snapshot:screen_snapshot_age")
+    return age
+
+
 async def _screen_snapshot(hass: HomeAssistant) -> dict:
-    """The live snapshot for a screen: the shared build when it is under SCREEN_SNAPSHOT_AGE_S old (or longer, as
-    snapshot_ttl_s says), else _live_snapshot's."""
+    """The live snapshot for a screen: the shared build when it is under screen_snapshot_age_s old, else
+    _live_snapshot's."""
     cached = (hass.data.get(DOMAIN) or {}).get(_DATA_SNAPSHOT_CACHE)
-    if cached and (time.monotonic() - cached[0]) < max(SCREEN_SNAPSHOT_AGE_S, snapshot_ttl_s(hass)):
+    if cached and (time.monotonic() - cached[0]) < screen_snapshot_age_s(hass):
         return cached[1]
     return await _live_snapshot(hass)
 

@@ -56,6 +56,23 @@ async def test_a_longer_limit_from_the_settings_still_holds_for_a_screen(monkeyp
     assert (await SB._screen_snapshot(_hass(5.0)))["tag"] == "shared" and made == []
 
 
+async def test_a_screen_takes_a_build_one_presence_poll_old(monkeypatch) -> None:
+    """At a 10 s presence poll, a build 8 s old still shows the poll's positions, so a screen takes it; one 11.5 s
+    old is past the next poll, and a screen builds."""
+    from datetime import timedelta
+    made = _builds(monkeypatch)
+    hass = _hass(8.0)
+    hass.data[DOMAIN]["presence_coordinator"] = SimpleNamespace(update_interval=timedelta(seconds=10))
+    assert SB.screen_snapshot_age_s(hass) == 11.0
+    assert (await SB._screen_snapshot(hass))["tag"] == "shared" and made == []
+    hass = _hass(11.5)
+    hass.data[DOMAIN]["presence_coordinator"] = SimpleNamespace(update_interval=timedelta(seconds=10))
+    assert (await SB._screen_snapshot(hass))["tag"] == "new" and made == [1]
+    hass = _hass(3.0)
+    hass.data[DOMAIN]["presence_coordinator"] = SimpleNamespace(update_interval=timedelta(seconds=2))
+    assert SB.screen_snapshot_age_s(hass) == 4.5      # a short poll keeps the screen's own limit
+
+
 async def test_the_panel_asks_for_the_screen_s_snapshot() -> None:
     hass = _hass(None)
     asked = []

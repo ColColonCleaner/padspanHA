@@ -19,10 +19,13 @@
       "room_confidence": 1.0,
       "rssi_margin_confidence": 1.0,
       "room_unsure": "far_fingerprint",
-      "knn_confidence": 1.0,
-      "x_m": 13.167,
-      "y_m": 5.607,
+      "knn_confidence": 0.091,
+      "x_m": 3.814,
+      "y_m": 6.161,
       "floor_id": "__outside__",
+      "room_scores": {
+       "Loft": 1.0
+      },
       "_source_rssi": {
        "AA:00:00:00:00:03": -90.0716522,
        "AA:00:00:00:00:01": -90.8714476,
@@ -44,7 +47,8 @@
        "AA:00:00:00:00:06": 8.1,
        "AA:00:00:00:00:05": 3.8,
        "AA:00:00:00:02:01": 0.7
-      }
+      },
+      "outside": false
      },
      "state": {
       "_last_seen": 10602.5,
@@ -57,6 +61,19 @@
       "_confirmed_room": "Garden",
       "_room_confidence": 1.0,
       "_rssi_margin_confidence": 1.0,
+      "_knn_position": {
+       "x_m": 3.814,
+       "y_m": 6.161,
+       "floor_id": "upper",
+       "confidence": 0.091,
+       "nearest_room": "Loft",
+       "room_scores": {
+        "Loft": 1.0
+       },
+       "k_used": 3,
+       "shared_scanners": 2
+      },
+      "_smooth_xy": [3.81427444, 6.16109302, 0.0404650294, 0.0579496642, 0],
       "_room_unsure": "far_fingerprint",
       "_unsure_run": ["Garden", 13],
       "_spatial_position": {
@@ -143,10 +160,13 @@
       "_smoothed": true,
       "room_confidence": 1.0,
       "rssi_margin_confidence": 1.0,
-      "knn_confidence": 1.0,
-      "x_m": 8.871,
-      "y_m": 1.368,
+      "knn_confidence": 0.333,
+      "x_m": 8.065,
+      "y_m": 2.176,
       "floor_id": "upper",
+      "room_scores": {
+       "Study": 1.0
+      },
       "_source_rssi": {
        "AA:00:00:00:00:05": -94.3103556,
        "AA:00:00:00:01:01": -86.2137745,
@@ -282,10 +302,13 @@
       "_smoothed": true,
       "room_confidence": 1.0,
       "rssi_margin_confidence": 1.0,
-      "knn_confidence": 1.0,
-      "x_m": 3.311,
-      "y_m": 7.951,
+      "knn_confidence": 0.319,
+      "x_m": 2.231,
+      "y_m": 7.878,
       "floor_id": "main",
+      "room_scores": {
+       "Lounge": 1.0
+      },
       "_source_rssi": {
        "AA:00:00:00:00:01": -83.977632,
        "AA:00:00:00:00:03": -81.7330955,
@@ -430,10 +453,14 @@
       "_smoothed": true,
       "room_confidence": 1.0,
       "rssi_margin_confidence": 0.93,
-      "knn_confidence": 0.93,
-      "x_m": 7.732,
-      "y_m": 9.461,
+      "knn_confidence": 0.331,
+      "x_m": 6.4,
+      "y_m": 7.244,
       "floor_id": "main",
+      "room_scores": {
+       "Bath": 0.367,
+       "Hall": 0.633
+      },
       "_source_rssi": {
        "AA:00:00:00:00:05": -84.2473925,
        "AA:00:00:00:00:03": -80.7502126,
@@ -460,8 +487,8 @@
       "anchor_true_x_m": 8.0,
       "anchor_true_y_m": 9.0,
       "anchor_true_floor_id": "main",
-      "anchor_drift_m": 0.53,
-      "anchor_drift_severity": "ok"
+      "anchor_drift_m": 2.38,
+      "anchor_drift_severity": "warn"
      },
      "state": {
       "_last_seen": 10602.5,
@@ -594,10 +621,14 @@
       "_smoothed": true,
       "room_confidence": 1.0,
       "rssi_margin_confidence": 0.78,
-      "knn_confidence": 0.78,
-      "x_m": 3.215,
-      "y_m": 8.176,
+      "knn_confidence": 0.358,
+      "x_m": 2.739,
+      "y_m": 3.437,
       "floor_id": "upper",
+      "room_scores": {
+       "Loft": 0.685,
+       "Study": 0.315
+      },
       "_source_rssi": {
        "AA:00:00:00:00:01": -87.3523938,
        "AA:00:00:00:01:01": -73.5441171,
@@ -620,8 +651,8 @@
       "anchor_true_x_m": 2.0,
       "anchor_true_y_m": 2.0,
       "anchor_true_floor_id": "upper",
-      "anchor_drift_m": 6.29,
-      "anchor_drift_severity": "bad"
+      "anchor_drift_m": 1.62,
+      "anchor_drift_severity": "ok"
      },
      "state": {
       "_last_seen": 10602.5,
@@ -745,10 +776,14 @@
       "_smoothed": true,
       "room_confidence": 1.0,
       "rssi_margin_confidence": 1.0,
-      "knn_confidence": 1.0,
-      "x_m": 7.803,
-      "y_m": 8.865,
+      "knn_confidence": 0.393,
+      "x_m": 6.879,
+      "y_m": 8.847,
       "floor_id": "main",
+      "room_scores": {
+       "Bath": 0.715,
+       "Hall": 0.285
+      },
       "_source_rssi": {
        "AA:00:00:00:00:03": -78.9552734,
        "AA:00:00:00:00:05": -79.3341549,

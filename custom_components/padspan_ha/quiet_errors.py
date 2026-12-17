@@ -590,6 +590,7 @@ snapshot:same_label_dedup
 snapshot:saved_room_tags
 snapshot:scanner_health
 snapshot:scanner_offsets
+snapshot:screen_snapshot_age
 snapshot:snapshot_ttl_s
 snapshot:tasmota
 snapshot:ws_away

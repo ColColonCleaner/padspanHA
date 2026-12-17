@@ -1973,10 +1973,7 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                         # Propagate sub-room position — prefer spatial (real-time geometry)
                         # over k-NN (historical calibration that may be stale), unless
                         # Pick the better method found k-NN better in this house.
-                        if self._prefer_knn_now():
-                            _pos = self._knn_position.get(key) or self._spatial_position.get(key)
-                        else:
-                            _pos = self._spatial_position.get(key) or self._knn_position.get(key)
+                        _pos = self._drawn_position(key)
                         if key in self._room_unsure:
                             obj["room_unsure"] = self._room_unsure[key]
                         if _pos:
@@ -2029,10 +2026,7 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                         obj["rssi_margin_confidence"] = self._rssi_margin_confidence.get(key, 0.0)
                         # Propagate sub-room position — prefer spatial over k-NN
                         # (or k-NN, when Pick the better method chose it)
-                        if self._prefer_knn_now():
-                            _pos_ib = self._knn_position.get(key) or self._spatial_position.get(key)
-                        else:
-                            _pos_ib = self._spatial_position.get(key) or self._knn_position.get(key)
+                        _pos_ib = self._drawn_position(key)
                         if key in self._room_unsure:
                             obj["room_unsure"] = self._room_unsure[key]
                         if _pos_ib:
@@ -3616,19 +3610,7 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                         self._knn_position.pop(key, None)
                         _knn = None
                     if _knn is not None:
-                        _raw_x = float(_knn["x_m"])
-                        _raw_y = float(_knn["y_m"])
-                        _prev_fl = (self._knn_position.get(key) or {}).get("floor_id", "")
-                        _new_fl = _knn.get("floor_id", "")
-                        if _prev_fl and _prev_fl != _new_fl:
-                            self._smooth_xy.pop(key, None)  # new floor → fresh state
-                        # α-β filtered (replaces the velocity-aware EMA whose
-                        # 0.03 near-stationary alpha froze sub-metre movement)
-                        _sx, _sy = self._ab_smooth_xy(self._smooth_xy, key, _raw_x, _raw_y)
-                        _knn_smoothed = dict(_knn)
-                        _knn_smoothed["x_m"] = round(_sx, 3)
-                        _knn_smoothed["y_m"] = round(_sy, 3)
-                        self._knn_position[key] = _knn_smoothed
+                        self._keep_knn_position(key, _knn)
                     # k-NN room override: only when spatial didn't resolve.
                     # Spatial (IDW centroid + room geometry) is the primary
                     # positioning method.  k-NN uses historical calibration
@@ -3642,6 +3624,10 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                         _known_rooms = set(self._room_centroids) | set(source_to_area.values())
                         if _knn_room in _known_rooms:
                             candidate = _knn_room
+                elif _knn and _knn.get("x_m") is not None:
+                    # The trained model's place is drawn at any confidence: one place per device, the model's (the
+                    # owner, Projects T0389 A190). Only its room override waits for _KNN_LIVE_THRESHOLD above.
+                    self._keep_knn_position(key, _knn)
                 else:
                     self._knn_position.pop(key, None)
                     self._smooth_xy.pop(key, None)
@@ -4286,13 +4272,36 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             _QUIET_COUNTS["presence:smooth_tighten"] += 1
             return None
 
+    def _keep_knn_position(self, key: str, knn: dict[str, Any]) -> None:
+        """The fingerprint place, α-β smoothed in metres, kept as this device's model place (_knn_position). A move
+        to another floor starts the smoothing afresh."""
+        _prev_fl = (self._knn_position.get(key) or {}).get("floor_id", "")
+        if _prev_fl and _prev_fl != knn.get("floor_id", ""):
+            self._smooth_xy.pop(key, None)  # new floor → fresh state
+        # α-β filtered (replaces the velocity-aware EMA whose
+        # 0.03 near-stationary alpha froze sub-metre movement)
+        _sx, _sy = self._ab_smooth_xy(self._smooth_xy, key, float(knn["x_m"]), float(knn["y_m"]))
+        _knn_smoothed = dict(knn)
+        _knn_smoothed["x_m"] = round(_sx, 3)
+        _knn_smoothed["y_m"] = round(_sy, 3)
+        self._knn_position[key] = _knn_smoothed
+
+    def _drawn_position(self, key: str) -> dict[str, Any] | None:
+        """The place the map draws for a device: the trained model's when _prefer_knn_now, the spatial solve's only
+        where the model has none."""
+        if self._prefer_knn_now():
+            return self._knn_position.get(key) or self._spatial_position.get(key)
+        return self._spatial_position.get(key) or self._knn_position.get(key)
+
     def _prefer_knn_now(self) -> bool:
-        """positioning_pick_better is on and the held-out test chose k-NN."""
-        if self._preferred_method != "knn":
-            return False
+        """The trained model draws the map's dot: the fingerprint place (the k-NN match, or the forest in the learned
+        mode), trained on the stored readings at known places, whenever the calibration holds enough points for it.
+        The spatial solve draws only a device the model has no place for. The owner, 2026-12-17: "There should only be
+        one place the model thinks a device is ... ABC is what gets drawn on the map" (Projects T0389 A190). Upstream
+        drew the solve unless positioning_pick_better was on and the held-out test chose k-NN."""
         try:
-            _d = (getattr(self.hass.data.get(DOMAIN, {}).get(DATA_SETTINGS), "data", None) or {})
-            return _d.get("positioning_pick_better") is True
+            cal = self.hass.data.get(DOMAIN, {}).get(DATA_CALIBRATION)
+            return cal is not None and len((cal.data or {}).get("points") or []) >= _KNN_MIN_POINTS
         except Exception:
             _QUIET_COUNTS["presence:prefer_knn_now"] += 1
             return False

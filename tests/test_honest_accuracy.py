@@ -165,9 +165,13 @@ def digest(rows: list[Any]) -> str:
 # longer carry the weakening of receivers that had done nothing wrong), and once
 # more on 2026-12-11 when a pinned beacon's copies of one spot became one
 # fingerprint: every room and solver position of the walk is what it was; only the
-# fingerprint's own position moved, in 9 of 120 rows. With the three settings off,
-# the pipeline must give exactly this.
-GOLDEN_0_38_164 = "f398742bf700f3c5bc3fed87212094f1b1cd553b850c41b13fa11864392bb030"
+# fingerprint's own position moved, in 9 of 120 rows, and once more on 2026-12-17
+# (Projects T0389 A190) when the trained model's place became the one the map draws,
+# kept at any confidence: every room, confidence, solver position and candidate of the
+# walk is what it was (compared row by row), and the fingerprint's position is now kept
+# below the room threshold too. With the three settings off, the pipeline must give
+# exactly this.
+GOLDEN_0_38_164 = "5c0e1e947ffd5fdc96b7496f7d387ccb5fd4276cb23007515da4ede54e0cd19e"
 
 
 def test_settings_off_give_exactly_what_0_38_164_gave():
@@ -180,13 +184,32 @@ def test_settings_explicitly_off_are_the_same_as_absent():
     assert digest(walk(make_coord(off))) == GOLDEN_0_38_164
 
 
-def test_a_preferred_method_chosen_while_the_setting_is_off_changes_nothing():
+def test_a_preferred_method_chosen_while_the_setting_is_off_changes_no_room():
     # The hourly held-out run also feeds the opt-in report, so it can pick a
     # method in a house that never turned Pick the better method on.
     c = make_coord()
     c._preferred_method = "knn"
     assert digest(walk(c)) == GOLDEN_0_38_164
+
+
+def test_the_trained_model_draws_the_dot_and_the_solve_only_where_it_has_none():
+    """The owner, 2026-12-17 (Projects T0389 A190): one place per device, the trained model's. With enough calibration
+    points the map draws the fingerprint place, whatever Pick the better method says; the spatial solve draws only a
+    device the model has no place for, or a house with too few points for the model."""
+    c = make_coord()
+    c._knn_position = {"walker": {"x_m": 2.0, "y_m": 2.0, "floor_id": "main", "source": "knn"}}
+    c._spatial_position = {"walker": {"x_m": 6.0, "y_m": 2.0, "floor_id": "main", "source": "spatial"},
+                           "sitter": {"x_m": 6.5, "y_m": 1.5, "floor_id": "main", "source": "spatial"}}
+    assert c._prefer_knn_now() is True
+    assert c._drawn_position("walker") is c._knn_position["walker"]
+    assert c._drawn_position("sitter") is c._spatial_position["sitter"]
+    walked = make_coord()
+    rows = walk(walked)
+    # The model's place is kept at any confidence, so the walker has one at every poll after its first match.
+    assert sum(1 for r in rows if r[0] == "walker" and r[4]) >= 55
+    c.hass.data[DOMAIN][DATA_CALIBRATION].data["points"] = c.hass.data[DOMAIN][DATA_CALIBRATION].data["points"][:4]
     assert c._prefer_knn_now() is False
+    assert c._drawn_position("walker") is c._spatial_position["walker"]
 
 
 def test_each_setting_on_does_something():
