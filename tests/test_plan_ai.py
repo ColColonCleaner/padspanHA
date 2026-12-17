@@ -292,8 +292,19 @@ def test_the_settings_row_is_first_chipped_and_its_rows_hide_while_off():
     body = src[src.index('feats.appendChild(el("div",{class:"h2"}, t("What it does for you")))'):]
     assert body.index("AI map-building research (experimental)") < body.index('"ai_photos_enabled", t("Furniture from a photo")')
     assert body.index('"data-ai-plans-under":""') < body.index('"ai_stairs_enabled", t("Stairs from your floor plans")') < body.index('"ai_photos_enabled", t("Furniture from a photo")')
-    assert '"EXPERIMENTAL"' in body and 'display:${settings.ai_plans_enabled === true ? "" : "none"}' in body
+    assert '"EXPERIMENTAL"' in body
     assert "Turning it off hides it; it does not undo what you kept." in body
+    # The rows hide while the switch is off: drawn in tests/js/settings_plan_build_why.mjs (T0389).
+    import json
+    import subprocess
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    root = Path(__file__).resolve().parents[1]
+    res = subprocess.run([node, str(root / "tests" / "js" / "settings_plan_build_why.mjs"), str(root)],
+                         capture_output=True, text=True, encoding="utf-8", timeout=120)
+    got = json.loads(res.stdout.strip().splitlines()[-1])
+    assert got.get("research rows: hidden while the switch is off, shown while on", {}).get("ok") is True, got
 
 
 def test_only_an_administrator_changes_the_switch(monkeypatch, tmp_path, disk):

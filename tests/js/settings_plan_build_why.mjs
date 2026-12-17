@@ -157,5 +157,17 @@ for (const [why, display, words] of [
   const row2 = all(r2.root).find(n => has(n, "data-ai-plan-build-rooms-undo"));
   check("rooms from plans undo: as it was", row2 && text(row2).includes("Undo this rooms session (experimental)") && !text(row2).includes("Claude drew"), row2 ? text(row2) : null);
 }
+{
+  // The research switch's rows (T0389): hidden while it is off, shown while on; the server is asked for the Build from
+  // plans row's state either way.
+  const under = (r) => all(r.root).find(n => has(n, "data-ai-plans-under"));
+  const off = await render({ ai_plans_enabled: false }, INFO({ ok: true, why: "ok" }));
+  const on = await render({ ai_plans_enabled: true }, INFO({ ok: true, why: "ok" }));
+  check("research rows: hidden while the switch is off, shown while on",
+    under(off) && /display:none/.test(under(off).getAttribute("style")) && under(on) && !/display:none/.test(under(on).getAttribute("style")),
+    [under(off) && under(off).getAttribute("style"), under(on) && under(on).getAttribute("style")]);
+  check("research rows: the server is asked for the row's state either way",
+    off.calls.includes("padspan_ha/plan_build_info") && on.calls.includes("padspan_ha/plan_build_info"), [off.calls, on.calls]);
+}
 
 console.log(JSON.stringify(results));
