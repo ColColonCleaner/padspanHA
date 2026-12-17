@@ -311,6 +311,9 @@ def test_room_controls_through_the_panel(result) -> None:
     # lines or 640 characters): this case fails now and then in a full parallel run only, and 48 to 96 parallel runs,
     # a fast clock, each module loaded late and 60 Math.random seeds never repeated it (Projects T0389 A154, A156).
     d = r.get("offSvgDiff") or {}
+    # The cause (T0389 A174): lights_map.js keeps a press's optimistic state for 2.5 s at module level, and the smoke
+    # above presses every entity, so a lock read "locked" in one open and "jammed" in the next. Each open clears it.
+    assert r["claimCleared"], "a press's optimistic claim reached the next open"
     assert r["offSvgSame"], f"at {d.get('at')}\nbare: {d.get('bare')!r}\nnow:  {d.get('now')!r}"
     assert r["offSheetSame"] and r["offSent"] == [], r
     assert r["onIcon"] and r["onAudio"], r

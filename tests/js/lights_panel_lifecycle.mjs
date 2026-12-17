@@ -843,6 +843,10 @@ if (Cls) {
   const open = async ({ admin = true, ticked = false, without = false, tier = "pro", addons = null, more = {}, wall = false } = {}) => {
     if (ticked) localStorage.setItem("padspan_la3d_show_atlas", JSON.stringify({ room_controls: true })); else localStorage.removeItem("padspan_la3d_show_atlas");
     const hass = makeHass({ settings: { ...settings, tier, ...(addons ? { addons_licensed: addons } : {}), ...more }, admin, extraStates: C4 });
+    // lights_map.js keeps each press's optimistic state for OPTIMISTIC_TTL_MS at module level, shared by every panel
+    // instance. The smoke above toggles every entity, so lock.side_door read "locked" in one open and "jammed" in the
+    // next when the two opens fell either side of the 2.5 s (T0389 A174). Each open starts with none.
+    for (const eid of Object.keys(hass.states)) LMOD.clearOptimistic(eid);
     hass.entities = Object.fromEntries([...ENTITY_REG.map(e => [e.entity_id, e]), ["media_player.c4_kitchen", { entity_id: "media_player.c4_kitchen", platform: "control4", area_id: "kitchen" }]]);
     hass.areas = Object.fromEntries(AREAS.map(a => [a.area_id, a]));
     const real = hass.callWS, sent = [], svc = [];
@@ -866,8 +870,11 @@ if (Cls) {
     return { el, hass, sent, svc, svg, sheet, done: () => { el.disconnectedCallback(); document.body.children.length = 0; if (wall) delete globalThis.location; } };
   };
   try {
+    // A press's claim, as the smoke above leaves one: the open clears it, so the jammed side door flashes.
+    LMOD.setOptimistic("lock.side_door", "locked");
     let p = await open({ without: true });
     const bareSvg = p.svg(), bareSheet = JSON.stringify(tree(p.sheet()));
+    roomCtl.claimCleared = bareSvg.includes('class="lv-lockflash"');
     p.done();
     p = await open();
     roomCtl.offSvgSame = p.svg() === bareSvg && bareSvg.length > 0;
@@ -1008,6 +1015,7 @@ if (Cls) {
   const open = async ({ ticked = false, without = false, tier = "pro", addons = null, more = {} } = {}) => {
     if (ticked) localStorage.setItem("padspan_la3d_show_atlas", JSON.stringify({ energy: true })); else localStorage.removeItem("padspan_la3d_show_atlas");
     const hass = makeHass({ settings: { ...settings, tier, ...(addons ? { addons_licensed: addons } : {}), ...more } });
+    for (const eid of Object.keys(hass.states)) LMOD.clearOptimistic(eid);    // no press's optimistic state carried in (roomCtl above)
     hass.entities = Object.fromEntries(ENTITY_REG.map(e => [e.entity_id, e]));
     hass.areas = Object.fromEntries(AREAS.map(a => [a.area_id, a]));
     const real = hass.callWS, sent = [], asked = [];
@@ -1142,6 +1150,7 @@ if (Cls) {
   const settings = { ...BASE, atlas_layout_v2: true, pro_has_key: true, atlas_3d_enabled: false, atlas_3d_people: true, atlas_3d_tags: true };
   const open = async (more = {}) => {
     const hass = makeHass({ settings: { ...settings, ...more } });
+    for (const eid of Object.keys(hass.states)) LMOD.clearOptimistic(eid);    // no press's optimistic state carried in (roomCtl above)
     const el = new Cls();
     el.connectedCallback();
     el.hass = hass;
