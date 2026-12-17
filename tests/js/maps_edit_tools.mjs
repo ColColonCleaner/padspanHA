@@ -246,4 +246,22 @@ for (const [complexity, step, want] of [["advanced", 2, "measure"], ["advanced",
   }
 }
 
+// ── The wall tool's door picker (round 7): it admits the sensors the Atlas admits (light_codes isDoorSensor), so a
+// garage door and an opening sensor are offered beside a door and a window, and a motion sensor is not. ───────────
+{
+  const ctx = makeCtx("advanced");
+  ctx.state.model = { ...ctx.state.model, map_transforms: { m1: { origin_x_m: 0, origin_y_m: 0, scale_x_m: 10, scale_y_m: 8, rotation_rad: 0, shear_rad: 0 } },
+    rf_barriers_m: [{ id: "w1", name: "Back wall", floor_id: "main", material: "brick", points_m: [[1, 1], [9, 1]] }] };
+  const S = (dc, name) => ({ state: "off", attributes: { device_class: dc, friendly_name: name } });
+  ctx.hass.states = { "binary_sensor.front": S("door", "Front door"), "binary_sensor.garage": S("garage_door", "Garage"),
+    "binary_sensor.patio": S("opening", "Patio"), "binary_sensor.bath": S("window", "Bath window"),
+    "binary_sensor.hall": S("motion", "Hall motion"), "sensor.temp": { state: "20", attributes: { friendly_name: "Temp" } } };
+  maps.render(ctx); await flush();
+  Object.assign(ctx.state.maps, { _mode: "barriers", _doorMarkBarrierId: "w1", _doorMarkPts: [[0.3, 0.125], [0.5, 0.125]] });
+  const root = maps.render(ctx); await flush();
+  const offered = all(root, (n) => n.localName === "option").map((n) => n.getAttribute("value") || n.value).filter((v) => v && v.startsWith("binary_sensor."));
+  check("door picker: a door, a garage door, an opening and a window, never a motion sensor",
+    JSON.stringify(offered) === JSON.stringify(["binary_sensor.bath", "binary_sensor.front", "binary_sensor.garage", "binary_sensor.patio"]), offered);
+}
+
 console.log(JSON.stringify(results));

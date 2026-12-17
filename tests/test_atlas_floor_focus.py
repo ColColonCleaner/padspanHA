@@ -233,10 +233,18 @@ def test_a_saved_floor_waits_for_floors_and_one_gone_means_all() -> None:
 
 
 def test_mapping_opened_before_the_settings_takes_the_saved_view_when_they_come() -> None:
-    src = (_VIEWS / "maps.js").read_text(encoding="utf-8").replace("\r\n", "\n")
-    assert "if (!mapState._lightsView || (mapState._lightsViewEarly && settingsIn)) mapState._lightsView = {" in src
-    assert "focusIdx: ctx.state.settings?.overview_iso_focus ?? 0," in src
-    assert "mapState._lightsViewEarly = !settingsIn;\n  const view = mapState._lightsView;" in src
+    """tests/js/maps_builder_guide.mjs draws Mapping → Atlas builder (T0389): opened before the settings came in, the
+    view starts on the defaults and takes the saved floor, zoom and gap when they come; after that, a change by hand
+    stays. With the view seeded once only, or on every draw, a case fails."""
+    if _NODE is None:
+        pytest.skip("node is not installed")
+    res = subprocess.run([_NODE, str(_ROOT / "tests" / "js" / "maps_builder_guide.mjs"), str(_VIEWS)],
+                         capture_output=True, text=True, encoding="utf-8", timeout=120)
+    lines = [ln for ln in res.stdout.strip().splitlines() if ln.startswith("{")]
+    assert lines, res.stderr[-3000:]
+    cases = json.loads(lines[-1])["cases"]
+    view = {k: v for k, v in cases.items() if k.startswith("view:")}
+    assert len(view) == 3 and all(v == "ok" for v in view.values()), view
 
 
 def _place(tmp_path: Path, script: str) -> dict:

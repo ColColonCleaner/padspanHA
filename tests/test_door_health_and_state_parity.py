@@ -134,7 +134,12 @@ def test_aggregate_sheet_gives_doors_a_readonly_badge_not_a_dead_toggle_button()
 
 def test_the_barrier_door_picker_admits_the_same_sensors_as_the_atlas():
     """Round 7: after garage_door / opening joined isDoorSensor, the RF
-    Barriers door picker still listed only door and window."""
-    s = (_VIEWS / "maps.js").read_text(encoding="utf-8")
-    i = s.index("const candidates = Object.keys(states)")
-    assert "isDoorSensor({ entity_id: eid" in s[i:i + 200]
+    Barriers door picker still listed only door and window. tests/js/maps_edit_tools.mjs draws Mapping → Edit's wall
+    tool marking a door (T0389): it offers a door, a garage door, an opening and a window sensor, never a motion
+    sensor. With only door and window admitted, it fails."""
+    res = subprocess.run([_NODE, str(_ROOT / "tests" / "js" / "maps_edit_tools.mjs"), str(_VIEWS)],
+                         capture_output=True, text=True, encoding="utf-8", timeout=120)
+    assert res.returncode == 0, res.stderr[-2000:]
+    got = json.loads(res.stdout.strip().splitlines()[-1])
+    picker = {k: v["ok"] for k, v in got.items() if k.startswith("door picker:")}
+    assert len(picker) == 1 and all(picker.values()), picker

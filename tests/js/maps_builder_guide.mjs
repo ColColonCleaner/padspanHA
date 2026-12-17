@@ -55,7 +55,9 @@ function page() {
     model: { floors: [{ id: "main", name: "Main", level: 0 }], map_transforms: {}, areas: [] },
   };
   const ctx = {
-    state, hass: { states: {}, user: { is_admin: true } },
+    // One light, so the tab draws past "No light entities found".
+    state, hass: { states: { "light.kitchen": { entity_id: "light.kitchen", state: "on", attributes: { friendly_name: "Kitchen" } } },
+      user: { is_admin: true } },
     helpers: new Proxy({ el, esc: (s) => String(s ?? ""), helpBtn: () => el("button", {}, "?"), roomColor: () => "#52b788",
       mapImageUrl: () => "/x.png", pill: (t) => el("span", {}, String(t ?? "")) },
       { get: (t, k) => (k in t ? t[k] : quiet()) }),
@@ -78,6 +80,20 @@ try {
   const second = page();
   maps.render(second.ctx); await flush();
   check("guide: the next visit, after it was left open, opens no guide", second.state._lightsTour || null, null);
+  // The builder's view: opened before the settings came in, it takes the saved view when they come, and once seeded
+  // from the settings it keeps what the user changed.
+  const early = page();
+  early.state.settings = {};
+  maps.render(early.ctx); await flush();
+  const v0 = early.state.maps._lightsView;
+  check("view: opened before the settings, it starts on the defaults", v0 && [v0.focusIdx, v0.zoom], [0, 1]);
+  early.state.settings = { tier: "pro", overview_iso_focus: 2, overview_iso_zoom: 1.5, overview_iso_floor_gap: 120 };
+  maps.render(early.ctx); await flush();
+  const v1 = early.state.maps._lightsView;
+  check("view: the settings, when they come, give the saved view", v1 && [v1.focusIdx, v1.zoom, v1.floorGap], [2, 1.5, 120]);
+  v1.zoom = 3;
+  maps.render(early.ctx); await flush();
+  check("view: after that, a change by hand stays", early.state.maps._lightsView.zoom, 3);
 } catch (e) {
   failures.push(String(e && e.stack || e));
 }

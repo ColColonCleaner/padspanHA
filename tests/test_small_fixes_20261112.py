@@ -41,7 +41,8 @@ def test_the_builder_guide_is_seen_once_it_has_opened_itself() -> None:
     lines = [ln for ln in res.stdout.strip().splitlines() if ln.startswith("{")]
     assert lines, res.stderr[-2000:]
     out = json.loads(lines[-1])
-    assert len(out["cases"]) == 5 and not out["failures"], out
+    guide = {k: v for k, v in out["cases"].items() if k.startswith("guide:")}
+    assert len(guide) == 5 and all(v == "ok" for v in guide.values()), out
 
 
 def test_one_receiver_is_not_receivers() -> None:
