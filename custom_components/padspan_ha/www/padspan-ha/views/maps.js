@@ -9616,6 +9616,9 @@ export function _wireLightsBuild(ctx, isoDiv, o) {
   isoDiv.setAttribute("tabindex", "0");
   isoDiv.style.outline = "none";
   if (mapState._stageHovering === undefined) mapState._stageHovering = false;
+  // The newest build's host part, read by the stage's handlers when they fire: they are wired once, and a stage can
+  // outlive a rebuild (T0389 A182).
+  isoDiv._buildO = o;
   if (!isoDiv._keysWired) {
     isoDiv._keysWired = true;
     isoDiv.addEventListener("pointerdown", () => { try { isoDiv.focus({ preventScroll: true }); } catch (_) {} });
@@ -9633,10 +9636,11 @@ export function _wireLightsBuild(ctx, isoDiv, o) {
     // resolves to anyway for a mouse/trackpad (the only input that sends
     // real arrow-key events at all — a touch device with no physical
     // keyboard never fires this handler in the first place).
-    isoDiv.addEventListener("pointerenter", (ev) => { if (ev.pointerType !== "touch") mapState._stageHovering = true; });
-    isoDiv.addEventListener("pointerleave", () => { mapState._stageHovering = false; });
+    isoDiv.addEventListener("pointerenter", (ev) => { if (ev.pointerType !== "touch") (isoDiv._buildO || o).mapState._stageHovering = true; });
+    isoDiv.addEventListener("pointerleave", () => { (isoDiv._buildO || o).mapState._stageHovering = false; });
     isoDiv.addEventListener("keydown", (ev) => {
-      const ms = o.mapState;
+      const ob = isoDiv._buildO || o;
+      const ms = ob.mapState;
       if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "z") { ev.preventDefault(); if (ev.shiftKey) _lightsRedo(ctx, ms); else _lightsUndo(ctx, ms); return; }
       if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "y") { ev.preventDefault(); _lightsRedo(ctx, ms); return; }
       if (ev.key === "Escape") { (ms._selSet || new Set()).clear(); ms._selLight = null; ms._placeQueue = []; _cancelDoorCircle(ms); ctx.actions.renderRooms(); return; }
@@ -9663,7 +9667,7 @@ export function _wireLightsBuild(ctx, isoDiv, o) {
         const cur = (ms._lightsDraftM || {})[eid] || ((ctx.state.model || {}).light_positions_m || {})[eid];
         // A deliberate nudge is the same kind of hand-adjustment a drag is —
         // it graduates an approximate position to manual, same as dragging it.
-        _draftAt(ctx, o, eid, Number(cur.x_m) + d[0], Number(cur.y_m) + d[1], cur.floor_id, "manual");
+        _draftAt(ctx, ob, eid, Number(cur.x_m) + d[0], Number(cur.y_m) + d[1], cur.floor_id, "manual");
       }
       ctx.actions.renderRooms();
     });
@@ -10012,13 +10016,18 @@ function _wireHoverHud(ctx, isoDiv, svg, o) {
 
 function _wireLightsPicker(ctx, isoDiv, svg, o, toVB) {
   const { el } = ctx.helpers;
-  let release = null;
+  // The stage can outlive a rebuild (T0389 A182): one capture listener on it closes the newest build's picker, and
+  // an open picker's key hold is kept on the stage, so whichever build closes it releases it.
   const close = () => {
     const old = isoDiv.querySelector(".lpick");
     if (old) old.remove();
-    if (release) { const r = release; release = null; r(); }
+    if (isoDiv._pickRelease) { const r = isoDiv._pickRelease; isoDiv._pickRelease = null; r(); }
   };
-  isoDiv.addEventListener("pointerdown", (ev) => { if (ev.button !== 2) close(); }, true);
+  isoDiv._pickClose = close;
+  if (!isoDiv._pickWired) {
+    isoDiv._pickWired = true;
+    isoDiv.addEventListener("pointerdown", (ev) => { if (ev.button !== 2 && isoDiv._pickClose) isoDiv._pickClose(); }, true);
+  }
 
   svg.addEventListener("contextmenu", (ev) => {
     ev.preventDefault();
@@ -10063,7 +10072,7 @@ function _wireLightsPicker(ctx, isoDiv, svg, o, toVB) {
     menu.style.top = Math.min(ev.clientY, window.innerHeight - 280) + "px";
     isoDiv.appendChild(menu);
     // Escape closes it as a press elsewhere does; the focus goes back (dialog_keys.js).
-    if (KEYS) release = KEYS.holdKeys(menu, { close });
+    if (KEYS) isoDiv._pickRelease = KEYS.holdKeys(menu, { close });
   });
 }
 
