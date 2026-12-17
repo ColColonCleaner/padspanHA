@@ -182,7 +182,8 @@
 "hold the tag 1 m from {name}": "halte den Tag 1 m vor {name}",
 "Sampling… {s}s": "Messung… {s} s",
 "Cancel Sample": "Messung abbrechen",
-"Sample (15 s)": "Messen (15 s)",
+"Sample (15 s, 5 readings)": "Messen (15 s, 5 Werte)",
+"Waiting for {n} more readings": "Warte auf {n} weitere Werte",
 "PLACE HERE": "HIER PLATZIEREN",
 "Saved {ok}, failed {n} maps": {
 "one": "{ok} gespeichert, 1 Karte fehlgeschlagen",

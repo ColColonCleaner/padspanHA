@@ -182,7 +182,8 @@
 "hold the tag 1 m from {name}": "houd de tag op 1 m van {name}",
 "Sampling… {s}s": "Meten… {s} s",
 "Cancel Sample": "Meting annuleren",
-"Sample (15 s)": "Meten (15 s)",
+"Sample (15 s, 5 readings)": "Meten (15 s, 5 metingen)",
+"Waiting for {n} more readings": "Wacht op nog {n} metingen",
 "PLACE HERE": "HIER PLAATSEN",
 "Saved {ok}, failed {n} maps": {
 "one": "{ok} opgeslagen, 1 kaart mislukt",

@@ -182,7 +182,8 @@
 "hold the tag 1 m from {name}": "tenez la balise à 1 m de {name}",
 "Sampling… {s}s": "Échantillonnage… {s} s",
 "Cancel Sample": "Annuler l’échantillon",
-"Sample (15 s)": "Échantillonner (15 s)",
+"Sample (15 s, 5 readings)": "Échantillonner (15 s, 5 mesures)",
+"Waiting for {n} more readings": "En attente de {n} mesures de plus",
 "PLACE HERE": "PLACER ICI",
 "Saved {ok}, failed {n} maps": {
 "one": "{ok} enregistrés, 1 plan en échec",

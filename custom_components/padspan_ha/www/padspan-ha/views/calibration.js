@@ -2686,6 +2686,15 @@ function _findBeaconAds(snap, deviceId) {
 // without a gate it contributes 15-60 identical stale samples per point.
 const _CAL_MAX_AGE_S = 10;
 
+// 1 m Reference: a receiver's sample goes on to the next receiver only after at least _REF_MIN_MS and at least
+// _REF_MIN_SAMPLES accepted readings to take the median of. It waits past _REF_MIN_MS for the readings; Skip and
+// Cancel still end it. It went on at 15 s with any count before, none included (Projects T0389).
+const _REF_MIN_MS = 15000;
+const _REF_MIN_SAMPLES = 5;
+function _refSampleDone(nowMs, startMs, nSamples) {
+  return nowMs - startMs >= _REF_MIN_MS && nSamples >= _REF_MIN_SAMPLES;
+}
+
 // Decide whether info ({rssi, age_s}) is a NEW usable sample for radio `src`.
 // lastMap tracks the previously accepted/seen {rssi, age_s} per radio.
 // Rejects: non-numeric rssi; readings older than _CAL_MAX_AGE_S; and repeats
@@ -7399,7 +7408,15 @@ function _beaconTuneTab(ctx, el, cs, calData) {
     for (const a of (bkObj.all_addresses || [])) if (a) allAddrs.add(String(a).toUpperCase());
     const canonical = bkObj.canonical_id || null;
     const src = rc.receivers[rc.idx].source;
-    rc.sampling = true; rc.samples = []; rc.lastSample = {}; rc.endTime = Date.now() + 15000;
+    rc.sampling = true; rc.samples = []; rc.lastSample = {}; rc.startTime = Date.now(); rc.endTime = rc.startTime + _REF_MIN_MS;
+    // The median of the accepted readings, and on to the next receiver, once _refSampleDone holds.
+    function _finishIfDone() {
+      if (!rc.sampling || !_refSampleDone(Date.now(), rc.startTime, rc.samples.length)) return false;
+      _refStopSampling();
+      const s2 = [...rc.samples].sort((a, b) => a - b);
+      _refAdvance(s2[Math.floor(s2.length / 2)]);
+      return true;
+    }
     async function _poll() {
       if (!rc.sampling) return;
       try {
@@ -7420,19 +7437,12 @@ function _beaconTuneTab(ctx, el, cs, calData) {
         }
         if (best && _acceptCalSample(rc.lastSample, src, best)) rc.samples.push(best.rssi);
       } catch (e) { /* ignore poll errors */ }
+      if (_finishIfDone()) return;
       _refreshRefCard();
       if (rc.sampling) rc.pollId = setTimeout(_poll, 1000);
     }
     rc.pollId = setTimeout(_poll, 500);
-    rc.timerId = setTimeout(() => {
-      _refStopSampling();
-      let median = null;
-      if (rc.samples.length) {
-        const s2 = [...rc.samples].sort((a, b) => a - b);
-        median = s2[Math.floor(s2.length / 2)];
-      }
-      _refAdvance(median);
-    }, 15000);
+    rc.timerId = setTimeout(() => { if (!_finishIfDone()) _refreshRefCard(); }, _REF_MIN_MS);
     _refreshRefCard();
   }
 
@@ -7500,7 +7510,9 @@ function _beaconTuneTab(ctx, el, cs, calData) {
         + _esc(t("hold the tag 1 m from {name}")).replace("{name}", `<b style="color:var(--ps-text-teal)">${_esc(r.name)}</b>`);
       if (rc.sampling) {
         const rem = Math.max(0, Math.ceil((rc.endTime - Date.now()) / 1000)), nSamples = rc.samples.length;
-        body.innerHTML += `<br><span style="color:var(--ps-text-amber);font-weight:700">${_esc(t("Sampling… {s}s", { s: rem }) + " • " + tn(nSamples, "1 sample", "{n} samples"))}</span>`;
+        const wait = rem > 0 ? t("Sampling… {s}s", { s: rem })
+          : t("Waiting for {n} more readings", { n: Math.max(0, _REF_MIN_SAMPLES - nSamples) });
+        body.innerHTML += `<br><span style="color:var(--ps-text-amber);font-weight:700">${_esc(wait + " • " + tn(nSamples, "1 sample", "{n} samples"))}</span>`;
       }
       const bRow = document.createElement("div");
       bRow.style.cssText = "display:flex;gap:6px;margin-top:6px";
@@ -7509,7 +7521,7 @@ function _beaconTuneTab(ctx, el, cs, calData) {
           _refStopSampling(); _refreshRefCard();
         }));
       } else {
-        bRow.appendChild(mkBtn(t("Sample (15 s)"), "background:#3a2a0a;border-color:var(--ps-amber-line);color:var(--ps-text-warn);font-weight:700;font-size:12px;padding:3px 12px", () => _refStartSample()));
+        bRow.appendChild(mkBtn(t("Sample (15 s, 5 readings)"),"background:#3a2a0a;border-color:var(--ps-amber-line);color:var(--ps-text-warn);font-weight:700;font-size:12px;padding:3px 12px", () => _refStartSample()));
         bRow.appendChild(mkBtn(t("Skip →"), "color:var(--ps-muted);font-size:11px;padding:3px 10px", () => _refAdvance(null)));
       }
       body.appendChild(bRow);
