@@ -217,6 +217,34 @@ try {
     }
     document.body.replaceChildren();
   }
+
+  // Add a receiver: each receiver Home Assistant reports with no place in metres, an ignored one left out, lands in
+  // the middle of the floor's rooms, and Save corrections writes it as a moved one.
+  {
+    state.maps = { list: state.maps.list };
+    state.settings = { excluded_scanners: ["ignored:radio"] };
+    state.live = { snapshot: { ble: { radios: [{ source: "hci0" }, { source: "ignored:radio" }, { source: "placed:radio" }] } } };
+    state.model = { ...state.model, room_geometry_m: { A: rect(0, 0, 4, 2), B: rect(4, 0, 8, 2) }, rf_barriers_m: [],
+      scanner_positions_m: { "placed:radio": { x_m: 1, y_m: 1, z_m: 2.4, floor_id: "main" } } };
+    root = maps.render(ctx); await flush();
+    const row = all(root).find(n => n.getAttribute && n.getAttribute("data-layout-add-receiver") !== null);
+    const offered = row ? all(row).filter(n => n.localName === "option").map(n => n.getAttribute("value")) : null;
+    check("receiver: Layout offers only the receivers with no place, not an ignored one", offered, ["hci0"]);
+    const addBtn = row && all(row).find(n => n.localName === "button" && textOf(n) === "Add a receiver");
+    if (addBtn) {
+      const pick = all(row).find(n => n.localName === "select");
+      pick.value = "hci0";
+      await press(addBtn);
+      const d = (state.maps._roomsScannerDraft || {}).hci0 || null;
+      check("receiver: it lands in the middle of the floor's rooms", d && [d.x_m, d.y_m, d.z_m, d.floor_id], [4, 1, 2.4, "main"]);
+      root = maps.render(ctx); await flush();
+      const save = all(root).find(n => n.localName === "button" && textOf(n).startsWith("💾 Save corrections"));
+      sent.length = 0;
+      if (save) await press(save);
+      const set = sent.filter(m => m.type === "padspan_ha/fabric_scanner_position_set").map(m => [m.source, m.x_m, m.y_m, m.z_m, m.floor_id]);
+      check("receiver: Save corrections writes it", set, [["hci0", 4, 1, 2.4, "main"]]);
+    }
+  }
 } catch (e) {
   failures.push(String(e && e.stack || e));
 }

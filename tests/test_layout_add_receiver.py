@@ -41,15 +41,29 @@ def test_every_case_passes(run: dict) -> None:
     assert len(run["cases"]) >= 10
 
 
+def _harness(name: str) -> dict:
+    if _NODE is None:
+        pytest.skip("node is not installed")
+    res = subprocess.run([_NODE, str(_ROOT / "tests" / "js" / name), str(_MAPS.parent)],
+                         capture_output=True, text=True, encoding="utf-8", timeout=120)
+    lines = [ln for ln in res.stdout.strip().splitlines() if ln.startswith("{")]
+    assert lines, res.stderr[-3000:]
+    return json.loads(lines[-1])
+
+
 def test_edit_save_writes_metres_for_a_new_receiver() -> None:
-    src = _MAPS.read_text(encoding="utf-8")
-    at = src.index("async function _saveLayout(ctx, map){")
-    body = src[at: src.index("\n}\n", at)]
-    assert "await _metresForNewReceivers(ctx, saved);" in body
+    """tests/js/maps_edit_tools.mjs presses Mapping → Edit's Save Layout on a placed plan: the receiver pinned with no
+    metres gets its place from its pin, and a receiver that has one is left alone. Without the call in the save, it
+    fails."""
+    got = _harness("maps_edit_tools.mjs")
+    ran = {k: v["ok"] for k, v in got.items() if k.startswith("save layout:")}
+    assert len(ran) == 2 and all(ran.values()), ran
 
 
 def test_layout_offers_add_a_receiver_and_saves_it() -> None:
-    src = _MAPS.read_text(encoding="utf-8")
-    assert '"data-layout-add-receiver": ""' in src and 't("Add a receiver")' in src
-    assert "scanDraft[src] = { x_m: mid[0], y_m: mid[1], z_m: 2.4, floor_id: floorId, _added: true };" in src
-    assert "filter(src => _scanMoved(src) || (scanDraft[src]._added && !floorScanners[src]));" in src
+    """tests/js/maps_layout_rooms.mjs draws Mapping → Layout: it offers each receiver with no place and not ignored,
+    puts the one added in the middle of the floor's rooms, and Save corrections writes it. With the added receiver
+    left out of the save, it fails."""
+    cases = _harness("maps_layout_rooms.mjs")["cases"]
+    ran = {k: v for k, v in cases.items() if k.startswith("receiver:")}
+    assert len(ran) == 3 and all(v == "ok" for v in ran.values()), ran

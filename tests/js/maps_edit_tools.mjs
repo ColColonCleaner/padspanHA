@@ -224,4 +224,26 @@ for (const [complexity, step, want] of [["advanced", 2, "measure"], ["advanced",
   }
 }
 
+// ── Save Layout writes metres for a receiver pinned with none (T0389): "How can there be no position when hci0 is
+// on a floor plan?" The plan is placed 10 m by 8 m from the origin; its pin at the middle is (5, 4) m. ─────────────
+{
+  const ctx = makeCtx("advanced");
+  const plan = { ...PLAN(), receivers: [{ id: "rx1", source: "hci0", label: "hci0", x: 0.5, y: 0.5, room: "Kitchen" },
+    { id: "rx2", source: "kiosk", label: "Kiosk", x: 0.1, y: 0.1, room: "Kitchen" }] };
+  ctx.state.maps.list = [plan];
+  ctx.state.model = { ...ctx.state.model, map_transforms: { m1: { origin_x_m: 0, origin_y_m: 0, scale_x_m: 10, scale_y_m: 8, rotation_rad: 0, shear_rad: 0 } },
+    scanner_positions_m: { kiosk: { x_m: 1, y_m: 0.8, z_m: 2.4, floor_id: "main" } } };
+  const sent = [];
+  ctx.actions.wsCall = async (type, data) => { sent.push({ type, ...(data || {}) }); return {}; };
+  const root = maps.render(ctx); await flush();
+  const save = all(root, (n) => n.localName === "button" && /Save Layout$/.test(textOf(n)))[0];
+  check("save layout: Edit offers Save Layout", !!save, null);
+  if (save) {
+    for (const f of (save._listeners.click || []).slice()) await f({ currentTarget: save, target: save, preventDefault() {}, stopPropagation() {} });
+    await flush();
+    const set = sent.filter((m) => m.type === "padspan_ha/fabric_scanner_position_set").map((m) => [m.source, Math.round(m.x_m * 100) / 100, Math.round(m.y_m * 100) / 100, m.floor_id]);
+    check("save layout: the pinned receiver with no metres gets them, and only it", JSON.stringify(set) === JSON.stringify([["hci0", 5, 4, "main"]]), set);
+  }
+}
+
 console.log(JSON.stringify(results));
