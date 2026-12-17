@@ -130,4 +130,25 @@ function page() {
   check("before() reads the data first, after() runs last", order, ["before", "a", "after"]);
 }
 
+{
+  // part(build): a part that draws itself again in place, in a page built on the shared DOM shim.
+  const { install } = await import(pathToFileURL(join(WWW, "..", "..", "..", "..", "tests", "js", "dom_shim.mjs")).href);
+  install(globalThis);
+  let n = 0;
+  const p = P.part(() => { const d = document.createElement("div"); d.textContent = `draw ${++n}`; return d; });
+  const page = document.createElement("section");
+  const before = document.createElement("p"), after = document.createElement("p");
+  page.appendChild(before); page.appendChild(p.node); page.appendChild(after);
+  const first = p.node;
+  p.redraw();
+  check("a part's redraw puts its new node where the old one stood",
+    [page.children.length, page.children[0] === before, page.children[1] === p.node, page.children[2] === after,
+     p.node !== first, p.node.textContent], [3, true, true, true, true, "draw 2"]);
+  check("the old node left the page", page.children.includes(first), false);
+  const loose = P.part(() => document.createElement("div"));
+  const was = loose.node;
+  loose.redraw();
+  check("a part in no parent only takes its new node", loose.node !== was, true);
+}
+
 console.log(JSON.stringify({ cases, failures }));

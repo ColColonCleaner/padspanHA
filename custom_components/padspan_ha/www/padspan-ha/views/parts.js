@@ -67,6 +67,23 @@ export function livePage({ root, parts = [], hold = () => false, before = null, 
   };
 }
 
+/** A part that draws itself again in place: `node` is build()'s newest node, and redraw() builds it again and puts
+ *  the new node where the old one stands in its parent. A control that changes only this part calls redraw() in
+ *  place of the page's full draw (ctx.actions.renderRooms). A node not yet in a parent is only replaced in `node`. */
+export function part(build) {
+  let node = build();
+  return {
+    get node() { return node; },
+    redraw() {
+      const next = build();
+      const parent = node && node.parentNode;
+      if (parent && typeof parent.replaceChild === "function") parent.replaceChild(next, node);
+      node = next;
+      return next;
+    },
+  };
+}
+
 /** Register a page's update with the panel's poll (panel.js _pollTick calls state._liveParts.update while `view`
  *  shows). */
 export function registerLive(ctx, view, update) {
