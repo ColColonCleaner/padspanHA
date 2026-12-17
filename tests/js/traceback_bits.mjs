@@ -52,6 +52,25 @@ try {
     check("no plan: Traceback says why and still offers Insights and Busy Times",
       [/Insights and Busy Times work without one/.test(words), modes], [true, ["insights", "busytimes"]]);
   }
+  // Full house activity: PadSpan Pro's or the add-on's (timetravel). Without either, no switch, and a stored "on" with
+  // its devices does nothing: Home Assistant's history is never read.
+  {
+    const house = async (settings) => {
+      const { ctx, calls } = H.makeCtx({ wsCall: answers, state: { settings }, states: { "light.kitchen": { state: "on", attributes: {} } } });
+      let outer = H.TB.render(ctx);
+      await settle();
+      const shown = all(outer).some((n) => String(n.textContent || "").startsWith("🏠 Full house activity"));
+      ctx.state._traceback.house.on = true;
+      ctx.state._traceback.house.devices = true;
+      calls.length = 0;
+      outer = H.TB.render(ctx);
+      await settle();
+      return [shown, calls.some((c) => c.type === "history/history_during_period")];
+    };
+    check("house: Pro has the switch, and a stored on reads the history", await house({ tier: "pro" }), [true, true]);
+    check("house: the Full house activity add-on alone has it", await house({ tier: "free", addons_licensed: ["timetravel"] }), [true, true]);
+    check("house: without either, no switch and a stored on does nothing", await house({ tier: "free" }), [false, false]);
+  }
 } catch (e) {
   failures.push(String(e && e.stack || e));
 }
