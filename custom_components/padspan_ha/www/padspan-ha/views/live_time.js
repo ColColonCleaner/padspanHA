@@ -14,12 +14,12 @@
 
 const { t } = await import(`./i18n.js${new URL(import.meta.url).search}`);
 
-/** One age, in seconds, as PadSpan's UI writes it: "just now", "7s", "2m 41s", "3h 5m", "2d 4h". "—" when unknown. */
+/** One age, in seconds, as PadSpan's UI writes it: "0s", "7s", "2m 41s", "3h 5m", "2d 4h". "—" when unknown.
+ *  Under a second is "0s", never words: callers put " ago" after the age, and "just now ago" read wrong (T0389). */
 export function formatAge(sec) {
   const v = Number(sec);
   if (!Number.isFinite(v)) return "—";
-  if (v < 1) return t("just now");
-  const s = Math.floor(v);
+  const s = Math.max(0, Math.floor(v));
   if (s < 60) return `${s}s`;
   const m = Math.floor(s / 60);
   if (m < 60) return `${m}m ${s % 60}s`;

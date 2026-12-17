@@ -4,7 +4,7 @@
 //
 // The shared live-time and table modules (T0389), run.
 //
-//   format   one age format: no "7m 60s", "just now" under a second, "—" when unknown
+//   format   one age format: no "7m 60s", "0s" under a second, "—" when unknown
 //   live     a live age holds its moment and counts up at each tick; a template keeps its words
 //   moment   an age counts from the snapshot's arrival in the browser, not from the server's clock
 //   sort     rows sort by number or text, empty values last, a stable order
@@ -39,7 +39,10 @@ const txt = (n) => (n._text || "") + (n.textContent || "");
 // ── format ───────────────────────────────────────────────────────────────────
 const F = LT.formatAge;
 check("format: 479.6 s is 7m 59s, never 7m 60s", F(479.6) === "7m 59s", F(479.6));
-check("format: under a second is just now, 59.9 s is 59s", F(0.4) === "just now" && F(59.9) === "59s", [F(0.4), F(59.9)]);
+check("format: under a second is 0s, so a caller's ' ago' never reads 'just now ago'; 59.9 s is 59s",
+  F(0.4) === "0s" && F(0) === "0s" && F(-0.2) === "0s" && F(59.9) === "59s", [F(0.4), F(0), F(-0.2), F(59.9)]);
+const agoTpl = LT.liveAge(Date.now(), "{age} ago");
+check("format: a live age with ' ago' just made reads 0s ago", agoTpl.textContent === "0s ago", agoTpl.textContent);
 check("format: hours and days", F(3661) === "1h 1m" && F(90061) === "1d 1h", [F(3661), F(90061)]);
 check("format: unknown is a dash", F(NaN) === "—" && F(undefined) === "—" && F("x") === "—");
 
