@@ -414,6 +414,22 @@ async def _findmy_step(hass: HomeAssistant, ble_by_addr: dict, canonical_by_addr
     return res["linked"]
 
 
+# How old a shared build a screen's poll takes (ws_live_snapshot). A screen polls every 5s, so it still gets a build
+# newer than its last; the presence poll keeps snapshot_ttl_s and builds every few seconds, so the screens read its
+# builds and start none of their own while it runs. Several screens out of step each started a build of their own at
+# the 2.0s limit, about 0.4s each on the owner's house (Projects T0389 A188).
+SCREEN_SNAPSHOT_AGE_S = 4.5
+
+
+async def _screen_snapshot(hass: HomeAssistant) -> dict:
+    """The live snapshot for a screen: the shared build when it is under SCREEN_SNAPSHOT_AGE_S old (or longer, as
+    snapshot_ttl_s says), else _live_snapshot's."""
+    cached = (hass.data.get(DOMAIN) or {}).get(_DATA_SNAPSHOT_CACHE)
+    if cached and (time.monotonic() - cached[0]) < max(SCREEN_SNAPSHOT_AGE_S, snapshot_ttl_s(hass)):
+        return cached[1]
+    return await _live_snapshot(hass)
+
+
 async def _live_snapshot(hass: HomeAssistant) -> dict:
     """Return the live snapshot, serving a shared cached build when fresh.
 
@@ -3865,7 +3881,7 @@ async def ws_live_snapshot(hass: HomeAssistant, connection, msg) -> None:
       3. Injects stale followed objects that are missing from BLE
       4. Attaches calibration status metadata for the Setup tab
     """
-    snap = await _live_snapshot(hass)
+    snap = await _screen_snapshot(hass)
     ensure_ads_enriched(hass, snap)    # before the copies below, as when the build ran it
     from .perf_sampler import note_snapshot_request  # noqa: PLC0415
     note_snapshot_request(hass)
