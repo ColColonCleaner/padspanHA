@@ -66,12 +66,17 @@ def test_the_shipped_notes_are_the_newest_releases_in_order() -> None:
 
 
 def test_see_what_changed_opens_the_notes_not_a_new_tab() -> None:
+    """tests/js/whats_new_card.mjs presses the card's See what changed (T0389): it is a button, no link goes to the
+    website's notes, the press opens the notes over the panel and records the version as seen. Without the opening,
+    the case fails."""
     js = _PANEL.read_text(encoding="utf-8")
-    card = _method(js, "_whatsNewCard")
-    assert '"See what changed"' in card
-    assert "this._openReleaseNotes()" in card and "remember(null)" in card, (
-        "See what changed must open the notes AND record the version as seen")
-    assert "#whatsnew" not in card and "notesUrl" not in card, "the card still links to the website's notes"
+    assert '"See what changed"' in _method(js, "_whatsNewCard")
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    res = subprocess.run([node, str(Path(__file__).parent / "js" / "whats_new_card.mjs"), str(_PANEL)],
+                         capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert "ok   See what changed opens the notes in the panel, not a new tab" in res.stdout, res.stdout[-2000:]
 
 
 def test_the_notes_load_from_the_shipped_file_with_the_cache_buster() -> None:
