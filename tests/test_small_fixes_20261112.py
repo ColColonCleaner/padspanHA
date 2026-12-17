@@ -7,12 +7,23 @@ _VIEWS = _WWW / "views"
 
 
 def test_the_scale_bar_is_an_ordinary_row_on_a_phone() -> None:
-    # Held at the bottom of a 390 px screen it lay over the picture, where the two ends are tapped.
-    sn = (_VIEWS / "scale_nudge.js").read_text(encoding="utf-8")
-    assert 'const stacked = typeof matchMedia === "function" && matchMedia("(max-width: 600px)").matches;' in sn
-    assert 'style: stacked ? PM.STICKY_BAR.replace("position:sticky;bottom:0;", "") : PM.STICKY_BAR' in sn
-    # The replace must still find its words in the bar's style.
-    assert 'export const STICKY_BAR = "position:sticky;bottom:0;' in (_VIEWS / "plan_measure.js").read_text(encoding="utf-8")
+    # Held at the bottom of a 390 px screen it lay over the picture, where the two ends are tapped. Run in
+    # tests/js/scale_nudge.mjs (T0389): held at the bottom on a wide screen, an ordinary row at 600 px or less. A bar
+    # that ignores the width, or a style whose words the replace no longer finds, fails it.
+    import json
+    import shutil
+    import subprocess
+
+    import pytest
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    res = subprocess.run([node, str(Path(__file__).parent / "js" / "scale_nudge.mjs"), str(_WWW)],
+                         capture_output=True, text=True, encoding="utf-8", timeout=180)
+    lines = [ln for ln in res.stdout.strip().splitlines() if ln.startswith("{")]
+    assert lines, res.stderr[-3000:]
+    cases = json.loads(lines[-1])["cases"]
+    assert cases.get("the nudge: its bar is held at the bottom on a wide screen and an ordinary row on a phone") is True, cases
 
 
 def test_the_atlas_header_tip_follows_the_tick_as_it_is_pressed() -> None:
