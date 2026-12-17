@@ -96,6 +96,25 @@ def test_knn_locate_gives_the_old_top_k() -> None:
             assert abs(got["x_m"] - round(x, 3)) < 2e-3, (seed, q, got, x)
 
 
+def test_fewer_points_share_a_receiver_than_k() -> None:
+    """Only 2 of 20 points share a receiver with the query: the match takes those 2, in distance order, and none of
+    the points it cannot score (an infinite distance sorts after them; T0389 A188)."""
+    assert KNN_K > 2
+    pts = [{"id": str(i), "x_m": float(i), "y_m": 1.0, "floor_id": "a", "room": "Hall", "label": "",
+            "scanner_readings": [{"source": "far", "mean_rssi": -70.0}]} for i in range(18)]
+    pts += [{"id": "near1", "x_m": 2.0, "y_m": 8.0, "floor_id": "a", "room": "Den", "label": "",
+             "scanner_readings": [{"source": "s1", "mean_rssi": -60.0}, {"source": "s2", "mean_rssi": -70.0}]},
+            {"id": "near2", "x_m": 4.0, "y_m": 8.0, "floor_id": "a", "room": "Den", "label": "",
+             "scanner_readings": [{"source": "s1", "mean_rssi": -61.0}, {"source": "s2", "mean_rssi": -75.0}]}]
+    got = CalibrationStore.knn_locate(_Store(pts), {"s1": -60.0, "s2": -70.0})
+    fps = [CalibrationStore._readings_to_map(p, frozenset()) for p in pts[-2:]]
+    d = [_old_dist({"s1": -60.0, "s2": -70.0}, fp) for fp in fps]
+    w = [1.0 / (math.sqrt(x) + 1e-3) for x in d]
+    assert got is not None and got["nearest_room"] == "Den", got
+    assert abs(got["y_m"] - 8.0) < 2e-3 and abs(got["x_m"] - round((w[0] * 2.0 + w[1] * 4.0) / sum(w), 3)) < 2e-3, got
+    assert CalibrationStore.knn_locate(_Store(pts[:18]), {"s1": -60.0}) is None
+
+
 def test_the_matrix_is_kept_until_the_view_changes() -> None:
     pts, queries = _house(6, 30)
     store = _Store(pts)

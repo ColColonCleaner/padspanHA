@@ -1311,7 +1311,11 @@ class CalibrationStore:
         # matrix is kept until the points or the masked scanners change.
         fpm = CalibrationStore._fp_matrix(self, work_pts, _excluded, source=pts if points is None else None)
         dist, n_shared = fp_distances(fpm, query_rssi)
-        order = [int(i) for i in np.argsort(dist, kind="stable") if np.isfinite(dist[i])]
+        # The stable sort puts every non-finite distance after the finite ones, so the first k of the finite ones are
+        # its first k entries: the same order as filtering every point in Python, which took most of a match's time
+        # at the hundreds of matches of each presence poll (T0389 A188).
+        n_finite = int(np.isfinite(dist).sum())
+        order = [int(i) for i in np.argsort(dist, kind="stable")[: min(n_finite, max(k, 1))]]
         if not order:
             return None
         scored: list[tuple[float, int, dict[str, Any]]] = [
