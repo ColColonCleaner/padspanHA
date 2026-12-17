@@ -44,11 +44,21 @@ def test_every_case_passes(run) -> None:
 
 
 def test_the_panel_starts_one_timer_and_stamps_each_snapshot() -> None:
-    panel = (_WWW / "panel.js").read_text(encoding="utf-8")
-    assert "m.startTicker(this.shadowRoot, () => this.isConnected)" in panel
-    assert panel.count("snap._receivedAt = Date.now();") == 2
-    # The device dialog: its sources strongest first, and its ages live.
-    assert 'id: "object-detail-sources"' in panel and 'defaultSort: { key: "rssi", dir: "desc" }' in panel
+    """tests/js/panel_poll.mjs lifts the panel's methods from panel.js and runs them (T0389): connectedCallback starts
+    the age ticker on the shadow root, alive while the panel is on the page; each fetched snapshot, live or the demo
+    house's, carries the browser's time at arrival; the device dialog lists its sources strongest first. A ticker
+    that never stops, or the sources in another order, fails its case."""
+    if _NODE is None:
+        pytest.skip("node is not installed")
+    res = subprocess.run([_NODE, str(_ROOT / "tests" / "js" / "panel_poll.mjs"), str(_WWW).replace("\\", "/")],
+                         capture_output=True, text=True, encoding="utf-8", timeout=120)
+    lines = [ln for ln in res.stdout.strip().splitlines() if ln.startswith("{")]
+    assert lines, res.stderr[-3000:]
+    cases = json.loads(lines[-1])["cases"]
+    names = ("the panel starts the age ticker on its shadow root, alive while on the page",
+             "a live snapshot carries the browser's time at arrival", "the demo house's snapshot carries it too",
+             "the device dialog lists its sources strongest first", "a source with no RSSI goes last")
+    assert all(cases.get(n) == "ok" for n in names), {n: cases.get(n) for n in names}
 
 
 def test_the_manage_page_keeps_none_of_the_old_paradigms() -> None:
@@ -233,14 +243,18 @@ def test_every_2d_map_zooms_to_the_one_limit() -> None:
 
 
 def test_the_live_floor_keeps_its_view_across_a_redraw() -> None:
-    # "The pan/zoom of the view should not be affected by data loads." (T0389). A full redraw of the panel detaches
-    # the live floor's container, and render() mounts its viewport again: the view starts from the one kept at module
-    # level, which each move writes, so only a reset or a page reload returns it to the whole map.
-    src = (_WWW / "views" / "purelive.js").read_text(encoding="utf-8")
-    assert "let _keptView = { scale: 1, tx: 0, ty: 0 };" in src
-    assert "const stateRef = useRef({ ..._keptView," in src
-    assert "_keptView = { scale: s.scale, tx: s.tx, ty: s.ty };" in src
-    assert "useEffect(() => { if (_keptView.scale !== 1 || _keptView.tx || _keptView.ty) paint(); }, []);" in src
+    """'The pan/zoom of the view should not be affected by data loads.' (T0389). tests/js/purelive_kept_view.mjs
+    mounts purelive.js on the stand-in page, flies the camera, then mounts it again in a new container, as the
+    panel's full redraw does: the new mount draws the kept view at once. A viewport that starts from the whole map,
+    or a mount that does not draw the kept view, fails the redraw case."""
+    if _NODE is None:
+        pytest.skip("node is not installed")
+    res = subprocess.run([_NODE, str(_ROOT / "tests" / "js" / "purelive_kept_view.mjs"), str(_WWW).replace("\\", "/")],
+                         capture_output=True, text=True, encoding="utf-8", timeout=120)
+    lines = [ln for ln in res.stdout.strip().splitlines() if ln.startswith("{")]
+    assert lines, res.stderr[-3000:]
+    out = json.loads(lines[-1])
+    assert len(out["cases"]) == 4 and not out["failures"], out
 
 
 def test_tag_is_a_noun_and_the_label_words_are_the_verbs() -> None:

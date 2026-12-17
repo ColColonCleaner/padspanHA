@@ -84,6 +84,32 @@ p = panel(0);
 if (poll(p) === "skipped" && p._lastGoodRender === 0) ok.push("never used: no stamp");
 else fail.push(`never used: expected no stamp, got stamp=${p._lastGoodRender}`);
 
+// T0389: a field marked data-keep-focus (a search box) takes its focus back after the redraw, so a poll redraws past
+// it once nobody has typed for 3 s; within 3 s the redraw waits; a plain input still holds every poll back. Past the
+// guard, the redraw notes the scroll of each list it keeps, the Bluetooth lists (.bt-list, .bt-panel) among them.
+{
+  const asked = [];
+  const doc0 = globalThis.document;
+  globalThis.document = { createDocumentFragment() { throw new Error("rendered"); } };
+  globalThis.VIEWS = {};   // panel.js's module map of views, which the lifted method reads as a global
+  const field = (keep) => ({ tagName: "INPUT", hasAttribute: (a) => keep && a === "data-keep-focus" });
+  const typed = (keep, lastInteraction) => ({
+    state: { view: "bluetooth" }, _lastGoodRender: 0, _lastUserInteraction: lastInteraction,
+    $content: { isConnected: true, scrollTop: 0, querySelectorAll: (sel) => { asked.push(sel); return []; } },
+    shadowRoot: { querySelector: (q) => (q === ":focus" ? field(keep) : null) },
+    _setupInMenu: () => false, _setupMenuShown: false, _wifiProbe: () => {}, _syncAddress: () => {},
+  });
+  if (poll(typed(true, now - 10_000)) === "rendered" && asked.includes(".bt-list") && asked.includes(".bt-panel"))
+    ok.push("search box: the poll redraws past it and keeps the Bluetooth lists' scroll");
+  else fail.push(`search box: expected a redraw that notes .bt-list and .bt-panel, asked ${JSON.stringify(asked)}`);
+  if (poll(typed(true, now - 1_000)) === "skipped") ok.push("search box: within 3 s of typing the redraw waits");
+  else fail.push("search box: expected a skip within 3 s of typing");
+  if (poll(typed(false, now - 10_000)) === "skipped") ok.push("plain input: the poll still waits");
+  else fail.push("plain input: expected a skip");
+  globalThis.document = doc0;
+  delete globalThis.VIEWS;
+}
+
 // Review 2026-11-11 (B4): a deep link straight to a view not loaded yet (?view=maps&tab=lights, the Atlas's "✎ Edit
 // map") drew its placeholder for good; the placeholder now loads the view and draws it when it lands, once.
 {

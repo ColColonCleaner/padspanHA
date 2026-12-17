@@ -82,7 +82,8 @@ def test_the_whole_beacon_tune_tab_follows_each_poll(lists: dict) -> None:
     assert len(live) == 12 and all(v == "ok" for v in live.values()), live
 
 
-def test_a_map_tap_refreshes_the_beacon_list() -> None:
-    src = _CAL.read_text(encoding="utf-8")
-    at = src.index("_autoSaveAndStartTimer(bkObj, mapId);")
-    assert "_refreshBeaconList();" in src[at: src.index("};", at)]
+def test_a_map_tap_refreshes_the_beacon_list(lists: dict) -> None:
+    """A tap on a pin on the drawn map selects its beacon, and the list marks that card at once, not at the next poll
+    (T0389). Without the list refresh in the release handler, the last case fails."""
+    tap = {k: v for k, v in lists["cases"].items() if k.startswith("a map tap")}
+    assert len(tap) == 4 and all(v == "ok" for v in tap.values()), tap

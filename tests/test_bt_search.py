@@ -7,7 +7,9 @@ box now takes its focus and cursor back after each rebuild (keepTyping), and the
 Receivers tab keeps the receivers that match or that hear a match, and lists only
 the matching devices. Find the one in your hand still reads every device (T0389).
 
-tests/js/bt_search.mjs renders the real Bluetooth view.
+tests/js/bt_search.mjs renders the real Bluetooth view. A search box does not
+freeze the poll's redraw, and the Bluetooth lists keep their scroll: panel.js
+_renderCurrentView runs in tests/js/focus_guard_cap.mjs (test_focus_guard_cap.py).
 """
 from __future__ import annotations
 
@@ -43,12 +45,3 @@ def test_the_harness_covers_each_part(bt, prefix) -> None:
 
 def test_every_case_passes(bt) -> None:
     assert not bt["failures"], json.dumps(bt["failures"][:6], indent=2, ensure_ascii=False)
-
-
-def test_a_search_box_does_not_freeze_the_poll_redraw() -> None:
-    """A focused input stopped every poll redraw (T0389): a field marked data-keep-focus lets it through, and the
-    Bluetooth lists keep their scroll. Still a text check: no harness runs panel.js _renderCurrentView yet. The poll's
-    own redraw of the Bluetooth page runs in tests/test_panel_poll.py."""
-    panel = (_ROOT / "custom_components" / "padspan_ha" / "www" / "padspan-ha" / "panel.js").read_text(encoding="utf-8")
-    assert 'const keeps = typeof active.hasAttribute === "function" && active.hasAttribute("data-keep-focus");' in panel
-    assert '".bt-list",".bt-panel"]' in panel

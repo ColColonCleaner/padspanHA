@@ -362,4 +362,41 @@ const tile = obj("AA:00:00:00:00:05", "Keys Tile");
   document.body.replaceChildren();
 }
 
+{
+  // A tap on a pin on the map selects its beacon, and the beacon list marks that card at once, not at the next poll
+  // (T0389). The pins are markup in the map (innerHTML), so the press goes to the map's own listener with a target
+  // that answers closest("[data-bk-id]"), and the release to the document's pointerup listener.
+  const T = tab({ placed: [deck, washer], unplaced: [] });
+  document.body.appendChild(T.root);
+  await flush();
+  const bs = T.state._calibBeacon;
+  const washerBk = bs.draftBeacons.m1.find(b => b.key === washer.key);
+  const docListeners = {};
+  const add0 = document.addEventListener, remove0 = document.removeEventListener;
+  document.addEventListener = (type, fn) => { (docListeners[type] ||= []).push(fn); };
+  document.removeEventListener = (type, fn) => { docListeners[type] = (docListeners[type] || []).filter(f => f !== fn); };
+  const all = (n, out = []) => { for (const c of n.children || []) { out.push(c); all(c, out); } return out; };
+  const mapPress = all(T.root).flatMap(n => (n._listeners && n._listeners.pointerdown) || [])
+    .find(f => String(f).includes('closest("[data-bk-id]")'));
+  const marked = () => all(T.root).filter(n => n.localName === "div" && String(n.style && n.style.cssText || "")
+    .includes("border:1px solid #5eead4")).map(n => textOf(n).includes("Washing Machine") ? "Washing Machine"
+    : textOf(n).includes("Climate - Deck") ? "Climate - Deck" : "other");
+  // The case names avoid "pin" and "mark": other tests pick their cases by those words.
+  check("a map tap: no card is highlighted before the tap", marked(), []);
+  check("a map tap: the map listens for a press on a beacon", !!mapPress, true);
+  if (mapPress) {
+    const pin = { getAttribute: (a) => ({ "data-map-id": "m1", "data-bk-id": washerBk.id, "data-z": "0" })[a] ?? null };
+    const ev = { type: "pointerdown", clientX: 100, clientY: 100, target: { closest: (q) => (q === "[data-bk-id]" ? pin : null) },
+      preventDefault() {}, stopPropagation() {} };
+    mapPress(ev);
+    for (const f of (docListeners.pointerup || []).slice()) f({ ...ev, type: "pointerup" });
+    await flush();
+    check("a map tap selects the beacon it hit", bs.selectedBk && bs.selectedBk.bkId, washerBk.id);
+    check("a map tap highlights that beacon's card in the list at once", marked(), ["Washing Machine"]);
+  }
+  document.addEventListener = add0;
+  document.removeEventListener = remove0;
+  document.body.replaceChildren();
+}
+
 console.log(JSON.stringify({ cases, failures }));

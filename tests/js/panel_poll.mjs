@@ -12,7 +12,8 @@
 // prints one JSON line: { cases: {name: result}, failures: [...] }
 
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { install } from "./dom_shim.mjs";
 
 const WWW = process.argv[2];
@@ -177,6 +178,59 @@ check("a failed poll leaves the device dialog as it was", (await poll("overview"
     check("Optimize for scale asks the Overview's snapshot slim", asked[0].slim, true);
   }
   Date.now = realNow;
+}
+
+// ── The age ticker (panel.js connectedCallback): the panel starts views/live_time.js's one timer on its shadow root,
+// and the timer lives while the panel is on the page (T0389). The method runs up to the shadow root's rebuild, where
+// the host stops it.
+{
+  const ch = src.indexOf("  connectedCallback(){");
+  const ct = src.indexOf("    this.shadowRoot.innerHTML = `", ch);
+  if (ch < 0 || ct < 0) failures.push("lift: connectedCallback's start not found");
+  else {
+    const started = [];
+    const ready = Promise.resolve({ startTicker: (root, alive) => { started.push({ root, alive }); } });
+    const start = new Function("_liveTimeReady", `return function(){${src.slice(src.indexOf("{", ch) + 1, ct)}}`)(ready);
+    const root = { innerHTML: "" };
+    const p = { isConnected: true, shadowRoot: null, attachShadow() { this.shadowRoot = root; return root; }, _dayOff: null };
+    start.call(p);
+    await Promise.resolve(); await Promise.resolve();
+    const one = started[0] || {};
+    const alive = typeof one.alive === "function" ? one.alive() : null;
+    p.isConnected = false;
+    const gone = typeof one.alive === "function" ? one.alive() : null;
+    check("the panel starts the age ticker on its shadow root, alive while on the page",
+      [started.length, one.root === root, alive, gone], [1, true, true, false]);
+  }
+}
+
+// ── The device dialog's sources (panel.js _showObjectDetail): one row for each receiver, strongest signal first,
+// through views/data_table.js as the panel draws it once that module is in (T0389).
+{
+  const sh = src.indexOf("        // One row for each receiver, strongest signal first");
+  const st = src.indexOf("        const srcSection = ", sh);
+  if (sh < 0 || st < 0) failures.push("lift: the device dialog's source table not found");
+  else {
+    const DT = await import(pathToFileURL(resolve(WWW, "views", "data_table.js")).href);
+    const el = (tag, attrs = {}, kids = []) => {
+      const n = document.createElement(tag);
+      for (const [k, v] of Object.entries(attrs || {})) n.setAttribute(k, String(v));
+      for (const c of [].concat(kids)) if (c !== null && c !== undefined) n.appendChild(typeof c === "string" ? document.createTextNode(c) : c);
+      return n;
+    };
+    const body = src.slice(sh, st);
+    const table = new Function("sources", "obj", "_friendlySource", "makeSourceRow", "t", "shellTable",
+      `${body}\nreturn srcTable;`);
+    const all = (n, out = []) => { for (const c of n.children || []) { out.push(c); all(c, out); } return out; };
+    const order = (sources, obj = {}) => all(table(sources, obj, (s) => s, (src) => el("tr", { "data-src": src }), (s) => s,
+      (opts) => DT.sortableTable({ el, ...opts }))).filter(n => n.getAttribute && n.getAttribute("data-src") !== null)
+      .map(n => n.getAttribute("data-src"));
+    check("the device dialog lists its sources strongest first",
+      order([{ source: "far", rssi: -88, age_s: 1 }, { source: "near", rssi: -51, age_s: 3 }, { source: "mid", rssi: -70, age_s: 2 }]),
+      ["near", "mid", "far"]);
+    check("a source with no RSSI goes last",
+      order([{ source: "none", rssi: null, age_s: 1 }, { source: "near", rssi: -51, age_s: 3 }]), ["near", "none"]);
+  }
 }
 
 console.log(JSON.stringify({ cases, failures }));
