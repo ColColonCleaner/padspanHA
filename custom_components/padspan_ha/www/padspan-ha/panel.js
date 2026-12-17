@@ -53,10 +53,18 @@ let EDITIONS = null;
 // is an update: a kiosk screen reloads itself, once per build (a reload that
 // didn't help must not loop). An older one is a page newer than the running
 // backend: files updated, HA not restarted yet (or a downgrade).
-function staleBuildAction(pageBuild, backendBuild, kiosk, reloadedFor){
-  if(!pageBuild || !backendBuild || pageBuild === backendBuild) return null;
-  const newer = backendBuild > pageBuild;
-  return { newer, reload: newer && !!kiosk && reloadedFor !== backendBuild };
+// pageAsset and backendAsset: the frontend files' digest (build_info.ASSET_ID) this page loaded with and the one the
+// backend serves now. The same release with other files (a fork commit, files copied by hand) keeps the release id,
+// and only the digest moves; the page loaded with the backend's digest of then, so a different one is newer (T0389).
+function staleBuildAction(pageBuild, backendBuild, kiosk, reloadedFor, pageAsset = "", backendAsset = ""){
+  if(pageBuild && backendBuild && pageBuild !== backendBuild){
+    const newer = backendBuild > pageBuild;
+    return { newer, reload: newer && !!kiosk && reloadedFor !== backendBuild };
+  }
+  if(pageAsset && backendAsset && pageAsset !== backendAsset){
+    return { newer: true, files: true, reload: !!kiosk && reloadedFor !== backendAsset };
+  }
+  return null;
 }
 // A wall screen: ?kiosk=1, or a window that fills the screen (Chrome
 // --kiosk, a full-screen tablet), which nobody is there to press Reload on.
@@ -3634,7 +3642,10 @@ class PadSpanHaApp extends HTMLElement {
     let reloadedFor = "";
     try { reloadedFor = sessionStorage.getItem("padspan_reloaded_for") || ""; } catch(e) {}
     const wall = this.state.kioskMode || (wallScreen(false) && untouchedFor(120000));
-    const act = staleBuildAction(RELEASE_BUILD_ID, be, wall, reloadedFor);
+    const beAsset = (vi && typeof vi.asset_id === "string") ? vi.asset_id : "";
+    // BUILD_ID is the digest from this page's own URL; a page loaded with no digest compares the release id only.
+    const act = staleBuildAction(RELEASE_BUILD_ID, be, wall, reloadedFor, BUILD_ID !== RELEASE_BUILD_ID ? BUILD_ID : "", beAsset);
+    const key = act && act.files ? beAsset : be;
     // Not under someone's hands (the guards _renderCurrentView keeps): an
     // open dialog, a pin being placed, a map being dragged, uploaded or
     // edited. The periodic check tries again. An open dialog counts only
@@ -3651,7 +3662,7 @@ class PadSpanHaApp extends HTMLElement {
     if(act && act.reload && !busy){
       let remembered = false;
       try {
-        sessionStorage.setItem("padspan_reloaded_for", be); remembered = true;
+        sessionStorage.setItem("padspan_reloaded_for", key); remembered = true;
         sessionStorage.setItem("padspan_reload_how", "panel:" + (this.state.kioskMode ? "kiosk" : "fullscreen"));
       } catch(e) {}
       if(remembered){ this._closeModal(); location.reload(); return; }   // can't remember it: show the bar, don't risk a loop
@@ -3661,7 +3672,9 @@ class PadSpanHaApp extends HTMLElement {
     bar.textContent = "";
     if(!act){ bar.classList.add("hidden"); return; }
     const theirs = (vi && vi.version) || "?";
-    bar.appendChild(document.createTextNode(act.newer
+    bar.appendChild(document.createTextNode(act.files
+      ? t("PadSpan's files were updated. This page still runs the files it loaded.")
+      : act.newer
       ? t("PadSpan was updated to v{theirs}. This page is still running v{mine}.", { theirs, mine: APP_VERSION })
       : t("This page is v{mine}, but Home Assistant is running PadSpan v{theirs}. If you just updated, restart Home Assistant.", { theirs, mine: APP_VERSION })));
     const btn = document.createElement("button");

@@ -141,11 +141,21 @@ function el(tag, attrs={}, children=[]){
 // screen left on the Atlas through an update kept running the old Atlas
 // against the new backend until someone reloaded it (2026-10-19): the Atlas
 // had no build check at all. A wall screen reloads itself, once per build.
-function staleBuildAction(pageBuild, backendBuild, kiosk, reloadedFor){
-  if(!pageBuild || !backendBuild || pageBuild === backendBuild) return null;
-  const newer = backendBuild > pageBuild;
-  return { newer, reload: newer && !!kiosk && reloadedFor !== backendBuild };
+function staleBuildAction(pageBuild, backendBuild, kiosk, reloadedFor, pageAsset = "", backendAsset = ""){
+  if(pageBuild && backendBuild && pageBuild !== backendBuild){
+    const newer = backendBuild > pageBuild;
+    return { newer, reload: newer && !!kiosk && reloadedFor !== backendBuild };
+  }
+  if(pageAsset && backendAsset && pageAsset !== backendAsset){
+    return { newer: true, files: true, reload: !!kiosk && reloadedFor !== backendAsset };
+  }
+  return null;
 }
+// The frontend files' digest this page loaded with: the "b" of its own URL (panel.py: b=ASSET_ID). A fork commit
+// keeps the release id and moves only this, so the build check compares it too (T0389).
+const PAGE_ASSET = (() => {
+  try { return new URL(import.meta.url).searchParams.get("b") || ""; } catch(_) { return ""; }
+})();
 // Wall mode (?kiosk=1, 2026-10-21): how big to draw is views/wall_scale.js,
 // shared with Settings → UI Structure → Wall screens.
 
@@ -379,11 +389,12 @@ class PadSpanLightsApp extends HTMLElement {
         let kiosk = false;
         try { kiosk = new URLSearchParams(location.search).get("kiosk") === "1"; } catch(_) {}
         const wall = kiosk || (wallScreen(false) && untouchedFor(120000));
-        const act = staleBuildAction(BUILD_ID, be, wall, reloadedFor);
+        const beAsset = (vi && typeof vi.asset_id === "string") ? vi.asset_id : "";
+        const act = staleBuildAction(BUILD_ID, be, wall, reloadedFor, PAGE_ASSET !== BUILD_ID ? PAGE_ASSET : "", beAsset);
         if(act && act.reload){
           let remembered = false;
           try {
-            sessionStorage.setItem("padspan_reloaded_for", be); remembered = true;
+            sessionStorage.setItem("padspan_reloaded_for", act.files ? beAsset : be); remembered = true;
             sessionStorage.setItem("padspan_reload_how", "atlas:" + (kiosk ? "kiosk" : "fullscreen"));
           } catch(_) {}
           if(remembered) location.reload();   // can't remember it: don't risk a loop

@@ -121,6 +121,7 @@
 "Data mode: {mode}": "Mode de données : {mode}",
 "Failed to switch data mode. The browser console has the details.": "Impossible de changer de mode de données. La console du navigateur donne les détails.",
 "PadSpan was updated to v{theirs}. This page is still running v{mine}.": "PadSpan a été mis à jour en v{theirs}. Cette page tourne encore en v{mine}.",
+"PadSpan's files were updated. This page still runs the files it loaded.": "Les fichiers de PadSpan ont été mis à jour. Cette page utilise encore les fichiers qu'elle a chargés.",
 "This page is v{mine}, but Home Assistant is running PadSpan v{theirs}. If you just updated, restart Home Assistant.": "Cette page est en v{mine}, mais Home Assistant exécute PadSpan v{theirs}. Si vous venez de mettre à jour, redémarrez Home Assistant.",
 "Reload": "Recharger",
 "Auto diagnostics complete.": "Diagnostic auto terminé.",

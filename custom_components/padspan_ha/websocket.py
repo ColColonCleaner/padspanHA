@@ -60,7 +60,7 @@ from .const import (
     DATA_MOVEMENT,
     DATA_TRACEBACK,
 )
-from .build_info import BUILD_ID, BUILD_VERSION
+from .build_info import ASSET_ID, BUILD_ID, BUILD_VERSION
 from .model_store import ROOM_SURFACES
 from .presence_rules import ROOM_SPACES, outdoor_kind
 
@@ -632,8 +632,10 @@ async def ws_status(hass: HomeAssistant, connection, msg) -> None:
 @websocket_api.websocket_command({"type": "padspan_ha/version"})
 @websocket_api.async_response
 async def ws_version(hass: HomeAssistant, connection, msg) -> None:
-    """Return version info.  BUILD_ID is a YYYYMMDDTHHMMSSZ cache-buster for JS imports."""
-    connection.send_result(msg["id"], {"version": VERSION, "build_version": BUILD_VERSION, "build_id": BUILD_ID})
+    """Return version info.  BUILD_ID is the release's YYYYMMDDTHHMMSSZ; asset_id (ASSET_ID) is the cache-buster for JS
+    imports, which also moves when only the frontend files change (a fork commit), so an open page can tell (T0389)."""
+    connection.send_result(msg["id"], {"version": VERSION, "build_version": BUILD_VERSION, "build_id": BUILD_ID,
+                                       "asset_id": ASSET_ID})
 
 
 @websocket_api.websocket_command({"type": "padspan_ha/model_get"})

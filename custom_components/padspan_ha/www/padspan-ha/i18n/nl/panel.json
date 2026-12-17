@@ -121,6 +121,7 @@
 "Data mode: {mode}": "Gegevensmodus: {mode}",
 "Failed to switch data mode. The browser console has the details.": "De gegevensmodus kon niet worden gewisseld. De browserconsole heeft de details.",
 "PadSpan was updated to v{theirs}. This page is still running v{mine}.": "PadSpan is bijgewerkt naar v{theirs}. Deze pagina draait nog v{mine}.",
+"PadSpan's files were updated. This page still runs the files it loaded.": "De bestanden van PadSpan zijn bijgewerkt. Deze pagina draait nog de bestanden die ze heeft geladen.",
 "This page is v{mine}, but Home Assistant is running PadSpan v{theirs}. If you just updated, restart Home Assistant.": "Deze pagina is v{mine}, maar Home Assistant draait PadSpan v{theirs}. Heb je net bijgewerkt, herstart dan Home Assistant.",
 "Reload": "Herladen",
 "Auto diagnostics complete.": "Auto-diagnose klaar.",

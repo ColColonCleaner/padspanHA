@@ -19,12 +19,13 @@ _PANEL = Path(__file__).resolve().parents[1] / "custom_components" / "padspan_ha
 _NODE = shutil.which("node")
 
 
-def _action(page, backend, kiosk, reloaded_for):
+def _action(page, backend, kiosk, reloaded_for, page_asset=None, backend_asset=None):
     if _NODE is None:
         pytest.skip("node is not installed")
     src = _PANEL.read_text(encoding="utf-8")
     fn = re.search(r"^function staleBuildAction\(.*?^}", src, re.S | re.M).group(0)
-    js = fn + f"\nconsole.log(JSON.stringify(staleBuildAction({json.dumps(page)}, {json.dumps(backend)}, {json.dumps(kiosk)}, {json.dumps(reloaded_for)})));"
+    assets = "" if page_asset is None else f", {json.dumps(page_asset)}, {json.dumps(backend_asset)}"
+    js = fn + f"\nconsole.log(JSON.stringify(staleBuildAction({json.dumps(page)}, {json.dumps(backend)}, {json.dumps(kiosk)}, {json.dumps(reloaded_for)}{assets})));"
     res = subprocess.run([_NODE, "-e", js], capture_output=True, text=True, encoding="utf-8", timeout=30)
     assert res.returncode == 0, res.stderr
     return json.loads(res.stdout)
@@ -42,6 +43,17 @@ def test_an_update_shows_and_a_kiosk_screen_reloads_once():
     assert _action(OLD, NEW, False, "") == {"newer": True, "reload": False}
     assert _action(OLD, NEW, True, "") == {"newer": True, "reload": True}
     assert _action(OLD, NEW, True, NEW) == {"newer": True, "reload": False}   # reloaded once already
+
+
+def test_new_files_of_the_same_release_show_and_a_kiosk_screen_reloads_once():
+    """A fork commit keeps the release id and moves only the files' digest (build_info.ASSET_ID, T0389)."""
+    a, b = f"{NEW}-aaaaaaaaaa", f"{NEW}-bbbbbbbbbb"
+    assert _action(NEW, NEW, False, "", a, b) == {"newer": True, "files": True, "reload": False}
+    assert _action(NEW, NEW, True, "", a, b) == {"newer": True, "files": True, "reload": True}
+    assert _action(NEW, NEW, True, b, a, b) == {"newer": True, "files": True, "reload": False}   # reloaded once already
+    assert _action(NEW, NEW, True, "", a, a) is None
+    assert _action(NEW, NEW, True, "", "", b) is None     # a page loaded with no digest compares the release only
+    assert _action(OLD, NEW, True, "", a, b) == {"newer": True, "reload": True}   # a new release decides as before
 
 
 def test_a_page_newer_than_the_backend_never_reloads():
@@ -100,8 +112,9 @@ def test_the_atlas_has_the_same_build_check():
     atlas = _ATLAS.read_text(encoding="utf-8")
     assert 'type:"padspan_ha/version"' in atlas
     assert "const wall = kiosk || (wallScreen(false) && untouchedFor(120000));" in atlas
-    assert "staleBuildAction(BUILD_ID, be, wall, reloadedFor)" in atlas
-    assert 'sessionStorage.setItem("padspan_reloaded_for", be)' in atlas, "a reload must be remembered, or it can loop"
+    assert "staleBuildAction(BUILD_ID, be, wall, reloadedFor, PAGE_ASSET !== BUILD_ID ? PAGE_ASSET : \"\", beAsset)" in atlas
+    assert 'sessionStorage.setItem("padspan_reloaded_for", act.files ? beAsset : be)' in atlas, \
+        "a reload must be remembered, or it can loop"
 
 
 def test_the_main_panel_treats_a_full_screen_window_as_a_wall():

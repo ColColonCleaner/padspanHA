@@ -47,9 +47,11 @@ try {
   const kept = new Map();
   globalThis.sessionStorage = { getItem: (k) => (kept.has(k) ? kept.get(k) : null), setItem: (k, v) => kept.set(k, String(v)) };
   globalThis.location = { reload: () => reloads.push("reload") };
-  const C = new Function("RELEASE_BUILD_ID", "APP_VERSION", "t", "untouchedFor",
+  // BUILD_ID: the digest in the page's own URL (build_info.ASSET_ID), here the release's with a digest of "a".
+  const PAGE_ASSET = `${OLD}-aaaaaaaaaa`;
+  const C = new Function("RELEASE_BUILD_ID", "BUILD_ID", "APP_VERSION", "t", "untouchedFor",
     `${block("function staleBuildAction(")}\n${block("function wallScreen(")}\nreturn class C {${block("  _checkBuild(){")}\n${block("  async _refreshAll(")}}`)
-    (OLD, "0.0.1", (s, v) => String(s).replace(/\{(\w+)\}/g, (m, k) => (v && k in v ? String(v[k]) : m)), () => idle);
+    (OLD, PAGE_ASSET, "0.0.1", (s, v) => String(s).replace(/\{(\w+)\}/g, (m, k) => (v && k in v ? String(v[k]) : m)), () => idle);
 
   const screen = (full) => { Object.assign(globalThis, { innerWidth: full ? 1920 : 1280, innerHeight: full ? 1080 : 900, screen: { width: 1920, height: 1080 } }); };
   const page = (state, { modalOpen = false } = {}) => {
@@ -76,6 +78,26 @@ try {
   check("dialog: Mapping's Edit tab holds the reload even when idle", run({ idle: true, full: false }, { kioskMode: true, view: "maps", mapsTab: "edit" }), { reloaded: false, closed: 0, bar: true });
   check("dialog: a drag holds the reload even when idle", run({ idle: true, full: false }, { kioskMode: true, _calibTune: { _dragging: true } }), { reloaded: false, closed: 0, bar: true });
   check("same build: no bar, no reload", run({ idle: true, full: true }, { kioskMode: true, versionInfo: { build_id: OLD, version: "0.0.1" } }), { reloaded: false, closed: 0, bar: false });
+  check("same build and files: no bar, no reload", run({ idle: true, full: true }, { kioskMode: true, versionInfo: { build_id: OLD, asset_id: PAGE_ASSET, version: "0.0.1" } }), { reloaded: false, closed: 0, bar: false });
+
+  // A fork commit: the same release, other files (T0389). A wall screen reloads once, remembering the files' digest;
+  // a normal window shows the bar that says the files changed.
+  {
+    const files = { build_id: OLD, asset_id: `${OLD}-bbbbbbbbbb`, version: "0.0.1" };
+    check("files: ?kiosk=1 reloads onto the new files", run({ idle: false, full: false }, { kioskMode: true, versionInfo: files }), { reloaded: true, closed: 1, bar: false });
+    check("files: the reload is remembered by the files' digest", kept.get("padspan_reloaded_for"), files.asset_id);
+    idle = true; screen(false);
+    const g = page({ versionInfo: files });
+    g.p._checkBuild();
+    check("files: a normal window shows the bar about the files", g.bar.textContent.startsWith("PadSpan's files were updated."), true);
+    kept.set("padspan_reloaded_for", files.asset_id);
+    const again = new C();
+    reloads.length = 0;
+    Object.assign(again, { state: { versionInfo: files, kioskMode: true, maps: {} }, $: () => document.createElement("div"),
+      $modal: g.p.$modal, _closeModal: () => {} });
+    again._checkBuild();
+    check("files: a screen that reloaded for these files does not reload again", reloads.length, 0);
+  }
 
   // A full refresh checks the build once, after it has read the version.
   {
