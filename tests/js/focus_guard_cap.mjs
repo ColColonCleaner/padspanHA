@@ -110,6 +110,39 @@ else fail.push(`never used: expected no stamp, got stamp=${p._lastGoodRender}`);
   delete globalThis.VIEWS;
 }
 
+// T0389: the address follows the page. Each render writes the address once, after it (a view sets its own tab while
+// it draws), and two renders in one turn write it once. connectedCallback's Back and Forward listener is added once
+// however often the panel is attached again, and Back runs the panel's _addressPop.
+{
+  let syncs = 0;
+  const p = panel(0);
+  p._syncAddress = () => { syncs++; };
+  const draw = () => { try { render.call(p, false); } catch (e) { if (e.message !== "rendered") throw e; } };
+  draw(); draw();
+  const before = syncs;
+  await Promise.resolve();
+  const once = syncs;
+  draw();
+  await Promise.resolve();
+  if (before === 0 && once === 1 && syncs === 2) ok.push("address: written once after each render turn, not during it");
+  else fail.push(`address: expected 0, 1, 2 writes, got ${before}, ${once}, ${syncs}`);
+
+  const from = src.indexOf("    // Back and Forward between PadSpan pages");
+  const to = src.indexOf("    // ── Interaction recovery", from);
+  if (from < 0 || to < 0) fail.push("address: the Back listener's block was not found in panel.js");
+  else {
+    const added = [];
+    const attach = new Function("window", `return function(){${src.slice(from, to)}}`)({ addEventListener: (type, fn) => added.push([type, fn]) });
+    let pops = 0;
+    const host = { _addressPop: () => { pops++; } };
+    attach.call(host); attach.call(host);
+    const pop = added.filter(([type]) => type === "popstate");
+    if (pop.length) pop[0][1]();
+    if (pop.length === 1 && pops === 1) ok.push("address: one Back listener however often attached, and Back runs _addressPop");
+    else fail.push(`address: expected one popstate listener that runs _addressPop, got ${pop.length} and ${pops}`);
+  }
+}
+
 // Review 2026-11-11 (B4): a deep link straight to a view not loaded yet (?view=maps&tab=lights, the Atlas's "✎ Edit
 // map") drew its placeholder for good; the placeholder now loads the view and draws it when it lands, once.
 {

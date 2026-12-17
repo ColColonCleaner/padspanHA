@@ -52,7 +52,8 @@ function host(view, { sinceRender = null, focused = "", fail = false, locate = f
   for (const m of ["_getMapsList", "_getModel", "_getStatus", "_fetchSettings", "_getVersionInfo"]) p[m] = async () => {};
   p._getLiveSnapshot = async () => { if (fail) throw new Error("poll failed"); };
   p._settingsPollTs = p._versionPollTs = Date.now();
-  p._checkBuild = p._updateBadges = p._updateStatusDot = p._notePollError = () => {};
+  p._checkBuild = p._updateStatusDot = p._notePollError = () => {};
+  p._updateBadges = () => { log.badges = (log.badges || 0) + 1; };
   p._scheduleRender = (fromPoll) => { log.renders.push(fromPoll); };
   return { p, log };
 }
@@ -62,7 +63,30 @@ async function poll(view, opts) {
   await p._pollTick();
   const out = { renders: log.renders.length, locate: log.locate, live: log.live };
   if (opts && opts.detail) out.detail = log.detail;
+  if (opts && opts.badges) out.badges = log.badges || 0;
   return out;
+}
+
+// The top bars' data age (T0389): each good poll, on any page, drawn again or not, paints the badges once, and the
+// badges' paint (panel.js _updateBadges, lifted) paints the age.
+check("each good poll paints the top bars, on a page drawn once too",
+  [(await poll("settings", { sinceRender: 60000, badges: true })).badges, (await poll("overview", { sinceRender: 1000, badges: true })).badges], [1, 1]);
+{
+  const bh = src.indexOf("  _updateBadges(){");
+  const bt = src.indexOf("\n  }\n", bh);
+  if (bh < 0 || bt < 0) failures.push("lift: _updateBadges not found");
+  else {
+    const painted = [];
+    const stub = () => { const n = document.createElement("span"); return n; };
+    const B = new Function("t", "tn", `return class B {${src.slice(bh, bt + 4)}}`)((s, v) => String(s).replace(/\{(\w+)\}/g, (m, k) => (v && k in v ? String(v[k]) : m)), (n, a, b) => (n === 1 ? a : b));
+    // Each panel method that _updateBadges reaches and this case does not name answers as a no-op.
+    const b = new Proxy(new B(), { get: (o, k) => (k in o ? o[k] : (typeof k === "string" && k.startsWith("_") ? () => {} : undefined)) });
+    Object.assign(b, { state: { timing: { lastRefreshMs: 1 }, status: { scan_interval: 5, status: "ok" }, complexity: "advanced", settings: {} },
+      $: () => stub(), _paintDataAge: () => painted.push("age"), _paintDataModeLabel: () => painted.push("mode") });
+    let threw = null;
+    try { B.prototype._updateBadges.call(b); } catch (e) { threw = String(e && e.message || e); }
+    check("the badges' paint paints the data mode and the age", [painted, threw], [["mode", "age"], null]);
+  }
 }
 
 check("Overview draws again on every poll", (await poll("overview", { sinceRender: 1000 })).renders, 1);

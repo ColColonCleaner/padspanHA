@@ -38,7 +38,15 @@ def test_every_case_passes(run: dict) -> None:
 
 
 def test_the_panel_listens_for_back_and_writes_after_each_render() -> None:
-    src = (_WWW / "panel.js").read_text(encoding="utf-8")
-    assert 'window.addEventListener("popstate", this._addressPopHandler);' in src
-    at = src.index("  _renderCurrentView(fromPoll){")
-    assert "this._syncAddress(); });" in src[at: at + 600]
+    """tests/js/focus_guard_cap.mjs lifts panel.js's _renderCurrentView and connectedCallback's Back block (T0389):
+    each render turn writes the address once, after the render; the Back listener is added once however often the
+    panel is attached, and Back runs _addressPop. With the write done during each render, or the listener added on
+    each attach, a case fails."""
+    if _NODE is None:
+        pytest.skip("node is not installed")
+    res = subprocess.run([_NODE, str(_ROOT / "tests" / "js" / "focus_guard_cap.mjs"), str(_WWW / "panel.js")],
+                         capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert res.returncode == 0, res.stdout + res.stderr
+    for name in ("address: written once after each render turn, not during it",
+                 "address: one Back listener however often attached, and Back runs _addressPop"):
+        assert f"ok   {name}" in res.stdout, (name, res.stdout)

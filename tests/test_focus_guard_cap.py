@@ -31,5 +31,5 @@ def test_an_idle_focused_field_no_longer_hides_a_stall():
     assert r.returncode == 0, r.stdout + r.stderr
     # Review 2026-11-11 (B4): two more cases, a deep link's view loaded and drawn once. T0389: three more, a search box
     # marked data-keep-focus lets a poll redraw past it (the Bluetooth lists keep their scroll) once nobody has typed
-    # for 3 s, and a plain input still holds the poll back.
-    assert r.stdout.count("ok   ") == 8, r.stdout
+    # for 3 s, and a plain input still holds the poll back. Two more for the address (test_panel_address.py).
+    assert r.stdout.count("ok   ") == 10, r.stdout

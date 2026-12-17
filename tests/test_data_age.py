@@ -38,6 +38,17 @@ def test_every_case_passes(run) -> None:
 
 
 def test_the_top_bars_hold_the_age_and_each_poll_paints_it() -> None:
+    """The two top bars hold the age (their markup). tests/js/panel_poll.mjs runs the rest (T0389): each good poll,
+    on a page drawn once too, paints the badges once, and the badges' paint paints the age. With either call gone,
+    a case fails."""
     panel = (_WWW / "panel.js").read_text(encoding="utf-8")
     assert 'id="dataAgeBadge"' in panel and 'id="mobileDataAge"' in panel
-    assert "this._paintDataModeLabel();\n    this._paintDataAge();" in panel
+    if _NODE is None:
+        pytest.skip("node is not installed")
+    res = subprocess.run([_NODE, str(_ROOT / "tests" / "js" / "panel_poll.mjs"), str(_WWW).replace("\\", "/")],
+                         capture_output=True, text=True, encoding="utf-8", timeout=120)
+    lines = [ln for ln in res.stdout.strip().splitlines() if ln.startswith("{")]
+    assert lines, res.stderr[-3000:]
+    cases = json.loads(lines[-1])["cases"]
+    for name in ("each good poll paints the top bars, on a page drawn once too", "the badges' paint paints the data mode and the age"):
+        assert cases.get(name) == "ok", (name, cases.get(name))
