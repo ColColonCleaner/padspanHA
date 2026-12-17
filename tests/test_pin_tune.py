@@ -76,9 +76,9 @@ def test_the_test_judges_pins_only_when_asked_and_leaves_each_pin_out_of_its_own
     seen = []
     real = pt.tune
 
-    def spy(site, pins):
+    def spy(site, pins, memo=None):
         seen.append(frozenset(v["sender"] for v in pins))
-        return real(site, pins)
+        return real(site, pins, memo)
     monkeypatch.setattr(pt, "tune", spy)
     res = fj.judge(points, _site(), fj.rooms(ROOMS), kinds=("default", "pins"))
     every = frozenset(f"tag{k}" for k in range(len(SPOTS)))
@@ -94,7 +94,7 @@ def test_the_calibration_pages_test_scores_pins_without_the_pin_it_tests(monkeyp
     site.kind = "pins"
     seen = []
     real = pt.tune
-    monkeypatch.setattr(pt, "tune", lambda s, pins: seen.append({v["sender"] for v in pins}) or real(s, pins))
+    monkeypatch.setattr(pt, "tune", lambda s, pins, memo=None: seen.append({v["sender"] for v in pins}) or real(s, pins, memo))
     res = evaluate(points, room_at=fj.rooms(ROOMS), site=site)
     assert res["spatial"]["placed"] > 0 and any(len(s) == len(SPOTS) - 1 for s in seen)
 

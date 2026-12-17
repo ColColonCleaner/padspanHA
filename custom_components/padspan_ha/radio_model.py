@@ -131,7 +131,7 @@ def row(v: dict, src: str, site: Any) -> tuple[float, float] | None:
     if d_sq < 0.09:     # under 0.3 m
         return None
     if pos[2] == fl:
-        from .presence_coordinator import _barrier_attenuation  # noqa: PLC0415
+        from .solve_geometry import _barrier_attenuation  # noqa: PLC0415
         loss = _barrier_attenuation(pos[0], pos[1], fl, v["x_m"], v["y_m"], fl, site.barriers) if site.barriers else 0.0
     else:
         a, b = site.stack_idx.get(pos[2]), site.stack_idx.get(fl)

@@ -45,43 +45,71 @@ def fits(site: Any, tuned: dict[str, tuple[float, float]]) -> dict[str, tuple[fl
     return out
 
 
+def _error(site: Any, v: dict, f: dict[str, tuple[float, float]]) -> float:
+    # Kind "pins" reads every sender at the house's strength: no scale (tx_scale.py) in its tuning.
+    got = site.place(v["rx"], v["floor_id"], f)[0]
+    return ERR_CAP_M if got is None else min(ERR_CAP_M, math.hypot(got[0] - v["x_m"], got[1] - v["y_m"]))
+
+
 def errors(site: Any, pins: list[dict], tuned: dict[str, tuple[float, float]]) -> list[float]:
     """Each pin's distance from its solved place, in metres, ERR_CAP_M at most and where it cannot be placed."""
     f = fits(site, tuned)
-    out = []
-    for v in pins:
-        # Kind "pins" reads every sender at the house's strength: no scale (tx_scale.py) in its tuning.
-        got = site.place(v["rx"], v["floor_id"], f)[0]
-        out.append(ERR_CAP_M if got is None else min(ERR_CAP_M, math.hypot(got[0] - v["x_m"], got[1] - v["y_m"])))
-    return out
+    return [_error(site, v, f) for v in pins]
 
 
-def tune(site: Any, pins: list[dict]) -> dict[str, tuple[float, float]]:
+def tune(site: Any, pins: list[dict], memo: dict | None = None) -> dict[str, tuple[float, float]]:
     """{receiver: (offset in dB, slope)} that makes the pins' mean error smallest: coordinate descent over GRID_DB,
     then one pass over SLOPES. Only receivers that hear a pin move; none moves with fewer than MIN_PINS pins. A receiver
-    left at (0, the settings' slope) is left out."""
+    left at (0, the settings' slope) is left out.
+
+    memo: a dict that several tunings on one site share, such as fabric_judge's tunings with a few pins left out each.
+    It keeps each pin's error by the pin dict's id and the (offset, slope) of each receiver its fix uses, so it must
+    live no longer than the pin dicts it saw. The tunings start alike, so about two thirds of their solves repeat."""
     if len(pins) < MIN_PINS:
         return {}
     heard = sorted({s for v in pins for s in v["rx"] if s in site.positions})
-    now = {rx: (0.0, site.n_exp) for rx in heard}
+    start = (0.0, site.n_exp)
+    now = {rx: start for rx in heard}
+    # A pin's fix reads the fits of the receivers it uses only (SpatialSite.uses), so a try that moves one receiver
+    # solves again only the pins that use it, and every other pin keeps its error: the same errors in the same order,
+    # so the same tuning in less time. The remake runs 32 tunings on the owner's house (Projects T0389).
+    uses = [tuple(sorted(site.uses(v["rx"], v["floor_id"]))) for v in pins]
+    users: dict[str, list[int]] = {rx: [] for rx in heard}
+    for j, u in enumerate(uses):
+        for rx in u:
+            users[rx].append(j)
 
-    def loss() -> float:
-        e = errors(site, pins, now)
-        return sum(e) / len(e)
+    def error(j: int, f: dict[str, tuple[float, float]]) -> float:
+        if memo is None:
+            return _error(site, pins[j], f)
+        key = (id(pins[j]), tuple(now.get(rx, start) for rx in uses[j]))
+        got = memo.get(key)
+        if got is None:
+            got = memo[key] = _error(site, pins[j], f)
+        return got
+
+    f0 = fits(site, now)
+    err = [error(j, f0) for j in range(len(pins))]
 
     def best_of(rx: str, tries: list[tuple[float, float]], best: float) -> tuple[float, bool]:
-        keep, moved = now[rx], False
+        nonlocal err
+        keep, keep_err, moved = now[rx], err, False
         for t in tries:
             if t == keep:
                 continue
             now[rx] = t
-            val = loss()
+            f = fits(site, now)
+            e = list(err)       # the pins that do not use rx: their error does not depend on it
+            for j in users[rx]:
+                e[j] = error(j, f)
+            val = sum(e) / len(e)
             if val < best - 1e-6:
-                best, keep, moved = val, t, True
+                best, keep, keep_err, moved = val, t, e, True
         now[rx] = keep
+        err = keep_err
         return best, moved
 
-    best = loss()
+    best = sum(err) / len(err)
     for _ in range(ROUNDS):
         moved = False
         for rx in heard:
@@ -91,4 +119,4 @@ def tune(site: Any, pins: list[dict]) -> dict[str, tuple[float, float]]:
             break
     for rx in heard:
         best, _m = best_of(rx, [(now[rx][0], s) for s in SLOPES], best)
-    return {rx: t for rx, t in now.items() if t != (0.0, site.n_exp)}
+    return {rx: t for rx, t in now.items() if t != start}

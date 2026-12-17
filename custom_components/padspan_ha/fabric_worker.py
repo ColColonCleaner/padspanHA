@@ -15,11 +15,22 @@ thread it stopped Home Assistant from answering for about 5 minutes, and the Sup
 
 import importlib
 import json
+import os
 import sys
 import types
 from pathlib import Path
 
 PACKAGE = "padspan_fabric_worker"
+NICE = 10       # Home Assistant's own threads get a busy CPU first; the remake takes what is left
+
+
+def lower_priority() -> None:
+    """The child's CPU priority, NICE steps below Home Assistant's (os.nice: Linux, where Home Assistant runs)."""
+    if hasattr(os, "nice"):
+        try:
+            os.nice(NICE)
+        except OSError:
+            pass
 
 
 def load():
@@ -31,6 +42,7 @@ def load():
 
 
 def main() -> int:
+    lower_priority()
     fw = load()
     req = json.loads(sys.stdin.buffer.read().decode("utf-8"))
     out = fw.work(req.get("points") or [], fw.site_from_dict(req["site"]), req.get("geometry") or {},

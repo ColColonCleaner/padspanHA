@@ -15,11 +15,24 @@ thread it stopped Home Assistant from answering for about 3 minutes, about every
 
 import importlib.util
 import json
+import os
 import sys
 from pathlib import Path
 
+NICE = 10       # Home Assistant's own threads get a busy CPU first; the training takes what is left
+
+
+def lower_priority() -> None:
+    """The child's CPU priority, NICE steps below Home Assistant's (os.nice: Linux, where Home Assistant runs)."""
+    if hasattr(os, "nice"):
+        try:
+            os.nice(NICE)
+        except OSError:
+            pass
+
 
 def main() -> int:
+    lower_priority()
     spec = importlib.util.spec_from_file_location("padspan_rf_worker_forest", Path(__file__).resolve().with_name("random_forest.py"))
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)

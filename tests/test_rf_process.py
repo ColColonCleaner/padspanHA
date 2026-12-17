@@ -62,6 +62,7 @@ def _worker(body: bytes, monkeypatch) -> tuple[int, bytes]:
     with monkeypatch.context() as m:
         m.setattr(sys, "stdin", SimpleNamespace(buffer=io.BytesIO(body)))
         m.setattr(sys, "stdout", out)
+        m.setattr(RW, "lower_priority", lambda: None)     # the child's own; never this process's priority
         try:
             code = RW.main()
         except Exception:  # noqa: BLE001 - a child that fails exits non-zero
@@ -111,6 +112,23 @@ def test_a_forest_comes_back_from_its_plain_data_the_same() -> None:
     back = RandomForestLocator.from_dict(rf.to_dict(), pts)
     assert back.is_trained and back._sources == rf._sources and "sc_7" not in back._sources
     assert _same(rf, back)
+
+
+def test_the_worker_lowers_its_priority_first_and_goes_on_where_it_cannot(monkeypatch) -> None:
+    steps = []
+    body = io.BytesIO(RP._request(_points(30), frozenset()))
+    monkeypatch.setattr(RW.os, "nice", lambda n: steps.append(n) or n, raising=False)
+    monkeypatch.setattr(sys, "stdin", SimpleNamespace(buffer=SimpleNamespace(read=lambda: (steps.append("read"), body.read())[1])))
+    monkeypatch.setattr(sys, "stdout", io.StringIO())
+    assert RW.main() == 0
+    assert steps == [RW.NICE, "read"] and RW.NICE > 0
+
+    def refused(n):
+        raise PermissionError("not allowed")
+    monkeypatch.setattr(RW.os, "nice", refused, raising=False)
+    RW.lower_priority()
+    monkeypatch.delattr(RW.os, "nice", raising=False)       # Windows has no os.nice
+    RW.lower_priority()
 
 
 def test_the_worker_trains_the_same_forest(monkeypatch) -> None:

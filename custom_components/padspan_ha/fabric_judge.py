@@ -89,13 +89,14 @@ def judge(points: list[dict], site: SpatialSite, room_at: Callable[[float, float
     lines = site.fit_terms(usable, excluded) if "lines" in kinds else {}
     pin_ix = [i for i, v in enumerate(train) if v["auto"] and not v["robot"]] if "pins" in kinds else []
     tuned: dict[frozenset[int], dict[str, tuple[float, float]]] = {}
+    solved: dict = {}    # each pin's error at each set of offsets, shared by the tunings below (pin_tune.tune's memo)
 
     def pin_fits(t: dict) -> dict[str, tuple[float, float]]:
         # The pins near the spot, and the spot's own sender's, are left out of its tuning; one tuning per such set.
         left = frozenset(i for i in pin_ix if train[i]["sender"] == t["sender"] or (
             train[i]["floor_id"] == t["floor_id"] and math.hypot(train[i]["x_m"] - t["x_m"], train[i]["y_m"] - t["y_m"]) <= HOLD_M))
         if left not in tuned:
-            tuned[left] = pt.fits(site, pt.tune(site, [train[i] for i in pin_ix if i not in left]))
+            tuned[left] = pt.fits(site, pt.tune(site, [train[i] for i in pin_ix if i not in left], solved))
         return tuned[left]
 
     out: dict[str, dict[str, dict]] = {}
@@ -180,7 +181,7 @@ def choose(res: dict[str, dict[str, dict]], current: str) -> tuple[str, str]:
 
 def rooms(geometry: dict) -> Callable[[float, float, str], str]:
     """The room drawn at a place, the lookup the live guess uses."""
-    from .model_store import room_from_geometry  # noqa: PLC0415
+    from .solve_geometry import room_from_geometry  # noqa: PLC0415 - pure: no Home Assistant in fabric_worker.py
 
     def at(x: float, y: float, fl: str) -> str:
         try:

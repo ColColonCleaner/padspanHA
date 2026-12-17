@@ -16,6 +16,7 @@ import io
 import json
 import re
 import sys
+import types
 from types import SimpleNamespace
 
 import pytest
@@ -25,6 +26,16 @@ from custom_components.padspan_ha import fabric_refresh as fr
 from custom_components.padspan_ha import fabric_work as fw
 from custom_components.padspan_ha import fabric_worker as fwk
 from tests.test_radio_model import ROOMS, _site, _walked
+from tests.test_pin_tune import _pins
+
+
+def _pinned():
+    return _pins(copies=2)
+
+
+def pt_min() -> int:
+    from custom_components.padspan_ha.pin_tune import MIN_PINS
+    return MIN_PINS
 
 
 def _args():
@@ -51,11 +62,63 @@ def test_the_worker_gives_what_work_gives_on_the_same_input(monkeypatch):
     want = json.loads(json.dumps(fw.work(points, site, geometry, readings, excluded, current, learn)))
     body = fp._request(points, site, geometry, readings, excluded, current, learn)
     out = io.StringIO()
+    steps = []
     monkeypatch.setattr(sys, "stdin", SimpleNamespace(buffer=io.BytesIO(body)))
     monkeypatch.setattr(sys, "stdout", out)
-    monkeypatch.setattr(fwk, "load", lambda: fw)       # the module itself; its own loading is the next test's
+    # The module itself; its own loading is the next test's. Its priority is lowered first, and not this process's.
+    monkeypatch.setattr(fwk, "load", lambda: (steps.append("load"), fw)[1])
+    monkeypatch.setattr(fwk, "lower_priority", lambda: steps.append("lower"))
     assert fwk.main() == 0
     assert json.loads(out.getvalue()) == want and want["kind"]
+    assert steps == ["lower", "load"]
+
+
+def test_the_worker_lowers_its_priority_and_goes_on_where_it_cannot(monkeypatch):
+    asked = []
+    monkeypatch.setattr(fwk.os, "nice", lambda n: asked.append(n) or n, raising=False)
+    fwk.lower_priority()
+    assert asked == [fwk.NICE] and fwk.NICE > 0
+
+    def refused(n):
+        raise PermissionError("not allowed")
+    monkeypatch.setattr(fwk.os, "nice", refused, raising=False)
+    fwk.lower_priority()
+    monkeypatch.delattr(fwk.os, "nice", raising=False)      # Windows has no os.nice
+    fwk.lower_priority()
+
+
+def _from_home_assistant(v) -> bool:
+    name = v.__name__ if isinstance(v, types.ModuleType) else getattr(v, "__module__", None)
+    return isinstance(name, str) and name.split(".")[0] == "homeassistant"
+
+
+def test_the_remake_in_the_worker_uses_no_part_of_home_assistant():
+    """The whole remake, with learning on, pins and walls, run under the worker's own package: no module it loads
+    holds anything of Home Assistant's. This process holds Home Assistant already, so the test reads what each loaded
+    module holds, not which modules are new. (Before T0389 A187 the solve imported presence_coordinator and the
+    rooms model_store, and both import Home Assistant.)"""
+    points, site, geometry, readings, excluded, current, _learn = _args()
+    points = points + _pinned()
+    site.barriers = [{"points": [(6.0, 0.0), (6.0, 3.5)], "attenuation_dbm": 5.0, "floor_id": "main"}]
+    before = set(sys.modules)
+    mod = fwk.load()
+    new = set(sys.modules) - before
+    try:
+        wsite = mod.site_from_dict(json.loads(json.dumps(fw.site_to_dict(site))))
+        wpt = sys.modules[f"{fwk.PACKAGE}.pin_tune"]
+        tunings, real = [], wpt.tune
+        wpt.tune = lambda *a: tunings.append(len(a[1])) or real(*a)
+        got = mod.work(points, wsite, geometry, readings, excluded, current, True)
+        new = set(sys.modules) - before
+        assert got["kind"] and max(tunings) >= pt_min(), tunings      # kind "pins" was tuned, on real pins
+        loaded = {n: sys.modules[n] for n in new if n.startswith(fwk.PACKAGE + ".")}
+        assert {f"{fwk.PACKAGE}.{m}" for m in ("pin_tune", "solve_geometry", "fabric_judge", "heldout")} <= set(loaded)
+        assert not {f"{fwk.PACKAGE}.{m}" for m in ("model_store", "presence_coordinator", "const")} & set(loaded)
+        held = sorted(f"{n}.{a}" for n, m in loaded.items() for a, v in vars(m).items() if _from_home_assistant(v))
+        assert held == []
+    finally:
+        for m in new:
+            sys.modules.pop(m, None)
 
 
 def test_the_worker_loads_the_remake_without_the_integrations_package(monkeypatch):

@@ -50,6 +50,10 @@ from typing import Any, Callable
 from .point_labels import is_beacon_auto_point, is_robot_point   # no Home Assistant: fabric_worker.py (T0389)
 from .room_walk import is_walk_point
 from .quiet_errors import note as _quiet_error
+from .solve_geometry import (   # no Home Assistant: fabric_worker.py (T0389)
+    _POSITION_MAX_SIGMA_M, _position_sigma_m, _range_weight, _slant_to_horizontal, _wls_refine,
+    walls_attenuation, walls_on,
+)
 
 HELDOUT_RADIUS_M = 1.5
 # Spots tested per run, at most. Each spot is a k-NN pass over every point,
@@ -254,14 +258,9 @@ class SpatialSite:
             return tx_scale.best(lambda k: self.place(readings, floor_id, fits, k))[0]
         return self.place(readings, floor_id, fits)[0]
 
-    def place(self, readings: dict[str, float], floor_id: str, fits: dict[str, tuple[float, float]],
-              k: float = 1.0) -> tuple[tuple[float, float] | None, list[tuple[float, float]]]:
-        """The fix with every distance read at scale k (the sender's strength offset by tx_scale.offset_db), and the
-        (geometric distance, measured distance at k = 1) of each receiver used, at that fix."""
-        from .presence_coordinator import (  # noqa: PLC0415
-            _POSITION_MAX_SIGMA_M, _barrier_attenuation, _position_sigma_m,
-            _range_weight, _slant_to_horizontal, _wls_refine,
-        )
+    def _receivers(self, readings: dict[str, float], floor_id: str) -> list[tuple[str, float, float, float, float]]:
+        """The receivers a fix on floor_id uses, as (source, x, y, rssi less 10dB per slab between, height above the
+        device): the ones on its floor when three or more are, else every placed one; none with fewer than three."""
         slab_db = 10.0
         dev_idx = self.stack_idx.get(floor_id)
         dev_z = self.floor_bases.get(floor_id, 0.0) + self.dev_h
@@ -281,17 +280,29 @@ class SpatialSite:
             if slabs == 0:
                 on_floor.append(e)
         if len(every) < 3:
+            return []
+        return on_floor if len(on_floor) >= 3 else every
+
+    def uses(self, readings: dict[str, float], floor_id: str) -> frozenset[str]:
+        """The receivers whose fits a fix reads (place): a fix changes only when one of these changes."""
+        return frozenset(e[0] for e in self._receivers(readings, floor_id))
+
+    def place(self, readings: dict[str, float], floor_id: str, fits: dict[str, tuple[float, float]],
+              k: float = 1.0) -> tuple[tuple[float, float] | None, list[tuple[float, float]]]:
+        """The fix with every distance read at scale k (the sender's strength offset by tx_scale.offset_db), and the
+        (geometric distance, measured distance at k = 1) of each receiver used, at that fix."""
+        use = self._receivers(readings, floor_id)
+        if not use:
             return None, []
-        use = on_floor if len(on_floor) >= 3 else every
         shift = (lambda n: 0.0) if k == 1.0 else (lambda n: -10.0 * n * math.log10(k))
+        walls = walls_on(self.barriers, floor_id) if self.barriers else []
 
         def dists(ref_pt=None):
             out = []
             for src, sx, sy, rssi, dz in use:
                 att = 0.0
                 if ref_pt and self.barriers:
-                    att = _barrier_attenuation(sx, sy, floor_id, ref_pt[0], ref_pt[1],
-                                               floor_id, self.barriers)
+                    att = walls_attenuation(sx, sy, ref_pt[0], ref_pt[1], walls)
                 ref_s, n_s = fits.get(src) or (self.ref, self.n_exp)
                 d = 10.0 ** ((ref_s + shift(n_s) - (rssi + att)) / (10.0 * n_s))
                 d_h = _slant_to_horizontal(d, dz)
@@ -316,7 +327,7 @@ class SpatialSite:
             ex, ey = rx, ry
         pairs = []
         for src, sx, sy, rssi, dz in use:
-            att = _barrier_attenuation(sx, sy, floor_id, ex, ey, floor_id, self.barriers) if self.barriers else 0.0
+            att = walls_attenuation(sx, sy, ex, ey, walls) if self.barriers else 0.0
             ref_s, n_s = fits.get(src) or (self.ref, self.n_exp)
             pairs.append((math.sqrt((ex - sx) ** 2 + (ey - sy) ** 2 + dz * dz),
                           10.0 ** ((ref_s - (rssi + att)) / (10.0 * n_s))))
