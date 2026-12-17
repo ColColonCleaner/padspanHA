@@ -222,13 +222,13 @@ export function whosWhereCard(ctx){
     drawPicks(noArea);
     roomsEl.replaceChildren();
     for (const r of rows) {
-      const row = el("div", { style: "display:flex;align-items:baseline;gap:10px;padding:6px 10px;border-radius:6px;background:#071008;flex-wrap:wrap" });
+      const row = el("div", { style: "display:flex;align-items:baseline;gap:10px;padding:6px 10px;border-radius:6px;background:var(--ps-ground);flex-wrap:wrap" });
       row.appendChild(el("span", { style: `font-weight:700;min-width:7em;color:${r.room ? "#e2e8f0" : "#fbbf24"}` }, r.room || t("Heard, no room yet")));
-      const who = el("span", { style: "flex:1;min-width:0;font-size:13px;color:#cbd5e1" });
+      const who = el("span", { style: "flex:1;min-width:0;font-size:13px;color:var(--ps-text-soft)" });
       if (!r.people.length && !r.others) who.appendChild(el("span", { class: "muted" }, t("empty")));
       r.people.forEach((p, i) => {
         if (i) who.appendChild(document.createTextNode(" · "));
-        who.appendChild(el("span", { style: p.track ? "color:#5eead4" : "font-weight:600;color:#d8f3dc" }, p.name));
+        who.appendChild(el("span", { style: p.track ? "color:var(--ps-text-teal)" : "font-weight:600;color:#d8f3dc" }, p.name));
         const tb = p.track ? trackBtn(p) : null;
         if (tb) who.appendChild(tb);
       });
@@ -246,10 +246,10 @@ export function whosWhereCard(ctx){
         t("Enhanced security is on: an administrator can track these phones.")));
     }
     if (notHeard.length) {
-      const line2 = el("div", { style: "font-size:12px;color:#94a3b8" }, t("Not heard right now:") + " ");
+      const line2 = el("div", { style: "font-size:12px;color:var(--ps-muted)" }, t("Not heard right now:") + " ");
       notHeard.forEach((p, i) => {
         if (i) line2.appendChild(document.createTextNode(" · "));
-        line2.appendChild(el("span", { style: "color:#5eead4" }, p.name));
+        line2.appendChild(el("span", { style: "color:var(--ps-text-teal)" }, p.name));
         const tb = trackBtn(p);
         if (tb) line2.appendChild(tb);
       });

@@ -407,7 +407,7 @@ const { mapXform, fabricWorldRooms, worldGauge } =
     // Experimental badge
     const badge2d = document.createElement("div");
     badge2d.style.cssText = "display:flex;align-items:center;gap:8px;margin-bottom:8px";
-    badge2d.innerHTML = `<span style="font-size:10px;padding:1px 6px;border-radius:4px;background:#422006;color:#fbbf24;border:1px solid #92400e;font-weight:700">EXPERIMENTAL</span><span style="font-size:12px;color:#94a3b8">2D Map Mode</span>`;
+    badge2d.innerHTML = `<span style="font-size:10px;padding:1px 6px;border-radius:4px;background:#422006;color:var(--ps-text-warn);border:1px solid #92400e;font-weight:700">EXPERIMENTAL</span><span style="font-size:12px;color:var(--ps-muted)">2D Map Mode</span>`;
     outer.appendChild(badge2d);
 
     // Filter toggles
@@ -421,7 +421,7 @@ const { mapXform, fabricWorldRooms, worldGauge } =
       const update = () => {
         btn.style.cssText = F[key]
           ? `font-size:11px;padding:2px 8px;background:${color}22;border-color:${color};color:${color};font-weight:600`
-          : "font-size:11px;padding:2px 8px;color:#64748b;border-color:#334155";
+          : "font-size:11px;padding:2px 8px;color:var(--ps-faint);border-color:#334155";
         btn.textContent = (F[key] ? "\u25C9 " : "\u25CB ") + label;
       };
       update();
@@ -438,7 +438,7 @@ const { mapXform, fabricWorldRooms, worldGauge } =
     // View-mode toggle — this top-down overhead is the default; flip to 3D stack.
     const viewTo3d = document.createElement("button");
     viewTo3d.className = "btn inline";
-    viewTo3d.style.cssText = "font-size:11px;padding:2px 8px;color:#94a3b8;border-color:#334155";
+    viewTo3d.style.cssText = "font-size:11px;padding:2px 8px;color:var(--ps-muted);border-color:#334155";
     viewTo3d.textContent = "◈ " + t("3D view");
     viewTo3d.title = t("Switch to the 3D stacked-floor view");
     viewTo3d.addEventListener("click", async () => {
@@ -482,7 +482,7 @@ const { mapXform, fabricWorldRooms, worldGauge } =
         scannerBar.style.display = "flex";
         scannerBar.innerHTML = "";
         const lbl = document.createElement("span");
-        lbl.style.cssText = "font-size:11px;color:#94a3b8";
+        lbl.style.cssText = "font-size:11px;color:var(--ps-muted)";
         lbl.textContent = t("Receiver:");
         scannerBar.appendChild(lbl);
         // "Combined" button
@@ -490,7 +490,7 @@ const { mapXform, fabricWorldRooms, worldGauge } =
         combBtn.className = "btn inline";
         combBtn.style.cssText = !_radioMapScanner
           ? "font-size:10px;padding:2px 8px;background:#0a2a1a;border-color:#e879f9;color:#e879f9;font-weight:700"
-          : "font-size:10px;padding:2px 8px;color:#64748b";
+          : "font-size:10px;padding:2px 8px;color:var(--ps-faint)";
         combBtn.textContent = t("Combined");
         combBtn.addEventListener("click", () => {
           _radioMapScanner = null;
@@ -507,7 +507,7 @@ const { mapXform, fabricWorldRooms, worldGauge } =
           const isActive = _radioMapScanner === sc.source;
           btn.style.cssText = isActive
             ? "font-size:10px;padding:2px 8px;background:#0a2a1a;border-color:#e879f9;color:#e879f9;font-weight:700"
-            : "font-size:10px;padding:2px 8px;color:#64748b";
+            : "font-size:10px;padding:2px 8px;color:var(--ps-faint)";
           btn.textContent = (sc.name || sc.source).substring(0, 20);
           btn.addEventListener("click", () => {
             _radioMapScanner = sc.source;
@@ -548,7 +548,7 @@ const { mapXform, fabricWorldRooms, worldGauge } =
 
       const saveBtn = document.createElement("button");
       saveBtn.className = "btn inline";
-      saveBtn.style.cssText = "font-size:10px;padding:2px 8px;color:#52b788;border-color:#2d6a4f";
+      saveBtn.style.cssText = "font-size:10px;padding:2px 8px;color:var(--ps-text-accent);border-color:#2d6a4f";
       saveBtn.textContent = t("Save");
       saveBtn.addEventListener("click", async () => {
         try {
@@ -618,7 +618,7 @@ const { mapXform, fabricWorldRooms, worldGauge } =
       // If we have distinct floors, show floor buttons; otherwise fall back to map buttons
       const useFloors = floorGroups.size > 1 || (floorGroups.size === 1 && [...floorGroups.values()][0].length > 1);
       const lbl = document.createElement("span");
-      lbl.style.cssText = "font-size:12px;color:#94a3b8";
+      lbl.style.cssText = "font-size:12px;color:var(--ps-muted)";
       lbl.textContent = useFloors ? t("Floor:") : t("Map:");
       mapBar.appendChild(lbl);
 
@@ -628,8 +628,8 @@ const { mapXform, fabricWorldRooms, worldGauge } =
           const fbtn = document.createElement("button");
           fbtn.className = "btn inline";
           fbtn.style.cssText = isActive
-            ? "font-size:11px;padding:2px 10px;background:#0a2a1a;border-color:#52b788;color:#52b788;font-weight:700"
-            : "font-size:11px;padding:2px 10px;color:#94a3b8";
+            ? "font-size:11px;padding:2px 10px;background:#0a2a1a;border-color:var(--ps-accent-line);color:var(--ps-text-accent);font-weight:700"
+            : "font-size:11px;padding:2px 10px;color:var(--ps-muted)";
           fbtn.textContent = floorName;
           const firstIdx = mapIndices[0];
           fbtn.addEventListener("click", () => {
@@ -647,8 +647,8 @@ const { mapXform, fabricWorldRooms, worldGauge } =
               const sbtn = document.createElement("button");
               sbtn.className = "btn inline";
               sbtn.style.cssText = mi === focusIdx
-                ? "font-size:10px;padding:1px 6px;background:#0a2a1a;border-color:#94a3b8;color:#e2e8f0;font-weight:600"
-                : "font-size:10px;padding:1px 6px;color:#64748b";
+                ? "font-size:10px;padding:1px 6px;background:#0a2a1a;border-color:#94a3b8;color:var(--ps-text);font-weight:600"
+                : "font-size:10px;padding:1px 6px;color:var(--ps-faint)";
               sbtn.textContent = m.name || m.id;
               const idx = mi;
               sbtn.addEventListener("click", () => {
@@ -669,8 +669,8 @@ const { mapXform, fabricWorldRooms, worldGauge } =
           const mbtn = document.createElement("button");
           mbtn.className = "btn inline";
           mbtn.style.cssText = mi === focusIdx
-            ? "font-size:11px;padding:2px 10px;background:#0a2a1a;border-color:#52b788;color:#52b788;font-weight:700"
-            : "font-size:11px;padding:2px 10px;color:#94a3b8";
+            ? "font-size:11px;padding:2px 10px;background:#0a2a1a;border-color:var(--ps-accent-line);color:var(--ps-text-accent);font-weight:700"
+            : "font-size:11px;padding:2px 10px;color:var(--ps-muted)";
           mbtn.textContent = m.name || m.id || t("Map {n}", { n: mi + 1 });
           const idx = mi;
           mbtn.addEventListener("click", () => {
@@ -688,7 +688,7 @@ const { mapXform, fabricWorldRooms, worldGauge } =
 
     // SVG container with zoom/pan
     const svgWrap = document.createElement("div");
-    svgWrap.style.cssText = "position:relative;overflow:hidden;border-radius:8px;background:#071008;cursor:grab;touch-action:none;width:100%";
+    svgWrap.style.cssText = "position:relative;overflow:hidden;border-radius:8px;background:var(--ps-ground);cursor:grab;touch-action:none;width:100%";
     // Compute aspect-ratio container height: fill width, maintain aspect ratio
     const aspectPct = isStitched
       ? (wH / wW * 100).toFixed(2)
@@ -761,7 +761,7 @@ const { mapXform, fabricWorldRooms, worldGauge } =
     // Reset zoom button
     const resetBtn = document.createElement("button");
     resetBtn.className = "btn inline";
-    resetBtn.style.cssText = "position:absolute;top:6px;right:6px;z-index:2;font-size:11px;padding:2px 8px;background:#071008cc;color:#94a3b8";
+    resetBtn.style.cssText = "position:absolute;top:6px;right:6px;z-index:2;font-size:11px;padding:2px 8px;background:#071008cc;color:var(--ps-muted)";
     resetBtn.textContent = t("Reset zoom");
     resetBtn.addEventListener("click", () => {
       zoom = 1.0; panX = 0; panY = 0;

@@ -19,10 +19,10 @@ export function render(ctx) {
   root.appendChild(el("div", { style: "margin-bottom:14px" }, [
     el("div", { style: "display:flex;align-items:center;gap:8px" }, [
       el("div", { style: "font-size:24px" }, "🏢"),
-      el("div", { style: "font-weight:700;font-size:16px;color:#5eead4" }, t("People in building")),
+      el("div", { style: "font-weight:700;font-size:16px;color:var(--ps-text-teal)" }, t("People in building")),
       ctx.helpers.helpBtn ? ctx.helpers.helpBtn("occupancy") : null,
     ].filter(Boolean)),
-    el("div", { style: "font-size:12px;color:#94a3b8;margin-top:2px" },
+    el("div", { style: "font-size:12px;color:var(--ps-muted);margin-top:2px" },
       t("Known people from HA person entities, unknown people from unclaimed phones and sensed rooms. Tagged things are listed, never counted.")),
   ]));
 
@@ -43,14 +43,14 @@ const _biasLine = a => a.bias > 0.3 ? t("tends to over-count by {n}", { n: a.bia
 
 async function _loadOccupancy(ctx, el, container) {
   container.innerHTML = "";
-  container.appendChild(el("div", { style: "text-align:center;color:#94a3b8;padding:20px" }, t("Loading…")));
+  container.appendChild(el("div", { style: "text-align:center;color:var(--ps-muted);padding:20px" }, t("Loading…")));
 
   try {
     const res = await ctx.actions.callWS({ type: "padspan_ha/occupancy_estimate" });
     container.innerHTML = "";
     const col = _confColor(res.confidence);
     const ev = res.evidence || {};
-    const H = (txt) => el("div", { style: "font-weight:700;font-size:13px;color:#94a3b8;text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px" }, txt);
+    const H = (txt) => el("div", { style: "font-weight:700;font-size:13px;color:var(--ps-muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px" }, txt);
 
     // ── Headline ─────────────────────────────────────────────────────────
     const summary = el("div", { class: "card", style: "margin-bottom:12px;border-color:" + col + "44" });
@@ -59,12 +59,12 @@ async function _loadOccupancy(ctx, el, container) {
       el("div", { style: "flex:1" }, [
         el("div", { style: "display:flex;align-items:baseline;gap:10px;flex-wrap:wrap" }, [
           el("span", { style: `font-weight:800;font-size:28px;color:${col}` }, String(res.total_estimate)),
-          el("span", { style: "font-size:13px;color:#94a3b8" }, res.total_estimate === 1 ? t("person in the building") : t("people in the building")),
+          el("span", { style: "font-size:13px;color:var(--ps-muted)" }, res.total_estimate === 1 ? t("person in the building") : t("people in the building")),
           res.total_low !== res.total_high
             ? el("span", { style: `font-size:11px;padding:1px 8px;border-radius:10px;border:1px solid ${col}44;color:${col}`, title: t("possible range") }, `${res.total_low}–${res.total_high}`)
             : null,
         ].filter(Boolean)),
-        el("div", { style: "font-size:11px;color:#64748b;margin-top:4px" },
+        el("div", { style: "font-size:11px;color:var(--ps-faint);margin-top:4px" },
           t("Confidence: {level}", { level: ({ high: t("high"), medium: t("medium"), low: t("low") })[res.confidence] || res.confidence })
             + (res.hybrid_enabled === false ? " · " + t("phones only — hybrid counting is off") : "")),
       ]),
@@ -82,14 +82,14 @@ async function _loadOccupancy(ctx, el, container) {
     const peopleCard = el("div", { class: "card", style: "margin-bottom:12px" });
     peopleCard.appendChild(H(t("Counted")));
     if (!(res.people || []).length) {
-      peopleCard.appendChild(el("div", { style: "font-size:12px;color:#64748b" }, t("Nobody")));
+      peopleCard.appendChild(el("div", { style: "font-size:12px;color:var(--ps-faint)" }, t("Nobody")));
     }
     for (const p of res.people || []) {
       peopleCard.appendChild(el("div", { style: "display:flex;gap:10px;font-size:12px;align-items:baseline;flex-wrap:wrap;padding:2px 0" }, [
         el("span", { style: `color:${p.kind === "known" ? "#52b788" : "#f59e0b"};font-weight:600;min-width:120px` },
           (p.name === "Unknown phone" ? t("Unknown phone") : p.name) + ((p.aliases || []).length ? ` (${p.aliases.join(", ")})` : "")),
-        el("span", { style: "color:#e2e8f0" }, (p.room || t("not placed")) + (p.assumed ? " " + t("(assumed)") : "")),
-        el("span", { style: "color:#64748b;font-size:11px" }, p.via || ""),
+        el("span", { style: "color:var(--ps-text)" }, (p.room || t("not placed")) + (p.assumed ? " " + t("(assumed)") : "")),
+        el("span", { style: "color:var(--ps-faint);font-size:11px" }, p.via || ""),
         p.name === "Unknown phone" && ctx.helpers.helpBtn ? ctx.helpers.helpBtn("unknown_phone") : null,
       ]));
     }
@@ -103,7 +103,7 @@ async function _loadOccupancy(ctx, el, container) {
       // gets a line of its own, so the other four columns cannot crush it.
       const grid = el("div", { class: "occ-rooms" });
       for (const [h, word] of [["Room", t("Room")], ["People", t("People")], ["Phones", t("Phones")], ["Sensors", t("Sensors")], ["Agreement", t("Agreement")]]) {
-        grid.appendChild(el("div", { class: h === "Room" ? "occ-room" : "", style: "font-weight:600;color:#64748b;font-size:10px;text-transform:uppercase" }, word));
+        grid.appendChild(el("div", { class: h === "Room" ? "occ-room" : "", style: "font-weight:600;color:var(--ps-faint);font-size:10px;text-transform:uppercase" }, word));
       }
       // BLE-vs-sensor agreement (gap #14, best-in-class roadmap) — computed
       // server-side (ws_occupancy.py) from the same evidence already in
@@ -115,7 +115,7 @@ async function _loadOccupancy(ctx, el, container) {
         const sensors = [r.occupancy ? t("occupancy") : null, r.motion ? t("motion") : null].filter(Boolean).join(", ");
         const [agreeText, agreeColor] = AGREE_LABEL[r.agreement] || ["—", "#64748b"];
         grid.appendChild(el("div", { class: "occ-room", style: `color:${rc};font-weight:600` }, r.room));
-        grid.appendChild(el("div", { style: "color:#52b788" }, (r.people || []).join(", ") || "—"));
+        grid.appendChild(el("div", { style: "color:var(--ps-text-accent)" }, (r.people || []).join(", ") || "—"));
         grid.appendChild(el("div", { style: "text-align:right;color:#a78bfa;font-family:monospace" }, String(r.phones || 0)));
         grid.appendChild(el("div", { style: "color:#60a5fa" }, sensors || "—"));
         grid.appendChild(el("div", { style: `color:${agreeColor};white-space:nowrap` }, agreeText));
@@ -137,7 +137,7 @@ async function _loadOccupancy(ctx, el, container) {
       t("Known people who are home but not placed explain phones and rooms first; what is left is unknown people: {n}.", { n: res.unknown || 0 }),
     ];
     if ((ev.stuck_sensors || []).length) lines.push(t("Ignored, held on for over an hour: {list}", { list: ev.stuck_sensors.join(", ") }));
-    for (const line of lines) howCard.appendChild(el("div", { style: "font-size:11px;color:#94a3b8;line-height:1.6" }, line));
+    for (const line of lines) howCard.appendChild(el("div", { style: "font-size:11px;color:var(--ps-muted);line-height:1.6" }, line));
     container.appendChild(howCard);
 
     // ── Seen, not people ─────────────────────────────────────────────────
@@ -146,12 +146,12 @@ async function _loadOccupancy(ctx, el, container) {
       thingsCard.appendChild(H(t("Seen, not people ({n})", { n: ev.things_seen.length })));
       const grid = el("div", { style: "display:grid;grid-template-columns:1fr auto auto;gap:3px 14px;font-size:11px" });
       for (const th of ev.things_seen) {
-        grid.appendChild(el("div", { style: "color:#e2e8f0" }, String(th.label)));
-        grid.appendChild(el("div", { style: "color:#64748b" }, String(th.kind || "")));
-        grid.appendChild(el("div", { style: "color:#94a3b8" }, th.room || "—"));
+        grid.appendChild(el("div", { style: "color:var(--ps-text)" }, String(th.label)));
+        grid.appendChild(el("div", { style: "color:var(--ps-faint)" }, String(th.kind || "")));
+        grid.appendChild(el("div", { style: "color:var(--ps-muted)" }, th.room || "—"));
       }
       thingsCard.appendChild(grid);
-      thingsCard.appendChild(el("div", { style: "font-size:10px;color:#64748b;margin-top:6px" },
+      thingsCard.appendChild(el("div", { style: "font-size:10px;color:var(--ps-faint);margin-top:6px" },
         t("A label names a thing. A person is counted through their HA person entity or their phone.")));
       container.appendChild(thingsCard);
     }
@@ -159,7 +159,7 @@ async function _loadOccupancy(ctx, el, container) {
     // ── Tuning ───────────────────────────────────────────────────────────
     const tuneCard = el("div", { class: "card", style: "margin-bottom:12px" });
     const hybridOn = res.hybrid_enabled !== false;
-    const hybridRow = el("div", { style: "display:flex;align-items:center;gap:8px;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid #1b3526" });
+    const hybridRow = el("div", { style: "display:flex;align-items:center;gap:8px;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid var(--ps-line)" });
     const hybridCb = document.createElement("input");
     hybridCb.type = "checkbox"; hybridCb.checked = hybridOn;
     hybridCb.style.cssText = "accent-color:#5eead4;width:16px;height:16px";
@@ -172,14 +172,14 @@ async function _loadOccupancy(ctx, el, container) {
     });
     hybridRow.appendChild(hybridCb);
     hybridRow.appendChild(el("div", {}, [
-      el("span", { style: "font-weight:600;font-size:12px;color:#5eead4" }, t("Hybrid counting")),
-      el("span", { style: "font-size:11px;color:#94a3b8;margin-left:6px" },
+      el("span", { style: "font-weight:600;font-size:12px;color:var(--ps-text-teal)" }, t("Hybrid counting")),
+      el("span", { style: "font-size:11px;color:var(--ps-muted);margin-left:6px" },
         "— " + t("count HA person entities and occupancy / motion sensors as well as phones")),
     ]));
     tuneCard.appendChild(hybridRow);
 
     tuneCard.appendChild(H(t("Phone clustering")));
-    tuneCard.appendChild(el("div", { style: "font-size:11px;color:#64748b;margin-bottom:10px" },
+    tuneCard.appendChild(el("div", { style: "font-size:11px;color:var(--ps-faint);margin-bottom:10px" },
       t("Phones heard with nearly the same signal at every receiver are one person (a phone and its watch, or a phone across an address rotation). Lower = stricter grouping, higher = looser.")));
     const threshRow = el("div", { style: "display:flex;align-items:center;gap:8px" });
     const threshVal = res.cluster_threshold || 8;
@@ -221,10 +221,10 @@ async function _loadOccupancy(ctx, el, container) {
         _kpi(el, String(acc.overall.mean_abs_error), t("Avg error (people)"), "#f59e0b"),
         _kpi(el, String(acc.overall.observations), t("Confirmations"), "#a78bfa"),
       ]));
-      accCard.appendChild(el("div", { style: "font-size:11px;color:#94a3b8;margin-top:8px" },
+      accCard.appendChild(el("div", { style: "font-size:11px;color:var(--ps-muted);margin-top:8px" },
         t("All-time: {bias}", { bias: _biasLine(acc.overall) })));
       if (acc.recent) {
-        accCard.appendChild(el("div", { style: "font-size:11px;color:#94a3b8;margin-top:4px" },
+        accCard.appendChild(el("div", { style: "font-size:11px;color:var(--ps-muted);margin-top:4px" },
           t("Last 20: {exact}% exact, {within}% within ±1, avg error {err} — {bias}", { exact: acc.recent.exact_match_pct, within: acc.recent.within_one_pct, err: acc.recent.mean_abs_error, bias: _biasLine(acc.recent) })));
       }
       container.appendChild(accCard);
@@ -233,13 +233,13 @@ async function _loadOccupancy(ctx, el, container) {
     // ── Record the real count ────────────────────────────────────────────
     const trainCard = el("div", { class: "card", style: "margin-bottom:12px" });
     trainCard.appendChild(H(t("Record the real count")));
-    trainCard.appendChild(el("div", { style: "font-size:11px;color:#64748b;margin-bottom:10px" },
+    trainCard.appendChild(el("div", { style: "font-size:11px;color:var(--ps-faint);margin-bottom:10px" },
       t("Enter the actual number of people in the building right now. It is stored beside what the estimate said, so the two can be compared over time.")));
     const trainRow = el("div", { style: "display:flex;align-items:center;gap:8px" });
     const trainInput = document.createElement("input");
     trainInput.type = "number"; trainInput.min = "0"; trainInput.max = "500"; trainInput.step = "1";
     trainInput.placeholder = t("Actual headcount");
-    trainInput.style.cssText = "width:120px;padding:6px 10px;border:1px solid #2d4a38;border-radius:6px;background:#1b3526;color:#e2e8f0;font-size:13px";
+    trainInput.style.cssText = "width:120px;padding:6px 10px;border:1px solid #2d4a38;border-radius:6px;background:#1b3526;color:var(--ps-text);font-size:13px";
     trainRow.appendChild(trainInput);
     const trainBtn = el("button", { class: "btn inline", style: "padding:6px 16px;font-size:12px" }, t("Save"));
     trainBtn.addEventListener("click", async () => {
@@ -264,17 +264,17 @@ async function _loadOccupancy(ctx, el, container) {
 
     const training = ctx.state.settings?.occupancy_training || [];
     if (training.length) {
-      trainCard.appendChild(el("div", { style: "margin-top:12px;font-weight:600;font-size:11px;color:#64748b" }, t("History ({n} observations)", { n: training.length })));
+      trainCard.appendChild(el("div", { style: "margin-top:12px;font-weight:600;font-size:11px;color:var(--ps-faint)" }, t("History ({n} observations)", { n: training.length })));
       const histGrid = el("div", { style: "display:grid;grid-template-columns:auto 1fr 1fr 1fr;gap:3px 10px;font-size:10px;margin-top:4px" });
       for (const h of [t("When"), t("Actual"), t("Estimated"), t("Known / unknown")]) {
-        histGrid.appendChild(el("div", { style: "font-weight:600;color:#64748b" }, h));
+        histGrid.appendChild(el("div", { style: "font-weight:600;color:var(--ps-faint)" }, h));
       }
       for (const obs of [...training].reverse().slice(0, 20)) {
         const d = obs.ts ? new Date(obs.ts).toLocaleString() : "?";
-        histGrid.appendChild(el("div", { style: "color:#94a3b8" }, d));
-        histGrid.appendChild(el("div", { style: "color:#52b788;font-weight:600;text-align:right" }, String(obs.actual ?? "?")));
+        histGrid.appendChild(el("div", { style: "color:var(--ps-muted)" }, d));
+        histGrid.appendChild(el("div", { style: "color:var(--ps-text-accent);font-weight:600;text-align:right" }, String(obs.actual ?? "?")));
         histGrid.appendChild(el("div", { style: `color:${obs.estimated === obs.actual ? "#52b788" : "#f59e0b"};text-align:right` }, String(obs.estimated ?? "?")));
-        histGrid.appendChild(el("div", { style: "color:#94a3b8;text-align:right" },
+        histGrid.appendChild(el("div", { style: "color:var(--ps-muted);text-align:right" },
           obs.known != null ? `${obs.known} / ${obs.unknown ?? 0}` : "—"));
       }
       trainCard.appendChild(histGrid);
@@ -287,14 +287,14 @@ async function _loadOccupancy(ctx, el, container) {
 
   } catch (e) {
     container.innerHTML = "";
-    container.appendChild(el("div", { style: "color:#f87171;font-size:12px;padding:12px" },
+    container.appendChild(el("div", { style: "color:var(--ps-text-bad);font-size:12px;padding:12px" },
       t("Failed to load occupancy data: {why}", { why: ctx.helpers.errorText(e) })));
   }
 }
 
 function _kpi(el, num, label, color) {
-  return el("div", { style: "text-align:center;padding:8px;background:#0d1f14;border:1px solid #1b3526;border-radius:6px" }, [
+  return el("div", { style: "text-align:center;padding:8px;background:#0d1f14;border:1px solid var(--ps-line);border-radius:6px" }, [
     el("div", { style: `font-size:20px;font-weight:700;color:${color}` }, num),
-    el("div", { style: "font-size:10px;color:#94a3b8" }, label),
+    el("div", { style: "font-size:10px;color:var(--ps-muted)" }, label),
   ]);
 }

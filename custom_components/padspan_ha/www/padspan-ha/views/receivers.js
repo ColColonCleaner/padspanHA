@@ -155,7 +155,7 @@ function _openPlacement(ctx, row) {
     title: row.placed ? t("Move: {name}", { name }) : t("Place: {name}", { name }) }));
 }
 
-const INPUT = "width:68px;background:#071008;border:1px solid #2d4a38;color:#e2e8f0;padding:5px 7px;border-radius:8px;font-size:12px";
+const INPUT = "width:68px;background:var(--ps-ground);border:1px solid #2d4a38;color:var(--ps-text);padding:5px 7px;border-radius:8px;font-size:12px";
 
 // Height: the same command, payload, limits, 2.4 m default, lock and
 // acknowledged-value publish as Calibration → Tune and Edit → Radios.

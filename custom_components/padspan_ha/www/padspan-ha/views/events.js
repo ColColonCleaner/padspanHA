@@ -88,12 +88,12 @@ export function render(ctx){
       });
     }
 
-    card.appendChild(el("span",{style:"font-family:monospace;font-size:11px;color:#64748b;flex-shrink:0"}, timeStr));
+    card.appendChild(el("span",{style:"font-family:monospace;font-size:11px;color:var(--ps-faint);flex-shrink:0"}, timeStr));
     card.appendChild(el("span",{style:`font-size:10px;font-weight:700;padding:2px 8px;border-radius:10px;background:${typeColor}22;color:${typeColor};flex-shrink:0`}, typeLabel));
-    card.appendChild(el("span",{style:"font-size:13px;color:#e2e8f0"}, detail));
+    card.appendChild(el("span",{style:"font-size:13px;color:var(--ps-text)"}, detail));
 
     if(isClickable){
-      card.appendChild(el("span",{style:"font-size:10px;color:#64748b;margin-left:auto;flex-shrink:0"},"→"));
+      card.appendChild(el("span",{style:"font-size:10px;color:var(--ps-faint);margin-left:auto;flex-shrink:0"},"→"));
     }
 
     listContainer.appendChild(card);

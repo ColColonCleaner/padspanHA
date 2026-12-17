@@ -72,17 +72,17 @@ export function roomPickers(ctx, radios, onSet) {
   const areas = areaNames(ctx.state);
   const box = el("div", { "data-receiver-room": "list", style: "display:flex;flex-direction:column;gap:6px;margin:6px 0" });
   if (!areas.length) {
-    box.appendChild(el("div", { "data-receiver-room": "no-areas", style: "font-size:12px;color:#fbbf24" },
+    box.appendChild(el("div", { "data-receiver-room": "no-areas", style: "font-size:12px;color:var(--ps-text-warn)" },
       t("Home Assistant has no areas yet. Add them there first: Settings → Areas, labels & zones.")));
     return box;
   }
   for (const r of radios) {
     const name = String(r.display_name || r.name || r.source || "");
     const row = el("div", { "data-receiver-room": r.source, style: "display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px" });
-    row.appendChild(el("span", { style: "font-weight:600;color:#e2e8f0;min-width:0;overflow-wrap:anywhere" }, name));
+    row.appendChild(el("span", { style: "font-weight:600;color:var(--ps-text);min-width:0;overflow-wrap:anywhere" }, name));
     const done = _set.get(r.source);
     if (done) {
-      row.appendChild(el("span", { "data-receiver-room-said": "", style: "color:#a7f3d0" }, "✓ " + t("Room set: {room}.", { room: done })));
+      row.appendChild(el("span", { "data-receiver-room-said": "", style: "color:var(--ps-text-mint)" }, "✓ " + t("Room set: {room}.", { room: done })));
       box.appendChild(row);
       continue;
     }
@@ -96,7 +96,7 @@ export function roomPickers(ctx, radios, onSet) {
     }
     if (guess) sel.value = guess;
     const go = el("button", { class: "btn inline", "data-receiver-room-set": r.source, style: "font-size:12px" }, t("Set room"));
-    const said = el("span", { style: "color:#94a3b8;flex:1 1 100%;min-width:0" }, guess ? t("Chosen from its name; change it if it's wrong.") : "");
+    const said = el("span", { style: "color:var(--ps-muted);flex:1 1 100%;min-width:0" }, guess ? t("Chosen from its name; change it if it's wrong.") : "");
     go.disabled = !sel.value;
     sel.addEventListener("change", () => { go.disabled = !sel.value; said.textContent = ""; });
     go.addEventListener("click", async () => {
@@ -177,10 +177,10 @@ export function signalLines(ctx, onSet) {
   const box = el("div", { "data-receiver-signals": "list", style: "display:flex;flex-direction:column;gap:6px;margin:6px 0" });
   for (const s of list) {
     const name = String(s.display_name || s.name || s.source);
-    const row = el("div", { "data-receiver-signals": s.source, style: "display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:#cbd5e1" });
+    const row = el("div", { "data-receiver-signals": s.source, style: "display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--ps-text-soft)" });
     const done = _set.get(s.source);
     if (done) {
-      row.appendChild(el("span", { style: "color:#a7f3d0" }, "✓ " + t("{receiver} is in {room} now.", { receiver: name, room: done })));
+      row.appendChild(el("span", { style: "color:var(--ps-text-mint)" }, "✓ " + t("{receiver} is in {room} now.", { receiver: name, room: done })));
       box.appendChild(row);
       continue;
     }

@@ -270,9 +270,9 @@ export function renderResults(ctx, el, cs, calData, deps) {
 
   const actionCard = () => {
     const [title, why, label] = _words(action);
-    const card = el("div", { class: "card", "data-cal-results": "next", "data-kind": action.kind, style: "border-color:#52b788" });
-    card.appendChild(el("div", { style: "font-size:11px;color:#94a3b8;text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px" }, t("The next best thing to do")));
-    card.appendChild(el("div", { style: "font-weight:700;font-size:14px;color:#e2e8f0;margin-bottom:4px" }, title));
+    const card = el("div", { class: "card", "data-cal-results": "next", "data-kind": action.kind, style: "border-color:var(--ps-accent-line)" });
+    card.appendChild(el("div", { style: "font-size:11px;color:var(--ps-muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px" }, t("The next best thing to do")));
+    card.appendChild(el("div", { style: "font-weight:700;font-size:14px;color:var(--ps-text);margin-bottom:4px" }, title));
     card.appendChild(el("div", { class: "muted", style: "font-size:12px;line-height:1.5;margin-bottom:10px" }, why));
     const b = el("button", { class: "btn inline", "data-cal-results": "go" }, label);
     b.addEventListener("click", () => go(action.kind));
@@ -285,7 +285,7 @@ export function renderResults(ctx, el, cs, calData, deps) {
     if (action.kind !== "start") wrap.appendChild(actionCard());
     wrap.appendChild(el("div", { class: "card", "data-cal-results": "empty" }, [
       el("div", { style: "display:flex;align-items:center;gap:8px;margin-bottom:6px" }, [
-        el("div", { style: "font-weight:700;font-size:14px;color:#e2e8f0" }, t("No calibration yet")),
+        el("div", { style: "font-weight:700;font-size:14px;color:var(--ps-text)" }, t("No calibration yet")),
         ctx.helpers.helpBtn("calibration_results"),
       ]),
       el("div", { class: "muted", style: "font-size:13px;line-height:1.6;margin-bottom:12px" },
@@ -304,14 +304,14 @@ export function renderResults(ctx, el, cs, calData, deps) {
   // sat alone at the far edge with an empty gap before it.
   accCard.appendChild(el("div", { style: "display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:6px" }, [
     el("div", { style: "display:flex;align-items:center;gap:10px" }, [
-      el("div", { style: "font-weight:700;font-size:14px;color:#e2e8f0" }, t("How accurate it is now")),
+      el("div", { style: "font-weight:700;font-size:14px;color:var(--ps-text)" }, t("How accurate it is now")),
       ctx.helpers.helpBtn("calibration_results"),
     ]),
     el("div", {}, [guidedBtn(true)]),
   ]));
-  const big = (value, label, color) => el("div", { style: "flex:1;min-width:120px;background:#0a150e;border:1px solid #1b3526;border-radius:8px;padding:10px;text-align:center" }, [
+  const big = (value, label, color) => el("div", { style: "flex:1;min-width:120px;background:var(--ps-bg);border:1px solid var(--ps-line);border-radius:8px;padding:10px;text-align:center" }, [
     el("div", { style: `font-size:24px;font-weight:700;color:${color}` }, value),
-    el("div", { style: "font-size:11px;color:#94a3b8;margin-top:2px" }, label),
+    el("div", { style: "font-size:11px;color:var(--ps-muted);margin-top:2px" }, label),
   ]);
   const stats = el("div", { style: "display:flex;gap:10px;flex-wrap:wrap" });
   if (acc.kind === "heldout") {
@@ -357,7 +357,7 @@ export function renderResults(ctx, el, cs, calData, deps) {
   const rows = roomRows(data, roomNames);
   if (rows.length) {
     const card = el("div", { class: "card", "data-cal-results": "rooms" });
-    card.appendChild(el("div", { style: "font-weight:700;font-size:14px;color:#e2e8f0;margin-bottom:4px" }, t("Room by room")));
+    card.appendChild(el("div", { style: "font-weight:700;font-size:14px;color:var(--ps-text);margin-bottom:4px" }, t("Room by room")));
     card.appendChild(el("div", { class: "muted", style: "font-size:12px;line-height:1.5;margin-bottom:10px" },
       t("Rooms that need work first. Rooms right is from the calibration score, which keeps nearby points in, so it reads higher than the figure above.")));
     const list = el("div", { style: "display:flex;flex-direction:column;gap:6px" });
@@ -372,7 +372,7 @@ export function renderResults(ctx, el, cs, calData, deps) {
       const nPts = r.points;
       (r.needsWork ? list : fineList).appendChild(el("div", { "data-cal-room": r.name, "data-needs-work": String(r.needsWork), style: "display:flex;align-items:center;gap:8px;flex-wrap:wrap" }, [
         el("span", { style: `font-size:12px;color:${r.needsWork ? "#f59e0b" : "#52b788"};width:14px;flex-shrink:0` }, r.needsWork ? "!" : "✓"),
-        el("div", { style: "flex:1 1 120px;min-width:0;font-size:12px;color:#e2e8f0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" }, r.name),
+        el("div", { style: "flex:1 1 120px;min-width:0;font-size:12px;color:var(--ps-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap" }, r.name),
         el("div", { style: "flex:0 0 72px;height:8px;background:#1b3526;border-radius:4px;overflow:hidden" }, [
           el("div", { style: `width:${r.pc ?? 0}%;height:100%;background:${_pcColor(r.pc)}` }),
         ]),
@@ -385,7 +385,7 @@ export function renderResults(ctx, el, cs, calData, deps) {
     if (fine && fine === rows.length) card.appendChild(fineList);
     else if (fine) {
       const det = el("details", { "data-cal-results": "fine", style: "margin-top:8px" }, [
-        el("summary", { style: "cursor:pointer;font-size:12px;color:#94a3b8" }, tn(fine, "1 room looks fine", "{n} rooms look fine")),
+        el("summary", { style: "cursor:pointer;font-size:12px;color:var(--ps-muted)" }, tn(fine, "1 room looks fine", "{n} rooms look fine")),
         fineList,
       ]);
       card.appendChild(det);

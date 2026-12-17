@@ -234,7 +234,7 @@ export function offerLine(ctx, surface, done = false) {
   const { el } = ctx.helpers, w = lineWords(ctx, surface, done);
   const go = el("button", { class: "btn inline", "data-aiw": "try", style: "font-size:12px;margin-left:6px" }, w.go);
   go.addEventListener("click", () => openWizard(ctx, surface));
-  return el("div", { "data-aiw": "line", style: "font-size:12px;color:#94a3b8;margin:6px 0;line-height:1.5" }, [w.text, go]);
+  return el("div", { "data-aiw": "line", style: "font-size:12px;color:var(--ps-muted);margin:6px 0;line-height:1.5" }, [w.text, go]);
 }
 
 /** The Getting started card's row, under Draw Rooms: the pull rule (tried the Scale or Rooms step and stopped). Someone
@@ -260,16 +260,16 @@ export function overviewCard(ctx) {
   const w = (_info.push && _info.push.wizard) || {};
   const back = w.started && ["rooms_read", "rooms_check"].includes(w.started.at);
   const card = el("div", { "data-aiw": "card", style: "background:#0a1f14;border:1px solid #1a4228;border-radius:8px;padding:10px 14px;margin-bottom:12px" });
-  card.appendChild(el("div", { style: "font-weight:700;font-size:13px;color:#52b788" },
+  card.appendChild(el("div", { style: "font-weight:700;font-size:13px;color:var(--ps-text-accent)" },
     [back ? t("Pick up where you left off with Claude and your plan.") : t("Your floor plan is in. Want Claude to draw the rooms?"), chip(el)]));
-  card.appendChild(el("div", { style: "font-size:12px;color:#cbd5e1;line-height:1.55;margin:4px 0 8px" }, back
+  card.appendChild(el("div", { style: "font-size:12px;color:var(--ps-text-soft);line-height:1.55;margin:4px 0 8px" }, back
     ? t("Carry on to see the rooms Claude found, check them and press Save. One button takes it all back.")
     : t("Claude can read your plan, find its rooms and their names, and draw them for you. You check each one before anything is saved, and one button takes it all back.")));
   const show = el("button", { class: "btn inline primary", "data-aiw": "show", style: "font-size:12px" }, back ? t("Carry on") : t("Show me"));
   show.addEventListener("click", () => openWizard(ctx, "overview"));
   const later = el("button", { class: "btn inline", "data-aiw": "snooze", style: "font-size:12px" }, t("Not now"));
   later.addEventListener("click", () => _mark(ctx, "snoozed"));
-  const never = el("button", { class: "btn inline", "data-aiw": "dismiss", style: "font-size:12px;color:#94a3b8" }, t("Don't ask again"));
+  const never = el("button", { class: "btn inline", "data-aiw": "dismiss", style: "font-size:12px;color:var(--ps-muted)" }, t("Don't ask again"));
   never.addEventListener("click", () => _mark(ctx, "dismissed"));
   card.appendChild(el("div", { style: "display:flex;gap:8px;flex-wrap:wrap" }, [show, later, never]));
   return card;

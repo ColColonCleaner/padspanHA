@@ -66,7 +66,7 @@ function _receiverTable(ctx, _sid, { id, kind, rows, ads, pad, widths, gradeLabe
     const q = quality[r.src];
     return { ...r, avg: q && q.count > 0 ? Math.round(q.rssiSum / q.count) : null };
   });
-  const th = (w, align, extra = "") => ({ style: `text-align:${align};padding:${pad};color:#94a3b8;font-weight:600;width:${w};${extra}` });
+  const th = (w, align, extra = "") => ({ style: `text-align:${align};padding:${pad};color:var(--ps-muted);font-weight:600;width:${w};${extra}` });
   const rssiTip = "Average RSSI of each device's OWN strongest receiver only — a device closer to another receiver doesn't count against this one.";
   return DT.sortableTable({
     el, id, rows: data,
@@ -86,8 +86,8 @@ function _receiverTable(ctx, _sid, { id, kind, rows, ads, pad, widths, gradeLabe
       tr.addEventListener("mouseleave", () => { tr.style.background = ""; });
       tr.addEventListener("click", () => { if (r.radio) ctx.actions.showScannerDetail(r.radio); });
       const rn = ctx.helpers.radioName(r.src);
-      tr.appendChild(el("td", { style: `padding:${pad};font-family:monospace;font-weight:700;font-size:11px;letter-spacing:.04em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#7dd3fc`, title: (rn ? rn + " · " : "") + r.src }, _sid(r.src)));
-      tr.appendChild(el("td", { style: `padding:${pad};overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#7dd3fc;text-decoration:underline;text-decoration-color:rgba(125,211,252,0.35);text-underline-offset:2px`, title: r.name }, r.name));
+      tr.appendChild(el("td", { style: `padding:${pad};font-family:monospace;font-weight:700;font-size:11px;letter-spacing:.04em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ps-text-sky)`, title: (rn ? rn + " · " : "") + r.src }, _sid(r.src)));
+      tr.appendChild(el("td", { style: `padding:${pad};overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ps-text-sky);text-decoration:underline;text-decoration-color:rgba(125,211,252,0.35);text-underline-offset:2px`, title: r.name }, r.name));
       tr.appendChild(el("td", { style: `padding:${pad};text-align:right` }, String(r.devs)));
       tr.appendChild(el("td", { style: `padding:${pad};text-align:right;font-family:monospace` }, r.avg !== null ? `${r.avg}` : "—"));
       tr.appendChild(el("td", { style: `padding:${pad};color:${gradeColor};font-weight:600` }, grade));
@@ -139,9 +139,9 @@ export function render(ctx){
   const bleDiag = snap && snap.ble && snap.ble.diag;
   if(bleDiag && bleDiag.ok === false){
     const errors = (bleDiag.errors || []).join("; ") || "BLE subsystem unhealthy";
-    root.appendChild(el("div",{class:"card",style:"border:1px solid #7f1d1d;background:#1a0a0a;margin-bottom:14px"},[
+    root.appendChild(el("div",{class:"card",style:"border:1px solid var(--ps-bad-line);background:#1a0a0a;margin-bottom:14px"},[
       el("div",{style:"font-weight:700;color:#ef5350;margin-bottom:4px"},"BLE Feed Unhealthy"),
-      el("div",{style:"font-size:12px;color:#fca5a5"}, errors),
+      el("div",{style:"font-size:12px;color:var(--ps-text-rose)"}, errors),
       el("div",{class:"muted",style:"font-size:11px;margin-top:6px"},"Try restarting Home Assistant (Settings → System → Restart)."),
     ]));
   }
@@ -194,7 +194,7 @@ export function render(ctx){
       el("div",{class:"row",style:"gap:8px;flex-wrap:wrap;margin-top:8px"},[
         el("span",{class:"badge"}, `${displayTotal} ${_quietMode ? "tracked" : "total"}`),
         _quietMode ? null : el("span",{class:"badge"}, `${ble} BLE ads`),
-        quietHidden > 0 ? el("span",{class:"muted",style:"font-size:11px;color:#64748b;white-space:nowrap;align-self:center"}, `${quietHidden} hidden (quiet mode)`) : null,
+        quietHidden > 0 ? el("span",{class:"muted",style:"font-size:11px;color:var(--ps-faint);white-space:nowrap;align-self:center"}, `${quietHidden} hidden (quiet mode)`) : null,
         unidBadge,
       ].filter(Boolean)),
     ]));
@@ -249,7 +249,7 @@ export function render(ctx){
         old > 0 ? el("div",{style:`width:${oldPct}%;background:#ef5350`}) : null,
       ].filter(Boolean)),
       el("div",{style:"display:flex;gap:16px;font-size:12px"},[
-        el("span",{}, [el("span",{style:"color:#52b788;font-weight:600"}, `${fresh}`), ` fresh (<10s)`]),
+        el("span",{}, [el("span",{style:"color:var(--ps-text-accent);font-weight:600"}, `${fresh}`), ` fresh (<10s)`]),
         el("span",{}, [el("span",{style:"color:#ffd54f;font-weight:600"}, `${stale}`), ` stale (10-60s)`]),
         el("span",{}, [el("span",{style:"color:#ef5350;font-weight:600"}, `${old}`), ` old (>60s)`]),
       ]),
@@ -393,8 +393,8 @@ function _zones(ctx, el){
         objRow.addEventListener("mouseenter", ()=>{ objRow.style.background = "rgba(255,255,255,0.06)"; });
         objRow.addEventListener("mouseleave", ()=>{ objRow.style.background = ""; });
         objRow.addEventListener("click", (e)=>{ e.stopPropagation(); ctx.actions.showObjectDetail(o); });
-        if(isFollowed) objRow.appendChild(el("span",{style:"color:#f59e0b;font-size:10px;flex-shrink:0"},"\u25C9"));
-        objRow.appendChild(el("span",{style:"color:#cbd5e1"}, label));
+        if(isFollowed) objRow.appendChild(el("span",{style:"color:var(--ps-text-amber);font-size:10px;flex-shrink:0"},"\u25C9"));
+        objRow.appendChild(el("span",{style:"color:var(--ps-text-soft)"}, label));
         objRow.appendChild(el("span",{class:"muted",style:"font-size:11px"}, rssiText));
         list.appendChild(objRow);
       }
@@ -411,7 +411,7 @@ function _zones(ctx, el){
     for(const [fid, fdata] of Object.entries(floorRooms)){
       if(fdata.rooms.length === 0) continue;
       const sorted = [...fdata.rooms].sort((a,b)=>(roomObjs[b]||[]).length - (roomObjs[a]||[]).length || a.localeCompare(b));
-      wrap.appendChild(el("div",{style:"font-size:14px;font-weight:700;color:#94a3b8;margin:16px 0 8px;border-bottom:1px solid rgba(255,255,255,0.06);padding-bottom:4px"}, fdata.name));
+      wrap.appendChild(el("div",{style:"font-size:14px;font-weight:700;color:var(--ps-muted);margin:16px 0 8px;border-bottom:1px solid rgba(255,255,255,0.06);padding-bottom:4px"}, fdata.name));
       const grid = el("div",{class:"grid"});
       for(const room of sorted) grid.appendChild(renderRoomCard(room));
       wrap.appendChild(grid);
@@ -586,7 +586,7 @@ function _insights(ctx, el, _sid){
   }
 
   if(gapItems.length === 0){
-    gapCard.appendChild(el("div",{style:"font-size:12px;color:#52b788;font-weight:600"},"No coverage gaps detected."));
+    gapCard.appendChild(el("div",{style:"font-size:12px;color:var(--ps-text-accent);font-weight:600"},"No coverage gaps detected."));
   } else {
     for(const item of gapItems) gapCard.appendChild(item);
   }
@@ -636,7 +636,7 @@ function _insights(ctx, el, _sid){
     for(const [room, count] of roomCells){
       const rc = ctx.helpers.roomColor ? ctx.helpers.roomColor(room) : "#52b788";
       const cell = el("div",{style:`background:${ctx.helpers.roomColorAlpha(rc, "18")};border:1px solid ${ctx.helpers.roomColorAlpha(rc, "44")};border-radius:6px;padding:8px;text-align:center;overflow:hidden;min-width:0`},[
-        el("div",{style:"font-size:11px;color:#94a3b8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"}, room),
+        el("div",{style:"font-size:11px;color:var(--ps-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap"}, room),
         el("div",{style:`font-size:20px;font-weight:800;color:${rc}`}, String(count)),
         el("div",{style:"display:flex;justify-content:center;gap:2px;margin-top:4px"},
           Array.from({length: Math.min(count, 5)}, ()=> el("span",{style:`width:6px;height:6px;border-radius:50%;background:${rc}`}))
@@ -666,7 +666,7 @@ function _health(ctx, el){
     else { ctx.state.view = "health"; ctx.actions.renderRooms(); }
   };
   return el("div",{class:"card","data-monitor-quick":"",style:"display:flex;align-items:center;gap:10px;flex-wrap:wrap"},[
-    el("span",{style:"font-size:13px;color:#cbd5e1"},
+    el("span",{style:"font-size:13px;color:var(--ps-text-soft)"},
       "The quick status (version, what PadSpan found, problems found) is on the Health page, with the receiver health table."),
     el("button",{class:"btn inline","data-goto":"health",onclick:open},"Open Health"),
   ]);

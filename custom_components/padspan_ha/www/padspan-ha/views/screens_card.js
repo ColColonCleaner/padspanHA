@@ -26,17 +26,17 @@ const PAGE_WORD = { panel: "Panel", atlas: "Atlas page" };
 /** The card. `build` the running backend's build id: a screen on another one is marked. */
 export function screensCard(ctx, el, settings, build){
   const card = el("div", { class: "card", "data-focus-part": "open_screens", style: "padding:16px;margin-top:20px" });
-  card.appendChild(el("div", { style: "font-weight:700;font-size:14px;color:#52b788;margin-bottom:6px" }, "📣 Open screens"));
-  card.appendChild(el("div", { style: "font-size:12px;color:#94a3b8;margin-bottom:10px;line-height:1.55" },
+  card.appendChild(el("div", { style: "font-weight:700;font-size:14px;color:var(--ps-text-accent);margin-bottom:6px" }, "📣 Open screens"));
+  card.appendChild(el("div", { style: "font-size:12px;color:var(--ps-muted);margin-bottom:10px;line-height:1.55" },
     "See every PadSpan page open right now (wall tablets, TVs, desktops), reload them from here after an update, " +
     "and put a message on them from an automation: the doorbell, the washing machine, dinner. Off, PadSpan keeps no list and both actions refuse."));
   const row = el("label", { style: "display:flex;align-items:center;gap:8px;cursor:pointer" });
   const cb = el("input", { type: "checkbox" });
   cb.checked = !!(settings && settings.screens_remote_enabled);
   row.appendChild(cb);
-  row.appendChild(el("span", { style: "color:#e2e8f0;font-size:14px" }, "List open screens, and let Home Assistant reload them and show announcements"));
+  row.appendChild(el("span", { style: "color:var(--ps-text);font-size:14px" }, "List open screens, and let Home Assistant reload them and show announcements"));
   card.appendChild(row);
-  const note = el("div", { style: "font-size:11px;color:#94a3b8;margin:4px 0 0 24px" }, "Saves right away.");
+  const note = el("div", { style: "font-size:11px;color:var(--ps-muted);margin:4px 0 0 24px" }, "Saves right away.");
   card.appendChild(note);
   const body = el("div", { style: "margin-top:12px" });
   card.appendChild(body);
@@ -63,7 +63,7 @@ export function screensCard(ctx, el, settings, build){
     body.textContent = "";
     if (!cb.checked) return;
     const top = el("div", { style: "display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px" }, [
-      el("span", { style: "color:#cbd5e1;font-size:13px;flex:1 1 auto" },
+      el("span", { style: "color:var(--ps-text-soft);font-size:13px;flex:1 1 auto" },
         screens.length ? t("{n} open now", { n: screens.length }) : "No PadSpan page is open anywhere right now (this one joins within a few seconds)."),
       el("button", { class: "btn inline", type: "button", onclick: load }, "Refresh"),
       el("button", { class: "btn inline", type: "button", onclick: async () => {
@@ -81,9 +81,9 @@ export function screensCard(ctx, el, settings, build){
         .filter(Boolean).flatMap((f, i) => (i ? [" · ", f] : [f]));
       body.appendChild(el("div", { style: "display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:6px 0;border-top:1px solid #1f3a2b;font-size:12px" }, [
         el("div", { style: "flex:1 1 240px;min-width:0" }, [
-          el("div", { style: "color:#e2e8f0;font-size:13px;font-weight:600" }, name),
-          el("div", { style: "color:#94a3b8" }, facts),
-          old ? el("div", { style: "color:#fbbf24" }, "Running an older PadSpan: Reload brings it up to date.") : null,
+          el("div", { style: "color:var(--ps-text);font-size:13px;font-weight:600" }, name),
+          el("div", { style: "color:var(--ps-muted)" }, facts),
+          old ? el("div", { style: "color:var(--ps-text-warn)" }, "Running an older PadSpan: Reload brings it up to date.") : null,
         ].filter(Boolean)),
         el("button", { class: "btn tiny", type: "button", onclick: async () => {
           const n = await askText(ctx, { text: "A name for this screen (e.g. Kitchen tablet):", value: s.name || "", yes: "Rename" });
@@ -96,7 +96,7 @@ export function screensCard(ctx, el, settings, build){
     // A test announcement, and how to send one from an automation.
     const msg = el("input", { type: "text", maxlength: "300", placeholder: "Someone is at the door", style: "flex:1 1 220px;min-width:160px" });
     body.appendChild(el("div", { style: "display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px" }, [
-      el("span", { style: "color:#cbd5e1;font-size:13px" }, "Try an announcement:"), msg,
+      el("span", { style: "color:var(--ps-text-soft);font-size:13px" }, "Try an announcement:"), msg,
       el("button", { class: "btn inline", type: "button", onclick: async () => {
         const m = (msg.value || "").trim() || "Someone is at the door";
         const r = await command("announce", { message: m });
@@ -104,10 +104,10 @@ export function screensCard(ctx, el, settings, build){
       } }, "Show on every screen"),
     ]));
     const yaml = "action: padspan_ha.announce\ndata:\n  message: \"Someone is at the door\"\n  title: Doorbell\n  seconds: 20\n  speak: true          # read aloud by the screen's browser\n  screens: [Kitchen tablet]   # leave out for every screen";
-    body.appendChild(el("div", { style: "font-size:12px;color:#94a3b8;margin:10px 0 4px" },
+    body.appendChild(el("div", { style: "font-size:12px;color:var(--ps-muted);margin:10px 0 4px" },
       "From an automation or script (padspan_ha.reload_screens works the same way, with screens: to pick some):"));
-    body.appendChild(el("pre", { style: "margin:0;padding:8px 10px;background:#0b140e;border:1px solid #1f3a2b;border-radius:6px;font-size:12px;color:#cbd5e1;white-space:pre-wrap" }, yaml));
-    body.appendChild(el("div", { style: "font-size:11px;color:#94a3b8;margin-top:6px;line-height:1.5" },
+    body.appendChild(el("pre", { style: "margin:0;padding:8px 10px;background:#0b140e;border:1px solid #1f3a2b;border-radius:6px;font-size:12px;color:var(--ps-text-soft);white-space:pre-wrap" }, yaml));
+    body.appendChild(el("div", { style: "font-size:11px;color:var(--ps-muted);margin-top:6px;line-height:1.5" },
       "Browsers play sound only after someone has tapped the page once. On a Fully Kiosk tablet, turn on Autoplay Audio (Web Content Settings) and it chimes and speaks right away."));
   }
 

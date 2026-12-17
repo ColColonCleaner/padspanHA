@@ -221,7 +221,7 @@ function _buildSelector(ctx, el, helpBtn, allObjects, currentAddr, isBasic) {
   // Clear button (visible when a tag is selected)
   const clearBtn = document.createElement("button");
   clearBtn.textContent = "\u00d7";
-  clearBtn.style.cssText = "position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:none;color:#94a3b8;font-size:18px;cursor:pointer;padding:2px 6px;display:" + (currentAddr ? "block" : "none");
+  clearBtn.style.cssText = "position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--ps-muted);font-size:18px;cursor:pointer;padding:2px 6px;display:" + (currentAddr ? "block" : "none");
   clearBtn.addEventListener("click", (ev) => {
     ev.stopPropagation();
     ctx.state.followAddr = "";
@@ -252,19 +252,19 @@ function _buildSelector(ctx, el, helpBtn, allObjects, currentAddr, isBasic) {
     const filtered = q ? items.filter(i => i.search.includes(q)) : items;
     if (!filtered.length) {
       const empty = document.createElement("div");
-      empty.style.cssText = "padding:10px 12px;color:#64748b;font-size:12px";
+      empty.style.cssText = "padding:10px 12px;color:var(--ps-faint);font-size:12px";
       empty.textContent = q ? t("No matches") : t("No tags available");
       list.appendChild(empty);
       return;
     }
     for (const item of filtered.slice(0, 50)) {
       const row = document.createElement("div");
-      row.style.cssText = "padding:8px 12px;font-size:13px;color:#e2e8f0;cursor:pointer;border-bottom:1px solid #1b3526";
+      row.style.cssText = "padding:8px 12px;font-size:13px;color:var(--ps-text);cursor:pointer;border-bottom:1px solid var(--ps-line)";
       row.textContent = item.label;
       row.addEventListener("mouseenter", () => { row.style.background = "#1b3526"; });
       row.addEventListener("mouseleave", () => { row.style.background = ""; });
       row.addEventListener("mousedown", (ev) => { ev.preventDefault(); _select(item.id); });
-      if (item.id === currentAddr) row.style.cssText += ";background:#1a3a2a;color:#52b788;font-weight:600";
+      if (item.id === currentAddr) row.style.cssText += ";background:#1a3a2a;color:var(--ps-text-accent);font-weight:600";
       list.appendChild(row);
     }
   };
@@ -344,7 +344,7 @@ function _buildStatus(ctx, el, helpBtn, chosen, haAreas, haFloors, ads, dataMode
     ? el("span", { class: "badge" }, t("identified"))
     : el("span", { class: "badge warn" }, t("unidentified"));
   const knnBadge = obj.knn_confidence > 0
-    ? el("span", { class: "badge", style: "background:#1a3a2a;color:#52b788;border:1px solid #2d6a4f" },
+    ? el("span", { class: "badge", style: "background:#1a3a2a;color:var(--ps-text-accent);border:1px solid #2d6a4f" },
         t("Calibrated {pct}%", { pct: Math.round(obj.knn_confidence * 100) }))
     : null;
 
@@ -368,7 +368,7 @@ function _buildStatus(ctx, el, helpBtn, chosen, haAreas, haFloors, ads, dataMode
       ].filter(Boolean)),
       el("div", { style: "margin-top:8px" }, [
         el("div", { class: "muted", style: "font-size:12px" }, t("Currently in")),
-        el("div", { style: "font-size:28px;font-weight:800;color:#52b788;margin-top:2px" }, room),
+        el("div", { style: "font-size:28px;font-weight:800;color:var(--ps-text-accent);margin-top:2px" }, room),
         floor !== "—" ? el("div", { class: "muted", style: "margin-top:4px" }, t("Floor: {floor}", { floor })) : null,
         lastSeen ? el("div", { class: "muted", style: "margin-top:8px" }, t("Last seen: {ago}", { ago: lastSeen })) : null,
         ctx.actions.labelLines ? ctx.actions.labelLines(obj, "own") : null,
@@ -386,7 +386,7 @@ function _buildStatus(ctx, el, helpBtn, chosen, haAreas, haFloors, ads, dataMode
 
   return el("div", { class: "card", style: "margin-bottom:10px" }, [
     el("div", { style: "display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px" }, [
-      el("div", { style: "font-size:18px;font-weight:800;color:#e2e8f0" }, name),
+      el("div", { style: "font-size:18px;font-weight:800;color:var(--ps-text)" }, name),
       renameBtn,
       statusBadge,
       knnBadge,
@@ -397,7 +397,7 @@ function _buildStatus(ctx, el, helpBtn, chosen, haAreas, haFloors, ads, dataMode
     el("div", { class: "grid-2" }, [
       el("div", {}, [
         el("div", { class: "muted", style: "font-size:11px" }, t("Current room")),
-        el("div", { style: "font-size:20px;font-weight:700;color:#52b788;margin-top:2px" }, room),
+        el("div", { style: "font-size:20px;font-weight:700;color:var(--ps-text-accent);margin-top:2px" }, room),
         el("div", { class: "muted", style: "font-size:11px;margin-top:2px" }, t("Floor: {floor}", { floor })),
       ]),
       el("div", {}, [
@@ -553,8 +553,8 @@ function _buildLog(el, history) {
         ? el("td", { style: "font-size:11px;color:#a78bfa;font-weight:600" }, "✨ " + t("First seen"))
         : el("td", { class: "muted", style: "font-size:11px" }, `← ${entry.from}`);
       return el("tr", {}, [
-        el("td", { class: "mono", style: "font-size:11px;color:#94a3b8" }, fmtTs(entry.ts)),
-        el("td", { style: "font-weight:600;color:#5eead4" }, entry.to || "—"),
+        el("td", { class: "mono", style: "font-size:11px;color:var(--ps-muted)" }, fmtTs(entry.ts)),
+        el("td", { style: "font-weight:600;color:var(--ps-text-teal)" }, entry.to || "—"),
         detail,
       ]);
     },
@@ -572,7 +572,7 @@ function _buildAlerts(ctx, el, helpBtn, addr, chosen, haAreas, dataMode, isBasic
   const card = el("div", { class: "card" });
   card.appendChild(el("div", { class: "card-head" }, [
     el("div", { class: "h2" }, t("Movement Alerts")),
-    saved ? el("span",{class:"badge",style:"border-color:#52b788;color:#52b788;font-size:10px;margin-left:8px"},t("Active")) : null,
+    saved ? el("span",{class:"badge",style:"border-color:var(--ps-accent-line);color:var(--ps-text-accent);font-size:10px;margin-left:8px"},t("Active")) : null,
     helpBtn("follow_alerts"),
   ].filter(Boolean)));
 
@@ -592,7 +592,7 @@ function _buildAlerts(ctx, el, helpBtn, addr, chosen, haAreas, dataMode, isBasic
 
   // Notify service selector (loads once, cached in state)
   const serviceSelect = el("select", { class: "input", style: "max-width:200px" });
-  const _noSvcHint = el("div", { style: "font-size:10px;color:#f59e0b;margin-top:2px;display:none" },
+  const _noSvcHint = el("div", { style: "font-size:10px;color:var(--ps-text-amber);margin-top:2px;display:none" },
     t("No notify services found — add SMTP or another notification integration in HA Settings → Devices & services"));
   serviceSelect.appendChild(el("option", { value: "" }, t("Auto-detect")));
   // A saved target that is gone (phone renamed or removed) is not in the

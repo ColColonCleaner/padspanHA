@@ -114,7 +114,7 @@ export function render(ctx){
       !c.pass && !c.warn && c.fix ? el("div",{style:"font-size:11px;color:#90caf9;margin-top:2px;display:flex;align-items:center;gap:4px"},[
         el("span",{}, c.fix),
         c.fixView ? (() => {
-          const link = el("span",{...ctx.helpers.asButton, style:"cursor:pointer;text-decoration:underline;text-decoration-style:dotted;color:#5eead4"}, `Go \u2192`);
+          const link = el("span",{...ctx.helpers.asButton, style:"cursor:pointer;text-decoration:underline;text-decoration-style:dotted;color:var(--ps-text-teal)"}, `Go \u2192`);
           link.addEventListener("click", ()=>{
             ctx.state.view = c.fixView;
             ctx.actions.renderRooms();
@@ -193,12 +193,12 @@ export function render(ctx){
   }
 
   if(issues.length === 0){
-    consistCard.appendChild(el("div",{style:"font-size:13px;color:#52b788;font-weight:600"},"No data consistency issues found."));
+    consistCard.appendChild(el("div",{style:"font-size:13px;color:var(--ps-text-accent);font-weight:600"},"No data consistency issues found."));
   } else {
     for(const iss of issues) consistCard.appendChild(iss);
   }
   // ── Quick Actions (merged into Data Consistency card) ──
-  consistCard.appendChild(el("div",{style:"font-weight:700;margin-top:14px;padding-top:10px;border-top:1px solid #1b3526;margin-bottom:8px"},"Quick Actions"));
+  consistCard.appendChild(el("div",{style:"font-weight:700;margin-top:14px;padding-top:10px;border-top:1px solid var(--ps-line);margin-bottom:8px"},"Quick Actions"));
   {
     const btnRow = el("div",{style:"display:flex;gap:8px;flex-wrap:wrap"});
     const refreshBtn = el("button",{class:"btn"}, "Refresh Snapshot");
@@ -282,7 +282,7 @@ export function render(ctx){
     propStatusDiv.appendChild(el("div",{style:"display:flex;align-items:center;gap:12px;margin-bottom:12px"},[
       el("div",{style:`width:48px;height:48px;border-radius:12px;background:${gc}22;border:2px solid ${gc};display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:800;color:${gc}`}, ph.grade),
       el("div",{style:"min-width:0;flex:1"},[
-        el("div",{style:"font-weight:600;color:#e2e8f0;font-size:14px"}, `Propagation Model: Grade ${ph.grade}`),
+        el("div",{style:"font-weight:600;color:var(--ps-text);font-size:14px"}, `Propagation Model: Grade ${ph.grade}`),
         el("div",{class:"muted",style:"font-size:12px"}, ph.grade==="A"?"Excellent — model is well-calibrated":ph.grade==="B"?"Good — model is performing well":ph.grade==="C"?"Fair — room for improvement":ph.grade==="D"?"Developing — needs more data":"Insufficient — enable adaptive learning or add calibration"),
       ]),
     ]));
@@ -332,7 +332,7 @@ export function render(ctx){
 
     // Recommendations
     if(ph.recommendations && ph.recommendations.length > 0){
-      propStatusDiv.appendChild(el("div",{style:"font-weight:600;font-size:12px;margin:10px 0 6px;color:#94a3b8"},"Recommendations"));
+      propStatusDiv.appendChild(el("div",{style:"font-weight:600;font-size:12px;margin:10px 0 6px;color:var(--ps-muted)"},"Recommendations"));
       for(const rec of ph.recommendations.slice(0,5)){
         const pColor = rec.priority==="high"?"#ef5350":rec.priority==="medium"?"#ffd54f":"#90caf9";
         propStatusDiv.appendChild(el("div",{style:"font-size:12px;padding:2px 0;display:flex;gap:6px"},[
@@ -351,17 +351,17 @@ export function render(ctx){
     propStatusDiv.appendChild(detailToggle);
 
     if(ctx.state._qaExpandedProp){
-      const detailDiv = el("div",{style:"margin-top:12px;border-top:1px solid #1b3526;padding-top:10px"});
+      const detailDiv = el("div",{style:"margin-top:12px;border-top:1px solid var(--ps-line);padding-top:10px"});
       // Per-room fingerprint table
       if(ph.per_room && ph.per_room.length > 0){
-        detailDiv.appendChild(el("div",{style:"font-weight:600;font-size:12px;margin-bottom:6px;color:#94a3b8"},"Per-Room Fingerprint Quality"));
+        detailDiv.appendChild(el("div",{style:"font-weight:600;font-size:12px;margin-bottom:6px;color:var(--ps-muted)"},"Per-Room Fingerprint Quality"));
         const tbl = el("div",{style:"font-size:11px;overflow-x:auto"});
-        tbl.appendChild(el("div",{style:"display:grid;grid-template-columns:1fr 60px 70px 60px 70px;gap:4px;padding:4px 0;border-bottom:1px solid #1b3526;font-weight:600;color:#94a3b8"},
+        tbl.appendChild(el("div",{style:"display:grid;grid-template-columns:1fr 60px 70px 60px 70px;gap:4px;padding:4px 0;border-bottom:1px solid var(--ps-line);font-weight:600;color:var(--ps-muted)"},
           ["Room","Scanners","Observations","Avg Var","Status"].map(h=>el("span",{},h))));
         for(const r of ph.per_room.slice(0,15)){
           const sColor = r.status==="stable"?"#52b788":r.status==="building"?"#38bdf8":r.status==="sparse"?"#ffd54f":"#64748b";
           tbl.appendChild(el("div",{style:"display:grid;grid-template-columns:1fr 60px 70px 60px 70px;gap:4px;padding:3px 0;border-bottom:1px solid #0d1f12"},[
-            el("span",{style:"color:#e2e8f0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"}, r.room),
+            el("span",{style:"color:var(--ps-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap"}, r.room),
             el("span",{class:"muted"}, String(r.scanners)),
             el("span",{class:"muted"}, r.observations.toLocaleString()),
             el("span",{class:"muted"}, r.avg_var > 0 ? r.avg_var.toFixed(1) : "\u2014"),
@@ -372,14 +372,14 @@ export function render(ctx){
       }
       // Per-scanner path-loss table
       if(ph.per_scanner_pl && ph.per_scanner_pl.length > 0){
-        detailDiv.appendChild(el("div",{style:"font-weight:600;font-size:12px;margin:12px 0 6px;color:#94a3b8"},"Per-Receiver Path-Loss Model"));
+        detailDiv.appendChild(el("div",{style:"font-weight:600;font-size:12px;margin:12px 0 6px;color:var(--ps-muted)"},"Per-Receiver Path-Loss Model"));
         const tbl2 = el("div",{style:"font-size:11px;overflow-x:auto"});
-        tbl2.appendChild(el("div",{style:"display:grid;grid-template-columns:1fr 50px 55px 45px 55px;gap:4px;padding:4px 0;border-bottom:1px solid #1b3526;font-weight:600;color:#94a3b8"},
+        tbl2.appendChild(el("div",{style:"display:grid;grid-template-columns:1fr 50px 55px 45px 55px;gap:4px;padding:4px 0;border-bottom:1px solid var(--ps-line);font-weight:600;color:var(--ps-muted)"},
           ["Scanner","n","RSSI@1m","R\u00b2","Quality"].map(h=>el("span",{},h))));
         for(const pl of ph.per_scanner_pl){
           const qColor = pl.quality==="good"?"#52b788":pl.quality==="fair"?"#ffd54f":"#ef5350";
           tbl2.appendChild(el("div",{style:"display:grid;grid-template-columns:1fr 50px 55px 45px 55px;gap:4px;padding:3px 0;border-bottom:1px solid #0d1f12"},[
-            el("span",{style:"color:#e2e8f0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"}, pl.name),
+            el("span",{style:"color:var(--ps-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap"}, pl.name),
             el("span",{class:"muted"}, pl.n.toFixed(2)),
             el("span",{class:"muted"}, pl.rssi_1m.toFixed(1)),
             el("span",{style:`color:${qColor};font-weight:600`}, pl.r_sq.toFixed(2)),
@@ -397,24 +397,24 @@ export function render(ctx){
       detailDiv.appendChild(mathToggle);
       if(ctx.state._qaExpandedMath){
         const s = ph.settings || {};
-        const mathDiv = el("div",{style:"margin-top:8px;padding:10px;background:#0a1a0d;border-radius:8px;font-size:11px;font-family:monospace;line-height:1.8;color:#94a3b8;overflow-x:auto;word-break:break-word"});
+        const mathDiv = el("div",{style:"margin-top:8px;padding:10px;background:#0a1a0d;border-radius:8px;font-size:11px;font-family:monospace;line-height:1.8;color:var(--ps-muted);overflow-x:auto;word-break:break-word"});
         mathDiv.innerHTML = [
-          `<b style="color:#e2e8f0">Path-Loss Formula:</b>`,
+          `<b style="color:var(--ps-text)">Path-Loss Formula:</b>`,
           `  distance(m) = 10 ^ ((ref_power - rssi) / (10 \u00d7 n))`,
-          `  ref_power = <span style="color:#5eead4">${ctx.helpers.esc(s.ref_power||"-59.0")}</span> dBm &nbsp; n = <span style="color:#5eead4">${ctx.helpers.esc(s.path_loss_exp||"2.5")}</span>`,
+          `  ref_power = <span style="color:var(--ps-text-teal)">${ctx.helpers.esc(s.ref_power||"-59.0")}</span> dBm &nbsp; n = <span style="color:var(--ps-text-teal)">${ctx.helpers.esc(s.path_loss_exp||"2.5")}</span>`,
           ``,
-          `<b style="color:#e2e8f0">Kalman Filter:</b>`,
-          `  Q = <span style="color:#5eead4">${ctx.helpers.esc(s.kalman_q||"0.125")}</span> (process noise \u2014 higher = faster response)`,
-          `  R = <span style="color:#5eead4">${ctx.helpers.esc(s.kalman_r||"8.0")}</span> (measurement noise \u2014 higher = more smoothing)`,
+          `<b style="color:var(--ps-text)">Kalman Filter:</b>`,
+          `  Q = <span style="color:var(--ps-text-teal)">${ctx.helpers.esc(s.kalman_q||"0.125")}</span> (process noise \u2014 higher = faster response)`,
+          `  R = <span style="color:var(--ps-text-teal)">${ctx.helpers.esc(s.kalman_r||"8.0")}</span> (measurement noise \u2014 higher = more smoothing)`,
           ``,
-          `<b style="color:#e2e8f0">Adaptive Blending:</b>`,
-          `  ${s.adaptive_enabled ? `Enabled \u2014 maturity <span style="color:#5eead4">${Math.round((s.adaptive_maturity||0)*100)}%</span> \u2014 max influence ${Math.round(Math.min(40,((s.adaptive_maturity||0)*50)))}%` : "Disabled \u2014 enable in Settings \u2192 Tracking"}`,
+          `<b style="color:var(--ps-text)">Adaptive Blending:</b>`,
+          `  ${s.adaptive_enabled ? `Enabled \u2014 maturity <span style="color:var(--ps-text-teal)">${Math.round((s.adaptive_maturity||0)*100)}%</span> \u2014 max influence ${Math.round(Math.min(40,((s.adaptive_maturity||0)*50)))}%` : "Disabled \u2014 enable in Settings \u2192 Tracking"}`,
         ].join("<br>");
         detailDiv.appendChild(mathDiv);
       }
 
       // Reset buttons
-      detailDiv.appendChild(el("div",{style:"font-weight:600;font-size:12px;margin:14px 0 6px;color:#94a3b8"},"Data Management"));
+      detailDiv.appendChild(el("div",{style:"font-weight:600;font-size:12px;margin:14px 0 6px;color:var(--ps-muted)"},"Data Management"));
       const resetRow = el("div",{style:"display:flex;gap:8px;flex-wrap:wrap"});
       const resetAdBtn = el("button",{class:"btn",style:"font-size:11px;background:#991b1b;border-color:#991b1b"},"Reset Adaptive Learning");
       resetAdBtn.addEventListener("click", async()=>{
@@ -425,7 +425,7 @@ export function render(ctx){
         finally{ resetAdBtn.disabled=false; }
       });
       resetRow.appendChild(resetAdBtn);
-      const resetCalBtn = el("button",{class:"btn",style:"font-size:11px;background:#7f1d1d;border-color:#7f1d1d"},"Reset All Calibration");
+      const resetCalBtn = el("button",{class:"btn",style:"font-size:11px;background:#7f1d1d;border-color:var(--ps-bad-line)"},"Reset All Calibration");
       resetCalBtn.addEventListener("click", async()=>{
         const typed = await askText(ctx, { text: "This removes ALL calibration data including manual pin-and-listen points. This cannot be undone. Type RESET to confirm:", yes: "Reset All Calibration" });
         if(typed !== "RESET") return;
@@ -462,7 +462,7 @@ export function render(ctx){
   backupCard.appendChild(el("div",{class:"muted",style:"font-size:12px;margin-bottom:10px"},
     "Create a snapshot of all PadSpan data before enabling experimental features. Restore to roll back if needed."));
 
-  const noteInp = el("input",{type:"text",placeholder:"Optional note (e.g. Before adaptive learning)",style:"flex:1;min-width:180px;padding:4px 8px;border-radius:4px;border:1px solid #2d4a38;background:#071008;color:#e2e8f0;font-size:12px"});
+  const noteInp = el("input",{type:"text",placeholder:"Optional note (e.g. Before adaptive learning)",style:"flex:1;min-width:180px;padding:4px 8px;border-radius:4px;border:1px solid #2d4a38;background:var(--ps-ground);color:var(--ps-text);font-size:12px"});
   const createBkBtn = el("button",{class:"btn",style:"font-size:12px"},"Create Backup");
   createBkBtn.addEventListener("click", async()=>{
     createBkBtn.disabled=true; createBkBtn.textContent="Saving\u2026";
@@ -487,9 +487,9 @@ export function render(ctx){
     }
     for(const bk of list){
       const dt = bk.created_at ? new Date(bk.created_at).toLocaleString() : "Unknown";
-      const row = el("div",{style:"display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #1b3526;font-size:12px"});
+      const row = el("div",{style:"display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--ps-line);font-size:12px"});
       row.appendChild(el("div",{style:"flex:1"},[
-        el("div",{style:"font-weight:600;color:#e2e8f0"}, `${dt} (v${bk.version || "?"})`),
+        el("div",{style:"font-weight:600;color:var(--ps-text)"}, `${dt} (v${bk.version || "?"})`),
         bk.note ? el("div",{class:"muted",style:"font-size:11px"}, bk.note) : null,
       ].filter(Boolean)));
       const restoreBtn = el("button",{class:"btn inline",style:"font-size:11px"},"Restore");
@@ -790,10 +790,10 @@ export function render(ctx){
 
       // Row 1: arrow + rank badge + health icon + SID + overall score
       const medal = a.rank <= 3 ? medals[a.rank-1] : "";
-      const rankBadge = el("span",{style:"font-weight:800;font-size:12px;color:#94a3b8;flex-shrink:0;min-width:24px"}, `#${a.rank}`);
+      const rankBadge = el("span",{style:"font-weight:800;font-size:12px;color:var(--ps-muted);flex-shrink:0;min-width:24px"}, `#${a.rank}`);
       const scoreBadge = el("span",{style:`font-size:11px;font-weight:700;color:${_scoreColor(a.overallScore)};background:${_scoreColor(a.overallScore)}18;padding:1px 6px;border-radius:4px;flex-shrink:0;white-space:nowrap;margin-left:auto`}, `${a.overallScore}/100`);
       summary.appendChild(el("div",{style:"display:flex;align-items:center;gap:6px;min-width:0"},[
-        el("span",{style:`font-size:10px;color:#94a3b8;flex-shrink:0;transition:transform .15s;transform:rotate(${isOpen?"90":"0"}deg)`}, "\u25B6"),
+        el("span",{style:`font-size:10px;color:var(--ps-muted);flex-shrink:0;transition:transform .15s;transform:rotate(${isOpen?"90":"0"}deg)`}, "\u25B6"),
         rankBadge,
         medal ? el("span",{style:"font-size:14px;flex-shrink:0"}, medal) : null,
         el("span",{style:"flex-shrink:0;font-size:14px"}, a.healthIcon),
@@ -802,7 +802,7 @@ export function render(ctx){
       ].filter(Boolean)));
 
       // Row 2: full radio name (no truncation)
-      const nameLink = el("span",{...ctx.helpers.asButton, style:"font-weight:600;color:#e2e8f0;cursor:pointer;text-decoration:underline;text-decoration-style:dotted;word-break:break-word"}, String(r.display_name || r.name || r.source || ""));
+      const nameLink = el("span",{...ctx.helpers.asButton, style:"font-weight:600;color:var(--ps-text);cursor:pointer;text-decoration:underline;text-decoration-style:dotted;word-break:break-word"}, String(r.display_name || r.name || r.source || ""));
       nameLink.addEventListener("click", (ev)=>{ ev.stopPropagation(); ctx.actions.showScannerDetail(r); });
       summary.appendChild(el("div",{style:"padding-left:42px;margin-top:3px"},[nameLink]));
 
@@ -829,14 +829,14 @@ export function render(ctx){
         const detail = el("div",{style:`padding:10px 12px;border:1px solid ${borderCol};border-top:none;border-radius:0 0 8px 8px;background:#091209`});
 
         // ── Performance Ranking ──
-        detail.appendChild(el("div",{style:"font-weight:600;font-size:12px;margin-bottom:8px;color:#94a3b8"},"Performance Ranking"));
+        detail.appendChild(el("div",{style:"font-weight:600;font-size:12px;margin-bottom:8px;color:var(--ps-muted)"},"Performance Ranking"));
         const rankGrid = el("div",{style:"margin-bottom:12px"});
         const hwLabel = a.hwDelta > 0 ? `reads ${a.hwDelta.toFixed(1)} dBm stronger than neighbors` : a.hwDelta < 0 ? `reads ${Math.abs(a.hwDelta).toFixed(1)} dBm weaker than neighbors` : "comparable to neighbors";
         rankGrid.appendChild(_scoreBar(`Hardware \u2014 ${hwLabel}`, a.hwScore, _scoreColor(a.hwScore)));
         rankGrid.appendChild(_scoreBar(`Coverage \u2014 ${a.totalDevices} devices, ${a.overlaps.length} neighbor${a.overlaps.length!==1?"s":""}`, a.covScore, _scoreColor(a.covScore)));
         rankGrid.appendChild(_scoreBar(`Reliability \u2014 ${a.freshestAge!=null?Math.round(a.freshestAge)+"s fresh":"no ads"}`, a.relScore, _scoreColor(a.relScore)));
-        rankGrid.appendChild(el("div",{style:"display:flex;justify-content:space-between;align-items:center;margin-top:6px;padding-top:6px;border-top:1px solid #1b3526"},[
-          el("span",{style:"font-weight:700;font-size:12px;color:#e2e8f0"}, "Overall"),
+        rankGrid.appendChild(el("div",{style:"display:flex;justify-content:space-between;align-items:center;margin-top:6px;padding-top:6px;border-top:1px solid var(--ps-line)"},[
+          el("span",{style:"font-weight:700;font-size:12px;color:var(--ps-text)"}, "Overall"),
           el("span",{style:`font-weight:800;font-size:14px;color:${_scoreColor(a.overallScore)}`}, `${a.overallScore}/100`),
         ]));
         // Hardware insight note
@@ -855,7 +855,7 @@ export function render(ctx){
         detail.appendChild(rankGrid);
 
         // Identity & Network
-        detail.appendChild(el("div",{style:"font-weight:600;font-size:12px;margin-bottom:6px;color:#94a3b8"},"Identity & Network"));
+        detail.appendChild(el("div",{style:"font-weight:600;font-size:12px;margin-bottom:6px;color:var(--ps-muted)"},"Identity & Network"));
         const netGrid = el("div",{});
         netGrid.appendChild(kv("Source ID", a.src));
         netGrid.appendChild(kv("Area", r.area_name || "Unassigned"));
@@ -876,7 +876,7 @@ export function render(ctx){
         detail.appendChild(statusRow);
 
         // Activity Metrics
-        detail.appendChild(el("div",{style:"font-weight:600;font-size:12px;margin:10px 0 6px;color:#94a3b8"},"Activity Metrics"));
+        detail.appendChild(el("div",{style:"font-weight:600;font-size:12px;margin:10px 0 6px;color:var(--ps-muted)"},"Activity Metrics"));
         const actGrid = el("div",{style:"display:grid;grid-template-columns:1fr 1fr;gap:0 20px"});
         actGrid.appendChild(kv("Total devices", a.totalDevices));
         actGrid.appendChild(kv("Tagged / identified", a.taggedVisible));
@@ -892,12 +892,12 @@ export function render(ctx){
         detail.appendChild(actGrid);
 
         // Cross-Scanner Comparison
-        detail.appendChild(el("div",{style:"font-weight:600;font-size:12px;margin:10px 0 6px;color:#94a3b8"},"Cross-Receiver Comparison"));
+        detail.appendChild(el("div",{style:"font-weight:600;font-size:12px;margin:10px 0 6px;color:var(--ps-muted)"},"Cross-Receiver Comparison"));
         if(a.overlaps.length > 0){
           for(const ov of a.overlaps.slice(0, 5)){
             detail.appendChild(el("div",{style:"font-size:12px;padding:2px 0"},[
               el("span",{}, "Shares "),
-              el("span",{style:"font-weight:600;color:#5eead4"}, String(ov.shared)),
+              el("span",{style:"font-weight:600;color:var(--ps-text-teal)"}, String(ov.shared)),
               el("span",{}, ` device${ov.shared>1?"s":""} with `),
               el("span",{style:"font-weight:600"}, String(ov.name ?? "")),
               el("span",{class:"muted",style:"font-size:10px;margin-left:4px"}, `[${_sid(ov.source)}]`),
@@ -909,7 +909,7 @@ export function render(ctx){
         detail.appendChild(kv("Unique devices (only this receiver)", a.uniqueDevices));
 
         // Health Verdict
-        detail.appendChild(el("div",{style:"font-weight:600;font-size:12px;margin:10px 0 6px;color:#94a3b8"},"Health Verdict"));
+        detail.appendChild(el("div",{style:"font-weight:600;font-size:12px;margin:10px 0 6px;color:var(--ps-muted)"},"Health Verdict"));
         detail.appendChild(el("div",{style:"display:flex;align-items:center;gap:8px"},[
           el("span",{style:"font-size:16px"}, a.healthIcon),
           el("span",{style:`font-weight:700;color:${a.healthColor}`}, a.health),

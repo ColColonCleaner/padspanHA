@@ -173,9 +173,9 @@ function paint(ctx, d, said, sized, saveBtn) {
     if (d.first && typeof pv.differ_pct === "number") {
       const off = pv.differ_pct > DIFFER_PCT, own = d.sketch || d.nts;
       if (pv.per_axis) {
-        lines.push(el("div", { "data-nudge": "per-axis", style: "font-size:12px;line-height:1.5;margin:4px 0;color:#a7f3d0" }, PER_AXIS_SAYS()));
+        lines.push(el("div", { "data-nudge": "per-axis", style: "font-size:12px;line-height:1.5;margin:4px 0;color:var(--ps-text-mint)" }, PER_AXIS_SAYS()));
       } else if (own) {
-        lines.push(el("div", { "data-nudge": "same-way", style: "font-size:12px;line-height:1.5;margin:4px 0;color:#f59e0b" }, SAME_WAY_SAYS()));
+        lines.push(el("div", { "data-nudge": "same-way", style: "font-size:12px;line-height:1.5;margin:4px 0;color:var(--ps-text-amber)" }, SAME_WAY_SAYS()));
       } else {
         lines.push(el("div", { "data-nudge": off ? "differs" : "agrees", style: `font-size:12px;line-height:1.5;margin:4px 0;color:${off ? "#f59e0b" : "#a7f3d0"}` },
           differWords(pv.differ_pct)));
@@ -186,7 +186,7 @@ function paint(ctx, d, said, sized, saveBtn) {
     }
     if (!d.first) lines.push(row(ctx, [btn(ctx, SECOND(), () => second(ctx, d), { attrs: { "data-nudge": "second" } }), MUTED(ctx, d.sketch ? SECOND_WHY_SKETCH() : SECOND_WHY())]));
   }
-  if (d.msg) lines.push(P(ctx, d.msg, "color:#f59e0b"));
+  if (d.msg) lines.push(P(ctx, d.msg, "color:var(--ps-text-amber)"));
   sized.replaceChildren(...lines);
   saveBtn.disabled = !ready(d);
 }
@@ -201,7 +201,7 @@ export function render(ctx, map, opts = {}) {
   card.appendChild(P(ctx, (opts.door === "upload" ? t("{plan} is uploaded.", { plan: map.name || t("Your plan") }) : t("{plan} has no scale yet.", { plan: map.name || t("Your plan") })) + " " + WHY()));
   card.appendChild(P(ctx, PM.measureHow(tap)));
   d.sketch = map.kind === "sketch";
-  if (d.sketch) card.appendChild(el("div", { "data-nudge": "sketch", style: "font-size:12px;line-height:1.5;margin:6px 0;color:#a7f3d0" }, SKETCH_SAYS()));
+  if (d.sketch) card.appendChild(el("div", { "data-nudge": "sketch", style: "font-size:12px;line-height:1.5;margin:6px 0;color:var(--ps-text-mint)" }, SKETCH_SAYS()));
   const cols = el("div", { style: "display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start" });
   const side = el("div", { style: "flex:0 1 240px;min-width:220px" });
   const ends = () => {
@@ -227,7 +227,7 @@ export function render(ctx, map, opts = {}) {
   // the two ends are tapped. There it comes after the length, as an ordinary row (real-panel run 2026-11-12, 390 px).
   const stacked = typeof matchMedia === "function" && matchMedia("(max-width: 600px)").matches;
   card.appendChild(el("div", { "data-nudge": "bar", style: stacked ? PM.STICKY_BAR.replace("position:sticky;bottom:0;", "") : PM.STICKY_BAR }, [row(ctx, [saveBtn, laterBtn].filter(Boolean), "margin:0"),
-    el("div", { style: "font-size:11px;color:#94a3b8;line-height:1.4" }, ctx.state.complexity === "basic" ? SAVE_SAYS_BASIC() : SAVE_SAYS())]));
+    el("div", { style: "font-size:11px;color:var(--ps-muted);line-height:1.4" }, ctx.state.complexity === "basic" ? SAVE_SAYS_BASIC() : SAVE_SAYS())]));
   d.paint = () => paint(ctx, d, said, sized, saveBtn);
   d.paint();
   return card;
@@ -238,7 +238,7 @@ export function render(ctx, map, opts = {}) {
 export function reminderLine(ctx, map, onMeasure, name = "") {
   if (!offered(ctx, map)) return null;
   const { el } = ctx.helpers;
-  return el("div", { "data-nudge": "reminder", style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px;color:#94a3b8;margin-top:2px" }, [
+  return el("div", { "data-nudge": "reminder", style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--ps-muted);margin-top:2px" }, [
     el("span", {}, name ? `${REMINDER()}: ${name}` : `${REMINDER()}:`),
     btn(ctx, t("Measure"), () => { tel(ctx, "reminder_measure"); onMeasure(); }, { attrs: { "data-nudge": "reminder-measure" } })]);
 }

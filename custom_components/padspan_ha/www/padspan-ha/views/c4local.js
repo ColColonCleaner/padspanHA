@@ -112,7 +112,7 @@ function _findings(el, st) {
   // OS 2 is worth saying until a local login is in; after that it is just how the house is.
   if (!_hasLocal(st)) for (const v of (st.os2 || [])) out.push(t("Your Control4 controller runs OS {version}.", { version: v }));
   if (!out.length) return null;
-  return el("div", { "data-c4local": "found", style: "font-size:12px;color:#fbbf24;line-height:1.5;margin-bottom:6px" },
+  return el("div", { "data-c4local": "found", style: "font-size:12px;color:var(--ps-text-warn);line-height:1.5;margin-bottom:6px" },
     "⚠ " + out.join(" "));
 }
 
@@ -122,12 +122,12 @@ function _offer(el, st, now, ctx) {
   if (!ED.addonOnSale(NAME, now)) return null;
   const a = ED.ADDONS.find(x => x.name === NAME);
   const send = (n) => { if (ctx && ctx.actions && ctx.actions.telemetryEvent) ctx.actions.telemetryEvent(n); };
-  const buy = el("a", { href: a.url, target: "_blank", rel: "noopener", "data-c4local": "buy", style: "color:#a7f3d0;text-decoration:underline" },
+  const buy = el("a", { href: a.url, target: "_blank", rel: "noopener", "data-c4local": "buy", style: "color:var(--ps-text-mint);text-decoration:underline" },
     t("{addon}: {price}, once. PadSpan Pro includes it.", { addon: a.words, price: a.price }));
   buy.addEventListener("click", () => send("addon_buy:c4local_card:" + NAME));
   ED.addonOfferSeen(send, "c4local_card", "c4local");
   return el("div", { "data-c4local": "offer", style: "font-size:12px;line-height:1.6" }, [
-    el("div", { style: "color:#cbd5e1" }, _why()), buy]);
+    el("div", { style: "color:var(--ps-text-soft)" }, _why()), buy]);
 }
 
 async function _press(ctx, what, type, done) {
@@ -202,7 +202,7 @@ function _btn(el, label, key, onclick, primary) {
 }
 
 function _link(el, href, label, key) {
-  return el("a", { href, "data-c4local": key, style: "color:#a7f3d0;text-decoration:underline" }, label);
+  return el("a", { href, "data-c4local": key, style: "color:var(--ps-text-mint);text-decoration:underline" }, label);
 }
 
 /** Settings → Tracking → Home Assistant and integrations: the card, or null (nothing to show). */
@@ -215,12 +215,12 @@ export function settingsCard(ctx, el, now = Date.now()) {
   const bought = ED.currentTier(settings) !== "pro" && ED.addonAllowed(settings, NAME);
   if (!seen(st) && !bought) return null;
   const card = el("div", { class: "card", "data-focus-part": "c4local", "data-c4local": "card" });
-  card.appendChild(el("div", { style: "font-weight:700;font-size:14px;color:#52b788;margin-bottom:4px" }, _word()));
+  card.appendChild(el("div", { style: "font-weight:700;font-size:14px;color:var(--ps-text-accent);margin-bottom:4px" }, _word()));
   const found = _findings(el, st);
   if (found) card.appendChild(found);
   // The house's own local Control4 integration: said, and nothing installs over it (Install refuses it too).
   if (!_ours(st) && st.local_other) {
-    card.appendChild(el("div", { "data-c4local": "local", style: "font-size:12px;color:#cbd5e1;line-height:1.5" },
+    card.appendChild(el("div", { "data-c4local": "local", style: "font-size:12px;color:var(--ps-text-soft);line-height:1.5" },
       "✓ " + t("A local Control4 integration is installed (not OS 2 Local for Control4).")));
     return card;
   }
@@ -230,8 +230,8 @@ export function settingsCard(ctx, el, now = Date.now()) {
     card.appendChild(offer);
     return card;
   }
-  card.appendChild(el("div", { style: "font-size:12px;color:#94a3b8;line-height:1.5;margin-bottom:8px" }, _why()));
-  const lines = el("div", { "data-c4local": "state", style: "font-size:12px;color:#cbd5e1;line-height:1.6;margin-bottom:8px" });
+  card.appendChild(el("div", { style: "font-size:12px;color:var(--ps-muted);line-height:1.5;margin-bottom:8px" }, _why()));
+  const lines = el("div", { "data-c4local": "state", style: "font-size:12px;color:var(--ps-text-soft);line-height:1.6;margin-bottom:8px" });
   const buttons = [];
   if (_ours(st)) {
     lines.appendChild(el("div", { "data-c4local": "installed" }, "✓ " + t("Installed: version {version}.", { version: st.disk.version })));
@@ -257,7 +257,7 @@ export function settingsCard(ctx, el, now = Date.now()) {
   if (st.undo && (st.undo.what === "remove" || st.undo.what === "restore"))
     buttons.push(_btn(el, _busy === "undo" ? t("Undoing…") : t("Undo"), "undo", () => _undo(ctx)));
   if (st.restart_needed) {
-    lines.appendChild(el("div", { "data-c4local": "restart", style: "color:#fbbf24" }, t("Home Assistant loads the change when it restarts.")));
+    lines.appendChild(el("div", { "data-c4local": "restart", style: "color:var(--ps-text-warn)" }, t("Home Assistant loads the change when it restarts.")));
     buttons.push(_btn(el, _busy === "restart" ? t("Restarting…") : t("Restart Home Assistant"), "restart", () => _restart(ctx)));
   }
   if (lines.childNodes.length || (lines.children && lines.children.length)) card.appendChild(lines);
@@ -295,12 +295,12 @@ export function overviewCard(ctx, now = Date.now()) {
   const offer = st.allowed ? null : _offer(el, st, now, ctx);
   if (!st.allowed && !offer) return null;
   const card = el("div", { "data-c4local": "overview", style: "background:#0a1f14;border:1px solid #1a4228;border-radius:8px;padding:10px 14px;margin-bottom:12px" });
-  card.appendChild(el("div", { style: "font-weight:700;font-size:13px;color:#52b788;margin-bottom:4px" }, _word()));
+  card.appendChild(el("div", { style: "font-weight:700;font-size:13px;color:var(--ps-text-accent);margin-bottom:4px" }, _word()));
   const found = _findings(el, st);
   if (found) card.appendChild(found);
   const row = [];
   if (st.allowed) {
-    card.appendChild(el("div", { style: "font-size:12px;color:#cbd5e1;line-height:1.55;margin-bottom:8px" }, _why()));
+    card.appendChild(el("div", { style: "font-size:12px;color:var(--ps-text-soft);line-height:1.55;margin-bottom:8px" }, _why()));
     const go = el("button", { class: "btn inline primary", "data-c4local": "open", style: "font-size:12px" }, t("Install it from Settings"));
     go.addEventListener("click", () => {
       ctx.state._presenceReveal = "integrations"; ctx.state._settingsPart = "c4local";
@@ -310,7 +310,7 @@ export function overviewCard(ctx, now = Date.now()) {
   } else {
     card.appendChild(offer);
   }
-  const no = el("button", { class: "btn inline", "data-c4local": "no", style: "font-size:12px;color:#94a3b8" }, t("No thanks"));
+  const no = el("button", { class: "btn inline", "data-c4local": "no", style: "font-size:12px;color:var(--ps-muted)" }, t("No thanks"));
   // The install's answer (every browser, every administrator): kept through a restore like the other cards' flags.
   no.addEventListener("click", () => {
     _declined = true;

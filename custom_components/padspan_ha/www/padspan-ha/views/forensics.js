@@ -64,7 +64,7 @@ export function render(ctx){
   },[
     el("span",{style:"font-size:18px"}, "⚠️"),
     el("div",{style:"flex:1"},[
-      el("div",{style:"color:#fca5a5;font-weight:700;font-size:13px"}, "Investigative leads, not proof"),
+      el("div",{style:"color:var(--ps-text-rose);font-weight:700;font-size:13px"}, "Investigative leads, not proof"),
       el("div",{style:"color:#fecaca;font-size:12px;margin-top:2px"},
         "A Bluetooth address is not a person: phones rotate their addresses (15 min–24 h), " +
         "addresses can be spoofed, and absence of a record is not absence of a device. " +
@@ -73,8 +73,8 @@ export function render(ctx){
   ]));
 
   if(!isLive){
-    root.appendChild(el("div",{class:"card",style:"border-color:#f59e0b"},[
-      el("div",{style:"font-weight:700;font-size:12px;color:#f59e0b;margin-bottom:4px"},"⚠ Sample mode"),
+    root.appendChild(el("div",{class:"card",style:"border-color:var(--ps-amber-line)"},[
+      el("div",{style:"font-weight:700;font-size:12px;color:var(--ps-text-amber);margin-bottom:4px"},"⚠ Sample mode"),
       el("div",{class:"muted",style:"font-size:12px"},
         "Forensics records live data only. You can still search previously recorded sessions, " +
         "but nothing new is being recorded while data mode is Sample."),
@@ -104,7 +104,7 @@ export function render(ctx){
     if(m < 60) return `${m}m`;
     return `${Math.floor(m/60)}h ${m%60}m`;
   };
-  const _dtStyle = "background:#071008;color:#e2e8f0;border:1px solid #2d6a4f;border-radius:4px;padding:4px 8px;font-size:12px";
+  const _dtStyle = "background:var(--ps-ground);color:var(--ps-text);border:1px solid #2d6a4f;border-radius:4px;padding:4px 8px;font-size:12px";
 
   const startInput = document.createElement("input");
   startInput.type = "datetime-local";
@@ -116,7 +116,7 @@ export function render(ctx){
   endInput.style.cssText = _dtStyle;
   endInput.value = _toLocalISO(ctx.state._forensicsTo);
 
-  const searchBtn = el("button",{class:"btn inline",style:"color:#fbbf24;border-color:#92400e;font-weight:600"},"Search window");
+  const searchBtn = el("button",{class:"btn inline",style:"color:var(--ps-text-warn);border-color:#92400e;font-weight:600"},"Search window");
   const statusSpan = el("span",{class:"muted",style:"font-size:12px"});
 
   searchBtn.addEventListener("click", async () => {
@@ -157,7 +157,7 @@ export function render(ctx){
       "Find every Bluetooth device your receivers heard during a time window. Times are local."),
     el("div",{style:"display:flex;align-items:center;gap:8px;flex-wrap:wrap"},[
       startInput,
-      el("span",{style:"font-size:12px;color:#64748b"},"to"),
+      el("span",{style:"font-size:12px;color:var(--ps-faint)"},"to"),
       endInput,
       searchBtn,
       statusSpan,
@@ -185,14 +185,14 @@ export function render(ctx){
 
   // Window-predates-recording warning
   if(oldest != null && ctx.state._forensicsFrom < oldest){
-    root.appendChild(el("div",{class:"card",style:"border-color:#f59e0b;padding:10px"},[
-      el("div",{style:"font-weight:700;font-size:12px;color:#f59e0b"},
+    root.appendChild(el("div",{class:"card",style:"border-color:var(--ps-amber-line);padding:10px"},[
+      el("div",{style:"font-weight:700;font-size:12px;color:var(--ps-text-amber)"},
         `⚠ Recording starts ${_fmtTs(oldest)} — the window reaches earlier than any recorded session. ` +
         "Earlier matches can only appear in the lower-confidence Possible tier."),
     ]));
   } else if(oldest == null){
-    root.appendChild(el("div",{class:"card",style:"border-color:#f59e0b;padding:10px"},[
-      el("div",{style:"font-weight:700;font-size:12px;color:#f59e0b"},
+    root.appendChild(el("div",{class:"card",style:"border-color:var(--ps-amber-line);padding:10px"},[
+      el("div",{style:"font-weight:700;font-size:12px;color:var(--ps-text-amber)"},
         "⚠ No sessions recorded yet. Recording starts once Forensics is enabled, data mode is Live and PadSpan Pro is active " +
         "(samples every 60 s). Matches below come only from the lower-confidence history overlap."),
     ]));
@@ -222,7 +222,7 @@ export function render(ctx){
       `${_fmtTs(ctx.state._forensicsFrom)} → ${_fmtTs(ctx.state._forensicsTo)} · ` +
       `${recorded.length} recorded · ${possible.length} possible` +
       (hideKnown ? ` (${(recordedAll.length - recorded.length) + (possibleAll.length - possible.length)} labelled hidden)` : "")),
-    el("label",{for:"forensicsHideKnown",style:"display:flex;align-items:center;gap:5px;font-size:12px;color:#e2e8f0;cursor:pointer"},[
+    el("label",{for:"forensicsHideKnown",style:"display:flex;align-items:center;gap:5px;font-size:12px;color:var(--ps-text);cursor:pointer"},[
       hideKnownToggle,
       "Hide my labelled devices",
     ]),
@@ -248,9 +248,9 @@ export function render(ctx){
       return el("tr",{},[
         el("td",{},[
           name ? el("div",{style:"font-weight:600"},name) : null,
-          el("div",{style:"font-family:monospace;font-size:11px;color:#94a3b8"},r.address),
+          el("div",{style:"font-family:monospace;font-size:11px;color:var(--ps-muted)"},r.address),
           (r.company_name || deviceWhat(r)) ? el("div",{style:"display:flex;flex-wrap:wrap;gap:4px;margin-top:2px"},[
-            r.company_name ? el("span",{class:"badge",style:"font-size:10px;padding:1px 5px;background:#1a2a3a;color:#7dd3fc;border-color:#1e4976"}, r.company_name) : null,
+            r.company_name ? el("span",{class:"badge",style:"font-size:10px;padding:1px 5px;background:#1a2a3a;color:var(--ps-text-sky);border-color:#1e4976"}, r.company_name) : null,
             deviceWhat(r) ? el("span",{class:"badge",style:"font-size:10px;padding:1px 5px;background:#2a1a3a;color:#c4b5fd;border-color:#5b21b6"}, deviceWhat(r)) : null,
           ].filter(Boolean)) : null,
         ].filter(Boolean)),
@@ -298,8 +298,8 @@ export function render(ctx){
       return el("tr",{},[
         el("td",{},[
           name ? el("div",{style:"font-weight:600"},name) : null,
-          el("div",{style:"font-family:monospace;font-size:11px;color:#94a3b8"},p.address || p.key),
-          (p.company_name || deviceWhat(p)) ? el("div",{style:"font-size:11px;color:#7dd3fc"},
+          el("div",{style:"font-family:monospace;font-size:11px;color:var(--ps-muted)"},p.address || p.key),
+          (p.company_name || deviceWhat(p)) ? el("div",{style:"font-size:11px;color:var(--ps-text-sky)"},
             [p.company_name, deviceWhat(p)].filter(Boolean).join(" · ")) : null,
         ].filter(Boolean)),
         el("td",{},p.kind || ""),

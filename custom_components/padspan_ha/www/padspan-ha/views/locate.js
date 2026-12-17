@@ -180,7 +180,7 @@ export function render(ctx, { targetKey } = {}) {
 function _buildPicker(ctx, label, value, options, onChange) {
   const { el } = ctx.helpers;
   const wrap = el("div", { style: "margin-bottom:10px" });
-  wrap.appendChild(el("label", { style: "display:block;font-size:11px;color:#94a3b8;margin-bottom:4px" }, label));
+  wrap.appendChild(el("label", { style: "display:block;font-size:11px;color:var(--ps-muted);margin-bottom:4px" }, label));
   const sel = el("select", { class: "input" });
   sel.appendChild(el("option", { value: "" }, t("— choose —")));
   for (const o of options) {
@@ -240,7 +240,7 @@ function _buildGuidance(ctx, self, target) {
   const card = el("div", { class: "card" });
 
   if (self.room === target.room) {
-    card.appendChild(el("div", { style: "font-weight:700;font-size:16px;color:#52b788;margin-bottom:8px" },
+    card.appendChild(el("div", { style: "font-weight:700;font-size:16px;color:var(--ps-text-accent);margin-bottom:8px" },
       t("Same room — {room}", { room: target.room })));
     if (self.floor_id === target.floor_id && typeof self.x_m === "number" && typeof target.x_m === "number") {
       const dist = Math.hypot(target.x_m - self.x_m, target.y_m - self.y_m);
@@ -274,7 +274,7 @@ function _buildGuidance(ctx, self, target) {
   const floorNote = _floorDelta(ctx, self.floor_id, target.floor_id);
 
   if (floorNote) {
-    card.appendChild(el("div", { style: "font-weight:700;font-size:16px;color:#f59e0b;margin-bottom:8px" }, floorNote));
+    card.appendChild(el("div", { style: "font-weight:700;font-size:16px;color:var(--ps-text-amber);margin-bottom:8px" }, floorNote));
   }
 
   if (!path) {
@@ -289,7 +289,7 @@ function _buildGuidance(ctx, self, target) {
   }
 
   const next = path[1];
-  card.appendChild(el("div", { style: "font-weight:700;font-size:20px;color:#52b788;margin-bottom:6px" },
+  card.appendChild(el("div", { style: "font-weight:700;font-size:20px;color:var(--ps-text-accent);margin-bottom:6px" },
     t("Head to: {room}", { room: next })));
   card.appendChild(el("div", { class: "muted", style: "font-size:11px;margin-bottom:10px" },
     tn(path.length - 1, "{n} room to go", "{n} rooms to go")));
@@ -300,10 +300,10 @@ function _buildGuidance(ctx, self, target) {
     const isLast = i === path.length - 1;
     trail.appendChild(el("span", {
       style: `padding:4px 10px;border-radius:12px;font-size:11px;` +
-        (isLast ? "background:#3a0a0a;color:#f87171;border:1px solid #7f1d1d;" :
-         isNext ? "background:#1b3526;color:#52b788;border:1px solid #52b788;font-weight:700;" :
-         i === 0 ? "background:#0a150e;color:#94a3b8;border:1px solid #1b3526;" :
-         "background:#0a150e;color:#4a6052;border:1px solid #1b3526;")
+        (isLast ? "background:#3a0a0a;color:var(--ps-text-bad);border:1px solid var(--ps-bad-line);" :
+         isNext ? "background:#1b3526;color:var(--ps-text-accent);border:1px solid var(--ps-accent-line);font-weight:700;" :
+         i === 0 ? "background:var(--ps-bg);color:var(--ps-muted);border:1px solid var(--ps-line);" :
+         "background:var(--ps-bg);color:#4a6052;border:1px solid var(--ps-line);")
     }, room));
     if (i < path.length - 1) trail.appendChild(el("span", { class: "muted", style: "font-size:11px" }, "→"));
   });

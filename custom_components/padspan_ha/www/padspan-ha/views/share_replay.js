@@ -505,7 +505,7 @@ export function openShareReplay(ctx, { frames, scene }) {
   body.style.cssText = "display:flex;flex-direction:column;gap:10px;max-width:880px";
 
   const row = document.createElement("div");
-  row.style.cssText = "display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font-size:12px;color:#cbd5e1";
+  row.style.cssText = "display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font-size:12px;color:var(--ps-text-soft)";
   body.appendChild(row);
   const controls = [];
   const field = (label, node) => {
@@ -558,13 +558,13 @@ export function openShareReplay(ctx, { frames, scene }) {
   field(t("\"made with PadSpan\" mark"), mark);
 
   const canvas = document.createElement("canvas");
-  canvas.style.cssText = "display:block;max-width:100%;max-height:52vh;margin:0 auto;border-radius:8px;background:#071008;aspect-ratio:auto";
+  canvas.style.cssText = "display:block;max-width:100%;max-height:52vh;margin:0 auto;border-radius:8px;background:var(--ps-ground);aspect-ratio:auto";
   body.appendChild(canvas);
   const g = canvas.getContext("2d");
 
   const hiddenBox = document.createElement("div");
   hiddenBox.className = "share-hidden";
-  hiddenBox.style.cssText = "font-size:12px;color:#cbd5e1;line-height:1.5";
+  hiddenBox.style.cssText = "font-size:12px;color:var(--ps-text-soft);line-height:1.5";
   body.appendChild(hiddenBox);
 
   const foot = document.createElement("div");
@@ -579,7 +579,7 @@ export function openShareReplay(ctx, { frames, scene }) {
   cancel.style.display = "none";
   const status = document.createElement("span");
   status.className = "share-status";
-  status.style.cssText = "font-size:12px;color:#94a3b8";
+  status.style.cssText = "font-size:12px;color:var(--ps-muted)";
   status.textContent = t("Nothing is uploaded: the clip is made in this browser and saved to your computer.");
   foot.appendChild(save); foot.appendChild(cancel); foot.appendChild(status);
   body.appendChild(foot);
@@ -596,7 +596,7 @@ export function openShareReplay(ctx, { frames, scene }) {
     // list stays on this screen; it is not in the clip).
     hiddenBox.innerHTML = "";
     const head = document.createElement("div");
-    head.style.cssText = "font-weight:700;color:#fbbf24;margin-bottom:2px";
+    head.style.cssText = "font-weight:700;color:var(--ps-text-warn);margin-bottom:2px";
     head.textContent = t("What the clip hides");
     hiddenBox.appendChild(head);
     const ul = document.createElement("ul");

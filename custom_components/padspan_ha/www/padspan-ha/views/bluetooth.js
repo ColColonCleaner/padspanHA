@@ -181,7 +181,7 @@ function chip(el, text, tone, title) {
 // so a device missing from the list is explained. null when off or none hidden.
 export function quietHiddenNote(el, quietOn, hidden) {
   if (!quietOn || !(hidden > 0)) return null;
-  return el("span", { class: "muted", style: "font-size:11px;color:#64748b;white-space:nowrap" }, t("{n} hidden (quiet mode)", { n: hidden }));
+  return el("span", { class: "muted", style: "font-size:11px;color:var(--ps-faint);white-space:nowrap" }, t("{n} hidden (quiet mode)", { n: hidden }));
 }
 
 function emptyState(el, mark, title, hint) {
@@ -776,7 +776,7 @@ function renderScanners(ctx, radios, sources, adsAll, objIndex, filter = "") {
       offsetInput,
       el("span", { class: "muted", style: "font-size:10px" }, "dBm"),
       offsetSaveBtn,
-      currentOffset !== 0 ? el("span", { class: "badge", style: "font-size:10px;background:#1a3a2a;color:#52b788" }, t("{db} dBm active", { db: `${currentOffset > 0 ? "+" : ""}${currentOffset}` })) : null,
+      currentOffset !== 0 ? el("span", { class: "badge", style: "font-size:10px;background:#1a3a2a;color:var(--ps-text-accent)" }, t("{db} dBm active", { db: `${currentOffset > 0 ? "+" : ""}${currentOffset}` })) : null,
     ].filter(Boolean));
 
     // ── Exclude from positioning (issue #59) ────────────────────────────────
@@ -1150,7 +1150,7 @@ function renderScanners(ctx, radios, sources, adsAll, objIndex, filter = "") {
         : t("Keep the device near this receiver and press Start. Then hide it in a metal bin or a saucepan with a lid for about 20 seconds. Whatever went quiet comes up here, ready to tag. Good for checking a guess too."),
     ]));
     holdBox.appendChild(el("div", { style: "margin-top:6px;display:flex;gap:6px;align-items:center;flex-wrap:wrap" }, [
-      el("span", { style: "color:#94a3b8" }, t("Find what got:")), modeBtn("louder", t("Louder")), modeBtn("quieter", t("Quieter")),
+      el("span", { style: "color:var(--ps-muted)" }, t("Find what got:")), modeBtn("louder", t("Louder")), modeBtn("quieter", t("Quieter")),
       el("button", { class: "btn tiny", onclick: startHold, style: "margin-left:6px" }, t("Start")),
     ]));
   } else {
@@ -1162,7 +1162,7 @@ function renderScanners(ctx, radios, sources, adsAll, objIndex, filter = "") {
                                  : tn(holdRows.length, "{n} device got louder", "{n} devices got louder"))
       : t("nothing yet");
     holdBox.appendChild(el("div", { style: "display:flex;align-items:center;gap:8px;flex-wrap:wrap" }, [
-      el("b", { "data-hold-heading": "" }, [LT.liveAge(hold.at, t("Listening… {age}")), el("span", { style: "font-weight:400;color:#94a3b8" }, " · " + found)]),
+      el("b", { "data-hold-heading": "" }, [LT.liveAge(hold.at, t("Listening… {age}")), el("span", { style: "font-weight:400;color:var(--ps-muted)" }, " · " + found)]),
       el("button", { class: "btn tiny", onclick: startHold }, t("Start again")),
       el("button", { class: "btn tiny", onclick: stopHold }, t("Done")),
     ]));
@@ -1172,7 +1172,7 @@ function renderScanners(ctx, radios, sources, adsAll, objIndex, filter = "") {
       const label = obj ? deviceName(obj, addr) : deviceName(r.ad, addr);
       holdBox.appendChild(el("div", { style: "display:flex;align-items:center;gap:8px;margin-top:4px" }, [
         el("span", { style: "flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" }, label),
-        el("span", { style: "color:#52b788;white-space:nowrap" }, r.gone ? t("gone quiet") : r.fresh ? t("new") : `${r.jump > 0 ? "+" : ""}${Math.round(r.jump)} dB`),
+        el("span", { style: "color:var(--ps-text-accent);white-space:nowrap" }, r.gone ? t("gone quiet") : r.fresh ? t("new") : `${r.jump > 0 ? "+" : ""}${Math.round(r.jump)} dB`),
         r.ad.rssi != null ? sigEl(el, r.ad.rssi) : null,
         el("button", { class: "btn tiny", onclick: () => {
           if (ctx.actions.telemetryEvent) ctx.actions.telemetryEvent("hold_near_tagged");
@@ -1182,7 +1182,7 @@ function renderScanners(ctx, radios, sources, adsAll, objIndex, filter = "") {
       ]));
     }
     if (!holdRows.length && secs >= 20) {
-      holdBox.appendChild(el("div", { style: "margin-top:4px;color:#94a3b8" },
+      holdBox.appendChild(el("div", { style: "margin-top:4px;color:var(--ps-muted)" },
         t("Readings here are smoothed over about 15 seconds, so give it a little longer. Most TV and air-conditioner remotes are infrared and send no Bluetooth at all, so they never show up.")));
     }
   }

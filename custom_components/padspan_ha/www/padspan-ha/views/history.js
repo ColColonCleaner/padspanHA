@@ -85,7 +85,7 @@ export function render(ctx){
       style:`font-size:11px;padding:3px 10px;border-radius:12px;border:1px solid ${color};cursor:pointer;font-weight:600;transition:all 0.15s;`
         + (isActive
           ? `background:${color}22;color:${color};`
-          : `background:transparent;color:#64748b;border-color:#333;text-decoration:line-through;opacity:0.5;`)
+          : `background:transparent;color:var(--ps-faint);border-color:#333;text-decoration:line-through;opacity:0.5;`)
     }, `${label} (${count})`);
     btn.addEventListener("click", ()=>{
       if(activeFilters.has(type)) activeFilters.delete(type);
@@ -132,9 +132,9 @@ export function render(ctx){
 
     const row = el("div",{style:"display:flex;align-items:center;gap:8px;padding:4px 8px;border-radius:4px;background:rgba(255,255,255,0.02)"});
 
-    row.appendChild(el("span",{style:"font-family:monospace;font-size:11px;color:#64748b;flex-shrink:0;width:56px"}, timeStr));
+    row.appendChild(el("span",{style:"font-family:monospace;font-size:11px;color:var(--ps-faint);flex-shrink:0;width:56px"}, timeStr));
     row.appendChild(el("span",{style:`font-size:10px;font-weight:700;padding:1px 6px;border-radius:3px;background:${typeColor}22;color:${typeColor};flex-shrink:0;min-width:36px;text-align:center`}, typeLabel));
-    row.appendChild(el("span",{style:"font-size:12px;color:#cbd5e1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"}, ev.detail || ""));
+    row.appendChild(el("span",{style:"font-size:12px;color:var(--ps-text-soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap"}, ev.detail || ""));
 
     listContainer.appendChild(row);
   }
@@ -230,7 +230,7 @@ function _movement(ctx, el){
       style:`font-size:11px;padding:3px 10px;border-radius:12px;border:1px solid ${color};cursor:pointer;font-weight:600;transition:all 0.15s;`
         + (isActive
           ? `background:${color}22;color:${color};`
-          : `background:transparent;color:#64748b;border-color:#333;text-decoration:line-through;opacity:0.5;`)
+          : `background:transparent;color:var(--ps-faint);border-color:#333;text-decoration:line-through;opacity:0.5;`)
     }, `${label} (${count})`);
     btn.addEventListener("click", ()=>{
       if(activeFilters.has(kind)) activeFilters.delete(kind);
@@ -281,14 +281,14 @@ function _movement(ctx, el){
 
     const row = el("div",{style:"display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:4px;background:rgba(255,255,255,0.02);border-left:3px solid " + borderColor});
 
-    row.appendChild(el("span",{style:"font-family:monospace;font-size:11px;color:#64748b;flex-shrink:0;width:72px"}, dateStr + timeStr));
-    row.appendChild(el("span",{style:"font-size:12px;font-weight:600;color:#e2e8f0;min-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex-shrink:0"}, label));
+    row.appendChild(el("span",{style:"font-family:monospace;font-size:11px;color:var(--ps-faint);flex-shrink:0;width:72px"}, dateStr + timeStr));
+    row.appendChild(el("span",{style:"font-size:12px;font-weight:600;color:var(--ps-text);min-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex-shrink:0"}, label));
     if(firstSeen){
       row.appendChild(el("span",{style:"font-size:11px;color:#a78bfa;font-weight:600"}, "\u2728 First seen in"));
       row.appendChild(el("span",{style:`font-size:11px;color:${rc};font-weight:600`}, toRoom));
     } else {
-      row.appendChild(el("span",{style:"font-size:11px;color:#94a3b8;flex-shrink:0"}, entry.from));
-      row.appendChild(el("span",{style:"font-size:11px;color:#5eead4"}, "\u2192"));
+      row.appendChild(el("span",{style:"font-size:11px;color:var(--ps-muted);flex-shrink:0"}, entry.from));
+      row.appendChild(el("span",{style:"font-size:11px;color:var(--ps-text-teal)"}, "\u2192"));
       row.appendChild(el("span",{style:`font-size:11px;color:${rc};font-weight:600`}, toRoom));
     }
     row.appendChild(el("div",{style:"flex:1"}));

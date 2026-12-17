@@ -267,22 +267,22 @@ export function overviewCard(ctx, now = Date.now(), opts = {}) {
   const card = el("div", { "data-trial-end": "card",
     style: "background:#0a1f14;border:1px solid #1a4228;border-radius:8px;padding:10px 14px;margin-bottom:12px" });
   const close = el("button", { class: "btn inline", "data-trial-end": "close", title: t("Hide this"),
-    style: "margin-left:auto;font-size:12px;padding:0 8px;color:#94a3b8" }, "✕");
+    style: "margin-left:auto;font-size:12px;padding:0 8px;color:var(--ps-muted)" }, "✕");
   close.addEventListener("click", () => hide(false));
   card.appendChild(el("div", { style: "display:flex;align-items:center;gap:8px;margin-bottom:4px" }, [
-    el("div", { "data-trial-end": "title", style: "font-weight:700;font-size:13px;color:#52b788" }, words.title), close]));
-  if (words.stops) card.appendChild(el("div", { "data-trial-end": "stops", style: "font-size:12px;color:#cbd5e1;line-height:1.55" }, words.stops));
-  card.appendChild(el("div", { "data-trial-end": "kept", style: "font-size:12px;color:#94a3b8;line-height:1.55" }, words.kept));
-  card.appendChild(el("div", { "data-trial-end": "price", style: "font-size:12px;color:#cbd5e1;line-height:1.55;margin-bottom:8px" }, words.price));
+    el("div", { "data-trial-end": "title", style: "font-weight:700;font-size:13px;color:var(--ps-text-accent)" }, words.title), close]));
+  if (words.stops) card.appendChild(el("div", { "data-trial-end": "stops", style: "font-size:12px;color:var(--ps-text-soft);line-height:1.55" }, words.stops));
+  card.appendChild(el("div", { "data-trial-end": "kept", style: "font-size:12px;color:var(--ps-muted);line-height:1.55" }, words.kept));
+  card.appendChild(el("div", { "data-trial-end": "price", style: "font-size:12px;color:var(--ps-text-soft);line-height:1.55;margin-bottom:8px" }, words.price));
   // A page that fills the screen can't close the tab a link opens: say where instead (trial_offer.js newTabOk).
   let tabOk = true;
   try { tabOk = !TRIAL || !TRIAL.newTabOk || TRIAL.newTabOk(!!(st && st.kioskMode)); } catch (_) { tabOk = true; }
   const buy = tabOk
     ? el("a", { class: "btn inline", "data-trial-end": "buy", href: ED.buyUrl(settings), target: "_blank", rel: "noopener",
-        style: "background:#0a2a1a;border-color:#52b788;color:#52b788;font-weight:700;text-decoration:none" }, words.buy)
-    : el("span", { "data-trial-end": "buy-text", style: "font-size:12px;color:#52b788;font-weight:600;align-self:center" }, t("At padspan.traks.ca"));
+        style: "background:#0a2a1a;border-color:var(--ps-accent-line);color:var(--ps-text-accent);font-weight:700;text-decoration:none" }, words.buy)
+    : el("span", { "data-trial-end": "buy-text", style: "font-size:12px;color:var(--ps-text-accent);font-weight:600;align-self:center" }, t("At padspan.traks.ca"));
   if (tabOk) buy.addEventListener("click", () => _tell(ctx, "buy"));
-  const no = el("button", { class: "btn inline", "data-trial-end": "no", style: "color:#94a3b8" }, words.no);
+  const no = el("button", { class: "btn inline", "data-trial-end": "no", style: "color:var(--ps-muted)" }, words.no);
   no.addEventListener("click", () => { _tell(ctx, "no_thanks"); _save(ctx, { trial_end_no_thanks: true }); hide(true); });
   card.appendChild(el("div", { style: "display:flex;gap:8px;flex-wrap:wrap" }, [buy, no]));
   return card;

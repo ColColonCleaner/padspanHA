@@ -68,15 +68,15 @@ export function fmtFor(s){
 
 const S = {
   section: "padding:6px 2px 8px;border-bottom:1px solid rgba(120,190,155,.12);margin-bottom:6px",
-  head: "font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#94a3b8;margin:2px 0 2px",
+  head: "font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--ps-muted);margin:2px 0 2px",
   row: "display:flex;align-items:center;gap:8px;flex-wrap:nowrap;padding:5px 0",
   name: "flex:1 1 auto;min-width:0;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap",
   // The figures together, never wrapped under the name.
   figs: "display:inline-flex;align-items:center;gap:8px;flex:0 0 auto;flex-wrap:nowrap",
   num: "min-width:58px;text-align:right;font-variant-numeric:tabular-nums;font-size:13px;white-space:nowrap",
-  watts: "min-width:58px;text-align:right;font-variant-numeric:tabular-nums;font-size:13px;font-weight:800;color:#fbbf24;white-space:nowrap",
-  legend: "display:flex;justify-content:flex-end;gap:8px;font-size:10px;color:#94a3b8;margin:0 0 2px",
-  note: "font-size:11px;color:#94a3b8;margin-top:4px",
+  watts: "min-width:58px;text-align:right;font-variant-numeric:tabular-nums;font-size:13px;font-weight:800;color:var(--ps-text-warn);white-space:nowrap",
+  legend: "display:flex;justify-content:flex-end;gap:8px;font-size:10px;color:var(--ps-muted);margin:0 0 2px",
+  note: "font-size:11px;color:var(--ps-muted);margin-top:4px",
 };
 // The cost column only where it fits beside the name (a phone narrower than this has watts and kWh).
 const COST_MIN_PX = 400;
@@ -212,7 +212,7 @@ export function createEnergy(o){
         if (devs.some(d => d.stale)) sec.appendChild(mk("div", S.note, t("— No recent reading")));
         if (r.empty) {
           const money = fmtMoney(r.empty.cost, cur);
-          sec.appendChild(mk("div", S.note + ";color:#fbbf24", money
+          sec.appendChild(mk("div", S.note + ";color:var(--ps-text-warn)", money
             ? t("Empty for {for}: {w} (about {money} today)", { for: fmtFor(r.empty.for_s), w: fmtW(r.empty.w), money })
             : t("Empty for {for}: {w}", { for: fmtFor(r.empty.for_s), w: fmtW(r.empty.w) })));
         }

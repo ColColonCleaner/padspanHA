@@ -47,7 +47,7 @@ export function sqftText(m2) {
 export const lengthText = (m, feet) => (feet ? feetText(m) : `${metresText(m)} m`);
 
 // The bar stuck to the bottom of the screen that keeps a screen's Save in view while it scrolls (the rooms list, the scale).
-export const STICKY_BAR = "position:sticky;bottom:0;z-index:2;background:#0f1a12;border-top:1px solid #1b3526;padding:4px 0;margin-top:8px";
+export const STICKY_BAR = "position:sticky;bottom:0;z-index:2;background:#0f1a12;border-top:1px solid var(--ps-line);padding:4px 0;margin-top:8px";
 
 export function btn(ctx, label, on, extra = {}) {
   const b = ctx.helpers.el("button", { class: "btn inline" + (extra.primary ? " primary" : ""), style: "font-size:12px", ...(extra.attrs || {}) }, label);
@@ -55,8 +55,8 @@ export function btn(ctx, label, on, extra = {}) {
   b.addEventListener("click", on);
   return b;
 }
-export const P = (ctx, text, style = "") => ctx.helpers.el("div", { style: "font-size:13px;color:#cbd5e1;line-height:1.55;margin:6px 0;" + style }, text);
-export const MUTED = (ctx, text) => ctx.helpers.el("div", { style: "font-size:12px;color:#94a3b8;line-height:1.5;margin:6px 0" }, text);
+export const P = (ctx, text, style = "") => ctx.helpers.el("div", { style: "font-size:13px;color:var(--ps-text-soft);line-height:1.55;margin:6px 0;" + style }, text);
+export const MUTED = (ctx, text) => ctx.helpers.el("div", { style: "font-size:12px;color:var(--ps-muted);line-height:1.5;margin:6px 0" }, text);
 export const row = (ctx, kids, style = "") => ctx.helpers.el("div", { style: "display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0;" + style }, kids);
 
 /** What to do, said once above the picture. */
@@ -207,12 +207,12 @@ export function measurePicture(ctx, sc, map, on) {
 export function lengthField(ctx, side, text, { busy = false, onInput, key = "scale-length", label = t("Its length:") }) {
   const { el } = ctx.helpers;
   const len = el("input", { type: "text", maxlength: "40", "data-aiw": key, placeholder: feetOn(ctx) ? t("e.g. 13' 9\" or 4.2 m") : t("e.g. 4.2 m or 13' 9\""),
-    style: "flex:0 1 180px;min-width:120px;background:#0a150e;border:1px solid #2d5a3d;border-radius:6px;color:#e2e8f0;padding:4px 8px;font-size:14px" });
+    style: "flex:0 1 180px;min-width:120px;background:var(--ps-bg);border:1px solid #2d5a3d;border-radius:6px;color:var(--ps-text);padding:4px 8px;font-size:14px" });
   len.value = text;
   if (busy) len.disabled = true;
   len.addEventListener("input", () => onInput(String(len.value || "")));
   const said = el("span", { "data-aiw": key === "scale-length" ? "scale-understood" : key + "-understood", style: "font-size:13px" });
-  side.appendChild(el("label", { style: "display:block;font-size:13px;color:#cbd5e1;margin:8px 0 4px" }, label));
+  side.appendChild(el("label", { style: "display:block;font-size:13px;color:var(--ps-text-soft);margin:8px 0 4px" }, label));
   side.appendChild(row(ctx, [len, said], "margin:0 0 8px"));
   return { len, said };
 }
@@ -236,7 +236,7 @@ export function sizeLines(ctx, pv) {
   const lines = [P(ctx, t("The whole picture, margins and all, will be {w} across and {h} down.", { w: lengthText(pv.across_m, ft), h: lengthText(pv.down_m, ft) }), "font-weight:600")];
   if (pv.odd) {
     const big = pv.across_m > 100 || pv.across_m < 2 ? ["across", pv.across_m] : ["down", pv.down_m];
-    lines.push(el("div", { "data-aiw": "scale-odd", style: "font-size:12px;color:#f59e0b;line-height:1.5;margin:4px 0" },
+    lines.push(el("div", { "data-aiw": "scale-odd", style: "font-size:12px;color:var(--ps-text-amber);line-height:1.5;margin:4px 0" },
       big[0] === "across" ? t("That makes your plan {len} across. Is the number right? You can change it, or save it as it is.", { len: lengthText(big[1], ft) })
         : t("That makes your plan {len} down. Is the number right? You can change it, or save it as it is.", { len: lengthText(big[1], ft) })));
   }

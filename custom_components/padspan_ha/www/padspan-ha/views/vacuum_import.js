@@ -311,7 +311,7 @@ export function vacuumImportBlock(ctx, floorId, locked = null){
       box.appendChild(el("label", { style: "font-size:12px" }, [live, " Show the robot live on the maps (read every 10 s from ",
         el("code", {}, lk.ref || "?"), ")"]));
       // Off after a link: what it is for, so the step after the link is not missed.
-      if (!lk.enabled) box.appendChild(el("span", { class: "muted", "data-vacuum": "live-hint", style: "font-size:11px;color:#fbbf24" },
+      if (!lk.enabled) box.appendChild(el("span", { class: "muted", "data-vacuum": "live-hint", style: "font-size:11px;color:var(--ps-text-warn)" },
         t("Tick this to see the robot on the Atlas. The Beacon improvement program on its card needs it too.")));
     }
     if (s.live) box.appendChild(el("span", { class: "muted", style: "font-size:11px" },

@@ -220,8 +220,8 @@ export function returnBar(ctx) {
   const steps = setupSteps(ctx.state), i = steps.findIndex(s => s.id === id);
   const { el } = ctx.helpers;
   const bar = el("div", { "data-setup": "return", style: "display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#0a1f14;border:1px solid #1a4228;border-radius:8px;padding:6px 12px;margin-bottom:12px" });
-  bar.appendChild(el("div", { style: "flex:1 1 auto;min-width:0;font-size:12px;color:#94a3b8" }, [
-    el("span", { style: "color:#52b788;font-weight:700" }, t("Setup")),
+  bar.appendChild(el("div", { style: "flex:1 1 auto;min-width:0;font-size:12px;color:var(--ps-muted)" }, [
+    el("span", { style: "color:var(--ps-text-accent);font-weight:700" }, t("Setup")),
     // A step this house's list leaves out (floor heights on one floor, opened by a link): its name, no number.
     !id ? "" : i < 0 ? ` · ${LABELS[id]}` : " · " + t("step {n} of {total}: {step}", { n: steps[i].n, total: steps.length, step: LABELS[id] }),
   ]));
@@ -363,7 +363,7 @@ function _block(ctx, opts, p) {
     // Every receiver the server knows is placed already: nothing to say. The "once they are in Home Assistant" line only
     // for a house with no receiver at all (none live: nothing ready, nothing skipped).
     if (!not.length && (p.skipped || []).length) return null;
-    const later = el("div", { "data-setup": "receivers-later", style: "font-size:12px;color:#94a3b8;line-height:1.5;margin:6px 0" }, not.length
+    const later = el("div", { "data-setup": "receivers-later", style: "font-size:12px;color:var(--ps-muted);line-height:1.5;margin:6px 0" }, not.length
       ? t("PadSpan can put a receiver in its room once it has an area that is one of your rooms with an outline. Not ready: {why}.", { why: not.join("; ") })
       : t("Once your Bluetooth receivers are in Home Assistant, each with an area that is one of your rooms, PadSpan can put them in their rooms for you here."));
     const picks = _roomPicks(ctx, p.skipped);
@@ -372,14 +372,14 @@ function _block(ctx, opts, p) {
     if (sc) later.appendChild(el("div", {}, [sc]));
     return later;
   }
-  const box = el("div", { "data-setup": "receivers-rooms", style: "font-size:12px;color:#94a3b8;line-height:1.5;margin:6px 0" });
+  const box = el("div", { "data-setup": "receivers-rooms", style: "font-size:12px;color:var(--ps-muted);line-height:1.5;margin:6px 0" });
   const b = (label, attr, on, primary) => {
     const x = el("button", { class: "btn inline" + (primary ? " primary" : ""), style: "font-size:12px;margin:4px 6px 0 0", "data-setup": attr }, label);
     if (_rcv.busy) x.disabled = true;
     x.addEventListener("click", on);
     return x;
   };
-  if (_rcv.said) box.appendChild(el("div", { "data-setup": "receivers-said", style: "color:#a7f3d0" }, _rcv.said));
+  if (_rcv.said) box.appendChild(el("div", { "data-setup": "receivers-said", style: "color:var(--ps-text-mint)" }, _rcv.said));
   if (undo) box.appendChild(b(t("Undo the {n} placed last", { n: undo }), "receivers-undo", () => _unplaceReceivers(ctx), false));
   if (n) {
     box.appendChild(el("div", {}, tn(n,
@@ -401,8 +401,8 @@ function _block(ctx, opts, p) {
 let _undoAsking = false, _undoBusy = false, _undoSaid = "";
 function _helperUndo(ctx, u) {
   const { el } = ctx.helpers;
-  const box = el("div", { "data-setup": "helper-undo", style: "font-size:12px;color:#94a3b8;line-height:1.5;margin:6px 0" });
-  if (_undoSaid) box.appendChild(el("div", { "data-setup": "helper-undo-said", style: "color:#a7f3d0" }, _undoSaid));
+  const box = el("div", { "data-setup": "helper-undo", style: "font-size:12px;color:var(--ps-muted);line-height:1.5;margin:6px 0" });
+  if (_undoSaid) box.appendChild(el("div", { "data-setup": "helper-undo-said", style: "color:var(--ps-text-mint)" }, _undoSaid));
   if (!u) return box;
   box.appendChild(el("div", {}, AIW.undoWhat(u)));
   const b = (label, attr, on, primary = false) => {
@@ -437,7 +437,7 @@ function _helperUndo(ctx, u) {
 // that setting.
 function _walkLine(ctx) {
   const { el } = ctx.helpers, st = ctx.state;
-  const box = el("div", { "data-setup": "calibration-walk", style: "font-size:12px;color:#94a3b8;line-height:1.5;margin-top:4px" });
+  const box = el("div", { "data-setup": "calibration-walk", style: "font-size:12px;color:var(--ps-muted);line-height:1.5;margin-top:4px" });
   if (walkFirst(st.settings)) {
     box.textContent = t("Quickest: walk each room for 90 seconds with your phone (Walk a room). Point by point is the other way.");
     return box;
@@ -495,7 +495,7 @@ export function render(ctx) {
   const card = el("div", { class: "card" });
   card.appendChild(el("div", { style: "display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap" }, [
     el("div", { style: "display:flex;align-items:center;gap:8px" }, [
-      el("div", { style: "font-weight:700;font-size:16px;color:#52b788" }, t("Setup")),
+      el("div", { style: "font-weight:700;font-size:16px;color:var(--ps-text-accent)" }, t("Setup")),
       ctx.helpers.helpBtn("setup"),
     ]),
     el("div", { class: "muted", style: "font-size:12px", "data-setup": "count" }, d.known ? t("{done} of {total} done", { done: d.doneCount, total: d.steps.length }) : t("Checking…")),
@@ -505,7 +505,7 @@ export function render(ctx) {
     t("Skip any step and come back to it later: Setup remembers where you were.")));
 
   if (_demo(st)) {
-    const note = el("div", { style: "display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px;padding:8px 12px;border:1px solid #f59e0b;border-radius:8px;font-size:12px;color:#e2e8f0" }, [
+    const note = el("div", { style: "display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px;padding:8px 12px;border:1px solid var(--ps-amber-line);border-radius:8px;font-size:12px;color:var(--ps-text)" }, [
       el("span", { style: "flex:1 1 auto;min-width:0" }, t("The demo house is showing. Setup works on your own house.")),
     ]);
     if (ctx.actions.setDataMode) {
@@ -536,7 +536,7 @@ export function render(ctx) {
   card.appendChild(dots);
 
   if (d.allDone) {
-    card.appendChild(el("div", { "data-setup": "all-done", style: "margin-top:10px;padding:8px 12px;background:#0a1f14;border:1px solid #1a4228;border-radius:8px;color:#a7f3d0;font-size:13px" },
+    card.appendChild(el("div", { "data-setup": "all-done", style: "margin-top:10px;padding:8px 12px;background:#0a1f14;border:1px solid #1a4228;border-radius:8px;color:var(--ps-text-mint);font-size:13px" },
       t("Your house is set up. Every step stays here if you want to change one.")));
     // Finished: counted once per install, and only by a house that used Setup.
     if ((progress.at || progress.skipped.length) && !progress.done && !_demo(st)) {
@@ -569,7 +569,7 @@ export function render(ctx) {
         s.label,
         el("span", { style: `margin-left:8px;font-size:10px;font-weight:600;color:${s.done ? "#52b788" : cur ? "#5eead4" : "#64748b"}` }, _WORD[s.status]),
       ]),
-      el("div", { style: "font-size:12px;color:#94a3b8;line-height:1.4;margin-top:2px" }, _detail(st, s.id, s.unknown ? null : s.done)),
+      el("div", { style: "font-size:12px;color:var(--ps-muted);line-height:1.4;margin-top:2px" }, _detail(st, s.id, s.unknown ? null : s.done)),
     ]);
     // The rooms helper's pull trigger: a Scale or Rooms step shown in the Mapping wizard and left unfinished (ai_wizard_offer.stepBack).
     if ((s.id === "scale" || s.id === "rooms") && AIW && AIW.stepBack && !_demo(st)) AIW.stepBack(ctx, s.id, s.done);
@@ -599,7 +599,7 @@ export function render(ctx) {
     const btns = el("div", { style: "display:flex;gap:6px;flex:none;margin-left:auto" });
     // Every step after it draws on a plan: no Skip for the plan (as the wizard's Upload).
     if (cur && !s.done && s.id !== "plan") {
-      const sk = el("button", { class: "btn inline", style: "font-size:12px;color:#94a3b8", "data-setup": "skip-" + s.id }, t("Skip for now"));
+      const sk = el("button", { class: "btn inline", style: "font-size:12px;color:var(--ps-muted)", "data-setup": "skip-" + s.id }, t("Skip for now"));
       if (_demo(st)) sk.disabled = true;
       sk.addEventListener("click", () => {
         if (_demo(st)) return;

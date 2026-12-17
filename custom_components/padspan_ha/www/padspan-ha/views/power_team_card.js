@@ -184,10 +184,10 @@ export function teamSection(teamEid, o){
   // Advanced smart lighting here (power_teams_get "lighting": PadSpan Pro, the add-on or a Bright key): the day, Sleep
   // and the wake-up. Without it the team is one light, nothing more (the backend applies none of them).
   let lighting = true;
-  const cap = "font-size:11px;color:#94a3b8;margin:12px 0 5px;text-transform:uppercase;letter-spacing:.06em";
+  const cap = "font-size:11px;color:var(--ps-muted);margin:12px 0 5px;text-transform:uppercase;letter-spacing:.06em";
   const btn = (primary) => "padding:7px 10px;font-size:12px;font-weight:700;border-radius:9px;cursor:pointer;font-family:inherit;"
-    + (primary ? "background:rgba(251,191,36,.14);color:#fbbf24;border:1px solid rgba(251,191,36,.5)"
-               : "background:rgba(255,255,255,.04);color:#cbd5e1;border:1px solid rgba(120,190,155,.22)");
+    + (primary ? "background:rgba(251,191,36,.14);color:var(--ps-text-warn);border:1px solid rgba(251,191,36,.5)"
+               : "background:rgba(255,255,255,.04);color:var(--ps-text-soft);border:1px solid rgba(120,190,155,.22)");
   const call = async (domain, service, data, ok) => {
     try { await hass.callService(domain, service, data); if (ok) toast(ok); return true; }
     catch (e) { toast(`That didn't work: ${errorText(e)}`, true); return false; }
@@ -218,7 +218,7 @@ export function teamSection(teamEid, o){
       live.appendChild(el("div", { style: "display:flex;gap:6px" }, [pick("Adaptive", "Follow the day", following), pick("Sleep", "Sleep", sleeping)]));
       const byHand = st && st.state === "on" && !sleeping && (!following || a.brightness_follows === false);
       if (byHand) {
-        live.appendChild(el("div", { style: "font-size:11px;color:#94a3b8;margin-top:5px;line-height:1.45" },
+        live.appendChild(el("div", { style: "font-size:11px;color:var(--ps-muted);margin-top:5px;line-height:1.45" },
           a.waking ? "The wake-up set this light. Follow the day goes back to the day's now."
             : stored && stored.keep_colour && !following ? "Colour set by hand: it stays for today, also after off and on. Follow the day takes it back now."
             : "Set by hand: the day takes it back at the next turn-on" + (stored && stored.resume ? `, or ${stored.resume} min after the last change` : "")
@@ -248,7 +248,7 @@ export function teamSection(teamEid, o){
       const p = powerState(states, a.power);
       live.appendChild(el("div", { style: "display:flex;align-items:center;gap:8px;font-size:12px" }, [
         el("span", { style: `width:8px;height:8px;border-radius:50%;flex:none;background:${tone[p.tone]}` }),
-        el("span", { style: "flex:1;line-height:1.4" }, [el("b", { style: "font-weight:600;color:#e2e8f0" }, name(states, a.power)), el("br"), p.text]),
+        el("span", { style: "flex:1;line-height:1.4" }, [el("b", { style: "font-weight:600;color:var(--ps-text)" }, name(states, a.power)), el("br"), p.text]),
         ...(p.canCut ? [el("button", {
           "data-team-power": "cut", style: btn(false),
           onclick: async () => {
@@ -264,7 +264,7 @@ export function teamSection(teamEid, o){
           },
         }, "Power on")] : []),
       ]));
-      live.appendChild(el("div", { style: "font-size:11px;color:#94a3b8;margin-top:5px;line-height:1.45" },
+      live.appendChild(el("div", { style: "font-size:11px;color:var(--ps-muted);margin-top:5px;line-height:1.45" },
         a.turns_off === "bulbs"
           ? "A tap on the map turns the bulbs off and leaves this on, so they come back at once. The wall button cuts it (its second press brings them back)."
           : "A tap on the map cuts this, and the bulbs start again when it is back on."));
@@ -282,14 +282,14 @@ export function teamSection(teamEid, o){
         list.appendChild(el("div", { "data-team-bulb": b, style: "display:flex;align-items:center;gap:8px;font-size:12px;padding:2px 0" }, [
           el("span", { style: `width:8px;height:8px;border-radius:50%;flex:none;background:${dot}` }),
           el("span", { style: "flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" }, name(states, b)),
-          el("span", { style: "color:#94a3b8" }, words),
+          el("span", { style: "color:var(--ps-muted)" }, words),
         ]));
       }
       live.appendChild(list);
       const unwell = bulbs.filter(b => missing.includes(b) || !states[b] || states[b].state === "unavailable");
       if (unwell.length && st && st.state === "on") {
         live.appendChild(el("div", { style: "display:flex;align-items:center;gap:8px;margin-top:6px" }, [
-          el("span", { style: "flex:1;font-size:11px;color:#fbbf24;line-height:1.45" },
+          el("span", { style: "flex:1;font-size:11px;color:var(--ps-text-warn);line-height:1.45" },
             a.power ? "Check it is screwed in and its socket has power; one far from the others may need a bulb or plug between." : "Check it has power and is in reach."),
           el("button", {
             "data-team-retry": "1", style: btn(true),
@@ -308,13 +308,13 @@ export function teamSection(teamEid, o){
         live.appendChild(el("button", {
           type: "button", "data-team-colour-light": c.light,
           style: "display:flex;align-items:center;gap:8px;width:100%;padding:6px 0;font-size:12px;text-align:left;font-family:inherit;"
-            + "background:none;border:none;color:#e2e8f0;cursor:" + (o.open ? "pointer" : "default"),
+            + "background:none;border:none;color:var(--ps-text);cursor:" + (o.open ? "pointer" : "default"),
           onclick: () => { if (o.open) o.open(c.light); },
         }, [
           el("span", { style: `width:8px;height:8px;border-radius:50%;flex:none;background:${dot}` }),
           el("span", { style: "flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" }, name(states, c.light)),
-          el("span", { style: "color:#94a3b8" }, words),
-          ...(o.open ? [el("span", { style: "color:#94a3b8" }, "›")] : []),
+          el("span", { style: "color:var(--ps-muted)" }, words),
+          ...(o.open ? [el("span", { style: "color:var(--ps-muted)" }, "›")] : []),
         ]));
       }
     }
@@ -325,7 +325,7 @@ export function teamSection(teamEid, o){
   const settings = el("div");
   node.appendChild(settings);
   // (declared at the top: the live part reads the stored team too)
-  const say = el("div", { style: "font-size:11px;color:#94a3b8;margin-top:6px;min-height:14px" });
+  const say = el("div", { style: "font-size:11px;color:var(--ps-muted);margin-top:6px;min-height:14px" });
   // The stored team is the one whose id the light carries (team_id).
   const tid = String(((states[teamEid] || {}).attributes || {}).team_id || "");
   async function load(){
@@ -358,16 +358,16 @@ export function teamSection(teamEid, o){
   }
   const fold = (title, key) => {
     const d = el("details", { "data-team-fold": key, style: "margin-top:12px;border-top:1px solid rgba(120,190,155,.14);padding-top:8px" });
-    d.appendChild(el("summary", { style: "cursor:pointer;font-size:12px;font-weight:700;color:#cbd5e1" }, title));
+    d.appendChild(el("summary", { style: "cursor:pointer;font-size:12px;font-weight:700;color:var(--ps-text-soft)" }, title));
     return d;
   };
   // Each field's value is set as the field's own (an attribute is only its starting value, and not every page reads it).
   const field = (attrs, value) => { const n = el("input", attrs); n.value = String(value ?? ""); return n; };
   const numIn = (value, lo, hi, step, w = 70) => field({ type: "number", min: String(lo), max: String(hi), step: String(step),
-    style: `width:${w}px;background:#1a2e1e;color:#e2e8f0;border:1px solid #2d4a36;border-radius:6px;padding:4px;font-size:12px;font-family:inherit` }, value);
+    style: `width:${w}px;background:#1a2e1e;color:var(--ps-text);border:1px solid #2d4a36;border-radius:6px;padding:4px;font-size:12px;font-family:inherit` }, value);
   const timeIn = (value, data) => field({ type: "time", ...data,
-    style: "background:#1a2e1e;color:#e2e8f0;border:1px solid #2d4a36;border-radius:6px;padding:3px;font-size:12px;font-family:inherit" }, value);
-  const row = (label, ...nodes) => el("label", { style: "display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:#cbd5e1;margin-top:6px" },
+    style: "background:#1a2e1e;color:var(--ps-text);border:1px solid #2d4a36;border-radius:6px;padding:3px;font-size:12px;font-family:inherit" }, value);
+  const row = (label, ...nodes) => el("label", { style: "display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--ps-text-soft);margin-top:6px" },
     [el("span", {}, label), el("span", { style: "display:flex;align-items:center;gap:4px" }, nodes)]);
 
   // A row of day buttons (Monday 0), pressed for each day in `on` (a Set it changes).
@@ -383,12 +383,12 @@ export function teamSection(teamEid, o){
     return box;
   };
   const selectOf = (pairs, value, data) => {
-    const sel = el("select", { ...data, style: "background:#1a2e1e;color:#e2e8f0;border:1px solid #2d4a36;border-radius:6px;padding:4px;font-size:12px;font-family:inherit;max-width:170px" });
+    const sel = el("select", { ...data, style: "background:#1a2e1e;color:var(--ps-text);border:1px solid #2d4a36;border-radius:6px;padding:4px;font-size:12px;font-family:inherit;max-width:170px" });
     for (const [v, words] of pairs) sel.appendChild(el("option", { value: String(v) }, words));
     sel.value = String(value);
     return sel;
   };
-  const note = (text) => el("div", { style: "font-size:11px;color:#94a3b8;margin-top:6px;line-height:1.45" }, text);
+  const note = (text) => el("div", { style: "font-size:11px;color:var(--ps-muted);margin-top:6px;line-height:1.45" }, text);
   const dayName = (iso) => { const d = new Date(`${iso}T12:00:00`); return isNaN(d) ? iso : DAYS[(d.getDay() + 6) % 7]; };
 
   // Each section is built by itself, so a save draws again only its own: what was typed and not yet saved in another
@@ -538,7 +538,7 @@ export function teamSection(teamEid, o){
       let offSel = null;
       if (stored.power) {
         offSel = el("select", { "data-team-off": "1",
-          style: "background:#1a2e1e;color:#e2e8f0;border:1px solid #2d4a36;border-radius:6px;padding:4px;font-size:12px;font-family:inherit;max-width:170px" });
+          style: "background:#1a2e1e;color:var(--ps-text);border:1px solid #2d4a36;border-radius:6px;padding:4px;font-size:12px;font-family:inherit;max-width:170px" });
         offSel.appendChild(el("option", { value: "bulbs" }, "Turns the bulbs off (power stays on)"));
         offSel.appendChild(el("option", { value: "power" }, "Cuts the power"));
         offSel.value = stored.off === "bulbs" ? "bulbs" : "power";
@@ -568,17 +568,17 @@ export function teamSection(teamEid, o){
       const n = build();
       if (n) { nodes[k] = n; settings.appendChild(n); } else delete nodes[k];
     }
-    if (!lighting) settings.appendChild(el("div", { "data-team-lighting": "locked", style: "font-size:11px;color:#94a3b8;margin-top:10px;line-height:1.45" },
+    if (!lighting) settings.appendChild(el("div", { "data-team-lighting": "locked", style: "font-size:11px;color:var(--ps-muted);margin-top:10px;line-height:1.45" },
       "Power teams are part of the Advanced smart lighting add-on" + (o.lightingPrice ? ` (${o.lightingPrice})` : "")
         + ", with PadSpan Pro: following the day, Sleep, the bedtime, the night light, the wake-up and changing a team. Without it this team"
         + " keeps switching as one light: on, off, dimming, its power and each bulb."));
     if (!lighting && typeof o.onOffer === "function") o.onOffer();
     if (!lighting && o.addonsUrl) {
       const get = el("a", { "data-team-lighting": "offer", href: o.addonsUrl, target: "_blank", rel: "noopener",
-        style: "display:inline-block;margin-top:6px;font-size:12px;font-weight:700;color:#fbbf24" }, "Get Advanced smart lighting");
+        style: "display:inline-block;margin-top:6px;font-size:12px;font-weight:700;color:var(--ps-text-warn)" }, "Get Advanced smart lighting");
       if (typeof o.onBuy === "function") get.addEventListener("click", () => o.onBuy());
       settings.appendChild(get);
-    } else if (ro) settings.appendChild(el("div", { style: "font-size:11px;color:#94a3b8;margin-top:8px" }, "An administrator changes the wake-up, the bedtime, the night light and the curve."));
+    } else if (ro) settings.appendChild(el("div", { style: "font-size:11px;color:var(--ps-muted);margin-top:8px" }, "An administrator changes the wake-up, the bedtime, the night light and the curve."));
     settings.appendChild(say);
   }
   /** Draw one section again from what was saved, open if it was open. */

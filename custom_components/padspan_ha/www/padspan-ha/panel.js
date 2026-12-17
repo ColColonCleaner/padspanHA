@@ -1056,7 +1056,7 @@ class PadSpanHaApp extends HTMLElement {
       <link rel="stylesheet" id="skinLink">
       <style>
         /* Only :host fallback — do not override layout classes that styles.css already handles */
-        :host{display:block;background:#0a150e;color:#e2e8f0;font-family:Inter,system-ui,Arial,sans-serif;box-sizing:border-box}
+        :host{display:block;background:var(--ps-bg);color:var(--ps-text);font-family:Inter,system-ui,Arial,sans-serif;box-sizing:border-box}
       </style>
       <div id="app" class="app">
         <div class="side-backdrop" id="sideBackdrop"></div>
@@ -1361,8 +1361,8 @@ class PadSpanHaApp extends HTMLElement {
         const lo = document.createElement("div");
         lo.style.cssText = "padding:40px;text-align:center;font-family:system-ui,sans-serif";
         lo.innerHTML = `<div style="margin-bottom:16px"><svg width="48" height="48" viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" fill="none" stroke="#1b3526" stroke-width="4"/><circle cx="24" cy="24" r="20" fill="none" stroke="#52b788" stroke-width="4" stroke-linecap="round" stroke-dasharray="80 45"><animateTransform attributeName="transform" type="rotate" from="0 24 24" to="360 24 24" dur="1s" repeatCount="indefinite"/></circle></svg></div>`
-          + `<div style="color:#52b788;font-size:16px;font-weight:700;margin-bottom:6px">PadSpan HA v${APP_VERSION}</div>`
-          + `<div style="color:#64748b;font-size:12px" id="padspan-load-status">${esc(t("Loading modules\u2026"))}</div>`;
+          + `<div style="color:var(--ps-text-accent);font-size:16px;font-weight:700;margin-bottom:6px">PadSpan HA v${APP_VERSION}</div>`
+          + `<div style="color:var(--ps-faint);font-size:12px" id="padspan-load-status">${esc(t("Loading modules\u2026"))}</div>`;
         this.$content.appendChild(lo);
       }
       _criticalPromise.then(() => {
@@ -1413,9 +1413,9 @@ class PadSpanHaApp extends HTMLElement {
     if (!seen) { remember(null); return null; }   // first sight: record, show nothing
 
     const card = el("div", { style: "background:#0a1f14;border:1px solid #1a4228;border-radius:8px;padding:10px 14px;margin-bottom:12px" });
-    card.appendChild(el("div", { style: "font-weight:700;font-size:13px;color:#52b788;margin-bottom:4px" },
+    card.appendChild(el("div", { style: "font-weight:700;font-size:13px;color:var(--ps-text-accent);margin-bottom:4px" },
       t("PadSpan HA updated to v{version}", { version: APP_VERSION })));
-    card.appendChild(el("div", { style: "font-size:12px;color:#cbd5e1;line-height:1.55;margin-bottom:8px" },
+    card.appendChild(el("div", { style: "font-size:12px;color:var(--ps-text-soft);line-height:1.55;margin-bottom:8px" },
       // `seen` is the last version somebody here opened or dismissed this card
       // for, not necessarily the one installed before (issue #94): an update
       // nobody looked at leaves it behind. The notes cover everything since.
@@ -1441,14 +1441,14 @@ class PadSpanHaApp extends HTMLElement {
     try { if (!trialLine && EDITIONS && EDITIONS.proPitch) pitch = EDITIONS.proPitch(st); }
     catch (e) { console.warn("PadSpan: proPitch failed", e); }
     if (pitch) {
-      const line = el("div", { "data-pitch": pitch.kind, style: "font-size:12px;color:#94a3b8;line-height:1.55;margin-bottom:8px" });
+      const line = el("div", { "data-pitch": pitch.kind, style: "font-size:12px;color:var(--ps-muted);line-height:1.55;margin-bottom:8px" });
       if (pitch.kind === "copy_home") {
         // A home the key doesn't count, past its 14 days (editions.js proPitch has the English): said in the panel's
         // language, the licence card's words; no Renew, and under the reports rule a button to the report's card.
         line.appendChild(document.createTextNode(t("PadSpan Pro has stopped on this home.") + " " + t("Your key is still valid.") + " "));
         if (pitch.open === "usage_report") {
           const go = el("button", { class: "btn inline", type: "button", "data-pitch-open": "usage_report",
-            style: "font-size:11px;padding:2px 8px;border-color:#52b788;color:#52b788" }, t("Turn on Help improve PadSpan"));
+            style: "font-size:11px;padding:2px 8px;border-color:var(--ps-accent-line);color:var(--ps-text-accent)" }, t("Turn on Help improve PadSpan"));
           go.addEventListener("click", () => this._openUsageReport());
           line.appendChild(go);
         }
@@ -1460,8 +1460,8 @@ class PadSpanHaApp extends HTMLElement {
         try { tabOk = !TRIAL || !TRIAL.newTabOk || TRIAL.newTabOk(this.state.kioskMode); } catch (_) { tabOk = true; }
         line.appendChild(tabOk
           ? el("a", { href: pitch.url, target: "_blank", rel: "noopener",
-              style: "color:#52b788;font-weight:600;text-decoration:none" }, pitch.cta)
-          : el("span", { style: "color:#52b788;font-weight:600" }, `${pitch.cta} (padspan.traks.ca)`));
+              style: "color:var(--ps-text-accent);font-weight:600;text-decoration:none" }, pitch.cta)
+          : el("span", { style: "color:var(--ps-text-accent);font-weight:600" }, `${pitch.cta} (padspan.traks.ca)`));
       }
       card.appendChild(line);
     }
@@ -1479,9 +1479,9 @@ class PadSpanHaApp extends HTMLElement {
         const row = el("div", { "data-trial-line": "update_banner",
           style: "display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;color:#8ee5b4;line-height:1.55;margin-bottom:8px" });
         row.appendChild(el("span", {}, TRIAL.TRIAL_NEWS_LINE + " "));
-        row.appendChild(el("span", { style: "color:#94a3b8" }, TRIAL.TRIAL_HONESTY));
+        row.appendChild(el("span", { style: "color:var(--ps-muted)" }, TRIAL.TRIAL_HONESTY));
         const tryIt = el("button", { class: "btn inline", "data-trial-open": "update_banner",
-          style: "font-size:11px;padding:2px 8px;border-color:#52b788;color:#52b788" }, open ? "Hide" : "Try it");
+          style: "font-size:11px;padding:2px 8px;border-color:var(--ps-accent-line);color:var(--ps-text-accent)" }, open ? "Hide" : "Try it");
         tryIt.addEventListener("click", () => { this.state._bannerTrialOpen = !open; this._scheduleRender(); });
         row.appendChild(tryIt);
         card.appendChild(row);
@@ -1497,10 +1497,10 @@ class PadSpanHaApp extends HTMLElement {
     // padspan.traks.ca in a new tab, and a wall screen (Chrome --kiosk, touch
     // only) has no way to close one: the screen was stuck on the website.
     const notes = el("button", { class: "btn inline", "data-whatsnew-notes": "open",
-      style: "background:#0a2a1a;border-color:#52b788;color:#52b788;font-weight:700" },
+      style: "background:#0a2a1a;border-color:var(--ps-accent-line);color:var(--ps-text-accent);font-weight:700" },
       t("See what changed"));
     notes.addEventListener("click", () => { remember(null); this._openReleaseNotes(); });
-    const dismiss = el("button", { class: "btn inline", style: "color:#94a3b8" }, t("Dismiss"));
+    const dismiss = el("button", { class: "btn inline", style: "color:var(--ps-muted)" }, t("Dismiss"));
     dismiss.addEventListener("click", () => remember(t("Hidden until the next update.")));
     card.appendChild(el("div", { style: "display:flex;gap:8px;flex-wrap:wrap" }, [notes, dismiss]));
     return card;
@@ -1616,8 +1616,8 @@ class PadSpanHaApp extends HTMLElement {
     };
     const card = el("div", { "data-accuracy-tips": "card", style: "background:#0a1f14;border:1px solid #1a4228;border-radius:8px;padding:8px 12px;margin-bottom:12px" });
     const hdr = el("div", { style: "display:flex;align-items:center;justify-content:space-between;margin-bottom:4px" });
-    hdr.appendChild(el("div", { style: "font-weight:700;font-size:12px;color:#52b788" }, t("Improve accuracy")));
-    const off = el("span", { "data-accuracy-tips": "off", ...asButton, style: "cursor:pointer;font-size:10px;color:#64748b;text-decoration:underline" }, t("Hide these tips"));
+    hdr.appendChild(el("div", { style: "font-weight:700;font-size:12px;color:var(--ps-text-accent)" }, t("Improve accuracy")));
+    const off = el("span", { "data-accuracy-tips": "off", ...asButton, style: "cursor:pointer;font-size:10px;color:var(--ps-faint);text-decoration:underline" }, t("Hide these tips"));
     off.addEventListener("click", () => { this._telemetryEvent("tip_hidden:all"); save([...hidden, "all"]); });
     hdr.appendChild(off);
     card.appendChild(hdr);
@@ -1626,12 +1626,12 @@ class PadSpanHaApp extends HTMLElement {
       const [title, why, btnText] = WORDS[tip];
       const row = el("div", { "data-accuracy-tips": "tip-" + tip, style: "display:flex;align-items:center;gap:8px;padding:4px 0;font-size:12px;border-top:1px solid #12301f" });
       row.appendChild(el("div", { style: "flex:1;min-width:0" }, [
-        el("span", { style: "color:#e2e8f0;font-weight:600" }, title + ". "),
-        el("span", { style: "color:#94a3b8" }, why),
+        el("span", { style: "color:var(--ps-text);font-weight:600" }, title + ". "),
+        el("span", { style: "color:var(--ps-muted)" }, why),
       ]));
       const fix = el("button", { class: "btn inline", style: "font-size:11px;padding:2px 10px", title: t("Go there") }, btnText);
       fix.addEventListener("click", () => go(tip));
-      const x = el("span", { style: "cursor:pointer;color:#64748b;font-size:13px;padding:0 4px", title: t("Hide this tip"), "aria-label": t("Hide this tip"), ...asButton }, "\u00d7");
+      const x = el("span", { style: "cursor:pointer;color:var(--ps-faint);font-size:13px;padding:0 4px", title: t("Hide this tip"), "aria-label": t("Hide this tip"), ...asButton }, "\u00d7");
       x.addEventListener("click", () => { this._telemetryEvent("tip_hidden:" + tip); save([...hidden, tip]); });
       row.appendChild(fix);
       row.appendChild(x);
@@ -1806,9 +1806,9 @@ class PadSpanHaApp extends HTMLElement {
     }
     const card = el("div", { "data-launch-card": "card",
       style: "background:#0a1f14;border:1px solid #1a4228;border-radius:8px;padding:10px 14px;margin-bottom:12px" });
-    card.appendChild(el("div", { style: "font-weight:700;font-size:13px;color:#52b788;margin-bottom:4px" }, EDITIONS.LIFETIME_CARD_TITLE));
+    card.appendChild(el("div", { style: "font-weight:700;font-size:13px;color:var(--ps-text-accent);margin-bottom:4px" }, EDITIONS.LIFETIME_CARD_TITLE));
     const annual = typeof EDITIONS.launchCardAnnual === "function" && EDITIONS.launchCardAnnual(st);
-    card.appendChild(el("div", { style: "font-size:12px;color:#cbd5e1;line-height:1.55;margin-bottom:8px" },
+    card.appendChild(el("div", { style: "font-size:12px;color:var(--ps-text-soft);line-height:1.55;margin-bottom:8px" },
       EDITIONS.lifetimeCardText()
       + (annual ? " Pay with the email your key was sent to and this key becomes Pro for life." : "")));
     // A page that fills the screen can't close the tab a link opens: say where instead.
@@ -1816,9 +1816,9 @@ class PadSpanHaApp extends HTMLElement {
     try { tabOk = !TRIAL || !TRIAL.newTabOk || TRIAL.newTabOk(this.state.kioskMode); } catch (_) { tabOk = true; }
     const buy = tabOk
       ? el("a", { class: "btn inline", "data-launch-card": "buy", href: EDITIONS.buyUrl(st), target: "_blank", rel: "noopener",
-          style: "background:#0a2a1a;border-color:#52b788;color:#52b788;font-weight:700;text-decoration:none" }, "Get Pro for life")
-      : el("span", { "data-launch-card": "buy-text", style: "font-size:12px;color:#52b788;font-weight:600;align-self:center" }, "At padspan.traks.ca");
-    const no = el("button", { class: "btn inline", "data-launch-card": "no", style: "color:#94a3b8" }, "No thanks");
+          style: "background:#0a2a1a;border-color:var(--ps-accent-line);color:var(--ps-text-accent);font-weight:700;text-decoration:none" }, "Get Pro for life")
+      : el("span", { "data-launch-card": "buy-text", style: "font-size:12px;color:var(--ps-text-accent);font-weight:600;align-self:center" }, "At padspan.traks.ca");
+    const no = el("button", { class: "btn inline", "data-launch-card": "no", style: "color:var(--ps-muted)" }, "No thanks");
     no.addEventListener("click", () => { v.hidden = true; this._scheduleRender(); });
     card.appendChild(el("div", { style: "display:flex;gap:8px;flex-wrap:wrap" }, [buy, no]));
     return card;
@@ -1858,18 +1858,18 @@ class PadSpanHaApp extends HTMLElement {
     const list = EDITIONS.addonSaleCardPicks(st).map(n => (NAMES[n] || n) + " " + EDITIONS.addonPrice(n)).join(", ");
     const card = el("div", { "data-sale-card": "card",
       style: "background:#0a1f14;border:1px solid #1a4228;border-radius:8px;padding:10px 14px;margin-bottom:12px" });
-    card.appendChild(el("div", { style: "font-weight:700;font-size:13px;color:#52b788;margin-bottom:4px" }, t("Half off every add-on through January 1")));
-    card.appendChild(el("div", { style: "font-size:12px;color:#cbd5e1;line-height:1.55;margin-bottom:8px" },
+    card.appendChild(el("div", { style: "font-weight:700;font-size:13px;color:var(--ps-text-accent);margin-bottom:4px" }, t("Half off every add-on through January 1")));
+    card.appendChild(el("div", { style: "font-size:12px;color:var(--ps-text-soft);line-height:1.55;margin-bottom:8px" },
       t("Now {list}. Each is paid once and covers 2 years.", { list })));
     // A page that fills the screen can't close the tab a link opens: say where instead.
     let tabOk = true;
     try { tabOk = !TRIAL || !TRIAL.newTabOk || TRIAL.newTabOk(this.state.kioskMode); } catch (_) { tabOk = true; }
     const see = tabOk
       ? el("a", { class: "btn inline", "data-sale-card": "see", href: EDITIONS.ADDONS_URL, target: "_blank", rel: "noopener",
-          style: "background:#0a2a1a;border-color:#52b788;color:#52b788;font-weight:700;text-decoration:none" }, t("See the add-ons"))
-      : el("span", { "data-sale-card": "see-text", style: "font-size:12px;color:#52b788;font-weight:600;align-self:center" }, t("At padspan.traks.ca"));
+          style: "background:#0a2a1a;border-color:var(--ps-accent-line);color:var(--ps-text-accent);font-weight:700;text-decoration:none" }, t("See the add-ons"))
+      : el("span", { "data-sale-card": "see-text", style: "font-size:12px;color:var(--ps-text-accent);font-weight:600;align-self:center" }, t("At padspan.traks.ca"));
     if (tabOk) see.addEventListener("click", () => this._telemetryEvent("addon_sale_card:clicked"));
-    const no = el("button", { class: "btn inline", "data-sale-card": "no", style: "color:#94a3b8" }, t("No thanks"));
+    const no = el("button", { class: "btn inline", "data-sale-card": "no", style: "color:var(--ps-muted)" }, t("No thanks"));
     no.addEventListener("click", () => { v.hidden = true; this._telemetryEvent("addon_sale_card:dismissed"); this._scheduleRender(); });
     card.appendChild(el("div", { style: "display:flex;gap:8px;flex-wrap:wrap" }, [see, no]));
     return card;
@@ -1902,8 +1902,8 @@ class PadSpanHaApp extends HTMLElement {
     }
     const card = el("div", { "data-free-house-card": "card",
       style: "background:#0a1f14;border:1px solid #1a4228;border-radius:8px;padding:10px 14px;margin-bottom:12px" });
-    card.appendChild(el("div", { style: "font-weight:700;font-size:13px;color:#52b788;margin-bottom:4px" }, t("The 3D house is now free")));
-    card.appendChild(el("div", { style: "font-size:12px;color:#cbd5e1;line-height:1.55;margin-bottom:8px" },
+    card.appendChild(el("div", { style: "font-weight:700;font-size:13px;color:var(--ps-text-accent);margin-bottom:4px" }, t("The 3D house is now free")));
+    card.appendChild(el("div", { style: "font-size:12px;color:var(--ps-text-soft);line-height:1.55;margin-bottom:8px" },
       t("Exact placement of your lights and devices, the plain wall screen and the 3D house (Live Aboard in the Atlas) are free now, with no key. PadSpan Pro adds Furnish, people in 3D and the 3D editor.")));
     const row = [];
     // Live Aboard off here (a key, lapsed, an add-on or Bright keeps what it had; a restore or a choice keeps off:
@@ -1922,7 +1922,7 @@ class PadSpanHaApp extends HTMLElement {
       });
       row.push(on);
     }
-    const ok = el("button", { class: "btn inline", "data-free-house-card": "ok", style: "color:#94a3b8" }, t("Got it"));
+    const ok = el("button", { class: "btn inline", "data-free-house-card": "ok", style: "color:var(--ps-muted)" }, t("Got it"));
     ok.addEventListener("click", () => { v.hidden = true; this._scheduleRender(); });
     row.push(ok);
     card.appendChild(el("div", { style: "display:flex;gap:8px;flex-wrap:wrap" }, row));
@@ -1969,20 +1969,20 @@ class PadSpanHaApp extends HTMLElement {
     const card = el("div", { "data-trial-milestone": "card",
       style: "background:#0a1f14;border:1px solid #1a4228;border-radius:8px;padding:10px 14px;margin-bottom:12px" });
     const close = el("button", { class: "btn inline", "data-trial-milestone": "close", title: "Hide this",
-      style: "margin-left:auto;font-size:12px;padding:0 8px;color:#94a3b8" }, "✕");
+      style: "margin-left:auto;font-size:12px;padding:0 8px;color:var(--ps-muted)" }, "✕");
     close.addEventListener("click", hide);
     card.appendChild(el("div", { style: "display:flex;align-items:center;gap:8px;margin-bottom:4px" }, [
-      el("div", { style: "font-weight:700;font-size:13px;color:#52b788" }, TRIAL.TRIAL_MILESTONE_TITLE), close]));
-    card.appendChild(el("div", { style: "font-size:12px;color:#cbd5e1;line-height:1.55" }, TRIAL.trialMilestoneBody(st)));
-    card.appendChild(el("div", { style: "font-size:12px;color:#94a3b8;line-height:1.55;margin-bottom:8px" }, TRIAL.TRIAL_HONESTY));
+      el("div", { style: "font-weight:700;font-size:13px;color:var(--ps-text-accent)" }, TRIAL.TRIAL_MILESTONE_TITLE), close]));
+    card.appendChild(el("div", { style: "font-size:12px;color:var(--ps-text-soft);line-height:1.55" }, TRIAL.trialMilestoneBody(st)));
+    card.appendChild(el("div", { style: "font-size:12px;color:var(--ps-muted);line-height:1.55;margin-bottom:8px" }, TRIAL.TRIAL_HONESTY));
     if (m.open) {
       const offer = TRIAL.trialOfferFromCtx(this._ctx(), "milestone", { honesty: false });
       if (offer) card.appendChild(offer);
     } else {
       const tryIt = el("button", { class: "btn inline", "data-trial-milestone": "try",
-        style: "background:#0a2a1a;border-color:#52b788;color:#52b788;font-weight:700" }, "Try it");
+        style: "background:#0a2a1a;border-color:var(--ps-accent-line);color:var(--ps-text-accent);font-weight:700" }, "Try it");
       tryIt.addEventListener("click", () => { m.open = true; this._scheduleRender(); });
-      const no = el("button", { class: "btn inline", "data-trial-milestone": "no", style: "color:#94a3b8" }, "No thanks");
+      const no = el("button", { class: "btn inline", "data-trial-milestone": "no", style: "color:var(--ps-muted)" }, "No thanks");
       no.addEventListener("click", hide);
       card.appendChild(el("div", { style: "display:flex;gap:8px;flex-wrap:wrap" }, [tryIt, no]));
     }
@@ -2057,8 +2057,8 @@ class PadSpanHaApp extends HTMLElement {
         this._scheduleRender();
       };
       const q = el("div", { "data-heard-ask": "1", style: cardStyle });
-      q.appendChild(el("div", { style: "font-weight:700;font-size:13px;color:#52b788;margin-bottom:4px" }, t("Thank you. One optional question")));
-      q.appendChild(el("div", { style: "font-size:12px;color:#cbd5e1;line-height:1.55;margin-bottom:8px" },
+      q.appendChild(el("div", { style: "font-weight:700;font-size:13px;color:var(--ps-text-accent);margin-bottom:4px" }, t("Thank you. One optional question")));
+      q.appendChild(el("div", { style: "font-size:12px;color:var(--ps-text-soft);line-height:1.55;margin-bottom:8px" },
         t("Where did you hear about PadSpan? One tap, and it goes with the report as one word. Skip it if you'd rather not say.")));
       const row = el("div", { style: "display:flex;gap:6px;flex-wrap:wrap" });
       for (const [word, label] of [["reddit", "Reddit"], ["youtube", "YouTube"], ["ha_forum", t("Home Assistant forum")], ["forum", t("Another forum")],
@@ -2068,7 +2068,7 @@ class PadSpanHaApp extends HTMLElement {
         b.addEventListener("click", () => done(word));
         row.appendChild(b);
       }
-      const skip = el("button", { class: "btn inline", "data-heard-skip": "1", style: "color:#94a3b8" }, t("Skip"));
+      const skip = el("button", { class: "btn inline", "data-heard-skip": "1", style: "color:var(--ps-muted)" }, t("Skip"));
       skip.addEventListener("click", () => done(""));
       row.appendChild(skip);
       q.appendChild(row);
@@ -2090,15 +2090,15 @@ class PadSpanHaApp extends HTMLElement {
       this._scheduleRender();
     };
     const card = el("div", { style: cardStyle });
-    card.appendChild(el("div", { style: "font-weight:700;font-size:13px;color:#52b788;margin-bottom:4px" }, t("Help improve PadSpan")));
-    card.appendChild(el("div", { style: "font-size:12px;color:#cbd5e1;line-height:1.55;margin-bottom:8px" },
+    card.appendChild(el("div", { style: "font-weight:700;font-size:13px;color:var(--ps-text-accent);margin-bottom:4px" }, t("Help improve PadSpan")));
+    card.appendChild(el("div", { style: "font-size:12px;color:var(--ps-text-soft);line-height:1.55;margin-bottom:8px" },
       [t("PadSpan shows your whole house on one screen: who's in which room, your floor plan in 3D and every light in its place."),
        t("It gets better with every release. It is developed against one house, so the biggest help is seeing what other houses look like."),
        t("Opt in and once a day it sends counts only: receivers, floors, rooms, calibration points, which features are on, whether positioning and identity resolution are actually working, how hard the machine works and what class of machine it is, and how many warnings each part logged."),
        t("Never addresses, keys, names, coordinates or timestamps. Off until you say yes, and Settings → Tracking turns it off again any time."),
        t("Now and then the developer invites houses that report to try something, like a free year of Pro. You can say no.")].join(" ")));
     const out = el("pre", { class: "pre", style: "display:none;margin:0 0 8px;max-height:260px;overflow:auto;font-size:11px" });
-    const yes = el("button", { class: "btn inline", "data-ask": "yes", style: "background:#0a2a1a;border-color:#52b788;color:#52b788;font-weight:700" }, t("Share usage report"));
+    const yes = el("button", { class: "btn inline", "data-ask": "yes", style: "background:#0a2a1a;border-color:var(--ps-accent-line);color:var(--ps-text-accent);font-weight:700" }, t("Share usage report"));
     yes.addEventListener("click", () => decide(true));
     const prev = el("button", { class: "btn inline" }, t("Preview what would be sent"));
     prev.addEventListener("click", async () => {
@@ -2110,7 +2110,7 @@ class PadSpanHaApp extends HTMLElement {
       } catch(e) { this._toast(t("Preview failed: {why}", { why: this._errorText(e) }), true); }
       prev.disabled = false;
     });
-    const no = el("button", { class: "btn inline", "data-ask": "no", style: "color:#94a3b8" }, t("No thanks"));
+    const no = el("button", { class: "btn inline", "data-ask": "no", style: "color:var(--ps-muted)" }, t("No thanks"));
     no.addEventListener("click", () => decide(false));
     card.appendChild(out);
     card.appendChild(el("div", { style: "display:flex;gap:8px;flex-wrap:wrap" }, [yes, prev, no]));
@@ -4588,7 +4588,7 @@ class PadSpanHaApp extends HTMLElement {
   _showHelp(key){
     this._loadHelpLanguage();
     if(this._helpLoad.done || (HELP_MOD && !HELP[key])) return this._openHelp(key);
-    this._openModal("", `<div style="color:#94a3b8;font-size:14px">${esc(t("Loading help…"))}</div>`);
+    this._openModal("", `<div style="color:var(--ps-muted);font-size:14px">${esc(t("Loading help…"))}</div>`);
     const top = () => this.$modal && this.$modal.firstChild;
     let shown = top();   // our modal, until it is closed or another replaces it
     // No such help (help_content.js never loaded): close the loading line, toast.
@@ -4610,14 +4610,14 @@ class PadSpanHaApp extends HTMLElement {
     const note = HELP_MOD && HELP_MOD.helpNote ? HELP_MOD.helpNote() : "";
     if(note){
       const n = document.createElement("div");
-      n.style.cssText = "margin-bottom:12px;color:#94a3b8;font-size:13px;font-style:italic";
+      n.style.cssText = "margin-bottom:12px;color:var(--ps-muted);font-size:13px;font-style:italic";
       n.textContent = note;
       body.appendChild(n);
     }
     const paras = Array.isArray(h.body) ? h.body : [h.body];
     for(const p of paras){
       const d = document.createElement("div");
-      d.style.cssText = "margin-bottom:12px;color:#cbd5e1";
+      d.style.cssText = "margin-bottom:12px;color:var(--ps-text-soft)";
       d.textContent = p;
       body.appendChild(d);
     }
@@ -5113,7 +5113,7 @@ class PadSpanHaApp extends HTMLElement {
 
     let howEl = null;
     if(kind !== "entity" && (obj.how_known || obj.best_name)){
-      howEl = el("span", {style:"color:#94a3b8"}, obj.how_known || "");
+      howEl = el("span", {style:"color:var(--ps-muted)"}, obj.how_known || "");
       if(DEVICE_NAME) DEVICE_NAME.fillHowKnown(howEl, obj, (type, data) => this._callWS({ type, ...data }));
     }
 
@@ -5122,10 +5122,10 @@ class PadSpanHaApp extends HTMLElement {
     // Identity
     body.appendChild(el("div", {}, [
       el("div", {style:"display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px"}, [
-        el("div", {style:"font-size:20px;font-weight:800;color:#e2e8f0"}, name),
+        el("div", {style:"font-size:20px;font-weight:800;color:var(--ps-text)"}, name),
         el("span", {class:"badge"+(identified?"":" warn"), style:
-          kind==="private_ble" ? (identified?"background:#1a3a5a;color:#7dd3fc;border-color:#3b82f6":"") :
-          kind==="ibeacon" ? (identified?"background:#3a2a0a;color:#fbbf24;border-color:#d97706":"") : ""},
+          kind==="private_ble" ? (identified?"background:#1a3a5a;color:var(--ps-text-sky);border-color:#3b82f6":"") :
+          kind==="ibeacon" ? (identified?"background:#3a2a0a;color:var(--ps-text-warn);border-color:#d97706":"") : ""},
           kind==="private_ble" ? "Private BLE · " + (identified ? t("Identified") : t("Unidentified")) :
           kind==="ibeacon" ? "iBeacon · " + (identified ? t("Identified") : t("Unidentified")) :
           kind==="ble" ? "BLE · " + (identified ? t("Identified") : t("Unidentified")) : t("HA Entity")),
@@ -5154,7 +5154,7 @@ class PadSpanHaApp extends HTMLElement {
         : null,
       obj._dedup_reason ? el("div", {class:"muted", style:"font-size:10px;color:#a78bfa"}, t("Merged: {why}", { why: obj._dedup_reason })) : null,
       obj.entity_id ? el("div", {class:"muted", style:"font-size:12px"}, t("Entity: {id}", { id: obj.entity_id })) : null,
-      obj.ibeacon_key ? el("div", {class:"muted", style:"font-size:11px;color:#fbbf24"}, t("Linked iBeacon: {key}", { key: obj.ibeacon_key })) : null,
+      obj.ibeacon_key ? el("div", {class:"muted", style:"font-size:11px;color:var(--ps-text-warn)"}, t("Linked iBeacon: {key}", { key: obj.ibeacon_key })) : null,
       (Array.isArray(obj.linked_entities) && obj.linked_entities.length)
         ? el("div", {class:"muted", style:"font-size:11px;color:#60a5fa"}, t("Linked entities: {list}", { list: obj.linked_entities.join(", ") }))
         : null,
@@ -5162,10 +5162,10 @@ class PadSpanHaApp extends HTMLElement {
       ((obj.service_names && obj.service_names.length) || obj.connectable != null)
         ? el("div", {style:"display:flex;flex-wrap:wrap;gap:5px;margin-top:6px"}, [
             ...(obj.service_names || []).map(sn =>
-              el("span",{class:"badge",style:"background:#1a3a2a;color:#a7f3d0;border-color:#166534"}, sn)
+              el("span",{class:"badge",style:"background:#1a3a2a;color:var(--ps-text-mint);border-color:#166534"}, sn)
             ),
             obj.connectable === true  ? el("span",{class:"badge",style:"font-size:10px"}, t("Connectable")) : null,
-            obj.connectable === false ? el("span",{class:"badge",style:"font-size:10px;background:#2a1a0a;color:#fbbf24;border-color:#92400e"}, t("Non-connectable")) : null,
+            obj.connectable === false ? el("span",{class:"badge",style:"font-size:10px;background:#2a1a0a;color:var(--ps-text-warn);border-color:#92400e"}, t("Non-connectable")) : null,
           ].filter(Boolean))
         : null,
     ].filter(Boolean)));
@@ -5189,7 +5189,7 @@ class PadSpanHaApp extends HTMLElement {
           statusItems.push(el("div", {style:"display:flex;align-items:center;gap:8px"}, [
             el("span", {style:"font-weight:600"}, t("Last seen:")),
             ageNode,
-            objIsAway ? el("span", {class:"badge", style:"background:#3a0a0a;color:#f87171;border-color:#7f1d1d;font-size:10px"}, t("Away")) : null,
+            objIsAway ? el("span", {class:"badge", style:"background:#3a0a0a;color:var(--ps-text-bad);border-color:var(--ps-bad-line);font-size:10px"}, t("Away")) : null,
           ].filter(Boolean)));
         }
         // Last seen timestamp
@@ -5232,7 +5232,7 @@ class PadSpanHaApp extends HTMLElement {
           const eddyPayload = svcData["0000feaa-0000-1000-8000-00805f9b34fb"] || svcData["feaa"];
           if (eddyPayload) {
             statusItems.push(el("div", {style:"margin-top:4px"}, [
-              el("span", {style:"font-weight:600;font-size:12px;color:#fbbf24"}, "Eddystone: "),
+              el("span", {style:"font-weight:600;font-size:12px;color:var(--ps-text-warn)"}, "Eddystone: "),
               el("span", {class:"muted", style:"font-family:monospace;font-size:11px"}, String(eddyPayload)),
             ]));
           }
@@ -5252,7 +5252,7 @@ class PadSpanHaApp extends HTMLElement {
         if (obj.knn_confidence > 0) {
           statusItems.push(el("div", {style:"display:flex;align-items:center;gap:8px;margin-top:2px"}, [
             el("span", {style:"font-weight:600"}, t("Calibrated:")),
-            el("span", {style:"color:#52b788"}, t("{pct}% confidence", { pct: Math.round(obj.knn_confidence * 100) })),
+            el("span", {style:"color:var(--ps-text-accent)"}, t("{pct}% confidence", { pct: Math.round(obj.knn_confidence * 100) })),
           ]));
         }
         // Its own strength at 1m, and a pinned beacon's height above its floor (views/tx_strength_ui.js,
@@ -5404,7 +5404,7 @@ class PadSpanHaApp extends HTMLElement {
       const det = document.createElement("details");
       det.style.cssText = "margin-top:4px";
       const sum = document.createElement("summary");
-      sum.style.cssText = "cursor:pointer;font-weight:600;font-size:13px;color:#52b788";
+      sum.style.cssText = "cursor:pointer;font-weight:600;font-size:13px;color:var(--ps-text-accent)";
       sum.textContent = t("Raw BLE data");
       det.appendChild(sum);
       if(DEVICE_NAME){
@@ -5417,7 +5417,7 @@ class PadSpanHaApp extends HTMLElement {
         body.appendChild(el("div", {}, copyBtn));
       }
       if(Object.keys(manufData).length){
-        det.appendChild(el("div", {style:"font-size:12px;color:#94a3b8;margin-top:8px"}, t("Manufacturer data:")));
+        det.appendChild(el("div", {style:"font-size:12px;color:var(--ps-muted);margin-top:8px"}, t("Manufacturer data:")));
         // In the order the device sends them; the Company ID sorts on a click.
         const firstId = Object.keys(manufData)[0];
         det.appendChild(shellTable({
@@ -5430,13 +5430,13 @@ class PadSpanHaApp extends HTMLElement {
           ],
           row: ([k, v]) => el("tr", {}, [
             el("td",{},String(k)),
-            el("td",{style:"font-size:11px;color:#7dd3fc"}, obj.company_name && String(k) === firstId ? obj.company_name : "—"),
+            el("td",{style:"font-size:11px;color:var(--ps-text-sky)"}, obj.company_name && String(k) === firstId ? obj.company_name : "—"),
             el("td",{class:"muted",style:"font-family:monospace;font-size:11px;max-width:200px;overflow:hidden;text-overflow:ellipsis"},String(v)),
           ]),
         }));
       }
       if(Object.keys(svcData).length){
-        det.appendChild(el("div", {style:"font-size:12px;color:#94a3b8;margin-top:8px"}, t("Service data:")));
+        det.appendChild(el("div", {style:"font-size:12px;color:var(--ps-muted);margin-top:8px"}, t("Service data:")));
         // In the order the device sends them; the UUID and the name sort on a click.
         const svcName = (k) => {
           const uKey = String(k).toLowerCase();
@@ -5452,13 +5452,13 @@ class PadSpanHaApp extends HTMLElement {
           ],
           row: ([k, v]) => el("tr", {}, [
             el("td",{style:"font-size:11px;font-family:monospace"},String(k)),
-            el("td",{style:"font-size:11px;color:#fbbf24"}, svcName(k)),
+            el("td",{style:"font-size:11px;color:var(--ps-text-warn)"}, svcName(k)),
             el("td",{class:"muted",style:"font-family:monospace;font-size:11px;max-width:200px;overflow:hidden;text-overflow:ellipsis"},String(v)),
           ]),
         }));
       }
       if(svcUUIDs.length){
-        det.appendChild(el("div", {style:"font-size:12px;color:#94a3b8;margin-top:8px"}, t("Service UUIDs:")));
+        det.appendChild(el("div", {style:"font-size:12px;color:var(--ps-muted);margin-top:8px"}, t("Service UUIDs:")));
         det.appendChild(el("div", {style:"margin-top:4px;display:flex;flex-wrap:wrap;gap:6px"},
           svcUUIDs.map(u => {
             const uStr = String(u);
@@ -5512,7 +5512,7 @@ class PadSpanHaApp extends HTMLElement {
         });
         renameRow.appendChild(untagBtn);
       }
-      body.appendChild(el("div",{style:"padding-top:12px;border-top:1px solid #1b3526;margin-top:4px"},[
+      body.appendChild(el("div",{style:"padding-top:12px;border-top:1px solid var(--ps-line);margin-top:4px"},[
         el("div",{style:"font-weight:600;margin-bottom:6px"}, t("Rename")),
         renameRow,
         renameStatus,
@@ -5521,14 +5521,14 @@ class PadSpanHaApp extends HTMLElement {
     }
 
     // Actions row
-    const actionsRow = el("div",{style:"display:flex;gap:8px;flex-wrap:wrap;padding-top:8px;border-top:1px solid #1b3526;margin-top:8px"});
+    const actionsRow = el("div",{style:"display:flex;gap:8px;flex-wrap:wrap;padding-top:8px;border-top:1px solid var(--ps-line);margin-top:8px"});
     // Follow toggle (multi-device Set)
     const _followKey = (addr || obj.entity_id || "").toUpperCase();
     if(_followKey){
       const _isFollowed = this.state.followedAddrs.has(_followKey);
       const followBtn = el("button",{
         class:"btn inline",
-        style: _isFollowed ? "background:#1a3a2a;border-color:#52b788;color:#52b788" : "",
+        style: _isFollowed ? "background:#1a3a2a;border-color:var(--ps-accent-line);color:var(--ps-text-accent)" : "",
       }, _isFollowed ? t("Following") : t("Follow"));
       followBtn.addEventListener("click", ()=>{
         const wasFollowed = this.state.followedAddrs.has(_followKey);
@@ -5543,7 +5543,7 @@ class PadSpanHaApp extends HTMLElement {
         const nowFollowed = this.state.followedAddrs.has(_followKey);
         followBtn.textContent = nowFollowed ? t("Following") : t("Follow");
         followBtn.style.cssText = nowFollowed
-          ? "width:auto;margin-top:0;background:#1a3a2a;border-color:#52b788;color:#52b788" : "width:auto;margin-top:0";
+          ? "width:auto;margin-top:0;background:#1a3a2a;border-color:var(--ps-accent-line);color:var(--ps-text-accent)" : "width:auto;margin-top:0";
       });
       actionsRow.appendChild(followBtn);
     }
@@ -5575,7 +5575,7 @@ class PadSpanHaApp extends HTMLElement {
     if(_followKey || canRename){
       const deleteBtn = el("button",{
         class:"btn inline",
-        style:"background:#3b1219;border-color:#f87171;color:#f87171",
+        style:"background:#3b1219;border-color:#f87171;color:var(--ps-text-bad)",
       }, t("Delete"));
       deleteBtn.addEventListener("click", async()=>{
         // Unfollow
@@ -5645,7 +5645,7 @@ class PadSpanHaApp extends HTMLElement {
         const oRow = el("div", {style:"display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #0d1f12"}, [
           el("span", {style:`width:8px;height:8px;border-radius:50%;background:${oc};flex-shrink:0`}),
           el("div", {style:"flex:1"}, oName),
-          isFollowed ? el("span", {class:"badge", style:"background:#fbbf2422;color:#fbbf24;border-color:#fbbf24"}, t("Following")) : null,
+          isFollowed ? el("span", {class:"badge", style:"background:#fbbf2422;color:var(--ps-text-warn);border-color:#fbbf24"}, t("Following")) : null,
           rssiTxt ? el("span", {class:"badge"}, rssiTxt) : null,
           ageTxt ? el("span", {class:"muted", style:"font-size:11px"}, ageTxt) : null,
           el("button", {class:"btn tiny", onclick:()=>{ this._closeModal(); this._showObjectDetail(o); }}, t("Details")),
@@ -5666,7 +5666,7 @@ class PadSpanHaApp extends HTMLElement {
         const rName = r.display_name || r.name || r.source || t("Receiver");
         const sid = radioShortId(r.source || "");
         const rRow = el("div", {style:"display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #0d1f12"}, [
-          el("span", {style:"font-family:monospace;font-weight:700;font-size:12px;letter-spacing:.04em;color:#52b788;flex-shrink:0"}, sid),
+          el("span", {style:"font-family:monospace;font-weight:700;font-size:12px;letter-spacing:.04em;color:var(--ps-text-accent);flex-shrink:0"}, sid),
           el("div", {style:"flex:1"}, [
             el("div", {}, rName),
             r.source ? el("div", {class:"muted", style:"font-size:11px;font-family:monospace"}, r.source) : null,
@@ -5742,7 +5742,7 @@ class PadSpanHaApp extends HTMLElement {
     );
     // Lost toggle button
     const lostBtn = el("button", {class:"btn tiny"+(scanner.lost?" primary":""),
-      style: scanner.lost ? "border-color:#f59e0b;color:#f59e0b" : "border-color:#7d5c2b"
+      style: scanner.lost ? "border-color:var(--ps-amber-line);color:var(--ps-text-amber)" : "border-color:#7d5c2b"
     }, scanner.lost ? t("Restore Receiver") : t("Mark as Lost"));
     lostBtn.addEventListener("click", async ()=>{
       lostBtn.disabled = true;
@@ -5820,7 +5820,7 @@ class PadSpanHaApp extends HTMLElement {
     // Source ID
     body.appendChild(el("div", {style:"margin-top:4px"}, [
       el("span", {class:"muted", style:"font-size:11px"}, t("Source ID:") + " "),
-      el("span", {style:"font-family:monospace;font-size:11px;color:#94a3b8"}, scanner.source || "—"),
+      el("span", {style:"font-family:monospace;font-size:11px;color:var(--ps-muted)"}, scanner.source || "—"),
     ]));
 
     this._openModal(name, body, t("Bluetooth receiver · {area}", { area: scanner.area_name || t("unassigned") }));
@@ -6206,15 +6206,15 @@ class PadSpanHaApp extends HTMLElement {
       const bleDiag = snap?.ble?.diag;
       if(bleDiag && (bleDiag.ok === false || (Array.isArray(bleDiag.errors) && bleDiag.errors.length))){
         const banner = document.createElement("div");
-        banner.style.cssText = "background:#1a0a0a;border:1px solid #7f1d1d;border-radius:8px;padding:12px 16px;margin-bottom:12px;display:flex;align-items:flex-start;gap:10px";
+        banner.style.cssText = "background:#1a0a0a;border:1px solid var(--ps-bad-line);border-radius:8px;padding:12px 16px;margin-bottom:12px;display:flex;align-items:flex-start;gap:10px";
         const msg = document.createElement("div");
-        msg.style.cssText = "flex:1;font-size:12px;color:#fca5a5;line-height:1.5";
+        msg.style.cssText = "flex:1;font-size:12px;color:var(--ps-text-rose);line-height:1.5";
         // Plain text through t() (no markup in a translation): the heading, then the sentence.
         msg.appendChild(el("b", { style: "font-size:13px;display:block" }, t("Bluetooth feed unavailable")));
         msg.appendChild(document.createTextNode(t("PadSpan™ can't see BLE receivers. This usually means Home Assistant needs a full restart (Settings → System → Restart) — a reload isn't enough after first install.")));
         const dismissBtn = document.createElement("button");
         dismissBtn.className = "btn inline";
-        dismissBtn.style.cssText = "padding:2px 8px;font-size:11px;color:#fca5a5;border-color:#7f1d1d;flex-shrink:0";
+        dismissBtn.style.cssText = "padding:2px 8px;font-size:11px;color:var(--ps-text-rose);border-color:var(--ps-bad-line);flex-shrink:0";
         dismissBtn.textContent = t("Dismiss");
         dismissBtn.addEventListener("click", ()=>{ this.state._bleBannerDismissed = true; banner.remove(); });
         banner.appendChild(msg);
@@ -6336,10 +6336,10 @@ class PadSpanHaApp extends HTMLElement {
         // Overview (views/whos_where.js): the map steps are the optional next
         // step, not a gate in front of seeing anything.
         const _mapOptional = this.state.dataMode === "live" && !Object.keys((this.state.model || {}).room_geometry_m || {}).length;
-        hdr.appendChild(el("div",{style:"font-weight:700;font-size:13px;color:#52b788"},
+        hdr.appendChild(el("div",{style:"font-weight:700;font-size:13px;color:var(--ps-text-accent)"},
           _mapOptional ? t("Make it a map (optional) \u2014 {done}/{total}", { done: _completedCount, total: _setupRows.length })
             : t("Getting started \u2014 {done}/{total}", { done: _completedCount, total: _setupRows.length })));
-        const skipBtn = el("span",{"data-getting-started":"dismiss",...asButton,style:"cursor:pointer;font-size:10px;color:#64748b;text-decoration:underline"}, t("Skip setup"));
+        const skipBtn = el("span",{"data-getting-started":"dismiss",...asButton,style:"cursor:pointer;font-size:10px;color:var(--ps-faint);text-decoration:underline"}, t("Skip setup"));
         skipBtn.addEventListener("click", () => {
           this.state._onboardingDismissed = true;
           if (this.state.settings) this.state.settings.onboarding_completed = true;
@@ -6349,7 +6349,7 @@ class PadSpanHaApp extends HTMLElement {
           this._scheduleRender();
         });
         // The guided Setup: the same steps in order, with skip and resume.
-        const setupBtn = el("span",{"data-getting-started":"setup",...asButton,style:"cursor:pointer;font-size:11px;color:#5eead4;text-decoration:underline;margin-right:12px"}, t("Open Setup"));
+        const setupBtn = el("span",{"data-getting-started":"setup",...asButton,style:"cursor:pointer;font-size:11px;color:var(--ps-text-teal);text-decoration:underline;margin-right:12px"}, t("Open Setup"));
         setupBtn.addEventListener("click", () => {
           this.state.view = "setup";
           this._renderNav();
@@ -6360,7 +6360,7 @@ class PadSpanHaApp extends HTMLElement {
         gsHelp.addEventListener("click", (e) => { e.stopPropagation(); this._showHelp("getting_started"); });
         hdr.appendChild(el("span",{style:"display:flex;align-items:baseline"},[setupBtn, skipBtn, gsHelp]));
         bar.appendChild(hdr);
-        if (_mapOptional) bar.appendChild(el("div",{style:"font-size:12px;color:#94a3b8;margin:-4px 0 8px"},
+        if (_mapOptional) bar.appendChild(el("div",{style:"font-size:12px;color:var(--ps-muted);margin:-4px 0 8px"},
           t("Who's where already works below. A floor plan adds the map, and with three or more receivers placed on it, positions between them.")));
         // Once the first-run question is answered (views/first_question.js): the next steps it gave.
         try {
@@ -6381,10 +6381,10 @@ class PadSpanHaApp extends HTMLElement {
           const s = _steps[i];
           const isNext = !!s.step && s.step === _nextStep;
           const then = !s.step;   // See someone on the map: what the steps lead to, after them
-          const row = el("div",{style:`display:flex;align-items:center;gap:8px;padding:4px 8px;border-radius:4px;font-size:12px;${isNext ? "background:#0f2a1a;cursor:pointer" : "cursor:pointer"}${then ? ";margin-top:4px;border-top:1px solid #1b3526" : ""}`});
+          const row = el("div",{style:`display:flex;align-items:center;gap:8px;padding:4px 8px;border-radius:4px;font-size:12px;${isNext ? "background:#0f2a1a;cursor:pointer" : "cursor:pointer"}${then ? ";margin-top:4px;border-top:1px solid var(--ps-line)" : ""}`});
           row.appendChild(el("span",{style:`font-size:14px`}, s.done ? "\u2705" : isNext ? "\u25b6\ufe0f" : then ? "\u27a1\ufe0f" : "\u2b1c"));
           row.appendChild(el("span",{style:`color:${s.done ? "#52b788" : isNext ? "#5eead4" : "#64748b"};font-weight:${isNext ? "700" : "400"}`}, then ? t("Then: {step}", { step: s.label }) : s.label));
-          if (isNext) row.appendChild(el("span",{style:"font-size:10px;color:#94a3b8;margin-left:auto"}, s.hint));
+          if (isNext) row.appendChild(el("span",{style:"font-size:10px;color:var(--ps-muted);margin-left:auto"}, s.hint));
           row.setAttribute("data-getting-started", "step-" + s.id);
           row.addEventListener("click", () => {
             this._telemetryEvent("getting_started_step:" + s.id);
@@ -6442,16 +6442,16 @@ class PadSpanHaApp extends HTMLElement {
         if (_setupKnown && _ss && !_allDone && _ss.stepDone(this.state, "calibration") === false
             && (_onboardingDone || _p.done === true) && this.state.dataMode === "live"
             && !this.state.kioskMode && !_lineHidden && !this._setupLineHidden) {
-          const line = el("div",{"data-setup-line":"",style:"display:flex;align-items:center;gap:10px;font-size:12px;color:#94a3b8;margin-bottom:10px"});
+          const line = el("div",{"data-setup-line":"",style:"display:flex;align-items:center;gap:10px;font-size:12px;color:var(--ps-muted);margin-bottom:10px"});
           line.appendChild(el("span",{}, t("Set-up: {done} of {total} done", { done: _completedCount, total: _setupRows.length }) + " \u00b7 "));
-          const open = el("span",{"data-setup-line":"open",...asButton,style:"cursor:pointer;color:#5eead4;text-decoration:underline"}, t("Open Setup"));
+          const open = el("span",{"data-setup-line":"open",...asButton,style:"cursor:pointer;color:var(--ps-text-teal);text-decoration:underline"}, t("Open Setup"));
           open.addEventListener("click", () => {
             this.state.view = "setup";
             this._renderNav();
             if (!VIEWS.setup) _loadView("setup").then(() => this._scheduleRender());
             this._scheduleRender();
           });
-          const hide = el("span",{"data-setup-line":"hide",...asButton,title:t("Hide this line in this browser"),style:"cursor:pointer;margin-left:auto;color:#64748b"}, "\u2715");
+          const hide = el("span",{"data-setup-line":"hide",...asButton,title:t("Hide this line in this browser"),style:"cursor:pointer;margin-left:auto;color:var(--ps-faint)"}, "\u2715");
           hide.addEventListener("click", () => {
             this._setupLineHidden = true;
             try { localStorage.setItem("padspan_setup_line", "hidden"); } catch (e) { /* this page only */ }
@@ -6581,15 +6581,15 @@ class PadSpanHaApp extends HTMLElement {
         this.$content.innerHTML = "";
         this.$content.appendChild(frag); // banners at least
         const errDiv = document.createElement("div");
-        errDiv.style.cssText = "background:#1a0a0a;border:1px solid #7f1d1d;border-radius:8px;padding:16px;margin:16px 0;color:#fca5a5";
+        errDiv.style.cssText = "background:#1a0a0a;border:1px solid var(--ps-bad-line);border-radius:8px;padding:16px;margin:16px 0;color:var(--ps-text-rose)";
         const h = document.createElement("div");
         h.style.cssText = "font-weight:700;font-size:15px;margin-bottom:8px";
         h.textContent = t("UI render error — view: {view}", { view: this.state.view });
         const sub = document.createElement("div");
-        sub.style.cssText = "font-size:12px;margin-bottom:8px;color:#fca5a5";
+        sub.style.cssText = "font-size:12px;margin-bottom:8px;color:var(--ps-text-rose)";
         sub.textContent = t("A JavaScript error prevented this view from rendering. Open browser console (F12) for details.");
         const pre = document.createElement("pre");
-        pre.style.cssText = "font-size:11px;white-space:pre-wrap;word-break:break-all;background:#0a0000;padding:10px;border-radius:4px;overflow:auto;max-height:300px;color:#f87171";
+        pre.style.cssText = "font-size:11px;white-space:pre-wrap;word-break:break-all;background:#0a0000;padding:10px;border-radius:4px;overflow:auto;max-height:300px;color:var(--ps-text-bad)";
         pre.textContent = String(e?.stack || e);
         const retryBtn = document.createElement("button");
         retryBtn.className = "btn";

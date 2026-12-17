@@ -82,7 +82,7 @@ export function line(ctx, map) {
   const { el } = ctx.helpers, s = st(ctx), open = s.open === c.map_id;
   if (!s.offered.has(c.map_id)) { s.offered.add(c.map_id); tel(ctx, "offered"); }
   const wrap = el("div", { "data-carry": "line", style: "margin-top:4px" });
-  const head = el("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px;color:#fbbf24" }, [
+  const head = el("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--ps-text-warn)" }, [
     el("span", {}, `This plan was moved: ${whatWords(c)} placed on it still ${c.rooms.length + c.receivers + c.points + c.devices + (c.walls || 0) + (c.beacons || 0) + (c.zones || 0) === 1 ? "stands" : "stand"} where it used to be, up to ${PM.lengthText(c.shift_m, PM.feetOn(ctx))} off.`),
     btn(ctx, open ? "Close" : "Review", () => { s.open = open ? null : c.map_id; s.ticks = {}; s.msg = ""; if (!open) tel(ctx, "opened"); ctx.actions.renderRooms(); }, { attrs: { "data-carry": "review" } })]);
   wrap.appendChild(head);
@@ -106,10 +106,10 @@ export function line(ctx, map) {
     box.checked = !!s.ticks[k];
     if (s.busy) box.disabled = true;
     box.addEventListener("change", () => { s.ticks[k] = box.checked; ctx.actions.renderRooms(); });
-    card.appendChild(el("label", { style: "display:flex;gap:8px;align-items:flex-start;margin:8px 0;font-size:13px;color:#e2e8f0" },
-      [box, el("span", {}, [el("div", { style: "font-weight:600" }, OPTS[k][0]), el("div", { style: "font-size:12px;color:#94a3b8;line-height:1.5" }, OPTS[k][1])])]));
+    card.appendChild(el("label", { style: "display:flex;gap:8px;align-items:flex-start;margin:8px 0;font-size:13px;color:var(--ps-text)" },
+      [box, el("span", {}, [el("div", { style: "font-weight:600" }, OPTS[k][0]), el("div", { style: "font-size:12px;color:var(--ps-muted);line-height:1.5" }, OPTS[k][1])])]));
   }
-  if (s.msg) card.appendChild(P(ctx, s.msg, "color:#f59e0b"));
+  if (s.msg) card.appendChild(P(ctx, s.msg, "color:var(--ps-text-amber)"));
   const any = KINDS.some(k => s.ticks[k]);
   card.appendChild(row(ctx, [
     btn(ctx, s.busy ? "Moving…" : "Move the ticked with the plan", () => { if (any && !s.busy) apply(ctx, c); }, { primary: true, disabled: !any || s.busy, attrs: { "data-carry": "apply" } }),

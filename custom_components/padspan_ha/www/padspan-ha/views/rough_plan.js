@@ -361,13 +361,13 @@ export function walk(ctx, opts) {
     return card;
   }
   const [title, lines] = steps[s.walk];
-  card.appendChild(el("div", { style: "font-size:13px;color:#52b788;font-weight:700;margin-bottom:4px", "data-rough": "walk-step" }, t("Scan a floor with an iPhone or iPad · step {i} of {n}", { i: s.walk + 1, n })));
+  card.appendChild(el("div", { style: "font-size:13px;color:var(--ps-text-accent);font-weight:700;margin-bottom:4px", "data-rough": "walk-step" }, t("Scan a floor with an iPhone or iPad · step {i} of {n}", { i: s.walk + 1, n })));
   card.appendChild(el("div", { class: "h2", style: "font-size:20px" }, title));
   for (const line of lines) card.appendChild(P(ctx, line, "font-size:16px;line-height:1.6"));
   if (s.walk === n - 1) {
-    card.appendChild(row(ctx, [el("span", { style: "font-size:16px;color:#cbd5e1" }, t("The floor you scanned:")), floorPick(ctx, opts, true)]));
-    card.appendChild(row(ctx, [el("span", { style: "font-size:16px;color:#cbd5e1" }, s.busy ? t("Reading the scan…") : t("The scan file:")), scanFile(ctx, opts)]));
-    if (s.msg) card.appendChild(P(ctx, s.msg + " " + t("Check it is the USDZ file the scanning app saved, and try again."), "color:#f59e0b;font-size:15px"));
+    card.appendChild(row(ctx, [el("span", { style: "font-size:16px;color:var(--ps-text-soft)" }, t("The floor you scanned:")), floorPick(ctx, opts, true)]));
+    card.appendChild(row(ctx, [el("span", { style: "font-size:16px;color:var(--ps-text-soft)" }, s.busy ? t("Reading the scan…") : t("The scan file:")), scanFile(ctx, opts)]));
+    if (s.msg) card.appendChild(P(ctx, s.msg + " " + t("Check it is the USDZ file the scanning app saved, and try again."), "color:var(--ps-text-amber);font-size:15px"));
   }
   card.appendChild(row(ctx, [
     ...(s.walk > 0 ? [btn(ctx, t("← Back"), () => { s.walk -= 1; s.msg = ""; redraw(ctx); }, { disabled: s.busy, attrs: { "data-rough": "walk-back", style: BIG } })] : []),
@@ -379,24 +379,24 @@ export function walk(ctx, opts) {
 function body(ctx, kind, opts) {
   const { el } = ctx.helpers, s = st(ctx);
   const wrap = el("div", { "data-rough": "steps-" + kind, style: "margin:4px 0 10px 4px" });
-  const ol = el("ol", { style: "margin:4px 0 8px 18px;padding:0;font-size:13px;color:#cbd5e1;line-height:1.55" });
+  const ol = el("ol", { style: "margin:4px 0 8px 18px;padding:0;font-size:13px;color:var(--ps-text-soft);line-height:1.55" });
   for (const step of STEPS()[kind]) ol.appendChild(el("li", { style: "margin:3px 0" }, step));
   wrap.appendChild(ol);
   // The robot vacuum's way without the Robot vacuum add-on (maps.js _vacuumNeeds): what it needs, said here too.
   if (kind === "vacuum" && opts && opts.vacuumNeeds) {
-    wrap.appendChild(el("div", { "data-rough": "vacuum-addon", style: "font-size:12px;color:#fbbf24;margin:0 0 8px" }, opts.vacuumNeeds));
+    wrap.appendChild(el("div", { "data-rough": "vacuum-addon", style: "font-size:12px;color:var(--ps-text-warn);margin:0 0 8px" }, opts.vacuumNeeds));
     if (typeof opts.onVacuumOffer === "function") opts.onVacuumOffer();     // the usage report's add-on funnel
   }
   if (kind === "scan") {
-    wrap.appendChild(row(ctx, [el("span", { style: "font-size:13px;color:#cbd5e1" }, t("Which floor is it?")), floorPick(ctx, opts)]));
-    wrap.appendChild(row(ctx, [el("span", { style: "font-size:13px;color:#cbd5e1" }, s.busy ? t("Reading the scan…") : t("The scan file (.usdz or .json):")), scanFile(ctx, opts)]));
+    wrap.appendChild(row(ctx, [el("span", { style: "font-size:13px;color:var(--ps-text-soft)" }, t("Which floor is it?")), floorPick(ctx, opts)]));
+    wrap.appendChild(row(ctx, [el("span", { style: "font-size:13px;color:var(--ps-text-soft)" }, s.busy ? t("Reading the scan…") : t("The scan file (.usdz or .json):")), scanFile(ctx, opts)]));
     // The person holding the phone may not be the one at this screen: the same steps one at a time, made for a phone.
     const hand = el("div", { "data-rough": "phone", style: "margin-top:10px;padding:8px 10px;border:1px solid #1a4228;border-radius:8px;background:#0a1a12" });
-    hand.appendChild(el("div", { style: "font-size:13px;color:#e2e8f0;font-weight:600" }, t("Is someone else doing the scan, or are you on the phone now?")));
+    hand.appendChild(el("div", { style: "font-size:13px;color:var(--ps-text);font-weight:600" }, t("Is someone else doing the scan, or are you on the phone now?")));
     hand.appendChild(row(ctx, [btn(ctx, t("Guide me step by step"), () => startWalk(ctx), { attrs: { "data-rough": "walk-go" } }),
       MUTED(ctx, t("The same steps, one a screen, with big buttons: made for the phone."))]));
     const addr = el("input", { type: "text", readonly: "readonly", "data-rough": "walk-link", value: walkLink(),
-      style: "flex:1 1 260px;min-width:0;background:#0a150e;border:1px solid #2d5a3d;border-radius:6px;color:#e2e8f0;padding:4px 8px;font-size:12px" });
+      style: "flex:1 1 260px;min-width:0;background:var(--ps-bg);border:1px solid #2d5a3d;border-radius:6px;color:var(--ps-text);padding:4px 8px;font-size:12px" });
     addr.value = walkLink();
     addr.addEventListener("focus", () => { if (addr.select) addr.select(); });
     hand.appendChild(MUTED(ctx, t("To open the guide on their phone, send them this address. It opens in the Home Assistant app or a browser signed in to this house:")));
@@ -404,14 +404,14 @@ function body(ctx, kind, opts) {
       { attrs: { "data-rough": "walk-copy" } })], "margin:4px 0"));
     wrap.appendChild(hand);
   } else if (kind === "file") {
-    wrap.appendChild(row(ctx, [el("span", { style: "font-size:13px;color:#cbd5e1" }, t("Which floor is it?")), floorPick(ctx, opts)]));
+    wrap.appendChild(row(ctx, [el("span", { style: "font-size:13px;color:var(--ps-text-soft)" }, t("Which floor is it?")), floorPick(ctx, opts)]));
     const side = el("div", { style: "max-width:520px" });
     PM.lengthField(ctx, side, s.fileAcross || "", { busy: s.busy, onInput: (v) => { s.fileAcross = v; }, key: "file-across",
       label: t("Only for a file with no unit (Easy Floorplan, some DXF): the drawing's width, outside wall to outside wall. Leave it empty otherwise.") });
     wrap.appendChild(side);
-    wrap.appendChild(row(ctx, [el("span", { style: "font-size:13px;color:#cbd5e1" }, s.busy ? t("Reading the file…") : t("The plan file (.yaml, .dxf, .fml or .zip):")), planFile(ctx, opts)]));
+    wrap.appendChild(row(ctx, [el("span", { style: "font-size:13px;color:var(--ps-text-soft)" }, s.busy ? t("Reading the file…") : t("The plan file (.yaml, .dxf, .fml or .zip):")), planFile(ctx, opts)]));
     if (Array.isArray(s.levels) && s.levels.length && s.file) {
-      wrap.appendChild(row(ctx, [el("span", { style: "font-size:13px;color:#e2e8f0" }, t("This file has several floors. Which one is the floor chosen above?")),
+      wrap.appendChild(row(ctx, [el("span", { style: "font-size:13px;color:var(--ps-text)" }, t("This file has several floors. Which one is the floor chosen above?")),
         ...s.levels.map(lv => btn(ctx, String(lv.name || lv.id), () => { if (!s.busy) readFile(ctx, opts, lv.id); }, { disabled: s.busy, attrs: { "data-rough": "file-level" } }))]));
     }
   } else if (kind === "sketch") {
@@ -421,10 +421,10 @@ function body(ctx, kind, opts) {
     PM.lengthField(ctx, side, s.across, { busy: s.busy, onInput: (t) => { s.across = t; }, key: "blank-across", label: t("The floor's width, across:") });
     PM.lengthField(ctx, side, s.down, { busy: s.busy, onInput: (t) => { s.down = t; }, key: "blank-down", label: t("Its depth, front to back:") });
     wrap.appendChild(side);
-    wrap.appendChild(row(ctx, [el("span", { style: "font-size:13px;color:#cbd5e1" }, t("Which floor is it?")), floorPick(ctx, opts)]));
+    wrap.appendChild(row(ctx, [el("span", { style: "font-size:13px;color:var(--ps-text-soft)" }, t("Which floor is it?")), floorPick(ctx, opts)]));
     wrap.appendChild(row(ctx, [btn(ctx, s.busy ? t("Making it…") : t("Make the blank floor"), () => { if (!s.busy) makeBlank(ctx, opts); }, { primary: true, disabled: s.busy, attrs: { "data-rough": "blank-go" } })]));
   }
-  if (s.msg && s.kind === kind) wrap.appendChild(P(ctx, s.msg, "color:#f59e0b"));
+  if (s.msg && s.kind === kind) wrap.appendChild(P(ctx, s.msg, "color:var(--ps-text-amber)"));
   return wrap;
 }
 
@@ -432,7 +432,7 @@ function body(ctx, kind, opts) {
 export function render(ctx, opts) {
   const { el } = ctx.helpers, s = st(ctx);
   const card = el("div", { "data-rough": "card", style: "margin:4px 0 14px;padding:10px 12px;border:1px solid #1a4228;border-radius:8px;background:#0a1a12" });
-  card.appendChild(el("div", { style: "font-weight:700;font-size:14px;color:#e2e8f0" }, t("Ways to get a floor plan")));
+  card.appendChild(el("div", { style: "font-weight:700;font-size:14px;color:var(--ps-text)" }, t("Ways to get a floor plan")));
   card.appendChild(P(ctx, t("PadSpan needs a plan of each floor to place rooms and receivers on. It doesn't have to be an architect's drawing.") + " " +
     t("Take the first of these you can; the further down the list, the rougher the plan.")));
   for (const kind of KINDS) {
@@ -441,10 +441,10 @@ export function render(ctx, opts) {
     const head = el("button", { class: "btn inline" + (open ? " primary" : ""), "data-rough": "kind-" + kind, style: "font-size:13px;text-align:left" }, title);
     head.addEventListener("click", () => { s.kind = open ? null : kind; s.msg = ""; if (!open) tel(ctx, kind); redraw(ctx); });
     card.appendChild(el("div", { style: "display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin:8px 0 2px;border-top:1px solid #12301f;padding-top:8px" },
-      [head, el("span", { style: "font-size:12px;color:#94a3b8" }, why)]));
+      [head, el("span", { style: "font-size:12px;color:var(--ps-muted)" }, why)]));
     if (open) card.appendChild(body(ctx, kind, opts));
   }
-  card.appendChild(el("div", { style: "font-size:12px;color:#94a3b8;margin-top:10px;border-top:1px solid #12301f;padding-top:8px" },
+  card.appendChild(el("div", { style: "font-size:12px;color:var(--ps-muted);margin-top:10px;border-top:1px solid #12301f;padding-top:8px" },
     t("Have a picture now? Upload it with the form below.")));
   return card;
 }
@@ -525,10 +525,10 @@ function starterPreviewBox(ctx, opts, p) {
   const { el } = ctx.helpers, s = sst(ctx);
   const box = el("div", { "data-starter": "preview", style: "margin-top:8px;padding:8px 10px;border:1px solid #2d6a4f;border-radius:8px;background:#071510" });
   if (!p.ok) {
-    box.appendChild(P(ctx, t("Nothing to make: every floor already has a floor plan or rooms."), "color:#f59e0b"));
+    box.appendChild(P(ctx, t("Nothing to make: every floor already has a floor plan or rooms."), "color:var(--ps-text-amber)"));
   } else {
-    box.appendChild(el("div", { style: "font-weight:600;font-size:13px;color:#e2e8f0" }, t("This is what it will make:")));
-    const ul = el("ul", { style: "margin:4px 0 6px 18px;padding:0;font-size:13px;color:#cbd5e1;line-height:1.55" });
+    box.appendChild(el("div", { style: "font-weight:600;font-size:13px;color:var(--ps-text)" }, t("This is what it will make:")));
+    const ul = el("ul", { style: "margin:4px 0 6px 18px;padding:0;font-size:13px;color:var(--ps-text-soft);line-height:1.55" });
     for (const f of p.floors || []) {
       ul.appendChild(el("li", { "data-starter": "floor" }, tn(f.rooms.length, "{floor}: a blank floor with 1 room ({names})", "{floor}: a blank floor with {n} rooms ({names})",
         { floor: f.name, names: _names(f.rooms.map(r => r.name)) })));
@@ -540,7 +540,7 @@ function starterPreviewBox(ctx, opts, p) {
       const sel = el("select", { class: "select", "data-starter": "no-floor", style: "max-width:100%" });
       for (const [id, name] of p.choices) { const o = el("option", { value: id }, name); if (id === (s.to || p.no_floor.to)) o.selected = true; sel.appendChild(o); }
       sel.addEventListener("change", () => { s.to = sel.value; starterPreview(ctx); });
-      box.appendChild(row(ctx, [el("span", { style: "font-size:13px;color:#cbd5e1" }, tn(nf.length, "{names} has no floor in Home Assistant. Put it on:", "{names} have no floor in Home Assistant. Put them on:", { names: _names(nf) })), sel]));
+      box.appendChild(row(ctx, [el("span", { style: "font-size:13px;color:var(--ps-text-soft)" }, tn(nf.length, "{names} has no floor in Home Assistant. Put it on:", "{names} have no floor in Home Assistant. Put them on:", { names: _names(nf) })), sel]));
     }
   }
   const by = {};
@@ -563,12 +563,12 @@ export function starterOffer(ctx, opts = {}) {
   const { el } = ctx.helpers, s = sst(ctx);
   if (!_starterSeen) { _starterSeen = true; starterTel(ctx, "offered"); }
   const card = el("div", { "data-starter": "offer", style: "margin:0 0 12px;padding:10px 12px;border:1px solid #2d6a4f;border-radius:8px;background:#0a1f14;text-align:left" });
-  card.appendChild(el("div", { style: "font-weight:700;font-size:14px;color:#a7f3d0" }, t("Start with a rough house from your Home Assistant rooms")));
+  card.appendChild(el("div", { style: "font-weight:700;font-size:14px;color:var(--ps-text-mint)" }, t("Start with a rough house from your Home Assistant rooms")));
   card.appendChild(P(ctx, t("No drawing needed: PadSpan puts one box for each Home Assistant area on its floor, so every room is on the map in a minute. It is a rough start: drag and resize the boxes later, or upload a real plan and trace over it.")));
   if (s.preview) card.appendChild(starterPreviewBox(ctx, opts, s.preview));
   else card.appendChild(row(ctx, [btn(ctx, s.busy ? t("Reading your Home Assistant rooms…") : t("Show what it will make"), () => { if (!s.busy) starterPreview(ctx); },
     { primary: true, disabled: s.busy, attrs: { "data-starter": "preview-go" } })]));
-  if (s.msg) card.appendChild(P(ctx, s.msg, "color:#f59e0b"));
+  if (s.msg) card.appendChild(P(ctx, s.msg, "color:var(--ps-text-amber)"));
   return card;
 }
 
@@ -579,12 +579,12 @@ export function starterNote(ctx, map, opts = {}) {
   if (!isStarter(map)) return null;
   const { el } = ctx.helpers, boxes = starterBoxes(ctx.state);
   const left = Object.keys((map.starter && map.starter.rooms) || {}).filter(r => boxes[r]).length;
-  const note = el("div", { "data-starter": "note", style: "margin:6px 0;padding:6px 10px;border:1px dashed #2d6a4f;border-radius:8px;background:#071510;font-size:12px;color:#cbd5e1;line-height:1.5" });
+  const note = el("div", { "data-starter": "note", style: "margin:6px 0;padding:6px 10px;border:1px dashed #2d6a4f;border-radius:8px;background:#071510;font-size:12px;color:var(--ps-text-soft);line-height:1.5" });
   note.appendChild(el("div", {}, left
     ? tn(left, "Rough start: 1 room on this floor is still a box made from your Home Assistant rooms.", "Rough start: {n} rooms on this floor are still boxes made from your Home Assistant rooms.") + " " +
       t("Drag and resize them, or upload a real plan of this floor and trace the rooms on it: each room you trace and put on the map takes the place of its box, and keeps its Home Assistant area.")
     : t("Rough start: a blank floor made from your Home Assistant rooms. Upload a real plan of this floor whenever you have one.")));
-  if (opts.drawHere && left) note.appendChild(el("div", { style: "color:#94a3b8;margin-top:2px" },
+  if (opts.drawHere && left) note.appendChild(el("div", { style: "color:var(--ps-muted);margin-top:2px" },
     t("To redraw a box here: choose its room and click its corners over the dashed box. \"Put it on the map\" (the Setup Wizard's last step, or the Rooms page) then puts your outline in its place.")));
   const kids = [];
   if (opts.reshape && left) kids.push(btn(ctx, t("Reshape the rooms"), () => { starterTel(ctx, "reshape"); opts.reshape(); }, { attrs: { "data-starter": "reshape" } }));

@@ -672,7 +672,7 @@ function h(tag, attrs, kids) {
 const BTN = "min-height:36px;padding:6px 12px;font-size:12px";
 function _button(label, attrs, onclick, accent) {
   const b = h("button", { class: "btn inline", type: "button", ...attrs,
-    style: BTN + (accent ? ";background:#0a2a1a;border-color:#52b788;color:#52b788;font-weight:700" : ";color:#94a3b8") }, label);
+    style: BTN + (accent ? ";background:#0a2a1a;border-color:var(--ps-accent-line);color:var(--ps-text-accent);font-weight:700" : ";color:var(--ps-muted)") }, label);
   b.addEventListener("click", (e) => { if (e && e.stopPropagation) e.stopPropagation(); onclick(); });
   return b;
 }
@@ -693,16 +693,16 @@ export function overviewCard(host, now = Date.now()) {
   const card = h("div", { "data-feature-tip": tip.id, role: "note",
     style: "background:#0a1f14;border:1px solid #1a4228;border-radius:8px;padding:10px 14px;margin-bottom:12px" });
   const x = h("button", { class: "btn inline", type: "button", "data-feature-tip-act": "dismiss", title: t("Hide this tip"), "aria-label": t("Hide this tip"),
-    style: "margin-left:auto;min-width:36px;min-height:36px;padding:0 8px;font-size:13px;color:#94a3b8" }, "✕");
+    style: "margin-left:auto;min-width:36px;min-height:36px;padding:0 8px;font-size:13px;color:var(--ps-muted)" }, "✕");
   x.addEventListener("click", () => answer(host, tip, "dismiss"));
   card.appendChild(h("div", { style: "display:flex;align-items:flex-start;gap:8px;margin-bottom:4px" }, [
     h("div", { style: "flex:1;min-width:0" }, [
       h("div", { style: "font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#7fb79a" }, t("Tip")),
-      h("div", { style: "font-weight:700;font-size:13px;color:#52b788" }, tip.title),
+      h("div", { style: "font-weight:700;font-size:13px;color:var(--ps-text-accent)" }, tip.title),
     ]),
     x,
   ]));
-  card.appendChild(h("div", { style: "font-size:12px;color:#cbd5e1;line-height:1.55;margin-bottom:8px" }, tip.body));
+  card.appendChild(h("div", { style: "font-size:12px;color:var(--ps-text-soft);line-height:1.55;margin-bottom:8px" }, tip.body));
   card.appendChild(_actions(host, tip, "data-feature-tip-act"));
   return card;
 }
@@ -714,9 +714,9 @@ export function adjustLine(host, spot, now = Date.now()) {
   if (!tip) return null;
   return h("div", { "data-feature-tip": tip.id, "data-feature-tip-spot": spot, role: "note",
     style: "display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;margin:0 0 12px;padding:8px 12px;border-radius:8px;"
-      + "border:1px solid #1a4228;border-left:3px solid #52b788;background:rgba(82,183,136,.06);font-size:12px;color:#cbd5e1" }, [
+      + "border:1px solid #1a4228;border-left:3px solid var(--ps-accent-line);background:rgba(82,183,136,.06);font-size:12px;color:var(--ps-text-soft)" }, [
     h("div", { style: "flex:1 1 260px;min-width:0;line-height:1.5" }, [
-      h("span", { style: "color:#52b788;font-weight:700" }, tip.title + ". "),
+      h("span", { style: "color:var(--ps-text-accent);font-weight:700" }, tip.title + ". "),
       h("span", {}, tip.body),
     ]),
     _actions(host, tip, "data-feature-tip-act"),
@@ -757,7 +757,7 @@ export function settingsCard(host) {
   const admin = !!host.admin, houseOff = s.tips_enabled === false;
   const on = tipsOnFor(host);
   const card = h("div", { class: "card", "data-focus-part": "tips", "data-tips-card": "", style: "margin-top:12px" });
-  card.appendChild(h("div", { class: "h2", style: "margin:0 0 4px;color:#52b788" }, t("Tips")));
+  card.appendChild(h("div", { class: "h2", style: "margin:0 0 4px;color:var(--ps-text-accent)" }, t("Tips")));
   const cb = h("input", { type: "checkbox", id: "tipsEnabledToggle", "data-tips-card": "switch", style: "width:18px;height:18px;accent-color:#52b788;cursor:pointer" });
   cb.checked = on;
   // Off for the whole house: only an administrator turns it back on.
@@ -768,7 +768,7 @@ export function settingsCard(host) {
     _write(host, { tips_enabled: want }).then(() => { if (typeof host.rerender === "function") host.rerender(); });
   };
   cb.addEventListener("change", () => set(cb.checked));
-  card.appendChild(h("label", { for: "tipsEnabledToggle", style: "display:flex;align-items:center;gap:8px;min-height:36px;cursor:pointer;font-size:13px;color:#e2e8f0;font-weight:600" },
+  card.appendChild(h("label", { for: "tipsEnabledToggle", style: "display:flex;align-items:center;gap:8px;min-height:36px;cursor:pointer;font-size:13px;color:var(--ps-text);font-weight:600" },
     [cb, t("Show a tip now and then")]));
   card.appendChild(h("div", { class: "muted", style: "font-size:12px;margin-top:2px;line-height:1.5" },
     t("At most one a day, about something this house already has and doesn't use yet: on the Overview, or where you adjust the Atlas. Never on a wall screen, and never one you've seen before.")));
@@ -784,12 +784,12 @@ export function settingsCard(host) {
     admin: !!host.admin, basic: !!host.basic, canGo: host.canGo }), s.server_tips_rank);
   if (list.length) {
     const det = h("details", { "data-tips-card": "list", style: "margin-top:10px" });
-    det.appendChild(h("summary", { style: "cursor:pointer;font-size:13px;color:#cbd5e1;min-height:36px;display:flex;align-items:center" },
+    det.appendChild(h("summary", { style: "cursor:pointer;font-size:13px;color:var(--ps-text-soft);min-height:36px;display:flex;align-items:center" },
       t("Every tip for this house ({n})", { n: list.length })));
     for (const { tip } of list) {
       const row = h("div", { "data-tips-row": tip.id, style: "display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid #12301f;font-size:12px" }, [
         h("div", { style: "flex:1;min-width:0;line-height:1.45" }, [
-          h("div", { style: "color:#e2e8f0;font-weight:600" }, tip.title),
+          h("div", { style: "color:var(--ps-text);font-weight:600" }, tip.title),
           h("div", { class: "muted" }, tip.body),
         ]),
         _button(t("Show me"), { "data-tips-row-go": tip.id }, () => { if (typeof host.go === "function") host.go(tip.target); }),

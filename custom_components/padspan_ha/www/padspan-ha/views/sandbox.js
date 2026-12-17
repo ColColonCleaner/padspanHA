@@ -19,7 +19,7 @@ export function render(ctx){
   // Header
   root.appendChild(el("div",{class:"row",style:"align-items:center;gap:8px;margin-bottom:14px"},[
     el("h2",{},"Sandbox"),
-    el("span",{style:"font-size:10px;font-weight:600;color:#fbbf24;background:#422006;padding:2px 6px;border-radius:4px"},"PLAYGROUND"),
+    el("span",{style:"font-size:10px;font-weight:600;color:var(--ps-text-warn);background:#422006;padding:2px 6px;border-radius:4px"},"PLAYGROUND"),
     helpBtn("sandbox"),
   ]));
 
@@ -29,10 +29,10 @@ export function render(ctx){
   const grid = el("div",{class:"grid grid-wide"});
 
   // ── Experimental Features Hub ──────────────────────────────────────────────
-  const expCard = el("div",{class:"card",style:"border-color:#f59e0b"});
+  const expCard = el("div",{class:"card",style:"border-color:var(--ps-amber-line)"});
   expCard.appendChild(el("div",{style:"display:flex;align-items:center;gap:8px;margin-bottom:10px"},[
     el("span",{style:"font-size:16px"},"\u2697\uFE0F"),
-    el("div",{style:"font-weight:700;font-size:14px;color:#f59e0b"},"Experimental Features"),
+    el("div",{style:"font-weight:700;font-size:14px;color:var(--ps-text-amber)"},"Experimental Features"),
   ]));
   expCard.appendChild(el("div",{class:"muted",style:"font-size:11px;margin-bottom:12px"},
     "Status of all experimental features across PadSpan. Click any row to jump to its settings."));
@@ -89,8 +89,8 @@ export function render(ctx){
     row.addEventListener("click", ()=>{ ctx.state.view = f.tab; ctx.actions.renderRooms(); });
     row.appendChild(el("div",{style:`width:6px;height:6px;border-radius:50%;background:${statusColor};flex-shrink:0`}));
     row.appendChild(el("div",{style:"flex:1;min-width:0"},[
-      el("div",{style:"font-size:12px;font-weight:600;color:#e2e8f0"}, f.name),
-      el("div",{style:"font-size:10px;color:#64748b;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"}, f.desc),
+      el("div",{style:"font-size:12px;font-weight:600;color:var(--ps-text)"}, f.name),
+      el("div",{style:"font-size:10px;color:var(--ps-faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap"}, f.desc),
     ]));
     row.appendChild(el("div",{style:`font-size:10px;font-weight:700;color:${statusColor};letter-spacing:.05em;flex-shrink:0`}, statusText));
     expList.appendChild(row);
@@ -136,9 +136,9 @@ export function render(ctx){
       ? Math.round(ads.reduce((s,a)=>s+(a.rssi||0),0) / ads.filter(a=>a.rssi!=null).length)
       : 0;
 
-    inspectorCard.appendChild(el("div",{style:"display:flex;align-items:center;justify-content:space-between;margin-top:12px;padding-top:10px;border-top:1px solid #1b3526;margin-bottom:8px"},[
+    inspectorCard.appendChild(el("div",{style:"display:flex;align-items:center;justify-content:space-between;margin-top:12px;padding-top:10px;border-top:1px solid var(--ps-line);margin-bottom:8px"},[
       el("div",{style:"font-weight:700"},"RSSI Distribution"),
-      el("div",{style:"font-size:11px;color:#94a3b8"}, `avg ${avgRssi} dBm`),
+      el("div",{style:"font-size:11px;color:var(--ps-muted)"}, `avg ${avgRssi} dBm`),
     ]));
 
     const chart = el("div",{style:"display:flex;align-items:flex-end;gap:4px;height:80px;overflow:hidden"});
@@ -151,7 +151,7 @@ export function render(ctx){
       const col = el("div",{style:"display:flex;flex-direction:column;align-items:center;flex:1;min-width:0"});
       col.appendChild(el("div",{style:`font-size:10px;color:${barColor};font-weight:600;margin-bottom:2px`}, String(count)));
       col.appendChild(el("div",{style:`height:${barH}px;width:100%;background:${barColor};border-radius:2px 2px 0 0;min-height:2px`}));
-      col.appendChild(el("div",{style:"font-size:10px;color:#64748b;margin-top:2px;white-space:nowrap"}, `${range}`));
+      col.appendChild(el("div",{style:"font-size:10px;color:var(--ps-faint);margin-top:2px;white-space:nowrap"}, `${range}`));
       chart.appendChild(col);
     }
     inspectorCard.appendChild(chart);
@@ -218,7 +218,7 @@ export function render(ctx){
       const col = el("div",{style:"flex:1 1 76px;min-width:76px;max-width:200px;display:flex;flex-direction:column;align-items:stretch"});
 
       // Floor label
-      col.appendChild(el("div",{style:`font-size:10px;font-weight:800;color:#e2e8f0;text-align:center;margin-bottom:4px;text-transform:uppercase;letter-spacing:.06em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap`}, fo.label));
+      col.appendChild(el("div",{style:`font-size:10px;font-weight:800;color:var(--ps-text);text-align:center;margin-bottom:4px;text-transform:uppercase;letter-spacing:.06em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap`}, fo.label));
 
       // Tower body
       const tower = el("div",{style:"border-radius:6px;overflow:hidden;border:1px solid #1e3a2a;background:#0a1a0f"});
@@ -271,7 +271,7 @@ export function render(ctx){
 
       // Floor device total at base
       const floorTotal = floorRooms.reduce((s,r)=>s+r.count, 0);
-      col.appendChild(el("div",{style:"font-size:10px;color:#64748b;text-align:center;margin-top:4px"}, floorTotal > 0 ? `${floorTotal} device${floorTotal!==1?"s":""}` : "\u00B7"));
+      col.appendChild(el("div",{style:"font-size:10px;color:var(--ps-faint);text-align:center;margin-top:4px"}, floorTotal > 0 ? `${floorTotal} device${floorTotal!==1?"s":""}` : "\u00B7"));
 
       towerWrap.appendChild(col);
     }
@@ -284,7 +284,7 @@ export function render(ctx){
         count: objects.filter(o=>o.room===room).length,
       }));
       const col = el("div",{style:"flex:1;min-width:120px;display:flex;flex-direction:column;align-items:stretch"});
-      col.appendChild(el("div",{style:"font-size:10px;font-weight:800;color:#e2e8f0;text-align:center;margin-bottom:4px;text-transform:uppercase;letter-spacing:.06em"}, "All Rooms"));
+      col.appendChild(el("div",{style:"font-size:10px;font-weight:800;color:var(--ps-text);text-align:center;margin-bottom:4px;text-transform:uppercase;letter-spacing:.06em"}, "All Rooms"));
       const tower = el("div",{style:"border-radius:6px;overflow:hidden;border:1px solid #1e3a2a;background:#0a1a0f"});
       for(let i = 0; i < allRooms.length; i++){
         const r = allRooms[i];
@@ -424,9 +424,9 @@ export function render(ctx){
       row.addEventListener("mouseenter", ()=>{ row.style.background = "rgba(255,255,255,0.04)"; });
       row.addEventListener("mouseleave", ()=>{ row.style.background = ""; });
 
-      const arrow = el("span",{style:"display:inline-block;width:14px;color:#52b788;font-size:10px"},
+      const arrow = el("span",{style:"display:inline-block;width:14px;color:var(--ps-text-accent);font-size:10px"},
         isExpandable ? "\u25B6" : "\u00B7");
-      const keySpan = el("span",{style:"color:#52b788;font-weight:600"}, key);
+      const keySpan = el("span",{style:"color:var(--ps-text-accent);font-weight:600"}, key);
       const preview = el("span",{class:"muted",style:"margin-left:6px"});
 
       if(!isExpandable){
@@ -441,7 +441,7 @@ export function render(ctx){
       row.appendChild(keySpan);
       row.appendChild(preview);
 
-      const detail = el("div",{style:"display:none;margin-left:18px;padding:4px 8px;background:#0a1a0f;border-left:2px solid #253e2e;border-radius:0 4px 4px 0;margin-bottom:4px;max-height:200px;overflow:auto;white-space:pre-wrap;word-break:break-all;color:#94a3b8"});
+      const detail = el("div",{style:"display:none;margin-left:18px;padding:4px 8px;background:#0a1a0f;border-left:2px solid #253e2e;border-radius:0 4px 4px 0;margin-bottom:4px;max-height:200px;overflow:auto;white-space:pre-wrap;word-break:break-all;color:var(--ps-muted)"});
 
       if(isExpandable){
         let loaded = false;

@@ -138,11 +138,11 @@ const _cardStyle = "background:#0a1f14;border:1px solid #1a4228;border-radius:8p
 export function inviteCard(host, opts = {}) {
   const el = host.el;
   if (_claim.done) {
-    const note = el("div", { "data-invite": "claimed", style: _cardStyle + ";font-size:12px;color:#a7f3d0;line-height:1.55;display:flex;gap:8px;align-items:flex-start" },
+    const note = el("div", { "data-invite": "claimed", style: _cardStyle + ";font-size:12px;color:var(--ps-text-mint);line-height:1.55;display:flex;gap:8px;align-items:flex-start" },
       [el("div", { style: "flex:1" }, "✓ PadSpan Pro is on for a year. Your key is also on its way to " + _claim.done + ".")]);
     if (typeof opts.onClose === "function") {
       const x = el("button", { class: "btn inline", "data-invite": "close", title: "Hide this",
-        style: "font-size:12px;padding:0 8px;color:#94a3b8" }, "✕");
+        style: "font-size:12px;padding:0 8px;color:var(--ps-muted)" }, "✕");
       x.addEventListener("click", () => opts.onClose());
       note.appendChild(x);
     }
@@ -152,29 +152,29 @@ export function inviteCard(host, opts = {}) {
   _count(host, "pro_invite_shown:" + (opts.surface === "settings" ? "settings" : "overview"), true);
   const card = el("div", { "data-invite": "card", style: _cardStyle });
   const head = el("div", { style: "display:flex;align-items:center;gap:8px;margin-bottom:4px" },
-    [el("div", { style: "font-weight:700;font-size:13px;color:#52b788" }, INVITE_TITLE)]);
+    [el("div", { style: "font-weight:700;font-size:13px;color:var(--ps-text-accent)" }, INVITE_TITLE)]);
   if (typeof opts.onLater === "function") {
     const later = el("button", { class: "btn inline", "data-invite": "later", title: "Hide this for a week",
-      style: "margin-left:auto;font-size:11px;padding:2px 8px;color:#94a3b8" }, "Later");
+      style: "margin-left:auto;font-size:11px;padding:2px 8px;color:var(--ps-muted)" }, "Later");
     later.addEventListener("click", () => { _count(host, "pro_invite_later"); opts.onLater(); });
     head.appendChild(later);
   }
   card.appendChild(head);
-  card.appendChild(el("div", { style: "font-size:12px;color:#cbd5e1;line-height:1.55" }, INVITE_BODY));
+  card.appendChild(el("div", { style: "font-size:12px;color:var(--ps-text-soft);line-height:1.55" }, INVITE_BODY));
   const until = untilText(host.settings.pro_invite_until);
-  card.appendChild(el("div", { style: "font-size:12px;color:#94a3b8;line-height:1.55;margin:4px 0 8px" },
+  card.appendChild(el("div", { style: "font-size:12px;color:var(--ps-muted);line-height:1.55;margin:4px 0 8px" },
     INVITE_TERMS + (until ? ` Open until ${until}.` : "")));
 
   const input = el("input", { type: "email", "data-invite": "email", autocomplete: "email", maxlength: "254",
     placeholder: "you@example.com",
-    style: "flex:1;min-width:180px;max-width:300px;box-sizing:border-box;background:#0a150e;border:1px solid #2d5a3d;" +
-      "border-radius:6px;color:#e2e8f0;padding:5px 8px;font-size:13px" });
+    style: "flex:1;min-width:180px;max-width:300px;box-sizing:border-box;background:var(--ps-bg);border:1px solid #2d5a3d;" +
+      "border-radius:6px;color:var(--ps-text);padding:5px 8px;font-size:13px" });
   input.value = _claim.email;
   input.addEventListener("input", () => { _claim.email = input.value; });
   const go = el("button", { class: "btn inline", "data-invite": "claim",
-    style: "background:#0a2a1a;border-color:#52b788;color:#52b788;font-weight:700;font-size:12px" },
+    style: "background:#0a2a1a;border-color:var(--ps-accent-line);color:var(--ps-text-accent);font-weight:700;font-size:12px" },
     _claim.busy ? "Claiming…" : INVITE_BUTTON);
-  const no = el("button", { class: "btn inline", "data-invite": "decline", style: "color:#94a3b8;font-size:12px" }, "No thanks");
+  const no = el("button", { class: "btn inline", "data-invite": "decline", style: "color:var(--ps-muted);font-size:12px" }, "No thanks");
   if (_claim.busy) { go.disabled = true; input.disabled = true; no.disabled = true; }
 
   const claim = async () => {
@@ -217,7 +217,7 @@ export function inviteCard(host, opts = {}) {
   card.appendChild(el("div", { class: "muted", style: "font-size:11px;margin-top:4px" },
     INVITE_EMAIL_NOTE + " " + INVITE_FINAL_NOTE));
   if (_claim.error) {
-    card.appendChild(el("div", { "data-invite": "error", style: "font-size:12px;color:#f87171;margin-top:6px;line-height:1.5" }, _claim.error));
+    card.appendChild(el("div", { "data-invite": "error", style: "font-size:12px;color:var(--ps-text-bad);margin-top:6px;line-height:1.5" }, _claim.error));
   }
   return card;
 }
@@ -232,19 +232,19 @@ export function testerCard(host, { onSignUp, onNo, onClose }) {
   _count(host, "free_pro_card_shown", true);
   const card = el("div", { "data-tester-card": "card", style: _cardStyle });
   const close = el("button", { class: "btn inline", "data-tester-card": "close", title: "Hide this",
-    style: "margin-left:auto;font-size:12px;padding:0 8px;color:#94a3b8" }, "✕");
+    style: "margin-left:auto;font-size:12px;padding:0 8px;color:var(--ps-muted)" }, "✕");
   close.addEventListener("click", () => { _count(host, "free_pro_card_no"); onClose(); });
   card.appendChild(el("div", { style: "display:flex;align-items:center;gap:8px;margin-bottom:4px" }, [
-    el("div", { style: "font-weight:700;font-size:13px;color:#52b788" }, TESTER_CARD_TITLE), close]));
-  card.appendChild(el("div", { style: "font-size:12px;color:#cbd5e1;line-height:1.55" }, testerCardBody()));
+    el("div", { style: "font-weight:700;font-size:13px;color:var(--ps-text-accent)" }, TESTER_CARD_TITLE), close]));
+  card.appendChild(el("div", { style: "font-size:12px;color:var(--ps-text-soft);line-height:1.55" }, testerCardBody()));
   if (s.telemetry_enabled !== true) {
-    card.appendChild(el("div", { "data-tester-card": "report-off", style: "font-size:12px;color:#94a3b8;line-height:1.55;margin-top:4px" },
+    card.appendChild(el("div", { "data-tester-card": "report-off", style: "font-size:12px;color:var(--ps-muted);line-height:1.55;margin-top:4px" },
       TESTER_CARD_REPORT_OFF));
   }
   const yes = el("button", { class: "btn inline", "data-tester-card": "yes",
-    style: "background:#0a2a1a;border-color:#52b788;color:#52b788;font-weight:700" }, TESTER_CARD_BUTTON);
+    style: "background:#0a2a1a;border-color:var(--ps-accent-line);color:var(--ps-text-accent);font-weight:700" }, TESTER_CARD_BUTTON);
   yes.addEventListener("click", () => onSignUp());
-  const no = el("button", { class: "btn inline", "data-tester-card": "no", style: "color:#94a3b8" }, "No thanks");
+  const no = el("button", { class: "btn inline", "data-tester-card": "no", style: "color:var(--ps-muted)" }, "No thanks");
   no.addEventListener("click", () => { _count(host, "free_pro_card_no"); onNo(); });
   card.appendChild(el("div", { style: "display:flex;gap:8px;flex-wrap:wrap;margin-top:8px" }, [yes, no]));
   return card;

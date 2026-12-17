@@ -26,16 +26,16 @@ const { t, tn } = await import(`./i18n.js${new URL(import.meta.url).search}`)
   .catch(() => ({ t: _fill, tn: (n, one, other, v) => _fill(n === 1 ? one : other, { n, ...v }) }));
 
 const S = {
-  card: "background:#0a150e;border:1px solid #1b3526;border-radius:10px;padding:10px 12px;margin-top:10px",
+  card: "background:var(--ps-bg);border:1px solid var(--ps-line);border-radius:10px;padding:10px 12px;margin-top:10px",
   h: "font-size:14px;font-weight:700;margin-bottom:4px",
   sub: "font-size:13px;font-weight:700;margin-top:10px",
   muted: "font-size:12px;color:#90a4ae",
-  warn: "font-size:12px;color:#fbbf24",
-  bad: "font-size:12px;color:#f87171;font-weight:600",
+  warn: "font-size:12px;color:var(--ps-text-warn)",
+  bad: "font-size:12px;color:var(--ps-text-bad);font-weight:600",
   row: "display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px",
-  item: "border-top:1px solid #1b3526;padding:8px 0",
-  btn: "background:#13251a;color:#e2e8f0;border:1px solid #2d5a3d;border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer",
-  primary: "background:#2d6a4f;color:#fff;border:1px solid #52b788;border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer",
+  item: "border-top:1px solid var(--ps-line);padding:8px 0",
+  btn: "background:#13251a;color:var(--ps-text);border:1px solid #2d5a3d;border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer",
+  primary: "background:#2d6a4f;color:#fff;border:1px solid var(--ps-accent-line);border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer",
   danger: "background:#7f1d1d;color:#fff;border:1px solid #dc2626;border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer",
   confirm: "background:#0d1f14;border:1px solid #2d5a3d;border-radius:8px;padding:8px;margin-top:6px",
 };

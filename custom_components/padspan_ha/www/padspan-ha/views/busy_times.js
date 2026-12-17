@@ -140,7 +140,7 @@ export function render(ctx) {
 function _paintDayBtns(btnEls, days) {
   btnEls.forEach((b, i) => {
     b.style.cssText = days[i] === _days
-      ? "background:#3a1a0a;border-color:#f59e0b;color:#f59e0b"
+      ? "background:#3a1a0a;border-color:var(--ps-amber-line);color:var(--ps-text-amber)"
       : "";
   });
 }

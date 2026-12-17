@@ -131,12 +131,12 @@ export function render(ctx){
           const followBtn = (() => {
             if(!followKey) return null;
             const isF = ctx.actions.followedHas(followKey);
-            const btn = el("button",{class:"btn tiny", style: isF ? "background:#1a3a2a;border-color:#52b788;color:#52b788" : ""}, isF ? "Following" : "Follow");
+            const btn = el("button",{class:"btn tiny", style: isF ? "background:#1a3a2a;border-color:var(--ps-accent-line);color:var(--ps-text-accent)" : ""}, isF ? "Following" : "Follow");
             btn.addEventListener("click",()=>{
               ctx.actions.followedToggle(followKey);
               const nowF = ctx.actions.followedHas(followKey);
               btn.textContent = nowF ? "Following" : "Follow";
-              btn.style.cssText = nowF ? "background:#1a3a2a;border-color:#52b788;color:#52b788" : "";
+              btn.style.cssText = nowF ? "background:#1a3a2a;border-color:var(--ps-accent-line);color:var(--ps-text-accent)" : "";
             });
             return btn;
           })();
@@ -148,7 +148,7 @@ export function render(ctx){
             ctx.actions.showObjectDetail(detailObj);
           });
 
-          return el("div",{class:"item",style:"display:flex;align-items:center;gap:6px;padding:4px 0;border-bottom:1px solid #1b3526;overflow:hidden"},[
+          return el("div",{class:"item",style:"display:flex;align-items:center;gap:6px;padding:4px 0;border-bottom:1px solid var(--ps-line);overflow:hidden"},[
             el("div",{style:"flex:1;min-width:0;overflow:hidden"},[
               // The name and its RSSI run on as one line of text: in a narrow
               // card the name has the whole first line and the RSSI follows

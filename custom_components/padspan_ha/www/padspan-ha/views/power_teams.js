@@ -44,14 +44,14 @@ export function choices(states){
 // onOffer / onBuy: the usage report's add-on funnel (settings.js): Advanced smart lighting offered here, its link opened.
 export function powerTeamsSection(ctx, el, { lightingPrice = "", addonsUrl = "", onOffer = null, onBuy = null } = {}){
   const box = el("div", { "data-focus-part": "power_teams", style: "margin-top:14px;padding-top:12px;border-top:1px solid #1e3a2a" });
-  box.appendChild(el("div", { style: "font-weight:600;font-size:14px;color:#e2e8f0;margin-bottom:4px" }, "💡 Power teams"));
-  box.appendChild(el("div", { style: "font-size:11px;color:#94a3b8;line-height:1.5;margin-bottom:8px" },
+  box.appendChild(el("div", { style: "font-weight:600;font-size:14px;color:var(--ps-text);margin-bottom:4px" }, "💡 Power teams"));
+  box.appendChild(el("div", { style: "font-size:11px;color:var(--ps-muted);line-height:1.5;margin-bottom:8px" },
     "Smart colour bulbs in sockets fed by a wall dimmer or switch. A team makes them one light in Home Assistant: turning it on puts the power on at full, " +
     "waits for the bulbs to start, then sets their brightness and colour. Turning it off cuts the power. The wall button still works, and a dimmer held " +
     "to a level at the wall sets how bright the bulbs go. With “Follow the day” the light is cool and bright at midday, warm in the evening and dim at night. " +
     "Lights that always have power (LED strings on their own supply) can be a team with no power source: they then switch and change colour as one, " +
     "and one of them switched by an automation takes the others with it."));
-  const body = el("div"), note = el("div", { style: "font-size:11px;color:#94a3b8;margin-top:6px" });
+  const body = el("div"), note = el("div", { style: "font-size:11px;color:var(--ps-muted);margin-top:6px" });
   box.appendChild(body);
   box.appendChild(note);
   const admin = !!(ctx.hass && ctx.hass.user && ctx.hass.user.is_admin);
@@ -65,7 +65,7 @@ export function powerTeamsSection(ctx, el, { lightingPrice = "", addonsUrl = "",
     const b = w.querySelector("button");
     if (b) b.disabled = dirty;
     let why = w.querySelector("[data-twin-wait]");
-    if (dirty && !why) { why = el("span", { "data-twin-wait": "1", style: "color:#94a3b8" }, "Save or discard your changes first"); w.appendChild(why); }
+    if (dirty && !why) { why = el("span", { "data-twin-wait": "1", style: "color:var(--ps-muted)" }, "Save or discard your changes first"); w.appendChild(why); }
     if (why) why.hidden = !dirty;
   };
   const edited = () => { if (!dirty) { dirty = true; twinLines.forEach(holdTwin); } };
@@ -77,7 +77,7 @@ export function powerTeamsSection(ctx, el, { lightingPrice = "", addonsUrl = "",
   function teamBox(t, i){
     const b = el("div", { "data-team": String(i), style: "border:1px solid #1e3a2a;border-radius:8px;padding:8px 10px;margin-top:8px" });
     const row = (label, node) => b.appendChild(el("div", { style: "display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:6px" },
-      [el("span", { style: "color:#cbd5e1;font-size:13px;min-width:130px" }, label), node]));     // returns the row
+      [el("span", { style: "color:var(--ps-text-soft);font-size:13px;min-width:130px" }, label), node]));     // returns the row
     const name = el("input", { type: "text", class: "input", value: t.name || "", placeholder: "Bedroom lights", maxlength: "60" });
     name.addEventListener("input", () => { t.name = name.value; });
     row("Name", name);
@@ -114,14 +114,14 @@ export function powerTeamsSection(ctx, el, { lightingPrice = "", addonsUrl = "",
       const cb = el("input", { type: "checkbox", ...data });
       cb.checked = on;
       cb.addEventListener("change", () => { change(cb.checked); edited(); drawLights(); });
-      return el("label", { style: "display:flex;align-items:center;gap:6px;font-size:12px;color:#e2e8f0;cursor:pointer" }, [cb, el("span", {}, words)]);
+      return el("label", { style: "display:flex;align-items:center;gap:6px;font-size:12px;color:var(--ps-text);cursor:pointer" }, [cb, el("span", {}, words)]);
     };
     // Each light is in the team one way: a bulb it switches, or a light that only shares its colour. Ticked in one list,
     // it leaves the other.
     function drawLights(){
       const at = [list, onlyList].map(n => n.scrollTop || 0);          // ticking one far down a long list stays there
       for (const n of [list, onlyList]) while (n.firstChild) n.removeChild(n.firstChild);
-      if (!pick.bulbs.length) list.appendChild(el("div", { style: "font-size:12px;color:#94a3b8" }, "No colour lights found in Home Assistant yet."));
+      if (!pick.bulbs.length) list.appendChild(el("div", { style: "font-size:12px;color:var(--ps-muted)" }, "No colour lights found in Home Assistant yet."));
       for (const [eid, words] of bulbs) {
         if (!only(eid)) list.appendChild(tick({ "data-bulb": eid }, inTeam(eid), words, (on) => { t.bulbs = on ? [...(t.bulbs || []), eid] : (t.bulbs || []).filter(x => x !== eid); }));
         if (inTeam(eid)) continue;
@@ -137,7 +137,7 @@ export function powerTeamsSection(ctx, el, { lightingPrice = "", addonsUrl = "",
         for (const [p, w] of pick.power) if (p !== eid && (p === c.power || !dup(p))) feed.appendChild(el("option", { value: p }, w));
         feed.value = c.power || "";
         feed.addEventListener("change", () => { c.power = feed.value; edited(); });
-        onlyList.appendChild(el("div", { style: "display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:2px 0 6px 22px;font-size:12px;color:#94a3b8" }, [el("span", {}, "Powered by"), feed]));
+        onlyList.appendChild(el("div", { style: "display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:2px 0 6px 22px;font-size:12px;color:var(--ps-muted)" }, [el("span", {}, "Powered by"), feed]));
       }
       for (const n of onlyRow) showRow(n, !!(t.colour_only || []).length);
       [list, onlyList].forEach((n, i) => { n.scrollTop = at[i]; });
@@ -151,7 +151,7 @@ export function powerTeamsSection(ctx, el, { lightingPrice = "", addonsUrl = "",
       if (w) b.appendChild(w);
     }
     row("Same colour, own on and off", onlyList);
-    b.appendChild(el("div", { style: "font-size:11px;color:#94a3b8;margin-top:4px;line-height:1.45" }, ONLY_WHY));
+    b.appendChild(el("div", { style: "font-size:11px;color:var(--ps-muted);margin-top:4px;line-height:1.45" }, ONLY_WHY));
     const bright = el("input", { type: "checkbox", "data-colour-brightness": "1" });
     bright.checked = t.colour_brightness === true;
     bright.addEventListener("change", () => { t.colour_brightness = bright.checked; });
@@ -168,7 +168,7 @@ export function powerTeamsSection(ctx, el, { lightingPrice = "", addonsUrl = "",
       const [lo, hi] = limits[key] || [1, 9000];
       const inp = el("input", { type: "number", class: "input", min: String(lo), max: String(hi), step: unit === "K" ? "50" : "1", value: String(t.curve[key]), "data-curve": key, style: "width:90px;box-sizing:content-box" });
       inp.addEventListener("change", () => { const v = Number(inp.value); if (Number.isFinite(v)) t.curve[key] = Math.max(lo, Math.min(hi, Math.round(v))); inp.value = String(t.curve[key]); });
-      curve.appendChild(el("label", { style: "display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:#cbd5e1" }, [el("span", {}, words), el("span", {}, [inp, ` ${unit}`])]));
+      curve.appendChild(el("label", { style: "display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--ps-text-soft)" }, [el("span", {}, words), el("span", {}, [inp, ` ${unit}`])]));
     }
     b.appendChild(curve);
     const l = t.id ? live[t.id] : null;
@@ -198,9 +198,9 @@ export function powerTeamsSection(ctx, el, { lightingPrice = "", addonsUrl = "",
   // no way to make, change or remove one (power_teams_set refuses it). They keep switching as one light each.
   function lockedBox(t){
     const l = t.id ? live[t.id] : null;
-    return el("div", { "data-team": t.id || "", style: "border:1px solid #1e3a2a;border-radius:8px;padding:8px 10px;margin-top:6px;font-size:12px;color:#cbd5e1" }, [
-      el("div", { style: "font-weight:600;color:#e2e8f0" }, t.name || "A team"),
-      el("div", { style: "color:#94a3b8;margin-top:2px" }, (t.power ? `Power: ${t.power}. ` : "No power source. ") + `Bulbs: ${(t.bulbs || []).join(", ") || "none"}.`
+    return el("div", { "data-team": t.id || "", style: "border:1px solid #1e3a2a;border-radius:8px;padding:8px 10px;margin-top:6px;font-size:12px;color:var(--ps-text-soft)" }, [
+      el("div", { style: "font-weight:600;color:var(--ps-text)" }, t.name || "A team"),
+      el("div", { style: "color:var(--ps-muted);margin-top:2px" }, (t.power ? `Power: ${t.power}. ` : "No power source. ") + `Bulbs: ${(t.bulbs || []).join(", ") || "none"}.`
         + ((t.colour_only || []).length ? ` Same colour, own on and off: ${t.colour_only.map(c => c.light).join(", ")}.` : "")
         + (l ? ` Now: ${PHASE[l.phase] || l.phase}.` : "")),
     ]);
@@ -210,22 +210,22 @@ export function powerTeamsSection(ctx, el, { lightingPrice = "", addonsUrl = "",
     while (body.firstChild) body.removeChild(body.firstChild);
     if (!lighting) {
       teams.forEach((t) => body.appendChild(lockedBox(t)));
-      body.appendChild(el("div", { "data-team-lighting": "locked", style: "font-size:11px;color:#94a3b8;margin-top:8px;line-height:1.5" },
+      body.appendChild(el("div", { "data-team-lighting": "locked", style: "font-size:11px;color:var(--ps-muted);margin-top:8px;line-height:1.5" },
         "Power teams are part of the Advanced smart lighting add-on" + (lightingPrice ? ` (${lightingPrice})` : "")
         + ", with PadSpan Pro: making, changing and removing a team, following the day, Sleep and the wake-up."
         + (teams.length ? " The teams already made keep switching: on, off, dimming, the power and each bulb." : "")));
       if (typeof onOffer === "function") onOffer();
       if (addonsUrl) {
         const get = el("a", { "data-team-lighting": "offer", href: addonsUrl, target: "_blank", rel: "noopener",
-          style: "display:inline-block;margin-top:6px;font-size:12px;font-weight:700;color:#fbbf24" }, "Get Advanced smart lighting");
+          style: "display:inline-block;margin-top:6px;font-size:12px;font-weight:700;color:var(--ps-text-warn)" }, "Get Advanced smart lighting");
         if (typeof onBuy === "function") get.addEventListener("click", () => onBuy());
         body.appendChild(get);
       }
       return;
     }
-    if (!teams.length) body.appendChild(el("div", { style: "font-size:12px;color:#94a3b8" }, "No team yet."));
+    if (!teams.length) body.appendChild(el("div", { style: "font-size:12px;color:var(--ps-muted)" }, "No team yet."));
     teams.forEach((t, i) => body.appendChild(teamBox(t, i)));
-    if (!admin) { body.appendChild(el("div", { style: "font-size:11px;color:#94a3b8;margin-top:6px" }, "An administrator makes and changes teams.")); return; }
+    if (!admin) { body.appendChild(el("div", { style: "font-size:11px;color:var(--ps-muted);margin-top:6px" }, "An administrator makes and changes teams.")); return; }
     const add = el("button", { type: "button", class: "btn inline", "data-add": "1", style: "margin-top:8px" }, "+ Add a team");
     add.addEventListener("click", () => { edited(); teams.push({ name: "", power: "", bulbs: [], off: "bulbs", adaptive: true, curve: { ...defaults } }); draw(); });
     const save = el("button", { type: "button", class: "btn", "data-save": "1", style: "margin:8px 0 0 8px" }, "Save");

@@ -161,7 +161,7 @@ export function sampleLine(ctx) {
   if (st.dataMode !== "sample") { st._fqSampleStep = null; return null; }
   const { el } = ctx.helpers;
   const box = el("div", { "data-first-question": "sample", style: "display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px;padding:10px 12px;background:#0f2a1a;border:1px solid #2d5a3d;border-radius:8px" });
-  box.appendChild(el("span", { style: "font-size:13px;color:#e2e8f0;flex:1;min-width:12em" }, SAMPLE_WORDS()[key]));
+  box.appendChild(el("span", { style: "font-size:13px;color:var(--ps-text);flex:1;min-width:12em" }, SAMPLE_WORDS()[key]));
   const go = el("button", { class: "btn inline primary", "data-first-question": "sample-go" }, t("Back to my house"));
   go.addEventListener("click", async () => {
     go.disabled = true;
@@ -191,7 +191,7 @@ function answers(ctx, order, onChange, attr) {
       onChange(order);
     });
     box.appendChild(el("label", { "data-purpose-row": k,
-      style: "display:flex;align-items:center;gap:10px;min-height:36px;padding:2px 4px;font-size:14px;color:#e2e8f0;cursor:pointer" }, [c, labels[k]]));
+      style: "display:flex;align-items:center;gap:10px;min-height:36px;padding:2px 4px;font-size:14px;color:var(--ps-text);cursor:pointer" }, [c, labels[k]]));
   }
   return box;
 }
@@ -202,8 +202,8 @@ export function askCard(ctx) {
   const { el } = ctx.helpers;
   const order = [];
   const card = el("div", { "data-first-question": "card", style: "margin:0 0 12px;padding:12px 14px;background:#0f2a1a;border:1px solid #2d5a3d;border-radius:8px" });
-  card.appendChild(el("div", { style: "font-weight:700;font-size:15px;color:#e2e8f0" }, QUESTION()));
-  card.appendChild(el("div", { style: "font-size:12px;color:#94a3b8;margin-top:2px" },
+  card.appendChild(el("div", { style: "font-weight:700;font-size:15px;color:var(--ps-text)" }, QUESTION()));
+  card.appendChild(el("div", { style: "font-size:12px;color:var(--ps-muted);margin-top:2px" },
     t("Tick any. Each opens its own first step, and Settings → Appearance changes it later.")));
   const start = el("button", { class: "btn inline primary", "data-first-question": "start" }, t("Start"));
   start.disabled = true;
@@ -218,7 +218,7 @@ export function askCard(ctx) {
     const first = order[0];
     if (await save({ purpose: order.slice() })) openStep(ctx, first);
   });
-  const skip = el("button", { class: "btn inline", "data-first-question": "skip", style: "color:#94a3b8" }, t("Skip"));
+  const skip = el("button", { class: "btn inline", "data-first-question": "skip", style: "color:var(--ps-muted)" }, t("Skip"));
   skip.addEventListener("click", () => { save({ purpose_ask: "skipped" }); });
   card.appendChild(el("div", { style: "display:flex;gap:8px;flex-wrap:wrap" }, [start, skip]));
   return card;
@@ -229,17 +229,17 @@ export function nextCard(ctx) {
   const steps = nextSteps(ctx.state.settings, ctx.state);
   if (!steps.length) return null;
   const { el } = ctx.helpers;
-  const box = el("div", { "data-first-question": "next", style: "margin:0 0 8px;font-size:12px;color:#cbd5e1;line-height:1.55" });
-  box.appendChild(el("div", { style: "font-weight:700;color:#52b788;margin-bottom:2px" }, t("Your next steps")));
+  const box = el("div", { "data-first-question": "next", style: "margin:0 0 8px;font-size:12px;color:var(--ps-text-soft);line-height:1.55" });
+  box.appendChild(el("div", { style: "font-weight:700;color:var(--ps-text-accent);margin-bottom:2px" }, t("Your next steps")));
   for (const s of steps) {
     if (s.tip) {
       // The tip's {path} as a link to the wall screen's page.
       const [before, after = ""] = s.tip.split("\u0000");
       box.appendChild(el("div", { "data-next": s.id }, [`${s.label}: ${before}`,
-        el("a", { href: s.link, target: "_blank", rel: "noopener", "data-next-link": s.id, style: "color:#5eead4" }, s.link), after]));
+        el("a", { href: s.link, target: "_blank", rel: "noopener", "data-next-link": s.id, style: "color:var(--ps-text-teal)" }, s.link), after]));
       continue;
     }
-    const b = el("span", { "data-next": s.id, ...(ctx.helpers.asButton || {}), style: "cursor:pointer;color:#5eead4;text-decoration:underline;margin-right:12px" }, s.label);
+    const b = el("span", { "data-next": s.id, ...(ctx.helpers.asButton || {}), style: "cursor:pointer;color:var(--ps-text-teal);text-decoration:underline;margin-right:12px" }, s.label);
     b.addEventListener("click", () => s.open(ctx));
     box.appendChild(b);
   }

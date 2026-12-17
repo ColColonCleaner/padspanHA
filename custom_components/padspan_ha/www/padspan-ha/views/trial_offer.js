@@ -233,18 +233,18 @@ export function trialOfferCard(host, surface, opts = {}) {
   ]);
   if (typeof opts.onDismiss === "function") {
     const x = el("button", { class: "btn inline", "data-trial": "dismiss", title: "Hide this",
-      style: "margin-left:auto;font-size:11px;padding:2px 8px;color:#94a3b8" }, "Not now");
+      style: "margin-left:auto;font-size:11px;padding:2px 8px;color:var(--ps-muted)" }, "Not now");
     x.addEventListener("click", () => opts.onDismiss());
     head.appendChild(x);
   }
   card.appendChild(head);
-  card.appendChild(el("div", { "data-trial": "pitch", style: "font-size:12px;color:#cbd5e1;line-height:1.55;margin:4px 0 8px" },
+  card.appendChild(el("div", { "data-trial": "pitch", style: "font-size:12px;color:var(--ps-text-soft);line-height:1.55;margin:4px 0 8px" },
     trialPitch(surface, opts.feature, host.settings)));
   // A host that already says it right above the card (the update banner,
   // the milestone card) passes honesty: false rather than repeat it. A
   // Bright build shows no presence, so there it is not said at all.
   if (opts.honesty !== false && trialHonestyShown(host.settings)) {
-    card.appendChild(el("div", { "data-trial": "honesty", style: "font-size:12px;color:#94a3b8;margin:-4px 0 8px" }, TRIAL_HONESTY));
+    card.appendChild(el("div", { "data-trial": "honesty", style: "font-size:12px;color:var(--ps-muted);margin:-4px 0 8px" }, TRIAL_HONESTY));
   }
 
   if (!host.isAdmin) {
@@ -252,12 +252,12 @@ export function trialOfferCard(host, surface, opts = {}) {
   } else {
     const input = el("input", { type: "email", "data-trial": "email", autocomplete: "email", maxlength: "254",
       placeholder: "you@example.com",
-      style: "flex:1;min-width:180px;max-width:300px;box-sizing:border-box;background:#0a150e;border:1px solid #2d5a3d;" +
-        "border-radius:6px;color:#e2e8f0;padding:5px 8px;font-size:13px" });
+      style: "flex:1;min-width:180px;max-width:300px;box-sizing:border-box;background:var(--ps-bg);border:1px solid #2d5a3d;" +
+        "border-radius:6px;color:var(--ps-text);padding:5px 8px;font-size:13px" });
     input.value = st.email;
     input.addEventListener("input", () => { st.email = input.value; });
     const go = el("button", { class: "btn inline", "data-trial": "start",
-      style: "background:#0a2a1a;border-color:#52b788;color:#52b788;font-weight:700;font-size:12px" },
+      style: "background:#0a2a1a;border-color:var(--ps-accent-line);color:var(--ps-text-accent);font-weight:700;font-size:12px" },
       st.busy ? "Starting…" : TRIAL_BUTTON);
     if (st.busy) { go.disabled = true; input.disabled = true; }
     // The usage report: on already, or asked for here.
@@ -313,7 +313,7 @@ export function trialOfferCard(host, surface, opts = {}) {
     input.addEventListener("keydown", (e) => { if (e.key === "Enter") start(); });
     if (optin) {
       card.appendChild(el("label", { "data-trial": "optin-row",
-        style: "display:flex;gap:6px;align-items:flex-start;font-size:12px;color:#cbd5e1;line-height:1.45;margin:0 0 8px;cursor:pointer" },
+        style: "display:flex;gap:6px;align-items:flex-start;font-size:12px;color:var(--ps-text-soft);line-height:1.45;margin:0 0 8px;cursor:pointer" },
         [optin, el("span", {}, TRIAL_OPTIN_TEXT)]));
     }
     card.appendChild(el("div", { style: "display:flex;gap:8px;flex-wrap:wrap;align-items:center" }, [input, go]));
@@ -323,7 +323,7 @@ export function trialOfferCard(host, surface, opts = {}) {
     }
   }
   if (st.error) {
-    card.appendChild(el("div", { "data-trial": "error", style: "font-size:12px;color:#f87171;margin-top:6px;line-height:1.5" }, st.error));
+    card.appendChild(el("div", { "data-trial": "error", style: "font-size:12px;color:var(--ps-text-bad);margin-top:6px;line-height:1.5" }, st.error));
   }
   if (opts.buy !== false) {
     // On the three quiet placements nobody hit a wall, so the trial button
@@ -332,7 +332,7 @@ export function trialOfferCard(host, surface, opts = {}) {
     const quiet = _QUIET_SURFACES.includes(surface);
     const buyText = "Or buy PadSpan Pro — " + proPrice()
       + (proLifetimeOpen() ? ", or for life " + proLifetimeWords() : ", or " + PRO_PASS_PRICE + " for two years");
-    const buyStyle = quiet ? "color:#94a3b8;text-decoration:underline" : "color:#fbbf24;font-weight:600;text-decoration:none";
+    const buyStyle = quiet ? "color:var(--ps-muted);text-decoration:underline" : "color:var(--ps-text-warn);font-weight:600;text-decoration:none";
     card.appendChild(el("div", { style: "font-size:11px;margin-top:6px" }, [
       // A wall screen can't close the tab a link opens: say where instead.
       newTabOk(host.kiosk)
@@ -347,7 +347,7 @@ export function trialOfferCard(host, surface, opts = {}) {
 function _startedCard(el, done, basic) {
   const days = Number(done && done.days_left);
   return el("div", { "data-trial": "started",
-    style: "padding:10px 12px;border:1px solid #2d5a3d;border-radius:8px;background:#0a1f14;margin:8px 0;font-size:12px;color:#a7f3d0;line-height:1.55" },
+    style: "padding:10px 12px;border:1px solid #2d5a3d;border-radius:8px;background:#0a1f14;margin:8px 0;font-size:12px;color:var(--ps-text-mint);line-height:1.55" },
     "✓ Your 90-day PadSpan Pro trial has started" + (Number.isFinite(days) && days > 0 ? ` (${days} days left)` : "") +
     // Basic's Mapping has no Atlas builder (review 2026-11-11, C5): say it is in Advanced mode.
     `. Start by placing your lights in Mapping → Atlas builder${basic ? " (in Advanced mode)" : ""} — drag each one to where it really hangs.` +
