@@ -344,8 +344,21 @@ def test_the_screen_sends_1024_px_for_every_target():
 
 
 def test_sample_mode_still_refuses_a_photo_read():
-    panel = (_WWW / "panel.js").read_text(encoding="utf-8")
-    assert 'if (type === "padspan_ha/house3d_from_photo") return payload.photo ? "write" : "read";' in panel
+    """tests/js/sample_estate.mjs boots the panel in Sample mode (T0389): a photo sent to be read is refused with the
+    Sample-mode message and reaches no server; the status check with no photo is not refused. With every photo call
+    taken as a read, it fails."""
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    res = subprocess.run([node, str(Path(__file__).parent / "js" / "sample_estate.mjs"), str(_WWW)],
+                         capture_output=True, text=True, encoding="utf-8", timeout=180)
+    lines = [ln for ln in (res.stdout or "").splitlines() if ln.startswith('{"cases"')]
+    assert lines, (res.stderr or "")[-3000:]
+    case = json.loads(lines[-1])["cases"].get("a photo read is refused in Sample mode, and its status check is not")
+    assert case and case.get("ok") is True, case
 
 
 def test_the_quick_kind_is_never_the_box():

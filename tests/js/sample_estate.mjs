@@ -418,6 +418,20 @@ await run("writes are refused with the Sample-mode message, through every door",
   expect(p.toasts.some(t => /Sample mode shows a sample house, so nothing can be changed/.test(t)), "the Sample-mode message was not shown");
 });
 
+// A photo sent to be read into the 3D house is work for the real house, so Sample mode refuses it; the same command
+// with no photo is the status check, a read, which is not refused (panel.js _sampleKind, T0389).
+await run("a photo read is refused in Sample mode, and its status check is not", async () => {
+  const { p, hass } = S;
+  const n = hass.log.length;
+  let err = null;
+  try { await p._callWS({ type: "padspan_ha/house3d_from_photo", photo: "data:image/jpeg;base64,AAAA" }); } catch (e) { err = e; }
+  expect(err && err.code === "sample_mode", "a photo read was not refused");
+  expect(hass.log.length === n, "a refused photo read reached Home Assistant");
+  let err2 = null;
+  try { await p._callWS({ type: "padspan_ha/house3d_from_photo" }); } catch (e) { err2 = e; }
+  expect(!(err2 && err2.code === "sample_mode"), "the status check was refused as a write");
+});
+
 await run("back to Live: the real house reloads and nothing of the sample one is left", async () => {
   const { p, hass } = S;
   const imports = houseImports;

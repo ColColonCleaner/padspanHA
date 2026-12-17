@@ -44,6 +44,7 @@ _CASES = [
     "rendering every view in Sample mode sends Home Assistant no write and nothing about the house",
     "Basic focused links in Sample mode: the part opens, Basic stays Basic, and nothing reaches Home Assistant",
     "writes are refused with the Sample-mode message, through every door",
+    "a photo read is refused in Sample mode, and its status check is not",
     "back to Live: the real house reloads and nothing of the sample one is left",
     "Bright: Sample mode shows the sample house the same way, and writes nothing",
     "the house could not load: the small demo house, and writes still refused",
