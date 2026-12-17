@@ -173,8 +173,12 @@ def digest(rows: list[Any]) -> str:
 # a fingerprint neighbour's weight fell with the 8th power of its RMS distance
 # (calibration_store.knn_weight): every room, confidence, solver position and candidate
 # of the walk is what it was (compared row by row), and only the fingerprint's position
-# moved, in all 120 rows. With the three settings off, the pipeline must give exactly this.
-GOLDEN_0_38_164 = "0a26282bfc573d43e9e23b63430be332911c65636518e6310b9175d70fb9cb83"
+# moved, in all 120 rows, and once more when the model's query took each receiver whose
+# grace still holds its last real reading (presence_coordinator._KNN_QUERY_HELD, Projects
+# T0389 A198): every room, confidence, solver position and candidate is what it was, and
+# the fingerprint's position moved in 56 of 120 rows, with the same median error against
+# the walk's true places. With the three settings off, the pipeline must give exactly this.
+GOLDEN_0_38_164 = "5bd626ffcf910da0e7b55bc26380f31af58046d2b973180e195d216bbe6c88e5"
 
 
 def test_settings_off_give_exactly_what_0_38_164_gave():
@@ -215,8 +219,13 @@ def test_the_trained_model_draws_the_dot_and_the_solve_only_where_it_has_none():
     assert c._drawn_position("walker") is c._spatial_position["walker"]
 
 
-def test_each_setting_on_does_something():
-    assert digest(walk(make_coord({"positioning_unsure": True}))) != GOLDEN_0_38_164
+def test_pick_better_on_changes_the_walk_and_unsure_on_leaves_it():
+    # Unsure leaves this walk as it is. Its few_scanners rule counts the receivers whose grace holds a reading
+    # (_live_fresh), and every poll of the walk keeps three or more. Its far_fingerprint rule moved the walk's
+    # two-receiver polls until the model's query took held readings too (Projects T0389 A198): those polls no
+    # longer look like a poor match. test_unsure_keeps_the_room_and_says_why and
+    # test_unsure_lets_go_when_the_same_new_room_keeps_coming run the setting on cases that trigger it.
+    assert digest(walk(make_coord({"positioning_unsure": True}))) == GOLDEN_0_38_164
     c = make_coord({"positioning_pick_better": True})
     c._preferred_method = "knn"
     rows = walk(c)

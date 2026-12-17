@@ -142,7 +142,8 @@ def build_coordinator(header: dict[str, Any]):
         s: (p["x_m"], p["y_m"], p.get("floor_id", ""))
         for s, p in (header.get("pos") or {}).items()
     }
-    coord._room_centroids = {r: tuple(c) for r, c in (header.get("cent") or {}).items()}
+    # (x, y, floor), as _smooth_room reads it. A capture recorded before the header kept the floor gives an empty one.
+    coord._room_centroids = {r: (tuple(c) + ("",))[:3] for r, c in (header.get("cent") or {}).items()}
     coord._floor_bounds = dict(header.get("fb") or {})
     coord._use_metres = bool(header.get("um"))
     coord._pl_fits = dict(header.get("plf") or {})

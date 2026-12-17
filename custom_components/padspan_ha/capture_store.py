@@ -152,7 +152,8 @@ def build_header(
     }
     hdr["absz"] = {str(k): _round(v, 3)
                    for k, v in (getattr(coord, "_scanner_abs_z", None) or {}).items()}
-    hdr["cent"] = {str(r): [_round(c[0], 3), _round(c[1], 3)]
+    # Each room centre with its floor: _smooth_room reads (x, y, floor) when it weighs a move to a far room (T0389).
+    hdr["cent"] = {str(r): [_round(c[0], 3), _round(c[1], 3), str(c[2] if len(c) > 2 else "")]
                    for r, c in (getattr(coord, "_room_centroids", None) or {}).items()
                    if isinstance(c, (list, tuple)) and len(c) >= 2}
     hdr["fb"] = _jsonable(getattr(coord, "_floor_bounds", None) or {})

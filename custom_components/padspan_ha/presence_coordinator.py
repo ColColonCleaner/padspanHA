@@ -366,6 +366,10 @@ _KNN_MIN_LIVE_SCANNERS: int = 2
 # With the normalized confidence formula (mean-sq-error / REF_VARIANCE), a
 # per-scanner RMS error of ~8 dBm gives ~28% confidence, ~5 dBm gives ~50%.
 _KNN_LIVE_THRESHOLD: float = 0.15
+# The trained model's query also takes a receiver that missed this poll while its grace holds its last real reading
+# (_grace): a receiver that skips one poll then no longer leaves the query, and its stored points no longer pay the
+# missing-receiver penalty for that poll. A decayed reading never joins. Projects T0389 A198.
+_KNN_QUERY_HELD: bool = True
 # positioning_unsure: the nearest fingerprint's RSSI-shape confidence below
 # which it is a poor match — 1/(1+mean_sq/25) at 8 dB RMS per scanner, the
 # per-scanner spread calibration_store flags as high (HIGH_STD_DBM).
@@ -2879,6 +2883,9 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # display, but must not feed fingerprint (k-NN/RF) or adaptive
         # queries as if they were real measurements.
         _live_ema = {s: v for s, v in ema.items() if _miss.get(s, 0) == 0}
+        # The model's query: the live subset, and each receiver whose last real reading its grace still holds.
+        _knn_query = ({s: v for s, v in ema.items() if _miss.get(s, 0) < _grace(s)} if _KNN_QUERY_HELD
+                      else dict(_live_ema))
 
         # ── Stage 1.5 prep: read path-loss model parameters ────────────────
         # ref_power: RSSI at 1 meter (typically -59 to -65 dBm)
@@ -3564,9 +3571,9 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 _st2 = self.hass.data.get(DOMAIN, {}).get(DATA_SETTINGS)
                 _algo = ((_st2.data if _st2 else {}).get("positioning_algorithm") or "knn")
                 if _algo == "rf" and _calib.rf_trained:
-                    _knn = _calib.rf_locate(dict(_live_ema))
+                    _knn = _calib.rf_locate(dict(_knn_query))
                 else:
-                    _knn = _calib.knn_locate(dict(_live_ema))
+                    _knn = _calib.knn_locate(dict(_knn_query))
                 # Periodic debug log (first object each cycle)
                 if not hasattr(self, "_knn_log_count"):
                     self._knn_log_count = 0
