@@ -66,24 +66,32 @@ def test_the_2025_skin_colours_both_phone_bars_and_classic_keeps_its_own() -> No
     assert "background:linear-gradient(0deg,#130d06 0%,#1a120a 100%);" in _CSS[_CSS.index(".mobile-bottom-nav{"):][:200]
 
 
-def test_mapping_counts_maps_in_words_and_dates_them_readably() -> None:
-    maps = (_WWW / "views" / "maps.js").read_text(encoding="utf-8")
-    assert "map(s)`)," not in maps[maps.index("function _library("):][:1200]
-    assert '`${maps.length} map${maps.length === 1 ? "" : "s"}`' in maps
-    assert "`updated: ${_whenUpdated(m.updated)}`" in maps and "`updated: ${m.updated" not in maps
-    fn = maps[maps.index("function _whenUpdated(stamp){"):][:420]
-    # Not a time (an old store, a test's "t0"): shown as it came, never "Invalid Date".
-    assert 'if (!d || Number.isNaN(d.getTime())) return String(stamp || "");' in fn
-    assert 'toLocaleString(undefined, { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })' in fn
+@pytest.fixture(scope="module")
+def library() -> dict:
+    """tests/js/maps_library_words.mjs draws Mapping → Library (maps.js render) on the stand-in page (T0389)."""
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is not installed")
+    r = subprocess.run([node, str(_ROOT / "tests" / "js" / "maps_library_words.mjs"), str(_WWW / "views")],
+                       capture_output=True, text=True, encoding="utf-8", timeout=120)
+    lines = [ln for ln in r.stdout.strip().splitlines() if ln.startswith("{")]
+    assert lines, r.stderr[-3000:]
+    return json.loads(lines[-1])
 
 
-def test_mappings_tab_strip_fades_where_more_tabs_lie_past_its_edge() -> None:
-    maps = (_WWW / "views" / "maps.js").read_text(encoding="utf-8")
-    assert 'const tabs = el("div",{class:"tabs"}, tabDefs.map(([id,label])=>_tabBtn(id,label,activeTab,setTab)));\n  _tabsMore(tabs);' in maps.replace("\r\n", "\n")
-    fn = maps[maps.index("function _tabsMore(tabs){"):][:520]
-    assert 'tabs.classList.toggle("more-start", past > 1 && tabs.scrollLeft > 1);' in fn
-    assert 'tabs.classList.toggle("more-end", past > 1 && tabs.scrollLeft < past - 1);' in fn
-    assert 'tabs.addEventListener("scroll", mark' in fn and "new ResizeObserver(mark).observe(tabs)" in fn
+def test_mapping_counts_maps_in_words_and_dates_them_readably(library) -> None:
+    """The drawn Library counts its plans in words ("1 map", "2 maps", never "map(s)"), and gives each plan's stamp
+    as this browser's date and time; a stamp that is no time (an old store, a test's "t0") shows as it came, never
+    "Invalid Date". With the old words, or with no guard for a stamp that is no time, a case fails."""
+    words = {k: v for k, v in library["cases"].items() if k.startswith("words:")}
+    assert len(words) == 4 and all(v == "ok" for v in words.values()), words
+
+
+def test_mappings_tab_strip_fades_where_more_tabs_lie_past_its_edge(library) -> None:
+    """The drawn Mapping tab strip, wider than its box: at the start only the end fades, in the middle both edges, at
+    the end only the start, and a strip that fits fades nowhere. The fade's look is the skin's mask rules."""
+    fade = {k: v for k, v in library["cases"].items() if k.startswith("fade:")}
+    assert len(fade) == 5 and all(v == "ok" for v in fade.values()), fade
     for cls in (".tabs.more-end{", ".tabs.more-start{", ".tabs.more-start.more-end{"):
         rule = _SKIN[_SKIN.index(cls):].split("}", 1)[0]
         assert "mask-image:linear-gradient(" in rule and "-webkit-mask-image:linear-gradient(" in rule, cls

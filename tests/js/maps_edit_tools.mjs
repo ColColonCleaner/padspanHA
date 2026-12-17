@@ -163,4 +163,65 @@ for (const [complexity, step, want] of [["advanced", 2, "measure"], ["advanced",
   check("setup bar: a tool chosen draws it again, naming that tool's step", /Set the scale/.test(m || "") && /Draw the rooms/.test(r || ""), [m, r]);
 }
 
+// ── The Sub-zones tool (T0389): only with sub-zones on (settings subzones_enabled), and its panel only then ──────
+{
+  const SZ_WORDS = /Sub-zones: a named area inside a room/;
+  const off = makeCtx("advanced");
+  const root0 = maps.render(off); await flush();
+  check("sub-zones off: no Sub-zones tool", !tool(root0, "subzones"), tools(root0).map((b) => b.getAttribute("data-edit-tool")));
+  const on = makeCtx("advanced");
+  on.state.settings = { subzones_enabled: true };
+  const root1 = maps.render(on); await flush();
+  const sz = tool(root1, "subzones");
+  check("sub-zones on: the Sub-zones tool is offered", !!sz, tools(root1).map((b) => b.getAttribute("data-edit-tool")));
+  if (sz) {
+    sz.click(); await flush();
+    const root2 = maps.render(on); await flush();
+    check("sub-zones on: the tool opens its panel, lit", on.state.maps._mode === "subzones" && JSON.stringify(lit(root2)) === '["subzones"]'
+      && SZ_WORDS.test(textOf(root2)), [on.state.maps._mode, lit(root2)]);
+    // Turned off while its tool was in use: the tool and its panel go.
+    on.state.settings = { subzones_enabled: false };
+    const root3 = maps.render(on); await flush();
+    check("sub-zones turned off: neither the tool nor its panel stays", !tool(root3, "subzones") && !SZ_WORDS.test(textOf(root3)),
+      [!!tool(root3, "subzones"), SZ_WORDS.test(textOf(root3))]);
+  }
+}
+
+// ── A plan that is gone (T0389): its one-shot tool is not kept for the next plan opened ──────────────────────────
+{
+  const ctx = makeCtx("advanced");
+  ctx.state.activeMapId = "gone";
+  ctx.state.maps._openMode = "measure";
+  const root0 = maps.render(ctx); await flush();
+  check("plan gone: Edit says so and drops the tool it was opened with",
+    /No map selected/.test(textOf(root0)) && ctx.state.maps._openMode === null, [ctx.state.maps._openMode, textOf(root0).slice(0, 200)]);
+  ctx.state.activeMapId = "m1";
+  const root1 = maps.render(ctx); await flush();
+  check("plan gone: the next plan opens on its own first tool, not Measure",
+    ctx.state.maps._mode === "receivers" && JSON.stringify(lit(root1)) === '["receivers"]', [ctx.state.maps._mode, lit(root1)]);
+}
+
+// ── Measure from the 3D Stack (T0389): a plan opened to Measure carries no measurement from another plan ─────────
+{
+  const ctx = makeCtx("advanced");
+  ctx.state.dataMode = "sample";   // no scale reminder in Sample mode, so Measure opens the tool itself
+  ctx.state.mapsTab = "stack";
+  ctx.state.maps.list = [PLAN(), { ...PLAN(), id: "m2", name: "Basement" }];
+  ctx.state.maps._draftMapId = "other";
+  ctx.state.maps._measurements = [{ a: [0, 0], b: [1, 1], m: 3 }];
+  ctx.state.maps._measurePts = [[0.5, 0.5]];
+  const root = maps.render(ctx); await flush();
+  const go = all(root, (n) => n.getAttribute && n.getAttribute("data-stack-go") === "measure")[0];
+  check("stack: a plan with no placement offers Measure it", !!go, null);
+  check("stack: the old plan's measurement is still there before Measure", ctx.state.maps._measurements.length === 1,
+    ctx.state.maps._measurements);
+  if (go) {
+    go.click(); await flush();
+    const ms = ctx.state.maps;
+    const got = [ms._openMode, ms._measurements, ms._measurePts];
+    check("stack: Measure opens the plan on Measure with no measurement carried",
+      JSON.stringify(got) === JSON.stringify(["measure", [], []]), got);
+  }
+}
+
 console.log(JSON.stringify(results));

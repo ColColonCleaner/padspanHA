@@ -372,10 +372,22 @@ def test_commands_registered_and_admin():
 
 
 def test_mapping_tool_hidden_unless_on():
-    js = (ROOT / "www" / "padspan-ha" / "views" / "maps.js").read_text(encoding="utf-8")
-    assert "const _szOn = () => ctx.state.settings?.subzones_enabled === true;" in js
-    assert '...(_szOn() ? [el("button"' in js
-    assert 'ctx.state.maps._mode==="subzones" && _szOn()' in js
+    """tests/js/maps_edit_tools.mjs draws Mapping → Edit (T0389): no Sub-zones tool while sub-zones are off, the tool
+    and its panel with them on, and neither once they are turned off while the tool was in use. With the gate always
+    on, or the panel drawn with no gate, a case fails."""
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    res = subprocess.run([node, str(Path(__file__).parent / "js" / "maps_edit_tools.mjs"),
+                          str(ROOT / "www" / "padspan-ha" / "views")],
+                         capture_output=True, text=True, encoding="utf-8", timeout=120)
+    assert res.returncode == 0, res.stderr[-2000:]
+    got = json.loads(res.stdout.strip().splitlines()[-1])
+    sz = {k: v["ok"] for k, v in got.items() if k.startswith("sub-zones")}
+    assert len(sz) == 4 and all(sz.values()), sz
 
 
 # ── A sub-zone's presence sensor: Bluetooth says who, the sensor says when ──
