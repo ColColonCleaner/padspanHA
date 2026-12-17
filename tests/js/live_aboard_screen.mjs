@@ -841,4 +841,28 @@ await tryCase("glass: the ⋯ list's Glass walls line opens this screen on Glass
     opened.mode === "glass" && opened.drawn && inRoom.room && inRoom.room.name === "Den" && inRoom.placed > opened.placed, { opened, inRoom });
 });
 
+// A real wall screen, 2026-11-09: after ⟳ 90° without Fit a corner of the house dipped behind the scene row. Not zoomed
+// in, the turn frames the house again at its new angle as Fit does, so a Fit after it moves nothing (test_wall_mode.py,
+// T0389). The house is twice as wide as it is deep, so the framing at the old angle is not the new one's.
+await tryCase("turn: framed, a quarter turn frames the house as Fit does; zoomed in, it stays in", async () => {
+  const name = "turn: framed, a quarter turn frames the house as Fit does; zoomed in, it stays in";
+  const { slot } = await newSlot("scr-turn");
+  const press = async (label) => { const b = btnByText(slot, label); if (b) click(b); for (let i = 0; i < 6; i++) await settle(); return !!b; };
+  const camNow = () => { const c = S(slot).cam; return { r: c.radius, theta: c.theta, t: Array.from(c.target.toArray ? c.target.toArray() : c.target) }; };
+  const same = (a, b) => Math.abs(a.r - b.r) <= 1e-6 * Math.max(1, a.r) && a.t.every((v, i) => Math.abs(v - b.t[i]) <= 1e-6);
+  const fitOk = await press("Fit");
+  const fitted = camNow();
+  const turnOk = await press("⟳ 90°");
+  const turned = camNow();
+  await press("Fit");
+  const fitAfter = camNow();
+  // Zoomed in well past the fit: the turn keeps the zoom (it frames nothing).
+  await wheel(slot, 4);
+  const inBefore = camNow();
+  await press("⟳ 90°");
+  const inAfter = camNow();
+  check(name, fitOk && turnOk && !same(fitted, turned) && same(turned, fitAfter) && Math.abs(inAfter.r - inBefore.r) <= 1e-6 * inBefore.r,
+    { fitted, turned, fitAfter, inBefore, inAfter });
+});
+
 process.stdout.write(JSON.stringify({ cases, failures }) + "\n", () => process.exit(0));   // exit only once the result is written (a pipe holds 64 KiB)

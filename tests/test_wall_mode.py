@@ -388,12 +388,18 @@ def test_a_wall_draws_every_pixel_and_fills_its_screen():
 def test_the_90_turn_frames_the_whole_house_again_as_fit_does():
     """A real wall screen, 2026-11-09: after ⟳ 90° without Fit a corner of the house
     dipped behind the scene row. Not zoomed in, the turn frames the house again
-    at its new angle (frameFor, the band Fit uses); zoomed out, as far out again."""
-    src = (_WWW / "views" / "live_aboard.js").read_text(encoding="utf-8")
-    assert "const pts = visiblePoints(), k = cam.radius / frameFor(cam.theta, cam.phi, pts).radius;" in src
-    assert ("if (k >= 0.9) { const g = frameFor(cam.theta, cam.phi, pts); cam.target.copy(g.target); "
-            "cam.radius = Math.min(MAX_R, g.radius * Math.max(1, k)); }") in src
-    assert 'else if (name === "turn") { turnBy(Math.PI / 2); applyCam(); }' not in src
+    at its new angle (frameFor, the band Fit uses); zoomed out, as far out again.
+
+    RUN (tests/js/live_aboard_screen.mjs, its "turn:" case, T0389): after Fit, ⟳ 90° frames the house so that a Fit
+    after it moves nothing; zoomed in, the turn keeps the zoom. The old turn (no framing) fails it."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    res = subprocess.run([node, str(_WWW.parents[3] / "tests" / "js" / "live_aboard_screen.mjs"), str(_WWW)],
+                         capture_output=True, text=True, encoding="utf-8", timeout=400)
+    out = json.loads([ln for ln in res.stdout.splitlines() if ln.startswith("{")][-1])
+    got = {k: v for k, v in out["cases"].items() if k.startswith("turn:")}
+    assert len(got) == 1 and all(got.values()), [f for f in out["failures"] if f["name"].startswith("turn:")]
 
 
 def test_a_motion_sensors_reach_is_soft_light_with_no_hard_edge():

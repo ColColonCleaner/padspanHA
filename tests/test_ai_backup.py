@@ -500,5 +500,5 @@ def test_a_stair_read_that_worked_is_never_counted_failed():
     res = subprocess.run([node, str(ROOT / "tests" / "js" / "live_aboard_furnish.mjs"), str(WWW)],
                          capture_output=True, text=True, encoding="utf-8", timeout=240)
     out = json.loads([ln for ln in res.stdout.splitlines() if ln.startswith("{")][-1])
-    got = {k: v for k, v in out["cases"].items() if k.startswith("stairs:")}
-    assert len(got) == 1 and all(got.values()), [f for f in out["failures"] if f["name"].startswith("stairs:")]
+    name = "stairs: a plan read that worked is never counted failed; one that failed says so"
+    assert out["cases"].get(name) is True, [f for f in out["failures"] if f["name"] == name]
