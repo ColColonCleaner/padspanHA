@@ -19,7 +19,10 @@ A spot's loss is half its error (capped at ERR_CAP_M) and half whether the room 
 and 1 worst: a steadier number to choose by than a median or a share of few spots, both shown beside it.
 
 Kinds of radio model (radio_model.py has what "visits" is): "default" (no calibration: the settings' numbers), "lines"
-(one line per receiver, CalibrationStore.fit_path_loss), "visits" and "visits_robot" (the robot's visits in it too).
+(one line per receiver, CalibrationStore.fit_path_loss), "visits" and "visits_robot" (the robot's visits in it too),
+and "pins" (the settings' numbers with each receiver's offset tuned on the pinned beacons' error, pin_tune.py; judged
+only where asked for, with adaptive learning on). A spot that is a pin, or near one, is scored with offsets tuned
+without that pin, as every kind leaves a spot's own visits out.
 choose() keeps the kind in use unless another is clearly better on the deciding set and not worse on the other.
 """
 
@@ -30,11 +33,13 @@ import random
 import statistics
 from typing import Any, Callable
 
+from . import pin_tune as pt
 from . import radio_model as rm
 from .heldout import HELDOUT_RADIUS_M, SpatialSite
 from .quiet_errors import note as _quiet_error
 
-KINDS = ("default", "lines", "visits", "visits_robot")
+KINDS = ("default", "lines", "visits", "visits_robot", "pins")
+BASE_KINDS = KINDS[:-1]      # judged unless "pins" is asked for
 HOLD_M = HELDOUT_RADIUS_M
 ERR_CAP_M = 10.0
 MIN_RX = 3                   # the solver asks for three receivers
@@ -64,7 +69,7 @@ def score(rows: list[tuple[float | None, bool | None]]) -> dict[str, Any]:
 
 
 def judge(points: list[dict], site: SpatialSite, room_at: Callable[[float, float, str], str], *,
-          readings: list[dict] | None = None, kinds: tuple[str, ...] = KINDS,
+          readings: list[dict] | None = None, kinds: tuple[str, ...] = BASE_KINDS,
           excluded: frozenset[str] = frozenset(), leave: frozenset[str] | set[str] = frozenset()) -> dict[str, dict[str, dict]]:
     """{"own": {kind: score}, "robot": {kind: score}}. points: calibration's; readings: the robot's spots that are not
     calibration points (vacuum_findings.beacon_points), tested only, never learnt from. leave: points never tested
@@ -81,6 +86,17 @@ def judge(points: list[dict], site: SpatialSite, room_at: Callable[[float, float
     cells = {"visits": rm.cells(train, tm, lambda i: not train[i]["robot"]), "visits_robot": rm.cells(train, tm)}
     usable = [p for p in points if isinstance(p.get("x_m"), (int, float)) and isinstance(p.get("y_m"), (int, float))]
     lines = site.fit_terms(usable, excluded) if "lines" in kinds else {}
+    pin_ix = [i for i, v in enumerate(train) if v["auto"] and not v["robot"]] if "pins" in kinds else []
+    tuned: dict[frozenset[int], dict[str, tuple[float, float]]] = {}
+
+    def pin_fits(t: dict) -> dict[str, tuple[float, float]]:
+        # The pins near the spot, and the spot's own sender's, are left out of its tuning; one tuning per such set.
+        left = frozenset(i for i in pin_ix if train[i]["sender"] == t["sender"] or (
+            train[i]["floor_id"] == t["floor_id"] and math.hypot(train[i]["x_m"] - t["x_m"], train[i]["y_m"] - t["y_m"]) <= HOLD_M))
+        if left not in tuned:
+            tuned[left] = pt.fits(site, pt.tune(site, [train[i] for i in pin_ix if i not in left]))
+        return tuned[left]
+
     out: dict[str, dict[str, dict]] = {}
     for name, vs in sets.items():
         rows: dict[str, list] = {k: [] for k in kinds}
@@ -90,7 +106,8 @@ def judge(points: list[dict], site: SpatialSite, room_at: Callable[[float, float
                     and math.hypot(v["x_m"] - t["x_m"], v["y_m"] - t["y_m"]) <= HOLD_M]
             true_room = room_at(t["x_m"], t["y_m"], fl)
             for k in kinds:
-                got = site.locate(t["rx"], fl, _fits(k, near, train, tm, cells, lines, usable, t, site))
+                f = pin_fits(t) if k == "pins" else _fits(k, near, train, tm, cells, lines, usable, t, site)
+                got = site.locate(t["rx"], fl, f)
                 if got is None:
                     rows[k].append((None, False if true_room else None))
                 else:

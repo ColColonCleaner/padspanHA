@@ -1770,12 +1770,17 @@ function _roam(ctx, el, cs, calData) {
 // ── Model tab ─────────────────────────────────────────────────────────────────
 // The radio model positions use (fabric_refresh.py): what it was worked out from, and PadSpan's own test of it.
 function _radioModelLine(r) {
-  if (!r || r.why === "too_few" || !["visits", "visits_robot"].includes(r.kind)) return "";
+  if (!r || r.why === "too_few" || !["visits", "visits_robot", "pins"].includes(r.kind)) return "";
   const at = (x) => (x && x[r.by]) || {};
   const now = at(r.scores), was = at(r.before);
+  const chose = now.room_spots && r.why === "better" ? " " + t("PadSpan's own test chose it: {a} of {m} test spots in the right room, {b} before.", { a: now.rooms_right, m: now.room_spots, b: was.rooms_right }) : "";
+  // Kind "pins" (pin_tune.py, adaptive learning on): the pinned beacons teach each receiver's numbers.
+  if (r.kind === "pins") {
+    return tn(r.visits || 0, "Worked out from {n} pinned beacon: each receiver's numbers are set so that the pinned beacons are placed as near their pins as they can be.", "Worked out from {n} pinned beacons: each receiver's numbers are set so that the pinned beacons are placed as near their pins as they can be.")
+      + chose + " " + t("It is worked out again by itself as the pinned beacons' readings change, at most once an hour.");
+  }
   return tn(r.visits || 0, "Worked out from {n} stay: each beacon at each spot counts once, with its own strength.", "Worked out from {n} stays: each beacon at each spot counts once, with its own strength.")
-    + (now.room_spots && r.why === "better" ? " " + t("PadSpan's own test chose it: {a} of {m} test spots in the right room, {b} before.", { a: now.rooms_right, m: now.room_spots, b: was.rooms_right }) : "")
-    + " " + t("It is worked out again by itself after calibration, a receiver or a wall changes.");
+    + chose + " " + t("It is worked out again by itself after calibration, a receiver or a wall changes.");
 }
 
 // Held-out accuracy (heldout.py), BESIDE the estimate above, never instead:

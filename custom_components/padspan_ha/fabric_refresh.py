@@ -16,7 +16,9 @@ the walls, the receivers left out), and when that has changed and then stood sti
 again: every kind judged by the one test (fabric_judge.py, in the executor), the best kept only if it is clearly
 better than the kind in use, else the same kind made again. So any new way to change the fabric is covered without
 being told. A pinned beacon's own points every ten minutes are copies of one spot: only their number passing COPY_STEPS
-makes the model again.
+makes the model again. With adaptive learning on, the pinned beacons also teach it (kind "pins", pin_tune.py): then
+their readings are part of what it is made from, each to PIN_STEP_DB, and a change in them alone makes it again at most
+once in PIN_REMAKE_S, so the model keeps following the radio while the pins stay where they are (Projects T0389).
 
 What is in use is kept in the calibration store beside the points it came from, "radio": {"kind", "sig", "made",
 "since", "visits", "scores", "before"} and, for the visits kinds, "rx", "level" and "house". It is worked out from the
@@ -35,9 +37,10 @@ import time
 from typing import Any
 
 from . import fabric_judge as fj
+from . import pin_tune as pt
 from . import radio_model as rm
 from .calibration_store import is_beacon_auto_point
-from .const import DATA_CALIBRATION, DATA_MODEL, DOMAIN
+from .const import DATA_CALIBRATION, DATA_MODEL, DATA_SETTINGS, DOMAIN
 from .quiet_errors import note as _quiet_error
 
 _LOGGER = logging.getLogger(__name__)
@@ -51,6 +54,24 @@ COPY_STEPS = (3, 20)              # a pinned beacon's points at one spot: few, s
 SHIFT_DB = 3.0
 SHIFT_N = 0.3
 VISITS_KINDS = ("visits", "visits_robot")
+MODEL_KINDS = (*VISITS_KINDS, "pins")   # kinds with numbers of their own per receiver, kept in "rx"
+PIN_STEP_DB = 3.0                 # a pin's reading counts as changed when it crosses a step this wide
+PIN_REMAKE_S = 3600.0             # the pins' readings alone make the model again at most this often
+
+
+def learning(hass) -> bool:
+    """Adaptive learning on (Settings → Adaptive Learning)."""
+    st = hass.data.get(DOMAIN, {}).get(DATA_SETTINGS)
+    return bool((getattr(st, "data", None) or {}).get("adaptive_learning_enabled", False))
+
+
+def pins_hash(points: list[dict], excluded: frozenset[str] | set[str] = frozenset()) -> str:
+    """The pinned beacons' readings as the model learns them: each pin's visit, each receiver's median to PIN_STEP_DB."""
+    rows = sorted(repr((v["sender"], v["floor_id"], round(v["x_m"], 1), round(v["y_m"], 1),
+                        sorted((s, round(r / PIN_STEP_DB)) for s, r in v["rx"].items())))
+                  for v in rm.visits([p for p in points if is_beacon_auto_point(p.get("label"))], excluded)
+                  if v["auto"] and not v["robot"])
+    return hashlib.sha1(repr(rows).encode()).hexdigest()[:8]
 
 
 def radio(hass) -> dict[str, Any]:
@@ -89,15 +110,25 @@ def _geo_hash(mdl: Any, excluded: frozenset[str]) -> str:
     return hashlib.sha1(repr((sorted(pos.items()), walls, sorted(excluded))).encode()).hexdigest()[:12]
 
 
-def signature(st: dict, cal: Any, mdl: Any) -> str:
-    """What the model is made from, as "<points>.<geometry>". The points are read again only when the store says they
-    changed."""
+def signature(st: dict, cal: Any, mdl: Any, learn: bool = False) -> str:
+    """What the model is made from, as "<points>.<geometry>", and with learning on "<points>+<pins>.<geometry>". The
+    points are read again only when the store says they changed."""
     changes = getattr(cal, "_rf_changes", 0)
     kept = st.get("points")
     points = cal.data.get("points") or []
     if not kept or kept[0] != (changes, len(points)):
-        kept = st["points"] = ((changes, len(points)), points_hash(points))
-    return f"{kept[1]}.{_geo_hash(mdl, cal.excluded_sources())}"
+        kept = st["points"] = ((changes, len(points)), points_hash(points), None)
+    pins = ""
+    if learn:
+        if kept[2] is None:
+            kept = st["points"] = (kept[0], kept[1], pins_hash(points, cal.excluded_sources()))
+        pins = f"+{kept[2]}"
+    return f"{kept[1]}{pins}.{_geo_hash(mdl, cal.excluded_sources())}"
+
+
+def _without_pins(sig: str) -> str:
+    head, _dot, geo = str(sig).partition(".")
+    return f"{head.split('+')[0]}.{geo}"
 
 
 def watch(coord: Any) -> None:
@@ -113,9 +144,14 @@ def watch(coord: Any) -> None:
         cal, mdl = dom.get(DATA_CALIBRATION), dom.get(DATA_MODEL)
         if cal is None or mdl is None or not (cal.data.get("points") or []):
             return
-        sig = signature(st, cal, mdl)
-        if sig == radio(hass).get("sig"):
+        sig = signature(st, cal, mdl, learning(hass))
+        made = radio(hass)
+        if sig == made.get("sig"):
             st["sig"] = sig
+            return
+        # The pins' readings alone changed (learning on both times): at most once in PIN_REMAKE_S.
+        if "+" in str(made.get("sig") or "") and "+" in sig and _without_pins(sig) == _without_pins(made["sig"]) \
+                and time.time() - float(made.get("made") or 0.0) < PIN_REMAKE_S:
             return
         if sig != st.get("sig"):
             st["sig"], st["sig_at"] = sig, now
@@ -160,9 +196,13 @@ def in_use(cal: Any) -> str:
     return k if k in fj.KINDS else ("lines" if cal.path_loss_by_source() else "default")
 
 
-def work(points: list[dict], site: Any, geometry: dict, readings: list[dict], excluded: frozenset[str], current: str) -> dict:
-    """Judged and made, off the event loop, on copies only."""
-    res = fj.judge(points, site, fj.rooms(geometry), readings=readings, excluded=excluded)
+def work(points: list[dict], site: Any, geometry: dict, readings: list[dict], excluded: frozenset[str], current: str,
+         learn: bool = False) -> dict:
+    """Judged and made, off the event loop, on copies only. learn: adaptive learning on, so "pins" is judged too; off,
+    a house that used it goes back to the others as if it used the settings' numbers."""
+    kinds = fj.KINDS if learn else fj.BASE_KINDS
+    current = current if current in kinds else "default"
+    res = fj.judge(points, site, fj.rooms(geometry), readings=readings, excluded=excluded, kinds=kinds)
     kind, why = fj.choose(res, current)
     out: dict[str, Any] = {"kind": kind, "why": why, "by": fj.deciding(res),
                            "scores": {s: v.get(kind) for s, v in res.items()}, "before": {s: v.get(current) for s, v in res.items()}}
@@ -172,6 +212,15 @@ def work(points: list[dict], site: Any, geometry: dict, readings: list[dict], ex
         model = rm.solve(rm.cells(vs, tm), site)
         out.update(visits=len(vs), rx={s: [*v, rm.r_squared(vs, tm, model, s)] for s, v in model["rx"].items()},
                    level=model["level"], house=model["house"])
+    elif kind == "pins" and why != "too_few":
+        pins = pt.pin_visits(rm.visits(points, excluded))
+        tuned = pt.tune(site, pins)
+        heard = {s: sum(1 for v in pins if s in v["rx"]) for s in site.positions}
+        model = {"rx": {s: (*tuned.get(s, (0.0, site.n_exp)), heard[s]) for s in site.positions}, "level": {},
+                 "house": site.ref}
+        tm = rm.terms(pins, site)
+        out.update(visits=len(pins), rx={s: [round(v[0], 1), v[1], v[2], rm.r_squared(pins, tm, model, s)]
+                                         for s, v in model["rx"].items()}, level={}, house=site.ref)
     return out
 
 
@@ -192,13 +241,14 @@ async def async_make(coord: Any, sig: str | None = None) -> dict:
     hass = coord.hass
     dom = hass.data[DOMAIN]
     cal, mdl = dom[DATA_CALIBRATION], dom[DATA_MODEL]
-    sig = sig or signature(dom.setdefault(DATA_STATE, {"from": time.monotonic()}), cal, mdl)
+    learn = learning(hass)
+    sig = sig or signature(dom.setdefault(DATA_STATE, {"from": time.monotonic()}), cal, mdl, learn)
     old, current = dict(cal.data.get("radio") or {}), in_use(cal)
     excluded = cal.excluded_sources()
     site = coord.spatial_site(list(mdl.scanner_positions_m() or {}), walls=mdl.rf_barriers_m() or [])
     points = list(cal.data.get("points") or [])
     geometry = dict(mdl.room_geometry_m() or {})
-    got = await hass.async_add_executor_job(work, points, site, geometry, await _readings(hass), excluded, current)
+    got = await hass.async_add_executor_job(work, points, site, geometry, await _readings(hass), excluded, current, learn)
     if cal.data.get("points") is None or dom.get(DATA_CALIBRATION) is not cal:
         return {}
     geo_changed = bool(old.get("sig")) and str(old["sig"]).split(".")[-1] != sig.split(".")[-1]
@@ -214,7 +264,7 @@ async def async_make(coord: Any, sig: str | None = None) -> dict:
         new_lines = await hass.async_add_executor_job(cal.path_loss_lines)
         cal.data.setdefault("model", {})["path_loss"] = new_lines
     cal.data["radio"] = new
-    if got["kind"] in VISITS_KINDS and got["why"] != "too_few":
+    if got["kind"] in MODEL_KINDS and got["why"] != "too_few":
         cal.data.setdefault("model", {})["path_loss"] = cal.path_loss_shown(cal.data["model"].get("path_loss") or {})
     await cal.store.async_save(cal.data)
     _count(hass, got)
@@ -235,6 +285,8 @@ def _count(hass, got: dict) -> None:
         vi.count_event_daily(hass, "radio_model:visits_robot")
     elif got["kind"] == "lines":
         vi.count_event_daily(hass, "radio_model:lines")
+    elif got["kind"] == "pins":
+        vi.count_event_daily(hass, "radio_model:pins")
     else:
         vi.count_event_daily(hass, "radio_model:default")
 

@@ -322,6 +322,25 @@ class _VisitsWithout:
         return self.rm.fits(self.rm.solve(cs, self.site), self.site)
 
 
+class _PinsWithout:
+    """Kind "pins" (pin_tune.py) tuned without the pinned beacons' visits a test spot's held-out points belong to."""
+
+    def __init__(self, pts: list[dict[str, Any]], site: SpatialSite, excluded: frozenset[str]) -> None:
+        from . import pin_tune as pt  # noqa: PLC0415
+        from . import radio_model as rm  # noqa: PLC0415
+        self.pt, self.site = pt, site
+        self.pins = pt.pin_visits(rm.visits(pts, excluded))
+        at = {i: k for k, v in enumerate(self.pins) for i in v["index"]}
+        self.of = [at.get(i) for i in range(len(pts))]
+        self.done: dict[frozenset[int], dict[str, tuple[float, float]]] = {}
+
+    def fits(self, out_idx: set[int]) -> dict[str, tuple[float, float]]:
+        left = frozenset({self.of[j] for j in out_idx} - {None})
+        if left not in self.done:
+            self.done[left] = self.pt.fits(self.site, self.pt.tune(self.site, [v for k, v in enumerate(self.pins) if k not in left]))
+        return self.done[left]
+
+
 def _strongest_area(readings: dict[str, float], source_area: dict[str, str]) -> str:
     best = None
     for s, v in readings.items():
@@ -502,7 +521,8 @@ def evaluate(points: list[dict[str, Any]], *,
     tests = sample_spots(pts, spots)
     source_area = source_area or {}
     terms = site.fit_terms(pts, excluded) if site else None
-    seen_model = _VisitsWithout(pts, site, excluded) if site and site.kind in ("visits", "visits_robot") else None
+    seen_model = (_VisitsWithout(pts, site, excluded) if site and site.kind in ("visits", "visits_robot")
+                  else _PinsWithout(pts, site, excluded) if site and site.kind == "pins" else None)
 
     # Every point read once per run: its fingerprint, and where it sits.
     fps = [CalibrationStore._readings_to_map(p, excluded) for p in pts]

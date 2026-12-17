@@ -1134,7 +1134,7 @@ class CalibrationStore:
         if radio.get("kind") == "default":
             return {}
         rx, house = radio.get("rx"), radio.get("house")
-        if radio.get("kind") not in ("visits", "visits_robot") or not isinstance(rx, dict) or not isinstance(house, (int, float)):
+        if radio.get("kind") not in ("visits", "visits_robot", "pins") or not isinstance(rx, dict) or not isinstance(house, (int, float)):
             return None
         return {src: {"rssi_1m": round(house + v[0], 1), "n": float(v[1]), "points": int(v[2]), "r_squared": float(v[3])}
                 for src, v in rx.items() if isinstance(v, (list, tuple)) and len(v) >= 4}
