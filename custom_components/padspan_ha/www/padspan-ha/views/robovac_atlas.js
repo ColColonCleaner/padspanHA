@@ -224,10 +224,10 @@ const C = {
     + "flex-direction:column;align-items:flex-end;gap:8px;pointer-events:none",
   card: "box-sizing:border-box;width:236px;max-width:100%;"
     + "padding:10px 12px 12px;border-radius:14px;background:rgba(6,14,9,.95);border:1px solid rgba(120,190,155,.26);"
-    + "box-shadow:0 12px 32px rgba(0,0,0,.5);color:#e2e8f0;font:13px/1.35 Inter,system-ui,sans-serif;pointer-events:auto",
-  title: "font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#94a3b8;margin-bottom:4px",
+    + "box-shadow:0 12px 32px rgba(0,0,0,.5);color:var(--ps-text);font:13px/1.35 Inter,system-ui,sans-serif;pointer-events:auto",
+  title: "font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--ps-muted);margin-bottom:4px",
   state: "font-size:14px;font-weight:700;margin-bottom:8px",
-  run: "font-size:12px;color:#a7f3d0;margin-bottom:8px",
+  run: "font-size:12px;color:var(--ps-text-mint);margin-bottom:8px",
   list: "display:flex;flex-direction:column;gap:6px",
   // The rooms (answer.presets' room entries): as many to a line as fit, two on the card's width, a long name wrapped;
   // four lines at most (4 × 44 px and the gaps), the rest scrolled inside the row, so a house of many rooms never
@@ -237,23 +237,23 @@ const C = {
   // Vacuum, Mop, Vacuum + mop (robovac_mode.js), above Full house and the rooms: the one the robot is set to filled.
   modes: "display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 10px",
   mode: "box-sizing:border-box;flex:1 1 auto;min-width:0;min-height:44px;padding:8px 10px;border-radius:10px;cursor:pointer;"
-    + "text-align:center;font:600 13px/1.2 Inter,system-ui,sans-serif;color:#e2e8f0;background:rgba(255,255,255,.04);"
+    + "text-align:center;font:600 13px/1.2 Inter,system-ui,sans-serif;color:var(--ps-text);background:rgba(255,255,255,.04);"
     + "border:1px solid rgba(120,190,155,.26)",
   modeOn: "box-sizing:border-box;flex:1 1 auto;min-width:0;min-height:44px;padding:8px 10px;border-radius:10px;cursor:pointer;"
-    + "text-align:center;font:700 13px/1.2 Inter,system-ui,sans-serif;color:#fff;background:#2d6a4f;border:2px solid #52b788",
+    + "text-align:center;font:700 13px/1.2 Inter,system-ui,sans-serif;color:#fff;background:#2d6a4f;border:2px solid var(--ps-accent-line)",
   room: "box-sizing:border-box;flex:1 1 96px;min-width:0;min-height:44px;padding:8px 10px;border-radius:10px;cursor:pointer;"
-    + "text-align:left;overflow-wrap:anywhere;font:600 13px/1.25 Inter,system-ui,sans-serif;color:#e2e8f0;"
+    + "text-align:left;overflow-wrap:anywhere;font:600 13px/1.25 Inter,system-ui,sans-serif;color:var(--ps-text);"
     + "background:rgba(255,255,255,.04);border:1px solid rgba(120,190,155,.26)",
   // A room picked: filled (the palette's deep green, its accent edge), bold, a ✓ before its name (seen across a room on
   // a wall too). Only a picked room is filled: Full house is an outline (full).
   roomOn: "box-sizing:border-box;flex:1 1 96px;min-width:0;min-height:44px;padding:8px 10px;border-radius:10px;cursor:pointer;"
     + "text-align:left;overflow-wrap:anywhere;font:700 13px/1.25 Inter,system-ui,sans-serif;color:#fff;"
-    + "background:#2d6a4f;border:2px solid #52b788",
+    + "background:#2d6a4f;border:2px solid var(--ps-accent-line)",
   // Full house: set apart by an accent outline, never filled, so it never looks picked (review 2026-12-04).
   full: "box-sizing:border-box;width:100%;min-height:44px;padding:8px 12px;border-radius:10px;cursor:pointer;text-align:left;"
-    + "font:700 13px/1.25 Inter,system-ui,sans-serif;color:#e2e8f0;background:rgba(255,255,255,.04);border:2px solid #52b788",
+    + "font:700 13px/1.25 Inter,system-ui,sans-serif;color:var(--ps-text);background:rgba(255,255,255,.04);border:2px solid var(--ps-accent-line)",
   btn: "box-sizing:border-box;width:100%;min-height:44px;padding:8px 12px;border-radius:10px;cursor:pointer;text-align:left;"
-    + "font:600 13px/1.25 Inter,system-ui,sans-serif;color:#e2e8f0;background:rgba(255,255,255,.04);border:1px solid rgba(120,190,155,.26)",
+    + "font:600 13px/1.25 Inter,system-ui,sans-serif;color:var(--ps-text);background:rgba(255,255,255,.04);border:1px solid rgba(120,190,155,.26)",
   // The round button: the emergency button's dial (styles.css .lv-emerg-dial), in the robot's green: a 72 px ring of
   // 16 px band, and the 40 px centre with the robot. One button: ring and centre both open the card.
   fab: "appearance:none;margin:0;padding:0;font:inherit;color:inherit;box-sizing:border-box;position:relative;display:block;width:72px;height:72px;flex:none;align-self:flex-end;"
@@ -263,13 +263,13 @@ const C = {
     + "background:radial-gradient(circle at 40% 35%,#40916c,#2d6a4f 60%,#1b4332);border:2px solid #b7e4c7;"
     + "box-shadow:0 0 0 2px rgba(27,67,50,.7);pointer-events:none",
   primary: "box-sizing:border-box;width:100%;min-height:44px;padding:8px 12px;border-radius:10px;cursor:pointer;text-align:left;"
-    + "font:700 13px/1.25 Inter,system-ui,sans-serif;color:#e2e8f0;background:#2d6a4f;border:1px solid #52b788",
+    + "font:700 13px/1.25 Inter,system-ui,sans-serif;color:var(--ps-text);background:#2d6a4f;border:1px solid var(--ps-accent-line)",
   // The robots' tabs, with two robots or more (robovac_fleet.js tabsRow): small, side by side, still finger-sized.
   tabs: "display:flex;gap:6px;flex-wrap:wrap",
   tab: "box-sizing:border-box;min-height:36px;padding:6px 10px;border-radius:9px;cursor:pointer;"
-    + "font:600 12px/1.2 Inter,system-ui,sans-serif;color:#e2e8f0;background:rgba(255,255,255,.04);border:1px solid rgba(120,190,155,.26)",
+    + "font:600 12px/1.2 Inter,system-ui,sans-serif;color:var(--ps-text);background:rgba(255,255,255,.04);border:1px solid rgba(120,190,155,.26)",
   tabOn: "box-sizing:border-box;min-height:36px;padding:6px 10px;border-radius:9px;cursor:pointer;"
-    + "font:700 12px/1.2 Inter,system-ui,sans-serif;color:#e2e8f0;background:#2d6a4f;border:1px solid #52b788",
+    + "font:700 12px/1.2 Inter,system-ui,sans-serif;color:var(--ps-text);background:#2d6a4f;border:1px solid var(--ps-accent-line)",
 };
 
 /**

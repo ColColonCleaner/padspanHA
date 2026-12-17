@@ -22,7 +22,7 @@ CAPS: dict[str, tuple[str, int]] = {
     # The browser's blocking dialogs.
     "browser dialogs": (r'(?<![\w.])(?:alert|confirm|prompt)\s*\(', 0),
     # A hex colour written in a view's code.
-    "hex colours in code": (r'#[0-9a-fA-F]{6}\b', 5599),
+    "hex colours in code": (r'#[0-9a-fA-F]{6}\b', 5343),
     # A full view redraw.
     "full redraws": (r'\.renderRooms\s*\(\s*\)', 455),
     # An HTML escape of a file's own, not views/util_html.js esc: the "&amp;" it writes.
@@ -31,7 +31,7 @@ CAPS: dict[str, tuple[str, int]] = {
     "own HTML escapes": (r'["\']&amp;["\']', 1),
 }
 # The shared modules themselves: each builds what the others must not build by hand.
-_OWN = {"views/data_table.js", "views/live_time.js", "views/ask.js", "views/util_html.js"}
+_OWN = {"views/data_table.js", "views/live_time.js", "views/ask.js", "views/util_html.js", "views/colour_tokens.js"}
 
 
 # A whole line that is a comment: a // line, or a line inside a /* */ block that starts with * or /*. A comment that

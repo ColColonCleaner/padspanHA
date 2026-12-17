@@ -146,27 +146,27 @@ export function overlayAsk({ label = "", title = "", text = "", field = null, ye
     const box = el("div", { role: "alertdialog", "aria-label": label || title, "data-ask-box": "", style:
       "background:linear-gradient(180deg,#101f15,#0b1710);border:1px solid rgba(120,190,155,.26);"
       + "border-radius:16px;padding:20px;width:300px;max-width:90vw;"
-      + "color:#e2e8f0;font-family:Inter,system-ui,sans-serif;"
+      + "color:var(--ps-text);font-family:Inter,system-ui,sans-serif;"
       + "box-shadow:0 20px 60px rgba(0,0,0,.65)" });
     if (title) box.appendChild(el("div", { "data-ask": "title", style: "font-weight:700;font-size:15px;margin-bottom:14px;white-space:pre-line" }, title));
-    if (text) box.appendChild(el("div", { "data-ask": "body", style: "font-size:13px;line-height:1.5;margin-bottom:14px;white-space:pre-line;color:#cbd5e1" }, text));
+    if (text) box.appendChild(el("div", { "data-ask": "body", style: "font-size:13px;line-height:1.5;margin-bottom:14px;white-space:pre-line;color:var(--ps-text-soft)" }, text));
     if (field) {
       input = el("input", { type: field.type || "text", autocomplete: "off", "data-ask": "text", "aria-label": field.label || field.placeholder || title,
         placeholder: field.placeholder || "", inputmode: field.inputmode || "text",
         style: "box-sizing:border-box;width:100%;margin-bottom:12px;padding:9px 10px;font-size:15px;border-radius:10px;"
-          + "background:#0a140e;color:#e2e8f0;border:1px solid rgba(120,190,155,.3)",
+          + "background:#0a140e;color:var(--ps-text);border:1px solid rgba(120,190,155,.3)",
         onkeydown: (e) => { if (e && e.key === "Enter") { e.preventDefault(); accept(); } } });
       if (field.value) input.value = String(field.value);
       box.appendChild(input);
     }
     const yesBtn = el("button", { "data-ask": "yes",
-      style: "flex:1;padding:9px;font-weight:700;font-size:13px;border-radius:10px;cursor:pointer;color:#e2e8f0;"
-        + (danger ? "background:rgba(127,29,29,.9);border:1px solid rgba(248,113,113,.6)" : "background:#2d6a4f;border:1px solid #52b788"),
+      style: "flex:1;padding:9px;font-weight:700;font-size:13px;border-radius:10px;cursor:pointer;color:var(--ps-text);"
+        + (danger ? "background:rgba(127,29,29,.9);border:1px solid rgba(248,113,113,.6)" : "background:#2d6a4f;border:1px solid var(--ps-accent-line)"),
       onclick: (e) => { e.stopPropagation(); accept(); },
     }, yes || t("OK"));
     const noBtn = no === false ? null : el("button", { "data-ask": "no",
       style: "padding:9px 14px;font-size:13px;border-radius:10px;cursor:pointer;"
-        + "background:rgba(255,255,255,.04);border:1px solid rgba(120,190,155,.18);color:#94a3b8",
+        + "background:rgba(255,255,255,.04);border:1px solid rgba(120,190,155,.18);color:var(--ps-muted)",
       onclick: (e) => { e.stopPropagation(); finish(false); },
     }, no || t("Cancel"));
     box.appendChild(el("div", { style: "display:flex;gap:8px" }, [yesBtn, noBtn].filter(Boolean)));

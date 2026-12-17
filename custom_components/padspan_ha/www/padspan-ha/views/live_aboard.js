@@ -309,9 +309,9 @@ const CSS = `
 .la3d-bar > *{pointer-events:auto}
 .la3d .lv-zoomseg{background:rgba(6,14,9,.86);box-shadow:0 4px 14px rgba(0,0,0,.35)}
 .la3d .lv-zoomseg button{padding:7px 12px;font-size:12px}
-.la3d .lv-zoomseg button[aria-pressed="true"]{background:rgba(82,183,136,.32);color:#e2e8f0}
+.la3d .lv-zoomseg button[aria-pressed="true"]{background:rgba(82,183,136,.32);color:var(--ps-text)}
 .la3d-lbl{align-self:center;padding:0 6px 0 10px;font-size:11px;font-weight:600;letter-spacing:.06em;
-  text-transform:uppercase;color:#94a3b8}
+  text-transform:uppercase;color:var(--ps-muted)}
 .la3d-compass{position:absolute;left:10px;top:10px;z-index:2;width:52px;height:52px;padding:0;border-radius:50%;
   border:1px solid rgba(120,190,155,.26);background:rgba(6,14,9,.86);box-shadow:0 4px 14px rgba(0,0,0,.35);cursor:pointer;
   touch-action:none}
@@ -320,9 +320,9 @@ const CSS = `
 .la3d .la3d-north.on{display:inline-flex}
 .la3d-toast{position:absolute;left:50%;bottom:64px;z-index:3;transform:translateX(-50%);display:flex;align-items:center;gap:10px;
   padding:6px 7px 6px 14px;border-radius:12px;background:rgba(6,14,9,.95);border:1px solid rgba(120,190,155,.26);
-  color:#e2e8f0;font-size:13px;white-space:nowrap;box-shadow:0 12px 32px rgba(0,0,0,.5);animation:la3d-toast 6s ease forwards;pointer-events:none}
+  color:var(--ps-text);font-size:13px;white-space:nowrap;box-shadow:0 12px 32px rgba(0,0,0,.5);animation:la3d-toast 6s ease forwards;pointer-events:none}
 .la3d-toast button{all:unset;box-sizing:border-box;cursor:pointer;padding:5px 11px;border-radius:8px;font-weight:700;pointer-events:auto;
-  color:#f59e0b;background:rgba(245,158,11,.12)}
+  color:var(--ps-text-amber);background:rgba(245,158,11,.12)}
 @keyframes la3d-toast{0%{opacity:0;visibility:visible}5%{opacity:1}85%{opacity:1;visibility:visible}100%{opacity:0;visibility:hidden}}
 .la3d-ov{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;overflow:visible;z-index:1}
 .la3d-pressname{fill:#fff;font:800 15px Inter,system-ui,sans-serif;text-anchor:middle;paint-order:stroke;stroke:rgba(4,10,6,.92);stroke-width:5px;stroke-linejoin:round}
@@ -340,7 +340,7 @@ const CSS = `
 .la3d-hud .lv-hoverhud{position:static}
 .la3d-side{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}
 .la3d-side:last-child{justify-content:flex-end;margin-left:auto}
-.la3d .la3d-floor .la3d-fname{min-width:64px;text-align:center;color:#e2e8f0}
+.la3d .la3d-floor .la3d-fname{min-width:64px;text-align:center;color:var(--ps-text)}
 .la3d .lv-zoomseg button[disabled]{opacity:.35;cursor:default}
 .la3d .lv-zoomseg svg{display:block;width:14px;height:14px}
 .la3d.la3d-narrow .la3d-w,.la3d:not(.la3d-narrow) .la3d-n{display:none}
@@ -358,7 +358,7 @@ const CSS = `
 .la3d-menu .la3d-fb{margin-right:7px;vertical-align:1px}
 .la3d.la3d-narrow .la3d-floor .la3d-fname:has(.la3d-fb) .la3d-fn{display:none}
 .la3d-corner{all:unset;box-sizing:border-box;position:absolute;left:12px;bottom:12px;z-index:4;display:inline-flex;align-items:center;gap:6px;
-  padding:5px 12px;border-radius:999px;background:rgba(6,14,9,.6);color:#e2e8f0;font-size:13px;font-weight:600;cursor:pointer;
+  padding:5px 12px;border-radius:999px;background:rgba(6,14,9,.6);color:var(--ps-text);font-size:13px;font-weight:600;cursor:pointer;
   opacity:0;visibility:hidden;pointer-events:none}
 .la3d.la3d-bare .la3d-corner.on{pointer-events:auto;animation:la3d-corner 2s ease forwards}
 @keyframes la3d-corner{0%{opacity:0;visibility:visible}12%{opacity:.7}70%{opacity:.7;visibility:visible}100%{opacity:0;visibility:hidden}}
@@ -366,15 +366,15 @@ const CSS = `
 .la3d-menu{position:absolute;z-index:5;min-width:170px;max-width:min(280px,calc(100% - 20px));padding:5px;border-radius:12px;
   background:rgba(6,14,9,.95);border:1px solid rgba(120,190,155,.26);box-shadow:0 12px 32px rgba(0,0,0,.5);display:flex;flex-direction:column;gap:2px}
 .la3d-menu .la3d-mrow{display:flex;align-items:center;gap:2px}
-.la3d-menu button{all:unset;box-sizing:border-box;cursor:pointer;flex:1;padding:8px 11px;border-radius:8px;font-size:13px;color:#e2e8f0;
+.la3d-menu button{all:unset;box-sizing:border-box;cursor:pointer;flex:1;padding:8px 11px;border-radius:8px;font-size:13px;color:var(--ps-text);
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .la3d-menu button:hover,.la3d-menu button:focus-visible{background:rgba(82,183,136,.18)}
-.la3d-menu button[aria-checked="true"]{color:#a7f3d0;font-weight:700}
-.la3d-menu button.la3d-mx{flex:none;padding:8px 10px;color:#94a3b8}
+.la3d-menu button[aria-checked="true"]{color:var(--ps-text-mint);font-weight:700}
+.la3d-menu button.la3d-mx{flex:none;padding:8px 10px;color:var(--ps-muted)}
 .la3d-menu hr{border:none;border-top:1px solid rgba(120,190,155,.18);margin:3px 4px}
 .la3d-menu{max-height:calc(100% - 76px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
 .la3d-menu .la3d-mhead{flex:none;padding:8px 11px 2px;font-size:10.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:#7fb79a}
-.la3d-menu .la3d-mnote{flex:none;padding:6px 11px 8px;font-size:12px;line-height:1.35;color:#94a3b8;white-space:normal}
+.la3d-menu .la3d-mnote{flex:none;padding:6px 11px 8px;font-size:12px;line-height:1.35;color:var(--ps-muted);white-space:normal}
 .la3d-menu .la3d-mseg{flex:none;display:flex;gap:4px;padding:3px}
 .la3d-menu .la3d-mseg button{text-align:center;border:1px solid rgba(120,190,155,.26)}
 .la3d-menu .la3d-mseg button[aria-pressed="true"]{background:rgba(82,183,136,.32);color:#fff;font-weight:700}
@@ -383,16 +383,16 @@ const CSS = `
 .la3d-menu .la3d-mrow{flex:none}
 .la3d-menu button[role="menuitemcheckbox"]::before{content:"";display:inline-block;width:12px;height:12px;margin-right:8px;vertical-align:-1px;
   border:2px solid #64748b;border-radius:4px}
-.la3d-menu button[role="menuitemcheckbox"][aria-checked="true"]::before{background:#52b788;border-color:#52b788}
+.la3d-menu button[role="menuitemcheckbox"][aria-checked="true"]::before{background:#52b788;border-color:var(--ps-accent-line)}
 .la3d-tip{position:absolute;left:50%;top:12px;z-index:2;transform:translateX(-50%);max-width:calc(100% - 340px);padding:4px 12px;
-  border-radius:999px;background:rgba(6,14,9,.6);color:#94a3b8;font-size:12px;white-space:nowrap;overflow:hidden;
+  border-radius:999px;background:rgba(6,14,9,.6);color:var(--ps-muted);font-size:12px;white-space:nowrap;overflow:hidden;
   text-overflow:ellipsis;pointer-events:none}
 .la3d.la3d-narrow .la3d-tip{display:none}
 .la3d-bar,.la3d-compass,.la3d-tip{transition:opacity .25s ease,visibility .25s}
 .la3d.la3d-bare .la3d-bar,.la3d.la3d-bare .la3d-compass,.la3d.la3d-bare .la3d-tip,.la3d.la3d-bare .la3d-north,
 .la3d.la3d-bare .la3d-menu{opacity:0;visibility:hidden;pointer-events:none}
 .la3d-solo{all:unset;box-sizing:border-box;position:absolute;right:12px;top:12px;z-index:4;width:40px;height:40px;border-radius:50%;
-  display:none;align-items:center;justify-content:center;cursor:pointer;font-size:18px;color:#e2e8f0;background:rgba(6,14,9,.6);
+  display:none;align-items:center;justify-content:center;cursor:pointer;font-size:18px;color:var(--ps-text);background:rgba(6,14,9,.6);
   border:1px solid rgba(120,190,155,.26);box-shadow:0 4px 14px rgba(0,0,0,.35);opacity:.72}
 .la3d-solo:hover,.la3d-solo:focus-visible{opacity:1}
 .la3d.la3d-bare .la3d-solo{display:flex}
@@ -403,17 +403,17 @@ const CSS = `
   border-radius:1em;cursor:pointer;white-space:nowrap;background:rgba(6,14,9,.84);border:1px solid rgba(120,190,155,.34);
   box-shadow:0 4px 14px rgba(0,0,0,.35);color:#a7c4b5;font:600 12px/1.25 system-ui,"Segoe UI",Roboto,sans-serif}
 .la3d-ftag b{font-size:1.2em;font-weight:800;color:#f3f6f4}
-.la3d-ftag:hover,.la3d-ftag:focus-visible{border-color:#52b788;background:rgba(20,48,34,.92)}
+.la3d-ftag:hover,.la3d-ftag:focus-visible{border-color:var(--ps-accent-line);background:rgba(20,48,34,.92)}
 .la3d:fullscreen{border-radius:0;border:none}
 .la3d-card{position:absolute;left:50%;top:50%;z-index:6;transform:translate(-50%,-50%);width:min(360px,calc(100% - 32px));box-sizing:border-box;
   padding:16px 18px 14px;border-radius:14px;background:rgba(6,14,9,.95);border:1px solid rgba(120,190,155,.26);
-  box-shadow:0 12px 32px rgba(0,0,0,.5);color:#e2e8f0;font-size:13px;line-height:1.45}
+  box-shadow:0 12px 32px rgba(0,0,0,.5);color:var(--ps-text);font-size:13px;line-height:1.45}
 .la3d-card b{display:block;font-size:15px;margin-bottom:8px}
 .la3d-card ul{margin:0 0 12px;padding-left:18px}
-.la3d-card a.la3d-guide{display:block;margin:-4px 0 12px;color:#a7f3d0;font-size:13px;text-decoration:underline}
+.la3d-card a.la3d-guide{display:block;margin:-4px 0 12px;color:var(--ps-text-mint);font-size:13px;text-decoration:underline}
 .la3d-card li{margin:3px 0}
 .la3d-card button{all:unset;box-sizing:border-box;cursor:pointer;padding:7px 16px;border-radius:9px;font-weight:700;
-  background:#2d6a4f;border:1px solid #52b788;color:#e2e8f0;float:right}
+  background:#2d6a4f;border:1px solid var(--ps-accent-line);color:var(--ps-text);float:right}
 @media (prefers-reduced-motion:reduce){.la3d.la3d-cover,.la3d-bar,.la3d-compass,.la3d-tip{transition:none}}
 /* Wall mode (?kiosk=1 on the sidebar Atlas; styles.css .lv-wall): the view
    takes what the legend leaves beside the scaled rail, its controls grow with

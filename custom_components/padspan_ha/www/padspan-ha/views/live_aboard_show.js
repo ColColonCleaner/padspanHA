@@ -379,10 +379,10 @@ export function flatMenu(o){
 // ── the dropdown ─────────────────────────────────────────────────────────────
 const CSS = `
 .la3d-more{all:unset;box-sizing:border-box;position:absolute;left:70px;top:14px;z-index:2;width:44px;height:44px;border-radius:50%;
-  display:flex;align-items:center;justify-content:center;cursor:pointer;color:#e2e8f0;font:800 22px/1 system-ui,"Segoe UI",sans-serif;
+  display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--ps-text);font:800 22px/1 system-ui,"Segoe UI",sans-serif;
   letter-spacing:1px;background:rgba(6,14,9,.86);border:1px solid rgba(120,190,155,.26);box-shadow:0 4px 14px rgba(0,0,0,.35);
   transition:opacity .25s ease,visibility .25s}
-.la3d-more:hover,.la3d-more:focus-visible,.la3d-more[aria-expanded="true"]{background:rgba(45,106,79,.92);border-color:#52b788}
+.la3d-more:hover,.la3d-more:focus-visible,.la3d-more[aria-expanded="true"]{background:rgba(45,106,79,.92);border-color:var(--ps-accent-line)}
 .la3d-more.la3d-changed::after{content:"";position:absolute;right:-3px;top:-3px;width:14px;height:14px;border-radius:50%;background:var(--accent,#52b788);
   border:2px solid rgba(6,14,9,.95);box-shadow:0 0 6px var(--accent,#52b788)}
 .la3d.la3d-bare .la3d-more,.la3d.la3d-bare .la3d-show{opacity:0;visibility:hidden;pointer-events:none}
@@ -399,14 +399,14 @@ const CSS = `
 .lv-mapcard > .la3d-show .la3d-sbody{flex:1 1 auto;min-height:0}
 .la3d-show{position:absolute;left:10px;top:66px;z-index:5;box-sizing:border-box;width:min(640px,calc(100% - 20px));
   max-height:calc(100% - 132px);display:flex;flex-direction:column;border-radius:14px;background:rgba(6,14,9,.96);
-  border:1px solid rgba(120,190,155,.3);box-shadow:0 12px 32px rgba(0,0,0,.55);color:#e2e8f0;font:13px/1.35 system-ui,"Segoe UI",Roboto,sans-serif}
+  border:1px solid rgba(120,190,155,.3);box-shadow:0 12px 32px rgba(0,0,0,.55);color:var(--ps-text);font:13px/1.35 system-ui,"Segoe UI",Roboto,sans-serif}
 .la3d.la3d-narrow .la3d-show{max-height:calc(100% - 120px)}
 .la3d-show .la3d-shead{display:flex;align-items:center;gap:8px;padding:10px 8px 6px 14px}
 .la3d-show .la3d-shead b{flex:1;font-size:15px}
-.la3d-show .la3d-shead span{color:#94a3b8;font-size:12px}
+.la3d-show .la3d-shead span{color:var(--ps-muted);font-size:12px}
 .la3d-show button{all:unset;box-sizing:border-box;cursor:pointer}
-.la3d-show .la3d-sx{min-width:40px;height:40px;border-radius:10px;text-align:center;font-size:18px;line-height:40px;color:#94a3b8}
-.la3d-show .la3d-sx:hover,.la3d-show .la3d-sx:focus-visible{background:rgba(255,255,255,.08);color:#e2e8f0}
+.la3d-show .la3d-sx{min-width:40px;height:40px;border-radius:10px;text-align:center;font-size:18px;line-height:40px;color:var(--ps-muted)}
+.la3d-show .la3d-sx:hover,.la3d-show .la3d-sx:focus-visible{background:rgba(255,255,255,.08);color:var(--ps-text)}
 .la3d-show .la3d-sbody{overflow:auto;padding:0 8px 4px;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;columns:2 270px;column-gap:10px}
 .la3d-show .la3d-sgrp{break-inside:avoid;padding:4px 0 6px}
 .la3d-show .la3d-sgrp > i{display:block;font-style:normal;padding:6px 6px 3px;font-size:11px;font-weight:700;letter-spacing:.06em;
@@ -414,19 +414,19 @@ const CSS = `
 .la3d-show .la3d-srow{display:flex;align-items:flex-start;gap:4px;border-radius:10px}
 .la3d-show .la3d-srow:hover{background:rgba(82,183,136,.10)}
 .la3d-show .la3d-stick{flex:1;min-width:0;display:flex;align-items:center;gap:10px;min-height:40px;padding:5px 6px;border-radius:10px}
-.la3d-show .la3d-stick:focus-visible{outline:2px solid #52b788}
+.la3d-show .la3d-stick:focus-visible{outline:2px solid var(--ps-accent-line)}
 .la3d-show .la3d-sbox{flex:none;width:22px;height:22px;border-radius:6px;border:2px solid #64748b;box-sizing:border-box;display:flex;
   align-items:center;justify-content:center;font:900 14px/1 system-ui,sans-serif;color:#071008}
-.la3d-show .la3d-stick[aria-checked="true"] .la3d-sbox{background:#52b788;border-color:#52b788}
+.la3d-show .la3d-stick[aria-checked="true"] .la3d-sbox{background:#52b788;border-color:var(--ps-accent-line)}
 .la3d-show .la3d-stick[aria-checked="true"] .la3d-sbox::before{content:"✓"}
-.la3d-show .la3d-stick[aria-checked="false"] .la3d-sname{color:#94a3b8}
+.la3d-show .la3d-stick[aria-checked="false"] .la3d-sname{color:var(--ps-muted)}
 .la3d-show .la3d-stick[aria-disabled="true"]{cursor:default}
-.la3d-show .la3d-stick[aria-disabled="true"] .la3d-sbox{background:#3f5a4b;border-color:#3f5a4b;color:#cbd5e1}
+.la3d-show .la3d-stick[aria-disabled="true"] .la3d-sbox{background:#3f5a4b;border-color:#3f5a4b;color:var(--ps-text-soft)}
 .la3d-show .la3d-stick.la3d-snot .la3d-sbox{background:none;border:2px dashed #475569}
-.la3d-show .la3d-stick.la3d-snot .la3d-sname{color:#94a3b8}
+.la3d-show .la3d-stick.la3d-snot .la3d-sname{color:var(--ps-muted)}
 .la3d-show .la3d-sname{display:block;font-weight:600;font-size:14px}
-.la3d-show .la3d-snote{display:block;font-size:11.5px;color:#94a3b8;margin-top:1px}
-.la3d-show .la3d-slink{flex:none;margin:6px 2px 0 0;padding:6px 8px;border-radius:8px;font-size:11.5px;font-weight:700;color:#7dd3fc;white-space:nowrap}
+.la3d-show .la3d-snote{display:block;font-size:11.5px;color:var(--ps-muted);margin-top:1px}
+.la3d-show .la3d-slink{flex:none;margin:6px 2px 0 0;padding:6px 8px;border-radius:8px;font-size:11.5px;font-weight:700;color:var(--ps-text-sky);white-space:nowrap}
 .la3d-show .la3d-slink:hover,.la3d-show .la3d-slink:focus-visible{background:rgba(125,211,252,.12)}
 .la3d-show .la3d-setup{margin:-2px 6px 5px 38px;padding:4px 4px 4px 9px;border-radius:9px;background:rgba(251,191,36,.08);border:1px solid rgba(251,191,36,.28);
   font-size:12px;color:#fde68a;display:flex;align-items:center;gap:8px}
@@ -437,17 +437,17 @@ const CSS = `
 .la3d-show .la3d-sfoot button{padding:8px 12px;border-radius:9px;font-weight:700}
 .la3d-show .la3d-sreset{background:rgba(82,183,136,.18);border:1px solid rgba(82,183,136,.45)}
 .la3d-show .la3d-sreset[aria-disabled="true"]{opacity:.45;cursor:default}
-.la3d-show .la3d-sset{margin-left:auto;color:#7dd3fc}
+.la3d-show .la3d-sset{margin-left:auto;color:var(--ps-text-sky)}
 /* A feature tip (views/tips.js menuTip) under the heading: quiet, its three answers finger-sized. Never on a wall. */
 .la3d-show .la3d-stip{margin:0 10px 6px;padding:8px 10px;border-radius:10px;background:rgba(82,183,136,.08);border:1px solid rgba(82,183,136,.25);
-  font-size:12px;line-height:1.4;color:#cbd5e1;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+  font-size:12px;line-height:1.4;color:var(--ps-text-soft);display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
 .la3d-show .la3d-stip > span{flex:1 1 240px;min-width:0}
 .la3d-show .la3d-stip b{color:#8ee5b4}
-.la3d-show .la3d-stip button{min-height:36px;padding:6px 11px;border-radius:8px;font-weight:700;color:#94a3b8}
-.la3d-show .la3d-stip button:hover,.la3d-show .la3d-stip button:focus-visible{background:rgba(255,255,255,.08);color:#e2e8f0}
+.la3d-show .la3d-stip button{min-height:36px;padding:6px 11px;border-radius:8px;font-weight:700;color:var(--ps-muted)}
+.la3d-show .la3d-stip button:hover,.la3d-show .la3d-stip button:focus-visible{background:rgba(255,255,255,.08);color:var(--ps-text)}
 .la3d-show .la3d-stip .la3d-stipgo{color:#071008;background:#52b788}
 .la3d-show .la3d-stip .la3d-stipgo:hover,.la3d-show .la3d-stip .la3d-stipgo:focus-visible{background:#74c69d;color:#071008}
-.la3d-show .la3d-srow.la3d-spoint{outline:2px solid #52b788;outline-offset:-2px}
+.la3d-show .la3d-srow.la3d-spoint{outline:2px solid var(--ps-accent-line);outline-offset:-2px}
 :host([data-wall]) .la3d-show .la3d-stip{display:none}
 :host([data-wall]) .la3d-more,:host([data-wall]) .la3d-show{zoom:var(--wall-ctl,var(--wall-ui,1))}
 /* A wall (2026-11-09, "fits the wall"): the whole list on the screen

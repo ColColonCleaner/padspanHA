@@ -54,7 +54,7 @@ const _yes = async (kit, q, yes = "") =>
 // from a screen that is not the Mapping tab.
 export const IMPORT_LINK = "padspan:import";
 export const IMPORT_PATH = "/padspan-ha?view=maps&tab=rooms";
-const LINK = "color:#52b788;font-size:12px;text-decoration:underline;cursor:pointer";
+const LINK = "color:var(--ps-text-accent);font-size:12px;text-decoration:underline;cursor:pointer";
 
 // Each row's feature (robot_ha.py HaVacuumDriver.rows).
 const FEATURE = {
@@ -322,7 +322,7 @@ export function presetsPart(kit, s, got) {
     const add = (text, gone, why) => {
       if (!first) parts.appendChild(mk("span", null, ", "));
       first = false;
-      parts.appendChild(mk("span", gone ? "text-decoration:line-through;color:#94a3b8" : null, text));
+      parts.appendChild(mk("span", gone ? "text-decoration:line-through;color:var(--ps-muted)" : null, text));
       if (gone) parts.appendChild(mk("span", C.muted, " " + why));
     };
     if (Array.isArray(x.rooms) && x.rooms.length) {

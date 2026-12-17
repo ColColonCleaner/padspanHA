@@ -97,7 +97,7 @@ export function sortableTable({ el: mk, id, columns, rows, row, defaultSort = nu
   const headRow = mk("tr");
   for (const c of columns) {
     if (typeof c.get !== "function") { headRow.appendChild(mk("th", c.attrs || {}, c.label)); continue; }
-    const mark = mk("span", { "aria-hidden": "true", style: "font-size:9px;color:#52b788" });
+    const mark = mk("span", { "aria-hidden": "true", style: "font-size:9px;color:var(--ps-text-accent)" });
     // A column's own title (what the column means) stays; else the header says that it sorts.
     const th = mk("th", { ...(c.attrs || {}), "data-sort-key": c.key, title: (c.attrs && c.attrs.title) || t("Sort by this column"),
                           style: "cursor:pointer;user-select:none;" + ((c.attrs && c.attrs.style) || "") }, [c.label, mark]);

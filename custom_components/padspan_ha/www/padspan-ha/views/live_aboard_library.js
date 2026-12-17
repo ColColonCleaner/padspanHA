@@ -564,43 +564,43 @@ function thumbnailer(tools){
 
 // ── The page ─────────────────────────────────────────────────────────────────
 const CSS = `
-.lal{font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:#e2e8f0;background:#0b1410;border:1px solid rgba(120,190,155,.26);
+.lal{font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ps-text);background:#0b1410;border:1px solid rgba(120,190,155,.26);
   border-radius:14px;padding:12px;box-sizing:border-box;max-width:100%}
 .lal *{box-sizing:border-box}
 .lal-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:10px}
-.lal-head h3{margin:0;font-size:17px;color:#a7f3d0;flex:1 1 auto}
-.lal button{font:inherit;color:#e2e8f0;background:#16241c;border:1px solid #2d4a37;border-radius:9px;padding:7px 12px;cursor:pointer;min-height:36px}
-.lal button:hover{border-color:#52b788}
+.lal-head h3{margin:0;font-size:17px;color:var(--ps-text-mint);flex:1 1 auto}
+.lal button{font:inherit;color:var(--ps-text);background:#16241c;border:1px solid #2d4a37;border-radius:9px;padding:7px 12px;cursor:pointer;min-height:36px}
+.lal button:hover{border-color:var(--ps-accent-line)}
 .lal button:disabled{opacity:.45;cursor:default}
-.lal button.lal-go{background:#2d6a4f;color:#e2e8f0;border-color:#52b788;font-weight:700}
-.lal button.lal-link{background:none;border:none;color:#a7f3d0;padding:4px 6px;min-height:0;text-decoration:underline}
-.lal input[type=text],.lal input[type=search],.lal input[type=number],.lal select{font:inherit;color:#e2e8f0;background:#0a150e;
+.lal button.lal-go{background:#2d6a4f;color:var(--ps-text);border-color:var(--ps-accent-line);font-weight:700}
+.lal button.lal-link{background:none;border:none;color:var(--ps-text-mint);padding:4px 6px;min-height:0;text-decoration:underline}
+.lal input[type=text],.lal input[type=search],.lal input[type=number],.lal select{font:inherit;color:var(--ps-text);background:var(--ps-bg);
   border:1px solid #2d4a37;border-radius:8px;padding:7px 9px;min-height:36px;max-width:100%}
 .lal-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0}
-.lal-row > label{display:flex;align-items:center;gap:6px;color:#e2e8f0}
+.lal-row > label{display:flex;align-items:center;gap:6px;color:var(--ps-text)}
 .lal-search{flex:1 1 220px;min-width:0}
 .lal-filters{display:none;padding:8px;border:1px solid #1e3a2a;border-radius:10px;margin:6px 0 4px;background:#0d1a13}
 .lal-filters.on{display:block}
 .lal-filters select{flex:1 1 140px;min-width:0}
 .lal-chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
 .lal-chip{border-radius:999px!important;padding:5px 11px!important;min-height:32px!important;font-size:13px}
-.lal-chip[aria-pressed=true]{background:rgba(82,183,136,.28)!important;border-color:#52b788!important;color:#ecfdf5!important}
-.lal-status{font-size:13px;color:#94a3b8;margin:8px 2px}
+.lal-chip[aria-pressed=true]{background:rgba(82,183,136,.28)!important;border-color:var(--ps-accent-line)!important;color:#ecfdf5!important}
+.lal-status{font-size:13px;color:var(--ps-muted);margin:8px 2px}
 .lal-status.warn{color:#fcd34d}
 .lal-sec{margin-top:12px}
-.lal-sec h4{margin:0 0 6px;font-size:14px;color:#e2e8f0}
+.lal-sec h4{margin:0 0 6px;font-size:14px;color:var(--ps-text)}
 .lal-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:10px}
 .lal-card{display:flex;flex-direction:column;gap:4px;padding:8px;border-radius:12px;background:#101c15;border:1px solid #1f3a2a;min-width:0}
 .lal-card canvas{width:100%;height:auto;aspect-ratio:4/3;border-radius:8px;background:radial-gradient(circle at 50% 35%,#1d3326,#0d1812)}
 .lal-card .t{font-weight:600;color:#f1f5f9;overflow-wrap:anywhere}
-.lal-card .m{font-size:12px;color:#94a3b8}
+.lal-card .m{font-size:12px;color:var(--ps-muted)}
 .lal-tags{display:flex;flex-wrap:wrap;gap:4px}
-.lal-tag{font-size:11px;padding:1px 7px;border-radius:999px;background:#17291f;color:#e2e8f0;display:inline-flex;align-items:center;gap:4px}
+.lal-tag{font-size:11px;padding:1px 7px;border-radius:999px;background:#17291f;color:var(--ps-text);display:inline-flex;align-items:center;gap:4px}
 .lal-dot{width:9px;height:9px;border-radius:50%;border:1px solid rgba(255,255,255,.4);display:inline-block}
-.lal-ok{color:#a7f3d0}
+.lal-ok{color:var(--ps-text-mint)}
 .lal-card .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto}
 .lal-card .acts button{flex:1 1 auto}
-.lal-report{font-size:13px;color:#e2e8f0}
+.lal-report{font-size:13px;color:var(--ps-text)}
 .lal-terms{max-width:760px}
 .lal-draft{display:inline-block;margin:0 0 8px;padding:3px 10px;border-radius:999px;background:#3b2a07;color:#fcd34d;font-size:13px;font-weight:600}
 .lal-terms ul{margin:6px 0 10px;padding-left:20px}
@@ -608,13 +608,13 @@ const CSS = `
 .lal-sheet{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr);gap:12px}
 .lal-sheet .lal-side canvas{width:100%;height:auto;aspect-ratio:4/3;border-radius:10px;background:radial-gradient(circle at 50% 35%,#1d3326,#0d1812)}
 .lal-field{display:flex;flex-direction:column;gap:3px;margin:8px 0}
-.lal-field > span{font-size:13px;color:#e2e8f0}
-.lal-field > span b{color:#fca5a5;font-weight:600}
+.lal-field > span{font-size:13px;color:var(--ps-text)}
+.lal-field > span b{color:var(--ps-text-rose);font-weight:600}
 .lal-field.bad input,.lal-field.bad select{border-color:#ef4444}
-.lal-field .why{font-size:13px;color:#fca5a5}
+.lal-field .why{font-size:13px;color:var(--ps-text-rose)}
 .lal-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:0 12px}
-.lal-fixed{font-size:13px;color:#e2e8f0;padding:6px 0}
-.lal-note{font-size:12px;color:#94a3b8}
+.lal-fixed{font-size:13px;color:var(--ps-text);padding:6px 0}
+.lal-note{font-size:12px;color:var(--ps-muted)}
 .lal-msg{margin:8px 0;padding:8px 10px;border-radius:9px;background:#3a1212;color:#fecaca;font-size:13px;display:none}
 .lal-msg.on{display:block}
 .lal-msg.good{background:#0f2e1d;color:#bbf7d0}
@@ -941,7 +941,7 @@ export function libraryFlow(ctx){
 // ── The terms screen ─────────────────────────────────────────────────────────
 function showTerms(root, { onAccept, onBack, onLater }){
   const box = h("div", { class: "lal-terms", "data-lal": "terms-screen" });
-  box.appendChild(h("h3", { style: "margin:0 0 6px;color:#a7f3d0" }, TERMS.title));
+  box.appendChild(h("h3", { style: "margin:0 0 6px;color:var(--ps-text-mint)" }, TERMS.title));
   if (TERMS.status) box.appendChild(h("div", { class: "lal-draft" }, TERMS.status));
   box.appendChild(h("ul", {}, TERMS.points.map(p => h("li", {}, p))));
   const msg = h("div", { class: "lal-msg" });

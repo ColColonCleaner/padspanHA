@@ -70,6 +70,22 @@ check("the views use the tokens", uses > 0, String(uses));
 check("every token the views use is defined", undef.length === 0, [...new Set(undef)].slice(0, 8).join("; "));
 check("every token stands in its own role", wrong.length === 0, wrong.slice(0, 8).join("; "));
 
+// views/colour_tokens.js: the same tokens on the document's own root, for overlays mounted on document.body.
+{
+  const CT = await import(pathToFileURL(join(WWW, "views", "colour_tokens.js")).href);
+  const mod = Object.entries(CT.TOKENS);
+  check("colour_tokens.js holds the tokens of styles.css, with the same values",
+    JSON.stringify(mod) === JSON.stringify(tokens), `${mod.length} vs ${tokens.length}`);
+  const added = [];
+  const doc = { head: { appendChild: (n) => added.push(n) }, createElement: () => ({}),
+    getElementById: (id) => added.find(n => n.id === id) || null };
+  const first = CT.ensureDocumentTokens(doc), second = CT.ensureDocumentTokens(doc);
+  check("the document gets one :root rule, once", first === true && second === false && added.length === 1
+    && added[0].id === CT.DOCUMENT_STYLE_ID && added[0].textContent === CT.tokenRule(":root"), JSON.stringify(added));
+  check("the :root rule names every token", tokens.every(([k, v]) => added[0] && added[0].textContent.includes(`${k}:${v}`)));
+  check("no document: nothing, no error", CT.ensureDocumentTokens(null) === false && CT.ensureDocumentTokens({}) === false);
+}
+
 // The checks catch what they name.
 {
   const sample = 'style:"border:1px solid var(--ps-muted);color:var(--ps-line)"';

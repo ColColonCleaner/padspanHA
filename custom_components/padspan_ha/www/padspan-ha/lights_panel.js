@@ -24,6 +24,11 @@ const STAMP = ((b) => (b ? `?b=${b}` : ""))(new URL(import.meta.url).searchParam
 // Its words in the panel's language (views/i18n.js; English is the key). The same module the views import (the same
 // stamp), so the language this page loads in set hass is the one they all speak.
 const I18N = await import(`./views/i18n.js${STAMP}`);
+// The colour tokens on the document's own root, for overlays mounted on document.body (views/colour_tokens.js).
+// Not awaited: the sidebar draws without it.
+import(`./views/colour_tokens.js${STAMP}`)
+  .then(m => m.ensureDocumentTokens())
+  .catch(err => console.warn("PadSpan: colour_tokens module failed to load", err));
 const { t, tn } = I18N;
 // The groups this page and what it shows speak (scripts/i18n_coverage.py says which files each holds).
 const I18N_GROUPS = ["panel", "atlas1", "atlasmap", "atlasmap2", "aboard", "aboard2", "tips", "robot", "robot2", "server"];
@@ -854,7 +859,7 @@ class PadSpanLightsApp extends HTMLElement {
       + `align-items:${desktop ? "center" : "flex-end"}`;
     const sheet = el("div",{style:"width:100%;max-width:520px;max-height:78vh;overflow:auto;padding:14px 16px 18px;"
       + "box-sizing:border-box;background:linear-gradient(180deg,#1f1010,#140b0b);border:1px solid rgba(220,38,38,.45);"
-      + `border-radius:${desktop ? "16px" : "18px 18px 0 0"};color:#e2e8f0;font-family:Inter,system-ui,sans-serif;`
+      + `border-radius:${desktop ? "16px" : "18px 18px 0 0"};color:var(--ps-text);font-family:Inter,system-ui,sans-serif;`
       + "box-shadow:0 -12px 50px rgba(0,0,0,.6)"});
     overlay.appendChild(sheet);
     // The house's alarm, on top. Alarm & security arms and disarms it; without it one sees
@@ -2042,7 +2047,7 @@ class PadSpanLightsApp extends HTMLElement {
     t.style.cssText=`position:fixed;bottom:24px;left:50%;transform:translateX(-50%);`+
       // Above the emergency card's overlay (10000) — phone sheet and desktop
       // card alike — and click-through, so it never covers a button.
-      `padding:10px 18px;border-radius:12px;font-size:13px;color:#e2e8f0;z-index:10001;pointer-events:none;`+
+      `padding:10px 18px;border-radius:12px;font-size:13px;color:var(--ps-text);z-index:10001;pointer-events:none;`+
       `background:${isError?"rgba(127,29,29,.92)":"rgba(16,40,26,.92)"};`+
       `border:1px solid ${isError?"#dc2626":"rgba(82,183,136,.6)"};`+
       `backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);`+
@@ -2113,7 +2118,7 @@ class PadSpanLightsApp extends HTMLElement {
     this.shadowRoot.innerHTML=`
       <link rel="stylesheet" href="/padspan_ha_static/padspan-ha/styles.css?v=${APP_VERSION}&b=${BUILD_ID}">
       <style>
-        :host{display:block;min-height:100vh;background:#0a150e;color:#e2e8f0;accent-color:#52b788;
+        :host{display:block;min-height:100vh;background:var(--ps-bg);color:var(--ps-text);accent-color:#52b788;
               font-family:Inter,system-ui,Arial,sans-serif;box-sizing:border-box}
         #content{padding:16px}
         /* A phone: the map card runs edge to edge, the rest keeps its margin

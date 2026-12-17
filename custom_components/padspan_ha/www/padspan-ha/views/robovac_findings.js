@@ -86,7 +86,7 @@ export function openFindings(api, robot){
       }
       // Not on a wall (?kiosk=1): nothing there may lead away.
       if (!(api && api.kiosk)) {
-        const a = mk("a", "display:inline-block;margin-top:6px;font-size:12px;color:#5eead4", t("Open its placement"));
+        const a = mk("a", "display:inline-block;margin-top:6px;font-size:12px;color:var(--ps-text-teal)", t("Open its placement"));
         a.href = placementLink(f.source);
         box.appendChild(a);
       }

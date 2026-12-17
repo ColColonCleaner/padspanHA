@@ -115,7 +115,7 @@ const LINK_HOW = () => t("On screen only: its calibration, learning, alerts and 
 export function labelLines(el, o, act){
   if(!o) return null;
   const out = [];
-  const line = (text, buttons, title) => el("div", { style: "display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:3px;font-size:11px;color:#94a3b8", title: title || "" },
+  const line = (text, buttons, title) => el("div", { style: "display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:3px;font-size:11px;color:var(--ps-muted)", title: title || "" },
     [el("span", {}, text), ...buttons]);
   let busy = false;       // a double click answers once: the second found the question already closed
   const button = (text, run) => el("button", { type: "button", class: "btn tiny", style: "font-size:10px;padding:1px 6px", onclick: async (e) => {
@@ -163,7 +163,7 @@ export function addressBadge(el, o){
   return el("span", {
     class: "badge",
     style: "font-size:10px;padding:1px 5px;" + (o.address_kind === "fixed"
-      ? "background:#1a3a2a;color:#a7f3d0;border-color:#166534" : "background:#2a2a1a;color:#fde68a;border-color:#854d0e"),
+      ? "background:#1a3a2a;color:var(--ps-text-mint);border-color:#166534" : "background:#2a2a1a;color:#fde68a;border-color:#854d0e"),
     title: word[1],
   }, word[0]);
 }
@@ -232,7 +232,7 @@ export function groupHead(el, group, open, onToggle, makeShell){
   // Drawn right after a poll, so the moment is now less the newest age; the live-time ticker counts it up.
   const when = el("span", { class: "muted", style: "font-size:11px" },
     heardAge(group.newest, null, t("newest {ago}", { ago: t("{age} ago", { age: "{age}" }) })));
-  const arrow = el("span", { "aria-hidden": "true", style: "display:inline-block;width:14px;font-size:15px;color:#52b788" }, open ? "▾" : "▸");
+  const arrow = el("span", { "aria-hidden": "true", style: "display:inline-block;width:14px;font-size:15px;color:var(--ps-text-accent)" }, open ? "▾" : "▸");
   const button = el("button", {
     type: "button",
     "aria-expanded": open ? "true" : "false",

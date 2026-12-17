@@ -102,6 +102,11 @@ try {
   if (_reloadNote) sessionStorage.removeItem("padspan_reload_how");
 } catch(e) {}
 
+// The colour tokens on the document's own root, for overlays mounted on document.body (views/colour_tokens.js).
+// Not awaited: the panel draws without it.
+import(`./views/colour_tokens.js?b=${BUILD_ID}`)
+  .then(m => m.ensureDocumentTokens())
+  .catch(err => console.warn("PadSpan: colour_tokens module failed to load", err));
 const _editionsPromise = import(`./views/editions.js?b=${BUILD_ID}`)
   .then(m => { EDITIONS = m; })
   .catch(err => console.warn("PadSpan: editions module failed to load", err));

@@ -82,39 +82,39 @@ const CSS = `
 .la3d-furmenu{position:absolute;z-index:6;display:none;max-height:min(420px,calc(100% - 80px));overflow:auto;min-width:200px;
   padding:6px;border-radius:12px;background:rgba(6,14,9,.95);border:1px solid rgba(120,190,155,.26);box-shadow:0 12px 32px rgba(0,0,0,.5)}
 .la3d-furmenu.on{display:block}
-.la3d-furmenu h5{margin:6px 8px 4px;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#94a3b8}
+.la3d-furmenu h5{margin:6px 8px 4px;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ps-muted)}
 .la3d-furmenu button{all:unset;box-sizing:border-box;display:block;width:100%;padding:7px 10px;border-radius:8px;cursor:pointer;
-  color:#e2e8f0;font-size:13px}
+  color:var(--ps-text);font-size:13px}
 .la3d-furmenu button:hover,.la3d-furmenu button:focus-visible{background:rgba(82,183,136,.22)}
 .la3d-sheet.fur{max-height:calc(100% - 120px);overflow-y:auto;right:calc(var(--la3d-plan-w, 0px) + 10px)}
 @media (max-width:600px){.la3d-sheet.fur{left:10px;right:10px;width:auto;top:auto!important;bottom:58px;max-height:46%}}
 .la3d-sheet .la3d-fin{width:100%;box-sizing:border-box;padding:5px 8px;border-radius:8px;border:1px solid rgba(120,190,155,.26);
-  background:#0a150e;color:#e2e8f0;font-size:13px}
+  background:var(--ps-bg);color:var(--ps-text);font-size:13px}
 .la3d-sheet select.la3d-fin{width:auto;max-width:100%}
 .la3d-sheet .la3d-cols{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0}
 .la3d-sheet .la3d-cols label{display:flex;gap:5px;align-items:center;font-size:12px;color:rgba(226,240,232,.75)}
 .la3d-sheet input[type=color]{width:34px;height:24px;padding:0;border:1px solid rgba(255,255,255,.25);border-radius:6px;background:none}
-.la3d-sheet .la3d-sec{margin:10px 0 2px;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#94a3b8}
-.la3d-sheet .la3d-warn{margin:8px 0 2px;padding:6px 8px;border-radius:8px;border:1px solid #f59e0b;background:rgba(245,158,11,.1);color:#fde68a;font-size:12px}
+.la3d-sheet .la3d-sec{margin:10px 0 2px;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ps-muted)}
+.la3d-sheet .la3d-warn{margin:8px 0 2px;padding:6px 8px;border-radius:8px;border:1px solid var(--ps-amber-line);background:rgba(245,158,11,.1);color:#fde68a;font-size:12px}
 .la3d-sheet .la3d-warn div+div{margin-top:3px}
 .la3d-sheet .la3d-badge{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:700;
   color:#06210f;background:#52b788;vertical-align:1px}
 .la3d-sheet .la3d-ents{max-height:180px;overflow:auto;margin-top:6px;border-radius:8px;border:1px solid rgba(120,190,155,.18)}
-.la3d-sheet .la3d-ents button{all:unset;box-sizing:border-box;display:block;width:100%;padding:6px 8px;cursor:pointer;font-size:12px;color:#e2e8f0}
-.la3d-sheet .la3d-ents button small{display:block;color:#94a3b8;font-size:11px}
+.la3d-sheet .la3d-ents button{all:unset;box-sizing:border-box;display:block;width:100%;padding:6px 8px;cursor:pointer;font-size:12px;color:var(--ps-text)}
+.la3d-sheet .la3d-ents button small{display:block;color:var(--ps-muted);font-size:11px}
 .la3d-sheet .la3d-ents button:hover{background:rgba(82,183,136,.2)}
 .la3d-flow{position:absolute;inset:0;z-index:8;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.5)}
 .la3d-flow > div{box-sizing:border-box;width:min(560px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto;padding:12px 14px;
-  border-radius:14px;background:#0b1410;border:1px solid rgba(120,190,155,.26);color:#e2e8f0;box-shadow:0 12px 32px rgba(0,0,0,.5)}
+  border-radius:14px;background:#0b1410;border:1px solid rgba(120,190,155,.26);color:var(--ps-text);box-shadow:0 12px 32px rgba(0,0,0,.5)}
 .la3d-flow h4{margin:0 0 8px;display:flex;gap:8px;align-items:center;font-size:14px}
 .la3d-flow h4 span{flex:1}
 .la3d-sheet .la3d-xy{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;margin:4px 0 6px}
 .la3d-sheet .la3d-fld{display:flex;align-items:center;gap:5px;min-width:0;font-size:12px;color:rgba(226,240,232,.75)}
 .la3d-sheet .la3d-fld span{min-width:42px}
 .la3d-sheet .la3d-fld input{min-width:0;flex:1;padding:4px 6px}
-.la3d-sheet .la3d-fld small{color:#94a3b8}
+.la3d-sheet .la3d-fld small{color:var(--ps-muted)}
 .la3d-sheet input.la3d-hang{width:64px;padding:4px 6px}
-.la3d-sheet .la3d-keys{margin:6px 0 0;font-size:11px;color:#94a3b8}`;
+.la3d-sheet .la3d-keys{margin:6px 0 0;font-size:11px;color:var(--ps-muted)}`;
 
 const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
 const copy = (x) => JSON.parse(JSON.stringify(x));

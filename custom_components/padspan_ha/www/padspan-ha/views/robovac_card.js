@@ -91,18 +91,18 @@ export const SHEET = {
     + "-webkit-backdrop-filter:blur(6px);display:flex;justify-content:center;align-items:flex-end",
   sheet: "width:100%;max-width:520px;max-height:82vh;overflow:auto;padding:14px 16px 18px;box-sizing:border-box;"
     + "background:linear-gradient(180deg,#101f15,#0b1710);border:1px solid rgba(120,190,155,.26);"
-    + "border-radius:18px 18px 0 0;color:#e2e8f0;font:13px/1.45 Inter,system-ui,sans-serif;box-shadow:0 -12px 50px rgba(0,0,0,.6)",
+    + "border-radius:18px 18px 0 0;color:var(--ps-text);font:13px/1.45 Inter,system-ui,sans-serif;box-shadow:0 -12px 50px rgba(0,0,0,.6)",
   head: "display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:6px",
-  title: "font-weight:800;font-size:16px;color:#5eead4",
-  muted: "font-size:12px;color:#94a3b8",
+  title: "font-weight:800;font-size:16px;color:var(--ps-text-teal)",
+  muted: "font-size:12px;color:var(--ps-muted)",
   h: "font-weight:700;font-size:14px;margin:14px 0 4px;padding-top:10px;border-top:1px solid rgba(120,190,155,.15)",
   row: "display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0",
   btn: "font-size:12px;font-weight:600;padding:6px 14px;border-radius:8px;cursor:pointer;min-height:34px;"
     + "background:rgba(255,255,255,.03);border:1px solid rgba(120,190,155,.18);color:rgba(226,240,232,.85)",
   primary: "font-size:12px;font-weight:600;padding:6px 14px;border-radius:8px;cursor:pointer;min-height:34px;"
-    + "color:#e2e8f0;background:#2d6a4f;border:1px solid #52b788",
-  input: "font-size:12px;padding:5px 8px;border-radius:6px;border:1px solid rgba(120,190,155,.25);background:#0a140e;color:#e2e8f0;min-width:200px",
-  warn: "font-size:12px;color:#fbbf24",
+    + "color:var(--ps-text);background:#2d6a4f;border:1px solid var(--ps-accent-line)",
+  input: "font-size:12px;padding:5px 8px;border-radius:6px;border:1px solid rgba(120,190,155,.25);background:#0a140e;color:var(--ps-text);min-width:200px",
+  warn: "font-size:12px;color:var(--ps-text-warn)",
   close: "all:unset;cursor:pointer;padding:0 4px;font-size:18px;line-height:1;color:rgba(226,240,232,.7)",
 };
 const C = SHEET;
@@ -490,7 +490,7 @@ export function openRobovacCard(api, info){
     if (O) for (const part of [O.mapPart(kit, s, st), O.settingsPart(kit, s, st)]) if (part) sheet.appendChild(part);
     // Setup and results: everything else, an administrator's, off a wall (they lead away or change calibration).
     if (wall) return;
-    sheet.appendChild(mk("div", `${C.h};font-size:15px;color:#5eead4;margin-top:20px`, t("Setup and results")));
+    sheet.appendChild(mk("div", `${C.h};font-size:15px;color:var(--ps-text-teal);margin-top:20px`, t("Setup and results")));
     const url = s.robot && s.robot.url;
     // The house's robots: add another, remove this one (robovac_fleet.js; an administrator's, never on a wall).
     if (FL) sheet.appendChild(FL.fleetPart(kit, s, robot, reopen, st));

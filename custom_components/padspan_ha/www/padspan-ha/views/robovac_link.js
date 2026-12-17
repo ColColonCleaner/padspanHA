@@ -379,7 +379,7 @@ function draw(ctx, F) {
   // Read again for the robot already linked: has its map moved since (a new map, in a new frame)?
   const moved = !F.adj ? linkMoved(link, p, place) : null;
   if (moved !== null) box.appendChild(el("div", { "data-robovac": moved > MOVED_M ? "fit-moved" : "fit-same",
-    style: `font-size:12px;${moved > MOVED_M ? "color:#fbbf24" : ""}` }, moved > MOVED_M
+    style: `font-size:12px;${moved > MOVED_M ? "color:var(--ps-text-warn)" : ""}` }, moved > MOVED_M
     ? t("Its map has moved up to {m} m since it was linked: the robot made a new map. Link it again so its place and runs land right.", { m: moved.toFixed(1) })
     : t("Its map still sits where it was linked (within {m} m): nothing has moved.", { m: Math.max(moved, 0.1).toFixed(1) })));
   for (const m of matchesFor(rooms, p, place, !!F.adj)) {
