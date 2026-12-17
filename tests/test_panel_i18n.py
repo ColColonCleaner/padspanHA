@@ -246,14 +246,20 @@ def test_each_help_translation_covers_the_help_and_copies_no_english() -> None:
 
 
 def test_the_panel_loads_the_help_language_and_keeps_english_as_imported() -> None:
+    """The help's fallback RUNS in tests/js/help_fallback.mjs (T0389): with views/i18n.js failing to load, the help
+    still loads, in the English it is written in, with no translation note. A help module without its fallback fails
+    to load there. What stays text: panel.js's own load of the help language."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    res = subprocess.run([node, str(_WWW.parents[3] / "tests" / "js" / "help_fallback.mjs"), str(_WWW)],
+                         capture_output=True, text=True, encoding="utf-8", timeout=60)
+    out = json.loads([ln for ln in res.stdout.splitlines() if ln.startswith("{")][-1])
+    assert len(out["cases"]) == 3 and not out["failures"], out
     src = (_WWW / "panel.js").read_text(encoding="utf-8")
     help_src = _HELP.read_text(encoding="utf-8")
     # One module instance: help_content.js asks with its own ?b=, which is panel's BUILD_ID.
     assert "_i18nPromise = import(`./views/i18n.js?b=${BUILD_ID}`)" in src
-    # and if the helper fails to load, the help is still the English.
-    assert "await import(`./views/i18n.js${new URL(import.meta.url).search}`)\n" in help_src
-    assert '.catch(() => ({ t: (s) => s, currentLanguage: () => "en" }));' in help_src
-    assert "export const HELP = helpTexts();" in help_src
     assert 'I18N.useLanguage(this._hass, ["help"])' in src
     assert 'HELP = got === "en" ? HELP_MOD.HELP : HELP_MOD.helpTexts();' in src
     # English: helpNote() is "", so the modal gets nothing new.
