@@ -664,6 +664,10 @@ await tryCase("names: a sunken room's name shows with its own floor, which is op
   check("names: a sunken room's name shows with its own floor, which is open over it",
     by.Den && by.Den.shown && !by.Den.covered && by["Living room"] && by["Living room"].shown && den && den.shown,
     { names: st.names, den });
+  // The view reads the split levels before anything else (test_live_aboard_split_levels.py, T0389): the sunken Den is
+  // a level of its own, drawn beside the model's two floors.
+  check("names: the view splits the sunken room into a level of its own", st.floors === SUNK.floors.length + 1,
+    { drawn: st.floors, model: SUNK.floors.length });
   LA.releaseLiveAboardSlot("scr-sunk");
 });
 
