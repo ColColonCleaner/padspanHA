@@ -267,6 +267,25 @@ check("a failed poll leaves the device dialog as it was", (await poll("overview"
   }
 }
 
+// ── The room dialog's device rows (panel.js _showRoomDetail): each device's age counts up while the dialog is open,
+// a live age from views/live_time.js as the device dialog's are, and a plain text only until that module is in (T0389).
+{
+  const ah = src.indexOf("        // Counts up each second while the dialog is open, as the device dialog's ages do");
+  const at = src.indexOf("        const oRow = ", ah);
+  if (ah < 0 || at < 0) failures.push("lift: the room dialog's device age not found");
+  else {
+    const LT = await import(pathToFileURL(resolve(WWW, "views", "live_time.js")).href);
+    const age = new Function("o", "LIVE_TIME", "fmtAgo", `${src.slice(ah, at)}\nreturn ageTxt;`);
+    const host = { _ctx: () => ({ state: { live: { snapshot: { _receivedAt: 1_000_000 } } } }) };
+    const live = age.call(host, { age_s: 42 }, LT, () => "fixed");
+    check("a room dialog device age counts up",
+      [live && live.getAttribute && live.getAttribute("data-since"), live && live.textContent !== undefined],
+      [String(1_000_000 - 42_000), true]);
+    check("before live_time.js is in, the age is plain text", age.call(host, { age_s: 42 }, null, () => "fixed"), "fixed");
+    check("a device with no age shows none", age.call(host, { age_s: null }, LT, () => "fixed"), "");
+  }
+}
+
 // ── Yesterday at home's link while PadSpan is open (panel.js _urlLinks, _tracebackWindow): ?view=traceback&from=&to=
 // (epoch seconds) opens Traceback with that window as its one-shot preset; a link with no usable window opens
 // nothing there (T0389). ────────────────────────────────────────────────────────────────────────────────────────

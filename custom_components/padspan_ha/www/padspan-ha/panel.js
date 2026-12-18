@@ -5659,7 +5659,8 @@ class PadSpanHaApp extends HTMLElement {
         const isFollowed = oKey && this.state.followedAddrs.has(oKey);
         const oc = isFollowed ? "#fbbf24" : (o.identified ? "#5eead4" : "#f59e0b");
         const rssiTxt = o.rssi != null ? `${o.rssi} dBm` : "";
-        const ageTxt = o.age_s != null ? fmtAgo(o.age_s) : "";
+        // Counts up each second while the dialog is open, as the device dialog's ages do (views/live_time.js, T0389).
+        const ageTxt = o.age_s != null ? (LIVE_TIME ? LIVE_TIME.liveAgeOf(this._ctx(), o.age_s) : fmtAgo(o.age_s)) : "";
         const oRow = el("div", {style:"display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #0d1f12"}, [
           el("span", {style:`width:8px;height:8px;border-radius:50%;background:${oc};flex-shrink:0`}),
           el("div", {style:"flex:1"}, oName),
