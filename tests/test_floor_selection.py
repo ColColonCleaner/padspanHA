@@ -247,3 +247,38 @@ def test_an_object_is_on_the_floor_of_its_room() -> None:
     assert PC._object_floor("unknown", "main", fabric) == "main"
     assert PC._object_floor("", "basement", fabric) == "basement"
     assert PC._object_floor(None, None, fabric) == ""
+
+
+def test_the_model_place_keeps_its_own_floor() -> None:
+    """The trained model's place is one 3D place, and its floor comes from its height (Projects T0389 A199). The room
+    no longer decides the drawn floor of an object at the model's place, so the map draws the model's whole answer."""
+    from custom_components.padspan_ha.presence_coordinator import PresenceCoordinator as PC
+    fabric = {"Spare Bedroom Closet": "upper", "Entry": "main"}
+    assert PC._object_floor("Spare Bedroom Closet", "main", fabric, model_place=True) == "main"
+    assert PC._object_floor("Entry", "upper", fabric, model_place=True) == "upper"
+    # A model place with no floor: the room's floor stands.
+    assert PC._object_floor("Entry", "", fabric, model_place=True) == "main"
+    # Not the model's place: the room decides, as before.
+    assert PC._object_floor("Spare Bedroom Closet", "main", fabric, model_place=False) == "upper"
+
+
+def test_the_drawn_place_carries_the_model_height() -> None:
+    """An object takes the drawn place's x, y and floor, and the model's height above that floor (z_m). A spatial
+    place holds no height, so the object then holds none, and no height stays from an earlier poll."""
+    from custom_components.padspan_ha.presence_coordinator import PresenceCoordinator as PC
+    obj: dict = {"floor_id": "main", "z_m": 9.0}
+    PC._apply_drawn_place(obj, {"x_m": 1.5, "y_m": 2.5, "z_m": 1.25, "floor_id": "upper"})
+    assert obj == {"x_m": 1.5, "y_m": 2.5, "z_m": 1.25, "floor_id": "upper"}
+    assert PC._is_model_place(obj)
+    PC._apply_drawn_place(obj, {"x_m": 3.0, "y_m": 4.0, "floor_id": "main", "source": "spatial"})
+    assert obj == {"x_m": 3.0, "y_m": 4.0, "floor_id": "main"}
+    assert not PC._is_model_place(obj)
+    # A place with no metres draws nothing, and drops a held height.
+    obj["z_m"] = 1.0
+    PC._apply_drawn_place(obj, {"confidence": 0.4})
+    assert obj == {"x_m": 3.0, "y_m": 4.0, "floor_id": "main"}
+    PC._apply_drawn_place(obj, None)
+    assert "z_m" not in obj
+    # A bool is no height.
+    PC._apply_drawn_place(obj, {"x_m": 0.0, "y_m": 0.0, "z_m": True, "floor_id": "main"})
+    assert "z_m" not in obj and not PC._is_model_place(obj)

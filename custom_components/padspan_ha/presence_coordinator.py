@@ -1850,6 +1850,9 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             _pk: float(_pp["z_m"]) for _pk, _pp in _pinned.items()
             if isinstance(_pp.get("z_m"), (int, float)) and not isinstance(_pp.get("z_m"), bool) and 0.0 <= _pp["z_m"] <= 10.0
         }
+        # The height of a pinned object with no height of its own, as the model's points take it.
+        from .calibration_store import carry_height_m  # noqa: PLC0415
+        _carry_h = carry_height_m(self)
 
         def _object_loop() -> None:
             """CPU-heavy per-object smoothing pipeline (Kalman + k-NN + votes).
@@ -1981,13 +1984,11 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                         if key in self._room_unsure:
                             obj["room_unsure"] = self._room_unsure[key]
                         if _pos:
-                            # Metres only: where the thing is, not where it lands
-                            # on some photo. Drawing that is the panel's job.
                             obj["knn_confidence"] = _pos.get("confidence")
-                            if _pos.get("x_m") is not None:
-                                obj["x_m"] = _pos["x_m"]
-                                obj["y_m"] = _pos["y_m"]
-                                obj["floor_id"] = _pos.get("floor_id", obj.get("floor_id", ""))
+                        # Metres only: where the thing is, not where it lands
+                        # on some photo. Drawing that is the panel's job.
+                        self._apply_drawn_place(obj, _pos)
+                        if _pos:
                             # k-NN's weighted room vote, normalised to fractions —
                             # the "why this room" breakdown. Only present when
                             # _pos came from k-NN (spatial has no vote to show).
@@ -2035,10 +2036,8 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                             obj["room_unsure"] = self._room_unsure[key]
                         if _pos_ib:
                             obj["knn_confidence"] = _pos_ib.get("confidence")
-                            if _pos_ib.get("x_m") is not None:
-                                obj["x_m"] = _pos_ib["x_m"]
-                                obj["y_m"] = _pos_ib["y_m"]
-                                obj["floor_id"] = _pos_ib.get("floor_id", obj.get("floor_id", ""))
+                        self._apply_drawn_place(obj, _pos_ib)
+                        if _pos_ib:
                             if _pos_ib.get("room_scores"):
                                 obj["room_scores"] = _pos_ib["room_scores"]
                             if _pos_ib.get("tighten_from"):
@@ -2083,8 +2082,16 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                             obj["anchor_true_x_m"] = _pin["x_m"]
                             obj["anchor_true_y_m"] = _pin["y_m"]
                             obj["anchor_true_floor_id"] = _pin.get("floor_id", "")
+                            # At the model's 3D place, the drift is in 3D: each height is its floor's base plus
+                            # the height above it, the pin's own or the carry height (Projects T0389 A199).
+                            _solved_z = _true_z = None
+                            if self._is_model_place(obj):
+                                _solved_z = self._floor_bases.get(obj.get("floor_id") or "", 0.0) + float(obj["z_m"])
+                                _true_z = (self._floor_bases.get(_pin.get("floor_id") or "", 0.0)
+                                           + self._pin_heights.get(key, _carry_h))
                             obj["anchor_drift_m"] = compute_drift_m(
                                 obj.get("x_m"), obj.get("y_m"), _pin["x_m"], _pin["y_m"],
+                                solved_z_m=_solved_z, true_z_m=_true_z,
                             )
                             obj["anchor_drift_severity"] = drift_severity(obj["anchor_drift_m"])
 
@@ -2094,7 +2101,8 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     # site, after every way the room can be set, so a pin applied
                     # last or a kind with no branch cannot leave the solver's
                     # floor (or none) beside a room the fabric places elsewhere.
-                    _fl = self._object_floor(obj.get("room"), obj.get("floor_id"), _floor_of_room)
+                    _fl = self._object_floor(obj.get("room"), obj.get("floor_id"), _floor_of_room,
+                                             model_place=self._is_model_place(obj))
                     _outside_now = bool(self._outside_by_cov.get(key))
                     if _fl != (obj.get("floor_id") or "") or _outside_now != bool(obj.get("outside")):
                         obj = dict(obj)  # copy — the snapshot is shared via the TTL cache
@@ -2567,9 +2575,33 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._coverage_floor_src = "modelled" if floor is not None else "inactive:no_data"
 
     @staticmethod
+    def _apply_drawn_place(obj: dict[str, Any], pos: dict[str, Any] | None) -> None:
+        """Copy the drawn place onto the object: x, y and floor, and the trained model's height above that floor
+        (z_m). Only the model's place holds a height, so a spatial place, or no place, leaves the object with none
+        (Projects T0389 A199)."""
+        if pos and pos.get("x_m") is not None:
+            obj["x_m"] = pos["x_m"]
+            obj["y_m"] = pos["y_m"]
+            obj["floor_id"] = pos.get("floor_id", obj.get("floor_id", ""))
+            z = pos.get("z_m")
+            if isinstance(z, (int, float)) and not isinstance(z, bool):
+                obj["z_m"] = z
+                return
+        obj.pop("z_m", None)
+
+    @staticmethod
+    def _is_model_place(obj: dict[str, Any]) -> bool:
+        """The object sits at the trained model's 3D place: _apply_drawn_place gave it the model's height."""
+        z = obj.get("z_m")
+        return isinstance(z, (int, float)) and not isinstance(z, bool)
+
+    @staticmethod
     def _object_floor(room: str | None, solver_floor: str | None,
-                      floor_of_room: dict[str, str]) -> str:
-        """The floor an object is on: the floor of the room it is in.
+                      floor_of_room: dict[str, str], model_place: bool = False) -> str:
+        """The floor an object is on: the model's floor at the model's place, else the floor of the room it is in.
+
+        The trained model gives one 3D place, and its floor follows from its height (Projects T0389 A199). The
+        positioning work judges that place alone, not rooms, so the room does not move it to another floor.
 
         The room is the vote's answer — the most defended output of this
         pipeline — and the solvers' per-poll floor was a second, undefended
@@ -2577,9 +2609,11 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         supplying it, and the FLOOR flipped upper↔main every few polls on a
         beacon whose ROOM never left the closet. Measured: 26 floor-change
         events in a 55-frame capture, all but three on objects whose room did
-        not change. The solver's floor stands only for an object whose room
-        the fabric cannot place.
+        not change. Away from the model's place, the solver's floor stands only
+        for an object whose room the fabric cannot place.
         """
+        if model_place and solver_floor:
+            return solver_floor
         return floor_of_room.get(room or "", "") or (solver_floor or "")
 
     def _select_floor(

@@ -90,12 +90,13 @@ def test_knn_locate_gives_the_old_top_k() -> None:
             if not old:
                 assert got is None
                 continue
-            # The same k points: their weighted centroid on the winning floor is what knn_locate returns.
+            # The same k points: their weighted centroid over every floor is what knn_locate returns (one 3D space,
+            # Projects T0389 A199). With no house model every floor sits at 0, so the heaviest floor holds the place.
             fl_w: dict[str, float] = {}
             for d, i in old:
                 fl_w[pts[i]["floor_id"]] = fl_w.get(pts[i]["floor_id"], 0.0) + _w(d)
             best = max(fl_w, key=fl_w.get)
-            w = [(_w(d), i) for d, i in old if pts[i]["floor_id"] == best]
+            w = [(_w(d), i) for d, i in old]
             x = sum(ww * pts[i]["x_m"] for ww, i in w) / sum(ww for ww, _ in w)
             assert got is not None and got["floor_id"] == best
             assert abs(got["x_m"] - round(x, 3)) < 2e-3, (seed, q, got, x)

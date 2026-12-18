@@ -22,6 +22,14 @@ def test_drift_is_the_straight_line_distance():
     assert compute_drift_m(0.0, 0.0, 3.0, 4.0) == pytest.approx(5.0)
 
 
+def test_drift_takes_the_height_when_both_heights_are_known():
+    # The model's place is 3D (Projects T0389 A199): absolute heights 1.0m and 3.4m, 2.4m apart, beside a 0.7m step.
+    assert compute_drift_m(0.0, 0.0, 0.7, 0.0, solved_z_m=1.0, true_z_m=3.4) == pytest.approx(2.5)
+    # One height unknown: the distance stays on the plan.
+    assert compute_drift_m(0.0, 0.0, 3.0, 4.0, solved_z_m=1.0) == pytest.approx(5.0)
+    assert compute_drift_m(0.0, 0.0, 3.0, 4.0, true_z_m=1.0) == pytest.approx(5.0)
+
+
 def test_drift_is_none_when_any_position_is_unknown():
     assert compute_drift_m(None, 0.0, 1.0, 1.0) is None
     assert compute_drift_m(0.0, None, 1.0, 1.0) is None

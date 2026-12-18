@@ -268,12 +268,25 @@ def mean_rssi(tx_1m: float, x: float, y: float, floor: str, source: str) -> floa
     return tx_1m - 10.0 * sim.PATH_LOSS_N * math.log10(max(d, 0.5)) - wall_db * crossed - SLAB_DB * slabs
 
 
+class _HouseFabric:
+    """The fabric's floor status: each floor of ROOMS holds rooms, so each one is a mapped floor for the model's
+    3D frame (calibration_store.mapped_floor_bases, Projects T0389 A200)."""
+
+    @staticmethod
+    def floors_status() -> dict:
+        out: dict[str, dict[str, list[str]]] = {}
+        for room, (fl, _box) in ROOMS.items():
+            out.setdefault(fl, {"rooms": []})["rooms"].append(room)
+        return out
+
+
 class HouseModel(sim.FakeModel):
     """HOUSE as the poll reads it from the model store."""
 
     def __init__(self, pins: dict[str, dict[str, Any]]) -> None:
         super().__init__()
         self._pins = pins
+        self.fabric = _HouseFabric()
         # One floor has a picture, so a solved position there is also given
         # as a place on it.
         self.data = {"map_transforms": {"map_main": {"floor_id": MAIN}}}
@@ -445,11 +458,15 @@ def devices() -> list[Dev]:
 
 
 def calibration_points() -> list[dict[str, Any]]:
-    """A walked grid on both floors, as the calibration store keeps points."""
+    """A walked grid on both floors and in the garden, as the calibration store keeps points. The garden's points come
+    last, so the indoor points keep their values. With them, the model's 3D place can be outdoors (Projects T0389
+    A200)."""
     rng = random.Random(20261119)
     pts: list[dict[str, Any]] = []
-    for floor, rooms in ((MAIN, sim.ROOMS), (UPPER, UPPER_ROOMS)):
-        for gx in (1.5, 3.5, 5.0, 7.0, 8.5):
+    indoor_x = (1.5, 3.5, 5.0, 7.0, 8.5)
+    for floor, rooms, grid_x in ((MAIN, sim.ROOMS, indoor_x), (UPPER, UPPER_ROOMS, indoor_x),
+                                 (OUT, {GARDEN[0]: GARDEN[1]}, (11.5, 13.5))):
+        for gx in grid_x:
             for gy in (1.5, 4.0, 6.5, 9.0):
                 room = next(r for r, (x0, y0, x1, y1) in rooms.items() if x0 <= gx < x1 and y0 <= gy < y1)
                 readings = []

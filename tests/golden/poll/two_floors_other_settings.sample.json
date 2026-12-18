@@ -18,13 +18,13 @@
       "_smoothed": true,
       "room_confidence": 1.0,
       "rssi_margin_confidence": 1.0,
-      "room_unsure": "far_fingerprint",
-      "knn_confidence": 0.217,
-      "x_m": 1.372,
-      "y_m": 7.636,
+      "knn_confidence": 0.353,
+      "x_m": 11.764,
+      "y_m": 4.193,
       "floor_id": "__outside__",
+      "z_m": 1.3,
       "room_scores": {
-       "Loft": 1.0
+       "Garden": 1.0
       },
       "_source_rssi": {
        "AA:00:00:00:00:03": -90.0716522,
@@ -47,8 +47,7 @@
        "AA:00:00:00:00:06": 8.1,
        "AA:00:00:00:00:05": 3.8,
        "AA:00:00:00:02:01": 0.7
-      },
-      "outside": false
+      }
      },
      "state": {
       "_last_seen": 10602.5,
@@ -62,20 +61,19 @@
       "_room_confidence": 1.0,
       "_rssi_margin_confidence": 1.0,
       "_knn_position": {
-       "x_m": 1.372,
-       "y_m": 7.636,
-       "floor_id": "upper",
-       "confidence": 0.217,
-       "nearest_room": "Loft",
+       "x_m": 11.764,
+       "y_m": 4.193,
+       "z_m": 1.3,
+       "floor_id": "__outside__",
+       "confidence": 0.353,
+       "nearest_room": "Garden",
        "room_scores": {
-        "Loft": 1.0
+        "Garden": 1.0
        },
        "k_used": 3,
-       "shared_scanners": 5
+       "shared_scanners": 7
       },
-      "_smooth_xy": [1.37236257, 7.63604064, -0.00828597995, -0.000187347545, 0],
-      "_room_unsure": "far_fingerprint",
-      "_unsure_run": ["Garden", 13],
+      "_smooth_xy": [11.7640002, 4.19261176, 0.000584983379, -0.00120786444, 0],
       "_spatial_position": {
        "x_m": 13.167,
        "y_m": 5.607,
@@ -102,10 +100,18 @@
         ["Office", -83.5435219]
        ]
       },
-      "_last_room_change_mono": 10522.5,
-      "_room_dwell_start": 10522.5,
-      "_floor_dwell_start": 10522.5,
+      "_last_room_change_mono": 10482.5,
+      "_room_dwell_start": 10482.5,
+      "_floor_dwell_start": 10482.5,
       "_device_floor": "__outside__",
+      "_adaptive_last_obs": 10602.5,
+      "_adaptive_last_vec": {
+       "AA:00:00:00:00:02": -83.6482547,
+       "AA:00:00:00:01:04": -95.3625629,
+       "AA:00:00:00:00:04": -83.5435219,
+       "AA:00:00:00:00:05": -76.1606879,
+       "AA:00:00:00:02:01": -57.7023902
+      },
       "_ema_rssi": {
        "AA:00:00:00:00:03": -90.0716522,
        "AA:00:00:00:00:01": -90.8714476,
@@ -164,6 +170,7 @@
       "x_m": 7.71,
       "y_m": 3.024,
       "floor_id": "upper",
+      "z_m": 1.3,
       "room_scores": {
        "Study": 1.0
       },
@@ -203,6 +210,7 @@
       "_knn_position": {
        "x_m": 7.71,
        "y_m": 3.024,
+       "z_m": 1.3,
        "floor_id": "upper",
        "confidence": 0.349,
        "nearest_room": "Study",
@@ -306,6 +314,7 @@
       "x_m": 2.087,
       "y_m": 7.875,
       "floor_id": "main",
+      "z_m": 1.3,
       "room_scores": {
        "Lounge": 1.0
       },
@@ -345,6 +354,7 @@
       "_knn_position": {
        "x_m": 2.087,
        "y_m": 7.875,
+       "z_m": 1.3,
        "floor_id": "main",
        "confidence": 0.373,
        "nearest_room": "Lounge",
@@ -454,6 +464,7 @@
       "x_m": 7.585,
       "y_m": 9.0,
       "floor_id": "main",
+      "z_m": 1.3,
       "room_scores": {
        "Bath": 0.702,
        "Hall": 0.298
@@ -501,6 +512,7 @@
       "_knn_position": {
        "x_m": 7.585,
        "y_m": 9.0,
+       "z_m": 1.3,
        "floor_id": "main",
        "confidence": 0.377,
        "nearest_room": "Bath",
@@ -511,7 +523,7 @@
        "k_used": 3,
        "shared_scanners": 7
       },
-      "_smooth_xy": [7.585479, 9.00000008, 0.00118913399, 6.04051514e-09, 0],
+      "_smooth_xy": [7.585479, 9.00000008, 0.001189134, 6.04051514e-09, 0],
       "_spatial_position": {
        "x_m": 7.732,
        "y_m": 9.461,
@@ -622,6 +634,7 @@
       "x_m": 3.85,
       "y_m": 4.367,
       "floor_id": "upper",
+      "z_m": 1.3,
       "room_scores": {
        "Loft": 0.671,
        "Study": 0.329
@@ -665,6 +678,7 @@
       "_knn_position": {
        "x_m": 3.85,
        "y_m": 4.367,
+       "z_m": 1.3,
        "floor_id": "upper",
        "confidence": 0.389,
        "nearest_room": "Loft",
@@ -777,6 +791,7 @@
       "x_m": 7.173,
       "y_m": 9.0,
       "floor_id": "main",
+      "z_m": 1.3,
       "room_scores": {
        "Bath": 0.691,
        "Hall": 0.309
@@ -820,6 +835,7 @@
       "_knn_position": {
        "x_m": 7.173,
        "y_m": 9.0,
+       "z_m": 1.3,
        "floor_id": "main",
        "confidence": 0.337,
        "nearest_room": "Bath",
@@ -1087,7 +1103,7 @@
     "AA:00:00:00:02:01": {
      "reliability": 1.0,
      "agree_pct": 100.0,
-     "polls": 8,
+     "polls": 12,
      "room": "Garden"
     }
    },
@@ -1183,7 +1199,7 @@
       "maxlen": 30
      },
      "AA:00:00:00:02:01": {
-      "__deque__": [true, true, true, true, true, true, true, true],
+      "__deque__": [true, true, true, true, true, true, true, true, true, true, true, true],
       "maxlen": 30
      }
     },
@@ -1201,9 +1217,9 @@
     "_co_visible": {},
     "_adj_learn_polls": 0,
     "_coverage_floor": -74.0,
-    "_coverage_floor_src": "measured:42pts",
+    "_coverage_floor_src": "measured:50pts",
     "_coverage_stamp": [
-     42,
+     50,
      ["AA:00:00:00:00:01", "AA:00:00:00:00:02", "AA:00:00:00:00:03", "AA:00:00:00:00:04", "AA:00:00:00:00:05", "AA:00:00:00:00:06", "AA:00:00:00:01:01", "AA:00:00:00:01:02", "AA:00:00:00:01:03", "AA:00:00:00:01:04", "AA:00:00:00:02:01"],
      -61.0,
      2.6,
@@ -1232,7 +1248,7 @@
     },
     "_door_debounce": {},
     "_alert_last_sent": {},
-    "_adaptive_save_counter": 11,
+    "_adaptive_save_counter": 12,
     "_fusion_nudges": 0,
     "_preferred_method": "spatial",
     "_corr_cache": {
@@ -1240,9 +1256,9 @@
      "Bath": [10402.5, null],
      "Office": [10392.5, null],
      "Kitchen": [10382.5, null],
-     "Bedroom": [10522.5, null],
+     "Bedroom": [10482.5, null],
      "Loft": [10352.5, null],
-     "Garden": [10522.5, null],
+     "Garden": [10482.5, null],
      "Landing": [10332.5, null],
      "Lounge": [10392.5, null],
      "Study": [10352.5, null]
@@ -1254,8 +1270,8 @@
    },
    "filter_state_with_no_object": {},
    "saved_points": [],
-   "calibration_points": 42,
-   "learned": "e90e319f2c"
+   "calibration_points": 50,
+   "learned": "ac4e61ed5b"
   }
  }
 }

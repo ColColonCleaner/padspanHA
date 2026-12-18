@@ -107,6 +107,36 @@ def knn_weight(dist_sq: float, point_weight: float = 1.0) -> float:
     return point_weight / (max(float(dist_sq), 0.0) ** (KNN_WEIGHT_POWER / 2.0) + 1e-3)
 
 
+def mapped_floor_bases(store: Any) -> dict[str, float] | None:
+    """{floor id: base elevation in metres} for each floor that has a map (a fabric floor with rooms), or None when
+    the store has no house model or no floor has a map yet. The match works in this frame (Projects T0389 A199)."""
+    model = getattr(store, "_model", None)
+    if model is None:
+        return None
+    try:
+        bases = model.floor_base_elevations_m() or {}
+        fabric = getattr(model, "fabric", None)
+        status = fabric.floors_status() if fabric is not None else {}
+    except Exception:  # noqa: BLE001 - a model mid-load: the match then works with no floor frame
+        _quiet_error("calibration_store:mapped_floor_bases")
+        return None
+    mapped = {str(f) for f, st in (status or {}).items() if isinstance(st, dict) and st.get("rooms")}
+    if not mapped:
+        return None
+    return {f: float(bases.get(f, 0.0) or 0.0) for f in mapped}
+
+
+def carry_height_m(store: Any) -> float:
+    """The assumed device height above its floor (setting assumed_device_height_m), for a point that holds none."""
+    try:
+        st = store.hass.data.get(DOMAIN, {}).get(DATA_SETTINGS)
+        if st:
+            return max(0.0, min(3.0, float(st.data.get("assumed_device_height_m", 1.0))))
+    except Exception:  # noqa: BLE001 - a stand-in store with no hass: the default height
+        _quiet_error("calibration_store:carry_height")
+    return 1.0
+
+
 def fp_distances(fpm: FingerprintMatrix, query: dict[str, float],
                  symmetric: bool = True) -> tuple[np.ndarray, np.ndarray]:
     """Each point's distance from the query, and the receivers they share; inf where they share none.
@@ -1306,6 +1336,9 @@ class CalibrationStore:
         # Metres only, and therefore map-independent: every point lives in
         # one coordinate space, so there is nothing to filter by photo.
         work_pts = [p for p in pts if p.get("x_m") is not None]
+        # One 3D frame (T0389 A199): only the floors that have a map take part, each at its base elevation. With no
+        # house model or no map yet, every floor sits at 0 and every point takes part.
+        _bases = mapped_floor_bases(self)
 
         if not work_pts or not query_rssi:
             return None
@@ -1322,6 +1355,11 @@ class CalibrationStore:
         # matrix is kept until the points or the masked scanners change.
         fpm = CalibrationStore._fp_matrix(self, work_pts, _excluded, source=pts if points is None else None)
         dist, n_shared = fp_distances(fpm, query_rssi)
+        if _bases is not None:
+            # A point on a floor with no map takes no part. The kept matrix still holds it, so its distance goes.
+            unmapped = np.array([str(p.get("floor_id") or "") not in _bases for p in work_pts], dtype=bool)
+            if unmapped.any():
+                dist = np.where(unmapped, np.inf, dist)
         # The stable sort puts every non-finite distance after the finite ones, so the first k of the finite ones are
         # its first k entries: the same order as filtering every point in Python, which took most of a match's time
         # at the hundreds of matches of each presence poll (T0389 A188).
@@ -1334,28 +1372,39 @@ class CalibrationStore:
         top_k = scored[: k]
 
         if True:
-            # ── Metre-space centroid ──────────────────────────────────────
-            # All points share one coordinate space; group by floor_id.
+            # ── One 3D place (T0389 A199) ─────────────────────────────────
+            # The k nearest points from the whole house, with no floor vote: their weighted mean x, y and absolute
+            # height. A point's height is its floor's base plus its own device height, or the carry height. The
+            # place's floor is the mapped floor with the highest base at or below that height (the one with the
+            # most neighbour weight among floors on one storey), and z_m is the height above it.
+            carry = carry_height_m(self)
             floor_weights: dict[str, float] = {}
-            for dist_sq, _n_shared, pt in top_k:
-                w = knn_weight(dist_sq, float(pt.get("weight") or 1.0))
-                fl = pt.get("floor_id", "")
-                if fl:
-                    floor_weights[fl] = floor_weights.get(fl, 0.0) + w
-            best_floor = max(floor_weights, key=lambda f: floor_weights[f]) if floor_weights else ""
-
             total_w = 0.0
-            wx_m, wy_m = 0.0, 0.0
+            wx_m, wy_m, wz_m = 0.0, 0.0, 0.0
             for dist_sq, _n_shared, pt in top_k:
-                if best_floor and pt.get("floor_id", "") != best_floor:
-                    continue
                 w = knn_weight(dist_sq, float(pt.get("weight") or 1.0))
+                fl = str(pt.get("floor_id") or "")
+                h = pt.get("device_height_m")
+                h = float(h) if isinstance(h, (int, float)) and not isinstance(h, bool) else carry
                 wx_m += w * float(pt["x_m"])
                 wy_m += w * float(pt["y_m"])
+                wz_m += w * (float((_bases or {}).get(fl, 0.0)) + h)
                 total_w += w
+                if fl:
+                    floor_weights[fl] = floor_weights.get(fl, 0.0) + w
 
             if total_w < 1e-10:
                 return None
+            abs_z = wz_m / total_w
+            if _bases:
+                below = [b for b in set(_bases.values()) if b <= abs_z + 1e-9]
+                base = max(below) if below else min(_bases.values())
+                storey = [f for f, b in _bases.items() if b == base]
+                best_floor = max(storey, key=lambda f: (floor_weights.get(f, 0.0), f))
+            else:
+                base = 0.0
+                best_floor = max(floor_weights, key=lambda f: floor_weights[f]) if floor_weights else ""
+            rz_m = abs_z - base
 
             rx_m = wx_m / total_w
             ry_m = wy_m / total_w
@@ -1409,6 +1458,7 @@ class CalibrationStore:
         return {
             "x_m": round(rx_m, 3),
             "y_m": round(ry_m, 3),
+            "z_m": round(rz_m, 3),          # the height above floor_id's base
             "floor_id": best_floor,
             "confidence": confidence,
             "nearest_room": nearest_room,

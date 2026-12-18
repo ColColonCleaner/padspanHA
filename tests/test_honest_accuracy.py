@@ -177,8 +177,11 @@ def digest(rows: list[Any]) -> str:
 # grace still holds its last real reading (presence_coordinator._KNN_QUERY_HELD, Projects
 # T0389 A198): every room, confidence, solver position and candidate is what it was, and
 # the fingerprint's position moved in 56 of 120 rows, with the same median error against
-# the walk's true places. With the three settings off, the pipeline must give exactly this.
-GOLDEN_0_38_164 = "5bd626ffcf910da0e7b55bc26380f31af58046d2b973180e195d216bbe6c88e5"
+# the walk's true places, and once more when the model's place became one 3D place
+# (calibration_store.knn_locate, Projects T0389 A200): with z_m taken out of each model place,
+# the walk gives the earlier digest, so only z_m (the carry height, 1.0) joined each of the 120
+# rows. With the three settings off, the pipeline must give exactly this.
+GOLDEN_0_38_164 = "3d020354084880cda8a8c41b3a4c5e9f84d60bc6d71903445c94be90cad59010"
 
 
 def test_settings_off_give_exactly_what_0_38_164_gave():
