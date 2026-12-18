@@ -88,13 +88,20 @@ export function render(ctx) {
       ctx.state._followMovementLoading = false;
     }).then(r => {
       if (ctx.state._followMovementKey !== movementKey) return;   // superseded by a later selection
-      // Redrawn only for something new, and only on Follow: an unchanged
+      // Drawn again only for something new, and only on Follow: an unchanged
       // refresh redrew the whole view outside the poll's guards (flicker,
-      // and an unguarded render of whatever view was open by then).
+      // and an unguarded render of whatever view was open by then). Only the
+      // log card is drawn again, in place (T0389 Plan step 6): the newest
+      // render's card, which the state holds. Basic shows no log.
       const next = (r && r.entries) || [];
       const changed = JSON.stringify(next) !== JSON.stringify(ctx.state._followMovementEntries);
       ctx.state._followMovementEntries = next;
-      if (changed && ctx.state.view === "follow") ctx.actions.renderRooms();
+      const shownLog = ctx.state._followLogCard;
+      if (changed && ctx.state.view === "follow" && shownLog && shownLog.parentNode) {
+        const fresh = _buildLog(el, next);
+        shownLog.parentNode.replaceChild(fresh, shownLog);
+        ctx.state._followLogCard = fresh;
+      }
     }).catch(() => {
       // A failed refresh keeps the log it had; a failed first fetch shows none.
       if (ctx.state._followMovementKey === movementKey && ctx.state._followMovementEntries == null) {
@@ -125,6 +132,7 @@ export function render(ctx) {
 
   if (!chosen) {
     ctx.state._followLocateRefresh = null;
+    ctx.state._followLogCard = null;
     return el("div", { id: "follow" }, [header, selectorCard,
       el("div", { class: "card" }, [
         isBasic
@@ -142,25 +150,36 @@ export function render(ctx) {
 
   // ── Locate (option, off until picked) ───────────────────────────────────────
   const locateKey = chosen.key || chosen.address || chosen.entity_id || "";
-  const locateBtn = el("button", { class: "btn inline", style: ctx.state._followLocateOn
-    ? "font-weight:700;background:#818cf822;color:#818cf8;border-color:#818cf8" : "" },
+  const LOCATE_ON = "font-weight:700;background:#818cf822;color:#818cf8;border-color:#818cf8";
+  const locateBtn = el("button", { class: "btn inline", style: ctx.state._followLocateOn ? LOCATE_ON : "" },
     "📍 " + (ctx.state._followLocateOn ? t("Locate: on") : t("Locate")));
-  locateBtn.addEventListener("click", () => {
-    ctx.state._followLocateOn = !ctx.state._followLocateOn;
-    ctx.actions.renderRooms();
-  });
   const locateRow = el("div", { style: "margin:0 0 10px" }, [locateBtn]);
-  const locateCard = ctx.state._followLocateOn && locateKey
+  let locateCard = ctx.state._followLocateOn && locateKey
     ? locateView.render(ctx, { targetKey: locateKey }) : null;
   // panel.js calls this on every live poll (see locate.js's _refresh).
-  ctx.state._followLocateRefresh = locateCard
-    ? () => { if (locateCard.isConnected) locateCard._refresh(); } : null;
+  const locateRefresh = () => {
+    const card = locateCard;
+    ctx.state._followLocateRefresh = card ? () => { if (card.isConnected) card._refresh(); } : null;
+  };
+  locateRefresh();
+  // The button and the Locate card are a part of their own (T0389 Plan step 6): a click puts the card in or takes
+  // it out, in place, with no page redraw.
+  locateBtn.addEventListener("click", () => {
+    const on = ctx.state._followLocateOn = !ctx.state._followLocateOn;
+    locateBtn.setAttribute("style", on ? LOCATE_ON : "");
+    locateBtn.textContent = "📍 " + (on ? t("Locate: on") : t("Locate"));
+    if (locateCard && locateCard.parentNode) locateCard.parentNode.removeChild(locateCard);
+    locateCard = on && locateKey ? locateView.render(ctx, { targetKey: locateKey }) : null;
+    if (locateCard && locateRow.parentNode) locateRow.parentNode.insertBefore(locateCard, locateRow.nextSibling);
+    locateRefresh();
+  });
 
   // ── Mini-map (room grid with tag highlighted) ────────────────────────────────
   const mapCard = _buildMapCard(ctx, el, helpBtn, snap, chosen, haAreas, haFloors, radios);
 
   // ── Movement log (advanced only) ─────────────────────────────────────────────
   const logCard = isBasic ? null : _buildLog(el, ctx.state._followMovementEntries);
+  ctx.state._followLogCard = logCard;            // new entries draw it again in place (above)
 
   // ── Alert config ─────────────────────────────────────────────────────────────
   const alertCard = _buildAlerts(ctx, el, helpBtn, addr, chosen, haAreas, dataMode, isBasic);

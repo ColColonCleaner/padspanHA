@@ -24,7 +24,7 @@ CAPS: dict[str, tuple[str, int]] = {
     # A hex colour written in a view's code.
     "hex colours in code": (r'#[0-9a-fA-F]{6}\b', 4774),
     # A full view redraw.
-    "full redraws": (r'\.renderRooms\s*\(\s*\)', 454),
+    "full redraws": (r'\.renderRooms\s*\(\s*\)', 452),
     # An HTML escape of a file's own, not views/util_html.js esc: the "&amp;" it writes.
     # 1: panel.js's own esc, the original that util_html.js copies. The panel draws before any view module loads,
     # and a top-level await import would blank it on a failed load (tests/test_whats_new_card.py).

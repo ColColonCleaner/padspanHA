@@ -112,7 +112,8 @@ def test_review_fixes_follow_log_force_flag_and_reset_mode():
     for an edited key; factory reset set the room filter to "all", which now
     means intersection."""
     f = _src("views/follow.js")
-    assert 'if (changed && ctx.state.view === "follow") ctx.actions.renderRooms();' in f
+    # Only something new, only on Follow, and only the log card, drawn again in place (T0389 Plan step 6).
+    assert 'if (changed && ctx.state.view === "follow" && shownLog && shownLog.parentNode) {' in f
     assert _src("views/phone_card.js").count('irkInput.addEventListener("input", () => { if (irkSaveBtn._force)') == 1
     m = _src("views/manage.js")
     assert 'ctx.state.mode = "all";' not in m and 'ctx.state.mode = "live";' in m

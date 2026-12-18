@@ -83,6 +83,35 @@ def test_the_log_sorts_on_the_shared_table() -> None:
     assert not out["from_sorts"], out                                  # the detail column has no sort
 
 
+@pytest.mark.skipif(_NODE is None, reason="node is not installed")
+def test_new_entries_draw_the_log_card_again_in_place() -> None:
+    """T0389 Plan step 6: a refresh that brings something new replaces the log card inside the page, with no page
+    redraw; an unchanged refresh changes nothing."""
+    script = _SCRIPT.replace("renderRooms: () => {}", "renderRooms: () => { renders++; }").replace(
+        "wsCall: async () => ({ entries: [] })", "wsCall: async () => ({ entries: NEW })")
+    script = script.replace("const helpers = ", "let renders = 0;\nconst NEW = [{ ts: 4000, from: \"Den\", to: \"Garage\" }];\nconst helpers = ", 1)
+    script = script.split("DT.resetSorts();")[0] + """DT.resetSorts();
+const out = {};
+ctx.state._followMovementAt = 0;                       // stale: this render fetches again
+const page = FOLLOW.render(ctx);
+const before = ctx.state._followLogCard;
+for (let i = 0; i < 5; i++) await new Promise(r => (globalThis._realSetTimeout || setTimeout)(r, 0));   // the shim queues setTimeout
+const after = ctx.state._followLogCard;
+// The page's own children (the shim keeps a removed node's parentNode, unlike a browser).
+out.replaced = !!before && !!after && after !== before && page.children.includes(after) && !page.children.includes(before);
+out.garage = /Garage/.test(after ? after.textContent : "");
+out.renders = renders;
+console.log(JSON.stringify(out));
+"""
+    src = script % {"harness": json.dumps(str(_ROOT / "tests" / "js" / "traceback_harness.mjs")),
+                    "views": json.dumps(str(_VIEWS)), "now_ms": int(time.time() * 1000)}
+    res = subprocess.run([_NODE, "--input-type=module", "-e", src], capture_output=True,
+                         text=True, encoding="utf-8", timeout=90, cwd=str(_ROOT))
+    assert res.returncode == 0, f"node failed:\n{res.stderr[-3000:]}"
+    out = json.loads(res.stdout.strip().splitlines()[-1])
+    assert out == {"replaced": True, "garage": True, "renders": 0}, out
+
+
 def test_no_hand_built_table_is_left() -> None:
     src = (_VIEWS / "follow.js").read_text(encoding="utf-8")
     assert 'el("table"' not in src and 'id: "follow-movement-log"' in src
