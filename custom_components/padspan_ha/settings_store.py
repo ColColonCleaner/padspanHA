@@ -321,6 +321,8 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "ai_photos_enabled": True,            # Settings → AI: furniture (tags, receivers, people's figures) from a photo; on as it always was
     "atlas_3d_library": False,            # the shared furniture library
     "atlas_3d_weather": True,             # rain and snow in Live Aboard: follows Outdoor weather (atlas_weather_*), which must be on too
+    "atlas_3d_sun_follow": True,          # Live Aboard's light follows the real sun; off: a fixed sun at atlas_3d_sun_angle
+    "atlas_3d_sun_angle": 90,             # 0-90: the fixed sun's height above the horizon in degrees, 90 the zenith
     "atlas_3d_showcase": False,           # older switch (old backups, Bright): kept valid, decides nothing once atlas_3d_look is there
     "atlas_3d_look": "atlas",             # Live Aboard's look: "atlas" = the same as the Atlas (its Showcase theme, or the plain Atlas) | "own" | "studio" (its own colours, soft light and sky)
     "atlas_3d_home_idle_s": 60,           # the sidebar's Live Aboard goes back to its home view after this long untouched: 0 (never) | 30 | 60 | 300

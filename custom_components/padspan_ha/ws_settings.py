@@ -800,6 +800,8 @@ async def ws_settings_get(hass: HomeAssistant, connection, msg) -> None:
         vol.Optional("ai_map_wizard"): vol.Any(dict, None),
         vol.Optional("atlas_3d_library"): bool,
         vol.Optional("atlas_3d_weather"): bool,
+        vol.Optional("atlas_3d_sun_follow"): bool,
+        vol.Optional("atlas_3d_sun_angle"): vol.Coerce(float),
         vol.Optional("atlas_3d_showcase"): bool,
         vol.Optional("atlas_3d_look"): vol.Any(str, None),
         vol.Optional("atlas_3d_home_idle_s"): vol.Any(int, float, str, None),
@@ -1257,6 +1259,8 @@ async def ws_settings_set(hass: HomeAssistant, connection, msg) -> None:
         if "overview_iso_focus" in msg:
             v = msg["overview_iso_focus"]
             payload["overview_iso_focus"] = int(v) if v is not None else None
+        if "atlas_3d_sun_angle" in msg:
+            payload["atlas_3d_sun_angle"] = max(0.0, min(90.0, float(msg["atlas_3d_sun_angle"])))
         if "overview_iso_zoom" in msg:
             payload["overview_iso_zoom"] = max(0.4, min(2.5, float(msg["overview_iso_zoom"])))
         if "lights_hidden" in msg:
@@ -1762,7 +1766,7 @@ async def ws_settings_set(hass: HomeAssistant, connection, msg) -> None:
                     "overview_atlas", "lights_panel_enabled", "atlas_emergency_button", "atlas_live_colours", "bermuda_ignore", "bright_reveal_presence",
                     "atlas_weather_enabled", "atlas_alert_pulse", "emergency_notify", "atlas_heatmap_enabled", "atlas_audio_enabled", "atlas_shades_enabled", "atlas_thermostats_enabled",
                     "atlas_3d_enabled", "atlas_3d_people", "atlas_3d_tags", "atlas_3d_library",
-                    "atlas_3d_weather", "atlas_3d_showcase", "ai_photos_enabled", "ai_stairs_enabled", "ai_plans_enabled", "ai_plan_build_enabled",
+                    "atlas_3d_weather", "atlas_3d_sun_follow", "atlas_3d_showcase", "ai_photos_enabled", "ai_stairs_enabled", "ai_plans_enabled", "ai_plan_build_enabled",
                     "tags_room_events_enabled", "tags_nfc_identify_enabled",
                     "tags_phone_autolink_enabled", "quiet_mode", "units_feet", "light_theme", "day_theme", "theme_follow_sun", "wall_pixel_shift", "wall_fully",
                     "beacon_auto_calibrate", "receiver_beacons", "overview_persistent_pins", "overview_show_walls",

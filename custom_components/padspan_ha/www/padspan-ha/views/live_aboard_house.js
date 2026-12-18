@@ -2066,6 +2066,12 @@ export function solarPosition(latDeg, lonDeg, tMs){
   return { azimuth: ((az / r) % 360 + 360) % 360, elevation: el / r };
 }
 export const SUN_DEFAULT = Object.freeze({ azimuth: 180, elevation: 45 });
+/** The sun when Live Aboard does not follow the real one (settings atlas_3d_sun_follow off): due south at the chosen
+ *  height above the horizon, 0 to 90 degrees, 90 the zenith. No height gives the zenith (Projects T0389). */
+export function fixedSun(angleDeg){
+  const a = num(angleDeg);
+  return { azimuth: 180, elevation: clamp(a === null ? 90 : a, 0, 90), source: "fixed" };
+}
 /** The sun from what Home Assistant already holds: sun.sun's azimuth and
  *  elevation; else worked out from hass.config's latitude and longitude and
  *  the time; else due south, 45° up. */

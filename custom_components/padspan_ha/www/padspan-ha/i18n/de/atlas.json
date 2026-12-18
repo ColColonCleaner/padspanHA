@@ -153,5 +153,9 @@
 "Count it as a leak sensor": "Als Lecksensor zählen",
 "When one of these reads wet, the Atlas shows no alarm and no notification goes. An alarm already on stays until it ends or is reset.": "Meldet einer davon Nässe, zeigt der Atlas keinen Alarm, und es geht keine Benachrichtigung raus. Ein Alarm, der schon steht, bleibt, bis er endet oder zurückgesetzt wird.",
 "Counted as leak sensors by choice": "Auf Wunsch als Lecksensoren gezählt",
-"Back to automatic": "Zurück zu automatisch"
+"Back to automatic": "Zurück zu automatisch",
+"Follow the real sun": "Der echten Sonne folgen",
+"Fixed sun height": "Feste Sonnenhöhe",
+"Enter a height from 0 to 90": "Gib eine Höhe von 0 bis 90 ein",
+"On: the light follows the sun outside. Off: the sun stands due south at this height above the horizon, at any hour. 90 is straight overhead.": "An: Das Licht folgt der Sonne draußen. Aus: Die Sonne steht zu jeder Stunde genau im Süden in dieser Höhe über dem Horizont. 90 ist senkrecht darüber."
 }

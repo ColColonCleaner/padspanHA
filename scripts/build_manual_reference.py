@@ -1509,6 +1509,8 @@ SETTINGS_ENTRIES: dict[str, tuple] = {
     "atlas_3d_people": ("Settings → Atlas", "Live Aboard", "Show people", "People in the 3D house."),
     "atlas_3d_tags": ("Settings → Atlas", "Live Aboard", "Show tags & receivers", "Every placed tag and receiver in the 3D house."),
     "atlas_3d_weather": ("Settings → Atlas", "Live Aboard", "Rain and snow", "Rain and snow in Live Aboard, while Outdoor weather is on too."),
+    "atlas_3d_sun_follow": ("Settings → Atlas", "Live Aboard", "Follow the real sun", "On (the default): Live Aboard's light follows the sun outside. Off: the sun stands due south at the Fixed sun height, at any hour."),
+    "atlas_3d_sun_angle": ("Settings → Atlas", "Live Aboard", "Fixed sun height", "0 to 90 degrees above the horizon for the fixed sun, 90 straight overhead (the default). It counts while Follow the real sun is off."),
     "atlas_3d_director": ("Settings → Atlas", "Live Aboard", "Fly to when it goes off", "Doorbells, doors, sensors or alarms the view flies to when they go off."),
     "atlas_3d_director_people": ("Settings → Atlas", "Live Aboard", "Fly to when they arrive", "People and tags the view flies to when they come into a room."),
     "atlas_3d_library": ("Settings → Atlas", "Live Aboard", "Use the shared furniture library", "Swaps furniture with other PadSpan homes. Off unless an administrator turns it on."),

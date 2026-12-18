@@ -153,5 +153,9 @@
 "Count it as a leak sensor": "Als lekkagesensor tellen",
 "When one of these reads wet, the Atlas shows no alarm and no notification goes. An alarm already on stays until it ends or is reset.": "Meldt een van deze nat, dan toont de Atlas geen alarm en gaat er geen melding uit. Een alarm dat al aan staat, blijft tot het afloopt of gereset wordt.",
 "Counted as leak sensors by choice": "Op eigen keuze als lekkagesensoren geteld",
-"Back to automatic": "Terug naar automatisch"
+"Back to automatic": "Terug naar automatisch",
+"Follow the real sun": "De echte zon volgen",
+"Fixed sun height": "Vaste zonhoogte",
+"Enter a height from 0 to 90": "Voer een hoogte van 0 tot 90 in",
+"On: the light follows the sun outside. Off: the sun stands due south at this height above the horizon, at any hour. 90 is straight overhead.": "Aan: het licht volgt de zon buiten. Uit: de zon staat op elk uur pal zuid op deze hoogte boven de horizon. 90 is recht erboven."
 }

@@ -4907,6 +4907,31 @@ function _atlas3dSection(ctx, el, settings){
   more.appendChild(row(t("North"), [nInp, el("span",{style:"color:var(--ps-muted);font-size:12px"},"°"), preview]));
   more.appendChild(el("div",{style:"font-size:11px;color:var(--ps-muted);margin:4px 0 0 140px;line-height:1.5"},
     t("The same bearing the GPS Bridge uses. The arrow shows where it puts north on your plan.")));
+  // The sun: Live Aboard's light follows the real sun (the default), or stands at a fixed height, for the time that
+  // the house is set up (settings atlas_3d_sun_follow and atlas_3d_sun_angle; live_aboard_house.js fixedSun).
+  const sunOn = settings.atlas_3d_sun_follow !== false;
+  const sunCb = el("input",{type:"checkbox"});
+  sunCb.checked = sunOn;
+  let sunAngle = isFinite(parseFloat(settings.atlas_3d_sun_angle)) ? Math.max(0, Math.min(90, parseFloat(settings.atlas_3d_sun_angle))) : 90;
+  const aInp = el("input",{type:"number", step:"1", min:"0", max:"90", value:String(sunAngle), "data-la3d-sun-angle":"",
+    style:"width:84px;padding:6px 8px;border-radius:8px;border:1px solid var(--ps-fern-line);background:var(--ps-bg);color:var(--ps-text)"});
+  aInp.value = String(sunAngle);
+  aInp.disabled = sunOn;
+  sunCb.addEventListener("change", ()=>{
+    const want = sunCb.checked;
+    aInp.disabled = want;
+    save("atlas_3d_sun_follow", want, ()=>{ sunCb.checked = !want; aInp.disabled = !want; });
+  });
+  aInp.addEventListener("change", ()=>{
+    const n = parseFloat(aInp.value), was = sunAngle;
+    if (!isFinite(n) || n < 0 || n > 90) { aInp.value = String(was); ctx.toast(t("Enter a height from 0 to 90"), true); return; }
+    aInp.value = String(n); sunAngle = n;
+    save("atlas_3d_sun_angle", n, ()=>{ sunAngle = was; aInp.value = String(was); });
+  });
+  more.appendChild(row(t("Follow the real sun"), [sunCb]));
+  more.appendChild(row(t("Fixed sun height"), [aInp, el("span",{style:"color:var(--ps-muted);font-size:12px"},"°")]));
+  more.appendChild(el("div",{style:"font-size:11px;color:var(--ps-muted);margin:4px 0 0 140px;line-height:1.5"},
+    t("On: the light follows the sun outside. Off: the sun stands due south at this height above the horizon, at any hour. 90 is straight overhead.")));
   // Rain and snow, people, tags: each its own switch, saved alone.
   // Show people and Show tags & scanners are switched in ONE place
   // (2026-10-30): Live Aboard's Views ▾ while Live Aboard is on, where they

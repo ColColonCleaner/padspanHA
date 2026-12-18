@@ -1516,7 +1516,9 @@ function createSlot(slotKey){
   /** The Showcase themes the host hands in (only for a tier with Showcase), or null. */
   const themesOf = (p) => (p && p.showcaseThemes && typeof p.showcaseThemes === "object" ? p.showcaseThemes : null);
   /** After sunset, by the card's sun (sun.sun's state, else the sun the view works out). */
-  const nightNow = (p) => LOOKPICK.afterSunset(p && p.states, () => HOUSE.readSun(p && p.states, p && p.config, Date.now()).elevation);
+  // A fixed sun (sunFollow false) never sets: the day's look shows.
+  const nightNow = (p) => !(p && p.sunFollow === false)
+    && LOOKPICK.afterSunset(p && p.states, () => HOUSE.readSun(p && p.states, p && p.config, Date.now()).elevation);
   /** The pick that shows on this screen now. */
   function lookPickNow(p){ const L = lookHere(); return LOOKPICK.pickNow(L, L.night !== null && nightNow(p)); }
   /** The Look line in Views ▾: the pick, and the one after sunset. */
@@ -2508,7 +2510,7 @@ function createSlot(slotKey){
   // phase of the day changed, or north moved. The light's intensity changes,
   // never whether it is there (no shader rebuilds).
   function applySun(p){
-    sunRead = HOUSE.readSun(p.states, p.config, Date.now());
+    sunRead = p.sunFollow === false ? HOUSE.fixedSun(p.sunAngle) : HOUSE.readSun(p.states, p.config, Date.now());
     storedBearing = HOUSE.normBearing(p.bearing);
     if (northHold && (storedBearing === northHold.b || Date.now() > northHold.until)) northHold = null;
     if (wakeK > 0 && performance.now() >= wakeUntil) requestRender();   // lit up by a touch, its time up: the frame that fades it back

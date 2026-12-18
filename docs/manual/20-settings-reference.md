@@ -206,6 +206,8 @@ folding heading on that tab.
 | Live Aboard: Show people | off | on or off | People in the 3D house. | `atlas_3d_people` |
 | Live Aboard: Show tags & receivers | off | on or off | Every placed tag and receiver in the 3D house. | `atlas_3d_tags` |
 | Live Aboard: Rain and snow | on | on or off | Rain and snow in Live Aboard, while Outdoor weather is on too. | `atlas_3d_weather` |
+| Live Aboard: Follow the real sun | on | on or off | On (the default): Live Aboard's light follows the sun outside. Off: the sun stands due south at the Fixed sun height, at any hour. | `atlas_3d_sun_follow` |
+| Live Aboard: Fixed sun height | 90 | 0 to 90 | 0 to 90 degrees above the horizon for the fixed sun, 90 straight overhead (the default). It counts while Follow the real sun is off. | `atlas_3d_sun_angle` |
 | Live Aboard: Fly to when it goes off | empty |  | Doorbells, doors, sensors or alarms the view flies to when they go off. | `atlas_3d_director` |
 | Live Aboard: Fly to when they arrive | empty |  | People and tags the view flies to when they come into a room. | `atlas_3d_director_people` |
 | Live Aboard: Use the shared furniture library | off | on or off | Swaps furniture with other PadSpan homes. Off unless an administrator turns it on. | `atlas_3d_library` |

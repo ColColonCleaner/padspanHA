@@ -153,5 +153,9 @@
 "Count it as a leak sensor": "Le compter comme détecteur de fuite",
 "When one of these reads wet, the Atlas shows no alarm and no notification goes. An alarm already on stays until it ends or is reset.": "Quand l’un d’eux détecte de l’eau, l’Atlas n’affiche aucune alarme et aucune notification ne part. Une alarme déjà en cours reste jusqu’à ce qu’elle prenne fin ou soit réinitialisée.",
 "Counted as leak sensors by choice": "Comptés comme détecteurs de fuite par choix",
-"Back to automatic": "Revenir à l’automatique"
+"Back to automatic": "Revenir à l’automatique",
+"Follow the real sun": "Suivre le vrai soleil",
+"Fixed sun height": "Hauteur fixe du soleil",
+"Enter a height from 0 to 90": "Saisis une hauteur de 0 à 90",
+"On: the light follows the sun outside. Off: the sun stands due south at this height above the horizon, at any hour. 90 is straight overhead.": "Activé : la lumière suit le soleil du dehors. Désactivé : le soleil reste plein sud à cette hauteur au-dessus de l’horizon, à toute heure. 90 est à la verticale."
 }
