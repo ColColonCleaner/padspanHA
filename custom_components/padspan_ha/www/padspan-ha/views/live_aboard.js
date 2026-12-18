@@ -176,9 +176,13 @@ const BG = "#0c110f";
 const MIN_PHI = 0.0015, MAX_PHI = 84 * D2R, MIN_R = 1.5, MAX_R = 260;
 const SLAB_SIDE = "#c8b18c", EARTH_SIDE = "#4a3f33", TILE_MIX = "#d9d2c3";
 const LAMP_I = 7;                          // a real lamp's intensity at full brightness
-// The frame-time check: up to 22 frames, or 1.5 s once there are enough to
-// judge; a screen that cannot draw six frames in 4 s is slow, full stop.
-const MEASURE_FRAMES = 22, MEASURE_MS = 1500, MEASURE_MIN = 6, MEASURE_GIVE_UP_MS = 4000;
+// The frame-time check: up to 40 frames, or 3 s once there are enough to
+// judge; a screen that cannot draw twenty frames in 10 s is slow. The timed
+// frames start once the 3D file and its models are in (SETTLE_MAX_MS at the
+// most), because reading them inside the timed frames stretches them, and a
+// slow result is timed once more before the flat Atlas shows (T0389: a 9900K
+// with a 3090 was called too slow in its first seconds).
+const MEASURE_FRAMES = 40, MEASURE_MS = 3000, MEASURE_MIN = 20, MEASURE_GIVE_UP_MS = 10000, SETTLE_MAX_MS = 20000;
 const HALO = { s: 0.16, m: 0.55, l: 1.05 };
 const POOL_K = 0.34, WASH_K = 0.6;         // a light's pool on the floor, its wash on a wall: how bright at full
 const AO_W = 0.38, AO_A = 0.42;            // High's contact shade along wall bases: width (m), darkest alpha
@@ -631,7 +635,8 @@ function createSlot(slotKey){
   let topElev = null, wallMode = "cut";
   // This screen's Glass walls line (the ⋯ list) as last followed: null until the first draw reads it.
   let glassPick = null;
-  const quality = { setting: "auto", profile: null, measuring: null, measured: {}, intervals: [], t0: 0, last: 0 };
+  const quality = { setting: "auto", profile: null, measuring: null, measured: {}, intervals: [], t0: 0, last: 0,
+                    waited: 0, compiled: false, retried: false };
   // The camera fits the house until someone moves it (the first card may be
   // drawn before the map has arrived).
   const cam = { target: new THREE.Vector3(), theta: Math.PI / 4, phi: 0.98, radius: 30, needsFit: true, moved: false };
@@ -670,6 +675,7 @@ function createSlot(slotKey){
   // first shows, and again after the screen went back to Map; null until
   // read. lastP: the card's newest data, to draw again from.
   let file = null, fileLoad = null, lastP = null;
+  let fileSettled = true;                  // false while the 3D file is on its way (loadFile): the frame-time check waits
   // Stops the library models' redraw for this view (set where requestRender is made).
   let offModels = () => {};
   // The file as the host last handed it (house3d_get's or house3d_edit's
@@ -4251,9 +4257,12 @@ function createSlot(slotKey){
     const step = HOUSE.qualityStep(quality.setting, true, quality.measured);
     // Too slow with the trees: the trees go, and it is timed again without them.
     if (step.fallback && forest) { dropForest(true); quality.measured = {}; decideQuality(); return; }
+    // Too slow once: timed once more, from the start, before the flat Atlas shows (a hitch in the first try).
+    if (step.fallback === "slow_gpu" && !quality.retried) { quality.retried = true; quality.measured = {}; decideQuality(); return; }
     if (step.fallback) { fail(step.fallback); return; }
     if (step.measure) {
       quality.measuring = step.measure; quality.intervals = []; quality.t0 = 0; quality.last = 0;
+      quality.waited = 0; quality.compiled = false;
       applyProfile(step.measure);
       // Shaders compile now, not inside the timed frames.
       try { renderer.compile(scene, camera); } catch (_) { /* compiled on first draw instead */ }
@@ -5520,7 +5529,14 @@ function createSlot(slotKey){
       if (editor) editor.layout();
       frames++;
       dirty = false;
-      if (quality.measuring) {
+      // The house still settling (its file or a model on the way): nothing is timed yet, for SETTLE_MAX_MS at the most.
+      if (quality.measuring && (!fileSettled || (MODELS && typeof MODELS.busy === "function" && MODELS.busy()))
+          && t - (quality.waited || (quality.waited = t)) < SETTLE_MAX_MS) {
+        quality.intervals = []; quality.t0 = 0; quality.last = 0;
+        requestRender();
+      } else if (quality.measuring) {
+        // Settled: the shaders of what came in meanwhile compile now, not inside the timed frames.
+        if (!quality.compiled) { quality.compiled = true; try { renderer.compile(scene, camera); } catch (_) { /* compiled on first draw instead */ } }
         if (quality.last) quality.intervals.push(t - quality.last);
         quality.last = t;
         if (!quality.t0) quality.t0 = t;
@@ -5802,8 +5818,10 @@ function createSlot(slotKey){
   // the screen comes back to 3D. Drawn as soon as it arrives.
   function loadFile(p){
     if (fileLoad || typeof p.load !== "function") return;
+    fileSettled = false;
     const mine = fileLoad = Promise.resolve().then(() => p.load()).then((r) => {
       if (fileLoad !== mine) return false;
+      fileSettled = true;
       fileRaw = (r && r.data) || null;
       file = DRAFT.ownedOf(r && r.data);
       scanPieces = r && r.scan_pieces && typeof r.scan_pieces === "object" ? r.scan_pieces : null;
@@ -5817,6 +5835,7 @@ function createSlot(slotKey){
       return true;
     }, (err) => {
       // There but unreadable: the house draws from the map, and Edit says why.
+      if (fileLoad === mine) fileSettled = true;
       if (fileLoad === mine && err && err.code === "read_failed") setFileErr("read_failed");
       return false;
     });
@@ -6874,7 +6893,7 @@ function createSlot(slotKey){
     applySun(p);
     syncForest();
     if (setting !== quality.setting || (!quality.profile && !quality.measuring)) {
-      quality.setting = setting; quality.measured = {}; quality.profile = null; wallMoves = wallCapped = false;
+      quality.setting = setting; quality.measured = {}; quality.profile = null; quality.retried = false; wallMoves = wallCapped = false;
       decideQuality();
     }
     // The rooms by name: the chips as the house is drawn, a room's panel as the house is now, a chip's room once its floor shows.

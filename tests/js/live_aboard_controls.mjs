@@ -930,6 +930,48 @@ await tryCase("off: with a class picked, latches and codes hidden, off and below
     Object.values(out).every(o => Object.values(o).every(Boolean)), out);
 });
 
+// ── quality: the frame-time check (T0389) ───────────────────────────────────
+// Each frame moves the harness's clock by `step` ms, as a screen of that speed would.
+const stepFrames = (step) => { globalThis.requestAnimationFrame = (fn) => shimRaf(() => { clockOff += step; fn(performance.now()); }); };
+const plainFrames = () => { globalThis.requestAnimationFrame = (fn) => shimRaf(() => fn(performance.now())); };
+await tryCase("quality: nothing is timed while the 3D file is on its way; the check runs once it is in", async () => {
+  stepFrames(16);
+  let give = null;
+  const pending = new Promise(r => { give = r; });
+  try {
+    const slot = LA.liveAboardSlot("ctl-quality-wait");
+    card(slot, { load: () => pending });
+    for (let i = 0; i < 6; i++) await settle(30);
+    const waiting = S(slot);
+    give({ data: {} });
+    for (let i = 0; i < 6; i++) await settle(30);
+    const done = S(slot);
+    LA.releaseLiveAboardSlot("ctl-quality-wait");
+    check("quality: nothing is timed while the 3D file is on its way; the check runs once it is in",
+      !!waiting.measuring && waiting.profile === null && Object.keys(waiting.measured).length === 0
+      && done.profile === "low" && !done.failed,    // P's quality is "low"
+      { waiting: { measuring: waiting.measuring, profile: waiting.profile, measured: waiting.measured }, done: { profile: done.profile, failed: done.failed } });
+  } finally { plainFrames(); }
+});
+await tryCase("quality: a slow screen is timed twice before the flat Atlas shows", async () => {
+  stepFrames(100);
+  try {
+    const slot = LA.liveAboardSlot("ctl-quality-slow");
+    card(slot, { quality: "low" });
+    const seen = [];
+    for (let i = 0; i < 20 && !S(slot).failed; i++) {
+      await settle(30);
+      const s = S(slot);
+      if (s.measuring && !seen.length) seen.push("first");
+      if (s.measuring && seen.length === 1 && s.measured.low === undefined && s.frames > 25) seen.push("again");
+    }
+    const end = S(slot);
+    LA.releaseLiveAboardSlot("ctl-quality-slow");
+    check("quality: a slow screen is timed twice before the flat Atlas shows",
+      end.failed === "slow_gpu" && end.frames >= 2 * 20, { failed: end.failed, frames: end.frames, seen });
+  } finally { plainFrames(); }
+});
+
 // ── poll: a data update never moves the camera (T0389) ─────────────────────
 await tryCase("poll: a data update in a new card keeps the camera where it was left", async () => {
   const slot = await newSlot("ctl-poll");

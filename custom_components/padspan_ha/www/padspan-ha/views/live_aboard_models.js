@@ -40,6 +40,11 @@ export function onReady(fn){
   return () => listeners.delete(fn);
 }
 const tell = () => { for (const fn of listeners) { try { fn(); } catch (_) { /* a view gone */ } } };
+// Models and pictures still on their way: the frame-time check waits until none is left (live_aboard.js), because
+// each one read or shown inside the timed frames stretches them.
+let pending = 0;
+/** Whether a model or a picture is still loading. */
+export function busy(){ return pending > 0; }
 
 const urlOf = (path) => `${catalog.url}/${path.split("/").map(encodeURIComponent).join("/")}`;
 async function text(path){
@@ -56,6 +61,7 @@ export function loadModel(THREE, key){
   const objPath = O.resolveIn(`${lib}/`, item.model, lib);
   if (!objPath) return Promise.resolve(null);
   if (cache.has(objPath)) return cache.get(objPath);
+  pending++;
   const p = (async () => {
     const m = O.parseObj(await text(objPath));
     if (!m.positions.length) return null;
@@ -74,7 +80,8 @@ export function loadModel(THREE, key){
     m.groups.forEach((gr, i) => { g.addGroup(gr.start, gr.count, i); materials.push(materialOf(THREE, mats[gr.material], lib)); });
     g.computeBoundingBox();
     return { geometry: g, materials };
-  })().catch((err) => { console.warn("PadSpan Live Aboard: a furniture model could not be read", key, err); return null; });
+  })().catch((err) => { console.warn("PadSpan Live Aboard: a furniture model could not be read", key, err); return null; })
+    .finally(() => { pending--; });
   cache.set(objPath, p);
   return p;
 }
@@ -88,13 +95,15 @@ function materialOf(THREE, mtl, lib){
   const picture = mtl && mtl.map ? O.resolveIn(mtl.dir, mtl.map, lib) : null;
   if (picture) {
     mat.color.set(1, 1, 1);
+    pending++;
     new THREE.TextureLoader().load(urlOf(picture), (tex) => {
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
       mat.map = tex;
       mat.needsUpdate = true;
+      pending--;
       tell();
-    }, undefined, () => { mat.color.setRGB(c[0], c[1], c[2]); tell(); });
+    }, undefined, () => { mat.color.setRGB(c[0], c[1], c[2]); pending--; tell(); });
   }
   return mat;
 }

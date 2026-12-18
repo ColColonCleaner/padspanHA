@@ -96,7 +96,7 @@ async function view(key, over){
   card(slot, over);
   rooted(slot);
   card(slot, over);
-  await settle(30);
+  await settle(60);                    // the frame-time check times up to 40 frames (live_aboard.js MEASURE_FRAMES)
   return slot;
 }
 const S = (slot) => slot._state();
