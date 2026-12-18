@@ -13,7 +13,8 @@ everything.
 **Build ▾** adds a piece of furniture or a device: a sofa, a bed, a nightstand, a bench, an
 ottoman, a table, a lamp, a TV, stairs and more, or a plain **Box**. Each kind has its own sliders (a
 sofa's seats and arms, a bed's size, a table's shape). They are simple shapes in the Sims' spirit,
-not scans.
+not scans. A **Box**'s **Shape** can be **corner**: a triangle seen from above, for a mass that fills
+a room's corner, such as a corner fireplace; turn it to put its square corner in the room's.
 
 A sofa's **Sectional** makes it straight, an L (its return on the left or the right) or a U, with
 **Main part depth** and **Return width**; a sofa can be up to 5 m wide and 3 m deep. Sofas placed
@@ -29,6 +30,14 @@ The other ways in:
   makes no sense, you get a box, never an error.
 - **Library**: furniture other PadSpan houses shared. Turn on **Shared library** in the Live Aboard
   settings and accept its terms first. Off, Live Aboard never contacts the library.
+- **Sweet Home 3D models**: in the **Library**, **Show the imported Sweet Home 3D models** lists
+  the real 3D models of each Sweet Home 3D furniture library (`.sh3f`) that an administrator
+  imported, with each model's licence and creator. The search box finds one by its name, category,
+  creator, licence or library. **Place** adds it at its catalog size, as a box at first and the
+  model once its files are in. To import a library, put its `.sh3f` file under the config folder
+  and run the action **padspan_ha.models_import** with its path (`file`), first as a dry run, the
+  default, then with **dry_run** off. It keeps only the models' OBJ, MTL and picture files, under
+  `padspan_ha/models/`, and an import of the same library again replaces it.
 - **Import**: doors, windows and furniture from a Sweet Home 3D file (`.sh3d`), or, with RoomPlan
   import on (**Settings → Features**), from a phone's room scan (`.usdz` or `.json`). Each door or
   window goes on the nearest wall; one with no wall near it is left out and counted. You see them

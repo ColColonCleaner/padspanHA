@@ -612,6 +612,15 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     # padspan_ha.house_import: a house's maps, floor heights and rooms from one plan file (house_import.py, T0389).
     from .house_import import register_services as _house_import_services  # noqa: PLC0415
     _house_import_services(hass)
+    # padspan_ha.models_import: a Sweet Home 3D furniture library for Live Aboard, served from the config folder
+    # (house3d_models.py, T0389 A225).
+    from .house3d_models import async_serve as _models_serve  # noqa: PLC0415
+    from .house3d_models import register_services as _models_services  # noqa: PLC0415
+    _models_services(hass)
+    try:
+        await _models_serve(hass)
+    except Exception:
+        _quiet_error("setup:models_static")
 
     # padspan_ha.restart: PadSpan starts again without a Home Assistant restart, as the PadSpan device's Restart
     # button does (instance.py, T0389). An admin user, or Home Assistant itself for an automation, may call it.

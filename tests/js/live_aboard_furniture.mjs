@@ -32,6 +32,7 @@ if (!WWW) { console.error("usage: live_aboard_furniture.mjs <www/padspan-ha dir>
 const THREE = await import(pathToFileURL(join(WWW, "vendor", "three", "three.module.min.js")).href);
 const F = await import(pathToFileURL(join(WWW, "views", "live_aboard_furniture.js")).href);
 const P = await import(pathToFileURL(join(WWW, "views", "live_aboard_pieces.js")).href);
+const M = await import(pathToFileURL(join(WWW, "views", "live_aboard_models.js")).href);
 
 const failures = [];
 const cases = {};
@@ -512,6 +513,7 @@ const FRONT = {
   tag: null,
   scanner: null,
   other: null,
+  model: null,                      // a library model: its front is the model's own (live_aboard_models.js)
 };
 for (const kind of Object.keys(F.FURNITURE)) {
   tryCase(`front: ${kind}`, () => {
@@ -804,6 +806,59 @@ tryCase("build: a base cabinet 7 m long and 1.6 m deep is kept and drawn at that
     check(name, Math.abs(bb.max.x - bb.min.x - 7) < 0.01 && Math.abs(bb.max.z - bb.min.z - 1.6) < 0.01 && trianglesOf(g) <= BUDGET[quality], { quality, min: bb.min, max: bb.max });
     F.disposePiece(g);
   }
+});
+// The box's corner shape (Projects T0389 A225): a right-triangle footprint for a corner fireplace's mass, its right
+// angle at the back-left corner and its long face from the back-right corner to the front-left one. It fills the box's
+// height, width and depth, and no point of it lies in front of that long face.
+tryCase("build: a corner box is a right-triangle prism, nothing in front of its long face", () => {
+  const name = "build: a corner box is a right-triangle prism, nothing in front of its long face";
+  const W = 1.8, D = 1.2, H = 2.2;
+  const r = F.clampRecipe({ kind: "other", params: { shape: "corner" }, width_m: W, depth_m: D, height_m: H });
+  check(name, r.params.shape === "corner" && F.defaultRecipe("other").params.shape === "box", r.params);
+  for (const quality of ["low", "high"]) {
+    const g = F.buildPiece(THREE, r, { quality }), bb = boundsOf(g);
+    let worst = -Infinity, n = 0;
+    const v = new THREE.Vector3();
+    g.traverse((o) => {
+      if (!o.isMesh) return;
+      const a = o.geometry.attributes.position;
+      for (let i = 0; i < a.count; i++) {
+        v.fromBufferAttribute(a, i).applyMatrix4(o.matrixWorld);
+        worst = Math.max(worst, v.x / W + v.z / D);
+        n++;
+      }
+    });
+    check(name, n > 0 && worst <= 0.01 && Math.abs(bb.max.x - bb.min.x - W) < 0.01 && Math.abs(bb.max.z - bb.min.z - D) < 0.01
+      && Math.abs(bb.max.y - bb.min.y - H) < 0.01 && Math.abs(bb.min.y) < 0.005, { quality, worst, n, min: bb.min, max: bb.max });
+    F.disposePiece(g);
+  }
+  const box = F.buildPiece(THREE, F.clampRecipe({ kind: "other", width_m: W, depth_m: D, height_m: H }), { quality: "low" }), bb = boundsOf(box);
+  check(name, Math.abs(bb.max.x - bb.min.x - W) < 0.01, { min: bb.min, max: bb.max });
+  F.disposePiece(box);
+});
+// A library model (Projects T0389 A225): a piece of kind model is its box until its model is in (none here: no
+// catalog), and the fit turns a model by the catalog's rotation and fills the piece's box, its bottom at 0.
+tryCase("build: a model piece is its box, and a model fits its box once turned", () => {
+  const name = "build: a model piece is its box, and a model fits its box once turned";
+  const r = F.clampRecipe({ kind: "model", params: { model: "Lib/1" }, width_m: 0.8, depth_m: 0.84, height_m: 1.75 });
+  const g = F.buildPiece(THREE, r, { quality: "low" }), bb = boundsOf(g);
+  check(name, r.params.model === "Lib/1" && !g.userData.fallback && Math.abs(bb.max.y - 1.75) < 0.01
+    && Math.abs(bb.max.x - bb.min.x - 0.8) < 0.01, { params: r.params, min: bb.min, max: bb.max });
+  F.disposePiece(g);
+  const own = new THREE.Box3(new THREE.Vector3(-1, 0, -2), new THREE.Vector3(1, 3, 2));
+  const fit = M.fitMatrix(THREE, own, [1, 0, 0, 0, 0, 1, 0, -1, 0], { w: 0.8, h: 1.75, d: 0.84 });
+  const out = new THREE.Box3();
+  for (const x of [-1, 1]) for (const y of [0, 3]) for (const z of [-2, 2]) out.expandByPoint(new THREE.Vector3(x, y, z).applyMatrix4(fit));
+  const near = (a, b) => Math.abs(a - b) < 1e-6;
+  check(name, near(out.min.x, -0.4) && near(out.max.x, 0.4) && near(out.min.y, 0) && near(out.max.y, 1.75)
+    && near(out.min.z, -0.42) && near(out.max.z, 0.42), { min: out.min, max: out.max });
+  M.setCatalog({ url: "/padspan_ha_models/", items: { "Lib/1": { model: "a/b.obj" } } });
+  check(name, M.itemOf("Lib/1").model === "a/b.obj" && M.itemOf("Lib/2") === null && M.itemOf(null) === null);
+  // A house read again keeps what the library list added; null changes nothing.
+  M.addItems("/other", { "Lib/2": { model: "c/d.obj" } });
+  M.setCatalog({ url: "/padspan_ha_models", items: { "Lib/3": { model: "e/f.obj" } } });
+  M.setCatalog(null);
+  check(name, M.itemOf("Lib/1").model === "a/b.obj" && M.itemOf("Lib/2").model === "c/d.obj" && M.itemOf("Lib/3").model === "e/f.obj");
 });
 // Nightstand, bench and ottoman: kinds of their own in the Build menu, each with its own builder (no box).
 tryCase("build: nightstand, bench and ottoman are kinds of their own", () => {

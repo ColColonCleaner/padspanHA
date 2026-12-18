@@ -49,6 +49,14 @@ const t = (s, v) => (_inEnglish ? _fill(s, v) : _translate(s, v));
 const TILE = 0.5;                       // a finish repeats every half metre
 const BOX_COLOR = "#9aa3ab";
 const BOX_SIZE = { width_m: [0.05, 6, 0.6], depth_m: [0.05, 6, 0.6], height_m: [0.02, 4, 0.6] };
+// A Sweet Home 3D library's model (Projects T0389 A225): its box until the model is in. The models' loader
+// (live_aboard_models.js) is handed in by the view (setModelSource), as three.js is.
+const MODEL_SIZE = { width_m: [0.02, 8, 0.6], depth_m: [0.02, 8, 0.6], height_m: [0.02, 6, 0.6] };
+let modelSource = null;
+/** The loader that puts a library model into a piece: {attach(THREE, holder, standIn, key, S), addItems(url, items)}. */
+export function setModelSource(src){ modelSource = src && typeof src.attach === "function" ? src : null; }
+/** Catalog entries that the library list shows, for the loader, so a model placed from the list draws at once. */
+export function addModelItems(url, items){ if (modelSource && typeof modelSource.addItems === "function") modelSource.addItems(url, items); }
 const DIMS = ["width_m", "depth_m", "height_m"];
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -350,7 +358,14 @@ export const FURNITURE = {
         box: { width_m: 0.07, depth_m: 0.05, height_m: 0.03 }, board: { width_m: 0.055, depth_m: 0.028, height_m: 0.01 } } }),
       bool("antenna", () => t("Antenna"), false, { sizes: { true: { height_m: 0.11 } } }),
     ]),
-  other: kind(() => t("Box"), "furniture", "other", null, [() => t("Colour")], [BOX_COLOR], BOX_SIZE, []),
+  // box: a plain box. corner: a right-triangle footprint, its right angle at the back-left corner, for a mass that
+  // fills a room's corner, such as a corner fireplace (Projects T0389 A225).
+  other: kind(() => t("Box"), "furniture", "other", null, [() => t("Colour")], [BOX_COLOR], BOX_SIZE, [
+    choice("shape", () => t("Shape"), ["box", "corner"], "box"),
+  ]),
+  // A model from an imported Sweet Home 3D library: params.model, "<library>/<n>", names its catalog entry
+  // (house3d_models.py). Not in the Build menu: a piece of it comes from the library's list.
+  model: kind(() => t("Model"), "furniture", "other", null, [() => t("Colour")], [BOX_COLOR], MODEL_SIZE, []),
   // Stairs (group "house": Furnish's Build ▾ lists them under House, not the
   // furniture; the photo and import flows never offer them): straight, L, U,
   // two landings (l2) or three (l3); closed, open, treads only or floating. Width and depth
@@ -1376,7 +1391,23 @@ function stairSpine(K, L0, T, mat){
   }
 }
 
+// A library model: a box at once, then the model in its place (live_aboard_models.js attach), or the box for good
+// where the model is not there.
+function buildModel(K, S, p, C, parts, THREE){
+  const standIn = K.child();
+  standIn.box(S.w, S.h, S.d, 0, S.h / 2, 0, L(C[0] || BOX_COLOR), Math.min(0.015, S.w / 4, S.d / 4, S.h / 4));
+  const key = p && typeof p.model === "string" ? p.model : "";
+  if (modelSource && key && THREE) modelSource.attach(THREE, K.child().obj, standIn.obj, key, S);
+}
 function buildBox(K, S, p, C){
+  if (p && p.shape === "corner") {
+    // The footprint's outline, seen from above, pulled up the height: a part turned a quarter round z takes the
+    // prism's side outline [z, y] as [z, -x] and its width as the height.
+    const k = K.child(null, null, [0, 0, Math.PI / 2]);
+    k.prism([[-S.d / 2, S.w / 2], [-S.d / 2, -S.w / 2], [S.d / 2, S.w / 2]], S.h, S.h / 2, 0, 0, L(C[0]),
+            Math.min(0.006, S.w / 8, S.d / 8, S.h / 8));
+    return;
+  }
   K.box(S.w, S.h, S.d, 0, S.h / 2, 0, L(C[0]), Math.min(0.015, S.w / 4, S.d / 4, S.h / 4));
 }
 
@@ -2941,7 +2972,7 @@ const BUILDERS = { sofa: buildSofa, bed: buildBed, table: buildTable, chair: bui
                    dryer: (K, S, p, C, parts) => buildLaundry(K, S, p, C, parts, true),
                    vacuum_dock: buildVacuumDock, mower_dock: buildMowerDock, car: buildCar, charger: buildCharger,
                    radiator: buildRadiator, fan: buildFan, speaker: buildSpeaker, tag: buildTag, scanner: buildScanner,
-                   stairs: buildStairs, other: buildBox };
+                   stairs: buildStairs, other: buildBox, model: buildModel };
 
 // ── building and freeing ─────────────────────────────────────────────────────
 function build(THREE, quality, fn, S, p, C, meta){

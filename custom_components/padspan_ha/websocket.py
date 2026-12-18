@@ -426,6 +426,10 @@ def async_register_websockets(hass: HomeAssistant) -> None:
     from .ws_house3d_import import WS_COMMANDS as _house3d_import_commands
     for _cmd in _house3d_import_commands:
         websocket_api.async_register_command(hass, _cmd)
+    # The furniture libraries imported from Sweet Home 3D (house3d_models.py): each catalog and its files' URL.
+    from .house3d_models import _ws_commands as _house3d_model_commands
+    for _cmd in _house3d_model_commands():
+        websocket_api.async_register_command(hass, _cmd)
     # Its shared furniture library (ws_house3d_library.py) — no library call unless its own switch is on too.
     from .ws_house3d_library import WS_COMMANDS as _house3d_library_commands
     for _cmd in _house3d_library_commands:

@@ -484,6 +484,7 @@ settings_store:load
 setup:background_alerts
 setup:background_stores
 setup:dump_devices
+setup:models_static
 setup:entry_area_rename
 setup:entry_emergency_test
 setup:entry_first_fetch
@@ -826,6 +827,7 @@ ws_guests:guest_tag_mark
 ws_guests:objects
 ws_house3d:get
 ws_house3d:get_robot
+ws_house3d:get_models
 ws_house3d_import:preview_base64
 ws_house3d_photo:ai_task
 ws_house3d_photo:bump

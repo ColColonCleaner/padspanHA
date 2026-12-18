@@ -366,6 +366,16 @@ Sets the house's maps, floor heights and rooms from one plan file under the conf
 | `file` | yes | text |  | The plan file's path under the config folder. |
 | `dry_run` | no | true or false | true | Check the file and count the changes, and write nothing. |
 
+### `padspan_ha.models_import`: Import a furniture library
+
+Makes the pieces of a Sweet Home 3D furniture library (.sh3f) under the config folder available to Live Aboard. It writes each piece's model, materials and pictures, and a catalog with each piece's name, size, creator and licence, under padspan_ha/models/, in place of an earlier import of the same library. It takes no file that would leave that folder and no other file type. A dry run, the default, reads the library and counts, and writes nothing. Admin only.
+
+| Field | Required | Takes | Default | What it does |
+|---|---|---|---|---|
+| `file` | yes | text |  | The library's path under the config folder. |
+| `library` | no | text |  | The library's name in PadSpan: letters, digits, - and _. Left out, the file's name. |
+| `dry_run` | no | true or false | true | Read the library and count its pieces and files, and write nothing. |
+
 ### `padspan_ha.capture_stop`: Stop the RSSI capture
 
 Stops the running capture session, if one runs. Admin only.

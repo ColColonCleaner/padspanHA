@@ -439,6 +439,16 @@ read them.</p>
   <tr><td><code>dry_run</code></td><td>no</td><td>true or false</td><td>true</td><td>Check the file and count the changes, and write nothing.</td></tr>
 </table>
 </div>
+<h3 id="padspan_hamodels_import-import-a-furniture-library"><code>padspan_ha.models_import</code>: Import a furniture library</h3>
+<p>Makes the pieces of a Sweet Home 3D furniture library (.sh3f) under the config folder available to Live Aboard. It writes each piece's model, materials and pictures, and a catalog with each piece's name, size, creator and licence, under padspan_ha/models/, in place of an earlier import of the same library. It takes no file that would leave that folder and no other file type. A dry run, the default, reads the library and counts, and writes nothing. Admin only.</p>
+<div style="overflow-x:auto">
+<table>
+  <tr><th>Field</th><th>Required</th><th>Takes</th><th>Default</th><th>What it does</th></tr>
+  <tr><td><code>file</code></td><td>yes</td><td>text</td><td></td><td>The library's path under the config folder.</td></tr>
+  <tr><td><code>library</code></td><td>no</td><td>text</td><td></td><td>The library's name in PadSpan: letters, digits, - and _. Left out, the file's name.</td></tr>
+  <tr><td><code>dry_run</code></td><td>no</td><td>true or false</td><td>true</td><td>Read the library and count its pieces and files, and write nothing.</td></tr>
+</table>
+</div>
 <h3 id="padspan_hacapture_stop-stop-the-rssi-capture"><code>padspan_ha.capture_stop</code>: Stop the RSSI capture</h3>
 <p>Stops the running capture session, if one runs. Admin only.</p>
 <h3 id="padspan_harestart-restart-padspan"><code>padspan_ha.restart</code>: Restart PadSpan</h3>

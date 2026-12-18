@@ -51,6 +51,9 @@ const HEIGHTS = await import(`./atlas_heights.js${new URL(import.meta.url).searc
 const PIECES = await import(`./live_aboard_pieces.js${new URL(import.meta.url).search}`);
 const FURNISH = await import(`./live_aboard_furnish.js${new URL(import.meta.url).search}`);
 const FURN = await import(`./live_aboard_furniture.js${new URL(import.meta.url).search}`).catch(() => null);
+// The Sweet Home 3D library models that pieces of kind model show (house3d_get's models; Projects T0389 A225).
+const MODELS = await import(`./live_aboard_models.js${new URL(import.meta.url).search}`).catch(() => null);
+if (FURN && MODELS && typeof FURN.setModelSource === "function") FURN.setModelSource(MODELS);
 // The Strip tool: where a strip or a string of lights really goes (its runs),
 // and the tool itself in the editor.
 const RUNS = await import(`./live_aboard_runs.js${new URL(import.meta.url).search}`);
@@ -667,6 +670,8 @@ function createSlot(slotKey){
   // first shows, and again after the screen went back to Map; null until
   // read. lastP: the card's newest data, to draw again from.
   let file = null, fileLoad = null, lastP = null;
+  // Stops the library models' redraw for this view (set where requestRender is made).
+  let offModels = () => {};
   // The file as the host last handed it (house3d_get's or house3d_edit's
   // "data"), and heights just saved to placement records that the map's own
   // read may not have yet ({entity id: {z, was}}: see recordsNow). fileZ:
@@ -824,6 +829,7 @@ function createSlot(slotKey){
   }
   function teardown(){
     rawP = null;                                             // the Plans tool closing with the view has nothing to draw again
+    offModels();                                             // a model that comes in later draws nothing here
     try { endSpin(false); hidePill(); dropPointers(); endScreen(); } catch (_) { /* nothing to undo */ }
     try { if (use) use.dispose(); } catch (_) { /* gone with the view */ }
     use = null;
@@ -5449,6 +5455,8 @@ function createSlot(slotKey){
     return !!(renderer && root && root.isConnected !== false && visible
       && !(typeof document !== "undefined" && document.visibilityState === "hidden"));
   }
+  // A library model or its picture came in: draw the frame again (live_aboard_models.js onReady).
+  offModels = MODELS ? MODELS.onReady(() => requestRender()) : () => {};
   function requestRender(){
     dirty = true;
     if (pending || failed || !renderer) return;
@@ -5801,6 +5809,7 @@ function createSlot(slotKey){
       scanPieces = r && r.scan_pieces && typeof r.scan_pieces === "object" ? r.scan_pieces : null;
       robotPieces = r && r.robot_pieces && typeof r.robot_pieces === "object" ? r.robot_pieces : null;
       robotMap = r && r.robot_map && typeof r.robot_map === "object" ? r.robot_map : null;
+      if (MODELS) MODELS.setCatalog(r && r.models);              // before the redraw below builds the pieces
       // Sample mode's house is read-only for its own reason (sample_house.js), not a newer file.
       setFileErr(DRAFT.writable(r && r.data, r && r.writable) ? null : (r && r.sample ? "house3d_sample" : "house3d_newer"));
       if (editor) editor.fileChanged();                   // an open draft follows what was removed elsewhere

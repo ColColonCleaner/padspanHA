@@ -192,6 +192,47 @@ if (LIVE) {   // the library off: the starter set, and not a single library call
   check("library_off", ctx.el.children.length === 0, "the flow leaves its container empty");
 }
 
+// The imported Sweet Home 3D models (Projects T0389 A225): searched in the page, read only when asked for, placed as
+// a piece of kind model.
+const MODELS_REPLY = { url: "/padspan_ha_models/", libraries: [
+  { library: "BlendSwap-CC-0", items: [
+    { key: "BlendSwap-CC-0/3", name: "Refrigerator", category: "Kitchen", creator: "Someone", license: "CC-0",
+      model: "fridge/fridge.obj", icon: "fridge/fridge icon.png", width_m: 0.9, depth_m: 0.959, height_m: 1.723, rotation: [1, 0, 0, 0, 1, 0, 0, 0, 1] },
+    { key: "BlendSwap-CC-0/4", name: "Ceiling fan", category: "Miscellaneous", license: "CC-0", model: "fan/fan.obj",
+      width_m: 0.913, depth_m: 0.798, height_m: 0.392 },
+    { key: "BlendSwap-CC-0/5", name: "No model" }] },
+  { library: "Scopia", items: [{ key: "Scopia/1", name: "Dryer machine", category: "Kitchen", license: "CC-BY", model: "d/d.obj",
+    width_m: 0.59, depth_m: 0.618, height_m: 0.842 }] }] };
+{
+  const all = L.modelEntries(MODELS_REPLY, ""), fridge = L.modelEntries(MODELS_REPLY, "kitchen refrig");
+  const scopia = L.modelEntries(MODELS_REPLY, "scopia"), none = L.modelEntries(MODELS_REPLY, "sofa"), empty = L.modelEntries(null);
+  const one = L.modelEntries(MODELS_REPLY, "", 1);
+  const f = fridge.entries[0];
+  check("library_models", all.total === 3 && all.libraries === 2 && fridge.total === 1 && scopia.total === 1 && none.total === 0
+    && empty.total === 0 && one.entries.length === 1 && one.total === 3, { all: all.total, fridge: fridge.total });
+  check("library_models", f.icon === "/padspan_ha_models/BlendSwap-CC-0/fridge/fridge%20icon.png" && f.recipe.kind === "model"
+    && f.recipe.params.model === "BlendSwap-CC-0/3" && f.recipe.width_m === 0.9 && f.recipe.details.title === "Refrigerator"
+    && f.item.model === "fridge/fridge.obj" && all.entries[1].icon === null, f);
+}
+if (LIVE) {
+  const { ctx, calls } = fakeCtx({ libraryOn: false, answer: (msg) => {
+    if (msg.type === "padspan_ha/house3d_models") return MODELS_REPLY;
+    throw { code: "unknown_command", message: msg.type };
+  } });
+  const p = L.libraryFlow(ctx);
+  await settle();
+  check("library_models", calls.length === 0 && $(ctx.el, '[data-lal="models-open"]'), calls);
+  $(ctx.el, '[data-lal="models-open"]').click();
+  await settle();
+  const cards = $$($(ctx.el, '[data-lal="models"]'), ".lal-card");
+  check("library_models", calls.length === 1 && calls[0].type === "padspan_ha/house3d_models" && cards.length === 3
+    && /Sweet Home 3D models \(3\)/.test(text($(ctx.el, '[data-lal="models"]'))), { calls, cards: cards.length });
+  $(cards[0], '[data-lal="model-place"]').click();
+  const v = await p;
+  check("library_models", v && v.library_id === null && v.recipe && v.recipe.kind === "model"
+    && v.recipe.params.model === "BlendSwap-CC-0/3" && v.recipe.height_m === 1.723, v);
+}
+
 if (LIVE) {   // the library unreachable: said plainly, and Furnish still works from the starter set
   const { ctx } = fakeCtx({ answer: () => { throw { code: "unreachable", message: "Can't reach the shared library right now." }; } });
   const p = L.libraryFlow(ctx);

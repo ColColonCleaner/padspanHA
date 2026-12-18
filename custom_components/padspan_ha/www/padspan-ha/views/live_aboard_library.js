@@ -368,6 +368,37 @@ export function wordsOf(s){
   const t = trimPhp(lowerAscii(s).replace(/[-_]/g, " "));
   return t === "" ? [] : t.split(/[ \t\n\v\f\r]+/);
 }
+// The imported Sweet Home 3D libraries' models (house3d_models.py, Projects T0389 A225): the catalogs that
+// house3d_models answers, as cards to place. A model is a piece of kind model, params.model its key.
+export const MODEL_PAGE = 60;
+/** The models of a house3d_models reply that match every word of `text` (in the name, category, creator, licence
+ *  or library), the first `limit` of them: {total, libraries, entries: [{key, title, category, creator, license,
+ *  library, icon (its URL, or null), item (the catalog entry the view fits), recipe}]}. */
+export function modelEntries(reply, text = "", limit = MODEL_PAGE){
+  const url = reply && typeof reply.url === "string" ? reply.url.replace(/\/+$/, "") : "";
+  const libs = reply && Array.isArray(reply.libraries) ? reply.libraries : [];
+  const words = wordsOf(text);
+  const pathUrl = (parts) => `${url}/${parts.map(encodeURIComponent).join("/")}`;
+  const all = [];
+  for (const lib of libs) {
+    const name = lib && typeof lib.library === "string" ? lib.library : "";
+    for (const it of lib && Array.isArray(lib.items) ? lib.items : []) {
+      if (!it || typeof it.key !== "string" || typeof it.model !== "string") continue;
+      const hay = wordsOf([it.name, it.category, it.creator, it.license, name].filter(Boolean).join(" ")).join(" ");
+      if (words.length && !words.every(w => hay.includes(w))) continue;
+      const size = (v) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : 0.5);
+      all.push({
+        key: it.key, title: it.name || "Untitled model", category: it.category || null, creator: it.creator || null,
+        license: it.license || null, library: name,
+        icon: typeof it.icon === "string" && it.icon ? pathUrl([name, ...it.icon.split("/")]) : null,
+        item: { model: it.model, rotation: it.rotation, width_m: it.width_m, depth_m: it.depth_m, height_m: it.height_m },
+        recipe: { kind: "model", params: { model: it.key }, colors: [], width_m: size(it.width_m), depth_m: size(it.depth_m),
+                  height_m: size(it.height_m), details: { title: String(it.name || "Untitled model").slice(0, 60) } },
+      });
+    }
+  }
+  return { total: all.length, libraries: libs.length, entries: all.slice(0, Math.max(0, limit)) };
+}
 function haystack(e){
   const d = e.recipe.details || {};
   return wordsOf(["title", "brand", "model", "kind", "style", "material"].filter(k => d[k] != null).map(k => d[k]).join(" ")).join(" ");
@@ -775,6 +806,48 @@ export function libraryFlow(ctx){
     stSec.append(stHead, stGrid);
     main.append(libSec, stSec);
     if (!libraryOn) libSec.style.display = "none";
+    // The imported Sweet Home 3D models: read only when asked for, searched by the same box.
+    const mdSec = h("div", { class: "lal-sec", "data-lal": "models" });
+    const mdOpen = h("button", { type: "button", "data-lal": "models-open" }, "Show the imported Sweet Home 3D models");
+    const mdHead = h("h4", { style: "display:none" }, "Sweet Home 3D models");
+    const mdGrid = h("div", { class: "lal-grid" });
+    const mdMore = h("button", { type: "button", style: "display:none;margin-top:8px", "data-lal": "models-more" }, "More");
+    mdSec.append(mdOpen, mdHead, mdGrid, mdMore);
+    main.append(mdSec);
+    const md = { reply: null, shown: MODEL_PAGE, state: "closed" };
+    mdOpen.addEventListener("click", async () => {
+      mdOpen.disabled = true;
+      try { md.reply = await call({ type: "padspan_ha/house3d_models" }); md.state = "ok"; }
+      catch (err) { md.state = "down"; mdHead.textContent = `Could not read the models: ${errText(err)}`; }
+      if (closed) return;
+      mdOpen.style.display = "none";
+      mdHead.style.display = "";
+      renderModels();
+    });
+    mdMore.addEventListener("click", () => { md.shown += MODEL_PAGE; renderModels(); });
+    function renderModels(){
+      if (md.state !== "ok") return;
+      const found = modelEntries(md.reply, q.text, md.shown);
+      mdHead.textContent = found.total ? `Sweet Home 3D models (${found.total})`
+        : found.libraries ? "Sweet Home 3D models: nothing matches"
+          : "No Sweet Home 3D library is imported yet. An administrator imports one with the action padspan_ha.models_import.";
+      mdGrid.replaceChildren(...found.entries.map(modelCard));
+      mdMore.style.display = found.total > found.entries.length ? "" : "none";
+      // So a placed model draws at once, before the house is saved and read again.
+      if (tools && typeof tools.addModelItems === "function") {
+        tools.addModelItems(md.reply.url, Object.fromEntries(found.entries.map(e => [e.key, e.item])));
+      }
+    }
+    function modelCard(e){
+      const pic = e.icon ? h("img", { src: e.icon, alt: "", loading: "lazy", width: String(TW), height: String(TH), style: "object-fit:contain" })
+        : h("div", { style: `width:${TW}px;height:${TH}px` });
+      const r = e.recipe;
+      const place = h("button", { type: "button", class: "lal-go", "data-lal": "model-place" }, "Place");
+      place.addEventListener("click", () => finish({ recipe: tidy(r), library_id: null }));
+      return h("div", { class: "lal-card", "data-key": e.key }, [pic, h("div", { class: "t" }, e.title),
+        h("div", { class: "m" }, `${e.category ? `${e.category} · ` : ""}${metres(r.width_m)} × ${metres(r.depth_m)} × ${metres(r.height_m)} m`),
+        h("div", { class: "m" }, [e.license, e.creator, e.library].filter(Boolean).join(" · ")), h("div", { class: "acts" }, [place])]);
+    }
 
     search.addEventListener("input", () => {
       if (timer) clearTimeout(timer);
@@ -929,6 +1002,8 @@ export function libraryFlow(ctx){
     function refresh(){
       if (closed) return;
       renderStarters();
+      md.shown = MODEL_PAGE;
+      renderModels();
       fetchLibrary(false);
     }
 

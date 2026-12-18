@@ -167,6 +167,32 @@ house_import:
       selector:
         boolean:
 
+models_import:
+  name: "Import a furniture library"
+  description: >
+    Makes the pieces of a Sweet Home 3D furniture library (.sh3f) under the config folder available to Live Aboard.
+    It writes each piece's model, materials and pictures, and a catalog with each piece's name, size, creator and
+    licence, under padspan_ha/models/, in place of an earlier import of the same library. It takes no file that would
+    leave that folder and no other file type. A dry run, the default, reads the library and counts, and writes
+    nothing. Admin only.
+  fields:
+    file:
+      description: "The library's path under the config folder."
+      required: true
+      example: "padspan_ha/import/BlendSwap-CC-0.sh3f"
+      selector:
+        text:
+    library:
+      description: "The library's name in PadSpan: letters, digits, - and _. Left out, the file's name."
+      example: "BlendSwap-CC-0"
+      selector:
+        text:
+    dry_run:
+      description: "Read the library and count its pieces and files, and write nothing."
+      default: true
+      selector:
+        boolean:
+
 capture_stop:
   name: "Stop the RSSI capture"
   description: "Stops the running capture session, if one runs. Admin only."
