@@ -439,6 +439,21 @@ async def test_no_placement_field_survives_a_stack_write(tmp_path) -> None:
 
 
 @pytest.mark.asyncio
+async def test_a_map_takes_a_new_name_through_its_own_update(tmp_path) -> None:
+    """A map's name changes through the store's update (Projects T0389 A222): trimmed and at most 120 characters, as a
+    new map's name is. A blank name changes nothing, and an update that names no name leaves it."""
+    store = _make_store(tmp_path)
+    store.data = {"maps": [{"id": "m1", "name": "site-v9", "floor_id": "outside", "room_bounds": {}}]}
+    await store.async_update_map("m1", name="  Outside (site-v12)  ")
+    assert store.data["maps"][0]["name"] == "Outside (site-v12)"
+    await store.async_update_map("m1", name="   ")
+    await store.async_update_map("m1", notes="kept")
+    assert store.data["maps"][0]["name"] == "Outside (site-v12)"
+    await store.async_update_map("m1", name="x" * 200)
+    assert store.data["maps"][0]["name"] == "x" * 120
+
+
+@pytest.mark.asyncio
 async def test_a_map_with_no_stack_still_gets_the_defaults(tmp_path) -> None:
     """Carried is not invented: with nothing stored the constants are right."""
     store = _make_store(tmp_path)

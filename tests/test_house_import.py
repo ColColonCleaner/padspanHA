@@ -164,9 +164,13 @@ class _Maps:
                                "room_bounds": {"Old": {"type": "poly", "points": [[0, 0], [1, 0], [1, 1]]}}},
                               {"id": "m_down", "floor_id": "downstairs"}]}
 
-    async def async_update_map(self, map_id, room_bounds=None, stack=None):
-        self.log.append(("maps.update", map_id, sorted(room_bounds) if room_bounds is not None else None, stack))
+    async def async_update_map(self, map_id, room_bounds=None, stack=None, name=None):
         m = self.get_map(map_id)
+        if name is not None:
+            self.log.append(("maps.rename", map_id, name))
+            m["name"] = name
+            return m
+        self.log.append(("maps.update", map_id, sorted(room_bounds) if room_bounds is not None else None, stack))
         if room_bounds is not None:
             m["room_bounds"] = room_bounds
         if stack is not None:
@@ -415,6 +419,25 @@ def test_a_kept_map_takes_a_new_image_and_the_plan_placement_whatever_its_shape(
                        ("maps.replace", "m_down", 31, 40, True, True), ("mdl.recompute", "m_down"),
                        ("measure", "m_down", {**dict(PLACE, origin_x_m=-0.055, scale_x_m=8.65),
                                               "floor_id": "downstairs"})]
+
+
+def test_a_kept_map_takes_the_name_that_the_plan_gives_it(tmp_path) -> None:
+    """A kept map whose entry names a name takes it, through the maps store's own update (Projects T0389 A222), so a
+    map drawn again from a newer model says so. A kept map with no name keeps its own, and a new map's name is the
+    name it is added with, never a rename."""
+    log: list = []
+    hass, _reg = _hass(tmp_path, log)
+    hass.log = log
+    plan = _plan(erase_calibration=False, move={}, floors=[], rooms={})
+    plan["maps"][0]["name"] = "Upstairs (site-v16)"
+    plan["maps"].append({"map_id": "m_down", "floor_id": "downstairs", "placement": PLACE})
+    dry = _run(HI.async_house_import(hass, HI.parse_plan(plan), dry_run=True))
+    assert dry["maps_renamed"] == {"m_up": "Upstairs (site-v16)"}
+    assert log == []
+    _run(HI.async_house_import(hass, HI.parse_plan(plan), dry_run=False))
+    assert [e for e in log if e[0] == "maps.rename"] == [("maps.rename", "m_up", "Upstairs (site-v16)")]
+    maps = hass.data[DOMAIN][DATA_MAPS]
+    assert maps.get_map("m_up")["name"] == "Upstairs (site-v16)" and "name" not in maps.get_map("m_down")
 
 
 def test_a_kept_map_that_does_not_exist_stops_the_import_before_any_write(tmp_path) -> None:

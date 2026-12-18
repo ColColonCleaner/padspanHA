@@ -25,7 +25,7 @@ plan file is JSON under Home Assistant's config folder:
 The steps run in this order: erase the calibration points; move each receiver, pinned beacon, light and wall on a
 floor by that floor's affine map, x' = a x + b y + c and y' = d x + e y + f; place each kept map again, after a new
 image where the entry gives one, as the panel's Replace Image does; then add each new map and place it; set each
-map's stack where the entry gives one; set the floor heights; then replace each listed floor's rooms with the file's
+map's stack where the entry gives one, and a kept map's name where its entry names one; set the floor heights; then replace each listed floor's rooms with the file's
 rooms. A room that the saved layout holds on another floor moves to the floor that the file lists it on (Projects T0389
 A217): each receiver, pinned beacon, light, wall and calibration point inside it on the old floor takes the new floor,
 its shape leaves the old floor, and its settings and its receivers' room take the new floor. Nothing of it is deleted.
@@ -100,6 +100,8 @@ def parse_plan(raw: Any) -> dict[str, Any]:
         entry = {"map_id": str(m.get("map_id") or ""), "floor_id": str(m["floor_id"]),
                  "name": str(m.get("name") or "Imported map"), "image": str(m.get("image") or ""),
                  "placement": place, "stack": None}
+        # A kept map whose entry names a name takes it (Projects T0389 A222). A new map is added with its name.
+        entry["rename"] = str(m.get("name") or "").strip() if entry["map_id"] else ""
         stk = m.get("stack")
         if stk is not None:
             if not isinstance(stk, dict):
@@ -338,6 +340,7 @@ async def async_house_import(hass: Any, plan: dict[str, Any], dry_run: bool = Fa
         "rooms_on_map": {fl: next((m["map_id"] or f"new map {m['name']}" for m in plan["maps"]
                                    if m["floor_id"] == fl), None) for fl in plan["rooms"]},
         "stacks": {m["map_id"] or m["name"]: m["stack"] for m in plan["maps"] if m["stack"]},
+        "maps_renamed": {m["map_id"]: m["rename"] for m in plan["maps"] if m["rename"]},
     }
     edge_floors = {e["floor_id"] for e in plan["open_edges"]}
     old_open = [str(b.get("id")) for b in fab.data.get("rf_barriers_m") or []
@@ -400,6 +403,8 @@ async def async_house_import(hass: Any, plan: dict[str, Any], dry_run: bool = Fa
     for m, mid in zip(plan["maps"], ids):
         if m["stack"]:
             await ms.async_update_map(mid, stack=dict(m["stack"]))
+        if m["rename"]:
+            await ms.async_update_map(mid, name=m["rename"])
     map_for_floor: dict[str, str] = {}
     for m, mid in zip(plan["maps"], ids):
         map_for_floor.setdefault(m["floor_id"], mid)

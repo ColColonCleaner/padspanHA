@@ -364,7 +364,7 @@ class MapsStore:
         await self.store.async_save(self.data)
         return True
 
-    async def async_update_map(self, map_id: str, *, receivers: list[dict[str, Any]] | None = None, beacons: list[dict[str, Any]] | None = None, calibration: dict[str, Any] | None = None, notes: str | None = None, floor_id: str | None = None, room_bounds: dict[str, Any] | None = None, stack: dict | None = None) -> dict[str, Any]:
+    async def async_update_map(self, map_id: str, *, receivers: list[dict[str, Any]] | None = None, beacons: list[dict[str, Any]] | None = None, calibration: dict[str, Any] | None = None, notes: str | None = None, floor_id: str | None = None, room_bounds: dict[str, Any] | None = None, stack: dict | None = None, name: str | None = None) -> dict[str, Any]:
         """Update map metadata — only fields that are not None are changed.
 
         Each field is validated and sanitised (coords clamped 0-1, strings
@@ -420,6 +420,11 @@ class MapsStore:
 
         if notes is not None:
             m["notes"] = str(notes)[:10000]
+
+        # A new name (Projects T0389 A222), as async_add_map keeps one: at most 120 characters. A blank one changes
+        # nothing, so a map never loses its name to an empty field.
+        if isinstance(name, str) and name.strip():
+            m["name"] = name.strip()[:120]
 
         if floor_id is not None:
             m["floor_id"] = str(floor_id or DEFAULT_FLOOR_ID)[:40]
