@@ -34,7 +34,9 @@ The other ways in:
   the real 3D models of each Sweet Home 3D furniture library (`.sh3f`) that an administrator
   imported, with each model's licence and creator. The search box finds one by its name, category,
   creator, licence or library. **Place** adds it at its catalog size, as a box at first and the
-  model once its files are in. To import a library, put its `.sh3f` file under the config folder
+  model once its files are in. A placed model's **Paint** keeps the model's own materials
+  (**model**), or paints the whole model in its **Colour** (**colour**), as Sweet Home 3D's Color
+  does for a piece. To import a library, put its `.sh3f` file under the config folder
   and run the action **padspan_ha.models_import** with its path (`file`), first as a dry run, the
   default, then with **dry_run** off. It keeps only the models' OBJ, MTL and picture files, under
   `padspan_ha/models/`, and an import of the same library again replaces it.

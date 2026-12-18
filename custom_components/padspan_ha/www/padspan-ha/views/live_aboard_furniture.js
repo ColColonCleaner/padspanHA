@@ -365,7 +365,11 @@ export const FURNITURE = {
   ]),
   // A model from an imported Sweet Home 3D library: params.model, "<library>/<n>", names its catalog entry
   // (house3d_models.py). Not in the Build menu: a piece of it comes from the library's list.
-  model: kind(() => t("Model"), "furniture", "other", null, [() => t("Colour")], [BOX_COLOR], MODEL_SIZE, []),
+  // paint: "model" keeps the model's own materials, "colour" paints the whole model in its Colour, as Sweet Home 3D's
+  // Color does for a piece (Projects T0389 A226).
+  model: kind(() => t("Model"), "furniture", "other", null, [() => t("Colour")], [BOX_COLOR], MODEL_SIZE, [
+    choice("paint", () => t("Paint"), ["model", "colour"], "model"),
+  ]),
   // Stairs (group "house": Furnish's Build ▾ lists them under House, not the
   // furniture; the photo and import flows never offer them): straight, L, U,
   // two landings (l2) or three (l3); closed, open, treads only or floating. Width and depth
@@ -1397,7 +1401,8 @@ function buildModel(K, S, p, C, parts, THREE){
   const standIn = K.child();
   standIn.box(S.w, S.h, S.d, 0, S.h / 2, 0, L(C[0] || BOX_COLOR), Math.min(0.015, S.w / 4, S.d / 4, S.h / 4));
   const key = p && typeof p.model === "string" ? p.model : "";
-  if (modelSource && key && THREE) modelSource.attach(THREE, K.child().obj, standIn.obj, key, S);
+  const paint = p && p.paint === "colour" ? C[0] : null;
+  if (modelSource && key && THREE) modelSource.attach(THREE, K.child().obj, standIn.obj, key, S, paint);
 }
 function buildBox(K, S, p, C){
   if (p && p.shape === "corner") {

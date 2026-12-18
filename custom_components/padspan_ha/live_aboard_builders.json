@@ -2555,7 +2555,18 @@
    "name": "Model",
    "group": "furniture",
    "category": "other",
-   "params": [],
+   "params": [
+    {
+     "key": "paint",
+     "label": "Paint",
+     "type": "choice",
+     "choices": [
+      "model",
+      "colour"
+     ],
+     "def": "model"
+    }
+   ],
    "colorNames": [
     "Colour"
    ],

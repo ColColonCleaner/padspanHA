@@ -860,6 +860,26 @@ tryCase("build: a model piece is its box, and a model fits its box once turned",
   M.setCatalog(null);
   check(name, M.itemOf("Lib/1").model === "a/b.obj" && M.itemOf("Lib/2").model === "c/d.obj" && M.itemOf("Lib/3").model === "e/f.obj");
 });
+// A model painted in one colour (Projects T0389 A226): paint "colour" hands the loader the piece's Colour, "model"
+// (the default, and any other value) hands it nothing; one shared material for each colour.
+tryCase("build: a model piece's paint hands its colour to the loader", () => {
+  const name = "build: a model piece's paint hands its colour to the loader";
+  const seen = [];
+  F.setModelSource({ attach: (T, holder, standIn, key, S, paint) => seen.push([key, paint]) });
+  try {
+    for (const paint of ["colour", "model", "bogus", undefined]) {
+      const r = F.clampRecipe({ kind: "model", params: { model: "Lib/1", paint }, colors: ["#101820"], width_m: 0.8, depth_m: 0.84, height_m: 1.75 });
+      F.disposePiece(F.buildPiece(THREE, r, { quality: "low" }));
+    }
+  } finally {
+    F.setModelSource(null);
+  }
+  check(name, JSON.stringify(seen) === JSON.stringify([["Lib/1", "#101820"], ["Lib/1", null], ["Lib/1", null], ["Lib/1", null]]), seen);
+  check(name, F.clampRecipe({ kind: "model", params: { model: "Lib/1" } }).params.paint === "model");
+  const a = M.paintOf(THREE, "#101820"), b = M.paintOf(THREE, "#101820"), c = M.paintOf(THREE, "#FFFFFF");
+  check(name, a && a === b && a !== c && a.color.getHexString() === new THREE.Color("#101820").getHexString()
+    && M.paintOf(THREE, "black") === null && M.paintOf(THREE, null) === null, { a: a && a.color.getHexString() });
+});
 // Nightstand, bench and ottoman: kinds of their own in the Build menu, each with its own builder (no box).
 tryCase("build: nightstand, bench and ottoman are kinds of their own", () => {
   const name = "build: nightstand, bench and ottoman are kinds of their own";

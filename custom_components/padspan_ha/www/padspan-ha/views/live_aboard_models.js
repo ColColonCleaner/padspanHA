@@ -115,14 +115,27 @@ export function fitMatrix(THREE, bb, rotation, S){
   return T.multiply(new THREE.Matrix4().makeScale(sx, sy, sz)).multiply(R);
 }
 
-/** Put the model of `key` into `holder` (a piece's part) once it is in, fitted to S, and hide `standIn` then. The
- *  model's geometry and materials stay shared: the piece's own dispose never frees them. */
-export function attach(THREE, holder, standIn, key, S){
+const paints = new Map();                // "#rrggbb" -> the material that paints a whole model in it
+/** The one material that paints a whole model in `colour`, "#rrggbb" (Sweet Home 3D's Color for a piece), shared by
+ *  every piece in that colour and never freed; null for any other value. */
+export function paintOf(THREE, colour){
+  const c = typeof colour === "string" && /^#[0-9a-f]{6}$/i.test(colour) ? colour.toLowerCase() : null;
+  if (!c) return null;
+  if (!paints.has(c)) {
+    paints.set(c, new THREE.MeshStandardMaterial({ color: new THREE.Color(c), roughness: 0.6, metalness: 0, side: THREE.DoubleSide }));
+  }
+  return paints.get(c);
+}
+
+/** Put the model of `key` into `holder` (a piece's part) once it is in, fitted to S, and hide `standIn` then. With
+ *  `paint` ("#rrggbb"), one material in that colour draws the whole model in place of its own. The model's geometry
+ *  and materials stay shared: the piece's own dispose never frees them. */
+export function attach(THREE, holder, standIn, key, S, paint){
   const item = itemOf(key);
   if (!item) return;
   loadModel(THREE, key).then((model) => {
     if (!model || !holder) return;
-    const mesh = new THREE.Mesh(model.geometry, model.materials);
+    const mesh = new THREE.Mesh(model.geometry, paintOf(THREE, paint) || model.materials);
     mesh.matrixAutoUpdate = false;
     mesh.matrix.copy(fitMatrix(THREE, model.geometry.boundingBox, item.rotation, S));
     mesh.castShadow = mesh.receiveShadow = true;
