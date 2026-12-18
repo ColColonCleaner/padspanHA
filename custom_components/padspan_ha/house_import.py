@@ -21,6 +21,7 @@ plan file is JSON under Home Assistant's config folder:
                 "attenuation_dbm": 8, "points_m": [[x, y], [x, y], ...]}],
      "remove_walls": ["bar_<8 hex>"],
      "lights": {"<light, fan, binary_sensor, sensor or lock entity id>": {"x_m": 0.0, "y_m": 0.0, "floor_id": "..."}},
+     "remove_lights": ["<light, fan, binary_sensor, sensor or lock entity id>"],
      "house3d": {"openings": {"door_<8 hex>": {...}}, "pieces": {"fur_<8 hex>": {...}},
                  "lights": {"<entity id>": {"kind": "fan"}}}}
 
@@ -43,7 +44,9 @@ holds is replaced. `remove_walls` takes away each wall that it names by id, so a
 earlier one wrote. Every other wall stays. Then the devices' pins (`lights`, Projects T0389 A223): each light, fan,
 sensor or lock goes to its spot in metres on its floor, through the model's own setter, as the lights map's drag places
 it, with its looks and its height as they were, on the drag's own licence condition. Each entity must exist in Home
-Assistant and each floor in the saved layout or the plan. Last, Live Aboard's file (`house3d`): the doors, windows and
+Assistant and each floor in the saved layout or the plan. `remove_lights` (Projects T0389 A230) takes away each pin
+that it names, as the panel's un-place does, on the same condition, also for an entity that Home Assistant no longer
+holds. A name with no pin is reported, and the plan may not place and remove one device. Last, Live Aboard's file (`house3d`): the doors, windows and
 doorways (`openings`), the pieces (`pieces`, stairs and furniture) and each light's own entry (`lights`: its kind,
 height or run, as the Heights tool stores it), through house3d_store.apply_edit and the store's own write, so each entry
 passes the checks of the 3D editor's Save, and with the editor's own conditions: Live Aboard on and PadSpan Pro. A dry
@@ -211,6 +214,17 @@ def parse_plan(raw: Any) -> dict[str, Any]:
         if not str(e.get("floor_id") or ""):
             raise PlanError(f"lights.{eid}: a floor_id is needed")
         plan["lights"][eid] = {"x_m": x, "y_m": y, "floor_id": str(e["floor_id"])}
+    gone = raw.get("remove_lights")
+    if gone is None:
+        gone = []
+    if not isinstance(gone, list):
+        raise PlanError("remove_lights: a list of entity ids is needed")
+    plan["remove_lights"] = [str(v) for v in gone]
+    for eid in plan["remove_lights"]:
+        if not DEVICE_ID.fullmatch(eid):
+            raise PlanError(f"remove_lights.{eid[:60]}: a light, fan, binary_sensor, sensor or lock entity id is needed")
+        if eid in plan["lights"]:
+            raise PlanError(f"remove_lights.{eid}: the plan also places it in lights")
     return plan
 
 
@@ -392,7 +406,8 @@ async def async_house_import(hass: Any, plan: dict[str, Any], dry_run: bool = Fa
         except (EditError, NewerFile) as err:
             raise PlanError(f"house3d: {err}") from err
         report["house3d"] = {k: len(v) for k, v in plan["house3d"].items()}
-    if plan["lights"]:
+    pins_gone: list[str] = []
+    if plan["lights"] or plan["remove_lights"]:
         from . import ws_common  # noqa: PLC0415
         from .licence import placement_tier  # noqa: PLC0415
         if not ws_common._tier_at_least(hass, placement_tier()):
@@ -406,6 +421,12 @@ async def async_house_import(hass: Any, plan: dict[str, Any], dry_run: bool = Fa
         placed_before = mdl.light_positions_m()
         report["lights"] = {"moved": sorted(e for e in plan["lights"] if e in placed_before),
                             "placed": sorted(e for e in plan["lights"] if e not in placed_before)}
+        if plan["remove_lights"]:
+            # A pin taken away as the panel's un-place takes it (ws_fabric_light_remove), also for an entity that
+            # Home Assistant no longer holds. An id with no pin is named, and nothing is done for it.
+            pins_gone = sorted(e for e in plan["remove_lights"] if e in placed_before)
+            report["lights"]["removed"] = pins_gone
+            report["lights"]["not_placed"] = sorted(e for e in plan["remove_lights"] if e not in placed_before)
     if dry_run:
         return report
     if plan["erase_calibration"]:
@@ -511,6 +532,8 @@ async def async_house_import(hass: Any, plan: dict[str, Any], dry_run: bool = Fa
             eid, e["x_m"], e["y_m"], e["floor_id"], color=str(old.get("color") or ""), shape=str(old.get("shape") or ""),
             rotation=float(old.get("rotation") or 0.0), width_cm=old.get("width_cm"), height_cm=old.get("height_cm"),
             margin_cm=old.get("margin_cm"), label=str(old.get("label") or ""))
+    for eid in pins_gone:
+        await mdl.async_remove_light_position_m(eid)
     if store3d is not None:
         from .house3d_store import apply_edit  # noqa: PLC0415
         async with store3d.lock:

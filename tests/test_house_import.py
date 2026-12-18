@@ -170,6 +170,10 @@ class _Model:
         self.lights = dict(self.lights)
         self.lights[entity_id] = {"x_m": x_m, "y_m": y_m, "floor_id": floor_id, **looks, "z_kept": z_m == "keep"}
 
+    async def async_remove_light_position_m(self, entity_id):
+        self.log.append(("mdl.light_remove", entity_id))
+        self.lights = {k: v for k, v in self.lights.items() if k != entity_id}
+
 
 class _Maps:
     def __init__(self, log):
@@ -693,6 +697,40 @@ def test_a_bad_light_pin_an_unknown_device_or_floor_or_tier_stops_before_any_wri
         _run(HI.async_house_import(hass, HI.parse_plan(_lights_plan(
             {"light.a": {"x_m": 1, "y_m": 1, "floor_id": "upstairs"}})), dry_run=True))
     assert log == []
+
+
+def test_remove_lights_takes_each_named_pin_away_and_names_one_with_no_pin(tmp_path, monkeypatch) -> None:
+    """Projects T0389 A230: `remove_lights` takes a device's pin away as the panel's un-place does, on the placement
+    tier, also for an entity that Home Assistant no longer holds. A name with no pin is reported and left alone. A dry
+    run counts and writes nothing."""
+    log: list = []
+    hass, _reg = _hass(tmp_path, log)
+    hass.log = log
+    seen = _placement(monkeypatch)
+    plan = _lights_plan({"fan.kitchen": {"x_m": 1.0, "y_m": 2.0, "floor_id": "upstairs"}},
+                        remove_lights=["light.a", "light.never_placed"])
+    dry = _run(HI.async_house_import(hass, HI.parse_plan(plan), dry_run=True))
+    assert dry["lights"] == {"moved": [], "placed": ["fan.kitchen"], "removed": ["light.a"],
+                             "not_placed": ["light.never_placed"]}
+    assert not any(e[0] in ("mdl.light", "mdl.light_remove") for e in log)
+    assert seen and set(seen) <= {"free", "bright"}
+    _run(HI.async_house_import(hass, HI.parse_plan(plan), dry_run=False))
+    mdl = hass.data[DOMAIN][DATA_MODEL]
+    assert ("mdl.light_remove", "light.a") in log and ("mdl.light_remove", "light.never_placed") not in log
+    assert "light.a" not in mdl.lights and mdl.lights["fan.kitchen"]["x_m"] == 1.0
+    # Only removals: the tier still gates them, and a refused tier writes nothing.
+    log.clear()
+    _placement(monkeypatch, allowed=False)
+    with pytest.raises(HI.PlanError, match="placing a device"):
+        _run(HI.async_house_import(hass, HI.parse_plan(_lights_plan({}, remove_lights=["fan.kitchen"])), dry_run=False))
+    assert log == []
+
+
+def test_a_bad_remove_lights_entry_stops_at_the_parse() -> None:
+    for gone, word in (("light.a", "remove_lights: a list"), (["switch.x"], "a light, fan"),
+                       (["light.a"], "also places it")):
+        with pytest.raises(HI.PlanError, match=re.escape(word)):
+            HI.parse_plan(_lights_plan({"light.a": {"x_m": 1, "y_m": 1, "floor_id": "upstairs"}}, remove_lights=gone))
 
 
 def test_live_aboard_s_light_kinds_pass_the_editor_s_checks(tmp_path, monkeypatch) -> None:
