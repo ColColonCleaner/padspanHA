@@ -499,5 +499,13 @@
 },
 "No name is known for these, so nobody can tell where they belong. Remove takes away the saved place of one that Home Assistant no longer lists.": "Aucun nom n’est connu pour ceux-ci, donc personne ne peut dire où ils vont. Retirer efface la position enregistrée d’un élément que Home Assistant ne liste plus.",
 "Moves in Mapping → Layout": "Se déplace dans Plans → Disposition",
-"This receiver has its place on the map of your house. Move it in Mapping → Layout: this plan's pin follows.": "Ce récepteur a sa place sur la carte de votre maison. Déplacez-le dans Plans → Disposition : la punaise de ce plan suit."
+"This receiver has its place on the map of your house. Move it in Mapping → Layout: this plan's pin follows.": "Ce récepteur a sa place sur la carte de votre maison. Déplacez-le dans Plans → Disposition : la punaise de ce plan suit.",
+"Ignored": "Ignorées",
+"Ignored entities": "Entités ignorées",
+"An ignored entity is left out of the Atlas entirely: no tile, no code, no count, no row in the index and no work at each update. Hiding a light only takes it off the map.": "Une entité ignorée reste entièrement hors de l’Atlas : pas de tuile, pas de code, pas de compte, pas de ligne dans l’index et aucun travail à chaque mise à jour. Masquer une lumière la retire seulement de la carte.",
+"Search entities": "Rechercher des entités",
+"Ignore": "Ignorer",
+"Take back": "Reprendre",
+"Nothing is ignored yet.": "Rien n’est encore ignoré.",
+"Could not save the ignored entities: ": "Impossible d’enregistrer les entités ignorées : "
 }

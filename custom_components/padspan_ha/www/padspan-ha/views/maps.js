@@ -67,7 +67,7 @@ const { fabricFrame, markerScale, markerRadiusPx, cmFromHandlePx, MAX_FIXTURE_CM
 // THE shared Lights view (data pipeline, map card, index table) — used
 // verbatim by the Lights sidebar panel, so the two tools always show the
 // identical map; this tab layers the build tools on top of it.
-const { ensureLightsRegistry, gatherLights, buildLightsMapCard, buildLightsTable, lightIsTouched,
+const { ensureLightsRegistry, gatherLights, withoutIgnored, buildLightsMapCard, buildLightsTable, lightIsTouched,
         sunAmbient, spreadInRoom, createUndoStack, toggleEntity,
         wireUseSurface, openControlCard, controlApiFor, openBarrierCard, openRoomSheet, openFloorSheet, openActivityCalendar, setManyStates, doorInvertOf,
         isOutdoorFloorId, wireHoverHud, pressRing, HOLD_MS, PRESS_RING_MS,
@@ -256,7 +256,7 @@ export function render(ctx){
   // without a key, which left PadSpan Bright's free program with no map at all.
   const tabDefs = isBasic
     ? [["library",t("Library")],["upload",t("Upload")]]
-    : [["library",t("Library")],["upload",t("Upload")],["edit",t("Edit")],["stack",t("3D Stack")],["rooms",t("Layout")],["lights",t("Atlas builder")],["export",t("Export")],["help",t("Help")]];
+    : [["library",t("Library")],["upload",t("Upload")],["edit",t("Edit")],["stack",t("3D Stack")],["rooms",t("Layout")],["lights",t("Atlas builder")],["ignored",t("Ignored")],["export",t("Export")],["help",t("Help")]];
 
   // Live Aboard's Furnish (P2), after Atlas: only while Live Aboard shows (the
   // switch on, at Pro or Bright Pro). Otherwise there is no such tab, the way
@@ -329,6 +329,7 @@ export function render(ctx){
     activeTab==="lights" ? _lightsTab(ctx, maps, active) :
     activeTab==="furnish" ? _lightsTab(ctx, maps, active) :
     activeTab==="export" ? _export(ctx, active, maps) :
+    activeTab==="ignored" ? _ignoredTab(ctx) :
     _help(ctx),
   ]);
 
@@ -5871,6 +5872,62 @@ function _renderManualSection(el, sec){
 // two conditional ones (type-override, presence/BLE) whose gating rules
 // don't fit that shared data structure and so live here as one-off checks
 // instead of extra fields every other section would have to ignore.
+// Mapping → Ignored (Projects T0389): the entities the Atlas leaves out entirely (the setting atlas_ignored_entities,
+// lights_map.js withoutIgnored). The ignored ones are listed with a way back; the others appear only for a search of
+// two letters or more, so a house of a thousand entities draws no thousand rows.
+function _ignoredTab(ctx){
+  const { el } = ctx.helpers;
+  const states = ctx.hass?.states || {};
+  const ignored = Array.isArray(ctx.state.settings?.atlas_ignored_entities) ? ctx.state.settings.atlas_ignored_entities : [];
+  const on = new Set(ignored);
+  const nameOf = (eid) => (states[eid]?.attributes?.friendly_name) || eid;
+  // After a save, or the registry's arrival, this card alone is drawn again in place (Plan step 6: no page redraw).
+  let card = null;
+  const redraw = () => { if (card && card.isConnected) card.replaceWith(_ignoredTab(ctx)); };
+  const save = async (next) => {
+    try { await ctx.actions.settingsSet({ atlas_ignored_entities: [...next] }); }
+    catch (e) { ctx.toast(t("Could not save the ignored entities: ") + ctx.helpers.errorText(e), true); }
+    redraw();
+  };
+  const row = (eid, label, act) => el("div", { class: "ps-ign-row", "data-eid": eid,
+      style: "display:flex;align-items:center;gap:10px;padding:4px 0;border-bottom:1px solid var(--ps-line, #333)" }, [
+    el("div", { style: "flex:1 1 auto;min-width:0" }, [
+      el("div", { style: "font-weight:600;overflow-wrap:anywhere" }, nameOf(eid)),
+      el("div", { class: "muted", style: "font-size:12px;overflow-wrap:anywhere" }, eid),
+    ]),
+    el("button", { class: "btn", onclick: act }, label),
+  ]);
+  // The Atlas's own candidates: the entities that gatherLights would take, before the ignore list.
+  if (!ctx.state._lightsRegStore) ctx.state._lightsRegStore = {};
+  const reg = ctx.state._modelLoaded
+    ? ensureLightsRegistry(ctx.state._lightsRegStore, ctx.hass, ctx.state.model?.areas || [], redraw)
+    : { areaMap: {}, platformMap: {}, loading: true };
+  const candidates = gatherLights(states, reg.areaMap, {}, { tier: ctx.state.settings?.tier, addons: ctx.state.settings?.addons_licensed },
+    reg.platformMap, {}, reg.pairMap, reg.manufacturerMap).map(l => l.entity_id);
+  // The search fills its own list in place, so the box keeps the focus while someone types.
+  const list = el("div", { class: "ps-ign-found" });
+  const fill = () => {
+    const query = String(ctx.state._ignoredQuery || "").trim().toLowerCase();
+    const found = query.length < 2 ? [] : candidates.filter(eid => !on.has(eid)
+      && (eid.toLowerCase().includes(query) || String(nameOf(eid)).toLowerCase().includes(query))).slice(0, 100);
+    list.replaceChildren(...found.map(eid => row(eid, t("Ignore"), () => save([...on, eid]))));
+  };
+  fill();
+  const search = el("input", { type: "search", class: "ps-ign-search", placeholder: t("Search entities"), value: ctx.state._ignoredQuery || "",
+    style: "width:100%;max-width:420px", oninput: (e) => { ctx.state._ignoredQuery = e.target.value; fill(); } });
+  card = el("div", { class: "card ps-ign-card" }, [
+    el("div", { style: "font-weight:700;font-size:15px" }, t("Ignored entities")),
+    el("div", { class: "muted", style: "margin:4px 0 10px" },
+      t("An ignored entity is left out of the Atlas entirely: no tile, no code, no count, no row in the index and no work at each update. Hiding a light only takes it off the map.")),
+    ignored.length
+      ? el("div", {}, ignored.map(eid => row(eid, t("Take back"), () => save(ignored.filter(x => x !== eid)))))
+      : el("div", { class: "muted" }, t("Nothing is ignored yet.")),
+    el("div", { style: "margin-top:14px" }, [search]),
+    list,
+  ]);
+  return card;
+}
+
 function _help(ctx){
   const { el } = ctx.helpers;
   const edition = String(ctx.state.settings?.edition || "full").toLowerCase();
@@ -10560,7 +10617,7 @@ function _lightsTab(ctx, maps, active) {
     ? ctx.state.settings.light_type_overrides : {};
   const linkedNow = new Set((ctx.state.model?.rf_barriers_m || []).map(b => b.linked_entity_id).filter(Boolean));
   const placedNow = { ...((ctx.state.model || {}).light_positions_m || {}), ...(mapState._lightsDraftM || {}) };
-  const gathered = gatherLights(ctx.hass?.states || {}, reg.areaMap, shapeOverrides, { tier, addons: ctx.state.settings?.addons_licensed }, reg.platformMap, typeOverrides, reg.pairMap, reg.manufacturerMap,
+  const gathered = gatherLights(withoutIgnored(ctx.hass?.states || {}, ctx.state.settings?.atlas_ignored_entities), reg.areaMap, shapeOverrides, { tier, addons: ctx.state.settings?.addons_licensed }, reg.platformMap, typeOverrides, reg.pairMap, reg.manufacturerMap,
     undefined, false, ctx.state._motionReconnects, linkedNow);
   // The same Zigbee device twice: its duplicate copy is left out unless it is placed or linked (lights_map.js).
   const { lights, twins: zigbeeTwins } = withoutZigbeeDuplicates(gathered, ctx.state.settings, (eid) => !!placedNow[eid] || linkedNow.has(eid));

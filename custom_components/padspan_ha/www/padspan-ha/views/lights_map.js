@@ -3487,6 +3487,23 @@ export function withoutZigbeeDuplicates(lights, settings, inUse){
   for (const eid of used) { const w = TW.duplicateWarning(eid, settings, byEid); if (w) rows[eid] = w; }
   return { lights: lights.filter(l => ok.has(l.entity_id)), twins: { hidden: r.hidden, note: TW.hiddenNote(r.hidden, r.via), rows } };
 }
+/** The states without each entity that the Atlas ignores entirely (the setting atlas_ignored_entities, Mapping →
+ *  Ignored): it gets no tile, code, count or row, and no work at each poll, where a hidden one (lights_hidden) only
+ *  leaves the map. The same object when the list is empty; one copy per states object and list (Projects T0389). */
+const _ignoredCache = new WeakMap();
+export function withoutIgnored(states, ignored){
+  const src = states || {};
+  const list = Array.isArray(ignored) ? ignored.filter(e => typeof e === "string" && e) : [];
+  if (!list.length) return src;
+  const key = list.join("\n");
+  const hit = _ignoredCache.get(src);
+  if (hit && hit.key === key) return hit.out;
+  const drop = new Set(list), out = {};
+  for (const eid of Object.keys(src)) if (!drop.has(eid)) out[eid] = src[eid];
+  _ignoredCache.set(src, { key, out });
+  return out;
+}
+
 export function gatherLights(states, areaMap, shapeOverrides, tier, platformMap, typeOverrides, pairMap, manufacturerMap, nowMs, historical = false, reconnects = null, linkedCovers = null){
   // tier: the tier, or {tier, addons} (the install's add-ons): the W- and P-series strips and the fixture shapes are
   // the light design tools (designUnlocked: Bright, Pro or Advanced smart lighting).

@@ -754,6 +754,8 @@ async def ws_settings_get(hass: HomeAssistant, connection, msg) -> None:
         vol.Optional("overview_iso_focus"): vol.Any(int, None),
         vol.Optional("overview_iso_zoom"): vol.Coerce(float),
         vol.Optional("lights_hidden"): _LIST,
+        # Entities the Atlas leaves out of its work entirely: no tile, code, count or row (Projects T0389).
+        vol.Optional("atlas_ignored_entities"): _LIST,
         vol.Optional("atlas_emergency_button"): bool,
         vol.Optional("atlas_live_colours"): bool,
         vol.Optional("overview_atlas"): bool,
@@ -1259,6 +1261,8 @@ async def ws_settings_set(hass: HomeAssistant, connection, msg) -> None:
             payload["overview_iso_zoom"] = max(0.4, min(2.5, float(msg["overview_iso_zoom"])))
         if "lights_hidden" in msg:
             payload["lights_hidden"] = _texts(msg["lights_hidden"])
+        if "atlas_ignored_entities" in msg:
+            payload["atlas_ignored_entities"] = _texts(msg["atlas_ignored_entities"])
         if "emergency_entities" in msg:
             ids = msg["emergency_entities"]
             payload["emergency_entities"] = list(dict.fromkeys(

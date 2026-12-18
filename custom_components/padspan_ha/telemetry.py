@@ -696,7 +696,7 @@ VIEWS: frozenset[str] = frozenset({
 })
 SUBTABS: dict[str, frozenset[str]] = {
     "bluetooth": frozenset({"visualization", "monitor", "scanners", "irk_panel", "esphome_configs"}),
-    "maps": frozenset({"library", "upload", "edit", "stack", "rooms", "lights", "export", "help"}),
+    "maps": frozenset({"library", "upload", "edit", "stack", "rooms", "lights", "ignored", "export", "help"}),
 }
 TAB_EVENTS: frozenset[str] = frozenset(
     {f"tab:{v}" for v in VIEWS} | {f"tab:{v}/{s}" for v, subs in SUBTABS.items() for s in subs}
