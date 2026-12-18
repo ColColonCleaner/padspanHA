@@ -409,6 +409,11 @@ const CSS = `
 .la3d-show .la3d-sx:hover,.la3d-show .la3d-sx:focus-visible{background:rgba(255,255,255,.08);color:var(--ps-text)}
 .la3d-show .la3d-sbody{overflow:auto;padding:0 8px 4px;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;columns:2 270px;column-gap:10px}
 .la3d-show .la3d-sgrp{break-inside:avoid;padding:4px 0 6px}
+/* A group taller than a column breaks inside it: a line (its box, name and words) and its setup note never split,
+   a group's heading stays with its first line, and a setup note with its line (T0389). */
+.la3d-show .la3d-sgrp > i{break-after:avoid}
+.la3d-show .la3d-srow,.la3d-show .la3d-setup{break-inside:avoid}
+.la3d-show .la3d-setup{break-before:avoid}
 .la3d-show .la3d-sgrp > i{display:block;font-style:normal;padding:6px 6px 3px;font-size:11px;font-weight:700;letter-spacing:.06em;
   text-transform:uppercase;color:#7fb79a}
 .la3d-show .la3d-srow{display:flex;align-items:flex-start;gap:4px;border-radius:10px}

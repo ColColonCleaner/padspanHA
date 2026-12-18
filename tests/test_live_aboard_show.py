@@ -184,3 +184,14 @@ def test_on_a_wall_the_whole_list_fits_the_screen_without_scrolling() -> None:
     assert ":host([data-wall]) .la3d-show .la3d-snote{display:none}" in show
     assert ":host([data-wall]) .la3d-show .la3d-setup{break-before:avoid;" in show, "a note stays with its line"
     assert ".la3d-show .la3d-stick{flex:1;min-width:0;display:flex;align-items:center;gap:10px;min-height:40px;" in show, "finger-sized rows"
+
+
+def test_a_line_never_splits_across_two_columns() -> None:
+    """Projects T0389, the operator's screenshot: the Lights group, taller than a column, broke inside a line, so the
+    name `Rooms as light switches` stood at the foot of one column and its box and words at the top of the next. On
+    every screen, not on a wall alone: a line and its setup note never split, a group's heading stays with its first
+    line, and a setup note with its line."""
+    show = _js(_VIEWS / "live_aboard_show.js")
+    assert ".la3d-show .la3d-srow,.la3d-show .la3d-setup{break-inside:avoid}" in show
+    assert ".la3d-show .la3d-sgrp > i{break-after:avoid}" in show
+    assert ".la3d-show .la3d-setup{break-before:avoid}" in show
