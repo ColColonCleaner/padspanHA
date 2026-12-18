@@ -63,7 +63,7 @@ from . import device_tables as _device_tables
 from . import low_memory as _low_memory
 from .espresense_mqtt import random_kind_id as _espresense_random_kind
 from .merge_guard import MergeGuard
-from .receiver_beacons import RECEIVER_BEACON_UUID, receiver_beacon_key
+from .receiver_beacons import RECEIVER_BEACON_UUID, is_receiver_beacon_key, receiver_beacon_key
 from .perf_sampler import record_duration
 from .presence_rules import away_timeout_s, is_away, mark_departed
 from .util import ha_device_config_entries, ha_devices
@@ -136,8 +136,6 @@ def _receiver_beacon_names(snapshot: dict[str, Any]) -> dict[str, dict[str, str]
     return out
 
 
-_RECEIVER_BEACON_PREFIX = f"ibeacon:{RECEIVER_BEACON_UUID}:"
-
 
 def set_aside_receiver_beacons(snap: dict[str, Any]) -> int:
     """Move each receiver's own beacon (receiver_beacons.py) from objects.list to objects.receiver_beacons, in the
@@ -151,7 +149,7 @@ def set_aside_receiver_beacons(snap: dict[str, Any]) -> int:
     kept, aside = [], []
     for o in objs["list"]:
         rb = isinstance(o, dict) and (bool(o.get("receiver_beacon_of"))
-                                      or str(o.get("key") or "").lower().startswith(_RECEIVER_BEACON_PREFIX))
+                                      or is_receiver_beacon_key(str(o.get("key") or "")))
         (aside if rb else kept).append(o)
     objs["receiver_beacons"] = aside
     if not aside:

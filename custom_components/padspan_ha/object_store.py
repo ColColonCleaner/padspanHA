@@ -37,6 +37,16 @@ def is_address_label(label: Any) -> bool:
     return isinstance(label, str) and bool(_ADDRESS_RE.match(label.strip()))
 
 
+_GENERIC_BEACON_RE = re.compile(r"^iBeacon [0-9a-f]{8}$")
+
+
+def is_generic_beacon_label(label: Any) -> bool:
+    """Whether a label is the name PadSpan makes for an iBeacon from its UUID's first 8 digits, `iBeacon fde3b150`.
+    Every beacon of one UUID gets the same such name, so it names no device: two devices that hold it are not one
+    device (device_registry's backfill, Projects T0389 A228), and a better name wins over it (device_detail)."""
+    return isinstance(label, str) and bool(_GENERIC_BEACON_RE.match(label.strip()))
+
+
 class ObjectStore:
     """Persistent store for user-assigned BLE object labels."""
 

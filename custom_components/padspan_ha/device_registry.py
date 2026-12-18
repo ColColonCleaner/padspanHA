@@ -29,7 +29,8 @@ from homeassistant.helpers.storage import Store
 
 from .const import DOMAIN
 from .safe_store import async_load_readable
-from .object_store import is_address_label
+from .object_store import is_address_label, is_generic_beacon_label
+from .receiver_beacons import is_receiver_beacon_key
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -107,9 +108,52 @@ class DeviceRegistry:
             self._devices = loaded.get("devices") or {}
         else:
             self._devices = {}
+        changes = self._split_receiver_beacons()
         self._rebuild_index()
+        if changes:
+            _LOGGER.info("DeviceRegistry: %d change(s) so that each receiver beacon is a device of its own", changes)
+            await self._async_save()
         _LOGGER.debug("DeviceRegistry loaded: %d devices, %d index entries",
                       len(self._devices), len(self._index))
+
+    def _split_receiver_beacons(self) -> int:
+        """Give each receiver's own beacon a device of its own (Projects T0389 A228).
+
+        The backfill from the object store joined every key of one label into one device, and the kiosks' beacons all
+        carried the generic label `iBeacon fde3b150`, so nine receivers' beacons became one device and shared one set
+        of Home Assistant entities. Each receiver beacon key after a device's first moves to a new device, and a
+        generic beacon label goes from each of them. Returns the count of changes: each key moved, and each generic
+        label taken off a device that holds a receiver beacon."""
+        changes = 0
+        for pid in list(self._devices):
+            dev = self._devices.get(pid)
+            if not isinstance(dev, dict):
+                continue
+            idents = [i for i in (dev.get("identities") or []) if isinstance(i, dict)]
+            rx = [i for i in idents if is_receiver_beacon_key(i.get("value"))]
+            if not rx or (len(rx) == 1 and not is_generic_beacon_label(dev.get("label"))):
+                continue
+            generic = is_generic_beacon_label(dev.get("label"))
+            if generic:
+                dev["label"], dev["labeled_at"] = None, None
+                changes += 1
+            for ident in rx[1:]:
+                dev["identities"] = [i for i in dev.get("identities") or [] if i is not ident]
+                new = _gen_padspan_id()
+                while new in self._devices:
+                    new = _gen_padspan_id()
+                self._devices[new] = {
+                    "padspan_id": new,
+                    "created_at": _now_iso(),
+                    "label": None if generic else dev.get("label"),
+                    "labeled_at": None if generic else dev.get("labeled_at"),
+                    "device_type": dev.get("device_type") or "unknown",
+                    "identities": [dict(ident)],
+                    "merged_from": [],
+                    "meta": {"split_from": pid},
+                }
+                changes += 1
+        return changes
 
     def _rebuild_index(self) -> None:
         """Rebuild the volatile-key → padspan_id index from device records."""
@@ -398,17 +442,21 @@ class DeviceRegistry:
                 stats["skipped"] += 1
                 continue
             label = val.get("label", "")
-            if label:
+            # A label joins keys into one device only when it can name one device: a generic beacon name names every
+            # beacon of its UUID, and a receiver's own beacon is that receiver's alone (Projects T0389 A228).
+            joins = bool(label) and not is_generic_beacon_label(label) and not is_receiver_beacon_key(key)
+            if joins:
                 by_label.setdefault(label, []).append((key, val))
             else:
-                # No label — create individual device
+                # Its own device: no label, or a label that joins nothing.
+                own = label if label and not is_generic_beacon_label(label) and not is_address_label(label) else None
                 pid = _gen_padspan_id()
                 kind = "ibeacon" if key.startswith("ibeacon:") else "irk" if key.startswith("irk:") else "mac"
                 self._devices[pid] = {
                     "padspan_id": pid,
                     "created_at": val.get("tagged_at", _now_iso()),
-                    "label": None,
-                    "labeled_at": None,
+                    "label": own,
+                    "labeled_at": val.get("tagged_at", _now_iso()) if own else None,
                     "device_type": "unknown",
                     "identities": [{"kind": kind, "value": key}],
                     "merged_from": [],

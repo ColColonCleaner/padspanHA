@@ -122,6 +122,12 @@ RECEIVER_PIN_KIND = "receiver_beacon"
 _FOLLOWS = ("x_m", "y_m", "z_m", "floor_id", "room", "label", "receiver")
 
 
+def is_receiver_beacon_key(key: Any) -> bool:
+    """True for the object key of a receiver's own beacon: an iBeacon of RECEIVER_BEACON_UUID. Each such key is one
+    receiver's beacon, so no label joins two of them into one device (device_registry, Projects T0389 A228)."""
+    return isinstance(key, str) and key.strip().lower().startswith(f"ibeacon:{RECEIVER_BEACON_UUID}:")
+
+
 def is_receiver_pin(pin: Any) -> bool:
     """True for a stored pin that PadSpan keeps at a receiver: locked there, never one the owner edits."""
     return isinstance(pin, dict) and pin.get("kind") == RECEIVER_PIN_KIND

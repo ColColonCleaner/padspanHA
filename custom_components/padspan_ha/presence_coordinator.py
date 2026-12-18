@@ -130,7 +130,8 @@ from .presence_rules import (
     outside_by_coverage, away_timeout_s, is_away, required_votes as _required_votes,
 )
 from .quiet_errors import COUNTS as _QUIET_COUNTS, note as _quiet_error
-from .receiver_beacons import RECEIVER_BEACON_UUID as _RECEIVER_BEACON_UUID
+from .receiver_beacons import is_receiver_beacon_key as _is_receiver_beacon_key
+from .object_store import is_generic_beacon_label as _is_generic_beacon_label
 from .solve_geometry import (  # noqa: F401 - the solver's geometry, also read by heldout.py in the child process
     _POSITION_MAX_SIGMA_M, _barrier_attenuation, _position_sigma_m, _range_weight, _slant_to_horizontal,
     _wls_refine,
@@ -138,15 +139,21 @@ from .solve_geometry import (  # noqa: F401 - the solver's geometry, also read b
 
 _LOGGER = logging.getLogger(__name__)
 
-# The object key of each receiver's own iBeacon starts with this (receiver_beacons.py), whatever its major.
-_RECEIVER_BEACON_PREFIX = f"ibeacon:{_RECEIVER_BEACON_UUID}:"
-
 
 def is_receiver_beacon(key: object) -> bool:
     """The key is a receiver's own iBeacon. A receiver never hears its own advertisement (T0389: no kiosk is
     among the hearers of its own beacon), so the receiver that hears such a beacon loudest always sits
     elsewhere, and the beacon says nothing about whether that receiver points to the right room."""
-    return str(key or "").lower().startswith(_RECEIVER_BEACON_PREFIX)
+    return _is_receiver_beacon_key(str(key or ""))
+
+
+def _auto_point_name(obj: Any, key: str) -> str:
+    """The name that a pinned beacon's [auto] point carries: the owner's label, else its key, which is unique. A
+    generic beacon name, `iBeacon fde3b150`, names every beacon of one UUID, so it gives way: the kiosks' beacons all
+    carried it, and their points read as one device's (Projects T0389 A228)."""
+    o = obj if isinstance(obj, dict) else {}
+    name = str(o.get("user_label") or "").strip()
+    return name if name and not _is_generic_beacon_label(name) else key
 
 _SCAN_INTERVAL = timedelta(seconds=10)
 # The per-object loop runs on Home Assistant's event loop in cpu_mode
@@ -5070,7 +5077,7 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     # Its height above its floor, when known: the fits read each point at its own height.
                     **({"device_height_m": float(pin["z_m"])} if isinstance(pin.get("z_m"), (int, float))
                        and not isinstance(pin.get("z_m"), bool) else {}),
-                    "label": f"[auto] {obj.get('user_label') or key}",
+                    "label": f"[auto] {_auto_point_name(obj, key)}",
                     "device_id": key,
                     "duration_s": 10,
                     "scanner_readings": [
@@ -5114,7 +5121,7 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 continue
             _pt: dict[str, Any] = {
                 "floor_id": floor_id,
-                "label": f"[auto] {(self._known_objs.get(key) or {}).get('user_label') or key}",
+                "label": f"[auto] {_auto_point_name(self._known_objs.get(key), key)}",
                 "device_id": key,
                 "duration_s": 10,
                 "scanner_readings": [

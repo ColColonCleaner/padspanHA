@@ -34,6 +34,7 @@ from typing import Any
 
 from .ble_enrichment import _uuid16, apple_records as _apple_records
 from .findmy import _payload_bytes
+from .object_store import is_generic_beacon_label
 from .xiaomi_models import XIAOMI_MODELS
 
 UNNAMED = "Unnamed device"
@@ -44,7 +45,6 @@ _MAC_RE = re.compile(r"^(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$")
 # "Proxy (AA:BB:CC:DD:EE:FF)". The address sits under the name anyway.
 _NAME_TAIL_RE = re.compile(r"\s*\((?:[0-9A-Fa-f]{2}[:-]){2,5}[0-9A-Fa-f]{2}\)\s*$")
 # A name PadSpan generated for an iBeacon, sometimes saved as a label by mistake.
-_BEACON_NAME_RE = re.compile(r"^iBeacon [0-9a-f]{8}$")
 _CONTROL_RE = re.compile(r"[\x00-\x1f\x7f]+")
 
 _OWN_MAKER = "PadSpan HA"  # sensor.py and device_tracker.py's DeviceInfo
@@ -86,13 +86,13 @@ def broadcast_name(obj: dict[str, Any]) -> str:
     if not raw or raw == obj.get("user_label") or raw == obj.get("espresense_id"):
         return ""
     name = clean_name(raw)
-    return "" if _BEACON_NAME_RE.match(name) else name
+    return "" if is_generic_beacon_label(name) else name
 
 
 # The name sources of describe() that name the device itself: a label, a Home
 # Assistant device, a phone's resolved name, a broadcast name, a beacon name.
 # "maker" and "service" name only who made it, so they stay off.
-_OWN_NAME_SOURCES = frozenset({"label", "device", "broadcast", "beacon"})
+_OWN_NAME_SOURCES = frozenset({"label", "device", "broadcast", "beacon", "receiver"})
 
 
 def own_device_name(obj: dict[str, Any], fallback: str) -> str:
@@ -101,7 +101,10 @@ def own_device_name(obj: dict[str, Any], fallback: str) -> str:
     stored label of that form put the address on each tracked SwitchBot meter,
     while best_name held the meter's Home Assistant name (apply_detail)."""
     label = str(obj.get("user_label") or "").strip()
-    if label and not _MAC_RE.match(label):
+    # A generic beacon name, `iBeacon fde3b150`, names every beacon of one UUID, so a better name wins over it: a
+    # receiver's own beacon is named after its receiver (Projects T0389 A228).
+    if label and not _MAC_RE.match(label) and not (is_generic_beacon_label(label) and obj.get("best_name")
+                                                    and obj.get("name_source") in _OWN_NAME_SOURCES):
         return label
     best = str(obj.get("best_name") or "").strip()
     if best and obj.get("name_source") in _OWN_NAME_SOURCES:
@@ -111,7 +114,7 @@ def own_device_name(obj: dict[str, Any], fallback: str) -> str:
 
 def _best_name(obj: dict[str, Any], maker: str | None, guess: str | None, owner: str | None) -> tuple[str, str]:
     label = clean_name(obj.get("user_label"))
-    if label and not _BEACON_NAME_RE.match(label):
+    if label and not is_generic_beacon_label(label):
         return label, "label"
     # A receiver's own beacon (receiver_beacons.py): named after the receiver that sends it (snapshot_builder.py
     # receiver_beacon_of), not "iBeacon fde3b150" or the maker of the kiosk's radio (T0389).
@@ -134,7 +137,7 @@ def _best_name(obj: dict[str, Any], maker: str | None, guess: str | None, owner:
     if name:
         return name, "broadcast"
     beacon = clean_name(obj.get("name")) or label
-    if _BEACON_NAME_RE.match(beacon):
+    if is_generic_beacon_label(beacon):
         return beacon, "beacon"
     if maker:
         return f"{maker} device", "maker"
