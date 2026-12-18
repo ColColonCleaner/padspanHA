@@ -174,6 +174,11 @@ export function createEditor(ctx){
   let editFn = null, editing = false, draft = null, tool = null, sel = null, gesture = null, pending = null;
   // Heights' "Move it": the device waiting for its new place (placing), and where the last one moved was (moved).
   let placing = null, moved = null;
+  // Each save of a place, turn or size goes at once to the device's placement record, outside the draft. The record
+  // as it was goes on placeStack, and Undo puts the newest back (undoPlace) when that was the last thing done, or the
+  // draft has nothing to undo (Projects T0389).
+  const placeStack = [];
+  let lastWas = null;
   let saving = false, afterSave = null, askGo = null, hintMsg = "", hintBad = false, redrawDue = false, sliderGen = 0, sheetRefresh = null;
   let moveDue = null, sliding = null;        // a slider being dragged: what it moves, drawn in place once a frame
   let resheet = false;                       // a light's kind changed: its sheet again once it is drawn as it
@@ -215,7 +220,11 @@ export function createEditor(ctx){
   const bWay = btn(t("Doorway"), t("Draw a doorway along a wall: an opening with no door in it"), () => pickTool("doorway"));
   const bHts = btn(t("Heights"), t("Tap a light, a sensor or a readout to set its height (a light: also what it is)"), () => pickTool("heights"));
   const bStrip = ctx.STRIP && ctx.RUNS ? btn(t("Strip"), t("Lay out an LED strip or string lights: where it really goes, how high, which way it shines"), () => pickTool("strip")) : null;
-  const bUndo = btn(t("Undo"), t("Undo"), () => { if (draft && !saving && draft.undo()) afterHistory(t("Undone.")); });
+  const bUndo = btn(t("Undo"), t("Undo"), () => {
+    if (saving) return;
+    if (placeStack.length && (lastWas === "place" || !(draft && draft.canUndo))) { undoPlace(); return; }
+    if (draft && draft.undo()) afterHistory(t("Undone."));
+  });
   const bRedo = btn(t("Redo"), t("Redo"), () => { if (draft && !saving && draft.redo()) afterHistory(t("Redone.")); });
   const bSave = btn(t("Save"), t("Save the changes"), () => save(null), "la3d-save");
   const bDiscard = btn(t("Discard"), t("Back to what is saved (Undo brings it back)"), () => discard());
@@ -535,6 +544,7 @@ export function createEditor(ctx){
     // A piece removed takes no strip with it: a run on it stays where it was, in the same step.
     const step = ctx.RUNS ? (c) => { const before = { ...(c.pieces || {}) }; fn(c); ctx.RUNS.keepRunsOf(c, before); } : fn;
     if (!draft || saving || !draft.change(step, group)) return false;
+    lastWas = "draft";
     if (moves || sliding) moveSoon(moves || sliding); else redrawSoon();   // moves: a piece dragged or raised (Furnish)
     paint();                                     // Save, Undo and the line now; the walls on the next frame
     if (sheetRefresh) sheetRefresh();            // the open sheet's Reset, without rebuilding its sliders
@@ -753,7 +763,7 @@ export function createEditor(ctx){
     if (plans) plans.show(on && tool === "plans");
     for (const [b, t] of [[bDoor, "door"], [bWin, "window"], [bHts, "heights"], [bStrip, "strip"], [bPlans, "plans"]]) if (b) b.setAttribute("aria-pressed", String(tool === t));
     bWay.setAttribute("aria-pressed", String(tool === "doorway"));
-    bUndo.disabled = !on || saving || !draft.canUndo;
+    bUndo.disabled = !on || saving || (!draft.canUndo && !placeStack.length);
     bRedo.disabled = !on || saving || !draft.canRedo;
     const dirty = on && draft.dirty;
     bSave.disabled = !dirty || saving || problemCode() === "house3d_newer" || problemCode() === "house3d_sample";
@@ -1040,9 +1050,81 @@ export function createEditor(ctx){
     acts.appendChild(seg(mv));
     if (moved && moved.eid === eid) acts.appendChild(seg(btn(t("Put it back"), t("Back to where it was before the last move"), () => moveTo(eid, moved.x, moved.y, true))));
     sheet.appendChild(acts);
+    placeBoxes(eid, info);
     // A kind that goes on a wall or round its room is drawn away from its spot: said, with the way to change it.
     const far = info.drawn ? Math.hypot(info.drawn.x - info.x, info.drawn.z - info.y) : 0;
     if (far > 0.5) sheet.appendChild(d("p", "la3d-sub", t("Drawn {dist} from where it is placed: what it is puts it on the nearest wall, or round its room. \"What is this?\" changes that.", { dist: DRAFT.metres(far) })));
+  }
+  // Its place, turn and size by number, beside Move it (Projects T0389): x and y on its floor in metres, the turn in
+  // degrees, the width and length in cm, as the Atlas builder's inspector sets them. Each is saved at once, on its
+  // placement record, and the rest of the record stays. A size of 0 is the default marker size.
+  /** The saved record's place, turn and size as numbers (a size or turn never set is 0, the default). */
+  function recSnap(eid, info){
+    const rec = (ctx.placement && ctx.placement(eid)) || {}, num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+    return { x_m: Number.isFinite(Number(rec.x_m)) ? Number(rec.x_m) : info.x, y_m: Number.isFinite(Number(rec.y_m)) ? Number(rec.y_m) : info.y,
+             rotation: num(rec.rotation), width_cm: num(rec.width_cm), height_cm: num(rec.height_cm) };
+  }
+  /** Undo's step for a placement: the record as it was before the newest save of a box or a tap-move. */
+  async function undoPlace(){
+    const e = placeStack.pop();
+    if (!e || saving) return;
+    saving = true; paint();
+    try {
+      const b = e.before;
+      await ctx.move(e.eid, DRAFT.mm(b.x_m), DRAFT.mm(b.y_m), { rotation: b.rotation, width_cm: b.width_cm, height_cm: b.height_cm });
+      moved = null;
+      hint(t("Undone."));
+    } catch (err) {
+      placeStack.push(e);
+      flash(t("It couldn't be saved ({why}). Nothing was changed.", { why: String((err && err.message) || err) }));
+    }
+    saving = false;
+    if (!placeStack.length) lastWas = "draft";
+    sheetFor(); paint(); ctx.render();
+  }
+  async function placeSet(eid, x, y, patch){
+    if (saving) return;
+    const before = recSnap(eid, ctx.device(eid) || { x, y });
+    saving = true; paint();
+    try {
+      await ctx.move(eid, DRAFT.mm(x), DRAFT.mm(y), patch);
+      placeStack.push({ eid, before }); lastWas = "place";
+      hint(t("Saved."));
+    } catch (err) {
+      flash(t("It couldn't be saved ({why}). Nothing was changed.", { why: String((err && err.message) || err) }));
+    }
+    saving = false;
+    sheetFor(); paint(); ctx.render();
+  }
+  function placeBoxes(eid, info){
+    const rec = ctx.placement ? ctx.placement(eid) : null;
+    if (!rec || !(ctx.canMove && ctx.canMove())) return;
+    const x = Number.isFinite(Number(rec.x_m)) ? Number(rec.x_m) : info.x, y = Number.isFinite(Number(rec.y_m)) ? Number(rec.y_m) : info.y;
+    const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+    const box = (label, value, step, lo, hi, apply) => {
+      const row = d("label", "la3d-row la3d-num"), inp = d("input");
+      inp.type = "number"; inp.step = String(step); inp.min = String(lo); inp.max = String(hi);
+      inp.value = String(Math.round(value * 1000) / 1000);
+      inp.style.width = "7em";
+      inp.setAttribute("aria-label", label);
+      inp.addEventListener("change", guard(() => {
+        const v = parseFloat(inp.value);
+        if (!Number.isFinite(v) || v < lo || v > hi) {
+          inp.value = String(Math.round(value * 1000) / 1000);
+          flash(t("Enter a number from {lo} to {hi}.", { lo, hi }));
+          return;
+        }
+        apply(v);
+      }));
+      row.append(d("span", null, label), inp);
+      sheet.appendChild(row);
+    };
+    box(t("Place across (m)"), x, 0.01, -1000, 1000, (v) => placeSet(eid, v, y));
+    box(t("Place down (m)"), y, 0.01, -1000, 1000, (v) => placeSet(eid, x, v));
+    box(t("Turn (°)"), num(rec.rotation), 1, 0, 360, (v) => placeSet(eid, x, y, { rotation: v % 360 }));
+    box(t("Width (cm)"), num(rec.width_cm), 1, 0, 2000, (v) => placeSet(eid, x, y, { width_cm: v }));
+    box(t("Length (cm)"), num(rec.height_cm), 1, 0, 2000, (v) => placeSet(eid, x, y, { height_cm: v }));
+    sheet.appendChild(d("p", "la3d-sub", t("Saved at once. A width or length of 0 is the default size.")));
   }
   function placeAt(x, y){
     const eid = placing, info = eid ? ctx.device(eid) : null, at = info && ctx.floorAt ? ctx.floorAt(x, y) : null;
@@ -1054,11 +1136,12 @@ export function createEditor(ctx){
   async function moveTo(eid, x, y, back = false){
     const info = ctx.device(eid);
     if (!info || saving) return;
-    const was = { eid, x: info.x, y: info.y };
+    const was = { eid, x: info.x, y: info.y }, before = recSnap(eid, info);
     placing = null;
     saving = true; paint();
     try {
       await ctx.move(eid, DRAFT.mm(x), DRAFT.mm(y));
+      if (!back) { placeStack.push({ eid, before }); lastWas = "place"; }
       moved = back ? null : was;
       hint(back ? t("Back where it was.") : t("Moved, and saved. \"Put it back\" undoes it."));
     } catch (err) {

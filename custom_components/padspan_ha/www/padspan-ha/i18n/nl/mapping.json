@@ -505,7 +505,12 @@
 "An ignored entity is left out of the Atlas entirely: no tile, no code, no count, no row in the index and no work at each update. Hiding a light only takes it off the map.": "Een genegeerde entiteit blijft helemaal buiten de Atlas: geen tegel, geen code, geen telling, geen regel in de index en geen werk bij elke update. Een lamp verbergen haalt hem alleen van de kaart.",
 "Search entities": "Entiteiten zoeken",
 "Ignore": "Negeren",
-"Take back": "Terugnemen",
-"Nothing is ignored yet.": "Er wordt nog niets genegeerd.",
-"Could not save the ignored entities: ": "De genegeerde entiteiten konden niet worden opgeslagen: "
+"Could not save the ignored entities: ": "De genegeerde entiteiten konden niet worden opgeslagen: ",
+"All": "Alle",
+"Included": "Meegenomen",
+"Include": "Meenemen",
+"Ignore all {n} results": "Alle {n} resultaten negeren",
+"Include all {n} results": "Alle {n} resultaten meenemen",
+"Showing {shown} of {n}. Filter to narrow the list.": "{shown} van {n} getoond. Filter om de lijst te verkleinen.",
+"Nothing matches.": "Niets komt overeen."
 }

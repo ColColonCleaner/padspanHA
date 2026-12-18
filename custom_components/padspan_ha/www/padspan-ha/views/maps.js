@@ -256,7 +256,7 @@ export function render(ctx){
   // without a key, which left PadSpan Bright's free program with no map at all.
   const tabDefs = isBasic
     ? [["library",t("Library")],["upload",t("Upload")]]
-    : [["library",t("Library")],["upload",t("Upload")],["edit",t("Edit")],["stack",t("3D Stack")],["rooms",t("Layout")],["lights",t("Atlas builder")],["ignored",t("Ignored")],["export",t("Export")],["help",t("Help")]];
+    : [["library",t("Library")],["upload",t("Upload")],["edit",t("Edit")],["stack",t("3D Stack")],["rooms",t("Layout")],["ignored",t("Ignored")],["lights",t("Atlas builder")],["export",t("Export")],["help",t("Help")]];
 
   // Live Aboard's Furnish (P2), after Atlas: only while Live Aboard shows (the
   // switch on, at Pro or Bright Pro). Otherwise there is no such tab, the way
@@ -923,12 +923,14 @@ export function _laFileHeights(ctx, mapState, eids, r) {
 // own command and gate). The rest of the record goes as it is and its height never (left out, the stored one stays: a
 // move never sends back an old copy of a height); then the map is read again, so both views have it. A place dragged
 // on the flat map and not yet saved is let go: this one is newer.
+// A patch (rotation, width_cm, height_cm: the Atlas builder inspector's Rotate, Width and Length) goes over the record
+// with the new place, for Live Aboard's number boxes (Projects T0389).
 export function _laMovePut(ctx, mapState) {
-  return (eid, x_m, y_m) => {
+  return (eid, x_m, y_m, patch) => {
     const pos = ctx.state.model && ctx.state.model.light_positions_m, rec = pos && pos[eid];
     if (!rec) return Promise.reject(new Error("it has no place on the map yet"));
     const { z_m, ...lp } = rec;
-    return ctx.actions.wsCall("padspan_ha/fabric_light_position_set", { entity_id: eid, ...lp, x_m, y_m })
+    return ctx.actions.wsCall("padspan_ha/fabric_light_position_set", { entity_id: eid, ...lp, ...(patch || {}), x_m, y_m })
       .then((r) => {
         if (mapState && mapState._lightsDraftM) delete mapState._lightsDraftM[eid];
         return Promise.resolve(ctx.actions.modelRefresh()).then(() => r);
@@ -5873,57 +5875,85 @@ function _renderManualSection(el, sec){
 // don't fit that shared data structure and so live here as one-off checks
 // instead of extra fields every other section would have to ignore.
 // Mapping → Ignored (Projects T0389): the entities the Atlas leaves out entirely (the setting atlas_ignored_entities,
-// lights_map.js withoutIgnored). The ignored ones are listed with a way back; the others appear only for a search of
-// two letters or more, so a house of a thousand entities draws no thousand rows.
+// lights_map.js withoutIgnored), listed as the Atlas builder's hide list is: every entity that the Atlas would gather,
+// each with Ignore or Include, a filter, buttons that act on every result of the filter, and a toggle for All, Ignored
+// and Included. At most IGNORED_ROWS rows are drawn, so a house of a thousand entities stays quick. The buttons for
+// every result act on all of them, drawn or not.
+const IGNORED_ROWS = 200;
 function _ignoredTab(ctx){
   const { el } = ctx.helpers;
   const states = ctx.hass?.states || {};
-  const ignored = Array.isArray(ctx.state.settings?.atlas_ignored_entities) ? ctx.state.settings.atlas_ignored_entities : [];
-  const on = new Set(ignored);
   const nameOf = (eid) => (states[eid]?.attributes?.friendly_name) || eid;
-  // After a save, or the registry's arrival, this card alone is drawn again in place (Plan step 6: no page redraw).
+  // After the registry's arrival this card alone is drawn again in place (Plan step 6: no page redraw).
   let card = null;
   const redraw = () => { if (card && card.isConnected) card.replaceWith(_ignoredTab(ctx)); };
-  const save = async (next) => {
-    try { await ctx.actions.settingsSet({ atlas_ignored_entities: [...next] }); }
-    catch (e) { ctx.toast(t("Could not save the ignored entities: ") + ctx.helpers.errorText(e), true); }
-    redraw();
-  };
-  const row = (eid, label, act) => el("div", { class: "ps-ign-row", "data-eid": eid,
-      style: "display:flex;align-items:center;gap:10px;padding:4px 0;border-bottom:1px solid var(--ps-line, #333)" }, [
-    el("div", { style: "flex:1 1 auto;min-width:0" }, [
-      el("div", { style: "font-weight:600;overflow-wrap:anywhere" }, nameOf(eid)),
-      el("div", { class: "muted", style: "font-size:12px;overflow-wrap:anywhere" }, eid),
-    ]),
-    el("button", { class: "btn", onclick: act }, label),
-  ]);
-  // The Atlas's own candidates: the entities that gatherLights would take, before the ignore list.
+  const ignoredNow = () => new Set(Array.isArray(ctx.state.settings?.atlas_ignored_entities) ? ctx.state.settings.atlas_ignored_entities : []);
+  // The Atlas's own candidates (what gatherLights takes, before the ignore list), and any ignored entity that Home
+  // Assistant no longer holds, so it can be taken back.
   if (!ctx.state._lightsRegStore) ctx.state._lightsRegStore = {};
   const reg = ctx.state._modelLoaded
     ? ensureLightsRegistry(ctx.state._lightsRegStore, ctx.hass, ctx.state.model?.areas || [], redraw)
     : { areaMap: {}, platformMap: {}, loading: true };
   const candidates = gatherLights(states, reg.areaMap, {}, { tier: ctx.state.settings?.tier, addons: ctx.state.settings?.addons_licensed },
     reg.platformMap, {}, reg.pairMap, reg.manufacturerMap).map(l => l.entity_id);
-  // The search fills its own list in place, so the box keeps the focus while someone types.
-  const list = el("div", { class: "ps-ign-found" });
-  const fill = () => {
-    const query = String(ctx.state._ignoredQuery || "").trim().toLowerCase();
-    const found = query.length < 2 ? [] : candidates.filter(eid => !on.has(eid)
-      && (eid.toLowerCase().includes(query) || String(nameOf(eid)).toLowerCase().includes(query))).slice(0, 100);
-    list.replaceChildren(...found.map(eid => row(eid, t("Ignore"), () => save([...on, eid]))));
+  const all = [...new Set([...candidates, ...ignoredNow()])]
+    .sort((a, b) => String(nameOf(a)).localeCompare(String(nameOf(b))) || a.localeCompare(b));
+  const mode = () => ctx.state._ignoredShow || "all";
+  const query = () => String(ctx.state._ignoredQuery || "").trim().toLowerCase();
+  const matches = () => {
+    const on = ignoredNow(), q = query(), m = mode();
+    return all.filter(eid => (m === "all" || (m === "ignored") === on.has(eid))
+      && (!q || eid.toLowerCase().includes(q) || String(nameOf(eid)).toLowerCase().includes(q)));
   };
-  fill();
+  const save = async (next) => {
+    try { await ctx.actions.settingsSet({ atlas_ignored_entities: [...next] }); }
+    catch (e) { ctx.toast(t("Could not save the ignored entities: ") + ctx.helpers.errorText(e), true); }
+    fill();
+  };
+  const row = (eid, isIgnored) => el("div", { class: "ps-ign-row", "data-eid": eid,
+      style: "display:flex;align-items:center;gap:10px;padding:4px 0;border-bottom:1px solid var(--ps-line, #333)" }, [
+    el("div", { style: "flex:1 1 auto;min-width:0" }, [
+      el("div", { style: "font-weight:600;overflow-wrap:anywhere" }, nameOf(eid)),
+      el("div", { class: "muted", style: "font-size:12px;overflow-wrap:anywhere" }, `${eid} · ${isIgnored ? t("Ignored") : t("Included")}`),
+    ]),
+    el("button", { class: "btn", onclick: () => {
+      const next = ignoredNow();
+      if (isIgnored) next.delete(eid); else next.add(eid);
+      save(next);
+    } }, isIgnored ? t("Include") : t("Ignore")),
+  ]);
+  const toggleRow = el("div", { class: "ps-ign-toggle", style: "display:flex;gap:6px;flex-wrap:wrap;margin-top:10px" });
+  const bulkRow = el("div", { class: "ps-ign-bulk", style: "display:flex;gap:6px;flex-wrap:wrap;margin-top:10px" });
+  const note = el("div", { class: "muted", style: "margin:8px 0 4px;font-size:12px" });
+  const list = el("div", { class: "ps-ign-found" });
+  // Every part that depends on the list, the filter or the toggle is drawn again here, never the search box, so it keeps
+  // the focus while someone types.
+  function fill(){
+    const on = ignoredNow(), m = matches();
+    const counts = { all: all.length, ignored: all.filter(e => on.has(e)).length, included: all.filter(e => !on.has(e)).length };
+    toggleRow.replaceChildren(...[["all", t("All")], ["ignored", t("Ignored")], ["included", t("Included")]].map(([id, label]) => {
+      const b = el("button", { class: "btn", onclick: () => { ctx.state._ignoredShow = id; fill(); } }, `${label} ${counts[id]}`);
+      b.setAttribute("aria-pressed", String(mode() === id));
+      return b;
+    }));
+    const toIgnore = m.filter(e => !on.has(e)), toInclude = m.filter(e => on.has(e));
+    const bi = el("button", { class: "btn", onclick: () => save([...on, ...toIgnore]) }, t("Ignore all {n} results", { n: toIgnore.length }));
+    const bc = el("button", { class: "btn", onclick: () => { const gone = new Set(toInclude); save([...on].filter(e => !gone.has(e))); } },
+      t("Include all {n} results", { n: toInclude.length }));
+    bi.disabled = !toIgnore.length; bc.disabled = !toInclude.length;
+    bulkRow.replaceChildren(bi, bc);
+    note.textContent = !m.length ? t("Nothing matches.")
+      : m.length > IGNORED_ROWS ? t("Showing {shown} of {n}. Filter to narrow the list.", { shown: IGNORED_ROWS, n: m.length }) : "";
+    list.replaceChildren(...m.slice(0, IGNORED_ROWS).map(eid => row(eid, on.has(eid))));
+  }
   const search = el("input", { type: "search", class: "ps-ign-search", placeholder: t("Search entities"), value: ctx.state._ignoredQuery || "",
-    style: "width:100%;max-width:420px", oninput: (e) => { ctx.state._ignoredQuery = e.target.value; fill(); } });
+    style: "width:100%;max-width:420px;margin-top:10px", oninput: (e) => { ctx.state._ignoredQuery = e.target.value; fill(); } });
+  fill();
   card = el("div", { class: "card ps-ign-card" }, [
     el("div", { style: "font-weight:700;font-size:15px" }, t("Ignored entities")),
     el("div", { class: "muted", style: "margin:4px 0 10px" },
       t("An ignored entity is left out of the Atlas entirely: no tile, no code, no count, no row in the index and no work at each update. Hiding a light only takes it off the map.")),
-    ignored.length
-      ? el("div", {}, ignored.map(eid => row(eid, t("Take back"), () => save(ignored.filter(x => x !== eid)))))
-      : el("div", { class: "muted" }, t("Nothing is ignored yet.")),
-    el("div", { style: "margin-top:14px" }, [search]),
-    list,
+    toggleRow, search, bulkRow, note, list,
   ]);
   return card;
 }

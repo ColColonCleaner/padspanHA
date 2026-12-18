@@ -1828,7 +1828,10 @@ function createSlot(slotKey){
       // Heights' "Move it": the room floor under a point of the screen, and the host's write of a device's new spot
       // (its placement record: maps.js _laMovePut), where the host has one.
       floorAt: (x, y) => roomAtScreen(x, y), canMove: () => !!(lastP && typeof lastP.moves === "function"),
-      move: (eid, x, y) => lastP.moves(eid, x, y), spotsOf: (l, kind, top) => HEIGHTS.spotsOf(l, kind, top), doorClass: (eid) => classOf(eid),
+      move: (eid, x, y, patch) => lastP.moves(eid, x, y, patch),
+      // A placed device's saved record (x_m, y_m, rotation, width_cm, height_cm): the number boxes' values.
+      placement: (eid) => { const r = lastP && typeof lastP.records === "function" ? lastP.records() : null; return (r && r[eid]) || null; },
+      spotsOf: (l, kind, top) => HEIGHTS.spotsOf(l, kind, top), doorClass: (eid) => classOf(eid),
       // The file with the records' heights over it (what the draft edits).
       file: () => (file ? shownFile() : null), reload: () => reloadFile(), problem: () => fileErr, newer: () => setFileErr("house3d_newer"),
       // A scanned plan's furniture (house3d_get's scan_pieces), for Furnish's "Size to the scan".

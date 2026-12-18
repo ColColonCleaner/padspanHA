@@ -505,7 +505,12 @@
 "An ignored entity is left out of the Atlas entirely: no tile, no code, no count, no row in the index and no work at each update. Hiding a light only takes it off the map.": "Une entité ignorée reste entièrement hors de l’Atlas : pas de tuile, pas de code, pas de compte, pas de ligne dans l’index et aucun travail à chaque mise à jour. Masquer une lumière la retire seulement de la carte.",
 "Search entities": "Rechercher des entités",
 "Ignore": "Ignorer",
-"Take back": "Reprendre",
-"Nothing is ignored yet.": "Rien n’est encore ignoré.",
-"Could not save the ignored entities: ": "Impossible d’enregistrer les entités ignorées : "
+"Could not save the ignored entities: ": "Impossible d’enregistrer les entités ignorées : ",
+"All": "Toutes",
+"Included": "Incluses",
+"Include": "Inclure",
+"Ignore all {n} results": "Ignorer les {n} résultats",
+"Include all {n} results": "Inclure les {n} résultats",
+"Showing {shown} of {n}. Filter to narrow the list.": "{shown} sur {n} affichées. Filtre pour réduire la liste.",
+"Nothing matches.": "Rien ne correspond."
 }

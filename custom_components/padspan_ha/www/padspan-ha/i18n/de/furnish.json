@@ -361,7 +361,10 @@
 "One wall a colour of its own ▴": "Eine Wand in eigener Farbe ▴",
 "One wall a colour of its own ▾": "Eine Wand in eigener Farbe ▾",
 "List its walls, each with a colour": "Seine Wände auflisten, jede mit einer Farbe",
-"{n} walls have their own": {"one": "1 Wand hat ihre eigene", "other": "{n} Wände haben ihre eigene"},
+"{n} walls have their own": {
+"one": "1 Wand hat ihre eigene",
+"other": "{n} Wände haben ihre eigene"
+},
 "Wall {n}, {len}": "Wand {n}, {len}",
 "Outside walls": "Außenwände",
 "The colour of the outside walls on {floor}": "Die Farbe der Außenwände auf {floor}",
@@ -399,5 +402,13 @@
 "seen in {n} cleans": {
 "one": "bei {n} Reinigung gesehen",
 "other": "bei {n} Reinigungen gesehen"
-}
+},
+"It couldn't be saved ({why}). Nothing was changed.": "Es konnte nicht gespeichert werden ({why}). Nichts wurde geändert.",
+"Enter a number from {lo} to {hi}.": "Gib eine Zahl von {lo} bis {hi} ein.",
+"Place across (m)": "Platz quer (m)",
+"Place down (m)": "Platz abwärts (m)",
+"Turn (°)": "Drehung (°)",
+"Width (cm)": "Breite (cm)",
+"Length (cm)": "Länge (cm)",
+"Saved at once. A width or length of 0 is the default size.": "Sofort gespeichert. Eine Breite oder Länge von 0 ist die Standardgröße."
 }

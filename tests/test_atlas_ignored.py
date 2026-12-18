@@ -70,14 +70,23 @@ def test_each_place_that_gathers_the_atlas_drops_the_ignored_first() -> None:
             assert "withoutIgnored(" in line, (p.name, line.strip())
 
 
-def test_mapping_has_the_ignored_tab_and_saves_the_list() -> None:
+def test_mapping_has_the_ignored_tab_left_of_the_atlas_builder_and_lists_like_the_hide_list() -> None:
     maps = _js(_WWW / "views" / "maps.js")
-    assert '["ignored",t("Ignored")]' in maps and 'activeTab==="ignored" ? _ignoredTab(ctx) :' in maps
+    assert '["ignored",t("Ignored")],["lights",t("Atlas builder")]' in maps, "left of Atlas builder"
+    assert 'activeTab==="ignored" ? _ignoredTab(ctx) :' in maps
     tab = maps[maps.index("function _ignoredTab(ctx){"):maps.index("function _help(ctx){")]
+    # The Atlas's own candidates, then the ignored ones that Home Assistant no longer holds.
+    assert "const candidates = gatherLights(states," in tab and "...ignoredNow()" in tab
+    # A toggle for All, Ignored and Included, and a filter.
+    assert '["all", t("All")], ["ignored", t("Ignored")], ["included", t("Included")]' in tab
+    assert "ctx.state._ignoredShow = id; fill();" in tab and "eid.toLowerCase().includes(q)" in tab
+    # One button for each entity, and a button for every result of the filter, each saved through the setting.
+    assert 'isIgnored ? t("Include") : t("Ignore")' in tab
+    assert 't("Ignore all {n} results"' in tab and 't("Include all {n} results"' in tab
     assert "await ctx.actions.settingsSet({ atlas_ignored_entities: [...next] });" in tab
-    # The page lists the Atlas's own candidates, before the list, and the others only for a search.
-    assert "const candidates = gatherLights(states," in tab and "query.length < 2 ? []" in tab
-    assert "list.replaceChildren(" in tab, "a search fills its list in place and keeps the focus"
+    assert "save([...on, ...toIgnore])" in tab and "save([...on].filter(e => !gone.has(e)))" in tab
+    # The rows are capped and the search fills the list in place, so the box keeps the focus.
+    assert "m.slice(0, IGNORED_ROWS)" in tab and "ctx.state._ignoredQuery = e.target.value; fill();" in tab
 
 
 def test_the_settings_command_takes_the_list() -> None:
