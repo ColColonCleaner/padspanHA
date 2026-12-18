@@ -109,6 +109,63 @@ check("table: a redraw keeps the order the user chose", [...again.querySelectorA
   check("table: a sort moves the same row nodes, so a row keeps its filter state", trs.length === 4 && trs[1] === before, trs.length);
 }
 
+// ── keep ──────────────────────────────────────────────────────────────────
+// A table kept across a poll's redraws (keep, key, sig): the same table and row nodes, a row drawn again only when it
+// changed, a focused row kept until the focus leaves it, and always what a new table shows (T0389).
+{
+  DT.resetSorts();
+  const mkRow = (r) => el("tr", { "data-k": r.k }, [el("td", {}, r.s), el("td", {}, String(r.v))]);
+  const kcols = [{ key: "s", label: "Name", get: r => r.s }, { key: "v", label: "Value", get: r => r.v, type: "num" }];
+  const keepObj = {};
+  const opts = (rows, extra = {}) => ({ el, id: "test-keep", columns: kcols, rows, row: mkRow, defaultSort: { key: "s", dir: "asc" },
+    key: r => r.k, sig: r => `${r.s}|${r.v}`, keep: keepObj, ...extra });
+  const trs = (t) => [...t.querySelectorAll("tr")].filter(n => n.getAttribute("data-k"));
+  const A = [{ k: "a", s: "Alpha", v: 1 }, { k: "b", s: "Beta", v: 2 }, { k: "c", s: "Gamma", v: 3 }];
+  const t1 = DT.sortableTable(opts(A));
+  const first = trs(t1);
+  const t2 = DT.sortableTable(opts(A.map(r => ({ ...r }))));
+  check("keep: the same rows again keep the table and every row node",
+    t2 === t1 && first.length === 3 && trs(t2).every((n, i) => n === first[i]));
+  DT.sortableTable(opts([{ k: "a", s: "Alpha", v: 1 }, { k: "b", s: "Beta", v: 9 }, { k: "c", s: "Gamma", v: 3 }]));
+  const changed = trs(t1);
+  check("keep: a changed row alone is drawn again",
+    changed[0] === first[0] && changed[1] !== first[1] && changed[2] === first[2] && txt(changed[1]).includes("9"));
+  const C = [{ k: "a", s: "Alpha", v: 1 }, { k: "d", s: "Delta", v: 4 }, { k: "c", s: "Gamma", v: 3 }];
+  DT.sortableTable(opts(C));
+  const c3 = trs(t1);
+  check("keep: a row that leaves goes, and a new one takes its sorted place",
+    c3.map(n => n.getAttribute("data-k")).join("") === "adc" && c3[0] === first[0] && c3[2] === first[2]);
+  const fresh = DT.sortableTable({ ...opts(C), keep: null });
+  check("keep: a kept table shows what a new table shows", trs(fresh).map(txt).join("|") === c3.map(txt).join("|"));
+  [...t1.querySelectorAll("th")].find(n => n.getAttribute("data-sort-key") === "v").click();
+  check("keep: a header click sorts the newest rows", trs(t1).map(n => n.getAttribute("data-k")).join("") === "dca");
+  DT.sortableTable(opts([]));
+  check("keep: no rows leave only the empty row", trs(t1).length === 0);
+  DT.sortableTable(opts([], { empty: "Nothing here." }));
+  check("keep: the empty words show in the kept table", txt(t1).includes("Nothing here."));
+  // Focus: the shim has no getRootNode, so a test root stands in for the document, as in atlas_keep_card.mjs.
+  const proto = Object.getPrototypeOf(document.createElement("div"));
+  const hadRoot = Object.prototype.hasOwnProperty.call(proto, "getRootNode") ? proto.getRootNode : undefined;
+  proto.getRootNode = function () { let n = this; while (n.parentNode) n = n.parentNode; return n; };
+  try {
+    const keepF = {};
+    const fopts = (rows) => ({ el, id: "test-keep-focus", columns: kcols, rows, row: mkRow, key: r => r.k, sig: r => `${r.s}|${r.v}`, keep: keepF });
+    const screen = document.createElement("div");
+    const tf = DT.sortableTable(fopts(A));
+    screen.appendChild(tf);
+    const held = trs(tf)[1], input = held.querySelector("td");
+    screen.activeElement = input;
+    DT.sortableTable(fopts([{ k: "a", s: "Alpha", v: 1 }, { k: "b", s: "Beta", v: 7 }, { k: "c", s: "Gamma", v: 3 }]));
+    const kept = trs(tf)[1] === held;
+    screen.activeElement = null;
+    DT.sortableTable(fopts([{ k: "a", s: "Alpha", v: 1 }, { k: "b", s: "Beta", v: 7 }, { k: "c", s: "Gamma", v: 3 }]));
+    const redrawn = trs(tf)[1] !== held && txt(trs(tf)[1]).includes("7");
+    check("keep: a row holding the focused control keeps its node, and is drawn again once the focus leaves", kept && redrawn, { kept, redrawn });
+  } finally {
+    if (hadRoot === undefined) delete proto.getRootNode; else proto.getRootNode = hadRoot;
+  }
+}
+
 // ── marks ────────────────────────────────────────────────────────────────────
 // One rule for a beacon's colour on every map (views/map_marks.js, T0389): only a fabric pin is "pinned".
 {

@@ -73,26 +73,58 @@ export function keyValue({ el: mk, rows, attrs = { class: "table kv" } }) {
  *   empty       the words that an empty table shows in its one row, already translated by the caller
  *   after       (tbody, sortedRows) -> void, run after each fill: a list that groups or filters its rows
  *               does that work again here, because a sort draws the body again
+ *   key         (row) -> a stable name for the row; with it, a fill keeps the row nodes it can (below)
+ *   sig         (row) -> what the row is drawn from, as text: a kept row whose sig is unchanged keeps its node
+ *   keep        an object the caller holds across draws (a poll's redraw): the first call stores the table there,
+ *               and each later call with the same keep returns that table, filled from the new rows. Its columns,
+ *               id and attrs stay as the first call gave them. A row is drawn again only when its sig changed, and
+ *               a row that holds the focused control keeps its node until the focus leaves it. A node already in
+ *               its place is never moved, so nothing under the pointer is laid out again.
  */
-export function sortableTable({ el: mk, id, columns, rows, row, defaultSort = null, attrs = { class: "table" }, empty = "", after = null }) {
+export function sortableTable({ el: mk, id, columns, rows, row, defaultSort = null, attrs = { class: "table" }, empty = "", after = null,
+                                key = null, sig = null, keep = null }) {
+  if (keep && keep.table && typeof keep.refill === "function") {
+    keep.refill({ rows, row, empty, after, key, sig });
+    return keep.table;
+  }
   // The caller's element helper arrives as `el` and is called `mk` here: tests/test_frontend_renders.py reads each
   // call by that name as ctx.helpers.el, which this module never takes from ctx.
   const table = mk("table", { ...attrs, "data-table-id": id });
   const tbody = mk("tbody");
   const heads = [];
+  let cur = { rows, row, empty, after, key, sig };
+  const kept = new Map();       // key -> { node, sig }: the rows drawn last
   const fill = () => {
     const s = sortOf(id, defaultSort);
     const col = s && columns.find(c => c.key === s.key);
-    tbody.innerHTML = "";
-    const sorted = col ? sortRows(rows, col, s.dir) : [...(rows || [])];
-    for (const r of sorted) tbody.appendChild(row(r));
-    if (!(rows || []).length && empty) tbody.appendChild(mk("tr", { "data-table-empty": "" }, mk("td", { colspan: String(columns.length), class: "muted" }, empty)));
+    const sorted = col ? sortRows(cur.rows, col, s.dir) : [...(cur.rows || [])];
+    const emptyRow = () => mk("tr", { "data-table-empty": "" }, mk("td", { colspan: String(columns.length), class: "muted" }, cur.empty));
+    if (typeof cur.key === "function") {
+      const active = focusedIn(tbody);
+      const want = [], seen = new Set();
+      for (const r of sorted) {
+        const k = String(cur.key(r)), g = typeof cur.sig === "function" ? String(cur.sig(r)) : null;
+        seen.add(k);
+        const had = kept.get(k);
+        let node;
+        if (had && ((g !== null && had.sig === g) || (active && had.node.contains(active)))) node = had.node;
+        else { node = cur.row(r); kept.set(k, { node, sig: g }); }
+        want.push(node);
+      }
+      for (const k of [...kept.keys()]) if (!seen.has(k)) kept.delete(k);
+      if (!(cur.rows || []).length && cur.empty) want.push(emptyRow());
+      layRows(tbody, want);
+    } else {
+      tbody.innerHTML = "";
+      for (const r of sorted) tbody.appendChild(cur.row(r));
+      if (!(cur.rows || []).length && cur.empty) tbody.appendChild(emptyRow());
+    }
     for (const { c, th, mark } of heads) {
       const on = !!(s && s.key === c.key);
       th.setAttribute("aria-sort", on ? (s.dir === "desc" ? "descending" : "ascending") : "none");
       mark.textContent = on ? (s.dir === "desc" ? " ▼" : " ▲") : "";
     }
-    if (typeof after === "function") after(tbody, sorted);
+    if (typeof cur.after === "function") cur.after(tbody, sorted);
   };
   const headRow = mk("tr");
   for (const c of columns) {
@@ -113,5 +145,24 @@ export function sortableTable({ el: mk, id, columns, rows, row, defaultSort = nu
   table.appendChild(mk("thead", {}, headRow));
   table.appendChild(tbody);
   fill();
+  if (keep) {
+    keep.table = table;
+    keep.refill = (next) => { cur = next; fill(); };
+  }
   return table;
+}
+
+/** The focused element inside `node`'s document or shadow root, if it lies inside `node`; else null. */
+function focusedIn(node) {
+  const root = node && typeof node.getRootNode === "function" ? node.getRootNode() : null;
+  const active = root && root.activeElement;
+  return active && active !== node && node.contains(active) ? active : null;
+}
+
+/** Lays `want` as `parent`'s children: the ones not wanted come out first, then each goes where it belongs. A node
+ *  already in its place is never moved, because a node taken out and put back is styled and laid out again. */
+function layRows(parent, want) {
+  const wanted = new Set(want);
+  for (const n of [...parent.childNodes]) if (!wanted.has(n)) parent.removeChild(n);
+  want.forEach((n, i) => { if (parent.childNodes[i] !== n) parent.insertBefore(n, parent.childNodes[i] || null); });
 }
