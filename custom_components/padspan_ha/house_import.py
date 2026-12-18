@@ -23,7 +23,10 @@ The steps run in this order: erase the calibration points; move each receiver, p
 floor by that floor's affine map, x' = a x + b y + c and y' = d x + e y + f; place each kept map again, after a new
 image where the entry gives one, as the panel's Replace Image does; then add each new map and place it; set each
 map's stack where the entry gives one; set the floor heights; then replace each listed floor's rooms with the file's
-rooms. A floor that has a map in the plan gets its rooms the way the panel makes them (Projects T0389 A212): first as
+rooms. A room that the saved layout holds on another floor moves to the floor that the file lists it on (Projects T0389
+A217): each receiver, pinned beacon, light, wall and calibration point inside it on the old floor takes the new floor,
+its shape leaves the old floor, and its settings and its receivers' room take the new floor. Nothing of it is deleted.
+A floor that has a map in the plan gets its rooms the way the panel makes them (Projects T0389 A212): first as
 that map's own room shapes (`room_bounds`, fractions of its image), then in the saved layout as exactly what the map's
 placement gives back from those fractions, stamped with the map, its placement and its picture, as the Rooms tab's
 commit of an untouched Map placements room is. A floor with no map in the plan gets its rooms in the saved layout only,
@@ -180,6 +183,50 @@ def move_placed(fabric_data: dict[str, Any], moves: dict[str, list[float]]) -> d
     return counts
 
 
+# How far outside a moving room's outline a thing may stand and still go with the room: a pin or a wall drawn on the
+# room's edge.
+ON_EDGE_M = 0.05
+
+
+def carry_with_rooms(fabric_data: dict[str, Any], cal_data: dict[str, Any] | None,
+                     moved: dict[str, dict[str, str]]) -> dict[str, int]:
+    """Give each moving room's new floor, in place, to each receiver, pinned beacon, light and calibration point on the
+    room's old floor that stands inside the room or on its edge, and to each wall there whose points all do. A
+    calibration point keeps its map, because a point never moves to another picture (calibration_store's
+    async_remap_from_metres). The room's outline comes from `fabric_data`, so this runs before the shape leaves the old
+    floor. `moved` is {room: {"from": old floor, "to": new floor}}. Returns the count of each kind."""
+    counts = {"receivers": 0, "beacons": 0, "lights": 0, "walls": 0, "calibration_points": 0}
+    for room, mv in moved.items():
+        geo = (((fabric_data.get("floors") or {}).get(mv["from"]) or {}).get("rooms") or {}).get(room)
+
+        def _in(p: Any, geo: Any = geo) -> bool:
+            try:
+                d = fabric_truth.room_distance_m(geo, float(p[0]), float(p[1]))
+            except (TypeError, ValueError, IndexError):
+                return False
+            return d is not None and d <= ON_EDGE_M
+
+        def _on_old_floor(rec: Any, old: str = mv["from"]) -> bool:
+            return isinstance(rec, dict) and str(rec.get("floor_id") or "") == old
+
+        for key, kind in (("scanner_positions_m", "receivers"), ("beacon_positions_m", "beacons"),
+                          ("light_positions_m", "lights")):
+            for pos in (fabric_data.get(key) or {}).values():
+                if _on_old_floor(pos) and _in((pos.get("x_m"), pos.get("y_m"))):
+                    pos["floor_id"] = mv["to"]
+                    counts[kind] += 1
+        for bar in fabric_data.get("rf_barriers_m") or []:
+            pts = bar.get("points_m") if isinstance(bar, dict) else None
+            if _on_old_floor(bar) and pts and all(_in(p) for p in pts):
+                bar["floor_id"] = mv["to"]
+                counts["walls"] += 1
+        for pt in (cal_data or {}).get("points") or []:
+            if _on_old_floor(pt) and _in((pt.get("x_m"), pt.get("y_m"))):
+                pt["floor_id"] = mv["to"]
+                counts["calibration_points"] += 1
+    return counts
+
+
 def room_bounds_on_map(mdl: Any, map_id: str, rooms: dict[str, list[list[float]]]) -> dict[str, dict[str, Any]]:
     """Each room's outline as fractions of the map's image, through its placement: the map's own room shapes. A room
     that reaches beyond the picture cannot be one of its shapes, because a stored fraction lies between 0 and 1."""
@@ -229,6 +276,9 @@ async def async_house_import(hass: Any, plan: dict[str, Any], dry_run: bool = Fa
             images[m["image"]] = (raw, *_png_size(raw))
     current_rooms = {fl: sorted((fab.data.get("floors", {}).get(fl, {}) or {}).get("rooms") or {})
                      for fl in plan["rooms"]}
+    # A room that the saved layout holds on another floor than the plan's moves (Projects T0389 A217).
+    moved = {room: {"from": old, "to": fl} for fl, rooms in plan["rooms"].items() for room in rooms
+             if (old := fab._find_room_floor(room)) is not None and old != fl}
     report: dict[str, Any] = {
         "dry_run": dry_run,
         "calibration_points": len((cal.data or {}).get("points") or []) if plan["erase_calibration"] else 0,
@@ -239,7 +289,11 @@ async def async_house_import(hass: Any, plan: dict[str, Any], dry_run: bool = Fa
         "maps_added": [{"name": m["name"], "floor_id": m["floor_id"], "size": images[m["image"]][1:]}
                        for m in plan["maps"] if not m["map_id"]],
         "floors": plan["floors"],
-        "rooms_removed": {fl: [r for r in current_rooms[fl] if r not in plan["rooms"][fl]] for fl in plan["rooms"]},
+        "rooms_removed": {fl: [r for r in current_rooms[fl] if r not in plan["rooms"][fl] and r not in moved]
+                          for fl in plan["rooms"]},
+        "rooms_moved": moved,
+        "carried": carry_with_rooms(json.loads(json.dumps(fab.data)),
+                                    json.loads(json.dumps(cal.data or {})) if moved else None, moved),
         "rooms_written": {fl: sorted(rooms) for fl, rooms in plan["rooms"].items()},
         "rooms_on_map": {fl: next((m["map_id"] or f"new map {m['name']}" for m in plan["maps"]
                                    if m["floor_id"] == fl), None) for fl in plan["rooms"]},
@@ -306,6 +360,26 @@ async def async_house_import(hass: Any, plan: dict[str, Any], dry_run: bool = Fa
               for fl, rooms in plan["rooms"].items() if fl in map_for_floor}
     if plan["floors"]:
         await mdl.async_set_floor_elevations(plan["floors"])
+    if moved:
+        # What stands in a moving room takes the new floor while the old outline is still there. Then the fabric's own
+        # removal takes the shape off the old floor, and only the shape: ModelStore.async_remove_room also deletes the
+        # room's settings and takes its receivers' room. The settings and the receivers' room take the new floor.
+        carried = carry_with_rooms(fab.data, cal.data, moved)
+        for room, mv in moved.items():
+            res = await fab.async_remove_room(room)
+            if not res.get("ok"):
+                raise PlanError(f"room {room}: its shape could not leave {mv['from']}, {res.get('error')}")
+            meta = (mdl.data.get("room_meta") or {}).get(room)
+            if isinstance(meta, dict):
+                meta["floor_id"] = mv["to"]
+            for rx in (mdl.data.get("scanners") or {}).values():
+                if isinstance(rx, dict) and rx.get("room") == room:
+                    rx["floor_id"] = mv["to"]
+        await fab.store.async_save(fab.data)
+        await mdl.store.async_save(mdl.data)
+        if carried["calibration_points"]:
+            await cal.store.async_save(cal.data)
+            cal.rf_points_changed()
     for fl, rooms in plan["rooms"].items():
         for room in report["rooms_removed"][fl]:
             await mdl.async_remove_room(room)

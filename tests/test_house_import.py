@@ -67,7 +67,11 @@ class _Store:
 class _Cal:
     def __init__(self, log):
         self.log = log
+        self.store = _Store(log, "cal")
         self.data = {"points": [{"id": "p1"}, {"id": "p2"}]}
+
+    def rf_points_changed(self):
+        self.log.append(("cal.rf_points_changed",))
 
     async def async_clear_all(self):
         self.log.append(("cal.clear_all",))
@@ -99,10 +103,22 @@ class _Fab:
         self.stamps[room] = (source_map_id, source_transform, source_image)
         return {"ok": True}
 
+    def _find_room_floor(self, room):
+        return next((fl for fl, f in self.data["floors"].items() if room in (f.get("rooms") or {})), None)
+
+    async def async_remove_room(self, room):
+        fl = self._find_room_floor(room)
+        self.log.append(("fab.remove_room", room))
+        if fl:
+            self.data["floors"][fl]["rooms"].pop(room)
+        return {"ok": True, "room": room, "floor_id": fl, "removed": fl is not None}
+
 
 class _Model:
     def __init__(self, log):
         self.log = log
+        self.store = _Store(log, "mdl")
+        self.data = {"room_meta": {}, "scanners": {}}
         self.transforms = {"m_up": dict(PLACE), "m_down": dict(PLACE)}
         self.drop_on_recompute: set = set()
 
@@ -292,6 +308,60 @@ def test_each_room_is_its_map_s_own_shape_first_and_the_saved_layout_is_stamped_
     assert stamps["Kitchen"] == ("m_up", PLACE, {"sha256": "aa", "w": 30, "h": 40})
     assert stamps["Garage"][0] == "m_new" and stamps["Garage"][2] == {"sha256": "bb", "w": 40, "h": 110}
     assert stamps["Garage"][1]["scale_x_m"] == 25.9
+
+
+def test_a_room_that_the_plan_puts_on_another_floor_moves_with_what_stands_in_it(tmp_path) -> None:
+    """A room that the saved layout holds on one floor and the plan lists on another moves (Projects T0389 A217). Its
+    shape leaves the old floor and the room is written on the new one. Its settings and its receivers' room take the
+    new floor, and each receiver, beacon, light, wall and calibration point inside it on the old floor goes along. A
+    calibration point keeps its map. Nothing of the room is deleted: a removal takes its settings and its receivers."""
+    log: list = []
+    hass, _reg = _hass(tmp_path, log)
+    hass.log = log
+    fab = hass.data[DOMAIN][DATA_FABRIC]
+    outline = [[6.5, 15.3], [16.1, 15.3], [16.1, 23.2], [6.5, 23.2]]
+    deck = [[0.0, 0.0], [3.0, 0.0], [3.0, 3.0]]
+    fab.data["floors"]["outside"] = {"rooms": {"Garage": {"type": "poly", "points_m": outline, "floor_id": "outside"},
+                                               "Deck": {"type": "poly", "points_m": deck, "floor_id": "outside"}}}
+    fab.data["scanner_positions_m"]["rx3"] = {"x_m": 7.0, "y_m": 16.0, "floor_id": "outside"}
+    fab.data["scanner_positions_m"]["rx4"] = {"x_m": 1.0, "y_m": 1.0, "floor_id": "outside"}        # on the deck
+    fab.data["beacon_positions_m"]["b2"] = {"x_m": 16.12, "y_m": 20.0, "floor_id": "outside"}       # on the edge
+    fab.data["light_positions_m"]["light.g"] = {"x_m": 10.0, "y_m": 20.0, "floor_id": "outside"}
+    fab.data["rf_barriers_m"] += [{"id": "w2", "floor_id": "outside", "points_m": [[6.5, 15.3], [16.1, 15.3]]},
+                                  {"id": "w3", "floor_id": "outside", "points_m": [[6.5, 15.3], [3.0, 15.3]]}]
+    cal = hass.data[DOMAIN][DATA_CALIBRATION]
+    cal.data = {"points": [{"id": "p1", "x_m": 8.0, "y_m": 18.0, "floor_id": "outside", "map_id": "m_site"},
+                           {"id": "p2", "x_m": 2.0, "y_m": 2.0, "floor_id": "outside", "map_id": "m_site"},
+                           {"id": "p3", "x_m": 8.0, "y_m": 18.0, "floor_id": "upstairs", "map_id": "m_up"}]}
+    mdl = hass.data[DOMAIN][DATA_MODEL]
+    mdl.data = {"room_meta": {"Garage": {"floor_id": "outside", "color": "#808080"}},
+                "scanners": {"AA": {"room": "Garage", "floor_id": "outside", "source_type": "manual"},
+                             "BB": {"room": "Deck", "floor_id": "outside", "source_type": "ha_sync"}}}
+    plan = HI.parse_plan(_plan(erase_calibration=False, move={}, floors=[], maps=[],
+                               rooms={"garage": {"Garage": outline}, "outside": {"Deck": deck}}))
+    dry = _run(HI.async_house_import(hass, plan, dry_run=True))
+    assert log == []
+    assert fab.data["scanner_positions_m"]["rx3"]["floor_id"] == "outside"
+    assert dry["rooms_moved"] == {"Garage": {"from": "outside", "to": "garage"}}
+    assert dry["rooms_removed"] == {"garage": [], "outside": []}
+    assert dry["carried"] == {"receivers": 1, "beacons": 1, "lights": 1, "walls": 1, "calibration_points": 1}
+    _run(HI.async_house_import(hass, plan, dry_run=False))
+    kinds = [e[0] for e in log]
+    assert "mdl.remove_room" not in kinds
+    assert kinds.index("fab.remove_room") < kinds.index("fab.correct_room")
+    assert ("fab.correct_room", "garage", "Garage", outline) in log
+    assert "Garage" not in fab.data["floors"]["outside"]["rooms"]
+    assert mdl.data["room_meta"]["Garage"] == {"floor_id": "garage", "color": "#808080"}
+    assert {k: v["floor_id"] for k, v in mdl.data["scanners"].items()} == {"AA": "garage", "BB": "outside"}
+    assert {k: v["floor_id"] for k, v in fab.data["scanner_positions_m"].items() if k in ("rx3", "rx4")} == {
+        "rx3": "garage", "rx4": "outside"}
+    assert fab.data["beacon_positions_m"]["b2"]["floor_id"] == "garage"
+    assert fab.data["light_positions_m"]["light.g"]["floor_id"] == "garage"
+    assert {b["id"]: b["floor_id"] for b in fab.data["rf_barriers_m"] if b["id"] in ("w2", "w3")} == {
+        "w2": "garage", "w3": "outside"}
+    assert {p["id"]: (p["floor_id"], p["map_id"]) for p in cal.data["points"]} == {
+        "p1": ("garage", "m_site"), "p2": ("outside", "m_site"), "p3": ("upstairs", "m_up")}
+    assert "mdl.save" in kinds and "cal.save" in kinds and "cal.rf_points_changed" in kinds
 
 
 def test_a_room_beyond_its_map_s_picture_is_refused(tmp_path) -> None:
