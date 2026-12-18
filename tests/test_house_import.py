@@ -1,0 +1,267 @@
+# PadSpan HA — BLE Room-Presence Tracking for Home Assistant
+# Copyright (C) 2026 Garry Broeckling
+# Licensed under the GNU General Public License v3.0
+"""padspan_ha.house_import (house_import.py, Projects T0389 A205).
+
+A house drawn in a CAD program gives exact numbers for each map's placement and each room's outline. The action
+takes one plan file under the config folder and writes those numbers through PadSpan's own store methods, in a fixed
+order: the calibration points erased, the placed things moved into the plan's frame, the kept maps placed again, the
+new maps added and placed, the floor heights, then each listed floor's rooms. A dry run, the default, writes nothing."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import re
+import struct
+import zlib
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+import voluptuous as vol
+import yaml
+
+from custom_components.padspan_ha import house_import as HI
+from custom_components.padspan_ha.const import DATA_CALIBRATION, DATA_FABRIC, DATA_MAPS, DATA_MODEL, DOMAIN
+
+ROOT = Path(__file__).resolve().parents[1] / "custom_components" / "padspan_ha"
+PLACE = {"origin_x_m": 0.0, "origin_y_m": 0.0, "scale_x_m": 8.59, "scale_y_m": 12.19, "rotation_rad": 0.0,
+         "shear_rad": 0.0}
+
+
+def _run(coro):
+    return asyncio.new_event_loop().run_until_complete(coro)
+
+
+def _png(w: int, h: int) -> bytes:
+    def chunk(kind: bytes, body: bytes) -> bytes:
+        return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body) & 0xFFFFFFFF)
+    raw = b"".join(b"\x00" + b"\xff\xff\xff" * w for _ in range(h))
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
+
+
+def _plan(**over) -> dict:
+    plan = {"erase_calibration": True,
+            "move": {"upstairs": [0.99741, 0.0, 0.0, 0.0, 0.99699, 0.0]},
+            "maps": [{"map_id": "m_up", "floor_id": "upstairs", "placement": PLACE},
+                     {"floor_id": "outside", "name": "Site", "image": "padspan_ha/import/site.png",
+                      "placement": dict(PLACE, origin_x_m=-5.0, scale_x_m=25.9, scale_y_m=73.5)}],
+            "floors": [{"id": "downstairs", "base_elevation_m": 0.0}, {"id": "upstairs", "base_elevation_m": 2.63},
+                       {"id": "outside", "base_elevation_m": 2.2744}],
+            "rooms": {"upstairs": {"Kitchen": [[4, 0], [8.5, 0], [8.5, 4.4], [4, 4.4]]},
+                      "outside": {"Garage": [[6.5, 15.3], [16.1, 15.3], [16.1, 23.2], [6.5, 23.2]]}}}
+    plan.update(over)
+    return plan
+
+
+class _Store:
+    def __init__(self, log, name):
+        self.log, self.name = log, name
+
+    async def async_save(self, data):
+        self.log.append((f"{self.name}.save", json.loads(json.dumps(data))))
+
+
+class _Cal:
+    def __init__(self, log):
+        self.log = log
+        self.data = {"points": [{"id": "p1"}, {"id": "p2"}]}
+
+    async def async_clear_all(self):
+        self.log.append(("cal.clear_all",))
+        self.data = {"points": []}
+        return 2
+
+
+class _Fab:
+    def __init__(self, log):
+        self.log = log
+        self.store = _Store(log, "fab")
+        self.data = {
+            "floors": {"upstairs": {"rooms": {"Kitchen": {}, "Living Room": {}}}},
+            "scanner_positions_m": {"rx1": {"x_m": 2.0, "y_m": 4.0, "z_m": 1.2, "floor_id": "upstairs", "map_id": None},
+                                    "rx2": {"x_m": 2.0, "y_m": 4.0, "z_m": 1.2, "floor_id": "downstairs"}},
+            "beacon_positions_m": {"b1": {"x_m": 1.0, "y_m": 1.0, "floor_id": "upstairs", "room": "Kitchen"}},
+            "light_positions_m": {"light.a": {"x_m": 3.0, "y_m": 3.0, "floor_id": "upstairs", "shape": "bulb"}},
+            "rf_barriers_m": [{"id": "w1", "floor_id": "upstairs", "points_m": [[1.0, 1.0], [2.0, 1.0]]}],
+        }
+
+    async def async_correct_room(self, floor_id, room, geometry):
+        self.log.append(("fab.correct_room", floor_id, room, geometry["points_m"]))
+        return {"ok": True}
+
+
+class _Model:
+    def __init__(self, log):
+        self.log = log
+
+    async def async_reanchor_map(self, map_id, map_dict, cal, **place):
+        self.log.append(("mdl.reanchor", map_id, place))
+        return {"ok": True}
+
+    async def async_set_floor_elevations(self, entries):
+        self.log.append(("mdl.floors", entries))
+        return entries
+
+    async def async_remove_room(self, room):
+        self.log.append(("mdl.remove_room", room))
+        return {"ok": True}
+
+    async def async_rederive_map_fracs(self, map_id, map_dict):
+        self.log.append(("mdl.rederive", map_id))
+        return 0
+
+
+class _Maps:
+    def __init__(self, log):
+        self.log = log
+        self.store = _Store(log, "maps")
+        self.data = {"maps": [{"id": "m_up", "floor_id": "upstairs"}, {"id": "m_down", "floor_id": "downstairs"}]}
+
+    def get_map(self, map_id):
+        return next((m for m in self.data["maps"] if m["id"] == map_id), None)
+
+    def list_maps(self):
+        return list(self.data["maps"])
+
+    async def async_add_map(self, name, filename, mime, width, height, png_base64, floor_id):
+        self.log.append(("maps.add", name, filename, mime, width, height, floor_id, len(png_base64) > 0))
+        info = {"id": "m_new", "floor_id": floor_id}
+        self.data["maps"].append(info)
+        return info
+
+
+def _hass(tmp_path, log, users=None):
+    users = users or {}
+
+    async def _get_user(uid):
+        return users.get(uid)
+
+    async def _job(fn, *args):
+        return fn(*args)
+
+    registered = {}
+    hass = SimpleNamespace(
+        data={DOMAIN: {DATA_CALIBRATION: _Cal(log), DATA_FABRIC: _Fab(log), DATA_MODEL: _Model(log),
+                       DATA_MAPS: _Maps(log)}},
+        config=SimpleNamespace(config_dir=str(tmp_path)),
+        auth=SimpleNamespace(async_get_user=_get_user),
+        async_add_executor_job=_job,
+        services=SimpleNamespace(async_register=lambda d, name, fn, **kw: registered.__setitem__(name, (fn, kw))))
+    img = tmp_path / "padspan_ha" / "import"
+    img.mkdir(parents=True, exist_ok=True)
+    (img / "site.png").write_bytes(_png(40, 110))
+    return hass, registered
+
+
+@pytest.fixture(autouse=True)
+def _measure(monkeypatch):
+    import custom_components.padspan_ha.ws_fabric as WF
+
+    async def _write(hass, map_id, transform):
+        hass.log.append(("measure", map_id, transform))
+        return transform
+    monkeypatch.setattr(WF, "async_write_measured_transform", _write)
+
+
+def test_a_plan_with_a_bad_field_is_refused_by_name() -> None:
+    cases = [
+        ({"move": {"upstairs": [1, 0, 0, 0, 1]}}, "move.upstairs"),
+        ({"maps": [{"floor_id": "upstairs", "placement": dict(PLACE, scale_x_m=0.0), "map_id": "m"}]}, "scales"),
+        ({"maps": [{"floor_id": "upstairs", "placement": PLACE}]}, "map_id to keep or an image"),
+        ({"maps": [{"floor_id": "upstairs", "map_id": "m", "placement": dict(PLACE, origin_x_m=float("nan"))}]},
+         "origin_x_m"),
+        ({"rooms": {"upstairs": {"Hall": [[0, 0], [1, 0]]}}}, "three or more points"),
+        ({"rooms": {"upstairs": {"Hall": [[0, 0], [1, 0], [1, 1]]}, "outside": {"Hall": [[0, 0], [1, 0], [1, 1]]}}},
+         "one floor only"),
+        ({"floors": [{"base_elevation_m": 1.0}]}, "floors[0]"),
+    ]
+    for raw, words in cases:
+        with pytest.raises(HI.PlanError, match=re.escape(words)):
+            HI.parse_plan(raw)
+    assert HI.parse_plan(_plan())["floors"][2] == {"id": "outside", "base_elevation_m": 2.2744}
+
+
+def test_the_move_takes_only_the_listed_floors_and_keeps_every_other_field(tmp_path) -> None:
+    fab = _Fab([])
+    counts = HI.move_placed(fab.data, {"upstairs": [1.0, 0.0, 0.5, 0.0, 2.0, -1.0]})
+    assert counts == {"receivers": 1, "beacons": 1, "lights": 1, "walls": 1}
+    assert fab.data["scanner_positions_m"]["rx1"] == {"x_m": 2.5, "y_m": 7.0, "z_m": 1.2, "floor_id": "upstairs",
+                                                      "map_id": None}
+    assert fab.data["scanner_positions_m"]["rx2"]["x_m"] == 2.0            # downstairs: not listed, not moved
+    assert fab.data["beacon_positions_m"]["b1"]["room"] == "Kitchen"
+    assert fab.data["light_positions_m"]["light.a"] == {"x_m": 3.5, "y_m": 5.0, "floor_id": "upstairs", "shape": "bulb"}
+    assert fab.data["rf_barriers_m"][0]["points_m"] == [[1.5, 1.0], [2.5, 1.0]]
+
+
+def test_a_dry_run_counts_each_change_and_writes_nothing(tmp_path) -> None:
+    log: list = []
+    hass, _reg = _hass(tmp_path, log)
+    hass.log = log
+    before = json.loads(json.dumps(hass.data[DOMAIN][DATA_FABRIC].data))
+    rep = _run(HI.async_house_import(hass, HI.parse_plan(_plan()), dry_run=True))
+    assert log == []
+    assert hass.data[DOMAIN][DATA_FABRIC].data == before
+    assert rep["calibration_points"] == 2
+    assert rep["moved"] == {"receivers": 1, "beacons": 1, "lights": 1, "walls": 1}
+    assert rep["maps_kept"] == ["m_up"]
+    assert rep["maps_added"] == [{"name": "Site", "floor_id": "outside", "size": (40, 110)}]
+    assert rep["rooms_removed"] == {"upstairs": ["Living Room"], "outside": []}
+    assert rep["rooms_written"] == {"upstairs": ["Kitchen"], "outside": ["Garage"]}
+
+
+def test_the_import_writes_each_step_in_order(tmp_path) -> None:
+    log: list = []
+    hass, _reg = _hass(tmp_path, log)
+    hass.log = log
+    rep = _run(HI.async_house_import(hass, HI.parse_plan(_plan()), dry_run=False))
+    kinds = [e[0] for e in log]
+    assert kinds == ["cal.clear_all", "fab.save", "mdl.reanchor", "maps.add", "measure", "mdl.floors",
+                     "mdl.remove_room", "fab.correct_room", "fab.correct_room",
+                     "mdl.rederive", "mdl.rederive", "mdl.rederive", "maps.save"]
+    saved = log[1][1]
+    assert saved["scanner_positions_m"]["rx1"]["x_m"] == pytest.approx(1.9948)
+    assert log[2] == ("mdl.reanchor", "m_up", PLACE)
+    assert log[3] == ("maps.add", "Site", "site.png", "image/png", 40, 110, "outside", True)
+    assert log[4][1] == "m_new" and log[4][2]["floor_id"] == "outside" and log[4][2]["scale_x_m"] == 25.9
+    assert log[6] == ("mdl.remove_room", "Living Room")
+    assert ("fab.correct_room", "outside", "Garage", [[6.5, 15.3], [16.1, 15.3], [16.1, 23.2], [6.5, 23.2]]) in log
+    assert rep["maps_added_ids"] == ["m_new"]
+
+
+def test_a_kept_map_that_does_not_exist_stops_the_import_before_any_write(tmp_path) -> None:
+    log: list = []
+    hass, _reg = _hass(tmp_path, log)
+    plan = _plan(maps=[{"map_id": "gone", "floor_id": "upstairs", "placement": PLACE}])
+    with pytest.raises(HI.PlanError, match="no such map"):
+        _run(HI.async_house_import(hass, HI.parse_plan(plan), dry_run=False))
+    assert log == []
+
+
+def test_the_action_reads_a_file_under_the_config_folder_and_runs_dry_by_default(tmp_path) -> None:
+    log: list = []
+    hass, reg = _hass(tmp_path, log, users={"u1": SimpleNamespace(is_admin=False)})
+    hass.log = log
+    HI.register_services(hass)
+    fn, kw = reg["house_import"]
+    assert "supports_response" in kw
+    (tmp_path / "padspan_ha" / "import" / "house.json").write_text(json.dumps(_plan()), encoding="utf-8")
+    data = vol.Schema(HI.HOUSE_IMPORT_FIELDS)({"file": "padspan_ha/import/house.json"})
+    assert data["dry_run"] is True
+    rep = _run(fn(SimpleNamespace(data=data, context=SimpleNamespace(user_id=None))))
+    assert rep["dry_run"] is True and log == []
+    from homeassistant.exceptions import HomeAssistantError, Unauthorized
+    with pytest.raises(Unauthorized):
+        _run(fn(SimpleNamespace(data=data, context=SimpleNamespace(user_id="u1"))))
+    outside = SimpleNamespace(data={"file": "../secrets.yaml", "dry_run": True}, context=SimpleNamespace(user_id=None))
+    (tmp_path.parent / "secrets.yaml").write_text("{}", encoding="utf-8")
+    with pytest.raises(HomeAssistantError, match="under the config folder"):
+        _run(fn(outside))
+
+
+def test_the_action_is_described_in_services_yaml() -> None:
+    services = yaml.safe_load((ROOT / "services.yaml").read_text(encoding="utf-8"))
+    assert set(services["house_import"]["fields"]) == {"file", "dry_run"}
+    assert services["house_import"]["fields"]["dry_run"]["default"] is True

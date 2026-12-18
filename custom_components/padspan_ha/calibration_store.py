@@ -41,6 +41,7 @@ from .safe_store import async_load_readable, wrap_store
 from .random_forest import MISSING_RSSI, RandomForestLocator
 from .rf_process import TrainingFailed, train_in_process
 from .quiet_errors import note as _quiet_error
+from .solve_geometry import room_from_geometry
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -124,6 +125,40 @@ def mapped_floor_bases(store: Any) -> dict[str, float] | None:
     if not mapped:
         return None
     return {f: float(bases.get(f, 0.0) or 0.0) for f in mapped}
+
+
+def mapped_floor_rooms(store: Any, floors: Any) -> dict[str, list[dict[str, Any]]]:
+    """{floor id: [room geometry, ...]} for the given floors, from the house model's rooms; empty with no model."""
+    model = getattr(store, "_model", None)
+    if model is None or not hasattr(model, "room_geometry_m"):
+        return {}
+    try:
+        geometry = model.room_geometry_m() or {}
+    except Exception:  # noqa: BLE001 - a model mid-load: the floor then comes from the height alone
+        _quiet_error("calibration_store:mapped_floor_rooms")
+        return {}
+    out: dict[str, list[dict[str, Any]]] = {}
+    for geo in geometry.values():
+        if isinstance(geo, dict) and str(geo.get("floor_id") or "") in floors:
+            out.setdefault(str(geo["floor_id"]), []).append(geo)
+    return out
+
+
+def place_floor(bases: dict[str, float], weights: dict[str, float], abs_z: float, x: float, y: float,
+                rooms: dict[str, list[dict[str, Any]]]) -> tuple[str, float]:
+    """The floor of a 3D place, and that floor's base (Projects T0389 A205).
+
+    The floors whose rooms hold the place's x and y come first: a place beyond the house's walls is on the floor that
+    the yard's rooms are on, whatever its height, since a lot's base can lie only a few cm under an indoor floor's.
+    Among those floors, or among every floor when no room holds the place, the height decides: the highest base at or
+    below it, else the lowest base. Among floors at one base, the one with the most neighbour weight."""
+    held =[f for f in bases if f in rooms and room_from_geometry(
+        {str(i): g for i, g in enumerate(rooms[f])}, x, y, f)]
+    pool = held or list(bases)
+    below = [bases[f] for f in pool if bases[f] <= abs_z + 1e-9]
+    base = max(below) if below else min(bases[f] for f in pool)
+    storey = [f for f in pool if bases[f] == base]
+    return max(storey, key=lambda f: (weights.get(f, 0.0), f)), base
 
 
 def carry_height_m(store: Any) -> float:
@@ -1375,8 +1410,8 @@ class CalibrationStore:
             # ── One 3D place (T0389 A199) ─────────────────────────────────
             # The k nearest points from the whole house, with no floor vote: their weighted mean x, y and absolute
             # height. A point's height is its floor's base plus its own device height, or the carry height. The
-            # place's floor is the mapped floor with the highest base at or below that height (the one with the
-            # most neighbour weight among floors on one storey), and z_m is the height above it.
+            # place's floor comes from place_floor: the floors whose rooms hold its x and y, then the height (T0389
+            # A205). z_m is the height above that floor, never below 0.
             carry = carry_height_m(self)
             floor_weights: dict[str, float] = {}
             total_w = 0.0
@@ -1396,18 +1431,16 @@ class CalibrationStore:
             if total_w < 1e-10:
                 return None
             abs_z = wz_m / total_w
+            rx_m = wx_m / total_w
+            ry_m = wy_m / total_w
             if _bases:
-                below = [b for b in set(_bases.values()) if b <= abs_z + 1e-9]
-                base = max(below) if below else min(_bases.values())
-                storey = [f for f, b in _bases.items() if b == base]
-                best_floor = max(storey, key=lambda f: (floor_weights.get(f, 0.0), f))
+                best_floor, base = place_floor(_bases, floor_weights, abs_z, rx_m, ry_m,
+                                               mapped_floor_rooms(self, _bases))
             else:
                 base = 0.0
                 best_floor = max(floor_weights, key=lambda f: floor_weights[f]) if floor_weights else ""
-            rz_m = abs_z - base
-
-            rx_m = wx_m / total_w
-            ry_m = wy_m / total_w
+            # A place never stands under its floor: outdoor neighbours pulled toward indoor heights read as the floor.
+            rz_m = max(0.0, abs_z - base)
 
         # Confidence — computed from RSSI space.
         # scored[0][0] is already the per-scanner mean squared error; coverage

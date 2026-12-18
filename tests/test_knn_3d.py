@@ -34,12 +34,16 @@ class _Fabric:
 
 
 class _Model:
-    def __init__(self, bases, mapped):
+    def __init__(self, bases, mapped, rooms=None):
         self._bases = bases
         self.fabric = _Fabric(mapped)
+        self._rooms = rooms or {}
 
     def floor_base_elevations_m(self):
         return dict(self._bases)
+
+    def room_geometry_m(self):
+        return {name: dict(geo) for name, geo in self._rooms.items()}
 
 
 class _Store:
@@ -104,6 +108,53 @@ def test_any_number_of_floors_each_at_its_own_base() -> None:
         got = CalibrationStore.knn_locate(_Store(pts, house), dict(QUERY))
         assert got is not None and got["floor_id"] == floor, (floor, got)
         assert abs(got["z_m"] - 1.2) < 0.15, (floor, got)   # the weaker neighbours pull a little
+
+
+def _box(floor: str, x0: float, y0: float, x1: float, y1: float) -> dict:
+    return {"type": "poly", "floor_id": floor, "points_m": [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]}
+
+
+# A house 8m by 12m on two floors, and its lot outside, 0.36m under the upstairs level (Projects T0389 A205).
+LOT = _Model({"downstairs": 0.0, "upstairs": 2.63, "outside": 2.2744}, ["downstairs", "upstairs", "outside"],
+             {"Basement": _box("downstairs", 0, 0, 8, 12), "Kitchen": _box("upstairs", 0, 0, 8, 12),
+              "Backyard": _box("outside", 0, 12, 8, 30), "Side Yard": _box("outside", 8, 0, 14, 30)})
+
+
+def test_a_place_outside_the_house_takes_the_outside_floor_whatever_its_height() -> None:
+    """The outside floor's base lies only 0.36m under the upstairs base, so a height cannot tell the two apart. The
+    place's x and y can: the outside floor's rooms hold it, and no indoor room does."""
+    for h in (0.5, 1.0, 1.6):
+        pts = [_point("y1", 4.0, 20.0, "outside", BEST, h), _point("y2", 5.0, 21.0, "outside", NEXT, h),
+               _point("d", 4.0, 10.0, "downstairs", tuple(-d for d in NEXT), 1.0)]
+        got = CalibrationStore.knn_locate(_Store(pts, LOT), dict(QUERY))
+        assert got is not None and got["floor_id"] == "outside", (h, got)
+        assert got["y_m"] > 12.0 and got["z_m"] >= 0.0, (h, got)
+
+
+def test_a_place_inside_the_house_takes_its_indoor_floor_by_height() -> None:
+    """Both indoor floors hold the place, and the outside floor does not, so the height picks between the two indoor
+    floors only, though the outside base lies between them."""
+    up = [_point("u", 4.0, 6.0, "upstairs", BEST, 1.0), _point("u2", 4.5, 6.0, "upstairs", NEXT, 1.0)]
+    got = CalibrationStore.knn_locate(_Store(up, LOT), dict(QUERY))
+    assert got is not None and got["floor_id"] == "upstairs" and abs(got["z_m"] - 1.0) < 0.05, got
+    down = [_point("d", 4.0, 6.0, "downstairs", BEST, 1.0), _point("d2", 4.5, 6.0, "downstairs", NEXT, 1.0)]
+    got = CalibrationStore.knn_locate(_Store(down, LOT), dict(QUERY))
+    assert got is not None and got["floor_id"] == "downstairs" and abs(got["z_m"] - 1.0) < 0.05, got
+
+
+def test_a_place_that_no_room_holds_takes_its_floor_by_height() -> None:
+    """Beyond every room, the floor comes from the height, as with no rooms at all."""
+    pts = [_point("u", 30.0, 40.0, "upstairs", BEST, 1.0), _point("u2", 30.5, 40.0, "upstairs", NEXT, 1.0)]
+    got = CalibrationStore.knn_locate(_Store(pts, LOT), dict(QUERY))
+    assert got is not None and got["floor_id"] == "upstairs", got
+
+
+def test_a_height_under_its_floor_reads_as_the_floor_itself() -> None:
+    """Outdoor neighbours pulled toward the indoor heights can put the place's height under the outside base. The
+    place stands on that floor, at height 0 above it, never under it."""
+    pts = [_point("y", 4.0, 20.0, "outside", BEST, 0.0), _point("d", 4.0, 20.5, "downstairs", BEST, 0.0)]
+    got = CalibrationStore.knn_locate(_Store(pts, LOT), dict(QUERY))
+    assert got is not None and got["floor_id"] == "outside" and got["z_m"] == 0.0, got
 
 
 def test_with_no_model_every_floor_is_at_zero_and_the_heaviest_floor_holds_the_place() -> None:

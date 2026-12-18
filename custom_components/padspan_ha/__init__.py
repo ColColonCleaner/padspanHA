@@ -609,6 +609,9 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     # padspan_ha.capture_start, capture_stop and capture_mark (ws_capture.py, T0389).
     from .ws_capture import register_services as _capture_services  # noqa: PLC0415
     _capture_services(hass)
+    # padspan_ha.house_import: a house's maps, floor heights and rooms from one plan file (house_import.py, T0389).
+    from .house_import import register_services as _house_import_services  # noqa: PLC0415
+    _house_import_services(hass)
 
     # padspan_ha.restart: PadSpan starts again without a Home Assistant restart, as the PadSpan device's Restart
     # button does (instance.py, T0389). An admin user, or Home Assistant itself for an automation, may call it.

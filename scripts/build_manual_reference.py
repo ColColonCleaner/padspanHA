@@ -526,7 +526,7 @@ def registered_services() -> set[str]:
     """The service names the code registers with hass.services.async_register."""
     out: set[str] = set()
     consts = _module_constants("__init__.py")
-    for mod in ("__init__.py", "wled_exact.py", "screens.py", "ws_capture.py"):
+    for mod in ("__init__.py", "wled_exact.py", "screens.py", "ws_capture.py", "house_import.py"):
         for node in ast.walk(_tree(mod)):
             if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
                     and node.func.attr == "async_register" and ast.unparse(node.func.value) == "hass.services"):

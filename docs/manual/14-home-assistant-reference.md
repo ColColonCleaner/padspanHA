@@ -357,6 +357,15 @@ Records what every receiver hears from each tracked device, poll by poll, with t
 | `label` | no | text |  | A name for the session. |
 | `include_calibration` | no | true or false | false | Also store the calibration points in the session's header. |
 
+### `padspan_ha.house_import`: Import a house plan
+
+Sets the house's maps, floor heights and rooms from one plan file under the config folder, with the exact numbers of a house drawn in a CAD program. It can erase the calibration points and move each receiver, pinned beacon, light and wall on a floor into the plan's frame. A dry run, the default, checks the file and answers with what each step would change, and writes nothing. Admin only.
+
+| Field | Required | Takes | Default | What it does |
+|---|---|---|---|---|
+| `file` | yes | text |  | The plan file's path under the config folder. |
+| `dry_run` | no | true or false | true | Check the file and count the changes, and write nothing. |
+
 ### `padspan_ha.capture_stop`: Stop the RSSI capture
 
 Stops the running capture session, if one runs. Admin only.

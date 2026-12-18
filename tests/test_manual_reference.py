@@ -63,7 +63,8 @@ def test_the_services_described_are_the_ones_registered() -> None:
     import yaml
     listed = set(yaml.safe_load((ROOT / "custom_components" / "padspan_ha" / "services.yaml").read_text(encoding="utf-8")))
     assert listed == B.registered_services() == {"set_room_tag_map", "dump_devices", "wled_on", "wled_off", "reload_screens", "announce",
-                                                 "capture_start", "capture_stop", "capture_mark", "restart"}
+                                                 "capture_start", "capture_stop", "capture_mark", "restart",
+                                                 "house_import"}
 
 
 def test_every_event_is_described() -> None:

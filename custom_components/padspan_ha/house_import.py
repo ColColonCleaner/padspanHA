@@ -1,0 +1,241 @@
+# PadSpan HA — BLE Room-Presence Tracking for Home Assistant
+# Copyright (C) 2026 Garry Broeckling
+# Licensed under the GNU General Public License v3.0
+# See LICENSE file or https://www.gnu.org/licenses/gpl-3.0.html
+"""padspan_ha.house_import: a whole house's maps, floor heights and rooms from one plan file (Projects T0389 A205).
+
+A house drawn in a CAD program gives exact numbers for every map's placement and every room's outline, so the import
+takes those numbers as they are and writes them through PadSpan's own store methods, as the panel's commands do. The
+plan file is JSON under Home Assistant's config folder:
+
+    {"erase_calibration": true,
+     "move": {"<floor id>": [a, b, c, d, e, f]},
+     "maps": [{"map_id": "<id of a map to keep>" | absent, "floor_id": "...", "name": "...",
+               "image": "<path under the config folder, for a new map>",
+               "placement": {"origin_x_m", "origin_y_m", "scale_x_m", "scale_y_m", "rotation_rad", "shear_rad"}}],
+     "floors": [{"id": "...", "base_elevation_m": 0.0, "floor_to_floor_m": 2.63}],
+     "rooms": {"<floor id>": {"<room>": [[x, y], ...]}}}
+
+The steps run in this order: erase the calibration points; move each receiver, pinned beacon, light and wall on a
+floor by that floor's affine map, x' = a x + b y + c and y' = d x + e y + f; place each kept map again, then add each
+new map and place it; set the floor heights; then replace each listed floor's rooms with the file's rooms. A dry run
+checks the file and counts what each step would change, and writes nothing.
+"""
+
+from __future__ import annotations
+
+import base64
+import json
+import math
+from pathlib import Path
+from typing import Any
+
+import voluptuous as vol
+
+from .const import DATA_CALIBRATION, DATA_FABRIC, DATA_MAPS, DATA_MODEL, DOMAIN
+
+PLACEMENT_FIELDS = ("origin_x_m", "origin_y_m", "scale_x_m", "scale_y_m", "rotation_rad", "shear_rad")
+MAX_PLAN_BYTES = 2 * 1024 * 1024
+
+
+class PlanError(ValueError):
+    """The plan file cannot be imported as written: its message names the field."""
+
+
+def _finite(v: Any, where: str) -> float:
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(float(v)):
+        raise PlanError(f"{where}: a finite number is needed")
+    return float(v)
+
+
+def parse_plan(raw: Any) -> dict[str, Any]:
+    """The plan file's content, checked field by field, with each number as a float. Raises PlanError."""
+    if not isinstance(raw, dict):
+        raise PlanError("the plan file holds no JSON object")
+    plan: dict[str, Any] = {"erase_calibration": bool(raw.get("erase_calibration", False)),
+                            "move": {}, "maps": [], "floors": [], "rooms": {}}
+    for fl, m in (raw.get("move") or {}).items():
+        if not isinstance(m, list) or len(m) != 6:
+            raise PlanError(f"move.{fl}: six numbers a, b, c, d, e, f are needed")
+        plan["move"][str(fl)] = [_finite(v, f"move.{fl}") for v in m]
+    for i, m in enumerate(raw.get("maps") or []):
+        if not isinstance(m, dict) or not str(m.get("floor_id") or ""):
+            raise PlanError(f"maps[{i}]: a floor_id is needed")
+        p = m.get("placement")
+        if not isinstance(p, dict):
+            raise PlanError(f"maps[{i}].placement: an object is needed")
+        place = {k: _finite(p.get(k, 0.0), f"maps[{i}].placement.{k}") for k in PLACEMENT_FIELDS}
+        if place["scale_x_m"] <= 0 or place["scale_y_m"] <= 0:
+            raise PlanError(f"maps[{i}].placement: both scales must be above 0")
+        entry = {"map_id": str(m.get("map_id") or ""), "floor_id": str(m["floor_id"]),
+                 "name": str(m.get("name") or "Imported map"), "image": str(m.get("image") or ""),
+                 "placement": place}
+        if not entry["map_id"] and not entry["image"]:
+            raise PlanError(f"maps[{i}]: a map_id to keep or an image for a new map is needed")
+        plan["maps"].append(entry)
+    for i, f in enumerate(raw.get("floors") or []):
+        if not isinstance(f, dict) or not str(f.get("id") or ""):
+            raise PlanError(f"floors[{i}]: an id is needed")
+        entry = {"id": str(f["id"])}
+        for k in ("base_elevation_m", "floor_to_floor_m"):
+            if k in f:
+                entry[k] = _finite(f[k], f"floors[{i}].{k}")
+        plan["floors"].append(entry)
+    for fl, rooms in (raw.get("rooms") or {}).items():
+        if not isinstance(rooms, dict):
+            raise PlanError(f"rooms.{fl}: an object of room outlines is needed")
+        out: dict[str, list[list[float]]] = {}
+        for name, pts in rooms.items():
+            if not str(name).strip() or not isinstance(pts, list) or len(pts) < 3:
+                raise PlanError(f"rooms.{fl}.{name}: three or more points are needed")
+            out[str(name).strip()] = [[_finite(p[0], f"rooms.{fl}.{name}"), _finite(p[1], f"rooms.{fl}.{name}")]
+                                      for p in pts if isinstance(p, (list, tuple)) and len(p) == 2]
+            if len(out[str(name).strip()]) != len(pts):
+                raise PlanError(f"rooms.{fl}.{name}: each point is [x, y]")
+        plan["rooms"][str(fl)] = out
+    names = [n for rooms in plan["rooms"].values() for n in rooms]
+    if len(names) != len(set(names)):
+        raise PlanError("rooms: a room name may stand on one floor only")
+    return plan
+
+
+def _apply(m: list[float], x: float, y: float) -> tuple[float, float]:
+    a, b, c, d, e, f = m
+    return (round(a * x + b * y + c, 4), round(d * x + e * y + f, 4))
+
+
+def move_placed(fabric_data: dict[str, Any], moves: dict[str, list[float]]) -> dict[str, int]:
+    """Move each receiver, pinned beacon, light and wall on a floor in `moves` by its affine map, in place. Each entry
+    keeps every other field. Returns the count moved of each kind."""
+    counts = {"receivers": 0, "beacons": 0, "lights": 0, "walls": 0}
+    for key, kind in (("scanner_positions_m", "receivers"), ("beacon_positions_m", "beacons"),
+                      ("light_positions_m", "lights")):
+        for pos in (fabric_data.get(key) or {}).values():
+            m = moves.get(str((pos or {}).get("floor_id") or "")) if isinstance(pos, dict) else None
+            if m is None or not isinstance(pos.get("x_m"), (int, float)) or not isinstance(pos.get("y_m"), (int, float)):
+                continue
+            pos["x_m"], pos["y_m"] = _apply(m, float(pos["x_m"]), float(pos["y_m"]))
+            counts[kind] += 1
+    for bar in fabric_data.get("rf_barriers_m") or []:
+        m = moves.get(str((bar or {}).get("floor_id") or "")) if isinstance(bar, dict) else None
+        if m is None:
+            continue
+        bar["points_m"] = [list(_apply(m, float(p[0]), float(p[1]))) for p in bar.get("points_m") or []]
+        counts["walls"] += 1
+    return counts
+
+
+def resolve_config_file(config_dir: str, rel: str) -> Path:
+    """A file's path, which must lie under the config folder: the plan file, or a new map's image."""
+    base = Path(config_dir).resolve()
+    path = (base / rel).resolve()
+    if base not in path.parents or not path.is_file():
+        raise PlanError(f"{rel}: no file of that name under the config folder")
+    return path
+
+
+def _png_size(raw: bytes) -> tuple[int, int]:
+    if raw[:8] != b"\x89PNG\r\n\x1a\n" or raw[12:16] != b"IHDR":
+        raise PlanError("a map image must be a PNG file")
+    return int.from_bytes(raw[16:20], "big"), int.from_bytes(raw[20:24], "big")
+
+
+async def async_house_import(hass: Any, plan: dict[str, Any], dry_run: bool = False) -> dict[str, Any]:
+    """Run the plan's steps through PadSpan's stores. Returns what each step did, or would do on a dry run."""
+    from .ws_fabric import async_write_measured_transform  # noqa: PLC0415 - the panel's Measure write
+
+    dom = hass.data.get(DOMAIN, {})
+    cal, fab, mdl, ms = dom.get(DATA_CALIBRATION), dom.get(DATA_FABRIC), dom.get(DATA_MODEL), dom.get(DATA_MAPS)
+    if not (cal and fab and mdl and ms):
+        raise PlanError("PadSpan has not finished loading")
+    for m in plan["maps"]:
+        if m["map_id"] and not ms.get_map(m["map_id"]):
+            raise PlanError(f"map {m['map_id']}: no such map")
+    images: dict[str, tuple[bytes, int, int]] = {}
+    for m in plan["maps"]:
+        if not m["map_id"]:
+            path = resolve_config_file(hass.config.config_dir, m["image"])
+            raw = await hass.async_add_executor_job(path.read_bytes)
+            images[m["image"]] = (raw, *_png_size(raw))
+    current_rooms = {fl: sorted((fab.data.get("floors", {}).get(fl, {}) or {}).get("rooms") or {})
+                     for fl in plan["rooms"]}
+    report: dict[str, Any] = {
+        "dry_run": dry_run,
+        "calibration_points": len((cal.data or {}).get("points") or []) if plan["erase_calibration"] else 0,
+        "moved": move_placed(json.loads(json.dumps(fab.data)), plan["move"]),
+        "maps_kept": [m["map_id"] for m in plan["maps"] if m["map_id"]],
+        "maps_added": [{"name": m["name"], "floor_id": m["floor_id"], "size": images[m["image"]][1:]}
+                       for m in plan["maps"] if not m["map_id"]],
+        "floors": plan["floors"],
+        "rooms_removed": {fl: [r for r in current_rooms[fl] if r not in plan["rooms"][fl]] for fl in plan["rooms"]},
+        "rooms_written": {fl: sorted(rooms) for fl, rooms in plan["rooms"].items()},
+    }
+    if dry_run:
+        return report
+    if plan["erase_calibration"]:
+        await cal.async_clear_all()
+    if plan["move"]:
+        move_placed(fab.data, plan["move"])
+        await fab.store.async_save(fab.data)
+    for m in plan["maps"]:
+        if not m["map_id"]:
+            continue
+        res = await mdl.async_reanchor_map(m["map_id"], ms.get_map(m["map_id"]), cal, **m["placement"])
+        if not res.get("ok"):
+            raise PlanError(f"map {m['map_id']}: placement refused, {res.get('error')}")
+    new_ids = []
+    for m in plan["maps"]:
+        if m["map_id"]:
+            continue
+        raw, w, h = images[m["image"]]
+        info = await ms.async_add_map(m["name"], Path(m["image"]).name, "image/png", w, h,
+                                      base64.b64encode(raw).decode("ascii"), m["floor_id"])
+        await async_write_measured_transform(hass, info["id"], {**m["placement"], "floor_id": m["floor_id"]})
+        new_ids.append(info["id"])
+    report["maps_added_ids"] = new_ids
+    if plan["floors"]:
+        await mdl.async_set_floor_elevations(plan["floors"])
+    for fl, rooms in plan["rooms"].items():
+        for room in report["rooms_removed"][fl]:
+            await mdl.async_remove_room(room)
+        for room, pts in rooms.items():
+            res = await fab.async_correct_room(fl, room, {"type": "poly", "points_m": pts})
+            if not res.get("ok"):
+                raise PlanError(f"room {room} on {fl}: {res.get('error')}")
+    for map_dict in ms.list_maps():
+        await mdl.async_rederive_map_fracs(map_dict["id"], map_dict)
+    await ms.store.async_save(ms.data)
+    return report
+
+
+HOUSE_IMPORT_FIELDS = {
+    vol.Required("file"): vol.All(vol.Coerce(str), vol.Length(min=1)),
+    vol.Optional("dry_run", default=True): bool,
+}
+
+
+def register_services(hass: Any) -> None:
+    """padspan_ha.house_import, admin only, with a response. A dry run is the default, so a call writes only when it
+    says dry_run: false."""
+    from homeassistant.exceptions import HomeAssistantError  # noqa: PLC0415
+
+    from .ws_capture import _require_admin  # noqa: PLC0415
+
+    async def _import(call) -> dict[str, Any]:
+        await _require_admin(hass, call)
+        try:
+            path = resolve_config_file(hass.config.config_dir, call.data["file"])
+            if path.stat().st_size > MAX_PLAN_BYTES:
+                raise PlanError("the plan file is larger than 2 MB")
+            text = await hass.async_add_executor_job(path.read_text, "utf-8")
+            plan = parse_plan(json.loads(text))
+            return await async_house_import(hass, plan, dry_run=bool(call.data.get("dry_run", True)))
+        except (PlanError, json.JSONDecodeError) as err:
+            raise HomeAssistantError(str(err)) from err
+
+    try:
+        from homeassistant.core import SupportsResponse  # noqa: PLC0415
+        kw: dict[str, Any] = {"supports_response": SupportsResponse.OPTIONAL}
+    except ImportError:
+        kw = {}
+    hass.services.async_register(DOMAIN, "house_import", _import, schema=vol.Schema(HOUSE_IMPORT_FIELDS), **kw)

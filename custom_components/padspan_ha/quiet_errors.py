@@ -213,6 +213,7 @@ calibration_store:default_n
 calibration_store:excluded_sources
 calibration_store:fit_path_loss
 calibration_store:mapped_floor_bases
+calibration_store:mapped_floor_rooms
 calibration_store:resolve_floor_id
 calibration_store:rf_background
 calibration_store:room_floor

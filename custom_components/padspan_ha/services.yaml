@@ -145,6 +145,26 @@ capture_start:
       selector:
         boolean:
 
+house_import:
+  name: "Import a house plan"
+  description: >
+    Sets the house's maps, floor heights and rooms from one plan file under the config folder, with the exact
+    numbers of a house drawn in a CAD program. It can erase the calibration points and move each receiver, pinned
+    beacon, light and wall on a floor into the plan's frame. A dry run, the default, checks the file and answers
+    with what each step would change, and writes nothing. Admin only.
+  fields:
+    file:
+      description: "The plan file's path under the config folder."
+      required: true
+      example: "padspan_ha/import/house.json"
+      selector:
+        text:
+    dry_run:
+      description: "Check the file and count the changes, and write nothing."
+      default: true
+      selector:
+        boolean:
+
 capture_stop:
   name: "Stop the RSSI capture"
   description: "Stops the running capture session, if one runs. Admin only."
