@@ -22,14 +22,9 @@ const clone = (v) => JSON.parse(JSON.stringify(v));
 export const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
 
 /** Whether (x, y) is inside polygon P ([[x, y], ...]): the even-odd rule. */
-export function inPoly(P, x, y){
-  let inside = false;
-  for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
-    const [xi, yi] = P[i], [xj, yj] = P[j];
-    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside;
-  }
-  return inside;
-}
+// The shared plan geometry (views/geom.js, T0389 Plan step 4).
+const GEOM = await import(`./views/geom.js${new URL(import.meta.url).search}`);
+export const inPoly = (P, x, y) => GEOM.inPoly(x, y, P);
 
 /** Which room (plan metres) holds (x, y) on floor fid: its outline, not its box (an L-shaped room's box takes in its neighbour). */
 export function roomAt(model, fid, x, y){

@@ -171,7 +171,8 @@ def test_it_loads_only_the_house_and_its_rules_and_only_live_aboard_loads_it() -
     own modules names it (the Furnish tab loads it with its own .catch)."""
     src = _js(_VIEWS / "live_aboard_import.js")
     loads = re.findall(r"import\(`\./([a-z_]+\.js)\$\{new URL\(import\.meta\.url\)\.search\}`\)", src)
-    assert sorted(loads) == ["live_aboard_draft.js", "live_aboard_house.js"], loads
+    # And the shared plan geometry (views/geom.js, which imports nothing).
+    assert sorted(loads) == ["geom.js", "live_aboard_draft.js", "live_aboard_house.js"], loads
     assert not re.search(r"^\s*import\s", src, re.M)
     for p in _WWW.rglob("*.js"):
         if "vendor" in p.parts or p.name == "live_aboard_import.js":

@@ -64,14 +64,9 @@ export function idleMsOf(v){
   return Number.isFinite(n) && n > 0 ? Math.round(n * 1000) : 0;
 }
 
-const inPoly = (x, y, P) => {
-  let c = false;
-  for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
-    const a = P[i], b = P[j];
-    if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c;
-  }
-  return c;
-};
+// The shared plan geometry (views/geom.js, T0389 Plan step 4).
+const GEOM = await import(`./geom.js${new URL(import.meta.url).search}`);
+const inPoly = GEOM.inPoly;
 const middle = (P) => [P.reduce((a, p) => a + p[0], 0) / P.length, P.reduce((a, p) => a + p[1], 0) / P.length];
 
 /**

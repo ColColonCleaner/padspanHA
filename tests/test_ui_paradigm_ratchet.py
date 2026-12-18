@@ -29,9 +29,16 @@ CAPS: dict[str, tuple[str, int]] = {
     # 1: panel.js's own esc, the original that util_html.js copies. The panel draws before any view module loads,
     # and a top-level await import would blank it on a failed load (tests/test_whats_new_card.py).
     "own HTML escapes": (r'["\']&amp;["\']', 1),
+    # A point-in-outline test or a clamp of a file's own, not views/geom.js. The ones left stand in modules that import
+    # nothing on purpose, or whose tests pin what they import: atlas_fit.js, atlas_forest.js, live_aboard_finish.js and
+    # live_aboard_pieces.js; and the clamps of live_aboard_draft.js, _furniture.js, _pieces.js, _runs.js, _showcase.js,
+    # _storey.js, _studio.js, wall_scale.js, and room_controls.js's rounding one.
+    "own inPoly copies": (r'function\s+inPoly\s*\(|const\s+inPoly\s*=\s*\([^)]*\)\s*=>\s*\{', 4),
+    "own clamp copies": (r'const\s+clamp\s*=\s*\([^)]*\)\s*=>\s*Math\.', 9),
 }
 # The shared modules themselves: each builds what the others must not build by hand.
-_OWN = {"views/data_table.js", "views/live_time.js", "views/ask.js", "views/util_html.js", "views/colour_tokens.js"}
+_OWN = {"views/data_table.js", "views/live_time.js", "views/ask.js", "views/util_html.js", "views/colour_tokens.js",
+        "views/geom.js"}
 
 
 # A whole line that is a comment: a // line, or a line inside a /* */ block that starts with * or /*. A comment that
@@ -79,6 +86,8 @@ def test_the_patterns_catch_what_they_name() -> None:
         "hex colours in code": 'style: "color:#52b788"',
         "full redraws": "ctx.actions.renderRooms();",
         "own HTML escapes": 'String(s).replace(/&/g, "&amp;")',
+        "own inPoly copies": "const inPoly = (x, y, P) => {",
+        "own clamp copies": "const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));",
     }
     for name, text in samples.items():
         assert re.search(CAPS[name][0], text), name

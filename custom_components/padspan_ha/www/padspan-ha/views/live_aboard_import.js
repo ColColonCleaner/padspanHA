@@ -48,7 +48,9 @@ const GROUPS = new Set(["furniture", "device", "house"]);   // the kinds a piece
 const EPS = 1e-6;
 
 const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
-const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+// The shared plan geometry (views/geom.js, T0389 Plan step 4).
+const GEOM = await import(`./geom.js${new URL(import.meta.url).search}`);
+const clamp = GEOM.clamp;
 const mm = DRAFT.mm;
 const KIND_NAMES = { get door() { return t("Door"); }, get window() { return t("Window"); }, get doorway() { return t("Doorway"); } };
 const keyOf = (levelId) => (levelId === null || levelId === undefined ? NO_LEVEL : String(levelId));

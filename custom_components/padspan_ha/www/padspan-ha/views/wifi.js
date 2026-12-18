@@ -62,14 +62,9 @@ export function words(dbm) {
   return "very weak";
 }
 
-function inPoly(x, y, P) {
-  let c = false;
-  for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
-    const [xi, yi] = P[i], [xj, yj] = P[j];
-    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c;
-  }
-  return c;
-}
+// The shared plan geometry (views/geom.js, T0389 Plan step 4).
+const GEOM = await import(`./geom.js${new URL(import.meta.url).search}`);
+const inPoly = GEOM.inPoly;
 
 /** The rooms of one floor, in metres, from PadSpan's own floor model. */
 export function floorRooms(model, floor) {

@@ -18,7 +18,7 @@ from pathlib import Path
 VIEWS = Path(__file__).resolve().parents[1] / "custom_components" / "padspan_ha" / "www" / "padspan-ha" / "views"
 
 # The shared modules that a view imports with no .catch(): copied with every set.
-ALWAYS = ("util_html",)
+ALWAYS = ("util_html", "geom")
 
 _SIBLING = re.compile(r"\./([\w-]+)\.js\$\{new URL\(import\.meta\.url\)\.search\}")
 

@@ -175,7 +175,9 @@ const MAT_TINT = { metal: "#9eabb6", concrete: "#aaa69d", brick: "#a8644c", ston
 // ── Small helpers ────────────────────────────────────────────────────────────
 const num = (v) => (v === null || v === undefined || v === "" || typeof v === "boolean" ? null
   : (Number.isFinite(Number(v)) ? Number(v) : null));
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+// The shared plan geometry (views/geom.js, T0389 Plan step 4).
+const GEOM = await import(`./geom.js${new URL(import.meta.url).search}`);
+const clamp = GEOM.clamp;
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const unit = (v) => { const l = Math.hypot(v[0], v[1]) || 1; return [v[0] / l, v[1] / l]; };
 const perp = (v) => [-v[1], v[0]];
@@ -187,14 +189,7 @@ export function signedArea(P){
   for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; s += a[0] * b[1] - b[0] * a[1]; }
   return s / 2;
 }
-export function inPoly(x, y, P){
-  let c = false;
-  for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
-    const a = P[i], b = P[j];
-    if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c;
-  }
-  return c;
-}
+export const inPoly = GEOM.inPoly;
 /** [distance from (x, y) to the segment a-b, where along it (0..1)]. */
 export function segDist(x, y, ax, ay, bx, by){
   const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy;

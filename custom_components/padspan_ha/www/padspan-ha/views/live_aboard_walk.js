@@ -45,16 +45,11 @@ export const GROUND_FLOOR_M = 0.6;   // a floor this near the ground stands on i
 // The usage report's words are live_aboard_house.js WALK_WAYS (house3d_walk:<way>).
 
 const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
-const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+// The shared plan geometry (views/geom.js, T0389 Plan step 4).
+const GEOM = await import(`./geom.js${new URL(import.meta.url).search}`);
+const clamp = GEOM.clamp;
 
-export function inPoly(x, y, P){
-  let c = false;
-  for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
-    const a = P[i], b = P[j];
-    if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c;
-  }
-  return c;
-}
+export const inPoly = GEOM.inPoly;
 /** [distance from (x, y) to the segment a-b, where along it (0..1)]. */
 export function segDist(x, y, ax, ay, bx, by){
   const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy;

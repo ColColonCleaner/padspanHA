@@ -733,6 +733,7 @@ UI_ERROR_HELPERS: frozenset[str] = frozenset({
     "colour_tokens",                                # the colour tokens on the document's root (T0389)
     "parts",                                        # a page as parts, each drawn again on its own (T0389)
     "readings",                                     # a collection's receivers, strongest first (T0389)
+    "geom",                                         # the plan geometry, one inPoly and one clamp (T0389)
     "cleanup_card",                                 # the Cleanup card, on the robot's card and in Calibration (2026-12-11)
     "screens_card", "screens_client",               # Open screens (screens.py): Settings' card, and the page as a screen
     "pdf_plan",                                     # a PDF floor plan drawn as a picture for Mapping → Upload (vendor/pdfjs)

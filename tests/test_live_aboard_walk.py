@@ -78,8 +78,8 @@ def test_it_asks_nothing_of_home_assistant_and_the_view_alone_imports_it() -> No
     for word in ("callWS", "callService", "hass", "sendMessage", "localStorage", "fetch(", "THREE", "requestAnimationFrame",
                  "setTimeout", "setInterval", "requestPointerLock"):
         assert word not in code, word
-    # Its only import: the panel's words.
-    assert re.findall(r"import\(`\./([a-z_0-9]+\.js)", code) == ["i18n.js"]
+    # Its only imports: the panel's words, and the shared plan geometry (views/geom.js, which imports nothing).
+    assert re.findall(r"import\(`\./([a-z_0-9]+\.js)", code) == ["i18n.js", "geom.js"]
     users = [p.name for p in _WWW.rglob("*.js") if "vendor" not in p.parts and "import(`./live_aboard_walk.js" in p.read_text(encoding="utf-8")]
     assert users == ["live_aboard.js"], users
     # Optional: missing, the view has no Walk and is otherwise as it was.

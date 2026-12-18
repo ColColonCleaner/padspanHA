@@ -85,7 +85,9 @@ export function layersFor(v){
 /** The flat Atlas's weather colour for a Showcase theme (its washStops). */
 export const colourOf = (theme) => AW.weatherColourOf(theme);
 const same = (a, b) => a.kind === b.kind && !!a.heavy === !!b.heavy && !!a.rim === !!b.rim;
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+// The shared plan geometry (views/geom.js, T0389 Plan step 4).
+const GEOM = await import(`./geom.js${new URL(import.meta.url).search}`);
+const clamp = GEOM.clamp;
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
 // ── Where it falls (pure: plan metres, x right, y down the plan) ────────────
@@ -94,14 +96,7 @@ function bboxOf(P){
   for (const p of P) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); }
   return { x0, y0, x1, y1 };
 }
-export function inPoly(x, y, P){
-  let c = false;
-  for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
-    const a = P[i], b = P[j];
-    if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c;
-  }
-  return c;
-}
+export const inPoly = GEOM.inPoly;
 /** Inside the outline, or within g of one of its edges. */
 function nearPoly(x, y, R, g){
   const b = R.bb;
