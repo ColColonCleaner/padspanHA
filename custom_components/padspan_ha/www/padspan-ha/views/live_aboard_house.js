@@ -624,6 +624,19 @@ export function roomAt(rooms, x, y){
 // room's pieces cover, their footprints over its area, sets how bare it is
 // (covered: this much or more is furnished).
 export const FLOOR_CALM = Object.freeze({ bare: 0.7, furnished: 0.3, covered: 0.25 });
+/** A room's name as the lines of its label: one word on one line, two or more words on two lines, so a long name
+ *  such as "Master Bedroom" keeps to its room (Projects T0389 A223). The break falls between the words where the
+ *  longer line is the shortest. width(line): a line's width, by default its count of letters. */
+export function nameLines(text, width = (s) => [...s].length){
+  const words = String(text ?? "").trim().split(/\s+/).filter(Boolean);
+  if (words.length < 2) return [words.join(" ")];
+  let best = null;
+  for (let i = 1; i < words.length; i++) {
+    const lines = [words.slice(0, i).join(" "), words.slice(i).join(" ")], w = Math.max(...lines.map(width));
+    if (!best || w < best.w) best = { w, lines };
+  }
+  return best.lines;
+}
 /** How bare a room is (1: nothing stands in it, 0: furnished) for how much of it furniture covers (0..1). */
 export function bareness(cover){
   return 1 - clamp((num(cover) ?? 0) / FLOOR_CALM.covered, 0, 1);

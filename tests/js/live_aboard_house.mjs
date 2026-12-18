@@ -185,6 +185,22 @@ tryCase("walls: an opening's slab edge stops under the floor, so no room tile fi
     H.SILL_UNDER_M >= 0.005 && ["door", "doorway", "open"].every(k => edge(k) && near(edge(k).z1, -H.SILL_UNDER_M)),
     { door: edge("door"), doorway: edge("doorway"), open: edge("open") });
 });
+tryCase("names: a name of two or more words takes two lines, balanced", () => {
+  // Projects T0389 A223: names such as MASTER BEDROOM stood on one long line.
+  const got = {
+    one: H.nameLines("Kitchen"), two: H.nameLines("Master Bedroom"), spaced: H.nameLines("  Guest   Bedroom "),
+    three: H.nameLines("Living Room Nook"), long: H.nameLines("Abcdefghij Kl Mn"),
+    letters: H.nameLines("Ab Cd Efghijkl"),
+    measured: H.nameLines("Ab Cd Efghijkl", (s) => s.length * (s.includes("Efghijkl") ? 1 : 3)),
+    empty: H.nameLines(""), none: H.nameLines(null),
+  };
+  check("names: a name of two or more words takes two lines, balanced",
+    JSON.stringify(got.one) === '["Kitchen"]' && JSON.stringify(got.two) === '["Master","Bedroom"]'
+    && JSON.stringify(got.spaced) === '["Guest","Bedroom"]' && JSON.stringify(got.three) === '["Living","Room Nook"]'
+    && JSON.stringify(got.long) === '["Abcdefghij","Kl Mn"]' && JSON.stringify(got.letters) === '["Ab Cd","Efghijkl"]'
+    && JSON.stringify(got.measured) === '["Ab","Cd Efghijkl"]'
+    && JSON.stringify(got.empty) === '[""]' && JSON.stringify(got.none) === '[""]', got);
+});
 tryCase("walls: a plain wall runs from under the slab to under the floor above", () => {
   const h = H.readHouse(TWO, TWO.floors, {}, null);
   const pc = h.perFloor.get(h.byId.get("main")).pieces[0];

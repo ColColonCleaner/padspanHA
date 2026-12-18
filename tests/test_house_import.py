@@ -155,6 +155,21 @@ class _Model:
         self.log.append(("mdl.rederive", map_id))
         return 0
 
+    # The placed devices, as model_store keeps them in the fabric (light_positions_m), and the panel's setter.
+    lights = {"light.a": {"x_m": 3.0, "y_m": 3.0, "floor_id": "upstairs", "shape": "bulb", "color": "#fbbf24",
+                          "rotation": 15.0, "width_cm": 40.0, "label": "A", "z_m": 2.1}}
+
+    def light_positions_m(self):
+        return {k: dict(v) for k, v in self.lights.items()}
+
+    async def async_set_light_position_m(self, entity_id, x_m, y_m, floor_id, color="", shape="", rotation=0.0,
+                                         width_cm=None, height_cm=None, margin_cm=None, label="", z_m="keep"):
+        self.log.append(("mdl.light", entity_id, x_m, y_m, floor_id))
+        looks = {"color": color, "shape": shape, "rotation": rotation, "width_cm": width_cm, "height_cm": height_cm,
+                 "margin_cm": margin_cm, "label": label}
+        self.lights = dict(self.lights)
+        self.lights[entity_id] = {"x_m": x_m, "y_m": y_m, "floor_id": floor_id, **looks, "z_kept": z_m == "keep"}
+
 
 class _Maps:
     def __init__(self, log):
@@ -208,6 +223,7 @@ def _hass(tmp_path, log, users=None):
         data={DOMAIN: {DATA_CALIBRATION: _Cal(log), DATA_FABRIC: _Fab(log), DATA_MODEL: _Model(log),
                        DATA_MAPS: _Maps(log)}},
         config=SimpleNamespace(config_dir=str(tmp_path)),
+        states=SimpleNamespace(get=lambda eid: eid if eid in {"light.a", "fan.kitchen", "light.kitchen_sink"} else None),
         auth=SimpleNamespace(async_get_user=_get_user),
         async_add_executor_job=_job,
         services=SimpleNamespace(async_register=lambda d, name, fn, **kw: registered.__setitem__(name, (fn, kw))))
@@ -614,8 +630,86 @@ def test_a_bad_3d_entry_or_a_missing_condition_stops_before_any_write(tmp_path, 
     with pytest.raises(HI.PlanError, match="PadSpan Pro"):
         _run(HI.async_house_import(hass, HI.parse_plan(good), dry_run=True))
     assert log == []
-    with pytest.raises(HI.PlanError, match="only openings and pieces"):
+    with pytest.raises(HI.PlanError, match="only openings, pieces and lights"):
         HI.parse_plan(_plan(house3d={"figures": {}}))
+
+
+def _lights_plan(lights, **over) -> dict:
+    return _plan(erase_calibration=False, move={}, maps=[], rooms={}, floors=[], lights=lights, **over)
+
+
+def _placement(monkeypatch, allowed=True):
+    import custom_components.padspan_ha.ws_common as WC
+    seen: list = []
+
+    def _tier(hass, tier):
+        seen.append(tier)
+        return allowed
+    monkeypatch.setattr(WC, "_tier_at_least", _tier)
+    return seen
+
+
+def test_light_pins_move_to_the_plan_s_spot_and_keep_their_looks_and_height(tmp_path, monkeypatch) -> None:
+    """Projects T0389 A223: the plan's `lights` set each device's pin (a light, a fan, a sensor or a lock) in metres
+    on its floor, as the panel's drag does: its looks and its height stay. A dry run counts them and writes nothing.
+    The placement tier gates it, as it gates the drag."""
+    log: list = []
+    hass, _reg = _hass(tmp_path, log)
+    hass.log = log
+    seen = _placement(monkeypatch)
+    plan = _lights_plan({"light.a": {"x_m": 6.275, "y_m": 3.215, "floor_id": "upstairs"},
+                         "fan.kitchen": {"x_m": 6.275, "y_m": 3.215, "floor_id": "upstairs"}})
+    dry = _run(HI.async_house_import(hass, HI.parse_plan(plan), dry_run=True))
+    assert dry["lights"] == {"moved": ["light.a"], "placed": ["fan.kitchen"]}
+    assert not any(e[0] == "mdl.light" for e in log)
+    assert seen and set(seen) <= {"free", "bright"}
+    _run(HI.async_house_import(hass, HI.parse_plan(plan), dry_run=False))
+    mdl = hass.data[DOMAIN][DATA_MODEL]
+    assert mdl.lights["light.a"] == {"x_m": 6.275, "y_m": 3.215, "floor_id": "upstairs", "color": "#fbbf24",
+                                     "shape": "bulb", "rotation": 15.0, "width_cm": 40.0, "height_cm": None,
+                                     "margin_cm": None, "label": "A", "z_kept": True}
+    assert mdl.lights["fan.kitchen"]["x_m"] == 6.275 and mdl.lights["fan.kitchen"]["shape"] == ""
+    assert ("mdl.light", "fan.kitchen", 6.275, 3.215, "upstairs") in log
+
+
+def test_a_bad_light_pin_an_unknown_device_or_floor_or_tier_stops_before_any_write(tmp_path, monkeypatch) -> None:
+    for lights, word in (([], "lights: an object"), ({"switch.x": {"x_m": 1, "y_m": 1, "floor_id": "upstairs"}},
+                                                     "a light, fan"),
+                         ({"light.a": {"x_m": 1, "floor_id": "upstairs"}}, "lights.light.a"),
+                         ({"light.a": {"x_m": 1, "y_m": "a", "floor_id": "upstairs"}}, "finite"),
+                         ({"light.a": {"x_m": 1, "y_m": 1}}, "floor_id")):
+        with pytest.raises(HI.PlanError, match=re.escape(word)):
+            HI.parse_plan(_lights_plan(lights))
+    log: list = []
+    hass, _reg = _hass(tmp_path, log)
+    hass.log = log
+    _placement(monkeypatch)
+    for lights, word in (({"light.nope": {"x_m": 1, "y_m": 1, "floor_id": "upstairs"}}, "no such entity"),
+                         ({"light.a": {"x_m": 1, "y_m": 1, "floor_id": "attic"}}, "no floor attic")):
+        with pytest.raises(HI.PlanError, match=word):
+            _run(HI.async_house_import(hass, HI.parse_plan(_lights_plan(lights)), dry_run=False))
+    _placement(monkeypatch, allowed=False)
+    with pytest.raises(HI.PlanError, match="placing a device"):
+        _run(HI.async_house_import(hass, HI.parse_plan(_lights_plan(
+            {"light.a": {"x_m": 1, "y_m": 1, "floor_id": "upstairs"}})), dry_run=True))
+    assert log == []
+
+
+def test_live_aboard_s_light_kinds_pass_the_editor_s_checks(tmp_path, monkeypatch) -> None:
+    """A light's kind in Live Aboard's file (house3d lights, as its Heights tool stores it), through apply_edit."""
+    log: list = []
+    hass, _reg = _hass(tmp_path, log)
+    hass.log = log
+    store = _with_house3d(monkeypatch, log)
+    plan = _plan(erase_calibration=False, move={}, maps=[], rooms={}, floors=[],
+                 house3d={"lights": {"fan.kitchen": {"kind": "fan"}, "light.a": {"kind": "glow"}}})
+    dry = _run(HI.async_house_import(hass, HI.parse_plan(plan), dry_run=True))
+    assert dry["house3d"] == {"lights": 2}
+    _run(HI.async_house_import(hass, HI.parse_plan(plan), dry_run=False))
+    assert store.data["lights"]["fan.kitchen"] == {"kind": "fan"} and store.data["lights"]["light.a"] == {"kind": "glow"}
+    with pytest.raises(HI.PlanError, match="house3d"):
+        _run(HI.async_house_import(hass, HI.parse_plan(_plan(house3d={"lights": {"light.a": {"kind": "Bad Kind"}}})),
+                                   dry_run=True))
 
 
 def test_the_action_is_described_in_services_yaml() -> None:

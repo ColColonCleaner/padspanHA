@@ -20,7 +20,9 @@ plan file is JSON under Home Assistant's config folder:
      "walls": [{"id": "bar_<8 hex>", "name": "...", "floor_id": "...", "material": "concrete",
                 "attenuation_dbm": 8, "points_m": [[x, y], [x, y], ...]}],
      "remove_walls": ["bar_<8 hex>"],
-     "house3d": {"openings": {"door_<8 hex>": {...}}, "pieces": {"fur_<8 hex>": {...}}}}
+     "lights": {"<light, fan, binary_sensor, sensor or lock entity id>": {"x_m": 0.0, "y_m": 0.0, "floor_id": "..."}},
+     "house3d": {"openings": {"door_<8 hex>": {...}}, "pieces": {"fur_<8 hex>": {...}},
+                 "lights": {"<entity id>": {"kind": "fan"}}}}
 
 The steps run in this order: erase the calibration points; move each receiver, pinned beacon, light and wall on a
 floor by that floor's affine map, x' = a x + b y + c and y' = d x + e y + f; place each kept map again, after a new
@@ -38,8 +40,12 @@ the Open edges tool writes it, through the fabric's own spatial update; they rep
 named in the list held before. Then the walls (Projects T0389 A219): each a signal wall with its id, its material
 (brick, concrete, metal or custom) and its loss in dB, through the same spatial update, so a wall whose id the fabric
 holds is replaced. `remove_walls` takes away each wall that it names by id, so a later import can drop a wall that an
-earlier one wrote. Every other wall stays. Last, Live Aboard's file (`house3d`): the doors, windows and doorways (`openings`) and
-the pieces (`pieces`, stairs and furniture), through house3d_store.apply_edit and the store's own write, so each entry
+earlier one wrote. Every other wall stays. Then the devices' pins (`lights`, Projects T0389 A223): each light, fan,
+sensor or lock goes to its spot in metres on its floor, through the model's own setter, as the lights map's drag places
+it, with its looks and its height as they were, on the drag's own licence condition. Each entity must exist in Home
+Assistant and each floor in the saved layout or the plan. Last, Live Aboard's file (`house3d`): the doors, windows and
+doorways (`openings`), the pieces (`pieces`, stairs and furniture) and each light's own entry (`lights`: its kind,
+height or run, as the Heights tool stores it), through house3d_store.apply_edit and the store's own write, so each entry
 passes the checks of the 3D editor's Save, and with the editor's own conditions: Live Aboard on and PadSpan Pro. A dry
 run checks the file, the 3D entries included, and counts what each step would change, and writes nothing.
 """
@@ -66,6 +72,11 @@ MAX_PLAN_BYTES = 2 * 1024 * 1024
 WALL_ID = re.compile(r"^[A-Za-z0-9_.:-]{1,40}$")
 WALL_MATERIALS = ("brick", "concrete", "metal", "custom")
 WALL_LOSS_MAX_DB = 30.0
+# Live Aboard's file sections that a plan may set: the 3D editor's doors, windows and doorways, its pieces, and each
+# light's own entry (its kind, height or run, as the Heights tool stores it).
+HOUSE3D_SECTIONS = ("openings", "pieces", "lights")
+# A device that the lights map places, as the panel's placement command takes it (ws_fabric.ws_fabric_light_position_set).
+DEVICE_ID = re.compile(r"^(light|fan|binary_sensor|sensor|lock)\.[a-z0-9_]{1,240}$")
 
 
 class PlanError(ValueError):
@@ -178,12 +189,28 @@ def parse_plan(raw: Any) -> dict[str, Any]:
     if not all(WALL_ID.fullmatch(v) for v in plan["remove_walls"]):
         raise PlanError("remove_walls: each id is 1 to 40 letters, digits or _ . : -")
     h3 = raw.get("house3d") or {}
-    if not isinstance(h3, dict) or set(h3) - {"openings", "pieces"}:
-        raise PlanError("house3d: only openings and pieces")
-    for k in ("openings", "pieces"):
+    if not isinstance(h3, dict) or set(h3) - set(HOUSE3D_SECTIONS):
+        raise PlanError("house3d: only openings, pieces and lights")
+    for k in HOUSE3D_SECTIONS:
         if not isinstance(h3.get(k, {}), dict):
             raise PlanError(f"house3d.{k}: an object of entries is needed")
-    plan["house3d"] = {k: dict(h3[k]) for k in ("openings", "pieces") if h3.get(k)}
+    plan["house3d"] = {k: dict(h3[k]) for k in HOUSE3D_SECTIONS if h3.get(k)}
+    lights = raw.get("lights")
+    if lights is None:
+        lights = {}
+    if not isinstance(lights, dict):
+        raise PlanError("lights: an object of entity ids is needed")
+    plan["lights"] = {}
+    for eid, e in lights.items():
+        eid = str(eid)
+        if not DEVICE_ID.fullmatch(eid):
+            raise PlanError(f"lights.{eid[:60]}: a light, fan, binary_sensor, sensor or lock entity id is needed")
+        if not isinstance(e, dict):
+            raise PlanError(f"lights.{eid}: an object with x_m, y_m and floor_id is needed")
+        x, y = _finite(e.get("x_m"), f"lights.{eid}.x_m"), _finite(e.get("y_m"), f"lights.{eid}.y_m")
+        if not str(e.get("floor_id") or ""):
+            raise PlanError(f"lights.{eid}: a floor_id is needed")
+        plan["lights"][eid] = {"x_m": x, "y_m": y, "floor_id": str(e["floor_id"])}
     return plan
 
 
@@ -365,6 +392,20 @@ async def async_house_import(hass: Any, plan: dict[str, Any], dry_run: bool = Fa
         except (EditError, NewerFile) as err:
             raise PlanError(f"house3d: {err}") from err
         report["house3d"] = {k: len(v) for k, v in plan["house3d"].items()}
+    if plan["lights"]:
+        from . import ws_common  # noqa: PLC0415
+        from .licence import placement_tier  # noqa: PLC0415
+        if not ws_common._tier_at_least(hass, placement_tier()):
+            raise PlanError("lights: placing a device needs the licence that the lights map's placement needs")
+        floors_known = set(fab.data.get("floors") or {}) | {f["id"] for f in plan["floors"]}
+        for eid, e in plan["lights"].items():
+            if hass.states.get(eid) is None:
+                raise PlanError(f"lights.{eid}: Home Assistant has no such entity")
+            if e["floor_id"] not in floors_known:
+                raise PlanError(f"lights.{eid}: no floor {e['floor_id']}")
+        placed_before = mdl.light_positions_m()
+        report["lights"] = {"moved": sorted(e for e in plan["lights"] if e in placed_before),
+                            "placed": sorted(e for e in plan["lights"] if e not in placed_before)}
     if dry_run:
         return report
     if plan["erase_calibration"]:
@@ -463,6 +504,13 @@ async def async_house_import(hass: Any, plan: dict[str, Any], dry_run: bool = Fa
                                        op="open_edges")
     if walls_norm or walls_gone:
         await fab.async_spatial_update(set_barriers=walls_norm, remove_barrier_ids=walls_gone, op="walls")
+    # Each device's pin, as the lights map's drag sets it: the new spot, its looks and its height as they were.
+    for eid, e in plan["lights"].items():
+        old = mdl.light_positions_m().get(eid) or {}
+        await mdl.async_set_light_position_m(
+            eid, e["x_m"], e["y_m"], e["floor_id"], color=str(old.get("color") or ""), shape=str(old.get("shape") or ""),
+            rotation=float(old.get("rotation") or 0.0), width_cm=old.get("width_cm"), height_cm=old.get("height_cm"),
+            margin_cm=old.get("margin_cm"), label=str(old.get("label") or ""))
     if store3d is not None:
         from .house3d_store import apply_edit  # noqa: PLC0415
         async with store3d.lock:

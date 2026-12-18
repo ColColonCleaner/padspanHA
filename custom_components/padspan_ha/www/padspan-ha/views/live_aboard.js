@@ -259,6 +259,8 @@ const SEEN_R = 0.13, SEEN_MAX = 3, OFF_OP = 0.9;
 const MAGNET_R = 60;                       // with nothing under the finger, the nearest light this near takes the press, px
 const seenK = (b, n) => (b.mat || b.prim === "box" || (b.prim === "sphere" && n > 2) ? 1 : Math.min(SEEN_MAX, Math.max(1, SEEN_R / Math.max(b.sx, b.sz))));
 const NAME_PX = [12, 17];                  // a room's name on screen (px), never under / over
+// A name's canvas: its font size, the sum of its side margins and the step from one line to the next (px).
+const NAME_FONT_PX = 44, NAME_PAD = 28, NAME_LINE_PX = 48;
 // A split level's floor's walls this close to the level's own rooms stand round them (sizeNames).
 const OWN_WALL_M = 0.5;
 // On a wall (?kiosk=1, lights_panel.js _wallOn) the names and the controls
@@ -2051,50 +2053,50 @@ function createSlot(slotKey){
   // room is too small on screen to hold it, or under a floor showing above.
   function labelSprite(text, ext, col){
     if (atlas) return atlasLabel(text, ext, col);
-    const px = 44, c = document.createElement("canvas"), g = c.getContext("2d");
-    const font = `650 ${px}px system-ui, "Segoe UI", Roboto, sans-serif`;
-    g.font = font;
-    c.width = Math.ceil(g.measureText(text).width) + 28; c.height = px + 24;
-    g.font = font;
-    g.textAlign = "center"; g.textBaseline = "middle"; g.lineJoin = "round";
-    g.lineWidth = 10; g.strokeStyle = "rgba(8,12,10,0.86)"; g.strokeText(text, c.width / 2, c.height / 2 + 2);
-    g.fillStyle = "#ffffff"; g.fillText(text, c.width / 2, c.height / 2 + 2);
-    return labelOf(c, px, ext, 1);
+    return nameCanvas(String(text), ext, 0, "rgba(8,12,10,0.86)", "#ffffff", 1);
   }
   /** A room's name as the Atlas writes it: in the room's colour with the
    *  Atlas's dark edge, UPPERCASE and spaced where the theme says. */
   function atlasLabel(text, ext, col){
-    const A = atlas, px = 44, c = document.createElement("canvas"), g = c.getContext("2d");
-    const word = A.upper ? String(text).toUpperCase() : String(text), sp = A.spacing * px, chars = [...word];
-    const font = `650 ${px}px system-ui, "Segoe UI", Roboto, sans-serif`;
-    g.font = font;
-    const ws = chars.map(ch => g.measureText(ch).width), tw = sp ? ws.reduce((a, w) => a + w, 0) + sp * (chars.length - 1) : g.measureText(word).width;
-    c.width = Math.ceil(tw) + 28; c.height = px + 24;
-    g.font = font;
-    g.textBaseline = "middle"; g.lineJoin = "round";
-    const fill = "#" + colorOf(col).getHexString();
-    g.lineWidth = 10; g.strokeStyle = A.nameEdge; g.fillStyle = fill;
-    const y = c.height / 2 + 2;
-    if (!sp) { g.textAlign = "center"; g.strokeText(word, c.width / 2, y); g.fillText(word, c.width / 2, y); }
-    else {
-      g.textAlign = "left";
-      for (const pass of ["stroke", "fill"]) {
-        let x = (c.width - tw) / 2;
-        chars.forEach((ch, i) => { if (pass === "stroke") g.strokeText(ch, x, y); else g.fillText(ch, x, y); x += ws[i] + sp; });
-      }
-    }
-    const sprite = labelOf(c, px, ext, A.nameOp);
+    const A = atlas, word = A.upper ? String(text).toUpperCase() : String(text), fill = "#" + colorOf(col).getHexString();
+    const sprite = nameCanvas(word, ext, A.spacing * NAME_FONT_PX, A.nameEdge, fill, A.nameOp);
     sprite.userData.text = word; sprite.userData.color = fill;
     return sprite;
   }
-  function labelOf(c, px, ext, op){
+  /** A name's sprite: its lines (HOUSE.nameLines: two or more words on two lines) one under the other, each centred,
+   *  edged and filled, each letter `sp` px apart beyond its own width. */
+  function nameCanvas(word, ext, sp, edge, fill, op){
+    const px = NAME_FONT_PX, c = document.createElement("canvas"), g = c.getContext("2d");
+    const font = `650 ${px}px system-ui, "Segoe UI", Roboto, sans-serif`;
+    g.font = font;
+    const lineW = (s) => { const chars = [...s]; return sp ? chars.reduce((a, ch) => a + g.measureText(ch).width, 0) + sp * (chars.length - 1) : g.measureText(s).width; };
+    const lines = HOUSE.nameLines(word, lineW), widths = lines.map(lineW);
+    c.width = Math.ceil(Math.max(...widths)) + NAME_PAD; c.height = px + 24 + (lines.length - 1) * NAME_LINE_PX;
+    g.font = font;
+    g.textBaseline = "middle"; g.lineJoin = "round";
+    g.lineWidth = 10; g.strokeStyle = edge; g.fillStyle = fill;
+    lines.forEach((ln, li) => {
+      const y = c.height / 2 + 2 + (li - (lines.length - 1) / 2) * NAME_LINE_PX;
+      if (!sp) { g.textAlign = "center"; g.strokeText(ln, c.width / 2, y); g.fillText(ln, c.width / 2, y); return; }
+      g.textAlign = "left";
+      const chars = [...ln];
+      for (const pass of ["stroke", "fill"]) {
+        let x = (c.width - widths[li]) / 2;
+        chars.forEach((ch) => { if (pass === "stroke") g.strokeText(ch, x, y); else g.fillText(ch, x, y); x += g.measureText(ch).width + sp; });
+      }
+    });
+    return labelOf(c, px, ext, op, lines.length);
+  }
+  function labelOf(c, px, ext, op, lines = 1){
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
     const m = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, sizeAttenuation: false, opacity: op });
     shellRes.push(tex, m);
     const sp = new THREE.Sprite(m);
     sp.renderOrder = 31;                                     // over the chips too (an outdoor one may sit near a name)
-    sp.userData = { aspect: c.width / c.height, letters: px / c.height, ext, covered: false, behind: false, px: 0, op };
+    // letters: one letter's height, words: the lines' block, pad: the side margins' sum, each over the canvas height.
+    sp.userData = { aspect: c.width / c.height, letters: px / c.height, words: (c.height - 24) / c.height, pad: NAME_PAD / c.height,
+                    lines, ext, covered: false, behind: false, px: 0, op };
     return sp;
   }
   function lit(geo, spec, cast = true, recv = true){
@@ -3769,7 +3771,7 @@ function createSlot(slotKey){
             if (!underRoof(F, _v2) && !behind(_v2, occ, F)) { lbl.position.copy(_v2); u.behind = false; break; }
           }
         }
-        lbl.visible = !quiet && level !== "house" && shownHere("room_names") && !u.covered && !(persp && u.behind) && wPx - 28 * hPx / 68 <= roomPx * 1.15;   // the plan: no wall stands in front
+        lbl.visible = !quiet && level !== "house" && shownHere("room_names") && !u.covered && !(persp && u.behind) && wPx - u.pad * hPx <= roomPx * 1.15;   // the plan: no wall stands in front
         // A room open: the other rooms' names fade with their floors.
         const op = (u.op ?? 1) * (level === "room" && !isOpen(F, li) ? ROOM_FADE : 1);
         if (lbl.material.opacity !== op) lbl.material.opacity = op;
@@ -3866,7 +3868,7 @@ function createSlot(slotKey){
     return out;
   }
   /** How much of a name's or a chip's sprite its words fill. */
-  const nameWord = (l) => ({ sprite: l, tw: 1 - 28 / (l.userData.aspect * 68), th: l.userData.letters });
+  const nameWord = (l) => ({ sprite: l, tw: 1 - l.userData.pad / l.userData.aspect, th: l.userData.words });
   const chipWord = (C) => ({ sprite: C.sprite, tw: C.pillW, th: (READ_C - 8) / READ_C });
   /** The rooms' names, each with the chip under it, then each chip with no
    *  name showing over it: on each other, they move apart on screen
