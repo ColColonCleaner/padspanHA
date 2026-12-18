@@ -58,7 +58,7 @@ def ctl() -> dict:
 
 @pytest.mark.parametrize("prefix,least", [
     ("class:", 1), ("find:", 1), ("zoom:", 1), ("card:", 1), ("flood:", 2), ("lock:", 1), ("door:", 1), ("codes:", 1),
-    ("heights:", 1), ("off:", 1), ("taps:", 5),
+    ("heights:", 1), ("off:", 1), ("taps:", 5), ("poll:", 1),
 ])
 def test_the_controls_harness_covers_each_part(ctl, prefix, least) -> None:
     got = [k for k in ctl["cases"] if k.startswith(prefix)]

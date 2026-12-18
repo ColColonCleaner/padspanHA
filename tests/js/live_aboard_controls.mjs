@@ -930,6 +930,26 @@ await tryCase("off: with a class picked, latches and codes hidden, off and below
     Object.values(out).every(o => Object.values(o).every(Boolean)), out);
 });
 
+// ── poll: a data update never moves the camera (T0389) ─────────────────────
+await tryCase("poll: a data update in a new card keeps the camera where it was left", async () => {
+  const slot = await newSlot("ctl-poll");
+  const fit = S(slot).cam;
+  slot.zoom("in");
+  await settle();
+  const left = S(slot).cam;
+  // The Atlas's 5 s tick: a new card and new records, one light switched.
+  const eid = Object.keys(LBE).find(e => e.startsWith("light."));
+  const lbe = { ...LBE, [eid]: { ...LBE[eid], state: LBE[eid].state === "on" ? "off" : "on", on: !LBE[eid].on } };
+  card(slot, { lightsByEid: lbe });
+  await settle();
+  card(slot, { lightsByEid: { ...lbe } });
+  await settle();
+  const now = S(slot).cam;
+  const same = (a, b) => Math.abs(a.theta - b.theta) < 1e-9 && Math.abs(a.phi - b.phi) < 1e-9 && Math.abs(a.radius - b.radius) < 1e-9
+    && a.target.every((v, i) => Math.abs(v - b.target[i]) < 1e-9);
+  check("poll: a data update in a new card keeps the camera where it was left", !same(fit, left) && same(left, now), { fit, left, now });
+});
+
 // The copies this file keeps of the Atlas's (held equal to the originals by
 // tests/test_live_aboard_controls.py, which reads iso_lights.js itself).
 process.stdout.write(JSON.stringify({ cases, failures, copies: { FLOOD_RIPPLE: MK.FLOOD_RIPPLE, LOCK_LOOK: MK.LOCK_LOOK, DIM_K: MK.DIM_K } }) + "\n", () => process.exit(failures.length ? 1 : 0));   // exit only once the result is written (a pipe holds 64 KiB)
