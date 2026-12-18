@@ -308,8 +308,8 @@ async def test_a_step_added_after_an_upgrade_still_runs() -> None:
     """
     from custom_components.padspan_ha.migrations import (
         AUTOCAL_HYGIENE, BARRIER_IDS, CAL_POINT_FLOORS, DERIVED_PLACEMENT,
-        LIGHTS_TO_METRES, SHEAR_SIGN, TIE_INS_TO_METRES, UNMEASURED_PLACEMENTS,
-        UNREADABLE_PLACEMENTS, WORLD_GAUGE)
+        LIGHTS_TO_METRES, ORPHAN_PLACEMENTS, SHEAR_SIGN, TIE_INS_TO_METRES,
+        UNMEASURED_PLACEMENTS, UNREADABLE_PLACEMENTS, WORLD_GAUGE)
 
     mdl, fab, ms = _scenario()
     ms.data["maps"][0]["lights"] = [{"entity_id": "light.kitchen", "x": 0.5, "y": 0.5}]
@@ -323,7 +323,7 @@ async def test_a_step_added_after_an_upgrade_still_runs() -> None:
     assert stats["steps"] == sorted([AUTOCAL_HYGIENE, BARRIER_IDS, CAL_POINT_FLOORS,
                                      DERIVED_PLACEMENT, LIGHTS_TO_METRES, SHEAR_SIGN,
                                      TIE_INS_TO_METRES, UNREADABLE_PLACEMENTS,
-                                     WORLD_GAUGE, UNMEASURED_PLACEMENTS])
+                                     WORLD_GAUGE, UNMEASURED_PLACEMENTS, ORPHAN_PLACEMENTS])
     assert stats["lights_converted"] == 1
     # ...and the finished step is not repeated.
     assert stats["maps_repaired"] == []
@@ -331,7 +331,7 @@ async def test_a_step_added_after_an_upgrade_still_runs() -> None:
                                      BARRIER_IDS, AUTOCAL_HYGIENE, SHEAR_SIGN,
                                      TIE_INS_TO_METRES, DERIVED_PLACEMENT,
                                      UNREADABLE_PLACEMENTS, WORLD_GAUGE,
-                                     UNMEASURED_PLACEMENTS}
+                                     UNMEASURED_PLACEMENTS, ORPHAN_PLACEMENTS}
 
     again = await async_run_photo_divorce(MagicMock(), mdl, ms, fab, _cal(), migration_backup)
     assert again == {"skipped": True}

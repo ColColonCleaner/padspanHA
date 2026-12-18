@@ -1216,6 +1216,23 @@ class ModelStore:
                      "; the house has no metre scale again" if expect_gauge is not None else "")
         return True
 
+    async def async_forget_map(self, map_id: str) -> bool:
+        """A map was deleted: its placement record and its note of where it stood go too (Projects T0389 A226).
+
+        A placement whose map is gone still counted wherever a reader walks every record: the setup status's "the
+        plan has a scale" (ai_wizard.has_scale) and Health's Map Transforms and Scale Calibration checks. The world
+        gauge stays: it is the house's metre scale, set once, and its source_map_id only names the map it was first
+        measured on. True when anything went, and then the store is saved once."""
+        key = str(map_id)
+        transforms = self.data.get("map_transforms")
+        moved = self.data.get("plans_moved_from")
+        gone = isinstance(transforms, dict) and transforms.pop(key, None) is not None
+        gone = (isinstance(moved, dict) and moved.pop(key, None) is not None) or gone
+        if gone:
+            await self.store.async_save(self.data)
+            _LOGGER.info("Map %s was deleted: its placement went with it.", key)
+        return gone
+
     def has_spatial_model(self) -> bool:
         """Return True if real-world spatial data has been populated."""
         return bool(self.scanner_positions_m() or self.room_geometry_m() or self.beacon_positions_m())

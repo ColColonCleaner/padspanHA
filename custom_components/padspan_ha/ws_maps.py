@@ -573,7 +573,8 @@ async def ws_maps_delete(hass: HomeAssistant, connection, msg) -> None:
     Nothing cascades automatically when a map disappears — calibration
     points, traceback frames, and the settings' hidden_map_ids list all
     hold their own copy of map_id, so each is walked and cleaned up here
-    explicitly before the map record itself is removed. Each cleanup is
+    explicitly before the map record itself is removed. The model store's
+    placement of the map goes right after it (_forget_placement). Each cleanup is
     best-effort (a failure there must never block the delete the user
     actually asked for) except the delete itself, which is the one step
     allowed to fail loudly.
@@ -622,8 +623,20 @@ async def ws_maps_delete(hass: HomeAssistant, connection, msg) -> None:
         pass
 
     await ms.async_delete_map(map_id)
+    try:
+        await _forget_placement(hass, map_id)
+    except Exception:
+        _quiet_error("ws_maps:delete_placement")
     _note_map_deleted(hass, ms, migrated=False)
     connection.send_result(msg["id"], {"ok": True})
+
+
+async def _forget_placement(hass: HomeAssistant, map_id: str) -> None:
+    """The deleted map's placement goes from the model store, after the map itself (Projects T0389 A226). Each
+    caller keeps it best effort, as each cleanup of a delete is: the delete that the user asked for has happened."""
+    mdl = hass.data.get(DOMAIN, {}).get(DATA_MODEL)
+    if mdl is not None and map_id:
+        await mdl.async_forget_map(map_id)
 
 
 def _note_map_deleted(hass: HomeAssistant, ms: Any, migrated: bool) -> None:
@@ -923,6 +936,10 @@ async def ws_maps_delete_migrate(hass: HomeAssistant, connection, msg) -> None:
 
     # --- Delete the source map ---
     await ms.async_delete_map(src_id)
+    try:
+        await _forget_placement(hass, src_id)
+    except Exception:
+        _quiet_error("ws_maps:delete_migrate_placement")
     _note_map_deleted(hass, ms, migrated=True)
 
     connection.send_result(msg["id"], {

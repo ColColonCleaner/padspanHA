@@ -859,6 +859,8 @@ ws_irk:validate_match
 ws_maps:delete_calibration
 ws_maps:delete_migrate_calibration
 ws_maps:delete_migrate_canvas
+ws_maps:delete_migrate_placement
+ws_maps:delete_placement
 ws_maps:delete_settings
 ws_maps:delete_traceback
 ws_maps:fit_suggest
