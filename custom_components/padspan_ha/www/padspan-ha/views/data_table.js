@@ -80,30 +80,38 @@ export function keyValue({ el: mk, rows, attrs = { class: "table kv" } }) {
  *               id and attrs stay as the first call gave them. A row is drawn again only when its sig changed, and
  *               a row that holds the focused control keeps its node until the focus leaves it. A node already in
  *               its place is never moved, so nothing under the pointer is laid out again.
+ *   keepFocus   false: a changed row is drawn again even while it holds the focus (a redraw after a click, where
+ *               the clicked button keeps the focus). Default true.
+ *   sorted      with onSort: the order the caller holds, { key, dir } or null for the rows as given
+ *   onSort      (next) -> void: the caller holds the order and draws the table again. A click on an unsorted column
+ *               gives its first order, a second click the other, a third click null.
  */
 export function sortableTable({ el: mk, id, columns, rows, row, defaultSort = null, attrs = { class: "table" }, empty = "", after = null,
-                                key = null, sig = null, keep = null }) {
+                                key = null, sig = null, keep = null, keepFocus = true, sorted = null, onSort = null }) {
   if (keep && keep.table && typeof keep.refill === "function") {
-    keep.refill({ rows, row, empty, after, key, sig });
+    keep.refill({ rows, row, empty, after, key, sig, keepFocus, sorted, onSort });
     return keep.table;
   }
+  const hostSort = typeof onSort === "function";
   // The caller's element helper arrives as `el` and is called `mk` here: tests/test_frontend_renders.py reads each
   // call by that name as ctx.helpers.el, which this module never takes from ctx.
   const table = mk("table", { ...attrs, "data-table-id": id });
   const tbody = mk("tbody");
   const heads = [];
-  let cur = { rows, row, empty, after, key, sig };
+  let cur = { rows, row, empty, after, key, sig, keepFocus, sorted, onSort };
   const kept = new Map();       // key -> { node, sig }: the rows drawn last
+  const orderNow = () => (hostSort ? cur.sorted || null : sortOf(id, defaultSort));
   const fill = () => {
-    const s = sortOf(id, defaultSort);
+    const s = orderNow();
     const col = s && columns.find(c => c.key === s.key);
-    const sorted = col ? sortRows(cur.rows, col, s.dir) : [...(cur.rows || [])];
+    const inOrder = col ? sortRows(cur.rows, col, s.dir) : [...(cur.rows || [])];
     const emptyRow = () => mk("tr", { "data-table-empty": "" }, mk("td", { colspan: String(columns.length), class: "muted" }, cur.empty));
     if (typeof cur.key === "function") {
-      const active = focusedIn(tbody);
+      const active = cur.keepFocus === false ? null : focusedIn(tbody);
       const want = [], seen = new Set();
-      for (const r of sorted) {
+      for (const r of inOrder) {
         const k = String(cur.key(r)), g = typeof cur.sig === "function" ? String(cur.sig(r)) : null;
+        if (seen.has(k)) { want.push(cur.row(r)); continue; }   // a name twice: the second row is its own, never kept
         seen.add(k);
         const had = kept.get(k);
         let node;
@@ -116,7 +124,7 @@ export function sortableTable({ el: mk, id, columns, rows, row, defaultSort = nu
       layRows(tbody, want);
     } else {
       tbody.innerHTML = "";
-      for (const r of sorted) tbody.appendChild(cur.row(r));
+      for (const r of inOrder) tbody.appendChild(cur.row(r));
       if (!(cur.rows || []).length && cur.empty) tbody.appendChild(emptyRow());
     }
     for (const { c, th, mark } of heads) {
@@ -124,7 +132,7 @@ export function sortableTable({ el: mk, id, columns, rows, row, defaultSort = nu
       th.setAttribute("aria-sort", on ? (s.dir === "desc" ? "descending" : "ascending") : "none");
       mark.textContent = on ? (s.dir === "desc" ? " ▼" : " ▲") : "";
     }
-    if (typeof cur.after === "function") cur.after(tbody, sorted);
+    if (typeof cur.after === "function") cur.after(tbody, inOrder);
   };
   const headRow = mk("tr");
   for (const c of columns) {
@@ -134,8 +142,16 @@ export function sortableTable({ el: mk, id, columns, rows, row, defaultSort = nu
     const th = mk("th", { ...(c.attrs || {}), "data-sort-key": c.key, title: (c.attrs && c.attrs.title) || t("Sort by this column"),
                           style: "cursor:pointer;user-select:none;" + ((c.attrs && c.attrs.style) || "") }, [c.label, mark]);
     th.addEventListener("click", () => {
-      const now = sortOf(id, defaultSort);
-      const dir = now && now.key === c.key ? (now.dir === "desc" ? "asc" : "desc") : (c.first || (c.type === "num" ? "desc" : "asc"));
+      const now = orderNow();
+      const first = c.first || (c.type === "num" ? "desc" : "asc");
+      if (hostSort) {
+        // The caller's order, in three states: the column's first order, the other, then the rows as given.
+        const next = !(now && now.key === c.key) ? { key: c.key, dir: first }
+          : now.dir === first ? { key: c.key, dir: first === "asc" ? "desc" : "asc" } : null;
+        cur.onSort(next);
+        return;
+      }
+      const dir = now && now.key === c.key ? (now.dir === "desc" ? "asc" : "desc") : first;
       _chosen.set(id, { key: c.key, dir });
       fill();
     });
@@ -147,6 +163,7 @@ export function sortableTable({ el: mk, id, columns, rows, row, defaultSort = nu
   fill();
   if (keep) {
     keep.table = table;
+    keep.rows = kept;            // key -> { node, sig }, for a caller that counts or reads its kept rows
     keep.refill = (next) => { cur = next; fill(); };
   }
   return table;

@@ -42,7 +42,7 @@ pytestmark = pytest.mark.skipif(_NODE is None, reason="node is not installed")
 
 def _stage(tmp_path: Path) -> None:
     """Copy the shared lights pipeline and its imports to .mjs, specifiers rewritten."""
-    copy_views(tmp_path, ("lights_map", "iso_lights", "light_codes", "room_color", "editions", "wall_geom"))
+    copy_views(tmp_path, ("lights_map", "iso_lights", "light_codes", "room_color", "editions", "wall_geom", "data_table", "i18n"))
     shutil.copy(_SHIM, tmp_path / "dom_shim.mjs")
 
 

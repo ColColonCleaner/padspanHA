@@ -161,9 +161,45 @@ check("table: a redraw keeps the order the user chose", [...again.querySelectorA
     DT.sortableTable(fopts([{ k: "a", s: "Alpha", v: 1 }, { k: "b", s: "Beta", v: 7 }, { k: "c", s: "Gamma", v: 3 }]));
     const redrawn = trs(tf)[1] !== held && txt(trs(tf)[1]).includes("7");
     check("keep: a row holding the focused control keeps its node, and is drawn again once the focus leaves", kept && redrawn, { kept, redrawn });
+    // keepFocus false: a redraw after a click draws the changed row again, though its clicked button keeps the focus.
+    const held2 = trs(tf)[1];
+    screen.activeElement = held2.querySelector("td");
+    DT.sortableTable({ ...fopts([{ k: "a", s: "Alpha", v: 1 }, { k: "b", s: "Beta", v: 8 }, { k: "c", s: "Gamma", v: 3 }]), keepFocus: false });
+    check("keep: with keepFocus false, a changed row is drawn again while it holds the focus",
+      trs(tf)[1] !== held2 && txt(trs(tf)[1]).includes("8"));
+    screen.activeElement = null;
   } finally {
     if (hadRoot === undefined) delete proto.getRootNode; else proto.getRootNode = hadRoot;
   }
+}
+
+// ── hostsort ──────────────────────────────────────────────────────────────
+// The caller holds the order (sorted, onSort), as the Lights index's hosts do: three states, and no order of its own.
+{
+  DT.resetSorts();
+  const hcols = [{ key: "s", label: "Name", get: r => r.s, first: "asc" }, { key: "v", label: "Value", get: r => r.v, type: "num", first: "asc" }];
+  const R = [{ s: "Gamma", v: 105 }, { s: "Alpha", v: 9 }, { s: "Beta", v: 68 }];
+  let asked = "unset";
+  const draw = (sorted) => DT.sortableTable({ el, id: "test-host", columns: hcols, rows: R, row: r => el("tr", {}, [el("td", {}, r.s)]),
+    sorted, onSort: (next) => { asked = next; } });
+  const names = (t) => [...t.querySelectorAll("td")].map(td => td.textContent).join("|");
+  const head = (t, k) => [...t.querySelectorAll("th")].find(n => n.getAttribute("data-sort-key") === k);
+  let tb = draw(null);
+  check("hostsort: with no order the rows stay as given", names(tb) === "Gamma|Alpha|Beta");
+  head(tb, "v").click();
+  const click1 = asked;
+  tb = draw(click1);
+  const asc = names(tb);
+  head(tb, "v").click();
+  const click2 = asked;
+  tb = draw(click2);
+  const desc = names(tb);
+  head(tb, "v").click();
+  const click3 = asked;
+  check("hostsort: a click asks for the first order, then the other, then none, in numeric order",
+    JSON.stringify(click1) === '{"key":"v","dir":"asc"}' && asc === "Alpha|Beta|Gamma" && JSON.stringify(click2) === '{"key":"v","dir":"desc"}'
+    && desc === "Gamma|Beta|Alpha" && click3 === null, { click1, asc, click2, desc, click3 });
+  check("hostsort: the table keeps no order of its own", DT.sortOf("test-host", null) === null);
 }
 
 // ── marks ────────────────────────────────────────────────────────────────────

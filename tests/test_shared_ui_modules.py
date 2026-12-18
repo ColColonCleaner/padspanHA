@@ -31,7 +31,7 @@ def run() -> dict:
 
 
 @pytest.mark.parametrize("prefix", ["format:", "live:", "moment:", "sort:", "table:", "ask:", "calpoints:", "marks:",
-                                    "readings:", "keep:"])
+                                    "readings:", "keep:", "hostsort:"])
 def test_the_harness_covers_each_part(run, prefix) -> None:
     got = {k: v for k, v in run["cases"].items() if k.startswith(prefix)}
     assert got, f"no {prefix} case ran: {sorted(run['cases'])}"

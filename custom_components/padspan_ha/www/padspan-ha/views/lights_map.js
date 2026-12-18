@@ -53,6 +53,12 @@ const FIT = await import(`./atlas_fit.js${new URL(import.meta.url).search}`)
 // load, each question answers no, so nothing unlocks, arms or changes.
 const ASK = await import(`./ask.js${new URL(import.meta.url).search}`)
   .catch(err => { console.warn("PadSpan: ask failed to load", err); return { overlayAsk: async () => false }; });
+// The shared table (views/data_table.js, T0389): the Lights index. Missing, the rows in a plain table, unsorted.
+const DT = await import(`./data_table.js${new URL(import.meta.url).search}`)
+  .catch(err => {
+    console.warn("PadSpan: data_table failed to load", err);
+    return { sortableTable: ({ el: mk, rows, row, attrs }) => mk("table", attrs || {}, [mk("tbody", {}, (rows || []).map(row))]) };
+  });
 // The zoom limit and step of every 2D map (views/pan_zoom.js, T0389). Optional: missing, the same numbers.
 const PZ = await import(`./pan_zoom.js${new URL(import.meta.url).search}`)
   .catch(() => ({ MAX_SCALE: 20, ZOOM_STEP: 1.2 }));
@@ -6440,63 +6446,36 @@ export function buildLightsTable(hostIn, lights){
     // this exact sort key until fixed by hand, separately, the same day).
     ["state", t("State"), (l) => { const sw = stateWordOf(l, host.floodLatches, host.doorInvertByEid); return sw ? sw.sortValue : (l.state === "on" ? 1 : 0); }],
   ];
+  // The shared table (views/data_table.js): the hosts hold the order (host.tableSort, host.onTableSort as a plain
+  // setter), and the table asks for it in three states. Kept (host.keepTable), a row is drawn again only when what it
+  // is built from changed: its device, field for field, and its state word, which reads the clock. A row holding the
+  // focused control stays only on the poll's update (host.keepFocused).
   // cls: lv-narrow / lv-slim / lv-phone, a column that steps aside when the index is
   // narrower than 480px (lv-narrow) / 360px (lv-slim, lv-phone) (styles.css .lv-index).
-  const th = (key, label, extraStyle, cls) => {
-    if (!key || !host.onTableSort) return el("th", { class: cls || "", style: extraStyle || "" }, label);
-    const active = sortState && sortState.column === key;
-    const arrow = active ? (sortState.dir === "asc" ? " ▲" : " ▼") : "";
-    return el("th", {
-      class: cls || "",
-      style: `cursor:pointer;user-select:none;${extraStyle || ""}`,
-      title: t("Sort by {column}", { column: label }),
-      onclick: () => {
-        const next = !active ? { column: key, dir: "asc" }
-          : sortState.dir === "asc" ? { column: key, dir: "desc" }
-          : null;
-        host.onTableSort(next);
-      },
-    }, label + arrow);
+  const sortable = typeof host.onTableSort === "function";
+  const col = (key, label, style, cls) => {
+    const c = COLUMNS.find(([k]) => k === key);
+    const attrs = { ...(cls ? { class: cls } : {}), ...(style ? { style } : {}), ...(sortable ? { title: t("Sort by {column}", { column: label }) } : {}) };
+    return { key, label, first: "asc", ...(sortable ? { get: c[2] } : {}), attrs };
   };
   // An empty Type column (no override control: below Pro) steps aside with
   // Health and Brand; the Pro pulldown only on a phone, so it stays in the
   // desktop builder's 440px column.
   const typeNarrow = host.onTypeOverride ? "lv-phone" : "lv-narrow";
-  const tbl = reuse ? null : el("table", { class: "table lv-table", style: "width:100%" });
-  if (tbl) tbl.appendChild(el("thead", {}, el("tr", {}, [
-    th("code", t("Code")),
-    th("name", "Light"),
-    th("room", t("Room")),
-    th("health", "Health", "text-align:center", "lv-slim"),
-    th("brand", t("Brand"), "", "lv-narrow"),
-    th("state", t("State")),
-    th(null, t("Type"), "text-align:center", typeNarrow),
-    th(null, t("Map"), "width:60px;text-align:center"),
-  ])));
-  const tbody = reuse ? keep.tbody : el("tbody");
+  const columns = [
+    col("code", t("Code")),
+    col("name", "Light"),
+    col("room", t("Room")),
+    col("health", "Health", "text-align:center", "lv-slim"),
+    col("brand", t("Brand"), "", "lv-narrow"),
+    col("state", t("State")),
+    { key: "type", label: t("Type"), attrs: { class: typeNarrow, style: "text-align:center" } },
+    { key: "map", label: t("Map"), attrs: { style: "width:60px;text-align:center" } },
+  ];
   const placements = (host.model && host.model.light_positions_m) || {};
-  if (sortState) {
-    const key = COLUMNS.find(([k]) => k === sortState.column)[2];
-    const dir = sortState.dir === "asc" ? 1 : -1;
-    lights = [...filtered].sort((a, b) => {
-      const av = key(a), bv = key(b);
-      return av < bv ? -dir : av > bv ? dir : 0;
-    });
-  } else {
-    lights = filtered;
-  }
   const selected = host.selectedEids || null;
   const queued = host.placeQueue || null;
-  // Kept: each row with what it was built from (its device, field for field,
-  // and its state word, which reads the clock).
-  const rowsNow = keep ? new Map() : null, rowsOut = [];
-  for (const l of lights) {
-    let rowSig = null;
-    if (keep) {
-      rowSig = JSON.stringify([l, stateWordOf(l, host.floodLatches, host.doorInvertByEid) || null]);
-      const old = reuse && !rowsNow.has(l.entity_id) ? keep.rows.get(l.entity_id) : null;
-      if (old && (old.sig === rowSig || holds(old.row))) { rowsNow.set(l.entity_id, old); rowsOut.push(old.row); continue; }
-    }
+  const buildRow = (l) => {
     const on = l.isLock ? l.state === "locked" : l.state === "on";
     const isHidden = hidden.has(l.entity_id);
     // A row filtered out by the layer chips dims like its marker does; a
@@ -6881,18 +6860,23 @@ export function buildLightsTable(hostIn, lights){
       row.addEventListener("pointercancel", lpCancel);
       row.addEventListener("contextmenu", (e) => e.preventDefault());
     }
-    if (keep && !rowsNow.has(l.entity_id)) rowsNow.set(l.entity_id, { sig: rowSig, row });
-    if (reuse) rowsOut.push(row); else tbody.appendChild(row);
-  }
-  if (reuse) layChildren(tbody, rowsOut);
-  else {
-    tbl.appendChild(tbody);
-    // A row still too wide for a narrow card (the builder's buttons) scrolls
-    // here, inside the card, never the page (styles.css .lv-index).
-    root.appendChild(el("div", { class: "lv-tblwrap" }, tbl));
-  }
+    return row;
+  };
+  // A new card takes a new table; a kept card fills its own table again.
+  if (keep && !reuse) keep.table = {};
+  const tbl = DT.sortableTable({ el, id: "lights-index", columns, rows: filtered, row: buildRow,
+    attrs: { class: "table lv-table", style: "width:100%" },
+    key: (l) => l.entity_id,
+    sig: keep ? (l) => JSON.stringify([l, stateWordOf(l, host.floodLatches, host.doorInvertByEid) || null]) : null,
+    keep: keep ? keep.table : null, keepFocus: !!(reuse && hostIn.keepFocused),
+    sorted: sortState ? { key: sortState.column, dir: sortState.dir } : null,
+    onSort: sortable ? (next) => host.onTableSort(next ? { column: next.key, dir: next.dir } : null) : null });
+  const tbody = tbl.querySelector("tbody");
+  // A row still too wide for a narrow card (the builder's buttons) scrolls
+  // here, inside the card, never the page (styles.css .lv-index).
+  if (!reuse) root.appendChild(el("div", { class: "lv-tblwrap" }, tbl));
   if (keep) {
-    Object.assign(keep, { root, sig, model: hostIn.model, tbody, rows: rowsNow });
+    Object.assign(keep, { root, sig, model: hostIn.model, rows: keep.table.rows });
     if (!reuse) Object.assign(keep, { top, headSig });
   }
   // Map → index: selecting a marker brings its row into view (the builder
