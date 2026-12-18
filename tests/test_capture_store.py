@@ -145,6 +145,26 @@ async def test_the_header_is_line_one_and_frames_follow(tmp_path) -> None:
     assert cap._session["names"].get("k1") == "Office Phone"
 
 
+async def test_a_frame_carries_the_drawn_height_of_a_3d_place(tmp_path) -> None:
+    """The trained model's place is 3D (Projects T0389 A199), so a capture keeps its height above its floor as `mz`,
+    and a 3D score of the drawn marks needs no replay. A place with no height, the spatial solve's, has no `mz`."""
+    cap = _make_store(tmp_path)
+    await cap.async_load()
+    sid = await _start(cap, ["S1"])
+    flat = _obj("k1")
+    tall = {**_obj("k2", addr="AA:BB:CC:00:00:02"), "z_m": 1.234}
+    cap.record_frame({"k1": flat, "k2": tall},
+                     {"AA:BB:CC:00:00:01": {"S1": -60.0}, "AA:BB:CC:00:00:02": {"S1": -61.0}}, {},
+                     {"S1": "Office"}, {"S1": "main"},
+                     poll_s=5.0, vote_window=4, vote_threshold=3,
+                     pinned={}, coord=FakeCoord(), now=T0 + 5)
+    await cap.async_flush(now=T0 + 5)
+    frame = [x for x in _lines(cap, sid) if x["t"] == "f"][0]
+    by_key = {o["k"]: o for o in frame["o"]}
+    assert by_key["k2"]["mz"] == 1.234 and by_key["k2"]["mf"] == "main"
+    assert "mz" not in by_key["k1"]
+
+
 async def test_a_flush_appends_and_never_rewrites(tmp_path) -> None:
     """Append-only is the whole reason traceback stopped killing SD cards."""
     cap = _make_store(tmp_path)

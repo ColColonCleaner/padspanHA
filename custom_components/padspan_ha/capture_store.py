@@ -568,6 +568,10 @@ class CaptureStore:
             rec["mx"] = _round(obj["x_m"], 3)
             rec["my"] = _round(obj["y_m"], 3)
             rec["mf"] = str(obj.get("floor_id") or "")
+            # The trained model's place is 3D: its height above that floor (Projects T0389 A199).
+            mz = obj.get("z_m")
+            if isinstance(mz, (int, float)) and not isinstance(mz, bool):
+                rec["mz"] = _round(mz, 3)
         if obj.get("knn_confidence") is not None:
             rec["q"] = _round(obj["knn_confidence"], 2)
         if key in pinned:

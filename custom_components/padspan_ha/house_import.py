@@ -11,14 +11,15 @@ plan file is JSON under Home Assistant's config folder:
     {"erase_calibration": true,
      "move": {"<floor id>": [a, b, c, d, e, f]},
      "maps": [{"map_id": "<id of a map to keep>" | absent, "floor_id": "...", "name": "...",
-               "image": "<path under the config folder, for a new map>",
+               "image": "<path under the config folder: a new map's image, or a kept map's new image>",
                "placement": {"origin_x_m", "origin_y_m", "scale_x_m", "scale_y_m", "rotation_rad", "shear_rad"}}],
      "floors": [{"id": "...", "base_elevation_m": 0.0, "floor_to_floor_m": 2.63}],
      "rooms": {"<floor id>": {"<room>": [[x, y], ...]}}}
 
 The steps run in this order: erase the calibration points; move each receiver, pinned beacon, light and wall on a
-floor by that floor's affine map, x' = a x + b y + c and y' = d x + e y + f; place each kept map again, then add each
-new map and place it; set the floor heights; then replace each listed floor's rooms with the file's rooms. A dry run
+floor by that floor's affine map, x' = a x + b y + c and y' = d x + e y + f; place each kept map again, after a new
+image where the entry gives one, as the panel's Replace Image does; then add each new map and place it; set the floor
+heights; then replace each listed floor's rooms with the file's rooms. A dry run
 checks the file and counts what each step would change, and writes nothing.
 """
 
@@ -153,7 +154,7 @@ async def async_house_import(hass: Any, plan: dict[str, Any], dry_run: bool = Fa
             raise PlanError(f"map {m['map_id']}: no such map")
     images: dict[str, tuple[bytes, int, int]] = {}
     for m in plan["maps"]:
-        if not m["map_id"]:
+        if m["image"]:
             path = resolve_config_file(hass.config.config_dir, m["image"])
             raw = await hass.async_add_executor_job(path.read_bytes)
             images[m["image"]] = (raw, *_png_size(raw))
@@ -164,6 +165,8 @@ async def async_house_import(hass: Any, plan: dict[str, Any], dry_run: bool = Fa
         "calibration_points": len((cal.data or {}).get("points") or []) if plan["erase_calibration"] else 0,
         "moved": move_placed(json.loads(json.dumps(fab.data)), plan["move"]),
         "maps_kept": [m["map_id"] for m in plan["maps"] if m["map_id"]],
+        "maps_new_image": [{"map_id": m["map_id"], "size": images[m["image"]][1:]}
+                           for m in plan["maps"] if m["map_id"] and m["image"]],
         "maps_added": [{"name": m["name"], "floor_id": m["floor_id"], "size": images[m["image"]][1:]}
                        for m in plan["maps"] if not m["map_id"]],
         "floors": plan["floors"],
@@ -179,6 +182,16 @@ async def async_house_import(hass: Any, plan: dict[str, Any], dry_run: bool = Fa
         await fab.store.async_save(fab.data)
     for m in plan["maps"]:
         if not m["map_id"]:
+            continue
+        if m["image"]:
+            # As the panel's Replace Image: the new picture, then the model's own recompute. A picture of another
+            # shape leaves the map with no placement, and the measured write then gives it the plan's.
+            raw, w, h = images[m["image"]]
+            updated = await ms.async_replace_image(m["map_id"], base64.b64encode(raw).decode("ascii"), w, h, None,
+                                                   skip_frac_renorm=True)
+            await mdl.async_recompute_transform_for_map(m["map_id"], updated, ms)
+        if not mdl.map_transform(m["map_id"]):
+            await async_write_measured_transform(hass, m["map_id"], {**m["placement"], "floor_id": m["floor_id"]})
             continue
         res = await mdl.async_reanchor_map(m["map_id"], ms.get_map(m["map_id"]), cal, **m["placement"])
         if not res.get("ok"):
@@ -204,6 +217,7 @@ async def async_house_import(hass: Any, plan: dict[str, Any], dry_run: bool = Fa
                 raise PlanError(f"room {room} on {fl}: {res.get('error')}")
     for map_dict in ms.list_maps():
         await mdl.async_rederive_map_fracs(map_dict["id"], map_dict)
+        await cal.async_remap_from_metres(map_dict["id"])
     await ms.store.async_save(ms.data)
     return report
 

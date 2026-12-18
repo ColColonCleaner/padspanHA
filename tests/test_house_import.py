@@ -74,6 +74,10 @@ class _Cal:
         self.data = {"points": []}
         return 2
 
+    async def async_remap_from_metres(self, map_id):
+        self.log.append(("cal.remap", map_id))
+        return 0
+
 
 class _Fab:
     def __init__(self, log):
@@ -96,6 +100,17 @@ class _Fab:
 class _Model:
     def __init__(self, log):
         self.log = log
+        self.transforms = {"m_up": dict(PLACE), "m_down": dict(PLACE)}
+        self.drop_on_recompute: set = set()
+
+    def map_transform(self, map_id):
+        return self.transforms.get(map_id)
+
+    async def async_recompute_transform_for_map(self, map_id, map_dict, maps_store):
+        self.log.append(("mdl.recompute", map_id))
+        if map_id in self.drop_on_recompute:          # a picture of another shape: the placement goes
+            self.transforms.pop(map_id, None)
+        return True
 
     async def async_reanchor_map(self, map_id, map_dict, cal, **place):
         self.log.append(("mdl.reanchor", map_id, place))
@@ -125,6 +140,10 @@ class _Maps:
 
     def list_maps(self):
         return list(self.data["maps"])
+
+    async def async_replace_image(self, map_id, png_base64, width, height, crop=None, skip_frac_renorm=False):
+        self.log.append(("maps.replace", map_id, width, height, skip_frac_renorm, len(png_base64) > 0))
+        return self.get_map(map_id)
 
     async def async_add_map(self, name, filename, mime, width, height, png_base64, floor_id):
         self.log.append(("maps.add", name, filename, mime, width, height, floor_id, len(png_base64) > 0))
@@ -220,7 +239,8 @@ def test_the_import_writes_each_step_in_order(tmp_path) -> None:
     kinds = [e[0] for e in log]
     assert kinds == ["cal.clear_all", "fab.save", "mdl.reanchor", "maps.add", "measure", "mdl.floors",
                      "mdl.remove_room", "fab.correct_room", "fab.correct_room",
-                     "mdl.rederive", "mdl.rederive", "mdl.rederive", "maps.save"]
+                     "mdl.rederive", "cal.remap", "mdl.rederive", "cal.remap", "mdl.rederive", "cal.remap",
+                     "maps.save"]
     saved = log[1][1]
     assert saved["scanner_positions_m"]["rx1"]["x_m"] == pytest.approx(1.9948)
     assert log[2] == ("mdl.reanchor", "m_up", PLACE)
@@ -229,6 +249,32 @@ def test_the_import_writes_each_step_in_order(tmp_path) -> None:
     assert log[6] == ("mdl.remove_room", "Living Room")
     assert ("fab.correct_room", "outside", "Garage", [[6.5, 15.3], [16.1, 15.3], [16.1, 23.2], [6.5, 23.2]]) in log
     assert rep["maps_added_ids"] == ["m_new"]
+
+
+def test_a_kept_map_takes_a_new_image_and_the_plan_placement_whatever_its_shape(tmp_path) -> None:
+    """A kept map with an image gets that picture as the panel's Replace Image gives it, and then the plan's
+    placement: re-anchored while the model kept a placement, or written as a measured one where a picture of another
+    shape left the map with none."""
+    log: list = []
+    hass, _reg = _hass(tmp_path, log)
+    hass.log = log
+    (tmp_path / "padspan_ha" / "import" / "up.png").write_bytes(_png(30, 40))
+    (tmp_path / "padspan_ha" / "import" / "down.png").write_bytes(_png(31, 40))
+    hass.data[DOMAIN][DATA_MODEL].drop_on_recompute = {"m_down"}
+    plan = _plan(erase_calibration=False, move={}, floors=[], rooms={},
+                 maps=[{"map_id": "m_up", "floor_id": "upstairs", "image": "padspan_ha/import/up.png",
+                        "placement": PLACE},
+                       {"map_id": "m_down", "floor_id": "downstairs", "image": "padspan_ha/import/down.png",
+                        "placement": dict(PLACE, origin_x_m=-0.055, scale_x_m=8.65)}])
+    dry = _run(HI.async_house_import(hass, HI.parse_plan(plan), dry_run=True))
+    assert dry["maps_new_image"] == [{"map_id": "m_up", "size": (30, 40)}, {"map_id": "m_down", "size": (31, 40)}]
+    assert log == []
+    _run(HI.async_house_import(hass, HI.parse_plan(plan), dry_run=False))
+    assert log[:6] == [("maps.replace", "m_up", 30, 40, True, True), ("mdl.recompute", "m_up"),
+                       ("mdl.reanchor", "m_up", PLACE),
+                       ("maps.replace", "m_down", 31, 40, True, True), ("mdl.recompute", "m_down"),
+                       ("measure", "m_down", {**dict(PLACE, origin_x_m=-0.055, scale_x_m=8.65),
+                                              "floor_id": "downstairs"})]
 
 
 def test_a_kept_map_that_does_not_exist_stops_the_import_before_any_write(tmp_path) -> None:
