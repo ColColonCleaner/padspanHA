@@ -10,7 +10,8 @@ they and the code disagree, so they describe the version they ship with.
 
 PadSpan makes entities only for devices you have **named** in PadSpan (a label on a Bluetooth
 address, a phone or watch named through its key, or an iBeacon). The thousands of unnamed devices a
-house hears get none.
+house hears get none, and neither does a receiver's own beacon: it is an anchor for positioning, and
+PadSpan keeps it out of sight.
 
 Each named device is a Home Assistant device with PadSpan's name for it. Its entities take their ids
 from that name the way Home Assistant always does: lower case, with spaces and marks as `_`. A tag

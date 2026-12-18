@@ -48,6 +48,7 @@ from .subzones import SubzoneEntityMixin, async_setup_entities as _subzone_entit
 from .quiet_errors import note as _quiet_error
 from .device_detail import own_device_name
 from .instance import INSTANCE_SENSORS, instance_device_info
+from .receiver_beacons import is_receiver_beacon_key
 
 # A PadSpan device names its Bluetooth address as a device connection. Before
 # Home Assistant 2026.8 the device registry matched connections across ALL
@@ -122,7 +123,7 @@ async def async_setup_entry(
         # Only labelled objects can have entities: sorting the whole street
         # every poll was wasted work (issue #91).
         items = sorted(
-            ((k, o) for k, o in coordinator.data.items() if _should_track(o)),
+            ((k, o) for k, o in coordinator.data.items() if _should_track(o, k)),
             key=lambda kv: kv[1].get("age_s") if isinstance(kv[1].get("age_s"), (int, float)) else 999999,
         )
         by_label: dict[str, list[tuple[str, str]]] = {}
@@ -139,7 +140,7 @@ async def async_setup_entry(
             return isinstance(age, (int, float)) and (not isinstance(old_age, (int, float)) or age < old_age)
 
         for key, obj in items:
-            if not _should_track(obj):
+            if not _should_track(obj, key):
                 continue
             label = obj["user_label"]
             if label in label_sensors:
@@ -242,9 +243,11 @@ class PadSpanInstanceSensor(SensorEntity):
         self._attr_native_value, self._attr_extra_state_attributes = self._reader(self.hass)
 
 
-def _should_track(obj: dict[str, Any]) -> bool:
-    """Only create entities for BLE objects the user has explicitly labelled."""
-    return obj.get("kind") in ("ble", "private_ble", "ibeacon") and bool(obj.get("user_label"))
+def _should_track(obj: dict[str, Any], key: str = "") -> bool:
+    """Only create entities for BLE objects the user has explicitly labelled. A receiver's own beacon gets none: it
+    is an anchor for positioning that the panel hides, by the operator's choice (Projects T0389 A228)."""
+    return (obj.get("kind") in ("ble", "private_ble", "ibeacon") and bool(obj.get("user_label"))
+            and not is_receiver_beacon_key(str(key or obj.get("key") or "")))
 
 
 def _device_uid(obj: dict[str, Any]) -> str:

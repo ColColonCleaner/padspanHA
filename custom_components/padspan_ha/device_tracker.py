@@ -38,6 +38,7 @@ from .entity_identity import alternates_of, kept_device_info, pick_uid_key, regi
 from .presence_rules import device_away_timeout_s, is_away
 from .quiet_errors import note as _quiet_error
 from .device_detail import own_device_name
+from .receiver_beacons import is_receiver_beacon_key
 
 # HA's own constant, with a literal fallback so an import change upstream
 # cannot silently turn the away state back into "unknown".
@@ -47,6 +48,12 @@ except ImportError:  # pragma: no cover
     STATE_NOT_HOME = "not_home"
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def _labelled(key: str, obj: Any) -> bool:
+    """An object that a tracker may follow: one with a label. A receiver's own beacon gets none: it is an anchor for
+    positioning that the panel hides, by the operator's choice (Projects T0389 A228)."""
+    return isinstance(obj, dict) and bool(obj.get("user_label")) and not is_receiver_beacon_key(str(key or ""))
 
 try:
     from homeassistant.components.device_tracker import SourceType, TrackerEntity
@@ -100,8 +107,7 @@ async def async_setup_entry(
         # Everything below needs a label: sorting the whole street every poll
         # was wasted work (issue #91).
         items = sorted(
-            ((k, o) for k, o in coordinator.data.items()
-             if isinstance(o, dict) and o.get("user_label")),
+            ((k, o) for k, o in coordinator.data.items() if _labelled(k, o)),
             key=lambda kv: kv[1].get("age_s") if isinstance(kv[1].get("age_s"), (int, float)) else 999999,
         )
         for key, obj in items:

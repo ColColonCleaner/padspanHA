@@ -119,6 +119,19 @@ def test_an_auto_point_never_carries_a_generic_beacon_name():
     assert is_receiver_beacon(RX[2]) and not is_receiver_beacon("ble:AA:BB:CC:DD:EE:01")
 
 
+def test_a_receiver_beacon_makes_no_home_assistant_entity():
+    """The operator's choice in A228: `No entities`. The label stays (the capture and the traceback read it)."""
+    from custom_components.padspan_ha.device_tracker import _labelled
+    from custom_components.padspan_ha.sensor import _should_track
+    kiosk = {"kind": "ibeacon", "user_label": GENERIC}
+    tag = {"kind": "ibeacon", "user_label": "Keys"}
+    assert not _should_track(kiosk, RX[1]) and not _labelled(RX[1], kiosk)
+    assert not _should_track({**kiosk, "key": RX[0]}), "the object's own key counts where the caller gives none"
+    other = "ibeacon:426c7565-4368-6172-6d42-6561636f6e73:3838:4949"
+    assert _should_track(tag, other) and _labelled(other, tag)
+    assert not _should_track({"kind": "ibeacon"}, other) and not _labelled(other, {"kind": "ibeacon"})
+
+
 def test_a_generic_beacon_label_loses_to_the_receivers_name():
     obj = {"user_label": GENERIC, "best_name": "LKiosk - Kitchen's own beacon", "name_source": "receiver"}
     assert own_device_name(obj, "x") == "LKiosk - Kitchen's own beacon"
