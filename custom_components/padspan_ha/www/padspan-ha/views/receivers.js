@@ -155,6 +155,12 @@ function _openPlacement(ctx, row) {
     title: row.placed ? t("Move: {name}", { name }) : t("Place: {name}", { name }) }));
 }
 
+// After a Save: the page's table part drawn again in place (render sets it), else the page.
+function _redrawTable(ctx) {
+  const st = ctx.state._receivers;
+  if (st && typeof st.redraw === "function") st.redraw(); else ctx.actions.renderRooms();
+}
+
 const INPUT = "width:68px;background:var(--ps-ground);border:1px solid var(--ps-sage-line);color:var(--ps-text);padding:5px 7px;border-radius:8px;font-size:12px";
 
 // Height: the same command, payload, limits, 2.4 m default, lock and
@@ -206,7 +212,7 @@ function _heightCell(ctx, el, row, editable) {
       if (ts) TSP.tuneRelease(ts);
       zBtn.disabled = false;
     }
-    ctx.actions.renderRooms();
+    _redrawTable(ctx);
   });
   return el("span", { class: "rx-edit" }, [zInp, zBtn]);
 }
@@ -234,7 +240,7 @@ function _offsetCell(ctx, el, row, editable) {
     } finally {
       btn.disabled = false;
     }
-    ctx.actions.renderRooms();
+    _redrawTable(ctx);
   });
   return el("span", { class: "rx-edit" }, [inp, el("span", { class: "muted" }, "dB"), btn]);
 }
@@ -283,14 +289,12 @@ export function render(ctx) {
     return root;
   }
 
-  const problemsN = rows.filter(r => r.status.level !== "ok").length;
-  const shown = viewRows(rows, st);
   const filt = el("input", { type: "checkbox", id: "rxProblems", style: "width:16px;height:16px" });
   filt.checked = !!st.problems;
-  filt.addEventListener("change", () => { st.problems = filt.checked; ctx.actions.renderRooms(); });
+  filt.addEventListener("change", () => { st.problems = filt.checked; fill(); });
+  const summary = el("span", { class: "muted" });
   const bar = el("div", { class: "rx-bar" }, [
-    el("span", { class: "muted" }, tn(rows.length, "{n} receiver", "{n} receivers") + " · " +
-      (problemsN ? tn(problemsN, "{n} needs attention", "{n} need attention") : t("all reporting normally"))),
+    summary,
     el("label", { for: "rxProblems", class: "rx-filter" }, [filt, el("span", {}, t("Problems only"))]),
   ]);
 
@@ -324,19 +328,40 @@ export function render(ctx) {
     ]);
   };
 
-  const card = el("div", { class: "card" }, [bar]);
-  if (!shown.length) {
-    card.appendChild(el("div", { class: "muted", style: "font-size:12px;padding:10px 2px", "data-rx-none": "1" },
-      t("No problems: every receiver is reporting normally.")));
-  } else {
-    // The shared sortable table (T0389): a header click sorts the rows in place, with no page redraw, and the order
-    // stays until the page reloads. By name before any click, as before.
-    card.appendChild(el("div", { class: "table-wrap rx-wrap" }, DT.sortableTable({
+  // The table is a part of its own (T0389 Plan step 6): a Save and Problems only draw it again from the current data,
+  // in place, with no page redraw. A row that did not change keeps its node (views/data_table.js keep), so a field
+  // in another row keeps what is typed in it. The shared sortable table: a header click sorts the rows in place, and
+  // the order stays until the page reloads. By name before any click, as before.
+  const body = el("div", {});
+  const card = el("div", { class: "card" }, [bar, body]);
+  const tableKeep = {};
+  let wrap = null, none = null;
+  const fill = () => {
+    const now = receiverRows(ctx.state);
+    if (!now.length) { ctx.actions.renderRooms(); return; }     // no receivers left: that page is drawn whole
+    const problemsN = now.filter(r => r.status.level !== "ok").length;
+    summary.textContent = tn(now.length, "{n} receiver", "{n} receivers") + " · " +
+      (problemsN ? tn(problemsN, "{n} needs attention", "{n} need attention") : t("all reporting normally"));
+    const shown = viewRows(now, st);
+    if (!shown.length) {
+      if (wrap && wrap.parentNode === body) body.removeChild(wrap);
+      if (!none) none = el("div", { class: "muted", style: "font-size:12px;padding:10px 2px", "data-rx-none": "1" },
+        t("No problems: every receiver is reporting normally."));
+      if (none.parentNode !== body) body.appendChild(none);
+      return;
+    }
+    if (none && none.parentNode === body) body.removeChild(none);
+    const table = DT.sortableTable({
       el, id: "receivers", rows: shown, row: rowOf, attrs: { class: "table rx-table" },
       defaultSort: { key: "name", dir: "asc" },
       columns: cols.map(([key, label]) => ({ key, label, ...SORT_GETS[key] })),
-    })));
-  }
+      key: (r) => r.source, sig: (r) => JSON.stringify(r), keep: tableKeep,
+    });
+    if (!wrap) wrap = el("div", { class: "table-wrap rx-wrap" }, table);
+    if (wrap.parentNode !== body) body.appendChild(wrap);
+  };
+  st.redraw = fill;
+  fill();
   root.appendChild(card);
   return root;
 }
