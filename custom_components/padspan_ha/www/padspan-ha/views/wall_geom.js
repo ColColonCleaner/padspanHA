@@ -241,6 +241,8 @@ export function nearestRoomEdge(roomGeometry, floorId, px, py) {
 // metres), or null when it has fewer than three.
 // The corners are the 3D house's (cleanPoly): no doubled point, and a last corner
 // beside the first is the first, so a hand-drawn room has no edge of a centimetre.
+// A last corner where the outline turns square on to the first is a step of the
+// outline, and stays (Projects T0389 A239: a 15 cm step became a slanted wall).
 export function closedOutline(points_m) {
   const pts = [];
   for (const p of points_m || []) {
@@ -248,11 +250,20 @@ export function closedOutline(points_m) {
     if (!Number.isFinite(q[0]) || !Number.isFinite(q[1])) continue;
     if (!pts.length || _gap(pts[pts.length - 1], q) > 0.02) pts.push(q);
   }
-  while (pts.length > 3 && _gap(pts[0], pts[pts.length - 1]) < 0.2) pts.pop();
+  while (pts.length > 3) {
+    const a = pts[pts.length - 2], b = pts[pts.length - 1], g = _gap(b, pts[0]);
+    if (g >= 0.2 || (g >= 0.03 && _square(a, b, pts[0]))) break;
+    pts.pop();
+  }
   if (pts.length < 3) return null;
   return [...pts, pts[0]];
 }
 const _gap = (u, v) => Math.hypot(u[0] - v[0], u[1] - v[1]);
+// The turn at b, from a to c, is a right angle within 1 degree.
+const _square = (a, b, c) => {
+  const ux = b[0] - a[0], uy = b[1] - a[1], vx = c[0] - b[0], vy = c[1] - b[1], L = Math.hypot(ux, uy) * Math.hypot(vx, vy);
+  return L > 0 && Math.abs(ux * vx + uy * vy) / L < 0.0175;
+};
 const _mm = (v) => Math.round(v * 1000) / 1000;
 
 // 1 where a closed outline runs counter-clockwise, else -1: an edge's outward

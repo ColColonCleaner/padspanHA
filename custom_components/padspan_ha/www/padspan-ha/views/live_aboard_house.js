@@ -206,9 +206,20 @@ export function cleanPoly(raw){
     const q = [Number(p[0]), Number(p[1])];
     if (!out.length || dist(out[out.length - 1], q) > 0.02) out.push(q);
   }
-  while (out.length > 3 && dist(out[0], out[out.length - 1]) < 0.2) out.pop();
+  // A last corner beside the first is a closing point, unless the outline turns
+  // square there on to the first: a step of the outline (Projects T0389 A239).
+  while (out.length > 3) {
+    const a = out[out.length - 2], b = out[out.length - 1], g = dist(b, out[0]);
+    if (g >= 0.2 || (g >= 0.03 && squareTurn(a, b, out[0]))) break;
+    out.pop();
+  }
   if (signedArea(out) < 0) out.reverse();
   return out;
+}
+/** The turn at b, from a to c, is a right angle within 1 degree (wall_geom.js closedOutline's own rule). */
+function squareTurn(a, b, c){
+  const ux = b[0] - a[0], uy = b[1] - a[1], vx = c[0] - b[0], vy = c[1] - b[1], L = Math.hypot(ux, uy) * Math.hypot(vx, vy);
+  return L > 0 && Math.abs(ux * vx + uy * vy) / L < 0.0175;
 }
 /** Where a room's name goes: the inside point farthest from every edge, and
  *  that distance (so a long name in a small room can be drawn smaller). */

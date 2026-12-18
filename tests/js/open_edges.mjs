@@ -369,6 +369,11 @@ const metal = () => ({ id: "m1", name: "Barrier 1", material: "metal", attenuati
   const doubled = G.closedOutline([[0, 0], [0.01, 0], [4, 0], [4, 3], [0, 3], [0, 0]]);
   check("corners: a doubled point and a closing point go too", doubled.length === 5, doubled);
   check("corners: under three corners is no outline", G.closedOutline([[0, 0], [1, 1]]) === null, null);
+  // A step of 15 cm at the closing, square on both sides, is a corner of the outline (Projects T0389 A239).
+  const step = [[3.295, 9.945], [3.295, 8.245], [0.15, 8.245], [0.15, 12.04], [3.445, 12.04], [3.445, 9.945]];
+  const kept = G.closedOutline(step);
+  check("corners: a square step beside the first stays", kept.length === 7 && JSON.stringify(kept[5]) === "[3.445,9.945]", kept);
+  check("corners: the 3D house keeps the step too", H.cleanPoly(step).length === 6, H.cleanPoly(step));
 }
 
 // The geometry alone.
