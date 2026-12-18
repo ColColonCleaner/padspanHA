@@ -156,11 +156,34 @@ tryCase("walls: barriers splice in — glass a window, open a gap, a door, a tin
   const bottom = pieces.filter(p => !p.shared && near(p.y0, -H.EXT_T / 2, 1e-6) && p.x1 <= 4.01 && p.x0 <= 4.01);
   check("walls: barriers splice in — glass a window, open a gap, a door, a tint",
     win.length === 1 && win[0].kind === "window" && near(len(win[0]), 2, 1e-6) && glass && glass.z0 === H.SILL_H && glass.z1 === H.HEAD_H
-    && arch.length === 1 && arch[0].kind === "open" && archEl.length === 1 && archEl[0].z1 === 0
+    && arch.length === 1 && arch[0].kind === "open" && archEl.length === 1 && archEl[0].z1 === -H.SILL_UNDER_M
     && door.length === 1 && door[0].kind === "door" && doorEl.some(e => e.z0 === 0 && near(e.z1, H.DOOR_H))
     && metal.length === 1 && metalEl[0].col === "#9eabb6"
     && fence.length === 1 && fence[0].free && bottom.length === 3 && !pieces.some(p => p.barrier && p.barrier.name === "Upstairs"),
     { win: win.length, arch: arch.map(p => p.kind), archEl, door: door.map(p => p.kind), metalEl, fence: fence.length, bottom: bottom.length });
+});
+tryCase("walls: a barrier that runs past a room's wall stands on its own for the rest", () => {
+  // Projects T0389 A223: a model wall along the Master Bathroom's edge and on past it beside a closet drew only the
+  // part on the edge, because a segment that met a derived wall left no free piece at all.
+  const m = { ...TWO, rf_barriers_m: [
+    { id: "bar_past", name: "Past the corner", material: "custom", floor_id: "main", points_m: [[-2, 3], [2, 3]] }] };
+  const h = H.readHouse(m, m.floors, {}, null);
+  const mine = h.perFloor.get(h.byId.get("main")).pieces.filter(p => p.barrier && p.barrier.id === "bar_past");
+  const free = mine.filter(p => p.free), on = mine.filter(p => !p.free);
+  const span = (p) => [Math.min(p.x0, p.x1), Math.max(p.x0, p.x1)];
+  check("walls: a barrier that runs past a room's wall stands on its own for the rest",
+    on.length >= 1 && free.length === 1 && near(span(free[0])[0], -2, 1e-6) && span(free[0])[1] <= 0.01
+    && span(free[0])[1] >= -0.1 && near(free[0].thick, 0.12, 1e-9),
+    { mine: mine.map(p => ({ free: p.free, x0: p.x0, x1: p.x1, kind: p.kind })) });
+});
+tryCase("walls: an opening's slab edge stops under the floor, so no room tile fights it", () => {
+  // Projects T0389 A223: the operator saw z-fighting under a bifold door. A room tile's top is at 0 to 3.5 mm
+  // (live_aboard.js, (i % 8) * 0.0005), and the slab edge under a door, a doorway or an open edge topped out at 0.
+  const pc = (kind) => ({ kind, x0: 0, y0: 0, x1: 0.9, y1: 0, nx: 0, ny: -1, cls: "int", thick: 0.12 });
+  const edge = (kind) => H.wallElements(pc(kind), 2.8).find(e => e.z0 === -H.SLAB_T);
+  check("walls: an opening's slab edge stops under the floor, so no room tile fights it",
+    H.SILL_UNDER_M >= 0.005 && ["door", "doorway", "open"].every(k => edge(k) && near(edge(k).z1, -H.SILL_UNDER_M)),
+    { door: edge("door"), doorway: edge("doorway"), open: edge("open") });
 });
 tryCase("walls: a plain wall runs from under the slab to under the floor above", () => {
   const h = H.readHouse(TWO, TWO.floors, {}, null);

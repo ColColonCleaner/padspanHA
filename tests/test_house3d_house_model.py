@@ -237,6 +237,9 @@ def test_every_door_type_round_trips(door_type) -> None:
     {"type": "overhead", "link": "cover.garage_door"},
     {"type": "rollup", "shown": "ajar"},
     {"type": "tiltup", "link": "binary_sensor.garage_contact"},
+    # A door's own colour (Projects T0389 A223): a closet's bifold doors white and shut.
+    {"type": "bifold", "panels": 2, "color": "#ffffff", "shown": "shut"},
+    {"color": "#8b6a4f"},
 ])
 def test_every_door_option_round_trips(opts) -> None:
     added = {**_DOOR, **opts}
@@ -260,12 +263,20 @@ def test_every_door_option_round_trips(opts) -> None:
     ("glass as text", {"glass": "yes"}),
     ("a link that is no entity id", {"link": "Garage Door"}),
     ("a link too long", {"link": "cover." + "x" * 260}),
+    ("a colour by name", {"color": "white"}),
+    ("a colour of three digits", {"color": "#fff"}),
+    ("a colour as a number", {"color": 16777215}),
 ])
 def test_door_types_and_options_are_checked(why, opts) -> None:
     with pytest.raises(H.EditError):
         H.apply_edit(H.empty(), {"openings": {"door_0a1b2c3d": {**_DOOR, **opts}}})
     with pytest.raises(H.EditError):
         H.apply_edit(H.empty(), {"openings": {"bar_a71a3324": dict(opts)}})
+
+
+def test_a_door_s_colour_is_kept_in_lower_case() -> None:
+    out = H.apply_edit(H.empty(), {"openings": {"door_0a1b2c3d": {**_DOOR, "color": "#A0B1C2"}}})
+    assert out["openings"]["door_0a1b2c3d"]["color"] == "#a0b1c2"
 
 
 def test_a_window_or_a_doorway_takes_no_door_type() -> None:

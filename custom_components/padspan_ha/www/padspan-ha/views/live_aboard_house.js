@@ -151,6 +151,9 @@ function overlapOnPlan(RP, RQ){
 // ── Tunables (metres) ────────────────────────────────────────────────────────
 export const FLOOR_TO_FLOOR_M = 2.8;      // the Floor Heights table's blank (maps.js)
 export const SLAB_T = 0.15;               // the slab under every room tile
+// The slab edge under a door, a doorway or an open edge stops this far under the floor, so the room tiles (their tops
+// at 0 to 3.5 mm, live_aboard.js) cover it and never fight it (Projects T0389 A223: z-fighting under a bifold door).
+export const SILL_UNDER_M = 0.01;
 const SHARE_TOL = 0.65;                   // two facing room edges this close are ONE wall (the gap is its thickness)
 const SHARE_COS = Math.cos(6 * Math.PI / 180);   // ...and no more than 6° apart
 const BEHIND = 2.0;                       // a lone edge with an indoor room this close behind it is an inside wall
@@ -907,6 +910,9 @@ export function drawnSpan(pc){
   return { mx: (pc.x0 + pc.x1) / 2 + (pc.x1 - pc.x0) * k, my: (pc.y0 + pc.y1) / 2 + (pc.y1 - pc.y0) * k, len: L + e0 + e1 };
 }
 export function applyBarriers(floor, pieces, barriers, canon, kindOf = barrierKind, looksDown = null){
+  // The barriers that a split level copies (splitBarriers: each copy names it in split_of): their copies draw what
+  // this floor's walls do not take, so no rest of theirs stands on its own here.
+  const copied = new Set((barriers || []).filter(x => x && x.split_of).map(x => String(x.split_of)));
   for (const b of barriers || []) {
     if (!b || typeof b !== "object" || canon(b.floor_id) !== floor.id) continue;
     // A split level's gap for a door on its floor (splitBarriers): a doorway as
@@ -917,7 +923,7 @@ export function applyBarriers(floor, pieces, barriers, canon, kindOf = barrierKi
       const a = pts[i], c = pts[i + 1], L = dist(a, c);
       if (L < 0.03) continue;
       const ux = (c[0] - a[0]) / L, uy = (c[1] - a[1]) / L;
-      let hit = false;
+      const covered = [];                          // the stretches of a to c that a derived wall took, in metres from a
       for (let k = 0; k < pieces.length; k++) {
         const W = pieces[k];
         if (W.kind !== "wall" || W.barrier) continue;
@@ -937,10 +943,26 @@ export function applyBarriers(floor, pieces, barriers, canon, kindOf = barrierKi
         }
         pieces.splice(k, 1, ...parts);
         k += parts.length - 1;
-        hit = true;
+        const s = (t) => (W.x0 + wx * t - a[0]) * ux + (W.y0 + wy * t - a[1]) * uy;
+        covered.push([Math.max(0, Math.min(s(t0), s(t1))), Math.min(L, Math.max(s(t0), s(t1)))]);
       }
-      if (!hit && !b.split_of) pieces.push({ x0: a[0], y0: a[1], x1: c[0], y1: c[1], nx: uy, ny: -ux, cls: "int", thick: 0.12,
-                                             shared: false, kind, mat, barrier: b, free: true });
+      // What no derived wall took stands on its own: the whole of a barrier along no wall, and the rest of a solid
+      // wall that runs on past a wall's end (Projects T0389 A223: a model wall beside a closet drew only its part on a
+      // room's edge, and the rest went missing).
+      if (!b.split_of) {
+        const free = (s0, s1) => pieces.push({ x0: a[0] + ux * s0, y0: a[1] + uy * s0, x1: a[0] + ux * s1, y1: a[1] + uy * s1,
+                                               nx: uy, ny: -ux, cls: "int", thick: 0.12, shared: false, kind, mat, barrier: b, free: true });
+        if (!covered.length) free(0, L);
+        else if (kind === "wall" && !copied.has(String(b.id))) {   // a door's or a window's rest is no door of its own
+          covered.sort((p, q) => p[0] - q[0]);
+          let at = 0;
+          for (const [s0, s1] of covered) {
+            if (s0 - at >= 0.05) free(at, s0);
+            at = Math.max(at, s1);
+          }
+          if (L - at >= 0.05) free(at, L);
+        }
+      }
     }
   }
   // An open edge that looks down into the house gets a railing (a mezzanine
@@ -1030,8 +1052,11 @@ export function wallElements(pc, floorH, sides = null){
       break;
     case "door": {
       const dh = Math.min(num(pc.head_m) ?? DOOR_H, lim.head);
-      solid(-SLAB_T, 0, base);
-      solid(0, dh, len > 1.8 ? GARAGE_DOOR_COL : DOOR_COL, Math.min(pc.thick, 0.07));
+      // The door's own colour where its 3D entry gives one (Projects T0389 A223), else by its size.
+      const own = pc.override && typeof pc.override.color === "string" && /^#[0-9a-fA-F]{6}$/.test(pc.override.color)
+        ? pc.override.color.toLowerCase() : null;
+      solid(-SLAB_T, -SILL_UNDER_M, base);
+      solid(0, dh, own || (len > 1.8 ? GARAGE_DOOR_COL : DOOR_COL), Math.min(pc.thick, 0.07));
       E[E.length - 1].leaf = true;
       solid(dh, top, base);
       break;
@@ -1045,7 +1070,7 @@ export function wallElements(pc, floorH, sides = null){
       break;
     }
     case "open":
-      solid(-SLAB_T, 0, base);
+      solid(-SLAB_T, -SILL_UNDER_M, base);
       if (pc.loftRail) {   // applyBarriers: an open edge over a drop
         E.push({ z0: RAIL_H - 0.05, z1: RAIL_H, col: RAIL_COL, thick: 0.06, glass: false, cuttable: false });
         E.push({ z0: 0, z1: RAIL_H - 0.05, col: RAIL_GLASS, thick: 0.02, glass: true, cuttable: false });
@@ -1058,7 +1083,7 @@ export function wallElements(pc, floorH, sides = null){
       // (foot_m, below this floor: down a raised level's stem) to its top
       // (head_m, which may be under this floor: then no gap above it at all).
       const low = -SLAB_T - stem;
-      const foot = Math.max(low, Math.min(num(pc.foot_m) ?? 0, 0));
+      const foot = Math.max(low, Math.min(num(pc.foot_m) ?? 0, -SILL_UNDER_M));
       const head = Math.max(low, Math.min(num(pc.head_m) ?? DOOR_H, lim.head));
       if (head <= foot + 1e-6) { solid(low, top, base); break; }
       if (foot > low + 1e-6) solid(low, foot, base);

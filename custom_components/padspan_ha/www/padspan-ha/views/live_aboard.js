@@ -2887,7 +2887,8 @@ function createSlot(slotKey){
     const o = P.open, im = F.panels;
     if (!im || !o.slots) return;
     const list = panelsOf(F, P, 0);
-    for (let i = 0; i < o.slots[1]; i++) im.setColorAt(o.slots[0] + i, _c.set(none ? NO_READING : STOREY.panelColour(list[i] || {})));
+    const own = P.pc.override ? P.pc.override.color : null;                     // the door's own colour (T0389 A223)
+    for (let i = 0; i < o.slots[1]; i++) im.setColorAt(o.slots[0] + i, _c.set(none ? NO_READING : STOREY.panelColour(list[i] || {}, own)));
     if (im.instanceColor) im.instanceColor.needsUpdate = true;
   }
   // The leaf at o.at (0 shut, 1 open), eased: about its hinge, or up into

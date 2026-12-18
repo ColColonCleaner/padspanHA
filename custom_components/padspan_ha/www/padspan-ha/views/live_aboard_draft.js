@@ -64,6 +64,7 @@ export function doorTypeKeys(v){
   if (Number.isInteger(v.panels) && v.panels >= DOOR_PANELS[0] && v.panels <= DOOR_PANELS[1]) o.panels = v.panels;
   if (typeof v.glass === "boolean") o.glass = v.glass;
   if (typeof v.link === "string" && v.link.length <= 255 && ENTITY.test(v.link)) o.link = v.link;
+  if (typeof v.color === "string" && /^#[0-9a-fA-F]{6}$/.test(v.color)) o.color = v.color.toLowerCase();   // its own colour (T0389 A223)
   return o;
 }
 const ID_OF = { door: "door", window: "win", doorway: "doorway" };

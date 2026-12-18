@@ -238,6 +238,20 @@ await tryCase("door: with no sensor, ajar inside and shut outside or as a garage
     && S.doorShown(pc({ override: { shown: "open" } })) === "open" && S.doorShown(pc({ cls: "ext", override: { shown: "ajar" } })) === "ajar"
     && S.doorShown(pc({ override: { shown: "wide" } })) === "ajar" && S.DOOR_ANGLE_DEG.ajar === 70);
 });
+await tryCase("door: its own colour on each panel but glass, on a hinged leaf, and kept by the editor", () => {
+  // Projects T0389 A223: a closet's bifold doors white. The colour is the opening's `color`, #rrggbb.
+  const pc = (o) => ({ kind: "door", x0: 0, y0: 0, x1: 0.9, y1: 0, nx: 0, ny: -1, cls: "int", thick: 0.12, ...o });
+  const leafOf = (o) => H.wallElements(pc(o), 2.8).find(e => e.leaf);
+  check("door: its own colour on each panel but glass, on a hinged leaf, and kept by the editor",
+    S.panelColour({ kind: "fold" }, "#ffffff") === "#ffffff" && S.panelColour({ kind: "leaf" }, "#ffffff") === "#ffffff"
+    && S.panelColour({ kind: "fold", glass: true }, "#ffffff") === S.PANEL_COLOURS.glass
+    && S.panelColour({ kind: "fold" }) === S.PANEL_COLOURS.fold && S.panelColour({ kind: "fold" }, "white") === S.PANEL_COLOURS.fold
+    && leafOf({ override: { hinge: "left", swing: "in", color: "#ffffff" } }).col === "#ffffff"
+    && leafOf({ override: { hinge: "left", swing: "in" } }).col === "#8b6a4f"
+    && leafOf({ override: { hinge: "left", swing: "in", color: "white" } }).col === "#8b6a4f"
+    && DR.doorTypeKeys({ color: "#FFFFFF" }).color === "#ffffff" && !("color" in DR.doorTypeKeys({ color: "#fff" })),
+    { fold: S.panelColour({ kind: "fold" }, "#ffffff"), leaf: leafOf({ override: { color: "#ffffff" } }) });
+});
 await tryCase("doorway: a gap under a lintel, drawn and kept as a doorway", () => {
   const els = H.wallElements({ x0: 0, y0: 0, x1: 1.2, y1: 0, kind: "doorway", cls: "int", thick: 0.12, head_m: 2.1 }, 2.8);
   const rec = DR.newOpening("doorway", "main", [0, 0], [1.2, 0], 2.65), id = DR.newOpeningId("doorway");
@@ -245,7 +259,7 @@ await tryCase("doorway: a gap under a lintel, drawn and kept as a doorway", () =
   const back = DR.switchKind(sw.id, sw.rec, 2.65, "door");
   const owned = DR.ownedOf({ openings: { doorway_0a1b2c3d: rec, bar_1: { hinge: "right", shown: "open" }, door_00000001: { ...DR.newOpening("door", "main", [0, 0], [1, 0], 2.65), shown: "shut" } } });
   check("doorway: a gap under a lintel, drawn and kept as a doorway",
-    els.length === 2 && !els.some(e => e.leaf || e.glass) && near(els[0].z1, 0) && near(els[1].z0, 2.1)
+    els.length === 2 && !els.some(e => e.leaf || e.glass) && near(els[0].z1, -H.SILL_UNDER_M) && near(els[1].z0, 2.1)
     && rec.kind === "doorway" && JSON.stringify(Object.keys(rec).sort()) === JSON.stringify(["a_m", "b_m", "floor_id", "head_m", "kind"])
     && DR.OPENING_ID.test(id) && id.startsWith("doorway_") && sw.id === "doorway_0a1b2c3d" && sw.rec.kind === "doorway"
     && back.id === "door_0a1b2c3d" && back.rec.hinge === "left" && DR.minWidth("doorway") === DR.DOOR_MIN_M
