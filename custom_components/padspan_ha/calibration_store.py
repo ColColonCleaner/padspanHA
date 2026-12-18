@@ -42,6 +42,7 @@ from .random_forest import MISSING_RSSI, RandomForestLocator
 from .rf_process import TrainingFailed, train_in_process
 from .quiet_errors import note as _quiet_error
 from .solve_geometry import room_from_geometry
+from .receiver_beacons import own_receivers
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -83,15 +84,18 @@ ROBOT_SHARE_MIN = 1e-3      # the least a robot visit in a spot group weighs (va
 class FingerprintMatrix:
     """The points' fingerprints as one matrix, for the match in numpy (T0389).
     index: receiver -> column. values[i, c]: point i's RSSI at receiver c. heard[i, c]: point i has that receiver.
-    counts[i]: how many receivers point i has."""
+    counts[i]: how many receivers point i has. own: (row, receiver) for each row that is a receiver's own beacon,
+    which that receiver never hears, so it is never missing there (T0389 A228)."""
     index: dict[str, int]
     values: np.ndarray
     heard: np.ndarray
     counts: np.ndarray
+    own: tuple = ()
 
 
-def fingerprint_matrix(fps: list[dict[str, float]]) -> FingerprintMatrix:
-    """The matrix of these fingerprints ({receiver: RSSI} each)."""
+def fingerprint_matrix(fps: list[dict[str, float]], keys: list[Any] | None = None) -> FingerprintMatrix:
+    """The matrix of these fingerprints ({receiver: RSSI} each). keys: each row's device key, where known, so that a
+    receiver's own beacon row knows its receiver (receiver_beacons.own_receivers)."""
     index = {s: c for c, s in enumerate(sorted({s for fp in fps for s in fp}))}
     values = np.zeros((len(fps), len(index)))
     heard = np.zeros((len(fps), len(index)), dtype=bool)
@@ -99,7 +103,8 @@ def fingerprint_matrix(fps: list[dict[str, float]]) -> FingerprintMatrix:
         for s, v in fp.items():
             values[r, index[s]] = v
             heard[r, index[s]] = True
-    return FingerprintMatrix(index, values, heard, heard.sum(axis=1))
+    own = tuple((r, s) for r, s in enumerate(own_receivers(keys, index)) if s) if keys else ()
+    return FingerprintMatrix(index, values, heard, heard.sum(axis=1), own)
 
 
 def knn_weight(dist_sq: float, point_weight: float = 1.0) -> float:
@@ -197,6 +202,9 @@ def fp_distances(fpm: FingerprintMatrix, query: dict[str, float],
         resid = (q[None, :] - q_mean[:, None]) - (fpm.values - p_mean[:, None])
         sq_sum = (np.where(shared, resid, 0.0) ** 2).sum(axis=1)
         missing = (len(query) - n_shared) + ((fpm.counts - n_shared) if symmetric else 0)
+        if fpm.own:
+            # A receiver's own beacon is never heard by that receiver: the query hearing it is no gap on that row.
+            missing = missing - np.bincount(np.array([r for r, s in fpm.own if s in query], dtype=np.int64), minlength=n)
         dist = (sq_sum + missing * MISSING_SCANNER_PENALTY_DB ** 2) / (n_shared + missing)
     dist = np.where(n_shared > 0, dist, np.inf) if n else dist
     return dist, n_shared
@@ -1338,12 +1346,14 @@ class CalibrationStore:
         matrix is then kept until that view object or the masked receivers change (match_points makes a new list when
         the points change). Called through the class (CalibrationStore._fp_matrix(self, ...)), so a stand-in store
         such as heldout._HeldIn takes it too."""
+        keys = [p.get("device_id") for p in pts]
         if source is None:
-            return fingerprint_matrix([self._readings_to_map(p, excluded) for p in pts])
+            return fingerprint_matrix([self._readings_to_map(p, excluded) for p in pts], keys)
         key = (id(source), len(source), excluded)
         held = getattr(self, "_fpm_kept", None)
         if held is None or held[0] != key or held[1] is not source:
-            held = self._fpm_kept = (key, source, fingerprint_matrix([self._readings_to_map(p, excluded) for p in pts]))
+            held = self._fpm_kept = (key, source,
+                                     fingerprint_matrix([self._readings_to_map(p, excluded) for p in pts], keys))
         return held[2]
 
     def knn_locate(
@@ -2121,7 +2131,7 @@ def _loo_knn(rows: list[tuple], fps: list[dict[str, float]], keysets: list[set[s
     # The match's own metric in numpy (fp_distances), with the receivers missing on either side counted as the live
     # match counts them, so the check measures the deployed match (T0389). Before, only the query's missing
     # receivers counted here.
-    fpm = fingerprint_matrix(fps)
+    fpm = fingerprint_matrix(fps, [r[5] for r in rows])
     xs = np.array([float(r[0]) for r in rows])
     ys = np.array([float(r[1]) for r in rows])
     fls = np.array([str(r[4]) for r in rows], dtype=object)

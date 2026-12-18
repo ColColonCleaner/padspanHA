@@ -425,10 +425,13 @@ class _Fingerprints:
     (0.0 where a scanner is missing), a bitmask of the scanners it has, and
     its sums, so a spot's pass over the points is mostly arithmetic."""
 
-    def __init__(self, fps: list[dict[str, float]]) -> None:
+    def __init__(self, fps: list[dict[str, float]], keys: list[Any] | None = None) -> None:
         self.fps = fps
         cols = sorted({src for fp in fps for src in fp})
         self.col = {src: c for c, src in enumerate(cols)}
+        # A receiver's own beacon row and its receiver, never missing there (calibration_store.fp_distances, A228).
+        from .receiver_beacons import own_receivers  # noqa: PLC0415
+        self.own = {j: s for j, s in enumerate(own_receivers(keys, cols)) if s} if keys else {}
         self.width = len(cols)
         self.rows: list[list[float]] = []
         self.masks: list[int] = []
@@ -464,7 +467,7 @@ class _Fingerprints:
         q_sq = sum(v * v for v in query.values())
         # Every query scanner has a column (true for a stored point's own).
         q_mask_full = q_mask if q_mask.bit_count() == nq else -1
-        fps, rows, masks, sums = self.fps, self.rows, self.masks, self.sums
+        fps, rows, masks, sums, own = self.fps, self.rows, self.masks, self.sums, self.own
         mul = operator.mul
         worst = math.inf      # the m-th best so far
         best: list[tuple[float, int]] = []   # max-heap of (-dist, -index)
@@ -485,6 +488,8 @@ class _Fingerprints:
                     continue
                 n = shared.bit_count()
                 missing = (nq - n) + (pm.bit_count() - n)
+                if own and own.get(j) in query:
+                    missing -= 1
                 # The missing term alone already loses: skip the rest.
                 if missing * pen / (n + missing) >= worst or j in out_idx:
                     continue
@@ -557,7 +562,7 @@ def evaluate(points: list[dict[str, Any]], *,
 
     # Every point read once per run: its fingerprint, and where it sits.
     fps = [CalibrationStore._readings_to_map(p, excluded) for p in pts]
-    prints = _Fingerprints(fps)
+    prints = _Fingerprints(fps, [p.get("device_id") for p in pts])
     xy = [(float(p["x_m"]), float(p["y_m"])) for p in pts]
     by_floor: dict[str, list[int]] = {}
     by_dev: dict[str, list[int]] = {}

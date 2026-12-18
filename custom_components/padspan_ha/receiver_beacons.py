@@ -128,6 +128,23 @@ def is_receiver_beacon_key(key: Any) -> bool:
     return isinstance(key, str) and key.strip().lower().startswith(f"ibeacon:{RECEIVER_BEACON_UUID}:")
 
 
+def own_receivers(keys: Any, sources: Any) -> list[str | None]:
+    """For each key, the receiver among `sources` whose own beacon it is, else None: a key that is no receiver
+    beacon, one whose receiver is not among them, or one that two receivers share. No receiver hears its own beacon,
+    so a fingerprint of a receiver's beacon never holds its own receiver, and the match must not count that receiver
+    missing on it (calibration_store.fp_distances, Projects T0389 A228)."""
+    by_key: dict[str, list[str]] = {}
+    for s in sources or ():
+        k = receiver_beacon_key(s)
+        if k:
+            by_key.setdefault(k.lower(), []).append(str(s))
+    out: list[str | None] = []
+    for key in keys or ():
+        hits = by_key.get(str(key or "").strip().lower(), []) if is_receiver_beacon_key(str(key or "")) else []
+        out.append(hits[0] if len(hits) == 1 else None)
+    return out
+
+
 def is_receiver_pin(pin: Any) -> bool:
     """True for a stored pin that PadSpan keeps at a receiver: locked there, never one the owner edits."""
     return isinstance(pin, dict) and pin.get("kind") == RECEIVER_PIN_KIND
