@@ -132,6 +132,23 @@ def test_a_receiver_beacon_makes_no_home_assistant_entity():
     assert not _should_track({"kind": "ibeacon"}, other) and not _labelled(other, {"kind": "ibeacon"})
 
 
+def test_a_receiver_beacons_old_device_can_be_deleted():
+    """It makes no entities any more, so its label does not hold its old device: the owner's Delete passes. A
+    labelled device that still makes entities is still refused."""
+    import asyncio
+
+    import custom_components.padspan_ha as pkg
+    from custom_components.padspan_ha.const import DOMAIN
+    coord = MagicMock()
+    coord.data = {RX[1]: {"kind": "ibeacon", "user_label": GENERIC, "padspan_id": "ps_ccdc2e58a921"},
+                  "ble:AA:BB:CC:DD:EE:01": {"kind": "ble", "user_label": "Keys", "padspan_id": "ps_live"}}
+    hass = MagicMock()
+    hass.data = {DOMAIN: {"presence_coordinator": coord}}
+    dev = lambda uid: MagicMock(identifiers={(DOMAIN, uid)})  # noqa: E731
+    assert asyncio.run(pkg.async_remove_config_entry_device(hass, MagicMock(), dev("ps_ccdc2e58a921"))) is True
+    assert asyncio.run(pkg.async_remove_config_entry_device(hass, MagicMock(), dev("ps_live"))) is False
+
+
 def test_a_generic_beacon_label_loses_to_the_receivers_name():
     obj = {"user_label": GENERIC, "best_name": "LKiosk - Kitchen's own beacon", "name_source": "receiver"}
     assert own_device_name(obj, "x") == "LKiosk - Kitchen's own beacon"

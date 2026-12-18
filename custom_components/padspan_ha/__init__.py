@@ -950,8 +950,10 @@ async def async_remove_config_entry_device(hass: HomeAssistant, entry: ConfigEnt
     if any(i.startswith("subzone_") and _sz is not None and i[len("subzone_"):] in _sz.zones() for i in ids):
         return False
     coord = hass.data.get(DOMAIN, {}).get("presence_coordinator")
+    from .receiver_beacons import is_receiver_beacon_key  # noqa: PLC0415
     for key, obj in ((getattr(coord, "data", None) or {}) if coord else {}).items():
-        if isinstance(obj, dict) and obj.get("user_label"):
+        # A receiver's own beacon makes no entities (sensor._should_track), so its label holds no device (T0389 A228).
+        if isinstance(obj, dict) and obj.get("user_label") and not is_receiver_beacon_key(str(key or "")):
             uid = (obj.get("padspan_id") or obj.get("canonical_id") or obj.get("address")
                    or obj.get("entity_id") or key)
             if uid in ids:
