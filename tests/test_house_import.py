@@ -492,6 +492,37 @@ def test_open_edges_replace_the_floor_s_old_open_edges_and_keep_its_walls(tmp_pa
         HI.parse_plan(_plan(open_edges=[dict(EDGE, points_m=[[0, 0]])]))
 
 
+WALL = {"id": "bar_0a1b2c3d", "name": "Model wall 1", "floor_id": "downstairs", "material": "concrete",
+        "attenuation_dbm": 8, "points_m": [[0.0, 0.0], [8.6, 0.0]]}
+
+
+def test_walls_are_set_by_id_and_a_later_import_removes_only_the_ids_it_names(tmp_path) -> None:
+    """The model's walls as signal walls (Projects T0389 A219): each with its id, material and loss, through the
+    fabric's own spatial update, as the Signal walls tool writes one. A wall whose id the fabric holds is replaced.
+    remove_walls takes away the ids that a later import names and the fabric holds. Every other wall stays."""
+    log: list = []
+    hass, _reg = _hass(tmp_path, log)
+    hass.log = log
+    _fab_with_walls(hass, log)
+    second = dict(WALL, id="bar_metal001", name="Model wall 2", material="custom", attenuation_dbm=3)
+    plan = _plan(erase_calibration=False, move={}, rooms={}, floors=[], walls=[WALL, second],
+                 remove_walls=["bar_99999999", "bar_open0002"])
+    parsed = HI.parse_plan(plan)
+    assert parsed["walls"][0] == {**WALL, "attenuation_dbm": 8.0}
+    dry = _run(HI.async_house_import(hass, parsed, dry_run=True))
+    assert dry["walls"] == {"downstairs": 2} and dry["walls_replaced"] == 1 and dry["walls_removed"] == 1
+    assert not any(e[0] == "fab.spatial" for e in log)
+    _run(HI.async_house_import(hass, parsed, dry_run=False))
+    assert ("fab.spatial", ["bar_0a1b2c3d", "bar_metal001"], ["bar_open0002"], "walls") in log
+    for bad, words in ((dict(WALL, material="open"), "material"), (dict(WALL, id="wall 1"), "id"),
+                       ({k: v for k, v in WALL.items() if k != "attenuation_dbm"}, "attenuation_dbm"),
+                       (dict(WALL, attenuation_dbm=31), "attenuation_dbm"), (dict(WALL, points_m=[[0, 0]]), "two or more")):
+        with pytest.raises(HI.PlanError, match=re.escape(words)):
+            HI.parse_plan(_plan(walls=[bad]))
+    with pytest.raises(HI.PlanError, match="remove_walls"):
+        HI.parse_plan(_plan(remove_walls=["Wall 1"]))
+
+
 DOOR = {"kind": "door", "floor_id": "upstairs", "a_m": [4.195, 0.075], "b_m": [3.395, 0.075], "head_m": 2.032,
         "hinge": "left", "swing": "in", "type": "hinged"}
 STAIRS = {"id": "fur_c27cf72d", "recipe": {"kind": "stairs", "params": {"shape": "straight", "turn": "left",

@@ -17,6 +17,9 @@ plan file is JSON under Home Assistant's config folder:
      "floors": [{"id": "...", "base_elevation_m": 0.0, "floor_to_floor_m": 2.63}],
      "rooms": {"<floor id>": {"<room>": [[x, y], ...]}},
      "open_edges": [{"id": "bar_<8 hex>", "name": "...", "floor_id": "...", "points_m": [[x, y], [x, y]]}],
+     "walls": [{"id": "bar_<8 hex>", "name": "...", "floor_id": "...", "material": "concrete",
+                "attenuation_dbm": 8, "points_m": [[x, y], [x, y], ...]}],
+     "remove_walls": ["bar_<8 hex>"],
      "house3d": {"openings": {"door_<8 hex>": {...}}, "pieces": {"fur_<8 hex>": {...}}}}
 
 The steps run in this order: erase the calibration points; move each receiver, pinned beacon, light and wall on a
@@ -32,7 +35,10 @@ placement gives back from those fractions, stamped with the map, its placement a
 commit of an untouched Map placements room is. A floor with no map in the plan gets its rooms in the saved layout only,
 unstamped. Then the open edges (Projects T0389 A215): each a wall barrier of material "open", 0 dB, with no rail, as
 the Open edges tool writes it, through the fabric's own spatial update; they replace the open edges that the floors
-named in the list held before. Last, Live Aboard's file (`house3d`): the doors, windows and doorways (`openings`) and
+named in the list held before. Then the walls (Projects T0389 A219): each a signal wall with its id, its material
+(brick, concrete, metal or custom) and its loss in dB, through the same spatial update, so a wall whose id the fabric
+holds is replaced. `remove_walls` takes away each wall that it names by id, so a later import can drop a wall that an
+earlier one wrote. Every other wall stays. Last, Live Aboard's file (`house3d`): the doors, windows and doorways (`openings`) and
 the pieces (`pieces`, stairs and furniture), through house3d_store.apply_edit and the store's own write, so each entry
 passes the checks of the 3D editor's Save, and with the editor's own conditions: Live Aboard on and PadSpan Pro. A dry
 run checks the file, the 3D entries included, and counts what each step would change, and writes nothing.
@@ -43,6 +49,7 @@ from __future__ import annotations
 import base64
 import json
 import math
+import re
 from pathlib import Path
 from typing import Any
 
@@ -53,6 +60,12 @@ from .const import DATA_CALIBRATION, DATA_FABRIC, DATA_MAPS, DATA_MODEL, DOMAIN
 
 PLACEMENT_FIELDS = ("origin_x_m", "origin_y_m", "scale_x_m", "scale_y_m", "rotation_rad", "shear_rad")
 MAX_PLAN_BYTES = 2 * 1024 * 1024
+# A wall from a plan file: an id that a later import can replace or remove (a barrier's id as Live Aboard's store
+# takes it, house3d_store.BARRIER_ID), the Signal walls tool's solid materials (views/maps.js _MAT_ATTEN; open is an
+# open edge, its own section) and the tool's range of loss.
+WALL_ID = re.compile(r"^[A-Za-z0-9_.:-]{1,40}$")
+WALL_MATERIALS = ("brick", "concrete", "metal", "custom")
+WALL_LOSS_MAX_DB = 30.0
 
 
 class PlanError(ValueError):
@@ -135,6 +148,33 @@ def parse_plan(raw: Any) -> dict[str, Any]:
             "id": str(e.get("id") or ""), "name": str(e["name"]).strip(), "floor_id": str(e["floor_id"]),
             "material": "open", "attenuation_dbm": 0.0, "rail": "none",
             "points_m": [[_finite(p[0], f"open_edges[{i}]"), _finite(p[1], f"open_edges[{i}]")] for p in pts]})
+    plan["walls"] = []
+    for i, w in enumerate(raw.get("walls") or []):
+        pts = w.get("points_m") if isinstance(w, dict) else None
+        if not isinstance(pts, list) or len(pts) < 2 or not all(isinstance(p, (list, tuple)) and len(p) == 2
+                                                                for p in pts):
+            raise PlanError(f"walls[{i}]: two or more points [x, y] are needed")
+        if not WALL_ID.fullmatch(str(w.get("id") or "")):
+            raise PlanError(f"walls[{i}]: an id of 1 to 40 letters, digits or _ . : - is needed, so a later import "
+                            "can replace it")
+        if not str(w.get("floor_id") or "") or not str(w.get("name") or "").strip():
+            raise PlanError(f"walls[{i}]: a floor_id and a name are needed")
+        material = str(w.get("material") or "").strip().lower()
+        if material not in WALL_MATERIALS:
+            raise PlanError(f"walls[{i}]: material must be one of {', '.join(WALL_MATERIALS)}")
+        if "attenuation_dbm" not in w:
+            raise PlanError(f"walls[{i}]: attenuation_dbm is needed, the wall's loss in dB")
+        loss = _finite(w["attenuation_dbm"], f"walls[{i}].attenuation_dbm")
+        if not 0.0 <= loss <= WALL_LOSS_MAX_DB:
+            raise PlanError(f"walls[{i}]: attenuation_dbm must lie from 0 to {WALL_LOSS_MAX_DB:g}")
+        plan["walls"].append({"id": str(w["id"]), "name": str(w["name"]).strip(), "floor_id": str(w["floor_id"]),
+                              "material": material, "attenuation_dbm": loss,
+                              "points_m": [[_finite(p[0], f"walls[{i}]"), _finite(p[1], f"walls[{i}]")] for p in pts]})
+    if len({w["id"] for w in plan["walls"]}) != len(plan["walls"]):
+        raise PlanError("walls: each id may stand once")
+    plan["remove_walls"] = [str(v) for v in raw.get("remove_walls") or []]
+    if not all(WALL_ID.fullmatch(v) for v in plan["remove_walls"]):
+        raise PlanError("remove_walls: each id is 1 to 40 letters, digits or _ . : -")
     h3 = raw.get("house3d") or {}
     if not isinstance(h3, dict) or set(h3) - {"openings", "pieces"}:
         raise PlanError("house3d: only openings and pieces")
@@ -304,6 +344,15 @@ async def async_house_import(hass: Any, plan: dict[str, Any], dry_run: bool = Fa
                 if str(b.get("floor_id") or "") in edge_floors and str(b.get("material") or "").strip().lower() == "open"]
     report["open_edges"] = {fl: sum(1 for e in plan["open_edges"] if e["floor_id"] == fl) for fl in sorted(edge_floors)}
     report["open_edges_replaced"] = len(old_open)
+    held = {str(b.get("id")) for b in fab.data.get("rf_barriers_m") or [] if isinstance(b, dict)}
+    wall_floors = sorted({w["floor_id"] for w in plan["walls"]})
+    report["walls"] = {fl: sum(1 for w in plan["walls"] if w["floor_id"] == fl) for fl in wall_floors}
+    report["walls_replaced"] = sum(1 for w in plan["walls"] if w["id"] in held)
+    walls_gone = [i for i in plan["remove_walls"] if i in held and i not in {w["id"] for w in plan["walls"]}]
+    report["walls_removed"] = len(walls_gone)
+    walls_norm = [fab._norm_barrier(dict(w)) for w in plan["walls"]]
+    if any(b is None for b in walls_norm):
+        raise PlanError("walls: a wall needs a name of at most 200 characters and 2 to 1,000 points")
     store3d = None
     if plan["house3d"]:
         from .house3d_store import EditError, NewerFile, apply_edit  # noqa: PLC0415
@@ -407,6 +456,8 @@ async def async_house_import(hass: Any, plan: dict[str, Any], dry_run: bool = Fa
         await fab.async_spatial_update(set_barriers=norm,
                                        remove_barrier_ids=[i for i in old_open if i not in {b["id"] for b in norm}],
                                        op="open_edges")
+    if walls_norm or walls_gone:
+        await fab.async_spatial_update(set_barriers=walls_norm, remove_barrier_ids=walls_gone, op="walls")
     if store3d is not None:
         from .house3d_store import apply_edit  # noqa: PLC0415
         async with store3d.lock:
