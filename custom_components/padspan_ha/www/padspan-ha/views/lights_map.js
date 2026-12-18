@@ -4471,6 +4471,13 @@ export function buildLightsMapCard(hostIn){
   // Mapping → Furnish (P2) is the 3D view, whatever this screen last picked.
   const la3dWant = () => !!h3 && (h3.furnish === true || _la3dPicked(h3.slot));
   const la3dOn = () => la3dWant() && !la3dWhyNot();
+  // Live Aboard is on screen in place of the flat stage: wanted, able, loaded,
+  // and its view in the page. Still loading or failed, the flat map shows.
+  const la3dCovers = () => {
+    if (!la3dOn() || !_LA) return false;
+    const s = la3dSlot();
+    return !!(s && !s.failed && s.element && s.element.isConnected);
+  };
   // The robot vacuum's card (robovac_atlas.js through host.robotCard, handed only where the house has Robot Vacuum
   // Import on and the Robot vacuum add-on): at the map's lower right, flat and in 3D, on a display screen (the Atlas
   // tab, the sidebar, a wall) whose ⋯ list has "Robot vacuum" ticked; per screen, off unless ticked there (the owner,
@@ -4692,9 +4699,14 @@ export function buildLightsMapCard(hostIn){
     if (!on) {
       const s = la3dSlot();
       if (s) s.detach();
-      // The flat map comes back where it was left.
+      // The flat map comes back where it was left, drawn afresh if a poll
+      // skipped it (rebuildISO ends in mount3d).
+      const stale = flatStale;
+      if (stale) rebuildISO();
       if (view.scrollLeft !== undefined) isoDiv.scrollLeft = view.scrollLeft;
       if (view.scrollTop !== undefined) isoDiv.scrollTop = view.scrollTop;
+      if (!stale) mount3d();
+      return;
     }
     mount3d();
   };
@@ -5056,7 +5068,12 @@ export function buildLightsMapCard(hostIn){
   }
 
   let drawnWhole = false;   // the last rebuildISO drew a new <svg> (not patched)
+  // A poll skipped the flat drawing while Live Aboard covered it (refresh): drawn
+  // again when the flat map shows (pick3d). (T0389 A235: the hidden drawing took
+  // about 45ms of each 5s poll.)
+  let flatStale = false;
   const rebuildISO = () => {
+    flatStale = false;
     if (puzzleView(isoDiv)) _frame = frameOfView();     // Puzzle pieces ticked, unticked, or a stage of another size
     // The map may hide MORE than the index does — "Hide untouched" is a view
     // filter on the drawing, not the persisted hidden set, so the table still
@@ -6206,6 +6223,9 @@ export function buildLightsMapCard(hostIn){
       if (scr) scr.paint();
       if (sceneRow) sceneRow.update(scenesFlat(host));
       robotMount();
+      // Live Aboard covers the flat stage (place hides it): the poll updates
+      // the 3D view alone, and the flat map is drawn when it shows again.
+      if (la3dCovers()) { flatStale = true; mount3d(); return true; }
       // A new drawing (the zoom or the codes changed it whole) empties the
       // stage for a moment, and the browser takes the pan back to 0,0: put
       // it back where it was, as a new card does (view.scrollLeft below).

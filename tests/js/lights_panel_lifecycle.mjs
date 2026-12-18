@@ -318,6 +318,40 @@ if (Cls) {
   } catch (e) { fail("motion reconnect", "lifecycle", e); }
 }
 
+// A reconnect of a sensor that is not placed on the map waits for the next
+// poll; one of a placed sensor redraws at once (T0389 A235: kiosk sensors that
+// blipped every 25 s each drew the whole page about once a second).
+const quietPush = { polls: null, stored: null, placedPolls: null, samePolls: null };
+if (Cls) {
+  try {
+    const hass = makeHass({ settings: BASE });
+    let push = null;
+    hass.connection = { subscribeEvents: async () => () => {}, addEventListener() {}, removeEventListener() {},
+      subscribeMessage: async (cb) => { push = cb; return () => {}; } };
+    const el = new Cls();
+    el.connectedCallback();
+    el.hass = hass;
+    await el._boot(); await flush(); await flush();
+    let polls = 0;
+    const real = el._poll.bind(el);
+    el._poll = async () => { polls++; return real(); };
+    const away = { "binary_sensor.kiosk_near": { at: "a", last_changed: "b" } };
+    push(away);
+    await flush();
+    quietPush.polls = polls;
+    quietPush.stored = !!(el.state._motionReconnects || {})["binary_sensor.kiosk_near"];
+    const placed = { ...away, "binary_sensor.hall_motion": { at: "c", last_changed: "d" } };
+    push(placed);
+    await flush(); await flush();
+    quietPush.placedPolls = polls - quietPush.polls;
+    const before = polls;
+    push({ ...placed, "binary_sensor.kiosk_near": { at: "e", last_changed: "b" } });
+    await flush();
+    quietPush.samePolls = polls - before;
+    el.disconnectedCallback();
+  } catch (e) { fail("quiet reconnect", "lifecycle", e); }
+}
+
 // HA restarts under a page that stays open (the wall kiosk). The frontend
 // keeps the same Connection object; the reconnect lands before PadSpan has
 // registered its commands, so the first re-subscribe is refused. Once PadSpan
@@ -1327,4 +1361,4 @@ if (Cls) {
   finally { globalThis.addEventListener = realAdd; globalThis.removeEventListener = realRemove; }
 }
 
-process.stdout.write(JSON.stringify({ scenarios, failures, blip, weatherKept, restart, emergency, emerg2, emerg3, emerg4, savedFloor, alarm, roomCtl, energy, robot, tell, trial, hostOpts, uiErrors }) + "\n", () => process.exit(failures.length ? 1 : 0));   // exit only once the result is written (a pipe holds 64 KiB)
+process.stdout.write(JSON.stringify({ scenarios, failures, blip, quietPush, weatherKept, restart, emergency, emerg2, emerg3, emerg4, savedFloor, alarm, roomCtl, energy, robot, tell, trial, hostOpts, uiErrors }) + "\n", () => process.exit(failures.length ? 1 : 0));   // exit only once the result is written (a pipe holds 64 KiB)

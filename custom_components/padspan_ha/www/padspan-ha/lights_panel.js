@@ -176,6 +176,17 @@ let _lastInputAt = Date.now();
 for (const ev of ["pointerdown", "keydown", "wheel", "touchstart"]) {
   try { globalThis.addEventListener(ev, () => { _lastInputAt = Date.now(); }, { capture: true, passive: true }); } catch(e) {}
 }
+// A push of motion_reconnects changed the entry of a sensor that is placed on
+// the map (light_positions_m). Placements not known yet: true, as before.
+function reconnectsTouchPlaced(prev, next, placed){
+  if(!placed || typeof placed !== "object") return true;
+  const a = prev || {}, b = next || {};
+  for(const eid of new Set([...Object.keys(a), ...Object.keys(b)])){
+    if(placed[eid] && JSON.stringify(a[eid]) !== JSON.stringify(b[eid])) return true;
+  }
+  return false;
+}
+
 function untouchedFor(ms){
   return Date.now() - _lastInputAt >= ms;
 }
@@ -290,7 +301,14 @@ class PadSpanLightsApp extends HTMLElement {
       if(this._reconnectsStop) this._reconnectsStop();
       this._reconnectsConn = hass.connection;
       this._reconnectsStop = keepSubscribed(hass.connection, { type:"padspan_ha/motion_reconnects" },
-        m => { this.state._motionReconnects = m || {}; if(this._settingsTs) this._poll(); });
+        m => {
+          const next = m || {}, prev = this.state._motionReconnects || {};
+          this.state._motionReconnects = next;
+          // Only a placed sensor's return redraws at once. Another one waits for
+          // the next poll (T0389 A235: kiosk sensors that blip every 25s each
+          // drew the whole page about once a second).
+          if(this._settingsTs && reconnectsTouchPlaced(prev, next, this.state.model?.light_positions_m)) this._poll();
+        });
     }
     this._screenSync();
   }

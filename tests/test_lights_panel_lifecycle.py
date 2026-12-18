@@ -74,6 +74,16 @@ def test_a_motion_sensor_back_from_a_blip_redraws_quiet(result) -> None:
     assert not b["pulseAfter"] and not b["ringAfter"], b
 
 
+def test_a_reconnect_off_the_map_waits_for_the_next_poll(result) -> None:
+    """T0389 A235: kiosk proximity sensors, placed nowhere, came back from a
+    blip every 25 s each, and each push drew the whole page. Such a push is
+    kept for the next poll. A placed sensor's change still redraws at once."""
+    q = result["quietPush"]
+    assert q["polls"] == 0 and q["stored"], q
+    assert q["placedPolls"] == 1, q
+    assert q["samePolls"] == 0, q
+
+
 def test_the_subscription_survives_an_ha_restart(result) -> None:
     """The wall kiosk: HA restarts, the frontend reconnects on the SAME
     Connection before PadSpan has registered padspan_ha/motion_reconnects, and
