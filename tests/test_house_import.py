@@ -377,6 +377,123 @@ def test_the_action_reads_a_file_under_the_config_folder_and_runs_dry_by_default
         _run(fn(outside))
 
 
+def _fab_with_walls(hass, log):
+    """The fabric fake, with the Open edges tool's write and the barriers of one floor: a metal wall and an old open
+    edge upstairs, and an open edge downstairs."""
+    fab = hass.data[DOMAIN][DATA_FABRIC]
+    fab.data["rf_barriers_m"] = [
+        {"id": "bar_metal001", "name": "Wall 1", "material": "metal", "floor_id": "upstairs", "points_m": [[0, 0], [1, 0]]},
+        {"id": "bar_open0001", "name": "Open edge — Old", "material": "open", "floor_id": "upstairs",
+         "points_m": [[0, 1], [1, 1]]},
+        {"id": "bar_open0002", "name": "Open edge — Down", "material": "open", "floor_id": "downstairs",
+         "points_m": [[0, 2], [1, 2]]}]
+
+    def _norm(b):
+        return None if not b.get("name") else {**b, "id": b.get("id") or "bar_new00000"}
+
+    async def _update(set_barriers=None, remove_barrier_ids=None, op=""):
+        log.append(("fab.spatial", [b["id"] for b in set_barriers or []], sorted(remove_barrier_ids or []), op))
+
+    fab._norm_barrier = _norm
+    fab.async_spatial_update = _update
+    return fab
+
+
+EDGE = {"id": "bar_aa11bb22", "name": "Open edge — Kitchen", "floor_id": "upstairs", "points_m": [[4.3, 2.3], [4.3, 4.4]]}
+
+
+def test_open_edges_replace_the_floor_s_old_open_edges_and_keep_its_walls(tmp_path) -> None:
+    """Live Aboard draws a wall along every room edge, so a boundary with no wall in the house is an open edge: a wall
+    barrier of material open, 0 dB, no rail (the Open edges tool's record). The plan's edges replace the open edges of
+    the floors it names; a solid wall, and another floor's open edge, stay."""
+    log: list = []
+    hass, _reg = _hass(tmp_path, log)
+    hass.log = log
+    _fab_with_walls(hass, log)
+    plan = _plan(erase_calibration=False, move={}, rooms={}, floors=[], open_edges=[EDGE])
+    parsed = HI.parse_plan(plan)
+    assert parsed["open_edges"][0] == {**EDGE, "material": "open", "attenuation_dbm": 0.0, "rail": "none"}
+    dry = _run(HI.async_house_import(hass, parsed, dry_run=True))
+    assert dry["open_edges"] == {"upstairs": 1} and dry["open_edges_replaced"] == 1
+    assert not any(e[0] == "fab.spatial" for e in log)
+    _run(HI.async_house_import(hass, parsed, dry_run=False))
+    assert ("fab.spatial", ["bar_aa11bb22"], ["bar_open0001"], "open_edges") in log
+    with pytest.raises(HI.PlanError, match="two points"):
+        HI.parse_plan(_plan(open_edges=[dict(EDGE, points_m=[[0, 0]])]))
+
+
+DOOR = {"kind": "door", "floor_id": "upstairs", "a_m": [4.195, 0.075], "b_m": [3.395, 0.075], "head_m": 2.032,
+        "hinge": "left", "swing": "in", "type": "hinged"}
+STAIRS = {"id": "fur_c27cf72d", "recipe": {"kind": "stairs", "params": {"shape": "straight", "turn": "left",
+                                                                      "style": "closed", "rail": "both",
+                                                                      "to_floor": "upstairs"},
+                                           "colors": [], "width_m": 0.86, "depth_m": 2.79, "height_m": 2.63},
+          "label": "Basement stairs", "floor_id": "downstairs", "origin": "import", "x_m": 6.11, "y_m": 4.93,
+          "z_m": 0.0, "rotation": 270.0, "entity_id": None}
+
+
+class _Store3d:
+    def __init__(self, log):
+        from custom_components.padspan_ha.house3d_store import empty
+        self.log, self.data, self.lock = log, empty(), asyncio.Lock()
+
+    async def async_write(self, new):
+        self.log.append(("house3d.write", sorted(new["openings"]), sorted(new["pieces"])))
+        self.data = new
+        return True
+
+
+def _with_house3d(monkeypatch, log, on=True, pro=True):
+    import custom_components.padspan_ha.house3d_store as H3
+    import custom_components.padspan_ha.ws_common as WC
+    store = _Store3d(log)
+
+    async def _get(hass):
+        return store
+    monkeypatch.setattr(H3, "async_get_store", _get)
+    monkeypatch.setattr(H3, "enabled", lambda hass: on)
+    monkeypatch.setattr(WC, "_tier_at_least", lambda hass, tier: pro)
+    return store
+
+
+def test_live_aboard_s_doors_and_stairs_pass_the_editor_s_checks_and_its_conditions(tmp_path, monkeypatch) -> None:
+    """Live Aboard's file takes the openings and pieces through house3d_store.apply_edit, the 3D editor's Save, and
+    only on its conditions: Live Aboard on, and PadSpan Pro. A dry run checks the entries and writes nothing."""
+    log: list = []
+    hass, _reg = _hass(tmp_path, log)
+    hass.log = log
+    plan = _plan(erase_calibration=False, move={}, rooms={}, floors=[],
+                 house3d={"openings": {"door_ab6102bd": DOOR}, "pieces": {"fur_c27cf72d": STAIRS}})
+    store = _with_house3d(monkeypatch, log)
+    dry = _run(HI.async_house_import(hass, HI.parse_plan(plan), dry_run=True))
+    assert dry["house3d"] == {"openings": 1, "pieces": 1} and not any(e[0] == "house3d.write" for e in log)
+    _run(HI.async_house_import(hass, HI.parse_plan(plan), dry_run=False))
+    assert ("house3d.write", ["door_ab6102bd"], ["fur_c27cf72d"]) in log
+    assert store.data["openings"]["door_ab6102bd"]["hinge"] == "left"
+    assert store.data["pieces"]["fur_c27cf72d"]["recipe"]["params"]["to_floor"] == "upstairs"
+
+
+def test_a_bad_3d_entry_or_a_missing_condition_stops_before_any_write(tmp_path, monkeypatch) -> None:
+    log: list = []
+    hass, _reg = _hass(tmp_path, log)
+    hass.log = log
+    bad = _plan(house3d={"openings": {"door_ab6102bd": dict(DOOR, hinge="up")}})
+    _with_house3d(monkeypatch, log)
+    with pytest.raises(HI.PlanError, match="house3d"):
+        _run(HI.async_house_import(hass, HI.parse_plan(bad), dry_run=False))
+    assert log == []
+    good = _plan(house3d={"openings": {"door_ab6102bd": DOOR}})
+    _with_house3d(monkeypatch, log, on=False)
+    with pytest.raises(HI.PlanError, match="Live Aboard is off"):
+        _run(HI.async_house_import(hass, HI.parse_plan(good), dry_run=True))
+    _with_house3d(monkeypatch, log, pro=False)
+    with pytest.raises(HI.PlanError, match="PadSpan Pro"):
+        _run(HI.async_house_import(hass, HI.parse_plan(good), dry_run=True))
+    assert log == []
+    with pytest.raises(HI.PlanError, match="only openings and pieces"):
+        HI.parse_plan(_plan(house3d={"figures": {}}))
+
+
 def test_the_action_is_described_in_services_yaml() -> None:
     services = yaml.safe_load((ROOT / "services.yaml").read_text(encoding="utf-8"))
     assert set(services["house_import"]["fields"]) == {"file", "dry_run"}

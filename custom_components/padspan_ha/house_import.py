@@ -15,7 +15,9 @@ plan file is JSON under Home Assistant's config folder:
                "placement": {"origin_x_m", "origin_y_m", "scale_x_m", "scale_y_m", "rotation_rad", "shear_rad"},
                "stack": {"z_level": 1, "ceiling_height_m": 2.4} | absent}],
      "floors": [{"id": "...", "base_elevation_m": 0.0, "floor_to_floor_m": 2.63}],
-     "rooms": {"<floor id>": {"<room>": [[x, y], ...]}}}
+     "rooms": {"<floor id>": {"<room>": [[x, y], ...]}},
+     "open_edges": [{"id": "bar_<8 hex>", "name": "...", "floor_id": "...", "points_m": [[x, y], [x, y]]}],
+     "house3d": {"openings": {"door_<8 hex>": {...}}, "pieces": {"fur_<8 hex>": {...}}}}
 
 The steps run in this order: erase the calibration points; move each receiver, pinned beacon, light and wall on a
 floor by that floor's affine map, x' = a x + b y + c and y' = d x + e y + f; place each kept map again, after a new
@@ -25,7 +27,12 @@ rooms. A floor that has a map in the plan gets its rooms the way the panel makes
 that map's own room shapes (`room_bounds`, fractions of its image), then in the saved layout as exactly what the map's
 placement gives back from those fractions, stamped with the map, its placement and its picture, as the Rooms tab's
 commit of an untouched Map placements room is. A floor with no map in the plan gets its rooms in the saved layout only,
-unstamped. A dry run checks the file and counts what each step would change, and writes nothing.
+unstamped. Then the open edges (Projects T0389 A215): each a wall barrier of material "open", 0 dB, with no rail, as
+the Open edges tool writes it, through the fabric's own spatial update; they replace the open edges that the floors
+named in the list held before. Last, Live Aboard's file (`house3d`): the doors, windows and doorways (`openings`) and
+the pieces (`pieces`, stairs and furniture), through house3d_store.apply_edit and the store's own write, so each entry
+passes the checks of the 3D editor's Save, and with the editor's own conditions: Live Aboard on and PadSpan Pro. A dry
+run checks the file, the 3D entries included, and counts what each step would change, and writes nothing.
 """
 
 from __future__ import annotations
@@ -113,7 +120,38 @@ def parse_plan(raw: Any) -> dict[str, Any]:
     names = [n for rooms in plan["rooms"].values() for n in rooms]
     if len(names) != len(set(names)):
         raise PlanError("rooms: a room name may stand on one floor only")
+    plan["open_edges"] = []
+    for i, e in enumerate(raw.get("open_edges") or []):
+        pts = e.get("points_m") if isinstance(e, dict) else None
+        if not isinstance(pts, list) or len(pts) != 2 or not all(isinstance(p, (list, tuple)) and len(p) == 2
+                                                                  for p in pts):
+            raise PlanError(f"open_edges[{i}]: two points [x, y] are needed")
+        if not str(e.get("floor_id") or "") or not str(e.get("name") or "").strip():
+            raise PlanError(f"open_edges[{i}]: a floor_id and a name are needed")
+        plan["open_edges"].append({
+            "id": str(e.get("id") or ""), "name": str(e["name"]).strip(), "floor_id": str(e["floor_id"]),
+            "material": "open", "attenuation_dbm": 0.0, "rail": "none",
+            "points_m": [[_finite(p[0], f"open_edges[{i}]"), _finite(p[1], f"open_edges[{i}]")] for p in pts]})
+    h3 = raw.get("house3d") or {}
+    if not isinstance(h3, dict) or set(h3) - {"openings", "pieces"}:
+        raise PlanError("house3d: only openings and pieces")
+    for k in ("openings", "pieces"):
+        if not isinstance(h3.get(k, {}), dict):
+            raise PlanError(f"house3d.{k}: an object of entries is needed")
+    plan["house3d"] = {k: dict(h3[k]) for k in ("openings", "pieces") if h3.get(k)}
     return plan
+
+
+async def _house3d_store(hass: Any) -> Any:
+    """Live Aboard's store, on the 3D editor's own conditions: Live Aboard on, and PadSpan Pro."""
+    from .house3d_store import async_get_store, enabled  # noqa: PLC0415
+    from .ws_common import _tier_at_least  # noqa: PLC0415
+
+    if not enabled(hass):
+        raise PlanError("house3d: Live Aboard is off (Settings → Atlas → Live Aboard)")
+    if not _tier_at_least(hass, "pro"):
+        raise PlanError("house3d: Live Aboard's editing needs PadSpan Pro")
+    return await async_get_store(hass)
 
 
 def _apply(m: list[float], x: float, y: float) -> tuple[float, float]:
@@ -207,6 +245,20 @@ async def async_house_import(hass: Any, plan: dict[str, Any], dry_run: bool = Fa
                                    if m["floor_id"] == fl), None) for fl in plan["rooms"]},
         "stacks": {m["map_id"] or m["name"]: m["stack"] for m in plan["maps"] if m["stack"]},
     }
+    edge_floors = {e["floor_id"] for e in plan["open_edges"]}
+    old_open = [str(b.get("id")) for b in fab.data.get("rf_barriers_m") or []
+                if str(b.get("floor_id") or "") in edge_floors and str(b.get("material") or "").strip().lower() == "open"]
+    report["open_edges"] = {fl: sum(1 for e in plan["open_edges"] if e["floor_id"] == fl) for fl in sorted(edge_floors)}
+    report["open_edges_replaced"] = len(old_open)
+    store3d = None
+    if plan["house3d"]:
+        from .house3d_store import EditError, NewerFile, apply_edit  # noqa: PLC0415
+        store3d = await _house3d_store(hass)
+        try:
+            apply_edit(store3d.data, plan["house3d"])          # the editor's checks, on a copy: nothing is written
+        except (EditError, NewerFile) as err:
+            raise PlanError(f"house3d: {err}") from err
+        report["house3d"] = {k: len(v) for k, v in plan["house3d"].items()}
     if dry_run:
         return report
     if plan["erase_calibration"]:
@@ -274,6 +326,18 @@ async def async_house_import(hass: Any, plan: dict[str, Any], dry_run: bool = Fa
             res = await fab.async_correct_room(fl, room, {"type": "poly", "points_m": pts}, **stamp)
             if not res.get("ok"):
                 raise PlanError(f"room {room} on {fl}: {res.get('error')}")
+    if plan["open_edges"]:
+        norm = [fab._norm_barrier(dict({k: v for k, v in e.items() if k != "id" or v})) for e in plan["open_edges"]]
+        if any(b is None for b in norm):
+            raise PlanError("open_edges: a wall needs a name of at most 200 characters and 2 to 1,000 points")
+        await fab.async_spatial_update(set_barriers=norm,
+                                       remove_barrier_ids=[i for i in old_open if i not in {b["id"] for b in norm}],
+                                       op="open_edges")
+    if store3d is not None:
+        from .house3d_store import apply_edit  # noqa: PLC0415
+        async with store3d.lock:
+            if not await store3d.async_write(apply_edit(store3d.data, plan["house3d"])):
+                raise PlanError("house3d: could not save Live Aboard's file; nothing in it changed")
     for map_dict in ms.list_maps():
         await mdl.async_rederive_map_fracs(map_dict["id"], map_dict)
         await cal.async_remap_from_metres(map_dict["id"])
