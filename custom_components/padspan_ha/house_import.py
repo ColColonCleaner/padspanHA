@@ -12,15 +12,20 @@ plan file is JSON under Home Assistant's config folder:
      "move": {"<floor id>": [a, b, c, d, e, f]},
      "maps": [{"map_id": "<id of a map to keep>" | absent, "floor_id": "...", "name": "...",
                "image": "<path under the config folder: a new map's image, or a kept map's new image>",
-               "placement": {"origin_x_m", "origin_y_m", "scale_x_m", "scale_y_m", "rotation_rad", "shear_rad"}}],
+               "placement": {"origin_x_m", "origin_y_m", "scale_x_m", "scale_y_m", "rotation_rad", "shear_rad"},
+               "stack": {"z_level": 1, "ceiling_height_m": 2.4} | absent}],
      "floors": [{"id": "...", "base_elevation_m": 0.0, "floor_to_floor_m": 2.63}],
      "rooms": {"<floor id>": {"<room>": [[x, y], ...]}}}
 
 The steps run in this order: erase the calibration points; move each receiver, pinned beacon, light and wall on a
 floor by that floor's affine map, x' = a x + b y + c and y' = d x + e y + f; place each kept map again, after a new
-image where the entry gives one, as the panel's Replace Image does; then add each new map and place it; set the floor
-heights; then replace each listed floor's rooms with the file's rooms. A dry run
-checks the file and counts what each step would change, and writes nothing.
+image where the entry gives one, as the panel's Replace Image does; then add each new map and place it; set each
+map's stack where the entry gives one; set the floor heights; then replace each listed floor's rooms with the file's
+rooms. A floor that has a map in the plan gets its rooms the way the panel makes them (Projects T0389 A212): first as
+that map's own room shapes (`room_bounds`, fractions of its image), then in the saved layout as exactly what the map's
+placement gives back from those fractions, stamped with the map, its placement and its picture, as the Rooms tab's
+commit of an untouched Map placements room is. A floor with no map in the plan gets its rooms in the saved layout only,
+unstamped. A dry run checks the file and counts what each step would change, and writes nothing.
 """
 
 from __future__ import annotations
@@ -33,6 +38,7 @@ from typing import Any
 
 import voluptuous as vol
 
+from . import fabric_truth
 from .const import DATA_CALIBRATION, DATA_FABRIC, DATA_MAPS, DATA_MODEL, DOMAIN
 
 PLACEMENT_FIELDS = ("origin_x_m", "origin_y_m", "scale_x_m", "scale_y_m", "rotation_rad", "shear_rad")
@@ -70,7 +76,17 @@ def parse_plan(raw: Any) -> dict[str, Any]:
             raise PlanError(f"maps[{i}].placement: both scales must be above 0")
         entry = {"map_id": str(m.get("map_id") or ""), "floor_id": str(m["floor_id"]),
                  "name": str(m.get("name") or "Imported map"), "image": str(m.get("image") or ""),
-                 "placement": place}
+                 "placement": place, "stack": None}
+        stk = m.get("stack")
+        if stk is not None:
+            if not isinstance(stk, dict):
+                raise PlanError(f"maps[{i}].stack: an object is needed")
+            entry["stack"] = {k: _finite(stk[k], f"maps[{i}].stack.{k}") for k in ("z_level", "ceiling_height_m")
+                              if k in stk}
+            if "z_level" in entry["stack"]:
+                if entry["stack"]["z_level"] != int(entry["stack"]["z_level"]):
+                    raise PlanError(f"maps[{i}].stack.z_level: a whole number is needed")
+                entry["stack"]["z_level"] = int(entry["stack"]["z_level"])
         if not entry["map_id"] and not entry["image"]:
             raise PlanError(f"maps[{i}]: a map_id to keep or an image for a new map is needed")
         plan["maps"].append(entry)
@@ -126,6 +142,21 @@ def move_placed(fabric_data: dict[str, Any], moves: dict[str, list[float]]) -> d
     return counts
 
 
+def room_bounds_on_map(mdl: Any, map_id: str, rooms: dict[str, list[list[float]]]) -> dict[str, dict[str, Any]]:
+    """Each room's outline as fractions of the map's image, through its placement: the map's own room shapes. A room
+    that reaches beyond the picture cannot be one of its shapes, because a stored fraction lies between 0 and 1."""
+    out: dict[str, dict[str, Any]] = {}
+    for room, pts in rooms.items():
+        fr = [mdl.metres_to_map_frac(float(x), float(y), map_id) for x, y in pts]
+        if any(f is None for f in fr):
+            raise PlanError(f"room {room}: map {map_id} has no placement to carry it")
+        if any(not (-1e-6 <= v <= 1 + 1e-6) for f in fr for v in f):
+            raise PlanError(f"room {room}: reaches beyond the picture of map {map_id}")
+        out[room] = {"type": "poly", "points": [[round(min(1.0, max(0.0, f[0])), 6),
+                                                 round(min(1.0, max(0.0, f[1])), 6)] for f in fr]}
+    return out
+
+
 def resolve_config_file(config_dir: str, rel: str) -> Path:
     """A file's path, which must lie under the config folder: the plan file, or a new map's image."""
     base = Path(config_dir).resolve()
@@ -172,6 +203,9 @@ async def async_house_import(hass: Any, plan: dict[str, Any], dry_run: bool = Fa
         "floors": plan["floors"],
         "rooms_removed": {fl: [r for r in current_rooms[fl] if r not in plan["rooms"][fl]] for fl in plan["rooms"]},
         "rooms_written": {fl: sorted(rooms) for fl, rooms in plan["rooms"].items()},
+        "rooms_on_map": {fl: next((m["map_id"] or f"new map {m['name']}" for m in plan["maps"]
+                                   if m["floor_id"] == fl), None) for fl in plan["rooms"]},
+        "stacks": {m["map_id"] or m["name"]: m["stack"] for m in plan["maps"] if m["stack"]},
     }
     if dry_run:
         return report
@@ -206,13 +240,38 @@ async def async_house_import(hass: Any, plan: dict[str, Any], dry_run: bool = Fa
         await async_write_measured_transform(hass, info["id"], {**m["placement"], "floor_id": m["floor_id"]})
         new_ids.append(info["id"])
     report["maps_added_ids"] = new_ids
+    added = iter(new_ids)
+    ids = [m["map_id"] or next(added) for m in plan["maps"]]
+    for m, mid in zip(plan["maps"], ids):
+        if m["stack"]:
+            await ms.async_update_map(mid, stack=dict(m["stack"]))
+    map_for_floor: dict[str, str] = {}
+    for m, mid in zip(plan["maps"], ids):
+        map_for_floor.setdefault(m["floor_id"], mid)
+    # Every floor's room shapes before any room is written: a room beyond its map's picture stops the import with the
+    # rooms as they were.
+    bounds = {fl: room_bounds_on_map(mdl, map_for_floor[fl], rooms)
+              for fl, rooms in plan["rooms"].items() if fl in map_for_floor}
     if plan["floors"]:
         await mdl.async_set_floor_elevations(plan["floors"])
     for fl, rooms in plan["rooms"].items():
         for room in report["rooms_removed"][fl]:
             await mdl.async_remove_room(room)
+        mid = map_for_floor.get(fl)
+        stamp: dict[str, Any] = {}
+        placed: dict[str, dict] = {}
+        if mid:
+            await ms.async_update_map(mid, room_bounds=bounds[fl])
+            # The Map placements layout, through the one sanctioned conversion that the Rooms tab's candidate comes
+            # from, so the saved room is exactly the untouched placement room that its stamp claims.
+            placed = fabric_truth.rooms_from_transforms([ms.get_map(mid)], mdl)
+            stamp = {"source_map_id": mid,
+                     "source_transform": fabric_truth.placement_snapshot(mdl.map_transform(mid)),
+                     "source_image": fabric_truth.image_identity(ms.get_map(mid))}
         for room, pts in rooms.items():
-            res = await fab.async_correct_room(fl, room, {"type": "poly", "points_m": pts})
+            if mid:
+                pts = placed[room]["points_m"]
+            res = await fab.async_correct_room(fl, room, {"type": "poly", "points_m": pts}, **stamp)
             if not res.get("ok"):
                 raise PlanError(f"room {room} on {fl}: {res.get('error')}")
     for map_dict in ms.list_maps():

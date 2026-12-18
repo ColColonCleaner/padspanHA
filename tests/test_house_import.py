@@ -92,8 +92,11 @@ class _Fab:
             "rf_barriers_m": [{"id": "w1", "floor_id": "upstairs", "points_m": [[1.0, 1.0], [2.0, 1.0]]}],
         }
 
-    async def async_correct_room(self, floor_id, room, geometry):
+    async def async_correct_room(self, floor_id, room, geometry, source_map_id=None, source_transform=None,
+                                 source_image=None):
         self.log.append(("fab.correct_room", floor_id, room, geometry["points_m"]))
+        self.stamps = getattr(self, "stamps", {})
+        self.stamps[room] = (source_map_id, source_transform, source_image)
         return {"ok": True}
 
 
@@ -105,6 +108,14 @@ class _Model:
 
     def map_transform(self, map_id):
         return self.transforms.get(map_id)
+
+    def metres_to_map_frac(self, x, y, map_id):
+        t = self.transforms.get(map_id)
+        return None if not t else ((x - t["origin_x_m"]) / t["scale_x_m"], (y - t["origin_y_m"]) / t["scale_y_m"])
+
+    def map_frac_to_metres(self, fx, fy, map_id):
+        t = self.transforms[map_id]
+        return (t["origin_x_m"] + fx * t["scale_x_m"], t["origin_y_m"] + fy * t["scale_y_m"])
 
     async def async_recompute_transform_for_map(self, map_id, map_dict, maps_store):
         self.log.append(("mdl.recompute", map_id))
@@ -133,7 +144,18 @@ class _Maps:
     def __init__(self, log):
         self.log = log
         self.store = _Store(log, "maps")
-        self.data = {"maps": [{"id": "m_up", "floor_id": "upstairs"}, {"id": "m_down", "floor_id": "downstairs"}]}
+        self.data = {"maps": [{"id": "m_up", "floor_id": "upstairs", "image": {"sha256": "aa", "width": 30, "height": 40},
+                               "room_bounds": {"Old": {"type": "poly", "points": [[0, 0], [1, 0], [1, 1]]}}},
+                              {"id": "m_down", "floor_id": "downstairs"}]}
+
+    async def async_update_map(self, map_id, room_bounds=None, stack=None):
+        self.log.append(("maps.update", map_id, sorted(room_bounds) if room_bounds is not None else None, stack))
+        m = self.get_map(map_id)
+        if room_bounds is not None:
+            m["room_bounds"] = room_bounds
+        if stack is not None:
+            m["stack"] = stack
+        return m
 
     def get_map(self, map_id):
         return next((m for m in self.data["maps"] if m["id"] == map_id), None)
@@ -147,7 +169,7 @@ class _Maps:
 
     async def async_add_map(self, name, filename, mime, width, height, png_base64, floor_id):
         self.log.append(("maps.add", name, filename, mime, width, height, floor_id, len(png_base64) > 0))
-        info = {"id": "m_new", "floor_id": floor_id}
+        info = {"id": "m_new", "floor_id": floor_id, "image": {"sha256": "bb", "width": width, "height": height}}
         self.data["maps"].append(info)
         return info
 
@@ -181,6 +203,7 @@ def _measure(monkeypatch):
 
     async def _write(hass, map_id, transform):
         hass.log.append(("measure", map_id, transform))
+        hass.data[DOMAIN][DATA_MODEL].transforms[map_id] = {k: v for k, v in transform.items() if k != "floor_id"}
         return transform
     monkeypatch.setattr(WF, "async_write_measured_transform", _write)
 
@@ -238,7 +261,7 @@ def test_the_import_writes_each_step_in_order(tmp_path) -> None:
     rep = _run(HI.async_house_import(hass, HI.parse_plan(_plan()), dry_run=False))
     kinds = [e[0] for e in log]
     assert kinds == ["cal.clear_all", "fab.save", "mdl.reanchor", "maps.add", "measure", "mdl.floors",
-                     "mdl.remove_room", "fab.correct_room", "fab.correct_room",
+                     "mdl.remove_room", "maps.update", "fab.correct_room", "maps.update", "fab.correct_room",
                      "mdl.rederive", "cal.remap", "mdl.rederive", "cal.remap", "mdl.rederive", "cal.remap",
                      "maps.save"]
     saved = log[1][1]
@@ -249,6 +272,53 @@ def test_the_import_writes_each_step_in_order(tmp_path) -> None:
     assert log[6] == ("mdl.remove_room", "Living Room")
     assert ("fab.correct_room", "outside", "Garage", [[6.5, 15.3], [16.1, 15.3], [16.1, 23.2], [6.5, 23.2]]) in log
     assert rep["maps_added_ids"] == ["m_new"]
+
+
+def test_each_room_is_its_map_s_own_shape_first_and_the_saved_layout_is_stamped_from_it(tmp_path) -> None:
+    """The panel's flow (Projects T0389 A212): a room is drawn on a map (`room_bounds`, fractions of its picture), and
+    the Rooms tab's commit writes what the map's placement gives back from those fractions into the saved layout, with
+    the map, its placement and its picture as the stamp. A map's old room shapes go: the floor's rooms are the file's."""
+    log: list = []
+    hass, _reg = _hass(tmp_path, log)
+    hass.log = log
+    _run(HI.async_house_import(hass, HI.parse_plan(_plan()), dry_run=False))
+    maps = hass.data[DOMAIN][DATA_MAPS]
+    up = maps.get_map("m_up")["room_bounds"]
+    assert set(up) == {"Kitchen"}                               # "Old" went with the replace
+    assert up["Kitchen"]["points"][1] == [pytest.approx(8.5 / 8.59, abs=1e-6), 0.0]
+    garage = maps.get_map("m_new")["room_bounds"]["Garage"]["points"]
+    assert garage[0] == [pytest.approx(11.5 / 25.9, abs=1e-6), pytest.approx(15.3 / 73.5, abs=1e-6)]
+    stamps = hass.data[DOMAIN][DATA_FABRIC].stamps
+    assert stamps["Kitchen"] == ("m_up", PLACE, {"sha256": "aa", "w": 30, "h": 40})
+    assert stamps["Garage"][0] == "m_new" and stamps["Garage"][2] == {"sha256": "bb", "w": 40, "h": 110}
+    assert stamps["Garage"][1]["scale_x_m"] == 25.9
+
+
+def test_a_room_beyond_its_map_s_picture_is_refused(tmp_path) -> None:
+    log: list = []
+    hass, _reg = _hass(tmp_path, log)
+    hass.log = log
+    plan = _plan(rooms={"upstairs": {"Porch": [[8.0, 0.0], [9.5, 0.0], [9.5, 2.0], [8.0, 2.0]]}})
+    with pytest.raises(HI.PlanError, match="beyond the picture"):
+        _run(HI.async_house_import(hass, HI.parse_plan(plan), dry_run=False))
+    # Refused before any room was touched.
+    assert not any(e[0] in ("mdl.remove_room", "fab.correct_room", "mdl.floors") for e in log)
+    assert "Old" in hass.data[DOMAIN][DATA_MAPS].get_map("m_up")["room_bounds"]
+
+
+def test_a_map_s_stack_takes_its_level(tmp_path) -> None:
+    """The outside lies on the upstairs storey: its map's stack says so (`z_level`), or the 3D view stacks it with
+    the basement."""
+    log: list = []
+    hass, _reg = _hass(tmp_path, log)
+    hass.log = log
+    plan = _plan()
+    plan["maps"][1]["stack"] = {"z_level": 1, "ceiling_height_m": 2.4}
+    rep = _run(HI.async_house_import(hass, HI.parse_plan(plan), dry_run=False))
+    assert ("maps.update", "m_new", None, {"z_level": 1, "ceiling_height_m": 2.4}) in log
+    assert rep["stacks"] == {"Site": {"z_level": 1, "ceiling_height_m": 2.4}}
+    with pytest.raises(HI.PlanError, match="whole number"):
+        HI.parse_plan(dict(plan, maps=[dict(plan["maps"][1], stack={"z_level": 1.5})]))
 
 
 def test_a_kept_map_takes_a_new_image_and_the_plan_placement_whatever_its_shape(tmp_path) -> None:
