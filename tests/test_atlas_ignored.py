@@ -70,26 +70,36 @@ def test_each_place_that_gathers_the_atlas_drops_the_ignored_first() -> None:
             assert "withoutIgnored(" in line, (p.name, line.strip())
 
 
-def test_mapping_has_the_ignored_tab_left_of_the_atlas_builder_and_lists_like_the_hide_list() -> None:
+def test_mapping_has_the_excluded_tab_left_of_the_atlas_builder_with_three_statuses() -> None:
     maps = _js(_WWW / "views" / "maps.js")
-    assert '["ignored",t("Ignored")],["lights",t("Atlas builder")]' in maps, "left of Atlas builder"
+    assert '["ignored",t("Excluded")],["lights",t("Atlas builder")]' in maps, "left of Atlas builder"
     assert 'activeTab==="ignored" ? _ignoredTab(ctx) :' in maps
     tab = maps[maps.index("function _ignoredTab(ctx){"):maps.index("function _help(ctx){")]
-    # The Atlas's own candidates, then the ignored ones that Home Assistant no longer holds.
-    assert "const candidates = gatherLights(states," in tab and "...ignoredNow()" in tab
-    # A toggle for All, Ignored and Included, and a filter.
-    assert '["all", t("All")], ["ignored", t("Ignored")], ["included", t("Included")]' in tab
-    assert "ctx.state._ignoredShow = id; fill();" in tab and "eid.toLowerCase().includes(q)" in tab
-    # One button for each entity, and a button for every result of the filter, each saved through the setting.
-    assert 'isIgnored ? t("Include") : t("Ignore")' in tab
-    assert 't("Ignore all {n} results"' in tab and 't("Include all {n} results"' in tab
-    assert "await ctx.actions.settingsSet({ atlas_ignored_entities: [...next] });" in tab
-    assert "save([...on, ...toIgnore])" in tab and "save([...on].filter(e => !gone.has(e)))" in tab
+    # The Atlas's own candidates, then the listed ones that Home Assistant no longer holds.
+    assert "const candidates = gatherLights(states," in tab and "...excludedNow(), ...includedNow()" in tab
+    # Three statuses: a row of filters for them side by side, the current one on, and the counts.
+    assert '["all", t("All")], ["included", words.included], ["excluded", words.excluded], ["undecided", words.undecided]' in tab
+    assert 'tgl("blue", mode() === id,' in tab and "ctx.state._ignoredShow = id; fill();" in tab
+    assert 'ex.has(eid) ? "excluded" : inc.has(eid) ? "included" : "undecided"' in tab, "neither list: undecided"
+    # The filter is the text as typed: no trim.
+    assert 'const query = () => String(ctx.state._ignoredQuery || "").toLowerCase();' in tab and ".trim()" not in tab
+    # Include and Exclude on each row, the status's own strong, and pressing it again takes the entity back to undecided.
+    assert 'tgl("green", status === "included", t("Include")' in tab and 'tgl("red", status === "excluded", t("Exclude")' in tab
+    assert 'status === "included" ? "undecided" : "included"' in tab and 'status === "excluded" ? "undecided" : "excluded"' in tab
+    assert "flex:0 0 auto;margin-left:auto" in tab, "the buttons stand right, narrow"
+    # A button for every result, and one save for both lists.
+    assert 't("Include all {n} results"' in tab and 't("Exclude all {n} results"' in tab
+    assert "const was = includedNow(), msg = { atlas_ignored_entities: [...ex] };" in tab
+    assert "msg.atlas_included_entities = [...inc];" in tab and "await ctx.actions.settingsSet(msg);" in tab
     # The rows are capped and the search fills the list in place, so the box keeps the focus.
-    assert "m.slice(0, IGNORED_ROWS)" in tab and "ctx.state._ignoredQuery = e.target.value; fill();" in tab
+    assert "m.slice(0, EXCLUDED_ROWS)" in tab and "ctx.state._ignoredQuery = e.target.value; fill();" in tab
+    css = (_WWW / "styles.css").read_text(encoding="utf-8")
+    assert ".lv-tgl.tone-red.on" in css and ".lv-tgl.tone-green:not(.on)" in css and ".lv-tgl.tone-red:not(.on)" in css
 
 
 def test_the_settings_command_takes_the_list() -> None:
     ws = _js(_CC / "ws_settings.py")
     assert 'vol.Optional("atlas_ignored_entities"): _LIST,' in ws
     assert 'payload["atlas_ignored_entities"] = _texts(msg["atlas_ignored_entities"])' in ws
+    assert 'vol.Optional("atlas_included_entities"): _LIST,' in ws
+    assert 'payload["atlas_included_entities"] = _texts(msg["atlas_included_entities"])' in ws

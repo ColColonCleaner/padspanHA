@@ -256,7 +256,7 @@ export function render(ctx){
   // without a key, which left PadSpan Bright's free program with no map at all.
   const tabDefs = isBasic
     ? [["library",t("Library")],["upload",t("Upload")]]
-    : [["library",t("Library")],["upload",t("Upload")],["edit",t("Edit")],["stack",t("3D Stack")],["rooms",t("Layout")],["ignored",t("Ignored")],["lights",t("Atlas builder")],["export",t("Export")],["help",t("Help")]];
+    : [["library",t("Library")],["upload",t("Upload")],["edit",t("Edit")],["stack",t("3D Stack")],["rooms",t("Layout")],["ignored",t("Excluded")],["lights",t("Atlas builder")],["export",t("Export")],["help",t("Help")]];
 
   // Live Aboard's Furnish (P2), after Atlas: only while Live Aboard shows (the
   // switch on, at Pro or Bright Pro). Otherwise there is no such tab, the way
@@ -5874,12 +5874,15 @@ function _renderManualSection(el, sec){
 // two conditional ones (type-override, presence/BLE) whose gating rules
 // don't fit that shared data structure and so live here as one-off checks
 // instead of extra fields every other section would have to ignore.
-// Mapping → Ignored (Projects T0389): the entities the Atlas leaves out entirely (the setting atlas_ignored_entities,
+// Mapping → Excluded (Projects T0389): the entities the Atlas leaves out entirely (the setting atlas_ignored_entities,
 // lights_map.js withoutIgnored), listed as the Atlas builder's hide list is: every entity that the Atlas would gather,
-// each with Ignore or Include, a filter, buttons that act on every result of the filter, and a toggle for All, Ignored
-// and Included. At most IGNORED_ROWS rows are drawn, so a house of a thousand entities stays quick. The buttons for
-// every result act on all of them, drawn or not.
-const IGNORED_ROWS = 200;
+// each with Include and Exclude, a filter, buttons that act on every result of the filter, and a row of filters for
+// All, Included, Excluded and Undecided. An entity is Excluded (atlas_ignored_entities), Included on purpose
+// (atlas_included_entities) or Undecided, in neither list. Undecided counts as included, and the page lets the filter
+// find the ones with no decision. Pressing the status that an entity has takes it back to Undecided. At most
+// EXCLUDED_ROWS rows are drawn, so a house of a thousand entities stays quick. The buttons for every result act on
+// all of them, drawn or not.
+const EXCLUDED_ROWS = 200;
 function _ignoredTab(ctx){
   const { el } = ctx.helpers;
   const states = ctx.hass?.states || {};
@@ -5887,8 +5890,11 @@ function _ignoredTab(ctx){
   // After the registry's arrival this card alone is drawn again in place (Plan step 6: no page redraw).
   let card = null;
   const redraw = () => { if (card && card.isConnected) card.replaceWith(_ignoredTab(ctx)); };
-  const ignoredNow = () => new Set(Array.isArray(ctx.state.settings?.atlas_ignored_entities) ? ctx.state.settings.atlas_ignored_entities : []);
-  // The Atlas's own candidates (what gatherLights takes, before the ignore list), and any ignored entity that Home
+  const listOf = (key) => new Set(Array.isArray(ctx.state.settings?.[key]) ? ctx.state.settings[key] : []);
+  const excludedNow = () => listOf("atlas_ignored_entities");
+  const includedNow = () => listOf("atlas_included_entities");
+  const statusOf = (eid, ex, inc) => (ex.has(eid) ? "excluded" : inc.has(eid) ? "included" : "undecided");
+  // The Atlas's own candidates (what gatherLights takes, before the exclude list), and any excluded entity that Home
   // Assistant no longer holds, so it can be taken back.
   if (!ctx.state._lightsRegStore) ctx.state._lightsRegStore = {};
   const reg = ctx.state._modelLoaded
@@ -5896,64 +5902,80 @@ function _ignoredTab(ctx){
     : { areaMap: {}, platformMap: {}, loading: true };
   const candidates = gatherLights(states, reg.areaMap, {}, { tier: ctx.state.settings?.tier, addons: ctx.state.settings?.addons_licensed },
     reg.platformMap, {}, reg.pairMap, reg.manufacturerMap).map(l => l.entity_id);
-  const all = [...new Set([...candidates, ...ignoredNow()])]
+  const all = [...new Set([...candidates, ...excludedNow(), ...includedNow()])]
     .sort((a, b) => String(nameOf(a)).localeCompare(String(nameOf(b))) || a.localeCompare(b));
   const mode = () => ctx.state._ignoredShow || "all";
-  const query = () => String(ctx.state._ignoredQuery || "").trim().toLowerCase();
+  // The filter is the text as typed: spaces count.
+  const query = () => String(ctx.state._ignoredQuery || "").toLowerCase();
   const matches = () => {
-    const on = ignoredNow(), q = query(), m = mode();
-    return all.filter(eid => (m === "all" || (m === "ignored") === on.has(eid))
+    const ex = excludedNow(), inc = includedNow(), q = query(), m = mode();
+    return all.filter(eid => (m === "all" || statusOf(eid, ex, inc) === m)
       && (!q || eid.toLowerCase().includes(q) || String(nameOf(eid)).toLowerCase().includes(q)));
   };
-  const save = async (next) => {
-    try { await ctx.actions.settingsSet({ atlas_ignored_entities: [...next] }); }
-    catch (e) { ctx.toast(t("Could not save the ignored entities: ") + ctx.helpers.errorText(e), true); }
+  // One save for both lists, so an entity is never in the two at once. The includes go only when they changed, so an
+  // exclude still saves while the backend is one start behind and does not know that list.
+  const save = async (ex, inc) => {
+    const was = includedNow(), msg = { atlas_ignored_entities: [...ex] };
+    if (inc.size !== was.size || [...inc].some(e => !was.has(e))) msg.atlas_included_entities = [...inc];
+    try { await ctx.actions.settingsSet(msg); }
+    catch (e) { ctx.toast(t("Could not save the excluded entities: ") + ctx.helpers.errorText(e), true); }
     fill();
   };
-  const row = (eid, isIgnored) => el("div", { class: "ps-ign-row", "data-eid": eid,
+  const setStatus = (eids, status) => {
+    const ex = excludedNow(), inc = includedNow();
+    for (const eid of eids) {
+      ex.delete(eid); inc.delete(eid);
+      if (status === "excluded") ex.add(eid);
+      else if (status === "included") inc.add(eid);
+    }
+    return save(ex, inc);
+  };
+  const words = { included: t("Included"), excluded: t("Excluded"), undecided: t("Undecided") };
+  const tgl = (tone, on, label, onclick) => {
+    const b = el("button", { class: `lv-tgl tone-${tone}${on ? " on" : ""}`, onclick }, label);
+    b.setAttribute("aria-pressed", String(on));
+    return b;
+  };
+  const row = (eid, status) => el("div", { class: "ps-ign-row", "data-eid": eid,
       style: "display:flex;align-items:center;gap:10px;padding:4px 0;border-bottom:1px solid var(--ps-line, #333)" }, [
     el("div", { style: "flex:1 1 auto;min-width:0" }, [
       el("div", { style: "font-weight:600;overflow-wrap:anywhere" }, nameOf(eid)),
-      el("div", { class: "muted", style: "font-size:12px;overflow-wrap:anywhere" }, `${eid} · ${isIgnored ? t("Ignored") : t("Included")}`),
+      el("div", { class: "muted", style: "font-size:12px;overflow-wrap:anywhere" }, `${eid} · ${words[status]}`),
     ]),
-    el("button", { class: "btn", onclick: () => {
-      const next = ignoredNow();
-      if (isIgnored) next.delete(eid); else next.add(eid);
-      save(next);
-    } }, isIgnored ? t("Include") : t("Ignore")),
+    el("div", { style: "display:flex;gap:6px;flex:0 0 auto;margin-left:auto" }, [
+      tgl("green", status === "included", t("Include"), () => setStatus([eid], status === "included" ? "undecided" : "included")),
+      tgl("red", status === "excluded", t("Exclude"), () => setStatus([eid], status === "excluded" ? "undecided" : "excluded")),
+    ]),
   ]);
-  const toggleRow = el("div", { class: "ps-ign-toggle", style: "display:flex;gap:6px;flex-wrap:wrap;margin-top:10px" });
+  const filterRow = el("div", { class: "ps-ign-toggle", style: "display:flex;gap:6px;flex-wrap:wrap;margin-top:10px" });
   const bulkRow = el("div", { class: "ps-ign-bulk", style: "display:flex;gap:6px;flex-wrap:wrap;margin-top:10px" });
   const note = el("div", { class: "muted", style: "margin:8px 0 4px;font-size:12px" });
   const list = el("div", { class: "ps-ign-found" });
-  // Every part that depends on the list, the filter or the toggle is drawn again here, never the search box, so it keeps
+  // Every part that depends on the list, the filter or the status is drawn again here, never the search box, so it keeps
   // the focus while someone types.
   function fill(){
-    const on = ignoredNow(), m = matches();
-    const counts = { all: all.length, ignored: all.filter(e => on.has(e)).length, included: all.filter(e => !on.has(e)).length };
-    toggleRow.replaceChildren(...[["all", t("All")], ["ignored", t("Ignored")], ["included", t("Included")]].map(([id, label]) => {
-      const b = el("button", { class: "btn", onclick: () => { ctx.state._ignoredShow = id; fill(); } }, `${label} ${counts[id]}`);
-      b.setAttribute("aria-pressed", String(mode() === id));
-      return b;
-    }));
-    const toIgnore = m.filter(e => !on.has(e)), toInclude = m.filter(e => on.has(e));
-    const bi = el("button", { class: "btn", onclick: () => save([...on, ...toIgnore]) }, t("Ignore all {n} results", { n: toIgnore.length }));
-    const bc = el("button", { class: "btn", onclick: () => { const gone = new Set(toInclude); save([...on].filter(e => !gone.has(e))); } },
-      t("Include all {n} results", { n: toInclude.length }));
-    bi.disabled = !toIgnore.length; bc.disabled = !toInclude.length;
-    bulkRow.replaceChildren(bi, bc);
+    const ex = excludedNow(), inc = includedNow(), m = matches();
+    const counts = { all: all.length, included: 0, excluded: 0, undecided: 0 };
+    for (const eid of all) counts[statusOf(eid, ex, inc)]++;
+    filterRow.replaceChildren(...[["all", t("All")], ["included", words.included], ["excluded", words.excluded], ["undecided", words.undecided]]
+      .map(([id, label]) => tgl("blue", mode() === id, `${label} ${counts[id]}`, () => { ctx.state._ignoredShow = id; fill(); })));
+    const toInclude = m.filter(e => statusOf(e, ex, inc) !== "included"), toExclude = m.filter(e => statusOf(e, ex, inc) !== "excluded");
+    const bi = tgl("green", false, t("Include all {n} results", { n: toInclude.length }), () => setStatus(toInclude, "included"));
+    const bx = tgl("red", false, t("Exclude all {n} results", { n: toExclude.length }), () => setStatus(toExclude, "excluded"));
+    bi.disabled = !toInclude.length; bx.disabled = !toExclude.length;
+    bulkRow.replaceChildren(bi, bx);
     note.textContent = !m.length ? t("Nothing matches.")
-      : m.length > IGNORED_ROWS ? t("Showing {shown} of {n}. Filter to narrow the list.", { shown: IGNORED_ROWS, n: m.length }) : "";
-    list.replaceChildren(...m.slice(0, IGNORED_ROWS).map(eid => row(eid, on.has(eid))));
+      : m.length > EXCLUDED_ROWS ? t("Showing {shown} of {n}. Filter to narrow the list.", { shown: EXCLUDED_ROWS, n: m.length }) : "";
+    list.replaceChildren(...m.slice(0, EXCLUDED_ROWS).map(eid => row(eid, statusOf(eid, ex, inc))));
   }
   const search = el("input", { type: "search", class: "ps-ign-search", placeholder: t("Search entities"), value: ctx.state._ignoredQuery || "",
     style: "width:100%;max-width:420px;margin-top:10px", oninput: (e) => { ctx.state._ignoredQuery = e.target.value; fill(); } });
   fill();
   card = el("div", { class: "card ps-ign-card" }, [
-    el("div", { style: "font-weight:700;font-size:15px" }, t("Ignored entities")),
+    el("div", { style: "font-weight:700;font-size:15px" }, t("Excluded entities")),
     el("div", { class: "muted", style: "margin:4px 0 10px" },
-      t("An ignored entity is left out of the Atlas entirely: no tile, no code, no count, no row in the index and no work at each update. Hiding a light only takes it off the map.")),
-    toggleRow, search, bulkRow, note, list,
+      t("An excluded entity is left out of the Atlas entirely: no tile, no code, no count, no row in the index and no work at each update. One that is undecided counts as included. Hiding a light only takes it off the map.")),
+    filterRow, search, bulkRow, note, list,
   ]);
   return card;
 }

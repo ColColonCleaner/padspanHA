@@ -117,6 +117,7 @@ VALUES: dict[str, list[tuple[str, Any]]] = {
     "overview_iso_zoom": one(1.3),
     "lights_hidden": one(["light.kitchen"]),
     "atlas_ignored_entities": one(["sensor.watchman_missing_entities", " sensor.cpu "]),
+    "atlas_included_entities": one(["sensor.kitchen_temperature", " sensor.hall_humidity "]),
     "atlas_emergency_button": BOOL,
     "atlas_live_colours": BOOL,
     "overview_atlas": BOOL,
