@@ -183,20 +183,20 @@ const heightsFn = async (heights) => {
   return { ok: true, heights };
 };
 const moveCalls = [];
-const movesFn = async (eid, x, y) => {
-  moveCalls.push([eid, x, y]);
+const movesFn = async (eid, x, y, patch) => {
+  moveCalls.push([eid, x, y, patch]);
   if (server.failMove) { const f = server.failMove; server.failMove = null; throw f; }
-  Object.assign(server.model.light_positions_m[eid], { x_m: x, y_m: y });
+  Object.assign(server.model.light_positions_m[eid], { x_m: x, y_m: y }, patch || {});
   return { ok: true };
 };
 const api = { calls: [], toast(){}, toggle(){}, openRoom(){}, openFloor(){}, openControls(){}, openActivity(){}, controlsFor: () => null,
               lightsByEid: {}, hass: null };
-let slotN = 0, slot = null, withHeights = true, withMoves = true, draftOnly = null, mapping = null;
+let slotN = 0, slot = null, withHeights = true, withMoves = true, draftOnly = null, mapping = null, withRecords = false;
 const P = () => ({ model: clone(server.model), floors: server.model.floors, lightsByEid: LBE, hidden: new Set(), topFloorIds: null, quality: "low",
   telemetry: () => {}, states: {}, config: {}, bearing: 0, saveNorth: null, useApi: () => api, haStartedMs: 0,
   load: async () => ({ data: clone(server.file) }), edit: editFn, heights: withHeights ? heightsFn : null, moves: withMoves ? movesFn : null,
   // Mapping: the draft adds a device just dropped (draftOnly), not yet saved.
-  ...(draftOnly ? { records: () => clone(server.model.light_positions_m) } : null),
+  ...(draftOnly || withRecords ? { records: () => clone(server.model.light_positions_m) } : null),
   // Mapping for real (startMapping): its own heights hook, its model as read,
   // and its own hook after a Save to the 3D file (maps.js edit: _laFileHeights).
   ...(mapping ? { heights: MAPS._laHeightsPut(mapping.ctx, mapping.mapState), records: () => clone(mapping.model.light_positions_m),
@@ -305,6 +305,40 @@ await tryCase("move: the host sends the record with its new spot, never its heig
   check("move: the host sends the record with its new spot, never its height, and lets go of an unsaved drag of it",
     JSON.stringify(sentWs) === JSON.stringify([["padspan_ha/fabric_light_position_set", { entity_id: "light.den", x_m: 3, y_m: 4, floor_id: "main", shape: "pendant" }], ["refresh"]])
     && !("light.den" in mapState._lightsDraftM) && /no place on the map/.test(refused || ""), { sentWs, mapState, refused });
+});
+// The number boxes (Projects T0389): a turn, a width, each saved at once through the host with the record's other values
+// kept, and Undo putting each record back, the newest first; a number out of range is refused and sends nothing.
+await tryCase("place: the number boxes save at once, Undo puts each record back, a bad number sends nothing", async () => {
+  withRecords = true;
+  const rec0 = () => server.model.light_positions_m["light.living"];
+  await start(withZ({ "light.living": 1.9 }), { ...FILE, lights: {}, devices: {} });
+  rec0().rotation = 30; delete rec0().width_cm;       // the host reads the records when the sheet opens
+  moveCalls.length = 0; heightCalls.length = 0;
+  await openHeights();
+  const picked = await pickDevice("light.living");
+  const labels = ["Place across (m)", "Place down (m)", "Turn (°)", "Width (cm)", "Length (cm)"];
+  const offered = labels.map(l => !!sliderOf(l));
+  const set = async (label, v) => { const b = sliderOf(label); b.value = String(v); b.dispatchEvent({ type: "change" }); await settle(); await settle(); };
+  await set("Turn (°)", 90);
+  const turned = { calls: moveCalls.length, patch: moveCalls[0] && moveCalls[0][3], rot: rec0().rotation };
+  await set("Width (cm)", 120);
+  const widened = { calls: moveCalls.length, patch: moveCalls[1] && moveCalls[1][3], width: rec0().width_cm, rot: rec0().rotation };
+  await set("Turn (°)", 999);
+  const refused = { calls: moveCalls.length, hint: hint(), bad: ed().hintBad };
+  const undoOn = !!button("Undo") && !button("Undo").disabled;
+  click("Undo"); await settle(); await settle();
+  const undo1 = { width: rec0().width_cm, rot: rec0().rotation };
+  click("Undo"); await settle(); await settle();
+  const undo2 = { width: rec0().width_cm, rot: rec0().rotation };
+  const undoOff = !button("Undo") || button("Undo").disabled;
+  withRecords = false;
+  check("place: the number boxes save at once, Undo puts each record back, a bad number sends nothing",
+    picked && offered.every(Boolean)
+    && turned.calls === 1 && turned.patch && turned.patch.rotation === 90 && turned.rot === 90
+    && widened.calls === 2 && widened.patch && widened.patch.width_cm === 120 && widened.width === 120 && widened.rot === 90
+    && refused.calls === 2 && /Enter a number from 0 to 360/.test(refused.hint || "")
+    && undoOn && undo1.width === 0 && undo1.rot === 90 && undo2.rot === 30 && undoOff,
+    { picked, offered, turned, widened, refused, undoOn, undo1, undo2, undoOff });
 });
 await tryCase("move: Move it then a tap on its floor writes its new spot at once, the height untouched; Put it back undoes; no host for it, no button", async () => {
   await start(withZ({ "light.living": 1.9 }), { ...FILE, lights: {}, devices: {} });
