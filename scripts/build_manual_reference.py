@@ -1596,7 +1596,7 @@ SETTINGS_ENTRIES: dict[str, tuple] = {
     "light_shapes": ("Mapping → Atlas builder", "Atlas builder", "", "Each light's marker shape."),
     "light_type_overrides": ("Mapping → Atlas builder", "Atlas builder", "", "Pro or the Advanced smart lighting add-on: a light forced to be drawn as WLED, a partition or plain."),
     "lights_hidden": ("Mapping → Atlas builder", "Atlas builder", "", "Lights hidden from the Atlas."),
-    "atlas_ignored_entities": ("Mapping → Excluded", "Excluded", "", "Entities the Atlas leaves out entirely (excluded): no tile, code, count or row."),
+    "atlas_excluded_entities": ("Mapping → Excluded", "Excluded", "", "Entities the Atlas leaves out entirely (excluded): no tile, code, count or row."),
     "atlas_included_entities": ("Mapping → Excluded", "Excluded", "", "Entities marked as included on purpose. One in neither list is undecided and counts as included."),
     "overview_iso_floor_gap": ("Mapping → Atlas builder", "Save view", "", "Space between floors on the Overview and the Atlas."),
     "overview_iso_horiz_gap": ("Mapping → Atlas builder", "Save view", "", "Sideways offset between floors."),

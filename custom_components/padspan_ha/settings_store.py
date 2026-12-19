@@ -654,6 +654,19 @@ def room_parts_stamp(data: dict, loaded: Any) -> bool:
     return bool(keys)
 
 
+def excluded_entities_stamp(data: dict) -> bool:
+    """The Atlas's list of entities that it leaves out was stored as atlas_ignored_entities until 2026-12-18 (T0389
+    A253); the screen calls it Excluded, so the key is atlas_excluded_entities now. A saved list moves to the new key
+    (never over one that is already there), and the old key goes. Called from async_load and from a restore (ws_backup).
+    Returns whether it changed anything."""
+    if "atlas_ignored_entities" not in data:
+        return False
+    old = data.pop("atlas_ignored_entities")
+    if not data.get("atlas_excluded_entities") and isinstance(old, list):
+        data["atlas_excluded_entities"] = old
+    return True
+
+
 def ai_plans_stamp(data: dict, loaded: Any) -> bool:
     """The AI map-building switch (ai_plans_enabled, 2026-11) on an upgrade:
     a home that had turned the stair finder on comes up with the master
@@ -754,6 +767,7 @@ class SettingsStore:
             _quiet_error("settings_store:load")
             pass
         room_parts_stamp(self.data, loaded)
+        excluded_entities_stamp(self.data)
         # Vacation Mode spans are recorded from this code on. An install
         # that ran Vacation Mode before has unrecorded ones in the recorder
         # until now (vacation_mode.py learned_pattern, round 6).

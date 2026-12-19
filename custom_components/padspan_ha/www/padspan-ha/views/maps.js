@@ -67,7 +67,7 @@ const { fabricFrame, markerScale, markerRadiusPx, cmFromHandlePx, MAX_FIXTURE_CM
 // THE shared Lights view (data pipeline, map card, index table) — used
 // verbatim by the Lights sidebar panel, so the two tools always show the
 // identical map; this tab layers the build tools on top of it.
-const { ensureLightsRegistry, gatherLights, withoutIgnored, buildLightsMapCard, buildLightsTable, lightIsTouched,
+const { ensureLightsRegistry, gatherLights, withoutExcluded, buildLightsMapCard, buildLightsTable, lightIsTouched,
         sunAmbient, spreadInRoom, createUndoStack, toggleEntity,
         wireUseSurface, openControlCard, controlApiFor, openBarrierCard, openRoomSheet, openFloorSheet, openActivityCalendar, setManyStates, doorInvertOf,
         isOutdoorFloorId, wireHoverHud, pressRing, HOLD_MS, PRESS_RING_MS,
@@ -256,7 +256,7 @@ export function render(ctx){
   // without a key, which left PadSpan Bright's free program with no map at all.
   const tabDefs = isBasic
     ? [["library",t("Library")],["upload",t("Upload")]]
-    : [["library",t("Library")],["upload",t("Upload")],["edit",t("Edit")],["stack",t("3D Stack")],["rooms",t("Layout")],["ignored",t("Excluded")],["lights",t("Atlas builder")],["export",t("Export")],["help",t("Help")]];
+    : [["library",t("Library")],["upload",t("Upload")],["edit",t("Edit")],["stack",t("3D Stack")],["rooms",t("Layout")],["excluded",t("Excluded")],["lights",t("Atlas builder")],["export",t("Export")],["help",t("Help")]];
 
   // Live Aboard's Furnish (P2), after Atlas: only while Live Aboard shows (the
   // switch on, at Pro or Bright Pro). Otherwise there is no such tab, the way
@@ -329,7 +329,7 @@ export function render(ctx){
     activeTab==="lights" ? _lightsTab(ctx, maps, active) :
     activeTab==="furnish" ? _lightsTab(ctx, maps, active) :
     activeTab==="export" ? _export(ctx, active, maps) :
-    activeTab==="ignored" ? _ignoredTab(ctx) :
+    activeTab==="excluded" ? _excludedTab(ctx) :
     _help(ctx),
   ]);
 
@@ -5874,24 +5874,24 @@ function _renderManualSection(el, sec){
 // two conditional ones (type-override, presence/BLE) whose gating rules
 // don't fit that shared data structure and so live here as one-off checks
 // instead of extra fields every other section would have to ignore.
-// Mapping → Excluded (Projects T0389): the entities the Atlas leaves out entirely (the setting atlas_ignored_entities,
-// lights_map.js withoutIgnored), listed as the Atlas builder's hide list is: every entity that the Atlas would gather,
+// Mapping → Excluded (Projects T0389): the entities the Atlas leaves out entirely (the setting atlas_excluded_entities,
+// lights_map.js withoutExcluded), listed as the Atlas builder's hide list is: every entity that the Atlas would gather,
 // each with Include and Exclude, a filter, buttons that act on every result of the filter, and a row of filters for
-// All, Included, Excluded and Undecided. An entity is Excluded (atlas_ignored_entities), Included on purpose
+// All, Included, Excluded and Undecided. An entity is Excluded (atlas_excluded_entities), Included on purpose
 // (atlas_included_entities) or Undecided, in neither list. Undecided counts as included, and the page lets the filter
 // find the ones with no decision. Pressing the status that an entity has takes it back to Undecided. At most
 // EXCLUDED_ROWS rows are drawn, so a house of a thousand entities stays quick. The buttons for every result act on
 // all of them, drawn or not.
 const EXCLUDED_ROWS = 200;
-function _ignoredTab(ctx){
+function _excludedTab(ctx){
   const { el } = ctx.helpers;
   const states = ctx.hass?.states || {};
   const nameOf = (eid) => (states[eid]?.attributes?.friendly_name) || eid;
   // After the registry's arrival this card alone is drawn again in place (Plan step 6: no page redraw).
   let card = null;
-  const redraw = () => { if (card && card.isConnected) card.replaceWith(_ignoredTab(ctx)); };
+  const redraw = () => { if (card && card.isConnected) card.replaceWith(_excludedTab(ctx)); };
   const listOf = (key) => new Set(Array.isArray(ctx.state.settings?.[key]) ? ctx.state.settings[key] : []);
-  const excludedNow = () => listOf("atlas_ignored_entities");
+  const excludedNow = () => listOf("atlas_excluded_entities");
   const includedNow = () => listOf("atlas_included_entities");
   const statusOf = (eid, ex, inc) => (ex.has(eid) ? "excluded" : inc.has(eid) ? "included" : "undecided");
   // The Atlas's own candidates (what gatherLights takes, before the exclude list), and any excluded entity that Home
@@ -5904,9 +5904,9 @@ function _ignoredTab(ctx){
     reg.platformMap, {}, reg.pairMap, reg.manufacturerMap).map(l => l.entity_id);
   const all = [...new Set([...candidates, ...excludedNow(), ...includedNow()])]
     .sort((a, b) => String(nameOf(a)).localeCompare(String(nameOf(b))) || a.localeCompare(b));
-  const mode = () => ctx.state._ignoredShow || "all";
+  const mode = () => ctx.state._excludedShow || "all";
   // The filter is the text as typed: spaces count.
-  const query = () => String(ctx.state._ignoredQuery || "").toLowerCase();
+  const query = () => String(ctx.state._excludedQuery || "").toLowerCase();
   const matches = () => {
     const ex = excludedNow(), inc = includedNow(), q = query(), m = mode();
     return all.filter(eid => (m === "all" || statusOf(eid, ex, inc) === m)
@@ -5915,7 +5915,7 @@ function _ignoredTab(ctx){
   // One save for both lists, so an entity is never in the two at once. The includes go only when they changed, so an
   // exclude still saves while the backend is one start behind and does not know that list.
   const save = async (ex, inc) => {
-    const was = includedNow(), msg = { atlas_ignored_entities: [...ex] };
+    const was = includedNow(), msg = { atlas_excluded_entities: [...ex] };
     if (inc.size !== was.size || [...inc].some(e => !was.has(e))) msg.atlas_included_entities = [...inc];
     try { await ctx.actions.settingsSet(msg); }
     catch (e) { ctx.toast(t("Could not save the excluded entities: ") + ctx.helpers.errorText(e), true); }
@@ -5936,15 +5936,18 @@ function _ignoredTab(ctx){
     b.setAttribute("aria-pressed", String(on));
     return b;
   };
+  // The status word beside the id takes the tone of its button when it is Included or Excluded, and none when Undecided.
+  const statusWord = (status) => status === "undecided" ? words[status]
+    : el("span", { class: `lv-tgl tone-${status === "included" ? "green" : "red"} on`, style: "pointer-events:none;padding:0 6px" }, words[status]);
   const row = (eid, status) => el("div", { class: "ps-ign-row", "data-eid": eid,
       style: "display:flex;align-items:center;gap:10px;padding:4px 0;border-bottom:1px solid var(--ps-line, #333)" }, [
-    el("div", { style: "flex:1 1 auto;min-width:0" }, [
-      el("div", { style: "font-weight:600;overflow-wrap:anywhere" }, nameOf(eid)),
-      el("div", { class: "muted", style: "font-size:12px;overflow-wrap:anywhere" }, `${eid} · ${words[status]}`),
-    ]),
-    el("div", { style: "display:flex;gap:6px;flex:0 0 auto;margin-left:auto" }, [
+    el("div", { style: "display:flex;gap:6px;flex:0 0 auto" }, [
       tgl("green", status === "included", t("Include"), () => setStatus([eid], status === "included" ? "undecided" : "included")),
       tgl("red", status === "excluded", t("Exclude"), () => setStatus([eid], status === "excluded" ? "undecided" : "excluded")),
+    ]),
+    el("div", { style: "flex:1 1 auto;min-width:0" }, [
+      el("div", { style: "font-weight:600;overflow-wrap:anywhere" }, nameOf(eid)),
+      el("div", { class: "muted", style: "font-size:12px;overflow-wrap:anywhere" }, [`${eid} · `, statusWord(status)]),
     ]),
   ]);
   const filterRow = el("div", { class: "ps-ign-toggle", style: "display:flex;gap:6px;flex-wrap:wrap;margin-top:10px" });
@@ -5958,7 +5961,7 @@ function _ignoredTab(ctx){
     const counts = { all: all.length, included: 0, excluded: 0, undecided: 0 };
     for (const eid of all) counts[statusOf(eid, ex, inc)]++;
     filterRow.replaceChildren(...[["all", t("All")], ["included", words.included], ["excluded", words.excluded], ["undecided", words.undecided]]
-      .map(([id, label]) => tgl("blue", mode() === id, `${label} ${counts[id]}`, () => { ctx.state._ignoredShow = id; fill(); })));
+      .map(([id, label]) => tgl("blue", mode() === id, `${label} ${counts[id]}`, () => { ctx.state._excludedShow = id; fill(); })));
     const toInclude = m.filter(e => statusOf(e, ex, inc) !== "included"), toExclude = m.filter(e => statusOf(e, ex, inc) !== "excluded");
     const bi = tgl("green", false, t("Include all {n} results", { n: toInclude.length }), () => setStatus(toInclude, "included"));
     const bx = tgl("red", false, t("Exclude all {n} results", { n: toExclude.length }), () => setStatus(toExclude, "excluded"));
@@ -5968,8 +5971,8 @@ function _ignoredTab(ctx){
       : m.length > EXCLUDED_ROWS ? t("Showing {shown} of {n}. Filter to narrow the list.", { shown: EXCLUDED_ROWS, n: m.length }) : "";
     list.replaceChildren(...m.slice(0, EXCLUDED_ROWS).map(eid => row(eid, statusOf(eid, ex, inc))));
   }
-  const search = el("input", { type: "search", class: "ps-ign-search", placeholder: t("Search entities"), value: ctx.state._ignoredQuery || "",
-    style: "width:100%;max-width:420px;margin-top:10px", oninput: (e) => { ctx.state._ignoredQuery = e.target.value; fill(); } });
+  const search = el("input", { type: "search", class: "ps-ign-search", placeholder: t("Search entities"), value: ctx.state._excludedQuery || "",
+    style: "width:100%;max-width:420px;margin-top:10px", oninput: (e) => { ctx.state._excludedQuery = e.target.value; fill(); } });
   fill();
   card = el("div", { class: "card ps-ign-card" }, [
     el("div", { style: "font-weight:700;font-size:15px" }, t("Excluded entities")),
@@ -10669,7 +10672,7 @@ function _lightsTab(ctx, maps, active) {
     ? ctx.state.settings.light_type_overrides : {};
   const linkedNow = new Set((ctx.state.model?.rf_barriers_m || []).map(b => b.linked_entity_id).filter(Boolean));
   const placedNow = { ...((ctx.state.model || {}).light_positions_m || {}), ...(mapState._lightsDraftM || {}) };
-  const gathered = gatherLights(withoutIgnored(ctx.hass?.states || {}, ctx.state.settings?.atlas_ignored_entities), reg.areaMap, shapeOverrides, { tier, addons: ctx.state.settings?.addons_licensed }, reg.platformMap, typeOverrides, reg.pairMap, reg.manufacturerMap,
+  const gathered = gatherLights(withoutExcluded(ctx.hass?.states || {}, ctx.state.settings?.atlas_excluded_entities), reg.areaMap, shapeOverrides, { tier, addons: ctx.state.settings?.addons_licensed }, reg.platformMap, typeOverrides, reg.pairMap, reg.manufacturerMap,
     undefined, false, ctx.state._motionReconnects, linkedNow);
   // The same Zigbee device twice: its duplicate copy is left out unless it is placed or linked (lights_map.js).
   const { lights, twins: zigbeeTwins } = withoutZigbeeDuplicates(gathered, ctx.state.settings, (eid) => !!placedNow[eid] || linkedNow.has(eid));

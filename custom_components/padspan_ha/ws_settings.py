@@ -755,7 +755,7 @@ async def ws_settings_get(hass: HomeAssistant, connection, msg) -> None:
         vol.Optional("overview_iso_zoom"): vol.Coerce(float),
         vol.Optional("lights_hidden"): _LIST,
         # Entities the Atlas leaves out of its work entirely: no tile, code, count or row (Projects T0389).
-        vol.Optional("atlas_ignored_entities"): _LIST,
+        vol.Optional("atlas_excluded_entities"): _LIST,
         # Entities marked as included on purpose (Mapping → Excluded): one in neither list is undecided and counts as
         # included, so this list changes no drawing, only what the page can filter by.
         vol.Optional("atlas_included_entities"): _LIST,
@@ -1268,8 +1268,8 @@ async def ws_settings_set(hass: HomeAssistant, connection, msg) -> None:
             payload["overview_iso_zoom"] = max(0.4, min(2.5, float(msg["overview_iso_zoom"])))
         if "lights_hidden" in msg:
             payload["lights_hidden"] = _texts(msg["lights_hidden"])
-        if "atlas_ignored_entities" in msg:
-            payload["atlas_ignored_entities"] = _texts(msg["atlas_ignored_entities"])
+        if "atlas_excluded_entities" in msg:
+            payload["atlas_excluded_entities"] = _texts(msg["atlas_excluded_entities"])
         if "atlas_included_entities" in msg:
             payload["atlas_included_entities"] = _texts(msg["atlas_included_entities"])
         if "emergency_entities" in msg:

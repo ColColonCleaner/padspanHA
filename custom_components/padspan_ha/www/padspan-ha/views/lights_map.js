@@ -3487,20 +3487,20 @@ export function withoutZigbeeDuplicates(lights, settings, inUse){
   for (const eid of used) { const w = TW.duplicateWarning(eid, settings, byEid); if (w) rows[eid] = w; }
   return { lights: lights.filter(l => ok.has(l.entity_id)), twins: { hidden: r.hidden, note: TW.hiddenNote(r.hidden, r.via), rows } };
 }
-/** The states without each entity that the Atlas ignores entirely (the setting atlas_ignored_entities, Mapping →
- *  Ignored): it gets no tile, code, count or row, and no work at each poll, where a hidden one (lights_hidden) only
+/** The states without each entity that the Atlas excludes entirely (the setting atlas_excluded_entities, Mapping →
+ *  Excluded): it gets no tile, code, count or row, and no work at each poll, where a hidden one (lights_hidden) only
  *  leaves the map. The same object when the list is empty; one copy per states object and list (Projects T0389). */
-const _ignoredCache = new WeakMap();
-export function withoutIgnored(states, ignored){
+const _excludedCache = new WeakMap();
+export function withoutExcluded(states, excluded){
   const src = states || {};
-  const list = Array.isArray(ignored) ? ignored.filter(e => typeof e === "string" && e) : [];
+  const list = Array.isArray(excluded) ? excluded.filter(e => typeof e === "string" && e) : [];
   if (!list.length) return src;
   const key = list.join("\n");
-  const hit = _ignoredCache.get(src);
+  const hit = _excludedCache.get(src);
   if (hit && hit.key === key) return hit.out;
   const drop = new Set(list), out = {};
   for (const eid of Object.keys(src)) if (!drop.has(eid)) out[eid] = src[eid];
-  _ignoredCache.set(src, { key, out });
+  _excludedCache.set(src, { key, out });
   return out;
 }
 

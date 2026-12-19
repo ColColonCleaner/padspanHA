@@ -37,7 +37,7 @@ const { hasControlCard, hasFixedGlyph, isControllable } =
 // THE shared lights view — data pipeline, map card and index table, also used
 // verbatim by the Mapping → Lights tab (the builder for this display), so the
 // two tools always show the identical map. All lights-view edits go in there.
-const { ensureLightsRegistry, gatherLights, withoutIgnored, buildLightsMapCard, buildLightsTable, lightIsTouched,
+const { ensureLightsRegistry, gatherLights, withoutExcluded, buildLightsMapCard, buildLightsTable, lightIsTouched,
         sunAmbient, toggleEntity, atlasLookFromSettings,
         wireUseSurface, tapSwitches, openControlCard, controlApiFor, openRoomSheet, openFloorSheet, openLightsSheet, openActivityCalendar, setManyStates, doorInvertOf,
         wireHoverHud, screenHeight, captureWholeHouse, applyWholeHouse, ensureExactDevices,
@@ -639,8 +639,8 @@ class PadSpanLightsApp extends HTMLElement {
       // one: unhiding the last light in the Mapping → Lights tab writes []
       // here, and skipping it would resurrect this device's stale
       // localStorage copy and hide a light the tab shows.
-      // Mapping → Ignored: left out of the Atlas's work entirely (views/lights_map.js withoutIgnored).
-      this.state._ignoredEntities = Array.isArray(s.atlas_ignored_entities) ? s.atlas_ignored_entities : [];
+      // Mapping → Excluded: left out of the Atlas's work entirely (views/lights_map.js withoutExcluded).
+      this.state._excludedEntities = Array.isArray(s.atlas_excluded_entities) ? s.atlas_excluded_entities : [];
       if(Array.isArray(s.lights_hidden)){
         this.state._hidden = new Set(s.lights_hidden);
         try{ localStorage.setItem(LS_HIDDEN, JSON.stringify(s.lights_hidden)); }catch(_){}
@@ -1507,7 +1507,7 @@ class PadSpanLightsApp extends HTMLElement {
     ensureExactDevices(this._hass, ()=>this._render());
     const linkedNow = new Set((this.state.model?.rf_barriers_m || []).map(b => b.linked_entity_id).filter(Boolean));
     const placedNow = this.state.model?.light_positions_m || {};
-    const gathered = gatherLights(withoutIgnored(this._hass?.states||{}, this.state._ignoredEntities), reg.areaMap, this.state._shapeOverrides, { tier: this.state._tier, addons: this.state._addons }, reg.platformMap, this.state._typeOverrides, reg.pairMap, reg.manufacturerMap, undefined, false, this.state._motionReconnects,
+    const gathered = gatherLights(withoutExcluded(this._hass?.states||{}, this.state._excludedEntities), reg.areaMap, this.state._shapeOverrides, { tier: this.state._tier, addons: this.state._addons }, reg.platformMap, this.state._typeOverrides, reg.pairMap, reg.manufacturerMap, undefined, false, this.state._motionReconnects,
       linkedNow);
     // A Zigbee device's duplicate copy stays off the map unless it is placed or linked (lights_map.js).
     const { lights, twins: zigbeeTwins } = withoutZigbeeDuplicates(gathered, { zigbee_twins: this.state._zigbeeTwins }, (eid) => !!placedNow[eid] || linkedNow.has(eid));
