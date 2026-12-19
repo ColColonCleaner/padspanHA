@@ -1255,10 +1255,12 @@ export function createEditor(ctx){
       } else put(lenEl, null);
     } else put(lenEl, null);
     const dev = on && sel && sel.eid ? ctx.device(sel.eid) : null;
-    const devAt = dev && dev.at ? screenAt(dev.F, dev.at.x, dev.at.z, dev.at.y - dev.F.fl.elev) : null;
+    // While a device is dragged, its ring follows the pointer at the device's own height.
+    const dragTo = on && gesture && gesture.kind === "devdrag" && gesture.moved && gesture.to ? gesture.to : null;
+    const devAt = dev && dev.at ? screenAt(dev.F, dragTo ? dragTo.x : dev.at.x, dragTo ? dragTo.y : dev.at.z, dev.at.y - dev.F.fl.elev) : null;
     put(ring, devAt);
     const up = dev && dev.at ? dev.at.y - dev.F.fl.elev : 0;
-    const foot = devAt && up > 0.05 ? screenAt(dev.F, dev.at.x, dev.at.z, 0) : null;
+    const foot = devAt && up > 0.05 ? screenAt(dev.F, dragTo ? dragTo.x : dev.at.x, dragTo ? dragTo.y : dev.at.z, 0) : null;
     if (foot) {
       const a = off(devAt), b = off(foot), dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy);
       // Down from the ring's edge to the floor, turned to wherever the floor spot is on screen.
@@ -1323,16 +1325,35 @@ export function createEditor(ctx){
     const dev = hit && [hit.hit, ...(hit.hit && hit.hit.kind !== "device" ? hit.under || [] : [])]
       .find(t => t && t.kind === "device" && ctx.device(t.eid));
     if (dev) {
+      // A device that can be placed is dragged over its floor: a press that stays still still picks it (T0389).
+      if (ctx.canMove && ctx.canMove() && ctx.device(dev.eid) && ctx.device(dev.eid).at) {
+        gesture = { kind: "devdrag", eid: dev.eid, x0: x, y0: y, moved: false, to: null };
+        return "drag";
+      }
       gesture = { kind: "tap", target: { eid: dev.eid }, x0: x, y0: y };
       return "tap";
     }
     return null;
+  }
+  /** The plan point (x, y) under client px on the horizontal plane at the device's own height, so the device keeps
+   *  its height and stays under the pointer (null when the pointer looks away from that plane). */
+  function planeAtDevice(eid, x, y){
+    const info = ctx.device(eid), r = info && info.at ? rayAt(x, y) : null;
+    if (!r || !(Math.abs(r.direction.y) > 1e-6)) return null;
+    const k = (info.at.y - r.origin.y) / r.direction.y;
+    if (!(k > 0)) return null;
+    return { x: r.origin.x + r.direction.x * k, y: r.origin.z + r.direction.z * k };
   }
   function move(e){
     if (furnishing()) { fur.move(e); return; }
     if (stripping()) { strip.move(e); return; }
     if (planning() && plans.mapShown()) { plans.move(e); return; }
     const g = gesture;
+    if (g && g.kind === "devdrag") {
+      if (!g.moved && Math.hypot(e.clientX - g.x0, e.clientY - g.y0) > SLOP) { g.moved = true; select({ eid: g.eid }); }
+      if (g.moved) g.to = planeAtDevice(g.eid, e.clientX, e.clientY) || g.to;
+      return;
+    }
     if (!g || (g.kind !== "line" && g.kind !== "drag")) return;
     if (!g.moved && Math.hypot(e.clientX - g.x0, e.clientY - g.y0) > SLOP) g.moved = true;
     const t = tAlong(g.w, e.clientX, e.clientY);
@@ -1355,6 +1376,12 @@ export function createEditor(ctx){
     const g = gesture;
     gesture = null;
     if (!g) { paint3d(); return; }
+    if (g.kind === "devdrag") {
+      if (g.moved && g.to) moveTo(g.eid, g.to.x, g.to.y);
+      else select({ eid: g.eid });
+      paint3d();
+      return;
+    }
     if (g.kind === "line") {
       if (g.moved) { pending = null; addOpening(g.w, g.span); }
       else tapEnd(g.w);
@@ -1414,6 +1441,38 @@ export function createEditor(ctx){
     sheetFor();
     if (g.span.stop === "opening") flash(t("Stopped at the opening next to it: openings never overlap."));
     else hint(t("{what} now {len}.", { what: NAME[g.kindOf] || t("Window"), len: DRAFT.metres(g.span.len) }));
+  }
+  // The wheel over the picked device turns it by 5° a step, and Ctrl with the wheel scales it by 10% a step (T0389). Steps
+  // that come while a save runs add up and go in the next save, so the editor needs no timer.
+  const WHEEL_TURN = 5, WHEEL_SCALE = 1.1, SCALE_BASE_CM = 30;
+  let wheelAcc = null, wheelBusy = false;
+  async function wheelRun(){
+    if (saving || wheelBusy || !wheelAcc) return;
+    const a = wheelAcc;
+    wheelAcc = null;
+    if (!ctx.device(a.eid)) return;
+    const rec = recSnap(a.eid, ctx.device(a.eid)), patch = {};
+    if (a.turn) patch.rotation = (((rec.rotation + a.turn) % 360) + 360) % 360;
+    if (a.scale) {
+      const f = Math.pow(WHEEL_SCALE, a.scale), fit = (cm) => Math.max(1, Math.min(2000, Math.round((cm > 0 ? cm : SCALE_BASE_CM) * f)));
+      patch.width_cm = fit(rec.width_cm); patch.height_cm = fit(rec.height_cm);
+    }
+    wheelBusy = true;
+    try { await placeSet(a.eid, rec.x_m, rec.y_m, patch); } finally { wheelBusy = false; }
+    if (wheelAcc) wheelRun();
+  }
+  function wheel(e){
+    if (!active() || furnishing() || stripping() || planning() || placing) return false;
+    const eid = sel && sel.eid;
+    if (!eid || !ctx.device(eid) || !(ctx.canMove && ctx.canMove())) return false;
+    const hit = ctx.pick(e.clientX, e.clientY);
+    const on = hit && [hit.hit, ...(hit.under || [])].some(h => h && h.kind === "device" && h.eid === eid);
+    if (!on) return false;
+    const dir = e.deltaY < 0 ? 1 : -1;
+    if (!wheelAcc || wheelAcc.eid !== eid) wheelAcc = { eid, turn: 0, scale: 0 };
+    if (e.ctrlKey) wheelAcc.scale += dir; else wheelAcc.turn += dir * WHEEL_TURN;
+    wheelRun();
+    return true;
   }
   function cancel(){ gesture = null; if (fur) fur.cancel(); if (strip) strip.cancel(); if (plans) plans.cancel(); paint3d(); }
   function hover(e){
@@ -1533,7 +1592,7 @@ export function createEditor(ctx){
     },
     /** The draft while editing (what the view draws instead of the file). */
     view(){ return active() ? draft.cur : null; },
-    down, move, up, tap: (e) => tap(e), cancel, hover, layout, holdLeave,
+    down, move, up, tap: (e) => tap(e), cancel, hover, layout, holdLeave, wheel,
     /** The screen went to Map. Picked here, unsaved work was asked about
      *  first (holdLeave); picked in another tab of this browser it arrives
      *  as a poll with no one to ask: unsaved work then stays, Edit open with

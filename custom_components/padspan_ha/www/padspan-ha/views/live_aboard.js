@@ -4524,6 +4524,7 @@ function createSlot(slotKey){
     canvas.addEventListener("wheel", guard((e) => {
       e.preventDefault();
       if (walking()) return;                                 // walking: the wheel does nothing
+      if (editor && editor.active && editor.wheel && editor.wheel(e)) return;   // over the picked device: turn it, Ctrl scales it
       const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;
       const f = Math.exp(Math.max(-200, Math.min(200, dy)) * 0.0015);
       if (planHere(e.clientX, e.clientY)) planZoomAt(e.clientX, e.clientY, f); else { cam.fly = null; zoomAt(e.clientX, e.clientY, f); afterZoom(f < 1); }

@@ -9945,7 +9945,9 @@ export function _wireLightsBuild(ctx, isoDiv, o) {
           // builder's own tools. Selecting for edit/transform moves to the
           // harder-to-reach gesture: a real 500ms+ still hold, exactly the
           // ring/HOLD_MS this handler already tracked for the table-jump.
-          if (!hasModifier && !longPressed) {
+          // With Transform on, every gesture is a transformation (T0389): a tap selects the device for the box and
+          // handles and never switches it.
+          if (!hasModifier && !longPressed && !o.mapState._lightsTransform) {
             if (o.toggle) o.toggle(eid);
             return;
           }
