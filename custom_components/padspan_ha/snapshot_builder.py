@@ -2255,10 +2255,17 @@ async def _build_live_snapshot(hass: HomeAssistant) -> dict:
             # For split groups (multiple physical devices sharing same UUID:major:minor),
             # append the MAC suffix so the user can distinguish them.
             _is_split = "_split_from" in g
+            # A pack of beacons that shares one identity splits into one object for each address. The name that the
+            # person gave the shared identity goes on each of them, with the address after it, so no half of a named
+            # pack reads as an unnamed beacon (T0389).
+            _parent_label = None
+            if _is_split and _obj_store_c:
+                _pe = _obj_store_c.get(g["_split_from"])
+                _parent_label = (_pe.get("label") if isinstance(_pe, dict) else None) or None
             # A receiver's own beacon (receiver_beacons.py) is named after its receiver, never "iBeacon fde3b150": its
             # sender's addresses rotate, and a nameless iBeacon read as a tag nobody could track (T0389).
             _rb_of = _rb_names.get(str(uuid_key).lower())
-            _default_name = (f"{_rb_of['name']}'s own beacon" if _rb_of else None) or _ib_ble_name or f"iBeacon {g['uuid'][:8]}"
+            _default_name = (f"{_rb_of['name']}'s own beacon" if _rb_of else None) or _parent_label or _ib_ble_name or f"iBeacon {g['uuid'][:8]}"
             if _is_split and g["addrs"]:
                 _mac_short = g["addrs"][0][-8:]  # last 8 chars of MAC (XX:XX:XX)
                 _default_name = f"{_default_name} ({_mac_short})"
@@ -2286,6 +2293,10 @@ async def _build_live_snapshot(hass: HomeAssistant) -> dict:
             }
             if _ib_label:
                 obj_ib["user_label"] = _ib_label
+            if _is_split:
+                # The shared identity that this object was split out of: a placed beacon on that key reads its
+                # newest child (views/calibration.js), never a stale remainder of the pack (T0389).
+                obj_ib["split_from"] = g["_split_from"]
             if _rb_of:
                 obj_ib["receiver_beacon_of"] = dict(_rb_of)   # {source, name}: the receiver that sends it
             objects.append(obj_ib)

@@ -6469,7 +6469,17 @@ function _beaconTuneTab(ctx, el, cs, calData) {
     const snap2 = (ctx.state.live && ctx.state.live.snapshot) || null;
     for (const { bk, map } of allEntries) {
       const isSel = bs.selectedBk && bs.selectedBk.mapId === map.id && bs.selectedBk.bkId === bk.id;
-      const obj = (snap2?.objects?.list || []).find(o => o.key === bk.key);
+      const obj0 = (snap2?.objects?.list || []).find(o => o.key === bk.key);
+      // Two beacons that share one iBeacon identity are one object for each address (snapshot_builder.py `split_from`).
+      // A placed beacon on the shared key reads the newest of them while its own object holds no live address, so its
+      // age, signal, room and receivers are the live beacon's and never a frozen remainder of the pack (T0389).
+      const kids = (snap2?.objects?.list || []).filter(o => o.split_from && o.split_from === bk.key);
+      const kid = kids.length ? kids.reduce((a, b) => (Number(b.age_s ?? 1e9) < Number(a.age_s ?? 1e9) ? b : a)) : null;
+      const staleBase = !obj0 || obj0.away || !(Number(obj0.age_s) <= 60);
+      const obj = kid && staleBase
+        ? { ...(obj0 || {}), age_s: kid.age_s, rssi: kid.rssi, room: kid.room, sources: kid.sources, away: false,
+            address: (kid.all_addresses || [])[0] || kid.address }
+        : obj0;
       const detectedRoom = map ? _detectRoom(bk.x, bk.y, map) : "";
       const isLive = bs._liveBeaconKeys.has(bk.key);
       const timerEntry = bs._liveTimers[bk.id];
@@ -6765,6 +6775,14 @@ function _beaconTuneTab(ctx, el, cs, calData) {
       kindBadge.style.cssText = `font-size:10px;padding:1px 6px;border-radius:3px;background:${kindColor}18;color:${kindColor};border:1px solid ${kindColor}40`;
       kindBadge.textContent = kindLabel;
       badgeRow.appendChild(kindBadge);
+      // One identity shared by several beacons: said, with their names (T0389).
+      if (kids.length > 1) {
+        const sharedBadge = document.createElement("span");
+        sharedBadge.style.cssText = "font-size:10px;padding:1px 6px;border-radius:3px;background:#f59e0b18;color:var(--ps-text-amber);border:1px solid #f59e0b40";
+        sharedBadge.textContent = t("Shared by {n} beacons", { n: kids.length });
+        sharedBadge.title = t("These beacons send the same iBeacon identity: {names}. Each has its own object.", { names: kids.map(k => k.name).join(", ") });
+        badgeRow.appendChild(sharedBadge);
+      }
       // Room badge
       const roomName = obj?.room || detectedRoom || "";
       if (roomName) {

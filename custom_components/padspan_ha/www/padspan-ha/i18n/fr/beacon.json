@@ -247,5 +247,7 @@
 "The room of its placed spot": "La pièce de son emplacement placé",
 "{age} ago": "il y a {age}",
 "OK": "OK",
-"Hard relocation": "Déplacement complet"
+"Hard relocation": "Déplacement complet",
+"Shared by {n} beacons": "Partagé par {n} balises",
+"These beacons send the same iBeacon identity: {names}. Each has its own object.": "Ces balises envoient la même identité iBeacon : {names}. Chacune a son propre objet."
 }

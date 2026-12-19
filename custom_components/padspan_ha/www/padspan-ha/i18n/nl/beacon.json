@@ -247,5 +247,7 @@
 "The room of its placed spot": "De kamer van zijn geplaatste plek",
 "{age} ago": "{age} geleden",
 "OK": "OK",
-"Hard relocation": "Harde verplaatsing"
+"Hard relocation": "Harde verplaatsing",
+"Shared by {n} beacons": "Gedeeld door {n} beacons",
+"These beacons send the same iBeacon identity: {names}. Each has its own object.": "Deze beacons sturen dezelfde iBeacon-identiteit: {names}. Elk heeft een eigen object."
 }
