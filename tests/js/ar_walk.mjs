@@ -85,6 +85,23 @@ const buf = W.faceBuffers(faces);
 check("two triangles and four edges for each face", buf.tri.length === faces.length * 18 && buf.seg.length === faces.length * 24);
 check("the buffers hold the face's corners", near(Array.from(buf.tri.slice(0, 3)), faces[0].corners[0]) && near(Array.from(buf.seg.slice(3, 6)), faces[0].corners[1]));
 
+// ── the depth check ──
+check("the camera looks down -z in 3D with no turn", near(W.forward3({ x: 0, y: 0, z: 0, w: 1 }), [0, 0, -1]));
+check("a quarter turn about the vertical looks to -x in 3D", near(W.forward3(q90), [-1, 0, 0], 1e-9), W.forward3(q90));
+check("tilted up by 90 degrees the camera looks up", near(W.forward3({ x: Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2 }), [0, 1, 0], 1e-9), W.forward3({ x: Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2 }));
+const wall = { corners: [[-1, 0, -2], [1, 0, -2], [1, 2, -2], [-1, 2, -2]] };
+check("a ray to a face gives its distance", Math.abs(W.rayHit([0, 1, 0], [0, 0, -1], [wall]) - 2) < 1e-9);
+check("a ray past the face's edge, away from it, or parallel to it gives none", W.rayHit([0, 1, 0], [0.9701, 0, -0.2425], [wall]) === null && W.rayHit([0, 1, 0], [0, 0, 1], [wall]) === null && W.rayHit([0, 1, 0], [1, 0, 0], [wall]) === null);
+check("the nearest of two faces wins", Math.abs(W.rayHit([0, 1, 0], [0, 0, -1], [{ corners: wall.corners.map(([x, y, z]) => [x, y, z - 3]) }, wall]) - 2) < 1e-9);
+check("the depth of a pose is kept, and a reading that is not a distance is dropped", W.onPose(w, { ...pose(0, 1.4, 0), depth: 2.5 }).pose.depth === 2.5 && W.onPose(w, { ...pose(0, 1.4, 0), depth: NaN }).pose.depth === null && W.onPose(w, { ...pose(0, 1.4, 0), depth: 0 }).pose.depth === null);
+check("the walk counts the frames that gave a depth", W.onPose(W.onPose(w, { ...pose(0, 1.4, 0), depth: 2 }), { ...pose(0, 1.4, 0), depth: 2 }).depthReads === 2 && W.onPose(w, pose(0, 1.4, 0)).depthReads === 0);
+let ck = W.aheadCheck(W.onPose(s, { ...pose(2, 1.4, 0), depth: 1.05 }));
+check("the wall ahead is 1 m in the house, and the sensor's 1.05 m is 0.05 m apart", ck.measured === 1.05 && Math.abs(ck.model - 1) < 1e-9 && Math.abs(ck.diff - 0.05) < 1e-9, ck);
+ck = W.aheadCheck(W.onPose(s, pose(2, 1.4, 0)));
+check("with no depth reading there is a model distance and no difference", ck.measured === null && Math.abs(ck.model - 1) < 1e-9 && ck.diff === null, ck);
+ck = W.aheadCheck(W.onPose(w, { ...pose(0, 1.4, 0), depth: 3 }));
+check("before the alignment there is the sensor's distance only", ck.measured === 3 && ck.model === null && ck.diff === null, ck);
+
 // ── the plan ──
 const v = W.planView(MODEL.room_geometry_m, "down", 320, 220, 8);
 check("the plan fits the box and keeps the shape", v && Math.abs(v.s - Math.min(304 / 7, 204 / 3)) < 1e-9, v);
@@ -160,7 +177,10 @@ function fakeSession(log) {
   const l = { end: [] };
   return { enabledFeatures: ["local-floor", "dom-overlay"], addEventListener: (t, fn) => l[t].push(fn), end: async () => { log.ended = true; l.end.forEach((fn) => fn()); } };
 }
-const frameAt = (x, z) => ({ getViewerPose: () => ({ emulatedPosition: false, transform: { position: { x, y: 1.4, z }, orientation: { x: 0, y: 0, z: 0, w: 1 } } }) });
+const frameAt = (x, z, depth) => ({
+  getViewerPose: () => ({ emulatedPosition: false, views: [{}], transform: { position: { x, y: 1.4, z }, orientation: { x: 0, y: 0, z: 0, w: 1 } } }),
+  getDepthInformation: depth === undefined ? undefined : () => ({ getDepthInMeters: () => depth }),
+});
 
 {
   const log = {}, doc = fakeDoc();
@@ -189,7 +209,8 @@ const frameAt = (x, z) => ({ getViewerPose: () => ({ emulatedPosition: false, tr
   log2.loop(900, frameAt(2, 0));
   check("after the second pin the house is drawn in the scene, at the chosen strength", log2.scene.children.length === 2 && log2.fill.opacity === 0.5, log2.scene.children.length);
   byText(root, "Stronger").fire("click");
-  log2.loop(1200, frameAt(2.1, 0));
+  log2.loop(1200, frameAt(2.1, 0, 1.0));
+  check("the overlay shows the wall ahead, as measured and as the house says", /Wall ahead: 1.00 m measured, 1.00 m in the house, 0.00 m apart/.test(find(root, (n) => /Wall ahead|Depth:/.test(n.textContentValue))[0]?.textContentValue || ""), find(root, (n) => /Wall ahead|Depth:/.test(n.textContentValue)).map((n) => n.textContentValue));
   check("the strength button changes the house's opacity", Math.abs(log2.fill.opacity - 0.6) < 1e-9, log2.fill.opacity);
   const before = log2.disposed || 0;
   byText(root, "Nudge").fire("click");
@@ -198,7 +219,7 @@ const frameAt = (x, z) => ({ getViewerPose: () => ({ emulatedPosition: false, tr
   check("a nudge draws the house again and frees the old geometry", log2.scene.children.length === 2 && (log2.disposed || 0) > before, [before, log2.disposed]);
   byText(root, "Exit AR").fire("click");
   const out = await run;
-  check("the exit ends the session and reports the walk", out.ok === true && out.aligned === true && out.frames === 5 && near([out.nudge.dx, out.nudge.dy, out.nudge.deg], [0.1, 0, 0]), out);
+  check("the exit ends the session and reports the walk", out.ok === true && out.aligned === true && out.frames === 5 && out.depthReads === 1 && near([out.nudge.dx, out.nudge.dy, out.nudge.deg], [0.1, 0, 0]), out);
   check("the overlay is gone after the walk", doc.body.children.length === 0 && log2.rendererDisposed === true);
 }
 

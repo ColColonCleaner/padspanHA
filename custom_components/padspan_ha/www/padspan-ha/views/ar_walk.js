@@ -68,11 +68,49 @@ export function forwardOf(q) {
   return [-2 * (x * z + w * y), -(1 - 2 * (x * x + y * y))];
 }
 
-/** One frame's pose, or null where the session gave none. pose: {x, y, z, emulated, q}. tracking: none | ok | emulated | lost. */
+/** The direction that the camera looks in, in the camera frame, as a unit [x, y, z]. */
+export function forward3(q) {
+  if (!q) return null;
+  const { x, y, z, w } = q;
+  return [-2 * (x * z + w * y), -2 * (y * z - w * x), -(1 - 2 * (x * x + y * y))];
+}
+
+/** One frame's pose, or null where the session gave none. pose: {x, y, z, emulated, q, depth}. depth is the distance in metres
+ *  that the depth sensor reads at the middle of the view, or null. tracking: none | ok | emulated | lost. */
 export function onPose(w, pose) {
   if (!pose) return { ...w, tracking: w.pose ? "lost" : "none" };
   const tracking = pose.emulated ? "emulated" : "ok";
-  return { ...w, pose: { x: pose.x, y: pose.y, z: pose.z, fwd: forwardOf(pose.q) }, tracking, error: tracking === "ok" && w.error === "need_tracking" ? "" : w.error };
+  const depth = typeof pose.depth === "number" && Number.isFinite(pose.depth) && pose.depth > 0 ? pose.depth : null;
+  return { ...w, pose: { x: pose.x, y: pose.y, z: pose.z, fwd: forwardOf(pose.q), dir: forward3(pose.q), depth }, tracking,
+    depthReads: (w.depthReads || 0) + (depth !== null ? 1 : 0), error: tracking === "ok" && w.error === "need_tracking" ? "" : w.error };
+}
+
+/** The distance along a ray to the nearest face, or null. origin and dir are [x, y, z] in the camera frame, dir a unit vector.
+ *  A face is four corners of a flat rectangle, as quadsInAr gives them. */
+export function rayHit(origin, dir, faces) {
+  let best = null;
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  for (const f of faces) {
+    const [c0, c1, , c3] = f.corners, u = sub(c1, c0), v = sub(c3, c0), n = cross(u, v), den = dot(n, dir);
+    if (Math.abs(den) < 1e-9) continue;
+    const tt = dot(n, sub(c0, origin)) / den;
+    if (tt <= 0 || (best !== null && tt >= best)) continue;
+    const p = sub([origin[0] + dir[0] * tt, origin[1] + dir[1] * tt, origin[2] + dir[2] * tt], c0);
+    const a = dot(p, u) / dot(u, u), b = dot(p, v) / dot(v, v);
+    if (a >= 0 && a <= 1 && b >= 0 && b <= 1) best = tt;
+  }
+  return best;
+}
+
+/** The check of the model against the depth sensor: the distance to the wall straight ahead as the sensor reads it, and as the
+ *  house says it, drawn with every floor's walls near the camera. {measured, model, diff}, each null where unknown. */
+export function aheadCheck(w) {
+  const measured = w.pose ? w.pose.depth : null;
+  const faces = houseFaces(w);
+  const model = w.pose && w.pose.dir && faces.length ? rayHit([w.pose.x, w.pose.y, w.pose.z], w.pose.dir, faces) : null;
+  return { measured, model, diff: measured !== null && model !== null ? measured - model : null };
 }
 
 /** A tap on the plan at [x, y] (the plan's metres). The first two taps are the pins, and the camera's place at that moment is
@@ -214,6 +252,7 @@ export function buildHud(doc, h) {
   const top = mk("div", solid + "margin-top:8px");
   const status = mk("div", "font-weight:600;line-height:1.35", "");
   const track = mk("div", "font-size:12px;opacity:.85;margin-top:2px", "");
+  const ahead = mk("div", "font-size:12px;opacity:.85;margin-top:2px", "");
   const bar = mk("div", "display:flex;gap:6px;flex-wrap:wrap;margin-top:8px");
   const btnPlan = button(t("Plan"), () => h.onAction("panel", "plan"));
   const btnNudge = button(t("Nudge"), () => h.onAction("panel", "nudge"));
@@ -222,7 +261,7 @@ export function buildHud(doc, h) {
   bar.appendChild(button(t("Stronger"), () => h.onAction("opacity", 0.1)));
   bar.appendChild(button(t("Restart pins"), () => h.onAction("restart")));
   bar.appendChild(button(t("Exit AR"), () => h.onAction("exit"), ";border-color:rgb(248,113,113)"));
-  top.appendChild(status); top.appendChild(track); top.appendChild(bar);
+  top.appendChild(status); top.appendChild(track); top.appendChild(ahead); top.appendChild(bar);
 
   const bottom = mk("div", "");
   const planBox = mk("div", solid + "margin-bottom:8px");
@@ -256,6 +295,10 @@ export function buildHud(doc, h) {
     status.textContent = STAGE_TEXT[stage]();
     const hr = here(w);
     track.textContent = TRACK_TEXT[w.tracking]() + (hr ? "  ·  " + t("x {x} m, y {y} m, height {z} m", { x: hr[0].toFixed(2), y: hr[1].toFixed(2), z: hr[2].toFixed(2) }) : "");
+    const ck = aheadCheck(w);
+    ahead.textContent = ck.measured === null ? t("Depth: no reading")
+      : ck.model === null ? t("Wall ahead: {m} m measured", { m: ck.measured.toFixed(2) })
+        : t("Wall ahead: {m} m measured, {h} m in the house, {d} m apart", { m: ck.measured.toFixed(2), h: ck.model.toFixed(2), d: Math.abs(ck.diff).toFixed(2) });
     planBox.style.display = w.panel === "plan" ? "block" : "none";
     nudgeBox.style.display = w.panel === "nudge" && w.pins.phase === "aligned" ? "block" : "none";
     nudged.textContent = t("Shift {dx} m, {dy} m, turn {deg}°", { dx: w.pins.dx.toFixed(1), dy: w.pins.dy.toFixed(1), deg: w.pins.deg.toFixed(0) });
@@ -314,7 +357,12 @@ export async function startArWalk(env) {
       const space = renderer.xr.getReferenceSpace();
       const vp = space ? frame.getViewerPose(space) : null;
       const p = vp ? vp.transform.position : null;
-      w = onPose(w, p ? { x: p.x, y: p.y, z: p.z, emulated: !!vp.emulatedPosition, q: vp.transform.orientation } : null);
+      let depth = null;
+      try {
+        const di = vp && vp.views && vp.views[0] && frame.getDepthInformation ? frame.getDepthInformation(vp.views[0]) : null;
+        if (di) depth = di.getDepthInMeters(0.5, 0.5);
+      } catch (_e) { /* the view gives no depth in this frame */ }
+      w = onPose(w, p ? { x: p.x, y: p.y, z: p.z, emulated: !!vp.emulatedPosition, q: vp.transform.orientation, depth } : null);
       const al = G.currentAlignment(w.pins), h = here(w);
       const k = al && h ? [al.cos, al.sin, al.q0x, al.q0y, al.p0x, al.p0z, al.zBase, al.floorY].map((n) => n.toFixed(3)).join(",") + "|" + Math.round(h[2] / 0.5) : "";
       if (k !== key) {
@@ -343,5 +391,5 @@ export async function startArWalk(env) {
   try { renderer.setAnimationLoop(null); renderer.dispose(); } catch (_e) { /* freed already */ }
   for (const o of [mesh, lines]) if (o) o.geometry.dispose();
   hud.root.remove();
-  return { ok: true, frames, aligned: w.pins.phase === "aligned", nudge: { dx: w.pins.dx, dy: w.pins.dy, deg: w.pins.deg } };
+  return { ok: true, frames, depthReads: w.depthReads || 0, aligned: w.pins.phase === "aligned", nudge: { dx: w.pins.dx, dy: w.pins.dy, deg: w.pins.deg } };
 }

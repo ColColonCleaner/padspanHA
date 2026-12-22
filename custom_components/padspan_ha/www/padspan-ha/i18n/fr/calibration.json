@@ -587,5 +587,9 @@
 "The AR walk did not start: {why}": "La marche en RA n'a pas démarré : {why}",
 "The AR walk ran {frames} frames. The house was placed, with a shift of {dx} m and {dy} m and a turn of {deg}°.": "La marche en RA a duré {frames} images. La maison est placée, avec un décalage de {dx} m et {dy} m et une rotation de {deg}°.",
 "The AR walk ran {frames} frames. The house was not placed.": "La marche en RA a duré {frames} images. La maison n'est pas placée.",
-"The model has no room outline to draw.": "Le modèle n'a aucun contour de pièce à dessiner."
+"The model has no room outline to draw.": "Le modèle n'a aucun contour de pièce à dessiner.",
+"Depth: no reading": "Profondeur : aucune mesure",
+"Wall ahead: {m} m measured": "Mur devant : {m} m mesurés",
+"Wall ahead: {m} m measured, {h} m in the house, {d} m apart": "Mur devant : {m} m mesurés, {h} m dans la maison, {d} m d'écart",
+"The depth sensor gave a reading in {n} of the frames.": "Le capteur de profondeur a donné une mesure dans {n} des images."
 }

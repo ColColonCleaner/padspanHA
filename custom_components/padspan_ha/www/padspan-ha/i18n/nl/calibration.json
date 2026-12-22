@@ -587,5 +587,9 @@
 "The AR walk did not start: {why}": "De AR-wandeling is niet gestart: {why}",
 "The AR walk ran {frames} frames. The house was placed, with a shift of {dx} m and {dy} m and a turn of {deg}°.": "De AR-wandeling liep {frames} beelden. Het huis staat op zijn plek, met een verschuiving van {dx} m en {dy} m en een draaiing van {deg}°.",
 "The AR walk ran {frames} frames. The house was not placed.": "De AR-wandeling liep {frames} beelden. Het huis staat niet op zijn plek.",
-"The model has no room outline to draw.": "Het model heeft geen kameromtrek om te tekenen."
+"The model has no room outline to draw.": "Het model heeft geen kameromtrek om te tekenen.",
+"Depth: no reading": "Diepte: geen meting",
+"Wall ahead: {m} m measured": "Muur vooruit: {m} m gemeten",
+"Wall ahead: {m} m measured, {h} m in the house, {d} m apart": "Muur vooruit: {m} m gemeten, {h} m in het huis, {d} m verschil",
+"The depth sensor gave a reading in {n} of the frames.": "De dieptesensor gaf in {n} van de beelden een meting."
 }

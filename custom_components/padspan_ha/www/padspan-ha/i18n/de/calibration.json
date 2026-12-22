@@ -587,5 +587,9 @@
 "The AR walk did not start: {why}": "Der AR-Gang wurde nicht gestartet: {why}",
 "The AR walk ran {frames} frames. The house was placed, with a shift of {dx} m and {dy} m and a turn of {deg}°.": "Der AR-Gang lief {frames} Bilder lang. Das Haus wurde platziert, mit einer Verschiebung von {dx} m und {dy} m und einer Drehung von {deg}°.",
 "The AR walk ran {frames} frames. The house was not placed.": "Der AR-Gang lief {frames} Bilder lang. Das Haus wurde nicht platziert.",
-"The model has no room outline to draw.": "Das Modell hat keinen Raumumriss zum Zeichnen."
+"The model has no room outline to draw.": "Das Modell hat keinen Raumumriss zum Zeichnen.",
+"Depth: no reading": "Tiefe: kein Messwert",
+"Wall ahead: {m} m measured": "Wand voraus: {m} m gemessen",
+"Wall ahead: {m} m measured, {h} m in the house, {d} m apart": "Wand voraus: {m} m gemessen, {h} m im Haus, {d} m Unterschied",
+"The depth sensor gave a reading in {n} of the frames.": "Der Tiefensensor lieferte in {n} der Bilder einen Messwert."
 }

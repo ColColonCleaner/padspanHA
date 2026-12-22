@@ -216,6 +216,7 @@ export function renderArCheck(ctx, el, cs) {
       : wk.aligned
         ? t("The AR walk ran {frames} frames. The house was placed, with a shift of {dx} m and {dy} m and a turn of {deg}°.", { frames: wk.frames, dx: wk.nudge.dx.toFixed(1), dy: wk.nudge.dy.toFixed(1), deg: wk.nudge.deg.toFixed(0) })
         : t("The AR walk ran {frames} frames. The house was not placed.", { frames: wk.frames })));
+    if (wk.ok) card.appendChild(el("div", { style: "font-size:12px;line-height:1.5" }, t("The depth sensor gave a reading in {n} of the frames.", { n: wk.depthReads })));
   }
   if (st.run) {
     card.appendChild(el("div", { style: "font-size:12px;line-height:1.5" }, st.run.ok
