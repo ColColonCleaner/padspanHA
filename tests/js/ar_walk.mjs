@@ -525,7 +525,7 @@ const texts = (root, re) => find(root, (n) => re.test(n.textContentValue)).map((
   byText(root8, "Done").fire("click");
   await waitFit(root8);
   tick(40000, 20 * 0.12);
-  check("Done fits what the scan has, sets the place, and shows the house; a part of a turn says that the turn comes mostly from the arrow", texts(root8, /The scan saw only \d+% of the way round, so the turn of the house comes mostly from the marker's arrow/).length === 1 && byText(root8, "Hide house") !== undefined && callsOf(log8, "drawArrays").length >= 2, texts(root8, /place|scan|Scan/));
+  check("Done fits what the scan has, sets the place, and shows the house; a part of a turn says that the place and the turn are less sure", texts(root8, /The scan saw only \d+% of the way round, so the place and the turn are less sure/).length === 1 && byText(root8, "Hide house") !== undefined && callsOf(log8, "drawArrays").length >= 2, texts(root8, /place|scan|Scan/));
   // A full turn: the scan ends by itself. The first scan locked the walk, so the person places again first.
   byText(root8, "Place again").fire("click");
   tick(40500, 20 * 0.12);

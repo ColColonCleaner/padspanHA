@@ -70,24 +70,39 @@ export function samplesFrom(view, points) {
 export function wallHits(samples, camH, ceilH, margin = 0.3) {
   const out = [];
   for (const sm of samples) {
-    const len = sm.depth / sm.scale, off = sm.off || [0, 0, 0];
+    const len = sm.depth / sm.scale, off = sm.off || [0, 0, 0], flat = Math.hypot(sm.dir[0], sm.dir[2]);
     const height = camH + off[1] + sm.dir[1] * len;
-    if (height < margin || height > ceilH - margin) continue;
-    out.push([off[0] + sm.dir[0] * len, off[2] + sm.dir[2] * len]);
+    if (height < margin || height > ceilH - margin || flat < 0.1) continue;
+    // The point, and the unit direction of its ray on the plan: a point short of its wall has the wall ahead of it along the ray.
+    out.push([off[0] + sm.dir[0] * len, off[2] + sm.dir[2] * len, sm.dir[0] / flat, sm.dir[2] / flat]);
   }
   return out;
 }
 
-/** How far the hits lie from the walls, lower is better: the plan's walls are the distance grid df, the tracking frame's first place is at
- *  (x, y) on the plan, and the tracking frame is turned by `turn` radians onto the plan. Each point's distance is capped at HUBER_M, so
- *  a chair or a door that is not in the model does not rule. */
+export const SHORT_WEIGHT = 0.25;        // the price of a point that lies short of its wall: a chair, a person or a poor reading puts a point inside the room ...
+export const BEYOND_WEIGHT = 4;          // ... and the price of a point that lies past its wall, which a sample never does if the house is placed right
+export const BEYOND_SLACK_M = 0.05;      // a point past its wall by under this is the sensor's noise and the model's error, and costs nothing
+
+/** How well the hits lie in the house, lower is better: the plan's walls are the distance grid df, the tracking frame's first place is at
+ *  (x, y) on the plan, and the tracking frame is turned by `turn` radians onto the plan. A depth sample lies inside the space and at
+ *  most on the wall's surface: it is never past the wall, but it is short of it where furniture, a person or a poor reading stops the
+ *  ray. So a point short of its wall costs little (SHORT_WEIGHT, capped at the grid's reach), and a point past its wall costs much
+ *  (BEYOND_WEIGHT, capped at HUBER_M). The wall that a point is short of lies ahead of it along its ray. */
 export function hitsCost(df, hits, x, y, turn) {
-  const c = Math.cos(turn), s = Math.sin(turn);
+  const c = Math.cos(turn), s = Math.sin(turn), step = df.cell;
   let cost = 0, inliers = 0;
-  for (const [rx, rz] of hits) {
-    const d = Math.min(distanceAt(df, x + c * rx - s * rz, y + s * rx + c * rz), HUBER_M);
-    cost += d * d;
+  for (const [rx, rz, ux, uz] of hits) {
+    const px = x + c * rx - s * rz, py = y + s * rx + c * rz, d = distanceAt(df, px, py);
     if (d < 0.15) inliers += 1;
+    if (d < 0.02) continue;
+    // A point outside the grid lies far outside the house: it is past every wall.
+    if (d === Infinity) { cost += BEYOND_WEIGHT * HUBER_M * HUBER_M; continue; }
+    // The distance grows away from the wall, so the wall lies the other way along the grid's slope. Where the grid is flat (the cap),
+    // no wall is near, and the point counts as short.
+    const gx = distanceAt(df, px + step, py) - distanceAt(df, px - step, py), gy = distanceAt(df, px, py + step) - distanceAt(df, px, py - step);
+    const ux2 = c * ux - s * uz, uy2 = s * ux + c * uz, ahead = !Number.isFinite(gx + gy) || (gx === 0 && gy === 0) || -(gx * ux2 + gy * uy2) > 0;
+    if (ahead) cost += SHORT_WEIGHT * d * d;
+    else { const over = Math.min(Math.max(d - BEYOND_SLACK_M, 0), HUBER_M); cost += BEYOND_WEIGHT * over * over; }
   }
   return { cost: cost / hits.length, inliers };
 }
@@ -180,7 +195,7 @@ export async function drainAsync(gen, pause, budgetMs = 8, now = () => Date.now(
 }
 export const fitPose = (segs, samples, opts) => drain(fitPoseSteps(segs, samples, opts));
 export const PRIOR_PER_M2 = 0.0004;    // the price of a metre squared from the guess, in the cost's units (m squared of residual)
-export const PRIOR_TURN = 0.04;        // the price of a turn that is half a circle from the person's arrow, in the same units. Walls that fit one turn better than another by more than this decide, so the arrow only breaks a tie.
+export const PRIOR_TURN = 0.002;       // the price of a turn that is half a circle from the person's arrow, in the same units. Walls that fit one turn better than another by more than this decide, so the arrow only breaks a tie.
 
 /** The angle between two turns, 0 to pi. */
 export function angleBetween(a, b) {

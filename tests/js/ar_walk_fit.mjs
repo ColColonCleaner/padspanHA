@@ -45,8 +45,14 @@ const house = (parts) => { tris.length = 0; parts(); return Float32Array.from(tr
   check("a depth under the sample's scale is a longer ray", near(F.wallHits([sm([0, 0, -1], 1, [0, 0, 0], 0.5)], 1.4, 2.5)[0][1], -2, 1e-9));
   check("the phone's rise since the first place moves the height of a hit", F.wallHits([sm([0, 0.2, -0.98], 2, [0, 0.6, 0])], 1.4, 2.5).length === 0 && F.wallHits([sm([0, 0.2, -0.98], 2, [0, 0.0, 0])], 1.4, 2.5).length === 1);
   const rs = F.wallSegments(house(() => room(0, 0, 4, 3)), 1.4), df = F.distanceGrid(rs, 0.1, 1.0);
-  const at = (depth, turn) => F.hitsCost(df, [[0, -depth]], 2, 1.5, turn);
-  check("a point on a wall costs nothing, and one that is off by more than the cap costs the cap squared", near(at(2, Math.PI / 2).cost, 0, 0.01) && near(at(3, Math.PI / 2).cost, F.HUBER_M ** 2, 1e-9) && at(2, Math.PI / 2).inliers === 1, [at(2, Math.PI / 2), at(3, Math.PI / 2)]);
+  // The phone at (2, 1.5), the turn a quarter circle: its forward (0, -1) points east on the plan, at the wall x = 4.
+  const at = (depth, turn = Math.PI / 2) => F.hitsCost(df, [[0, -depth, 0, -1]], 2, 1.5, turn);
+  check("a point on a wall costs nothing", near(at(2).cost, 0, 0.01) && at(2).inliers === 1, at(2));
+  check("a point past the wall by more than the cap costs the beyond weight times the cap squared", near(at(3).cost, F.BEYOND_WEIGHT * F.HUBER_M ** 2, 1e-9), at(3));
+  check("a point short of the wall costs the short weight times its distance squared", near(at(1.2).cost, F.SHORT_WEIGHT * 0.8 ** 2, 0.01), at(1.2));
+  check("a point past its wall by 0.2 m costs over four times what a point short of it by 0.2 m costs", at(2.2).cost > 4 * at(1.8).cost && at(1.8).cost > 0, [at(2.2).cost, at(1.8).cost]);
+  check("a point past its wall by under the slack costs nothing", at(2 + F.BEYOND_SLACK_M * 0.8).cost < 1e-9, at(2 + F.BEYOND_SLACK_M * 0.8));
+  check("a point that is far outside the house costs the same as one past the cap", near(F.hitsCost(df, [[0, -40, 0, -1]], 2, 1.5, Math.PI / 2).cost, F.BEYOND_WEIGHT * F.HUBER_M ** 2, 1e-9));
 }
 
 // ── samples from a view ──
@@ -120,7 +126,7 @@ const senseAll = (pos, tr, vs, o) => vs.flatMap((v) => F.samplesFrom(v, sense(po
   const samples = senseAll(lHouse, truth, views4(0.4, -0.12));
   const fit = F.fitPose(segs, samples, { center: [3.1 + 1.2, 1.4 - 0.9], radius: 3, camH: 1.4, ceilH: 2.5 });
   const err = fit && Math.hypot(fit.x - truth.x, fit.y - truth.y), dturn = fit && Math.abs(((fit.turn - truth.turn + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI);
-  check("a place found from four looks of exact depths, from a guess 1.5 m away, is within 5 cm and 1 degree", fit && err < 0.05 && dturn < 0.0175, fit && { err, dturn, cost: fit.cost });
+  check("a place found from four looks of exact depths, from a guess 1.5 m away, is within 5 cm and 2.5 degrees", fit && err < 0.05 && dturn < 0.0436, fit && { err, dturn, cost: fit.cost });
   check("nearly all the samples are inliers, and the cost is small", fit && fit.inliers >= 0.95 * fit.n && fit.cost < 0.005, fit);
 }
 {

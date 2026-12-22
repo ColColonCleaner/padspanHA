@@ -614,5 +614,5 @@
 "The phone is placed and locked at the most likely place. Check that the house lies on the real walls. If it does not, press Place again.": "Le téléphone est placé et verrouillé à la position la plus probable. Vérifiez que la maison coïncide avec les vrais murs. Sinon, touchez Replacer.",
 "Walk with the phone's camera": "Marcher avec la caméra du téléphone",
 "The phone's camera tracks its own place, and the 3D house shows over the camera. A walk starts when the 3D house is ready.": "La caméra du téléphone suit sa propre position, et la maison 3D s'affiche sur l'image de la caméra. Une marche démarre quand la maison 3D est prête.",
-"The scan saw only {pc}% of the way round, so the turn of the house comes mostly from the marker's arrow. Press Place again and turn slowly on the spot, all the way round.": "Le scan n'a vu que {pc}% du tour, donc la rotation de la maison vient surtout de la flèche du repère. Appuyez sur Replacer et tournez lentement sur place, tout le tour."
+"The scan saw only {pc}% of the way round, so the place and the turn are less sure. Press Place again and turn slowly on the spot, all the way round.": "Le scan n'a vu que {pc}% du tour, donc la position et la rotation sont moins sûres. Appuyez sur Replacer et tournez lentement sur place, tout le tour."
 }

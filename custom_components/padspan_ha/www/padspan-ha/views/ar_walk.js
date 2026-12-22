@@ -535,7 +535,7 @@ export function buildHud(doc, h) {
       + (tilted ? " " + t("Hold the phone level, so that the rays hit the walls and not the floor or the ceiling.") : " " + t("Green rays: keep them on the walls, not on furniture."))
       : sc.state === "fitting" ? t("Working out the place…")
         : sc.state === "failed" ? t("The scan found no place. Try again from the middle of a room.")
-          : sc.state === "done" ? (sc.verdict === "narrow" ? t("The scan saw only {pc}% of the way round, so the turn of the house comes mostly from the marker's arrow. Press Place again and turn slowly on the spot, all the way round.", { pc: Math.round(sc.cover * 100) })
+          : sc.state === "done" ? (sc.verdict === "narrow" ? t("The scan saw only {pc}% of the way round, so the place and the turn are less sure. Press Place again and turn slowly on the spot, all the way round.",{ pc: Math.round(sc.cover * 100) })
             : sc.verdict === "unsure" ? t("The phone is placed and locked at the most likely place, but another place fits about as well. Check the house against the real walls. If it does not lie on them, press Place again.")
             : t("The phone is placed and locked at the most likely place. Check that the house lies on the real walls. If it does not, press Place again.")) + (sc.moved ? " " + t("The phone moved during the scan, so the place is less sure.") : "")
             : "";
