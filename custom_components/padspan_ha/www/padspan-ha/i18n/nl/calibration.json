@@ -594,5 +594,6 @@
 "The depth sensor gave a reading in {n} of the frames.": "De dieptesensor gaf in {n} van de beelden een meting.",
 "Fault: {why}": "Fout: {why}",
 "{n} Hz": "{n} Hz",
-"Start the AR walk with depth": "AR-wandeling met diepte starten"
+"Start the AR walk with depth": "AR-wandeling met diepte starten",
+"{n} frames, last frame {ms} ms ago": "{n} beelden, laatste beeld {ms} ms geleden"
 }

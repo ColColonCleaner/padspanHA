@@ -178,7 +178,7 @@ export function houseFaces(w) {
   return G.quadsInAr(al, quads);
 }
 
-/** The buffers of faces for three.js: triangles for the fill and segments for the edges, in the camera's frame. */
+/** The buffers of faces for WebGL: triangles for the fill and segments for the edges, in the camera's frame. */
 export function faceBuffers(faces) {
   const tri = new Float32Array(faces.length * 18), seg = new Float32Array(faces.length * 24);
   faces.forEach((f, i) => {
@@ -265,6 +265,8 @@ export function buildHud(doc, h) {
   const track = mk("div", "font-size:12px;opacity:.85;margin-top:2px", "");
   const ahead = mk("div", "font-size:12px;opacity:.85;margin-top:2px", "");
   const fault = mk("div", "font-size:12px;margin-top:2px;color:rgb(252,165,165)", "");
+  // What the session did, for a person who reads out a problem: the frames and the last events, in the overlay itself.
+  const logBox = mk("div", "font:10px monospace;white-space:pre-wrap;opacity:.8;margin-top:4px", "");
   const bar = mk("div", "display:flex;gap:6px;flex-wrap:wrap;margin-top:8px");
   const btnPlan = button(t("Plan"), () => h.onAction("panel", "plan"));
   const btnNudge = button(t("Nudge"), () => h.onAction("panel", "nudge"));
@@ -273,7 +275,7 @@ export function buildHud(doc, h) {
   bar.appendChild(button(t("Stronger"), () => h.onAction("opacity", 0.1)));
   bar.appendChild(button(t("Restart pins"), () => h.onAction("restart")));
   bar.appendChild(button(t("Exit AR"), () => h.onAction("exit"), ";border-color:rgb(248,113,113)"));
-  top.appendChild(status); top.appendChild(track); top.appendChild(ahead); top.appendChild(fault); top.appendChild(bar);
+  top.appendChild(status); top.appendChild(track); top.appendChild(ahead); top.appendChild(fault); top.appendChild(logBox); top.appendChild(bar);
 
   const bottom = mk("div", "");
   const planBox = mk("div", solid + "margin-bottom:8px");
@@ -309,6 +311,7 @@ export function buildHud(doc, h) {
     track.textContent = TRACK_TEXT[w.tracking]() + (hr ? "  ·  " + t("x {x} m, y {y} m, height {z} m", { x: hr[0].toFixed(2), y: hr[1].toFixed(2), z: hr[2].toFixed(2) }) : "");
     track.textContent += "  ·  " + t("{n} Hz", { n: (w.hz || 0).toFixed(0) });
     fault.textContent = w.fault ? t("Fault: {why}", { why: w.fault }) : "";
+    logBox.textContent = [w.beat || "", ...(w.log || [])].filter(Boolean).join("\n");
     ahead.style.display = w.depthOn ? "block" : "none";
     const ck = aheadCheck(w);
     ahead.textContent = ck.measured === null ? t("Depth: no reading")
@@ -335,8 +338,66 @@ export function buildHud(doc, h) {
   return { root, update };
 }
 
-/** The AR walk. env: {win, nav, model, sessionOptions(root), loadThree?}. It asks for the session first, in the tap that
- *  started it, because a session needs that tap. Resolves {ok, frames, aligned, nudge} when the person leaves, or {ok: false, error}. */
+// ── the drawing: plain WebGL on the session's own layer ──
+// The walk page draws with a few lines of WebGL on the layer that the session gives, as the AR test does, and with no
+// three.js. A first version that used three.js froze the camera about a second after the start on a phone, and the cause
+// was not found. The AR test's own path ran at 28.7 Hz on the same phone (T0389 A322).
+const VERT = "attribute vec3 aPos; uniform mat4 uProj; uniform mat4 uView; void main() { gl_Position = uProj * uView * vec4(aPos, 1.0); }";
+const FRAG = "precision mediump float; uniform vec4 uColor; void main() { gl_FragColor = vec4(uColor.rgb * uColor.a, uColor.a); }";
+const FILL_RGB = [0.32, 0.72, 0.53], EDGE_RGBA = [0.91, 1.0, 0.95, 0.9];
+
+/** The house's faces and edges as WebGL draws: setFaces takes the buffers of faceBuffers, draw clears the layer to nothing (so
+ *  the camera shows) and draws the faces, then the edges, in each view of the frame. The colours are premultiplied by their alpha. */
+export function makeGlDrawer(gl) {
+  const shader = (type, src) => {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(`shader: ${gl.getShaderInfoLog(s)}`);
+    return s;
+  };
+  const prog = gl.createProgram();
+  gl.attachShader(prog, shader(gl.VERTEX_SHADER, VERT));
+  gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, FRAG));
+  gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(`program: ${gl.getProgramInfoLog(prog)}`);
+  const loc = { pos: gl.getAttribLocation(prog, "aPos"), proj: gl.getUniformLocation(prog, "uProj"),
+    view: gl.getUniformLocation(prog, "uView"), color: gl.getUniformLocation(prog, "uColor") };
+  const bufs = { tri: gl.createBuffer(), seg: gl.createBuffer() }, counts = { tri: 0, seg: 0 };
+  const upload = (name, data) => { gl.bindBuffer(gl.ARRAY_BUFFER, bufs[name]); gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW); counts[name] = data.length / 3; };
+  return {
+    setFaces(tri, seg) { upload("tri", tri); upload("seg", seg); },
+    draw(layer, views, opacity) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, layer.framebuffer);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      if (!counts.tri && !counts.seg) return;
+      gl.useProgram(prog);
+      gl.disable(gl.DEPTH_TEST);
+      gl.disable(gl.CULL_FACE);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      gl.enableVertexAttribArray(loc.pos);
+      for (const view of views) {
+        const vp = layer.getViewport(view);
+        gl.viewport(vp.x, vp.y, vp.width, vp.height);
+        gl.uniformMatrix4fv(loc.proj, false, view.projectionMatrix);
+        gl.uniformMatrix4fv(loc.view, false, view.transform.inverse.matrix);
+        for (const [name, mode, rgba] of [["tri", gl.TRIANGLES, [...FILL_RGB, opacity]], ["seg", gl.LINES, EDGE_RGBA]]) {
+          if (!counts[name]) continue;
+          gl.bindBuffer(gl.ARRAY_BUFFER, bufs[name]);
+          gl.vertexAttribPointer(loc.pos, 3, gl.FLOAT, false, 0, 0);
+          gl.uniform4f(loc.color, rgba[0], rgba[1], rgba[2], rgba[3]);
+          gl.drawArrays(mode, 0, counts[name]);
+        }
+      }
+    },
+    dispose() { gl.deleteBuffer(bufs.tri); gl.deleteBuffer(bufs.seg); gl.deleteProgram(prog); },
+  };
+}
+
+/** The AR walk. env: {win, nav, model, depth, sessionOptions(root)}. It asks for the session first, in the tap that started it,
+ *  because a session needs that tap. Resolves {ok, frames, aligned, nudge, ...} when the person leaves, or {ok: false, error}. */
 export async function startArWalk(env) {
   const doc = env.win.document;
   let w = { ...newWalk(env.model, true), depthOn: !!env.depth, hz: 0, fault: "" };
@@ -358,34 +419,57 @@ export async function startArWalk(env) {
   doc.body.appendChild(hud.root);
   try { session = await env.nav.xr.requestSession("immersive-ar", env.sessionOptions(hud.root)); }
   catch (e) { hud.root.remove(); return { ok: false, error: String((e && e.message) || e) }; }
-  let renderer = null, mesh = null, lines = null;
-  session.addEventListener("end", () => { done = true; finish(); });
+
+  // The log: what the session did and when, kept in the walk's state and shown in the overlay. A timer, apart from the frame
+  // loop, shows how many frames came and how long ago the last one was, so a loop that stopped shows as a number.
+  const born = Date.now(), logLines = [];
+  let lastFrameAt = 0;
+  const log = (msg) => {
+    logLines.push(`${((Date.now() - born) / 1000).toFixed(1)}s ${msg}`);
+    if (logLines.length > 60) logLines.splice(4, 1);          // the first lines (the session, the features, the context) stay
+    w = { ...w, log: logLines.length <= 10 ? logLines.slice() : [...logLines.slice(0, 4), "…", ...logLines.slice(-5)] };
+  };
+  const beat = env.win.setInterval ? env.win.setInterval(() => {
+    w = { ...w, beat: t("{n} frames, last frame {ms} ms ago", { n: frames, ms: lastFrameAt ? Date.now() - lastFrameAt : "-" }) };
+    try { hud.update(w); } catch (_e) { /* the overlay is gone */ }
+  }, 500) : null;
+  const onWinError = (ev) => log(`error: ${(ev && ev.message) || "?"}`);
+  const onReject = (ev) => log(`rejected: ${String((ev && ev.reason && ev.reason.message) || (ev && ev.reason) || "?")}`);
+  if (env.win.addEventListener) { env.win.addEventListener("error", onWinError); env.win.addEventListener("unhandledrejection", onReject); }
+  const cleanup = () => {
+    if (beat !== null && env.win.clearInterval) env.win.clearInterval(beat);
+    if (env.win.removeEventListener) { env.win.removeEventListener("error", onWinError); env.win.removeEventListener("unhandledrejection", onReject); }
+  };
+  session.addEventListener("end", () => { log("session ended"); done = true; finish(); });
+  session.addEventListener("visibilitychange", () => log(`visibility ${session.visibilityState}`));
+  log(`session started, features ${Array.from(session.enabledFeatures || []).join(",") || "none"}`);
+
+  let drawer = null;
   try {
-    const THREE = env.loadThree ? await env.loadThree() : await import(`../vendor/three/three.module.min.js${new URL(import.meta.url).search}`);
+    // The context is made XR compatible when it is made, as in the AR test that ran at 28.7 Hz on a phone.
     const canvas = doc.createElement("canvas");
-    renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
-    renderer.xr.enabled = true;
-    renderer.xr.setReferenceSpaceType("local-floor");
-    await renderer.xr.setSession(session);
-    const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera();
-    const fillMat = new THREE.MeshBasicMaterial({ color: 0x52b788, transparent: true, opacity: w.opacity, side: THREE.DoubleSide, depthWrite: false });
-    const edgeMat = new THREE.LineBasicMaterial({ color: 0xe8fff2, transparent: true, opacity: 0.9 });
+    const gl = canvas.getContext("webgl", { xrCompatible: true, alpha: true, antialias: true, depth: true });
+    if (!gl) throw new Error("no webgl context");
+    if (gl.makeXRCompatible) await gl.makeXRCompatible();
+    canvas.addEventListener("webglcontextlost", () => log("WEBGL CONTEXT LOST"));
+    canvas.addEventListener("webglcontextrestored", () => log("webgl context restored"));
+    session.updateRenderState({ baseLayer: new env.win.XRWebGLLayer(session, gl) });
+    let space = null, spaceKind = "";
+    for (const kind of ["local-floor", "local", "viewer"]) {
+      try { space = await session.requestReferenceSpace(kind); spaceKind = kind; break; } catch (_e) { /* the next kind */ }
+    }
+    if (!space) throw new Error("no reference space");
+    w = { ...w, floorKnown: spaceKind === "local-floor" };
+    log(`reference space ${spaceKind}`);
+    drawer = makeGlDrawer(gl);
     let key = "", lastHud = 0, lastDepth = -1e9, depth = null;
     const meter = makeMeter();
-    // A frame that throws must not end the loop: three.js asks for the next frame only after the callback returns, so one
-    // fault would freeze the camera for good. The fault is kept and shown in the overlay, and the next frame runs.
-    renderer.setAnimationLoop((time, frame) => {
-      if (!frame || done) return;
-      try { step(time, frame); } catch (e) {
-        w = { ...w, fault: String((e && e.message) || e) };
-        try { hud.update(w); } catch (_e) { /* the overlay is not drawn this frame */ }
-      }
-    });
     const step = (time, frame) => {
       frames += 1;
+      lastFrameAt = Date.now();
+      if (frames === 1) log("first frame");
       w = { ...w, hz: meter(time) };
-      const space = renderer.xr.getReferenceSpace();
-      const vp = space ? frame.getViewerPose(space) : null;
+      const vp = frame.getViewerPose(space);
       const p = vp ? vp.transform.position : null;
       // The depth sensor is read only when the person asked for it, and four times a second at most.
       if (w.depthOn && time - lastDepth >= DEPTH_EVERY_MS) {
@@ -396,34 +480,42 @@ export async function startArWalk(env) {
           if (di) depth = di.getDepthInMeters(0.5, 0.5);
         } catch (_e) { /* the view gives no depth in this frame */ }
       }
+      const before = w.tracking;
       w = onPose(w, p ? { x: p.x, y: p.y, z: p.z, emulated: !!vp.emulatedPosition, q: vp.transform.orientation, depth } : null);
+      if (w.tracking !== before) log(`tracking ${w.tracking}`);
       const al = G.currentAlignment(w.pins), h = here(w);
       const k = al && h ? [al.cos, al.sin, al.q0x, al.q0y, al.p0x, al.p0z, al.zBase, al.floorY].map((n) => n.toFixed(3)).join(",") + "|" + Math.round(h[2] / 0.5) : "";
       if (k !== key) {
         key = k;
-        for (const o of [mesh, lines]) if (o) { scene.remove(o); o.geometry.dispose(); }
-        mesh = lines = null;
-        if (k) {
-          const { tri, seg } = faceBuffers(houseFaces(w));
-          const g1 = new THREE.BufferGeometry(); g1.setAttribute("position", new THREE.BufferAttribute(tri, 3));
-          const g2 = new THREE.BufferGeometry(); g2.setAttribute("position", new THREE.BufferAttribute(seg, 3));
-          mesh = new THREE.Mesh(g1, fillMat); lines = new THREE.LineSegments(g2, edgeMat);
-          mesh.frustumCulled = lines.frustumCulled = false;
-          scene.add(mesh); scene.add(lines);
-        }
+        const { tri, seg } = k ? faceBuffers(houseFaces(w)) : { tri: new Float32Array(0), seg: new Float32Array(0) };
+        drawer.setFaces(tri, seg);
       }
-      fillMat.opacity = w.opacity;
-      renderer.render(scene, camera);
+      drawer.draw(session.renderState.baseLayer, vp ? vp.views : [], w.opacity);
       if (time - lastHud > 200) { lastHud = time; hud.update(w); }
     };
+    // The next frame is asked for first, so that a fault in this one cannot end the loop. A fault is kept, shown in the
+    // overlay, and the next frame runs.
+    const onFrame = (time, frame) => {
+      if (done) return;
+      session.requestAnimationFrame(onFrame);
+      try { step(time, frame); } catch (e) {
+        const was = w.fault;
+        w = { ...w, fault: String((e && e.message) || e) };
+        if (w.fault !== was) log(`fault: ${w.fault}`);
+        try { hud.update(w); } catch (_e) { /* the overlay is not drawn this frame */ }
+      }
+    };
+    session.requestAnimationFrame(onFrame);
   } catch (e) {
+    cleanup();
     try { await session.end(); } catch (_e) { /* ended already */ }
+    if (drawer) { try { drawer.dispose(); } catch (_e) { /* freed already */ } }
     hud.root.remove();
     return { ok: false, error: String((e && e.message) || e) };
   }
   await ended;
-  try { renderer.setAnimationLoop(null); renderer.dispose(); } catch (_e) { /* freed already */ }
-  for (const o of [mesh, lines]) if (o) o.geometry.dispose();
+  cleanup();
+  try { drawer.dispose(); } catch (_e) { /* freed already */ }
   hud.root.remove();
   return { ok: true, frames, fault: w.fault || "", depthReads: w.depthReads || 0, aligned: w.pins.phase === "aligned", nudge: { dx: w.pins.dx, dy: w.pins.dy, deg: w.pins.deg } };
 }

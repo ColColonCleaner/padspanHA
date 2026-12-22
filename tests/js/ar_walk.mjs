@@ -3,7 +3,7 @@
 // Licensed under the GNU General Public License v3.0
 //
 // The AR walk page (views/ar_walk.js, T0389 A317): the state of the walk, the plan's view, the faces to draw, the overlay
-// that holds every control, and a whole session on a fake XR and a fake three.js.
+// that holds every control, and a whole session on a fake XR and a fake WebGL.
 //
 // usage: ar_walk.mjs <www/padspan-ha dir>
 // prints one JSON line: { cases: {name: result}, failures: [...] }
@@ -136,8 +136,12 @@ class FakeNode {
   fire(type, ev = {}) { (this.listeners[type] || []).forEach((fn) => fn({ preventDefault() { ev.prevented = true; }, ...ev })); return ev; }
   remove() { if (this.parent) this.parent.children = this.parent.children.filter((c) => c !== this); this.parent = null; }
   getBoundingClientRect() { return { left: 0, top: 0, width: 320, height: 220 }; }
+  getContext(kind, attrs) { this.asked = { kind, attrs }; this.gl = this.glFactory(); return this.gl; }
 }
-const fakeDoc = () => ({ createElement: (tag) => new FakeNode(tag), body: new FakeNode("body") });
+const fakeDoc = ({ makeGl = () => ({ fakeGl: true }) } = {}) => {
+  const d = { canvases: [], createElement: (tag) => { const n = new FakeNode(tag); if (tag === "canvas") { n.glFactory = makeGl; d.canvases.push(n); } return n; }, body: new FakeNode("body") };
+  return d;
+};
 const find = (node, pred, out = []) => { if (pred(node)) out.push(node); node.children.forEach((c) => find(c, pred, out)); return out; };
 const byText = (root, text) => find(root, (n) => n.tag === "button" && n.textContentValue === text)[0];
 
@@ -163,93 +167,151 @@ const byText = (root, text) => find(root, (n) => n.tag === "button" && n.textCon
   check("the status says the house is placed", /house is placed/.test(find(hud.root, (n) => n.tag === "div" && /placed/.test(n.textContentValue))[0]?.textContentValue || ""));
 }
 
-// ── a whole session, on a fake XR and a fake three.js ──
-function fakeThree(log) {
-  class Obj { constructor() { this.children = []; } add(o) { this.children.push(o); } remove(o) { this.children = this.children.filter((c) => c !== o); } }
-  return {
-    DoubleSide: 2,
-    Scene: Obj, PerspectiveCamera: class {},
-    MeshBasicMaterial: class { constructor(o) { Object.assign(this, o); log.fill = this; } },
-    LineBasicMaterial: class { constructor(o) { Object.assign(this, o); } },
-    BufferAttribute: class { constructor(a, n) { this.array = a; this.n = n; } },
-    BufferGeometry: class { setAttribute(k, a) { this[k] = a; } dispose() { log.disposed = (log.disposed || 0) + 1; } },
-    Mesh: class { constructor(g, m) { this.geometry = g; this.material = m; } },
-    LineSegments: class { constructor(g, m) { this.geometry = g; this.material = m; } },
-    WebGLRenderer: class {
-      constructor(o) { this.o = o; this.xr = { enabled: false, setReferenceSpaceType: (k) => { log.space = k; }, setSession: async (s) => { log.session = s; }, getReferenceSpace: () => ({}) }; log.renderer = this; }
-      setAnimationLoop(fn) { log.loop = fn; }
-      render(scene) { log.renders = (log.renders || 0) + 1; log.scene = scene; }
-      dispose() { log.rendererDisposed = true; }
+// ── a whole session, on a fake XR and a fake WebGL ──
+// A fake WebGL context that records each call. A constant is its own name, so a test can read `"TRIANGLES"`.
+function fakeGl(log, { broken = false } = {}) {
+  const calls = [];
+  log.calls = calls;
+  const own = { calls, makeXRCompatible: async () => { log.compat = true; } };
+  return new Proxy(own, {
+    get(t, k) {
+      if (k in t) return t[k];
+      if (typeof k !== "string") return undefined;
+      if (/^[A-Z0-9_]+$/.test(k)) return k;
+      return (...a) => {
+        calls.push([k, ...a]);
+        if (k === "getShaderParameter") return !broken;
+        if (k === "getProgramParameter") return true;
+        if (/InfoLog$/.test(k)) return "the compiler said no";
+        if (k.startsWith("create")) return { made: k };
+        return 0;
+      };
     },
-  };
+  });
 }
-function fakeSession(log) {
+class FakeLayer { constructor(session, gl) { this.session = session; this.gl = gl; this.framebuffer = { fb: 1 }; } getViewport() { return { x: 0, y: 0, width: 100, height: 200 }; } }
+function fakeSession(log, { spaces = ["local-floor", "local", "viewer"] } = {}) {
   const l = { end: [] };
-  return { enabledFeatures: ["local-floor", "dom-overlay"], addEventListener: (t, fn) => l[t].push(fn), end: async () => { log.ended = true; l.end.forEach((fn) => fn()); } };
+  const s = {
+    enabledFeatures: ["local-floor", "dom-overlay"], visibilityState: "visible", renderState: { baseLayer: null },
+    addEventListener: (t, fn) => (l[t] = l[t] || []).push(fn),
+    updateRenderState(st) { Object.assign(s.renderState, st); },
+    requestReferenceSpace: async (kind) => { if (!spaces.includes(kind)) throw new Error(`no ${kind}`); log.spaceKind = kind; return { kind }; },
+    requestAnimationFrame: (fn) => { log.next = fn; log.asked = (log.asked || 0) + 1; return 1; },
+    end: async () => { log.ended = true; l.end.forEach((fn) => fn()); },
+  };
+  return s;
 }
+const view = () => ({ projectionMatrix: new Float32Array(16).fill(1), transform: { inverse: { matrix: new Float32Array(16).fill(2) } } });
 const frameAt = (x, z, depth) => ({
-  getViewerPose: () => ({ emulatedPosition: false, views: [{}], transform: { position: { x, y: 1.4, z }, orientation: { x: 0, y: 0, z: 0, w: 1 } } }),
+  getViewerPose: () => ({ emulatedPosition: false, views: [view()], transform: { position: { x, y: 1.4, z }, orientation: { x: 0, y: 0, z: 0, w: 1 } } }),
   getDepthInformation: depth === undefined ? undefined : () => ({ getDepthInMeters: () => depth }),
 });
+const callsOf = (log, name) => log.calls.filter((c) => c[0] === name);
+const settle = async (log) => { for (let i = 0; i < 30 && !log.next; i++) await new Promise((r) => setTimeout(r, 0)); };
+const startWith = (log, doc, extra = {}) => {
+  const winEvents = {}, timers = {};
+  const win = { document: doc, XRWebGLLayer: FakeLayer, setInterval: (fn, ms) => { timers.fn = fn; timers.ms = ms; return 7; }, clearInterval: (id) => { timers.cleared = id; },
+    addEventListener: (type, fn) => { winEvents[type] = fn; }, removeEventListener: (type) => { delete winEvents[type]; } };
+  const run = W.startArWalk({ win, nav: { xr: { requestSession: async (mode, opts) => { log.mode = mode; log.opts = opts; return (log.session = fakeSession(log, extra.session)); } } },
+    model: MODEL, sessionOptions: (root) => ({ domOverlay: { root } }), ...extra.env });
+  return { run, win, winEvents, timers };
+};
 
 {
   const log = {}, doc = fakeDoc();
-  const win = { document: doc };
-  const sessionOptions = (root) => { log.root = root; return { domOverlay: { root } }; };
-  const refused = await W.startArWalk({ win, nav: { xr: { requestSession: async () => { throw new Error("denied"); } } }, model: MODEL, sessionOptions, loadThree: async () => fakeThree(log) });
+  const refused = await W.startArWalk({ win: { document: doc }, nav: { xr: { requestSession: async () => { throw new Error("denied"); } } }, model: MODEL, sessionOptions: () => ({}) });
   check("a refused session says why and leaves no overlay on the page", refused.ok === false && refused.error === "denied" && doc.body.children.length === 0, refused);
-  const none = await W.startArWalk({ win, nav: {}, model: { room_geometry_m: {} }, sessionOptions });
+  const none = await W.startArWalk({ win: { document: doc }, nav: {}, model: { room_geometry_m: {} }, sessionOptions: () => ({}) });
   check("a model with no room outline is refused before anything starts", none.ok === false && none.error === "no_rooms" && doc.body.children.length === 0, none);
-  const bad = await W.startArWalk({ win, nav: { xr: { requestSession: async () => fakeSession(log) } }, model: MODEL, sessionOptions, loadThree: async () => { throw new Error("no three"); } });
-  check("a three.js that does not load ends the session and removes the overlay", bad.ok === false && bad.error === "no three" && log.ended === true && doc.body.children.length === 0, bad);
 
-  const log2 = {};
-  const run = W.startArWalk({ win, depth: true, nav: { xr: { requestSession: async (mode, opts) => { log2.mode = mode; log2.opts = opts; return fakeSession(log2); } } }, model: MODEL, sessionOptions: (root) => ({ domOverlay: { root } }), loadThree: async () => fakeThree(log2) });
-  for (let i = 0; i < 20 && !log2.loop; i++) await new Promise((r) => setTimeout(r, 0));
-  check("the session is immersive-ar with the overlay's root, and the page stays out of it", log2.mode === "immersive-ar" && log2.opts.domOverlay.root === doc.body.children[0] && log2.space === "local-floor" && log2.renderer.xr.enabled === true, log2.opts);
+  const docNoGl = fakeDoc({ makeGl: () => null });
+  const noGl = await startWith({}, docNoGl).run;
+  check("a phone that gives no WebGL context ends the session and removes the overlay", noGl.ok === false && /no webgl/.test(noGl.error) && docNoGl.body.children.length === 0, noGl);
+
+  const logBad = {}, docBad = fakeDoc({ makeGl: () => fakeGl(logBad, { broken: true }) });
+  const bad = await startWith(logBad, docBad).run;
+  check("a shader that does not compile ends the session with the compiler's words", bad.ok === false && /shader: the compiler said no/.test(bad.error) && logBad.ended === true && docBad.body.children.length === 0, bad);
+
+  const logNoSpace = {}, docNoSpace = fakeDoc({ makeGl: () => fakeGl(logNoSpace) });
+  const noSpace = await startWith(logNoSpace, docNoSpace, { session: { spaces: [] } }).run;
+  check("a session with no reference space is ended", noSpace.ok === false && /no reference space/.test(noSpace.error) && logNoSpace.ended === true, noSpace);
+}
+
+{
+  const log2 = {}, doc = fakeDoc({ makeGl: () => fakeGl(log2) });
+  const { run, winEvents, timers } = startWith(log2, doc, { env: { depth: true } });
+  await settle(log2);
   const root = doc.body.children[0];
-  log2.loop(300, frameAt(0, 0));
+  const canvas = doc.canvases[0];
+  check("the session is immersive-ar with the overlay's root, and the page stays out of it", log2.mode === "immersive-ar" && log2.opts.domOverlay.root === root, log2.opts);
+  check("the context is a webgl one made XR compatible, as in the AR test, and its layer is the session's", canvas.asked.kind === "webgl" && canvas.asked.attrs.xrCompatible === true && log2.compat === true && log2.session.renderState.baseLayer instanceof FakeLayer && log2.session.renderState.baseLayer.gl === canvas.gl, canvas.asked);
+  check("the floor space is taken, and the loop starts", log2.spaceKind === "local-floor" && log2.asked === 1);
+  log2.next(300, frameAt(0, 0));
+  check("the next frame is asked for at the start of each frame", log2.asked === 2);
   const planArea = find(root, (n) => n.listeners.click && n.tag === "div")[0];
-  const view = W.planView(MODEL.room_geometry_m, "down");
-  const tap = (x, y) => { const [cx, cy] = W.toPx(view, x, y); planArea.fire("click", { clientX: cx, clientY: cy }); };
-  check("before the pins nothing of the house is drawn", log2.scene.children.length === 0);
+  const view1 = W.planView(MODEL.room_geometry_m, "down");
+  const tap = (x, y) => { const [cx, cy] = W.toPx(view1, x, y); planArea.fire("click", { clientX: cx, clientY: cy }); };
+  check("before the pins the layer is cleared to nothing and nothing is drawn", callsOf(log2, "clearColor").length === 1 && JSON.stringify(callsOf(log2, "clearColor")[0].slice(1)) === "[0,0,0,0]" && callsOf(log2, "drawArrays").length === 0, log2.calls.map((c) => c[0]));
+  check("the layer's framebuffer is the target", callsOf(log2, "bindFramebuffer")[0][2] === log2.session.renderState.baseLayer.framebuffer);
   tap(1, 1);
-  log2.loop(600, frameAt(2, 0));
+  log2.next(600, frameAt(2, 0));
   tap(3, 1);
-  log2.loop(900, frameAt(2, 0));
-  check("after the second pin the house is drawn in the scene, at the chosen strength", log2.scene.children.length === 2 && log2.fill.opacity === 0.5, log2.scene.children.length);
+  log2.next(900, frameAt(2, 0));
+  const draws = callsOf(log2, "drawArrays");
+  check("after the second pin the faces are drawn as triangles and the edges as lines", draws.length === 2 && draws[0][1] === "TRIANGLES" && draws[0][3] === 8 * 6 && draws[1][1] === "LINES" && draws[1][3] === 8 * 8, draws);
+  check("each view gets its viewport and its two matrices", callsOf(log2, "viewport").at(-1).slice(1).join() === "0,0,100,200" && callsOf(log2, "uniformMatrix4fv").slice(-2).every((c) => c[2] === false && c[3].length === 16), callsOf(log2, "viewport").at(-1));
+  check("the faces are drawn at half strength, the edges at 0.9", callsOf(log2, "uniform4f").at(-2)[5] === 0.5 && callsOf(log2, "uniform4f").at(-1)[5] === 0.9, callsOf(log2, "uniform4f").slice(-2));
+  check("blending is on and the depth test is off", callsOf(log2, "enable").some((c) => c[1] === "BLEND") && callsOf(log2, "disable").some((c) => c[1] === "DEPTH_TEST") && callsOf(log2, "blendFunc").at(-1).slice(1).join() === "ONE,ONE_MINUS_SRC_ALPHA");
   byText(root, "Stronger").fire("click");
-  log2.loop(1200, frameAt(2.1, 0, 1.0));
-  check("the overlay shows the wall ahead, as measured and as the house says", /Wall ahead: 1.00 m measured, 1.00 m in the house, 0.00 m apart/.test(find(root, (n) => /Wall ahead|Depth:/.test(n.textContentValue))[0]?.textContentValue || ""), find(root, (n) => /Wall ahead|Depth:/.test(n.textContentValue)).map((n) => n.textContentValue));
-  check("the strength button changes the house's opacity", Math.abs(log2.fill.opacity - 0.6) < 1e-9, log2.fill.opacity);
-  const before = log2.disposed || 0;
+  log2.next(1200, frameAt(2.1, 0, 1.0));
+  check("the overlay shows the wall ahead, as measured and as the house says", /Wall ahead: 1.00 m measured, 1.00 m in the house, 0.00 m apart/.test(find(root, (n) => /Wall ahead|Depth:/.test(n.textContentValue))[0]?.textContentValue || ""));
+  check("the strength button changes the faces' alpha", Math.abs(callsOf(log2, "uniform4f").at(-2)[5] - 0.6) < 1e-9, callsOf(log2, "uniform4f").slice(-2));
+  const uploads = callsOf(log2, "bufferData").length;
   byText(root, "Nudge").fire("click");
   byText(root, "▶").fire("click");
-  log2.loop(1500, frameAt(2.1, 0));
-  check("a nudge draws the house again and frees the old geometry", log2.scene.children.length === 2 && (log2.disposed || 0) > before, [before, log2.disposed]);
+  log2.next(1500, frameAt(2.1, 0));
+  check("a nudge uploads the faces again", callsOf(log2, "bufferData").length === uploads + 2, [uploads, callsOf(log2, "bufferData").length]);
+  check("a frame that gives no pose still clears the layer and draws nothing", (() => { const n = callsOf(log2, "clearColor").length, d = callsOf(log2, "drawArrays").length; log2.next(1800, { getViewerPose: () => null }); return callsOf(log2, "clearColor").length === n + 1 && callsOf(log2, "drawArrays").length === d; })());
+  // A frame that throws does not end the loop, and the overlay says what went wrong.
+  const asked = log2.asked;
+  log2.next(2100, { getViewerPose: () => { throw new Error("the pose failed"); } });
+  check("a frame that throws has already asked for the next one, and shows its fault", log2.asked === asked + 1 && /Fault: the pose failed/.test(find(root, (n) => /Fault:/.test(n.textContentValue))[0]?.textContentValue || ""));
+  const drawsBefore = callsOf(log2, "drawArrays").length;
+  log2.next(2400, frameAt(2.1, 0));
+  check("the loop goes on after the fault, and the faces are drawn again", callsOf(log2, "drawArrays").length === drawsBefore + 2);
+  // The log, and the timer that runs apart from the frame loop.
+  canvas.fire("webglcontextlost");
+  winEvents.error({ message: "boom" });
+  winEvents.unhandledrejection({ reason: new Error("nope") });
+  timers.fn();
+  const logText = find(root, (n) => /session started/.test(n.textContentValue))[0]?.textContentValue || "";
+  check("the log names the features, the context, the space, the first frame, the lost context and the errors of the page", /session started, features local-floor,dom-overlay/.test(logText) && /reference space local-floor/.test(logText) && /first frame/.test(logText) && /WEBGL CONTEXT LOST/.test(logText) && /error: boom/.test(logText) && /rejected: nope/.test(logText), logText);
+  check("the timer shows the frame count and the time since the last frame", /\d+ frames, last frame \d+ ms ago/.test(logText) && timers.ms === 500, logText);
   byText(root, "Exit AR").fire("click");
   const out = await run;
-  check("the exit ends the session and reports the walk", out.ok === true && out.aligned === true && out.frames === 5 && out.depthReads === 1 && near([out.nudge.dx, out.nudge.dy, out.nudge.deg], [0.1, 0, 0]), out);
-  check("the overlay is gone after the walk", doc.body.children.length === 0 && log2.rendererDisposed === true);
+  check("the exit ends the session and reports the walk", out.ok === true && out.aligned === true && out.frames === 8 && out.depthReads === 1 && out.fault === "the pose failed" && near([out.nudge.dx, out.nudge.dy, out.nudge.deg], [0.1, 0, 0]), out);
+  check("the overlay, the timer and the page's listeners are gone, and the program is freed", doc.body.children.length === 0 && timers.cleared === 7 && Object.keys(winEvents).length === 0 && callsOf(log2, "deleteProgram").length === 1, [timers.cleared, Object.keys(winEvents)]);
+  const askedAtEnd = log2.asked, drawsAtEnd = callsOf(log2, "drawArrays").length;
+  log2.next(3000, frameAt(0, 0));
+  check("a frame that arrives after the end asks for no more and draws nothing", log2.asked === askedAtEnd && callsOf(log2, "drawArrays").length === drawsAtEnd);
+}
 
-  // A frame that throws does not end the loop, and the overlay says what went wrong.
-  const log3 = {}, doc3 = fakeDoc();
-  const run3 = W.startArWalk({ win: { document: doc3 }, nav: { xr: { requestSession: async () => fakeSession(log3) } }, model: MODEL, sessionOptions: (root) => ({ domOverlay: { root } }), loadThree: async () => fakeThree(log3) });
-  for (let i = 0; i < 20 && !log3.loop; i++) await new Promise((r) => setTimeout(r, 0));
-  const root3 = doc3.body.children[0];
+{
+  // With depth off the sensor is never read, and its line is hidden.
+  const log3 = {}, doc3 = fakeDoc({ makeGl: () => fakeGl(log3) });
+  const { run } = startWith(log3, doc3);
+  await settle(log3);
   let depthCalls = 0;
-  const okFrame = { getViewerPose: () => ({ emulatedPosition: false, views: [{}], transform: { position: { x: 0, y: 1.4, z: 0 }, orientation: { x: 0, y: 0, z: 0, w: 1 } } }), getDepthInformation: () => { depthCalls += 1; return { getDepthInMeters: () => 2 }; } };
-  log3.loop(300, okFrame);
-  log3.loop(600, { getViewerPose: () => { throw new Error("the pose failed"); } });
-  check("a frame that throws shows its fault in the overlay", /Fault: the pose failed/.test(find(root3, (n) => /Fault:/.test(n.textContentValue))[0]?.textContentValue || ""), find(root3, (n) => /Fault/.test(n.textContentValue)).map((n) => n.textContentValue));
-  log3.loop(900, okFrame);
-  log3.loop(1200, okFrame);
-  check("the loop goes on after the fault, and the renderer is called in the frames that work", log3.renders >= 3, log3.renders);
+  const f = frameAt(0, 0, 2);
+  const frame = { ...f, getDepthInformation: () => { depthCalls += 1; return { getDepthInMeters: () => 2 }; } };
+  log3.next(300, frame);
+  log3.next(900, frame);
+  const root3 = doc3.body.children[0];
   check("with depth off the sensor is never read, and its line is hidden", depthCalls === 0 && find(root3, (n) => n.style.display === "none" && /Depth|Wall ahead/.test(n.textContentValue)).length === 1, depthCalls);
   check("the overlay shows the frame rate", find(root3, (n) => /\d+ Hz/.test(n.textContentValue)).length >= 1);
   byText(root3, "Exit AR").fire("click");
-  const out3 = await run3;
-  check("the walk reports its last fault", out3.ok === true && out3.fault === "the pose failed", out3);
+  await run;
 }
 
 console.log(JSON.stringify({ cases, failures }));

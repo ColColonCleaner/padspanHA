@@ -95,13 +95,13 @@ check("session: frames with no pose are not tracking", run.ok === true && run.tr
 run = await M.runArTest(baseEnv(undefined));
 check("session: no WebXR is no session", run.ok === false && run.error === "no_xr", run);
 
-// ── the line that the operator reads out ──
+// ── the line that the person reads out ──
 const line = M.reportLine(await M.collectFacts(env(xrWith(true))), await M.runArTest(baseEnv(fakeXr())));
 check("report: engine, support, features and rate in one line", /Chromium 159/.test(line) && /WebView/.test(line) && /immersive-ar/.test(line) && /local-floor/.test(line) && /Hz/.test(line), line);
 check("report: without a session it says so", /not run/.test(M.reportLine(await M.collectFacts(env(xrWith(true))), null)));
 
 // ── the card's buttons: they work when AR is there (a button set with el(.., {disabled: false}) was disabled, since
-//    setAttribute("disabled", "false") sets the attribute, and the operator's two buttons did nothing) ──
+//    setAttribute("disabled", "false") sets the attribute, and the card's two buttons did nothing) ──
 class FakeEl {
   constructor(tag) { this.tag = tag; this.attrs = {}; this.children = []; this.listeners = {}; this.disabled = false; this.isConnected = false; this.className = ""; }
   setAttribute(k, v) { this.attrs[k] = String(v); if (k === "disabled") this.disabled = true; }      // as a browser: the attribute disables
