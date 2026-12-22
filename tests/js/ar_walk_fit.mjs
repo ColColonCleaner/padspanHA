@@ -60,6 +60,14 @@ const house = (parts) => { tris.length = 0; parts(); return Float32Array.from(tr
   const agreed = F.consensusHits([...steadyWall, ...oneLook, ...lone]);
   check("the hits of a cell that four looks reached stay, and a cell that one look reached with 20 dots goes, and so does a lone hit", agreed.length === steadyWall.length && agreed.every((h) => h[6] <= 4), agreed.length);
   check("with under 40% of the hits agreeing, all the hits stay: a fast spin has no repeated looks, and a scan is never emptied", F.consensusHits([...steadyWall.slice(0, 8), ...dots(2.55, -1.55, 9, 20), ...dots(5.05, -3.05, 8, 20)]).length === 48 && F.consensusHits([...dots(0.05, -2.05, 1, 3), ...dots(3.05, -2.05, 2, 3)]).length === 6);
+  // Carving: a cell that many rays pass through is no surface. Six looks read a wall 2 m ahead, and two looks read a near cell 1 m ahead.
+  const ahead = (z, t, n = 3) => Array.from({ length: n }, () => [0.05, z, 0, -1, 0, 0, t]);
+  const wallLooks = [1, 2, 3, 4, 5, 6].flatMap((t) => ahead(-2, t)), nearLooks = [7, 8].flatMap((t) => ahead(-1, t));
+  const carved = F.consensusHits([...wallLooks, ...nearLooks]);
+  check("a near cell that six looks saw through, and that only two looks read, is dropped, and the wall that the six read stays", carved.length === wallLooks.length && carved.every((h) => h[1] === -2), carved.length);
+  const farLooks = [9, 10].flatMap((t) => ahead(-4, t));
+  check("a wall cell that two looks saw through stays: it takes at least 3 looks, and more than twice the looks that read it", F.consensusHits([...wallLooks, ...farLooks]).filter((h) => h[1] === -2).length === wallLooks.length, F.consensusHits([...wallLooks, ...farLooks]).length);
+  check("the last 0.3 m of a ray before its hit does not carve: a surface just ahead of another stays", F.consensusHits([...wallLooks, ...[7, 8, 9, 10, 11, 12].flatMap((t) => ahead(-2.2, t))]).length === wallLooks.length + 18, F.consensusHits([...wallLooks, ...[7, 8, 9, 10, 11, 12].flatMap((t) => ahead(-2.2, t))]).length);
   check("a hit with no time counts as its own look", F.consensusHits(Array.from({ length: 10 }, () => [0.05, -2.05, 0, -1, 0, 0])).length === 10);
   check("an even pick keeps the order and spreads over the items", JSON.stringify(F.evenPick([0, 1, 2, 3, 4, 5, 6, 7, 8, 9], 5)) === "[0,2,4,6,8]" && F.evenPick([1, 2], 5).length === 2);
   const rs = F.wallSegments(house(() => room(0, 0, 4, 3)), 1.4), df = F.distanceGrid(rs, 0.1, 1.0);

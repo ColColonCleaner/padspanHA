@@ -149,21 +149,33 @@ export const CONSENSUS_MIN = 2;          // ... and a hit stays only where at le
 export const CONSENSUS_KEEP = 0.4;       // a scan with fewer of its hits agreeing than this share has no repeated looks (a fast spin), and keeps all its hits
 
 /** The hits that agree: the wall hits (wallHits) in cells of CONSENSUS_CELL_M in the tracking frame, less the hits in a cell that fewer
- *  than CONSENSUS_MIN looks reached. A hit's look is its time `t` (the line's points of one look share it, and fall in the same cell
+ *  than CONSENSUS_MIN looks reached, and less the hits in a cell that rays pass through (see the carving below). A hit's look is its time `t` (the line's points of one look share it, and fall in the same cell
  *  where the wall is flat, so they count once). A surface that the camera reads again and again, as the phone moves slowly, fills the
  *  same cells at many looks; a flying pixel or a misregistered reading fills one cell once. The cells need no pose, so this runs before
  *  the fit. A hit with no time counts as its own look. With fewer than 8 hits left, or under CONSENSUS_KEEP of them, all hits stay. */
 export function consensusHits(hits, cell = CONSENSUS_CELL_M, min = CONSENSUS_MIN) {
-  const looks = new Map(), key = (h) => `${Math.floor(h[0] / cell)},${Math.floor(h[1] / cell)}`;
+  const looks = new Map(), through = new Map(), cellOf = (x, z) => `${Math.floor(x / cell)},${Math.floor(z / cell)}`;
+  const add = (map, k, look) => { let set = map.get(k); if (!set) map.set(k, (set = new Set())); set.add(look); };
   hits.forEach((h, i) => {
-    const k = key(h);
-    let set = looks.get(k);
-    if (!set) looks.set(k, (set = new Set()));
-    set.add(h[6] ?? `hit${i}`);
+    const look = h[6] ?? `hit${i}`, k = cellOf(h[0], h[1]);
+    add(looks, k, look);
+    // The ray from the camera to the hit passes through the cells between them, except the last stretch before the hit. A cell that
+    // rays pass through is no surface: a wall that a ray crosses was no wall there, and the hit on it was a near reading.
+    const cx = h[4] ?? 0, cz = h[5] ?? 0, dx = h[0] - cx, dz = h[1] - cz, len = Math.hypot(dx, dz), steps = Math.floor((len - CARVE_END_M) / (cell / 2));
+    for (let s = 1; s <= steps; s++) {
+      const kk = cellOf(cx + (dx * s * cell) / (2 * len), cz + (dz * s * cell) / (2 * len));
+      if (kk !== k) add(through, kk, look);
+    }
   });
-  const kept = hits.filter((h) => looks.get(key(h)).size >= min);
+  // A cell stays where at least `min` looks reached it, and no more than CARVE_RATIO times as many looks saw through it (at least
+  // CARVE_MIN of them).
+  const stands = (k) => { const seen = looks.get(k).size, saw = (through.get(k) || { size: 0 }).size; return seen >= min && !(saw >= CARVE_MIN && saw > CARVE_RATIO * seen); };
+  const kept = hits.filter((h) => stands(cellOf(h[0], h[1])));
   return kept.length >= 8 && kept.length >= CONSENSUS_KEEP * hits.length ? kept : hits;
 }
+export const CARVE_END_M = 0.3;           // the last stretch of a ray before its hit does not carve: the hit's own cell and its neighbours
+export const CARVE_MIN = 3;               // a cell needs this many looks that saw through it to be dropped ...
+export const CARVE_RATIO = 2;             // ... and more than this many times as many looks as saw it as a surface
 
 /** At most `max` of the items, an even pick of them. */
 export function evenPick(items, max) {
