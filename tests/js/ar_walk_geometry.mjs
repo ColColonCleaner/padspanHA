@@ -51,4 +51,23 @@ const ar = G.quadsInAr(al, G.wallQuads({ Hall: rooms.Hall }, { down: 0 }, 2.4));
 check("the walls in the camera's frame have four corners each, and the first corner is the plan's first point", ar.length === 4 && ar.every((q) => q.corners.length === 4)
   && near(G.toHouse(al, ...ar[0].corners[0]), [0, 0, 0]), ar[0]);
 
+// ── the pins as a state, and the nudge ──
+let st = G.newPins();
+check("the walk starts at pin 1", st.phase === "pin1" && G.currentAlignment(st) === null);
+st = G.tapPin(st, [10, 10], [0, 0], 2.6, 0.2);
+check("the first tap keeps the pin and asks for the second", st.phase === "pin2" && st.p1[0] === 0 && st.q1[0] === 10 && G.currentAlignment(st) === null, st);
+let bad = G.tapPin(st, [10, 10.3], [0, -2]);
+check("a second pin that is too close stays at pin 2 and says why", bad.phase === "pin2" && bad.error === "pins_too_close", bad);
+bad = G.tapPin(st, [10, 14], [0, -2]);
+check("a second pin that disagrees stays at pin 2 and says why", bad.phase === "pin2" && bad.error === "pins_disagree", bad);
+st = G.tapPin(st, [10, 12], [2, 0], 2.6, 0.2);
+let cur = G.currentAlignment(st);
+check("the second tap aligns", st.phase === "aligned" && near(G.toHouse(cur, 2, 1.5, 0), [10, 12, 3.9]), cur);
+st = G.nudge(st, 0.1, -0.2, 0);
+check("a nudge shifts the house on the plan", near(G.toHouse(G.currentAlignment(st), 2, 1.5, 0), [10.1, 11.8, 3.9]), G.currentAlignment(st));
+const stTurn = G.nudge(G.tapPin(G.tapPin(G.newPins(), [10, 10], [0, 0]), [10, 12], [2, 0]), 0, 0, 90);
+check("a turn of 90 degrees turns the house about the first pin", near(G.toHouse(G.currentAlignment(stTurn), 2, 0, 0), [8, 10, 0], 1e-9), G.toHouse(G.currentAlignment(stTurn), 2, 0, 0));
+check("a nudge leaves the first pin where it was", near(G.toHouse(G.currentAlignment(stTurn), 0, 0, 0), [10, 10, 0]));
+check("a reset goes back to pin 1", G.resetPins().phase === "pin1");
+
 console.log(JSON.stringify({ cases, failures }));

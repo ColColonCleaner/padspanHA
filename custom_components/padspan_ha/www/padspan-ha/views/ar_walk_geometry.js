@@ -42,6 +42,32 @@ export function houseToAr(al, x, y, z) {
   return [al.p0x + al.cos * dx + al.sin * dy, al.floorY + (z - al.zBase), al.p0z - al.sin * dx + al.cos * dy];
 }
 
+/** The alignment moved by a nudge, for putting the model right by eye: the house shifts by (dx, dy) metres on the plan and
+ *  turns by deg degrees about the first pin. */
+export function nudged(al, dx = 0, dy = 0, deg = 0) {
+  const th = (deg * Math.PI) / 180, c = Math.cos(th), s = Math.sin(th);
+  return { ...al, cos: al.cos * c - al.sin * s, sin: al.sin * c + al.cos * s, q0x: al.q0x + dx, q0y: al.q0y + dy };
+}
+
+/** The start of the walk as a state that the page moves with each tap on the plan. phase: pin1 | pin2 | aligned. The pins are
+ *  the camera's [x, z] and the plan's [x, y]. A tap that the arithmetic refuses leaves the phase at pin2 and says why. */
+export function newPins() {
+  return { phase: "pin1", p1: null, q1: null, p2: null, q2: null, al: null, dx: 0, dy: 0, deg: 0, error: "" };
+}
+export function tapPin(st, plan, cam, zBase = 0, floorY = 0) {
+  const s = { ...st, error: "" };
+  if (st.phase === "pin1") return { ...s, phase: "pin2", p1: cam, q1: plan };
+  if (st.phase === "pin2") {
+    try { return { ...s, phase: "aligned", p2: cam, q2: plan, al: alignFromPins(st.p1, st.q1, cam, plan, zBase, floorY) }; }
+    catch (e) { return { ...s, error: e.code || String(e) }; }
+  }
+  return s;
+}
+/** The alignment to draw with: the pins' alignment moved by the nudge so far. null before the second pin. */
+export function currentAlignment(st) { return st.al ? nudged(st.al, st.dx, st.dy, st.deg) : null; }
+export function nudge(st, dx = 0, dy = 0, deg = 0) { return { ...st, dx: st.dx + dx, dy: st.dy + dy, deg: st.deg + deg }; }
+export function resetPins() { return newPins(); }
+
 /** The walls of the house as faces: one for each edge of each room's outline, from the floor's base to its height.
  *  rooms: {room: {floor_id, type: "poly", points_m: [[x, y], ...]}}, as the model holds them. bases: {floor_id: elevation}.
  *  A room with fewer than 3 points, or on a floor with no base, gives none. {room, floor_id, a: [x, y], b: [x, y], z0, z1}. */

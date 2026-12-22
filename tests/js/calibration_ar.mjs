@@ -128,12 +128,12 @@ const cardWith = (facts, extra = {}) => M.renderArCheck({ actions: { renderRooms
   { _ar: { facts, run: null, camera: null, busy: false, asked: true, ...extra } });
 const ready = { ua: WEBVIEW, engine: M.engineOf(CHROME), secure: true, xr: true, arSupported: true };
 let bs = buttons(cardWith(ready));
-check("both buttons are enabled when AR is available", bs.length === 2 && bs.every((b) => b.disabled === false && !("disabled" in b.attrs)), bs.map((b) => [b.text(), b.disabled, b.attrs]));
+check("all three buttons are enabled when AR is available", bs.length === 3 && bs.every((b) => b.disabled === false && !("disabled" in b.attrs)), bs.map((b) => [b.text(), b.disabled, b.attrs]));
 bs = buttons(cardWith({ ...ready, xr: false, arSupported: null }));
-check("with no WebXR the AR test is off and the camera test is on", bs[0].disabled === true && bs[1].disabled === false, bs.map((b) => b.disabled));
+check("with no WebXR the AR test and the AR walk are off and the camera test is on", bs[0].disabled === true && bs[1].disabled === false && bs[2].disabled === true, bs.map((b) => b.disabled));
 bs = buttons(cardWith(ready, { busy: true }));
-check("while a test runs both buttons are off", bs.every((b) => b.disabled === true), bs.map((b) => b.disabled));
+check("while a test runs every button is off", bs.every((b) => b.disabled === true), bs.map((b) => b.disabled));
 bs = buttons(cardWith(null));
-check("before the facts arrive the AR test is off", bs[0].disabled === true && bs[1].disabled === false, bs.map((b) => b.disabled));
+check("before the facts arrive the AR test and the AR walk are off", bs[0].disabled === true && bs[1].disabled === false && bs[2].disabled === true, bs.map((b) => b.disabled));
 
 console.log(JSON.stringify({ cases, failures }));

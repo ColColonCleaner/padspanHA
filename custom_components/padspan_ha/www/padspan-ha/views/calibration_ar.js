@@ -12,6 +12,8 @@
 // {placeholders} filled.
 const _fill = (s, v) => s.replace(/\{(\w+)\}/g, (m, k) => (v && Object.prototype.hasOwnProperty.call(v, k) ? String(v[k]) : m));
 const { t } = await import(`./i18n.js${new URL(import.meta.url).search}`).catch(() => ({ t: _fill }));
+// The AR walk page. Where it cannot load, the card has no button for it. three.js loads only when the walk starts.
+const { startArWalk } = await import(`./ar_walk.js${new URL(import.meta.url).search}`).catch(() => ({ startArWalk: null }));
 
 /** The engine behind a user agent: {engine, version, webview, os}. An Android WebView names itself with `; wv)`. */
 export function engineOf(ua) {
@@ -194,7 +196,27 @@ export function renderArCheck(ctx, el, cs) {
     redraw();
   });
   row.appendChild(cam);
+  // The AR walk: the house over the camera. The session must start in this tap, so startArWalk is called before any await.
+  if (startArWalk) {
+    const walk = el("button", { class: "btn" }, t("Start the AR walk"));
+    walk.disabled = !!(st.busy || !f || arVerdict(f) !== "ready");
+    walk.addEventListener("click", async () => {
+      const running = startArWalk({ win, nav, model: ctx.state && ctx.state.model, sessionOptions });
+      st.busy = true; st.walk = null; redraw();
+      st.walk = await running;
+      st.busy = false; redraw();
+    });
+    row.appendChild(walk);
+  }
   card.appendChild(row);
+  if (st.walk) {
+    const wk = st.walk;
+    card.appendChild(el("div", { style: "font-size:12px;line-height:1.5" }, !wk.ok
+      ? t("The AR walk did not start: {why}", { why: wk.error === "no_rooms" ? t("The model has no room outline to draw.") : wk.error })
+      : wk.aligned
+        ? t("The AR walk ran {frames} frames. The house was placed, with a shift of {dx} m and {dy} m and a turn of {deg}°.", { frames: wk.frames, dx: wk.nudge.dx.toFixed(1), dy: wk.nudge.dy.toFixed(1), deg: wk.nudge.deg.toFixed(0) })
+        : t("The AR walk ran {frames} frames. The house was not placed.", { frames: wk.frames })));
+  }
   if (st.run) {
     card.appendChild(el("div", { style: "font-size:12px;line-height:1.5" }, st.run.ok
       ? t("{frames} frames, {hz} Hz. Features: {features}.", { frames: st.run.frames, hz: st.run.hz.toFixed(1), features: st.run.features.join(", ") || "-" })
