@@ -19,8 +19,22 @@ const R = await import(`./ar_walk_record.js${new URL(import.meta.url).search}`);
 const { esc } = await import(`./util_html.js${new URL(import.meta.url).search}`);
 
 export const PHONE_FALLBACK_M = 1.4;
-export const VIEW_BELOW_M = 1.9;      // the house is drawn from this far under the camera's height ...
+export const VIEW_BELOW_M = 1.9;      // with no floor bases known, the house is drawn from this far under the camera's height ...
 export const VIEW_ABOVE_M = 0.9;      // ... to this far over it, so the floors above and below do not cover the view
+export const BAND_BELOW_M = 0.4;      // with the floors' bases known, the band is the camera's floor: this far under its base ...
+export const BAND_ABOVE_M = 2.45;     // ... to this far over it. It moves only when the camera changes floor, so a wall's top does not shimmer.
+export const DEPTH_NEAR_M = 0.1, DEPTH_FAR_M = 40;   // the session's depth range: a narrow one gives the layer's depth buffer its precision
+
+/** The band of the house's heights that is drawn: {zmin, zmax}, from the camera's height hz in the house. The camera's floor is
+ *  the highest floor whose base is at least 0.3 m under the camera; that floor's band does not move with the camera's height.
+ *  With no floor bases, the band follows the height. */
+export function bandOf(w, hz) {
+  const bases = (w.floors || []).map((f) => f.base).filter((b) => typeof b === "number");
+  if (!bases.length) return { zmin: hz - VIEW_BELOW_M, zmax: hz + VIEW_ABOVE_M };
+  const under = bases.filter((b) => b <= hz - 0.3);
+  const base = under.length ? Math.max(...under) : Math.min(...bases);
+  return { zmin: base - BAND_BELOW_M, zmax: base + BAND_ABOVE_M };
+}
 export const NUDGE_STEPS = { fine: { m: 0.1, deg: 2 }, coarse: { m: 0.5, deg: 15 } };
 export const PLAN_W = 320;
 export const PLAN_H = 220;
@@ -81,7 +95,7 @@ export function newWalk(model, floorKnown = true, estimate = null) {
   const floorId = onFloor || (start ? start.id : "");
   const mid = est && onFloor ? [est.x_m, est.y_m] : middleOf(rooms, floorId) || [0, 0];
   return { rooms, elev, floors, floorId, floorKnown, phase: "place", marker: { x: mid[0], y: mid[1], deg: START_HEADING_DEG },
-    estimated: !!(est && onFloor), locked: null, dx: 0, dy: 0, deg: 0, pose: null, tracking: "none", opacity: 0.4, step: "fine",
+    estimated: !!(est && onFloor), locked: null, dx: 0, dy: 0, deg: 0, pose: null, tracking: "none", opacity: 0.6, step: "fine",
     panel: "plan", error: "", house: null };
 }
 
@@ -222,7 +236,7 @@ export function aheadCheck(w) {
     const o = [w.pose.x, w.pose.y, w.pose.z], d = w.pose.dir;
     const h2 = G.toHouse(al, o[0] + d[0], o[1] + d[1], o[2] + d[2]);
     const v = [h2[0] - h[0], h2[1] - h[1], h2[2] - h[2]], n = Math.hypot(...v);
-    if (n > 1e-9) model = rayHitTriangles(h, v.map((c) => c / n), w.house.pos, h[2] - VIEW_BELOW_M, h[2] + VIEW_ABOVE_M);
+    if (n > 1e-9) model = rayHitTriangles(h, v.map((c) => c / n), w.house.pos, bandOf(w, h[2]).zmin, bandOf(w, h[2]).zmax);
   }
   return { measured, model, diff: measured !== null && model !== null ? measured - model : null };
 }
@@ -413,7 +427,11 @@ const VERT = "attribute vec3 aPos; attribute vec3 aCol; uniform mat4 uProj; unif
   + "void main() { vCol = aCol; vZ = aPos.z; gl_Position = uProj * uView * uModel * vec4(aPos, 1.0); }";
 const FRAG = "#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n"
   + "uniform float uAlpha; uniform float uZmin; uniform float uZmax; varying vec3 vCol; varying float vZ;\n"
-  + "void main() { if (vZ < uZmin || vZ > uZmax) discard; gl_FragColor = vec4(vCol * uAlpha, uAlpha); }";
+  // The colours are the model's, pulled toward a teal that is lit by their brightness, so that a pale wall and a dark floor both
+  // stand out from a camera picture of the same house. The shading by the surface's normal is already in the colour.
+  + "void main() { if (vZ < uZmin || vZ > uZmax) discard;\n"
+  + "  float lum = dot(vCol, vec3(0.3, 0.59, 0.11)); vec3 teal = vec3(0.1, 0.95, 0.75) * clamp(0.25 + 1.5 * lum, 0.0, 1.0);\n"
+  + "  vec3 c = mix(vCol, teal, 0.7); gl_FragColor = vec4(c * uAlpha, uAlpha); }";
 
 /** The house as WebGL draws it. setHouse takes the triangles of live_aboard_export.js (positions in the house's metres, a colour
  *  for each corner) once. draw(layer, views, look) clears the layer to nothing, so that the camera shows, and draws the house
@@ -465,8 +483,12 @@ export function makeHouseDrawer(gl) {
         gl.uniformMatrix4fv(un.uProj, false, view.projectionMatrix);
         gl.uniformMatrix4fv(un.uView, false, view.transform.inverse.matrix);
         // Pass 1: the depth of the nearest surface, no colour.
+        // Its depth is pushed back a little (polygon offset), so that the colour pass, which draws where the depth is equal or
+        // nearer, shows the nearest surface only and does not drop out in patches where two passes round differently.
         gl.colorMask(false, false, false, false); gl.depthMask(true); gl.depthFunc(gl.LESS); gl.disable(gl.BLEND);
+        gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.0, 1.0);
         gl.drawArrays(gl.TRIANGLES, 0, vertices);
+        gl.disable(gl.POLYGON_OFFSET_FILL);
         // Pass 2: the colour of that surface only, blended over the camera.
         gl.colorMask(true, true, true, true); gl.depthMask(false); gl.depthFunc(gl.LEQUAL);
         gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -551,7 +573,7 @@ export async function startArWalk(env) {
     if (gl.makeXRCompatible) await gl.makeXRCompatible();
     canvas.addEventListener("webglcontextlost", () => log("WEBGL CONTEXT LOST"));
     canvas.addEventListener("webglcontextrestored", () => log("webgl context restored"));
-    session.updateRenderState({ baseLayer: new env.win.XRWebGLLayer(session, gl) });
+    session.updateRenderState({ baseLayer: new env.win.XRWebGLLayer(session, gl), depthNear: DEPTH_NEAR_M, depthFar: DEPTH_FAR_M });
     let space = null, spaceKind = "";
     for (const kind of ["local-floor", "local", "viewer"]) {
       try { space = await session.requestReferenceSpace(kind); spaceKind = kind; break; } catch (_e) { /* the next kind */ }
@@ -596,7 +618,7 @@ export async function startArWalk(env) {
       }
       const al = alignmentOf(w), h = here(w);
       drawer.draw(session.renderState.baseLayer, vp ? vp.views : [],
-        al && h ? { matrix: G.alignmentMatrix(al), alpha: w.opacity, zmin: h[2] - VIEW_BELOW_M, zmax: h[2] + VIEW_ABOVE_M } : null);
+        al && h ? { matrix: G.alignmentMatrix(al), alpha: w.opacity, ...bandOf(w, h[2]) } : null);
       if (time - lastHud > 200) { lastHud = time; hud.update(w); }
     };
     // The next frame is asked for first, so that a fault in this one cannot end the loop. A fault is kept, shown in the
