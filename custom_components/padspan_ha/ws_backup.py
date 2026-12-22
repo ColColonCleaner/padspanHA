@@ -584,12 +584,14 @@ async def ws_store_backup_restore(hass: HomeAssistant, connection, msg) -> None:
                             data["atlas_3d_default_v1_applied"] = True
                             # A backup from before the AI map-building switch:
                             # on where the stair finder was (settings_store).
-                            from .settings_store import ai_plans_stamp, excluded_since_stamp, room_parts_stamp
+                            from .settings_store import ai_plans_stamp, excluded_entities_stamp, excluded_since_stamp, room_parts_stamp
                             ai_plans_stamp(data, data)
                             # A backup from before Shades and Thermostats had their own switches: on where Audio was.
                             room_parts_stamp(data, data)
                             # A backup from before switched-off receivers had a date: since at least today.
                             excluded_since_stamp(data)
+                            # A backup from before the Excluded name: the list moves to atlas_excluded_entities.
+                            excluded_entities_stamp(data)
                             # Points from pinned beacons: a press here stays, and an older backup's switch is
                             # looked at again below, once calibration is back too.
                             from .settings_store import auto_points_restored

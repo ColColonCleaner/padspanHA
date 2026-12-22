@@ -423,6 +423,7 @@ def run() -> list[dict[str, Any]]:
                     _hear(todo.pop(0), clock, scanners, bl)
                 clock.t = at
                 snap = loop.run_until_complete(SB._build_live_snapshot(hass))
+                SB.ensure_ads_enriched(hass, snap)    # the build as a screen gets it (ws_live_snapshot, T0389 A188)
                 dom = hass.data[DOMAIN]
                 records.append(gt.plain({
                     "at_s": at,

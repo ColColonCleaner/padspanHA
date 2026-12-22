@@ -594,7 +594,11 @@ class _Level:
         m = max(2, round(MARGIN_FRAC * max(mw, mh)))
         self.box = (m, m, mw - m, mh - m)
         self.A = self.A.crop(self.box)
-        self.A2 = _mul(self.A, self.A)
+        # The sums in score run in numpy on the pictures' data: Pillow's per-pixel product and its 1-pixel resize
+        # for a mean took about a third of a plan fit (T0389 profile: 25 s of 81 s).
+        import numpy as np  # noqa: PLC0415
+        self.a = np.asarray(self.A, dtype=np.float64)
+        self.a2 = self.a * self.a
         self.n = self.A.width * self.A.height
         self.mw, self.mh = mw, mh
 
@@ -612,31 +616,25 @@ class _Level:
     def score(self, f: Fit) -> tuple[float, float]:
         """The normalised correlation over where both pictures are, and the
         share of the moving picture the anchor covers."""
+        import numpy as np  # noqa: PLC0415
         from PIL import Image  # noqa: PLC0415
         size = self.A.size
         dat = self.data(f)
         Bw = self.B.transform(size, Image.AFFINE, dat, resample=Image.BILINEAR, fillcolor=0.0)
         Mw = self.ones.transform(size, Image.AFFINE, dat, resample=Image.NEAREST, fillcolor=0.0)
-        sw = _mean(Mw)
+        m = np.asarray(Mw, dtype=np.float64)
+        sw = float(m.mean())
         if sw < 0.05:
             return -1.0, sw
-        sa, saa = _mean(_mul(Mw, self.A)), _mean(_mul(Mw, self.A2))
-        sb, sbb, sab = _mean(Bw), _mean(_mul(Bw, Bw)), _mean(_mul(self.A, Bw))
+        b = np.asarray(Bw, dtype=np.float64)
+        n = self.n
+        sa, saa = float(np.vdot(m, self.a)) / n, float(np.vdot(m, self.a2)) / n
+        sb, sbb, sab = float(b.mean()), float(np.vdot(b, b)) / n, float(np.vdot(self.a, b)) / n
         cov = sab - sa * sb / sw
         va, vb = saa - sa * sa / sw, sbb - sb * sb / sw
         if va <= 1e-9 or vb <= 1e-9:
             return -1.0, sw
         return cov / math.sqrt(va * vb), sw
-
-
-def _mul(a: Any, b: Any) -> Any:
-    from PIL import ImageMath  # noqa: PLC0415
-    return ImageMath.lambda_eval(lambda e: e["a"] * e["b"], a=a, b=b)
-
-
-def _mean(im: Any) -> float:
-    from PIL import Image  # noqa: PLC0415
-    return float(im.resize((1, 1), Image.BOX).getpixel((0, 0)))
 
 
 def _bounded(p: list[float], scale0: tuple[float, float]) -> list[float]:

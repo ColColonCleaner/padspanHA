@@ -16,6 +16,7 @@
 const _q = new URL(import.meta.url).search;
 const M = await import(`./wled_model.js${_q}`);
 const { C, S, h, numberBox, check, select, errText, firstFreePreset, reportCfg } = await import(`./wled_ui.js${_q}`);
+const { ask, askText } = await import(`./ask.js${_q}`);   // a box over the page: the workbench has no panel dialog
 
 export async function loadPresets(ctx, force) {
   const pmt = ctx.info.fs && ctx.info.fs.pmt;
@@ -81,22 +82,22 @@ export function presetsView(ctx) {
           row.appendChild(h("button", { style: S.btn, onclick: () => { ctx.editPlaylist = { id, n: p.n, ...JSON.parse(JSON.stringify(p.playlist)) }; paintEditor(); } }, "Edit"));
         } else {
           row.appendChild(h("button", { style: S.btn, title: "Replace this preset with what the device is showing now", onclick: async () => {
-            if (!confirm(`Overwrite preset ${id} ("${p.n || ""}") with what the device is showing now?`)) return;
+            if (!(await ask(ctx, { text: `Overwrite preset ${id} ("${p.n || ""}") with what the device is showing now?` }))) return;
             const body = { psave: id, n: p.n || `Preset ${id}`, ib: p.bri !== undefined, sb: true };
             if (p.ql) body.ql = p.ql;
             if (await ctx.write(body, "save the preset")) await reload();
           } }, "Update"));
         }
         row.appendChild(h("button", { style: S.btn, onclick: async () => {
-          const n = prompt("New name", p.n || "");
+          const n = await askText(ctx, { text: "New name", value: p.n || "", yes: "Rename" });
           if (n === null) return;
           if (await ctx.write({ ...p, n, psave: id, o: true }, "rename the preset")) await reload();
         } }, "Rename"));
         if (!isBoot && !p.playlist) row.appendChild(h("button", { style: S.btn, onclick: async () => {
-          if (confirm(`Make preset ${id} ("${p.n || ""}") the one the device starts with?`)) await setBoot(id);
+          if (await ask(ctx, { yes: "Make boot", text: `Make preset ${id} ("${p.n || ""}") the one the device starts with?` })) await setBoot(id);
         } }, "Make boot"));
         row.appendChild(h("button", { style: S.btn + `;color:${C.red}`, onclick: async () => {
-          if (!confirm(`Delete preset ${id} ("${p.n || ""}")?${isBoot ? " It's the boot preset." : ""}`)) return;
+          if (!(await ask(ctx, { danger: true, yes: "Delete", text: `Delete preset ${id} ("${p.n || ""}")?${isBoot ? " It's the boot preset." : ""}` }))) return;
           if (await ctx.write({ pdel: id }, "delete the preset")) await reload();
         } }, "Delete"));
       }
@@ -168,9 +169,10 @@ export function presetsView(ctx) {
   if (ctx.isAdmin) {
     bar.appendChild(h("button", { style: S.btnPrimary, title: "Save what the device is showing now as a new preset", onclick: async () => {
       const id = firstFreePreset(ctx.presets);
-      const n = prompt(`Name for preset ${id}`, `Preset ${id}`);
+      const n = await askText(ctx, { text: `Name for preset ${id}`, value: `Preset ${id}` });
       if (n === null) return;
-      const ib = confirm("Include the brightness in this preset?");
+      // No, Escape and a tap beside the box all save it without the brightness, as the browser's Cancel did.
+      const ib = await ask(ctx, { yes: "Include it", no: "Leave it out", text: "Include the brightness in this preset?" });
       if (await ctx.write({ psave: id, n, ib, sb: true }, "save the preset")) await reload();
     } }, "+ Save current as preset"));
     bar.appendChild(h("button", { style: S.btn, onclick: () => {

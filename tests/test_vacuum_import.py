@@ -404,12 +404,18 @@ def test_link_cannot_be_turned_on_without_an_import():
     assert conn.error[0] == "no_link"
 
 
-def test_snapshot_only_carries_the_vacuum_when_linked():
+def test_snapshot_only_carries_the_vacuum_when_linked(monkeypatch):
+    """Run (snapshot_builder.ws_live_snapshot), where this test read the lines as text before (T0389): no linked robot,
+    no "vacuum" key; a linked one, its spot."""
+    from custom_components.padspan_ha import vacuum_import
+    from tests.test_lost_and_found_store import _run_with_lost_and_found
+    monkeypatch.setattr(vacuum_import, "live_position", lambda hass: None)
+    assert "vacuum" not in _run_with_lost_and_found({}, [], None)
+    spot = {"x_m": 1.0, "y_m": 2.0, "floor_id": "main"}
+    monkeypatch.setattr(vacuum_import, "live_position", lambda hass: spot)
+    assert _run_with_lost_and_found({}, [], None)["vacuum"] == spot
     src = (CC / "snapshot_builder.py").read_text(encoding="utf-8")
-    block = src[src.index("from .vacuum_import import live_position"):]
-    block = block[:block.index("connection.send_result")]
-    assert 'if _vac:\n            snap["vacuum"] = _vac' in block
-    assert src.count('snap["vacuum"]') == 1
+    assert src.count('snap["vacuum"]') == 1, "a second place writes the vacuum into the snapshot"
 
 
 def test_every_vacuum_command_is_admin_only():
@@ -454,18 +460,43 @@ def test_marker_in_the_3d_house_only_with_a_linked_vacuum():
 
 
 def test_import_block_sits_beside_the_sh3d_import_and_is_closed_by_default():
+    """RUN (tests/js/maps_layout_rooms.mjs, its "import:" case, T0389): Mapping → Layout draws the block in the floor
+    plan import's card, after its .sh3d import, while Robot Vacuum Import is on and for an administrator only. A
+    mutant without the admin check, or drawn with the setting off, fails it. Closed by default:
+    test_import_block_is_closed_and_reads_nothing_until_opened. What stays text: the optional module load, and the
+    rule that the block never writes calibration itself."""
+    import shutil
+    import subprocess
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    res = subprocess.run([node, str(ROOT / "tests" / "js" / "maps_layout_rooms.mjs"), str(_WWW / "views")],
+                         capture_output=True, text=True, encoding="utf-8", timeout=120)
+    out = json.loads([ln for ln in res.stdout.splitlines() if ln.startswith("{")][-1])
+    got = {k: v for k, v in out["cases"].items() if k.startswith("import:")}
+    assert len(got) == 1 and all(v == "ok" for v in got.values()), got
     maps = (_WWW / "views" / "maps.js").read_text(encoding="utf-8")
-    sh3d = maps.index('"📐 Import floorplan (.sh3d)"')
-    hook = maps.index("VACUUM.vacuumImportBlock(ctx, floorId")
-    assert 0 < hook - sh3d < 3000
     assert ".catch(err => { console.warn(\"PadSpan: vacuum_import failed to load\"" in maps
     js = (_WWW / "views" / "vacuum_import.js").read_text(encoding="utf-8")
-    assert "open: false" in js and "if (!st.open) return wrap;" in js
-    # Nothing is read from the backend until the block is opened.
-    head = js[js.index("export function vacuumImportBlock"):js.index("if (!st.open) return wrap;")]
-    assert "wsCall" not in head.replace("refresh(ctx)", "")
     # The panel never writes calibration itself: only the accept command does.
     assert "calibration_save_point" not in js and "padspan_ha/vacuum_cal_pending_accept" in js
+
+
+def test_import_block_is_closed_and_reads_nothing_until_opened():
+    """vacuumImportBlock, run in node over tests/js/vacuum_import_block.mjs (Projects T0389): a first draw shows its
+    row only and makes no request, a press opens it and reads the robot's status, and a second press closes it with
+    no request. With the block open by default, each case fails."""
+    import shutil
+    import subprocess
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    res = subprocess.run([node, str(Path(__file__).parent / "js" / "vacuum_import_block.mjs"), str(_WWW)],
+                         capture_output=True, text=True, encoding="utf-8", timeout=120)
+    lines = [ln for ln in res.stdout.strip().splitlines() if ln.startswith("{")]
+    assert lines, res.stderr[-2000:]
+    out = json.loads(lines[-1])
+    assert len(out["cases"]) == 3 and all(out["cases"].values()), out["failures"]
 
 
 # ── review fixes: bounded runs, off the event loop, an empty floor, the gate ──

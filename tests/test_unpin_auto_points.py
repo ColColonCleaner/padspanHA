@@ -121,3 +121,89 @@ async def test_pins_that_cannot_be_read_remove_nothing(house):
     assert seen["unpinned_auto"] == {"beacons": 0, "points": 0}
     refused = await _ws(ws_calibration.ws_calibration_unpinned_auto_remove, house)
     assert refused.error[0] == "no_model" and len(house.cal.data["points"]) == 15 and not house.backups
+
+
+async def test_a_receivers_own_beacon_is_pinned_at_its_receiver_not_left_over(house):
+    """With Receiver beacons on, each placed receiver's own beacon is a stored pin at the receiver, and the poll takes
+    its automatic points (model_store.async_sync_receiver_beacon_pins). Before it was stored, the Model tab read its
+    points as left by an unpinned beacon, and its one press removed them (T0389, the owner's house: 9 kiosks, 234
+    points). They count as pinned while the pin is stored, and as left over once the sync removes it."""
+    from custom_components.padspan_ha.receiver_beacons import receiver_beacon_key
+    rb = receiver_beacon_key("10:A0:5A:5A:5A:01")
+    house.cal.data["points"] += [_pt(40 + i, "[auto] Kiosk - Master Bathroom", rb) for i in range(4)]
+    house.pins[rb] = {"x_m": 3.0, "y_m": 4.0, "floor_id": "main", "kind": "receiver_beacon", "receiver": "10:A0:5A:5A:5A:01"}
+    seen = (await _ws(ws_calibration.ws_calibration_get, house)).result
+    assert seen["unpinned_auto"] == {"beacons": 1, "points": 3}, "only the bag's points: the kiosk's beacon is pinned"
+    done = (await _ws(ws_calibration.ws_calibration_unpinned_auto_remove, house)).result
+    assert done["removed"] == 3 and sum(p["device_id"] == rb for p in house.cal.data["points"]) == 4
+    house.pins.pop(rb)
+    seen = (await _ws(ws_calibration.ws_calibration_get, house)).result
+    assert seen["unpinned_auto"] == {"beacons": 1, "points": 4}, "no pin stored now: they are left over"
+
+
+async def test_a_receivers_pin_is_locked_against_each_edit(house):
+    # A receiver's pin follows its receiver alone (T0389): no unpin, no move and no height reaches it, and a pin
+    # cannot be made one by its kind.
+    from custom_components.padspan_ha.receiver_beacons import receiver_beacon_key
+    rb = receiver_beacon_key("10:A0:5A:5A:5A:01")
+    pin = {"x_m": 3.0, "y_m": 4.0, "floor_id": "main", "kind": "receiver_beacon", "receiver": "10:A0:5A:5A:5A:01"}
+    house.pins[rb] = dict(pin)
+    gone = await _ws(ws_fabric.ws_fabric_beacon_remove, house, key=rb)
+    assert gone.error[0] == "locked" and house.pins[rb] == pin and house.backups == []
+    moved = await _ws(ws_fabric.ws_fabric_beacon_position_set, house, key=rb, x_m=1.0, y_m=1.0)
+    assert moved.error[0] == "locked" and house.pins[rb] == pin
+    high = await _ws(ws_fabric.ws_fabric_beacon_height_set, house, key=rb, z_m=2.0)
+    assert high.error[0] == "locked"
+    made = await _ws(ws_fabric.ws_fabric_beacon_position_set, house, key="keys", x_m=1.0, y_m=1.0, kind="receiver_beacon")
+    assert made.error[0] == "locked" and house.pins["keys"] == {"room": "Bedroom"}
+
+
+async def test_the_sync_stores_each_receiver_pin_once_and_keeps_it_at_its_receiver():
+    # model_store.async_sync_receiver_beacon_pins (T0389): one fabric write for each difference, none while nothing
+    # changed, and every receiver pin removed when the setting goes off.
+    from custom_components.padspan_ha.model_store import ModelStore
+    from custom_components.padspan_ha.receiver_beacons import receiver_beacon_key
+    kiosk = "10:A0:5A:5A:5A:01"
+    rb = receiver_beacon_key(kiosk)
+    scanners = {kiosk: {"x_m": 3.0, "y_m": 4.0, "floor_id": "main"}}
+    stored = {"keys": {"x_m": 1.0, "y_m": 1.0, "floor_id": "main", "kind": "ble"}}
+    writes = []
+
+    async def _update(**kw):
+        writes.append(kw)
+        stored.update(kw.get("set_beacons") or {})
+        for k in kw.get("remove_beacons") or []:
+            stored.pop(k, None)
+    mdl = SimpleNamespace(fabric=SimpleNamespace(async_spatial_update=_update), scanner_positions_m=lambda: scanners,
+                          beacon_positions_m=lambda: dict(stored), beacon_room_from_geometry=lambda x, y, f: "Office")
+    sync = ModelStore.async_sync_receiver_beacon_pins
+    assert await sync(mdl, True) == 1 and stored[rb]["kind"] == "receiver_beacon" and stored[rb]["room"] == "Office"
+    assert await sync(mdl, True) == 0 and len(writes) == 1, "nothing changed: no write"
+    scanners[kiosk]["x_m"] = 5.0
+    assert await sync(mdl, True) == 1 and stored[rb]["x_m"] == 5.0, "the receiver moved: its pin follows"
+    assert await sync(mdl, False) == 1 and rb not in stored and "keys" in stored, "the setting off: only it goes"
+    assert {w["op"] for w in writes} == {"receiver_beacon_sync"}
+
+
+def test_the_panel_gets_no_receiver_pin(monkeypatch):
+    """Nothing on a receiver's pin is the owner's to edit, so the model reply that every view reads leaves it out
+    (T0389), as the live snapshot sets the receiver beacons aside. Run (websocket.ws_model_get), where this test read
+    two lines of it as text before."""
+    from unittest.mock import MagicMock
+    from homeassistant.helpers import area_registry
+    from custom_components.padspan_ha import websocket as WS
+    from custom_components.padspan_ha.const import DATA_MODEL, DOMAIN
+    from tests.test_house3d_store import _run
+    monkeypatch.setattr(area_registry, "async_get", lambda h: SimpleNamespace(async_list_areas=lambda: []))
+    rb = "ibeacon:fde3b150-2f64-43ba-aee9-867f75ee4a6f:346:23056"
+    mdl = MagicMock()
+    mdl.floors.return_value, mdl.room_meta.return_value, mdl.data = [], {}, {}
+    mdl.beacon_positions_m.return_value = {
+        rb: {"x_m": 3.0, "y_m": 4.0, "floor_id": "main", "kind": "receiver_beacon"},
+        "ble:KEYS": {"x_m": 1.0, "y_m": 1.0, "floor_id": "main", "kind": "ble"}}
+    h = MagicMock()
+    h.data = {DOMAIN: {DATA_MODEL: mdl}}
+    conn = MagicMock()
+    _run(WS.ws_model_get(h, conn, {"id": 1, "type": "padspan_ha/model_get"}))
+    reply = conn.send_result.call_args[0][1]
+    assert set(reply["beacon_positions_m"]) == {"ble:KEYS"}, sorted(reply["beacon_positions_m"])

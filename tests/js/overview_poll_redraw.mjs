@@ -9,8 +9,9 @@
 //
 //   map      a device new in the snapshot shows on the room grid, in a new
 //            map element swapped in where the old one was, after 20 s
-//   cards    the open Track Your Phone card is the same node, still open
-//   calls    neither occupancy_estimate nor companion_discover is asked again
+//   cards    the open Positioning Diagnostics card is the same node, still open (the phone list left the Overview
+//            for Settings, views/phone_card.js, so no poll reaches it)
+//   calls    neither occupancy_estimate nor companion_discover is asked again (the Overview never asks the latter)
 //   people   People in building asks again only once its 30 s are up, and
 //            the Overview drawn again within them (a settings save) shows
 //            the last answer instead of asking
@@ -109,15 +110,15 @@ try {
   await flush();
   const nodes = () => [root, ...all(root)];
   const mapOf = () => nodes().find(n => n.getAttribute && n.getAttribute("data-padspan-map") === "true");
-  const hdrText = nodes().find(n => n.localName === "span" && n.textContent === "Track Your Phone" && n.parentNode && n.parentNode.parentNode
+  const hdrText = nodes().find(n => n.localName === "span" && n.textContent === "Positioning Diagnostics" && n.parentNode && n.parentNode.parentNode
     && n.parentNode.parentNode.children.length >= 2);
   const card = hdrText && hdrText.parentNode.parentNode;
   const body = card && card.children[1];
   if (body && body.style.display === "none") hdrText.parentNode.click();
   const map0 = mapOf();
   const occ0 = count("padspan_ha/occupancy_estimate"), disc0 = count("padspan_ha/companion_discover");
-  check("found: the room grid as the map, the Track Your Phone card open, People and phones asked once",
-    !!map0 && !!body && body.style.display === "block" && occ0 === 1 && disc0 === 1 && typeof state._mapRedraw === "function",
+  check("found: the room grid as the map, the Positioning Diagnostics card open, People asked once and phones never",
+    !!map0 && !!body && body.style.display === "block" && occ0 === 1 && disc0 === 0 && typeof state._mapRedraw === "function",
     { map: !!map0, body: body && body.style.display, occ0, disc0, redraw: typeof state._mapRedraw });
 
   // A device new in the snapshot; the poll before 20 s draws nothing again.
@@ -130,7 +131,7 @@ try {
   const map1 = mapOf();
   check("map: after 20 s the device new in the snapshot shows, in a new map element where the old one was",
     !!map1 && map1 !== map0 && text(map1).includes("Wallet") && !text(map0).includes("Wallet") && !nodes().includes(map0), { has: map1 && text(map1).includes("Wallet") });
-  check("cards: the open Track Your Phone card is the same node and still open",
+  check("cards: the open Positioning Diagnostics card is the same node and still open",
     nodes().includes(card) && card.children[1] === body && body.style.display === "block", { display: body && body.style.display });
   // Something on the map keeps the focus: the swap waits while it was used lately (panel.js passes how long since
   // the last press), and goes ahead once it has been left 2 minutes (a wall screen tapped once still updates).

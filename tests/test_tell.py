@@ -373,10 +373,35 @@ def test_the_poll_calls_in_and_gets_an_immediate_return_while_off() -> None:
     hook = src[at:src.index("# ── Adjacency co-visibility learning", at)]
     assert "await _tell_poll(self.hass, result, self._last_candidate)" in hook
     assert "type(_tell_err).__name__" in hook and "%s\", _tell_err)" not in hook, "an error there is logged by its type alone"
-    poll = (_CC / "tell.py").read_text(encoding="utf-8")
-    body = poll[poll.index("async def async_poll("):poll.index("# ── the panel's commands")]
-    code = [ln.strip() for ln in body.split('"""')[2].splitlines() if ln.strip()]
-    assert code[:2] == ["if not switched_on(hass):", "return"], "the switch is the first thing read, and the last while it is off"
+    # The poll itself runs (it read tell.py's first lines as text before, T0389): while the switch is off, it reads
+    # nothing else, not even the Home Assistant version.
+    assert _poll_reads(switch=False, ha_new_enough=True) == ["switch"]
+
+
+def _poll_reads(*, switch: bool, ha_new_enough: bool) -> list[str]:
+    """Run tell.async_poll and say what it read: the switch, the version, the message store."""
+    import asyncio
+    from types import SimpleNamespace
+    from unittest.mock import patch
+    from custom_components.padspan_ha import tell as TL
+    seen: list[str] = []
+
+    def _switch(hass):
+        seen.append("switch")
+        return switch
+
+    def _ha():
+        seen.append("version")
+        return ha_new_enough
+
+    async def _store(hass):
+        seen.append("store")
+        return SimpleNamespace(queue=[])
+
+    with patch.object(TL, "switched_on", _switch), patch.object(TL, "ha_ok", _ha), \
+            patch.object(TL, "async_get_store", _store):
+        asyncio.run(TL.async_poll(SimpleNamespace(data={}), {}))
+    return seen
 
 
 def test_it_is_pro_and_the_switch_alone_does_nothing_without_the_licence(house, monkeypatch) -> None:
@@ -425,10 +450,10 @@ def test_it_needs_home_assistant_2024_10(house, version, has_it) -> None:
 
 
 def test_the_poll_and_the_card_ask_for_the_version_too() -> None:
+    # Run: on too old a Home Assistant the poll stops before it reads the store; on a new enough one it reads it.
+    assert _poll_reads(switch=True, ha_new_enough=False) == ["switch", "version"]
+    assert _poll_reads(switch=True, ha_new_enough=True) == ["switch", "version", "store"]
     src = (_CC / "tell.py").read_text(encoding="utf-8")
-    body = src[src.index("async def async_poll("):src.index("# ── the panel's commands")]
-    code = [ln.strip() for ln in body.split('"""')[2].splitlines() if ln.strip()]
-    assert code[2:5] == ["if not ha_ok():", "return", "store = await async_get_store(hass)"], "before anything is read"
     assert "from .ws_house3d_photo import _ha_version as read" in src, "the version is read as the photo reads read it"
     common = (_CC / "ws_common.py").read_text(encoding="utf-8")
     assert 'if not _tell_ha_ok():' in common and 'out["tell_allowed"], out["tell_ha_old"] = False, True' in common
@@ -1325,12 +1350,14 @@ def test_the_tip_is_for_a_house_with_people_on_the_map_and_somewhere_for_a_messa
 # ── the panel: off is what it was ───────────────────────────────────────────
 
 def test_the_panel_fetches_tell_js_only_from_the_atlas_page_and_only_while_it_is_on() -> None:
+    """The panel's own gate RUNS in tests/js/lights_panel_lifecycle.mjs (test_lights_panel_lifecycle.py's Tell a person
+    test): off, or on where the licence lacks it, the panel hands no host. A mutant that drops the licence check, or
+    the gate in _tell(), fails it (T0389). What stays text: which file imports tell.js, and how each map takes the
+    host's tell, which no harness mounts with a person's card."""
     users = [p.relative_to(_WWW).as_posix() for p in _WWW.rglob("*.js")
              if "vendor" not in p.parts and re.search(r"import\(`[^`]*tell\.js", p.read_text(encoding="utf-8"))]
     assert users == ["lights_panel.js"], users
     lp = (_WWW / "lights_panel.js").read_text(encoding="utf-8").replace("\r\n", "\n")
-    assert "if(this.state._tellOn !== true) return null;" in lp
-    assert "if (s.tell_enabled !== undefined) this.state._tellOn = s.tell_enabled === true && s.tell_allowed === true;" in lp
     assert lp.count("import(`./views/tell.js${STAMP}`)") == 1 and "const load = ()=>import(`./views/tell.js${STAMP}`);" in lp
     # The cards take the host's word for it: none handed in, nothing drawn or asked.
     flat = (_WWW / "views" / "atlas_aboard.js").read_text(encoding="utf-8")
@@ -1345,11 +1372,22 @@ def test_the_settings_card_is_with_the_phones_and_asks_the_backend_whether_the_l
     src = (_WWW / "views" / "settings.js").read_text(encoding="utf-8").replace("\r\n", "\n")
     card = src[src.index("// ── Tell a person (tell.py, 2026-12-06)"):src.index("// ── Fabric source")]
     assert 'put("phones", el("div",{class:"card","data-focus-part":"tell"' in card
-    assert "tMay = settings.tell_allowed === true" in card and "tToggle.disabled = !tMay;" in card
     assert "tierAtLeast" not in card, "the rung is the backend's to name (tell.LICENCE_TIER)"
     for words in ("Tell a person", "Send a message to someone, where they are", "Speak with", "Quiet hours (the phone instead)"):
         assert f't("{words}")' in card, words
-    assert "save({ tell_tts_entity: tVoice.value })" in card and "save({ tell_quiet:" in card
+    # Drawn in tests/js/ripple_card.mjs (T0389): the backend's tell_allowed opens the switch, and the voice and the
+    # quiet hours save as chosen, both times or neither. A switch never disabled, or one time saved alone, fails it.
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    res = subprocess.run([node, str(Path(__file__).parent / "js" / "ripple_card.mjs"), str(_WWW / "views")],
+                         capture_output=True, text=True, encoding="utf-8", timeout=120)
+    lines = [ln for ln in res.stdout.strip().splitlines() if ln.startswith("{")]
+    assert lines, res.stderr[-3000:]
+    assert json.loads(lines[-1])["cases"].get("tell: the backend's answer opens the switch; the voice and quiet hours save") is True
 
 
 # ── announce in a room (the owner, 2026-12-06: "Add it. The room feature") ──────────────────────────────────────────

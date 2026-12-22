@@ -206,6 +206,19 @@ await tryCase("rebuild: every host key the table reads is in TABLE_HOST_KEYS", a
   check("rebuild: every host key the table reads is in TABLE_HOST_KEYS", used.length > 30 && !missing.length, missing);
 });
 
+// ── hidden rows (T0389) ──────────────────────────────────────────────────────
+await tryCase("hidden: a host with Show hidden lists a hidden device only while it is on", () => {
+  const hid = new Set(["light.den"]);
+  const off = LM.buildLightsTable(mkHost({ hiddenEids: hid, onTableShowHidden: () => {} }), lightsOf(BASE));
+  const on = LM.buildLightsTable(mkHost({ hiddenEids: hid, onTableShowHidden: () => {}, tableShowHidden: true }), lightsOf(BASE));
+  const old = LM.buildLightsTable(mkHost({ hiddenEids: hid }), lightsOf(BASE));
+  const btn = off._all().find(n => n.localName === "button" && n.textContent === "Show hidden (1)");
+  check("hidden: a host with Show hidden lists a hidden device only while it is on",
+    !rowOf(off, "light.den") && !!rowOf(on, "light.den") && !!rowOf(old, "light.den") && !!btn
+      && rowsOf(off).length === rowsOf(on).length - 1,
+    { off: rowsOf(off).length, on: rowsOf(on).length, btn: !!btn });
+});
+
 // ── focus ────────────────────────────────────────────────────────────────────
 await tryCase("focus: the poll keeps the row holding the focused control", () => {
   const keep = {}, scr = screen();

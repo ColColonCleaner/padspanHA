@@ -87,21 +87,21 @@ export function showAnnouncement(a, doc = document){
   wrap.style.cssText = "position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;" +
     "background:rgba(4,10,5,0.78);cursor:pointer;padding:4vmin;box-sizing:border-box";
   const card = doc.createElement("div");
-  card.style.cssText = "background:#0f1a12;border:2px solid #52b788;border-radius:18px;padding:4vmin 5vmin;max-width:88vw;" +
+  card.style.cssText = "background:#0f1a12;border:2px solid var(--ps-accent-line);border-radius:18px;padding:4vmin 5vmin;max-width:88vw;" +
     "box-shadow:0 10px 40px rgba(0,0,0,0.5);text-align:center;font-family:Inter,system-ui,sans-serif";
   if (a.title) {
     const ti = doc.createElement("div");
     ti.textContent = String(a.title).slice(0, 60);
-    ti.style.cssText = "color:#52b788;font-weight:700;font-size:min(4vmin,34px);margin-bottom:1.5vmin;letter-spacing:0.02em";
+    ti.style.cssText = "color:var(--ps-text-accent);font-weight:700;font-size:min(4vmin,34px);margin-bottom:1.5vmin;letter-spacing:0.02em";
     card.appendChild(ti);
   }
   const tx = doc.createElement("div");
   tx.textContent = msg;
-  tx.style.cssText = "color:#e2e8f0;font-weight:700;font-size:min(7vmin,64px);line-height:1.25;overflow-wrap:anywhere";
+  tx.style.cssText = "color:var(--ps-text);font-weight:700;font-size:min(7vmin,64px);line-height:1.25;overflow-wrap:anywhere";
   card.appendChild(tx);
   const hint = doc.createElement("div");
   hint.textContent = "Tap to close";
-  hint.style.cssText = "color:#64748b;font-size:min(2.4vmin,16px);margin-top:2.5vmin";
+  hint.style.cssText = "color:var(--ps-faint);font-size:min(2.4vmin,16px);margin-top:2.5vmin";
   card.appendChild(hint);
   wrap.appendChild(card);
   wrap.addEventListener("click", closeAnnouncement);

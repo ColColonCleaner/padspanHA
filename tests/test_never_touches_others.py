@@ -55,6 +55,8 @@ ALLOWED: dict[tuple[str, str, str], tuple[str, str | None, str]] = {
         (OWN, "async_entries(DOMAIN)", "Reload button: reloads PadSpan's own entry only"),
     ("bright_import.py", "async_import._reload", "config_entries.async_reload"):
         (OWN, "async_entries(DOMAIN)", "after a Bright import, reloads PadSpan's own entry only"),
+    ("instance.py", "async_restart", "config_entries.async_reload"):
+        (OWN, "async_entries(DOMAIN)", "the PadSpan device's Restart button and padspan_ha.restart: PadSpan's own entry only"),
     # ── PadSpan's own entities ───────────────────────────────────────────────
     ("light.py", "async_gone", "registry.async_remove"):
         (OWN, "eid = self.entity_id", "a removed power team's own light leaves the registry with it; never another entity"),
@@ -168,7 +170,8 @@ ALLOWED_JS: dict[tuple[str, str], tuple[str, str]] = {
     # OTHER, button press only.
     ("www/padspan-ha/views/lights_map.js", "config/entity_registry/update"):
         (OTHER, "'Assign room' picker: sets the area of the light the user picked"),
-    ("www/padspan-ha/views/overview.js", "config/entity_registry/update"):
+    # The phone list left overview.js for phone_card.js (Settings → Phone Tracking) in T0389; same call, same button.
+    ("www/padspan-ha/views/phone_card.js", "config/entity_registry/update"):
         (OTHER, "'Enable & Track': re-enables a phone's disabled BLE Transmitter entity (disabled_by: null)"),
 }
 

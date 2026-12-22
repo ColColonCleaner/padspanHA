@@ -423,7 +423,7 @@ await tryCase("list: every placed device but a door sensor, its height or defaul
   const sel = card().querySelectorAll("select")[0];
   sel.value = "up"; sel.dispatchEvent({ type: "change" });
   const upstairs = names();
-  hs.onlyDefault = false; hs.floor = "all"; hs.sort = "name"; hs.dir = 1;
+  hs.onlyDefault = false; hs.floor = "all";
   root = MAPS.render(ctx);
   const ids = names();
   if (!ids.includes("light.hall_sconce")) throw new Error("not listed again: " + JSON.stringify({ ids, hs, t: text(card()).slice(0, 400), n: all(".lv-heightscard").length }));

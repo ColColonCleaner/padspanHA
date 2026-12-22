@@ -981,7 +981,21 @@ def test_the_settings_row_replaces_coming_soon_and_asks_the_server():
     assert "Rooms and walls from a floor plan picture" not in src
     row = src[src.index("function _planBuildRow("):src.index("function _planAiLastRow(")]
     assert "Build from plans: advanced plan alignment (Claude, experimental)" in row and "EXPERIMENTAL" in row
-    assert 'wsCall("padspan_ha/plan_build_info")' in row and "info.unlock && info.unlock.ok" in row and "info.master" in row
     assert '"ai_plan_build_enabled"' in row
+    # Drawn in tests/js/settings_plan_build_why.mjs (T0389): the row asks the server whatever the switch, shows its
+    # switch only when the server says Claude qualifies, and says why when it does not.
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    root = Path(__file__).resolve().parents[1]
+    res = subprocess.run([node, str(root / "tests" / "js" / "settings_plan_build_why.mjs"), str(root)],
+                         capture_output=True, text=True, encoding="utf-8", timeout=120)
+    got = json.loads(res.stdout.strip().splitlines()[-1])
+    for name in ("research rows: the server is asked for the row's state either way", "Claude ready: the switch, no why line",
+                 "why, not_anthropic: one line in plain words"):
+        assert got.get(name, {}).get("ok") is True, (name, got.get(name))
     ai = src[src.index('aiSel.addEventListener("change"'):][:400]
     assert "pbRefresh" in ai                                                   # asked again when the AI Task changes

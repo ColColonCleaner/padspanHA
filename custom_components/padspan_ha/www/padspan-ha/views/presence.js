@@ -9,7 +9,7 @@
  * verifying that objects are detected where expected.
  */
 
-const { pickName } = await import(`./device_name.js${new URL(import.meta.url).search}`);
+const { pickName, nameOfKey } = await import(`./device_name.js${new URL(import.meta.url).search}`);
 const HELD = await import(`./held_objects.js${new URL(import.meta.url).search}`);
 export function render(ctx){
   const { el, radioShortId } = ctx.helpers;
@@ -117,7 +117,7 @@ export function render(ctx){
 
         const devRow = d => {
           const o = objIndex.get(d.addr);
-          const label = o ? pickName(o, d.addr) : (d.name || d.addr);
+          const label = nameOfKey(ctx, d.addr, d.name);
           const rssiStr = d.rssi!=null ? `RSSI ${d.rssi}` : "";
 
           // Use stable identifier for private_ble/ibeacon — their raw BLE
@@ -139,12 +139,12 @@ export function render(ctx){
           const followBtn = (() => {
             if(!followKey) return null;
             const isF = ctx.actions.followedHas(followKey);
-            const btn = el("button",{class:"btn tiny", style: isF ? "background:#1a3a2a;border-color:#52b788;color:#52b788" : ""}, isF ? "Following" : "Follow");
+            const btn = el("button",{class:"btn tiny", style: isF ? "background:var(--ps-moss);border-color:var(--ps-accent-line);color:var(--ps-text-accent)" : ""}, isF ? "Following" : "Follow");
             btn.addEventListener("click",()=>{
               ctx.actions.followedToggle(followKey);
               const nowF = ctx.actions.followedHas(followKey);
               btn.textContent = nowF ? "Following" : "Follow";
-              btn.style.cssText = nowF ? "background:#1a3a2a;border-color:#52b788;color:#52b788" : "";
+              btn.style.cssText = nowF ? "background:var(--ps-moss);border-color:var(--ps-accent-line);color:var(--ps-text-accent)" : "";
             });
             return btn;
           })();
@@ -152,11 +152,11 @@ export function render(ctx){
           // Clickable label for drill-down
           const labelEl = el("span",{style:"cursor:pointer"}, label);
           labelEl.addEventListener("click",()=>{
-            const detailObj = o || { address: d.addr, name: d.name || d.addr, kind: "ble" };
+            const detailObj = o || { address: d.addr, name: nameOfKey(ctx, d.addr, d.name), kind: "ble" };
             ctx.actions.showObjectDetail(detailObj);
           });
 
-          return el("div",{class:"item",style:"display:flex;align-items:center;gap:6px;padding:4px 0;border-bottom:1px solid #1b3526;overflow:hidden"},[
+          return el("div",{class:"item",style:"display:flex;align-items:center;gap:6px;padding:4px 0;border-bottom:1px solid var(--ps-line);overflow:hidden"},[
             el("div",{style:"flex:1;min-width:0;overflow:hidden"},[
               // The name and its RSSI run on as one line of text: in a narrow
               // card the name has the whole first line and the RSSI follows
@@ -165,7 +165,7 @@ export function render(ctx){
               // The RSSI is a box of its own (inline-block) so it can go to
               // the next line whole: no space separates the two in the page.
               el("div",{style:"font-size:12px;overflow:hidden"},[
-                (() => { const s = el("span",{...ctx.helpers.asButton, style:"cursor:pointer;font-size:12px;margin-right:6px"}, label); s.addEventListener("click",()=>{ const detailObj = o || { address: d.addr, name: d.name || d.addr, kind: "ble" }; ctx.actions.showObjectDetail(detailObj); }); return s; })(),
+                (() => { const s = el("span",{...ctx.helpers.asButton, style:"cursor:pointer;font-size:12px;margin-right:6px"}, label); s.addEventListener("click",()=>{ const detailObj = o || { address: d.addr, name: nameOfKey(ctx, d.addr, d.name), kind: "ble" }; ctx.actions.showObjectDetail(detailObj); }); return s; })(),
                 rssiStr ? el("span",{class:"muted", style:"display:inline-block;white-space:nowrap;font-size:11px"}, rssiStr) : null,
               ].filter(Boolean)),
             ]),
@@ -205,13 +205,13 @@ export function render(ctx){
       }
 
       root.appendChild(el("div",{class:"card"},[
-        el("div",{class:"muted"},"BLE Objects by Scanner (live)"),
-        el("div",{class:"muted", style:"margin-bottom:8px"}, "Objects visible to each scanner, sorted by signal strength. Use Tag to label unknown devices."),
+        el("div",{class:"muted"},"BLE Objects by Receiver (live)"),
+        el("div",{class:"muted", style:"margin-bottom:8px"}, "Objects visible to each receiver, sorted by signal strength. Use Tag to label unknown devices."),
       ]));
       root.appendChild(scannerCards);
     } else {
       root.appendChild(el("div",{class:"card"},[
-        el("div",{class:"muted"},"No BLE scanner data yet. Ensure Bluetooth is enabled in HA."),
+        el("div",{class:"muted"},"No BLE receiver data yet. Ensure Bluetooth is enabled in HA."),
       ]));
     }
   }

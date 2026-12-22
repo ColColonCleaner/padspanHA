@@ -71,7 +71,9 @@ def run_works():
 
 @pytest.mark.parametrize("case", ["pick-mapping", "pick-address", "pick-refused", "pick-open-card", "pick-german",
                                   # set up on a real house (2026-11-29): the camera handed on, the pick kept
-                                  "pick-camera", "pick-card-closed"])
+                                  "pick-camera", "pick-card-closed",
+                                  # the card's re-fit link opens the block with the re-fit asked for (T0389)
+                                  "pick-refit"])
 def test_the_mapping_blocks_robot_picker(run_works, case):
     assert run_works["cases"].get(case) is True, json.dumps([f for f in run_works["failures"] if f["name"] == case], indent=1)[:4000]
 
@@ -162,16 +164,23 @@ def test_the_card_calls_only_the_backend_never_the_robot():
 
 def test_the_robot_is_drawn_whenever_its_link_is_on():
     """The owner, 2026-11-24: the hold must always be possible. With Robot Vacuum Import on, the flat Atlas and
-    the 3D house read the snapshot for the robot alone; people and tags keep their own switches."""
+    the 3D house read the snapshot for the robot alone; people and tags keep their own switches.
+
+    RUN for the flat Atlas (tests/js/atlas_gets_la.mjs, its "a linked robot vacuum is read" case, T0389): read below
+    Pro with people and tags off, never without the add-on or the link, and below Pro no person or tag drawn though
+    their switches are on. A mutant without the robot's read, without hostVacuum, or without the Pro gate on people
+    and tags fails it. The sidebar panel hands the 3D house's settings the link (tests/js/lights_panel_lifecycle.mjs,
+    test_lights_panel_lifecycle.py test_the_panel_hands_the_atlas_its_switches). What stays text below: the 3D house's
+    robot option and live_aboard.js's reader choice, which no harness mounts with a robot."""
+    if _NODE is None:
+        pytest.skip("node is not installed")
+    r = subprocess.run([_NODE, str(Path(__file__).parent / "js" / "atlas_gets_la.mjs"), str(_WWW)], capture_output=True,
+                       text=True, encoding="utf-8", timeout=300)
+    out = json.loads([ln for ln in r.stdout.splitlines() if ln.startswith("{")][-1])
+    name = [k for k in out["cases"] if k.startswith("live: a linked robot vacuum is read")]
+    assert len(name) == 1 and out["cases"][name[0]] is True, [f for f in out["failures"] if f["name"] in name]
     lm = _src("lights_map.js")
-    # Where this install has the Robot vacuum add-on (hostVacuum: everyone's until it is on sale; test_free_basics_dec1).
-    assert '|| (abSet.vacuum_import_enabled === true && hostVacuum(host))));' in lm
     assert 'robot: h3.settings.vacuum_import_enabled === true && hostVacuum(host) && h3.people ? abReader(h3.people) : null,' in lm
-    # People and tags keep exactly their old gate (Pro), the robot's own read or not (review, 2026-11-24).
-    assert "people: abPro && abSet.atlas_3d_people === true, tags: abPro && abSet.atlas_3d_tags === true," in lm
-    assert 'const abPro = tierAtLeast(host.tier, "pro");' in lm
-    lp = (_WWW / "lights_panel.js").read_text(encoding="utf-8")
-    assert "vacuum_import_enabled: s.vacuum_import_enabled," in lp
     la = _src("live_aboard.js")
     assert la.count("on(p.tags) ? p.tags : on(p.robot) ? p.robot : null;") == 2
 
@@ -189,14 +198,15 @@ def test_the_findings_card_reads_one_command_and_links_to_the_placement():
     assert "import(`./robovac_findings.js${new URL(import.meta.url).search}`)" in card
 
 
-def test_a_wall_gets_the_robots_state_only():
-    """?kiosk=1: nothing on it may navigate away (the other cards get the same flag)."""
+def test_a_wall_gets_the_robots_state_only(run):
+    """?kiosk=1: nothing on it may navigate away (the other cards get the same flag). The card and its findings run in
+    tests/js/robovac_card.mjs's "wall" case (T0389): the robot's controls, larger, nothing of Setup and results, and a
+    findings card with no link away. A card or findings card that ignores the flag fails it. Each host passes the flag
+    (text)."""
     lp = (_WWW / "lights_panel.js").read_text(encoding="utf-8")
     assert "kiosk:this._kiosk()," in lp
     assert "kiosk: !!ctx.state.kioskMode," in _src("maps.js")
-    card = _src("robovac_card.js")
-    assert "const wall = !!(api && api.kiosk);" in card and card.count("if (wall)") >= 2
-    assert "if (!(api && api.kiosk)) {" in _src("robovac_findings.js")
+    assert run["cases"].get("wall") is True, [f for f in run["failures"] if f.get("name") == "wall"]
 
 
 def test_a_hold_that_moves_on_is_no_hold():

@@ -346,4 +346,20 @@ def test_a_held_row_is_never_written_later_from_where_it_was_held():
     src = (_VIEWS / "calibration.js").read_text(encoding="utf-8")
     assert "for (const h of plan.held) (bs.editBaseline[mapId] = bs.editBaseline[mapId] || {})[h.key] = { x: h.x, y: h.y };" in src
     # Save starts no capture, so its held toast doesn't promise one.
-    assert src.count("tuneBeaconHeldText(res.held, false)") == 2
+    # Each held row carries its shown name (_heldNamed, T0389). The third is the pin box's tick, which pins at once.
+    assert src.count("tuneBeaconHeldText(_heldNamed(ctx, res.held), false)") == 3
+
+
+def test_the_pin_box_tick_pins_at_once() -> None:
+    """A tick on "Pin here: it never moves" pins the beacon where it stands, with no Save, as an untick unpins at
+    once (T0389). A tick that waited for Save left Climate - Basement 3 unpinned across several ticks, and it went
+    back to its room's centre. A followed device is held back as at a save, and nothing is written."""
+    out = _flows()["pinNow"]
+    assert out["pinned"] == {"ok": True}
+    assert out["callArgs"] == [{"key": "ble:D2:B3:5A:5A:5A:19", "x_m": 4, "y_m": 9}]
+    assert out["sensorCall"]["x_m"] == 4 and out["sensorCall"]["y_m"] == 9
+    assert out["held"] == ["followed"]
+    src = (_VIEWS / "calibration.js").read_text(encoding="utf-8")
+    tick = src[src.index('pinCb.addEventListener("change", async () => {'):]
+    tick = tick[:tick.index("bk._pin = false;")]
+    assert "const res = await _pinNow(bk, map.id);" in tick and "bs.dirtyMaps[map.id] = true;" not in tick

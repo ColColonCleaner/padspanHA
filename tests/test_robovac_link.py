@@ -73,7 +73,8 @@ def test_the_link_part_calls_only_the_commit_and_imports_only_its_words():
     src = _src("robovac_link.js")
     assert "fetch(" not in src and "XMLHttpRequest" not in src and "/api/v2" not in src
     assert re.findall(r'"padspan_ha/([a-z_]+)"', src) == ["vacuum_import_commit"]
-    assert re.findall(r"import\(`\./([a-z_0-9]+\.js)", src) == ["i18n.js"]
+    # Its words, and the one HTML escape, which imports nothing and sends nothing.
+    assert re.findall(r"import\(`\./([a-z_0-9]+\.js)", src) == ["i18n.js", "util_html.js"]
     # The fit is shown before it is written: nothing is sent until the link button is pressed.
     assert src.count("ctx.actions.wsCall(") == 1
     commit = src[src.index("async function commit(ctx, F) {"):src.index("/** Where the link reads the robot's map")]
@@ -81,16 +82,20 @@ def test_the_link_part_calls_only_the_commit_and_imports_only_its_words():
 
 
 def test_the_card_offers_the_refit_only_for_a_moved_map_and_never_on_a_wall():
-    card = _src("robovac_card.js")
-    assert card.count("W.refitLine(kit)") == 1
-    assert 'if (W && (moved === "map_changed" || moved === "map_unknown")) need.appendChild(W.refitLine(kit));' in card
-    assert card.index("W.refitLine(kit)") > card.index("    if (wall) return;\n    sheet.appendChild(mk(\"div\", `${C.h};font-size:15px;color:#5eead4;margin-top:20px`, t(\"Setup and results\")));\n    const url = s.robot && s.robot.url;")
-    works = _src("robovac_works.js")
-    line = works[works.index("export function refitLine(kit) {"):works.index("/** Home Assistant's own router")]
-    assert 'a.href = IMPORT_PATH + "&robot=refit";' in line and "kit.api.openImport({ refit: true, robot: kit.robot })" in line   # the card's robot (robot_fleet.py)
-    assert "if (o && o.refit) v.refit = true;" in works
-    # panel.js reads ?robot=refit at a page load and on Home Assistant's location-changed while it is open (the Atlas
-    # as Overview, Mapping's Atlas builder), one helper for both; the card harness runs that handler (case "refit").
+    """RUN: tests/js/robovac_card.mjs's "refit" case shows the link only for a moved map (never where the map is where
+    it was, without a dock, or on a wall), and its tap hands openImport {refit: true}; its "rest-unchanged" case shows
+    none on an unmoved map. tests/js/robovac_works.mjs's "pick-refit" case opens the block with the re-fit asked for
+    from the Mapping tab's card, and its "pick-open-card" case asks no re-fit for the plain import (test_robovac_card.py).
+    What stays text below: panel.js's deep-link wiring, which the card harness lifts and runs, but whose two callers
+    (the page load and location-changed) no harness mounts."""
+    if _NODE is None:
+        pytest.skip("node is not installed")
+    r = subprocess.run([_NODE, str(Path(__file__).parent / "js" / "robovac_card.mjs"), str(_WWW)], capture_output=True,
+                       text=True, encoding="utf-8", timeout=120)
+    assert r.returncode == 0, r.stdout + r.stderr
+    out = json.loads(r.stdout.strip().splitlines()[-1])
+    for case in ("refit", "rest-unchanged"):
+        assert out["cases"].get(case) is True, json.dumps([f for f in out["failures"] if f["name"] == case], indent=1)[:4000]
     panel = (_WWW / "panel.js").read_text(encoding="utf-8").replace("\r\n", "\n")
     deep = panel[panel.index("// ── URL deep-link"):panel.index("this._linkRead();   // _urlLinks")]
     assert deep.count("this._robotRefitLink(q);") == 1 and panel.count("this._robotRefitLink(q)") == 2

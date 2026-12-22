@@ -89,14 +89,18 @@ out.touchAction = row.style.touchAction;
 
 
 def test_row_takes_and_releases_pointer_capture():
-    """dom_shim implements no real setPointerCapture (same gap noted in
-    test_maps_room_name_touch_hardening.py), so this pins the calls at the
-    source level instead of behaviourally — the exact statements a
-    regression would have to remove to reintroduce the missing-capture gap."""
-    src = (_VIEWS / "lights_map.js").read_text(encoding="utf-8")
-    block = src[src.index("if (host.onRowLongPress) {"):src.index("tbody.appendChild(row);")]
-    assert "row.setPointerCapture(ev.pointerId)" in block, block
-    assert "row.releasePointerCapture(capturedId)" in block, block
+    """dom_shim implements no real setPointerCapture, so the row's own two are recorded (T0389): a press takes the
+    pointer it came with, and its release lets go of that same pointer. A mutant that drops either call fails this."""
+    out = _run("""
+const capture = [];
+row.setPointerCapture = (id) => capture.push(['set', id]);
+row.releasePointerCapture = (id) => capture.push(['release', id]);
+row.dispatchEvent({ type: 'pointerdown', pointerId: 7, clientX: 0, clientY: 0 });
+row.dispatchEvent({ type: 'pointerup', pointerId: 7, clientX: 0, clientY: 0 });
+await flush();
+out.capture = capture;
+""")
+    assert out["capture"] == [["set", 7], ["release", 7]], out
 
 
 def test_a_genuine_hold_shows_the_shared_press_ring_and_arms_gold():

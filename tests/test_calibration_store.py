@@ -598,16 +598,28 @@ def _random_points(n: int, seed: int) -> list[dict]:
 
 
 def _loo_as_it_was(store: CalibrationStore) -> dict | None:
-    """loo_accuracy's k-NN path before 0.38.272, word for word: the reference
-    the faster one must equal exactly."""
-    from custom_components.padspan_ha.calibration_store import MISSING_SCANNER_PENALTY_DB  # noqa: PLC0415
+    """loo_accuracy's k-NN path in its plain, slow form: the reference the faster one must equal exactly. Each point
+    is answered without its spot (T0389): none of its own pinned beacon's [auto] copies, and no point within
+    heldout.HELDOUT_RADIUS_M of it on its floor."""
+    from custom_components.padspan_ha.calibration_store import (  # noqa: PLC0415
+        KNN_WEIGHT_POWER, MISSING_SCANNER_PENALTY_DB, is_beacon_auto_point,
+    )
+    from custom_components.padspan_ha.heldout import HELDOUT_RADIUS_M  # noqa: PLC0415
     pts = [p for p in store.data.get("points", []) if p.get("x_m") is not None and p.get("y_m") is not None]
     if len(pts) < KNN_K + 1:
         return None
     excl = store.excluded_sources()
     errors_m, room_pairs = [], []
+
+    def _same_spot(a: dict, b: dict) -> bool:
+        dev = str(a.get("device_id") or "") if is_beacon_auto_point(a.get("label")) else ""
+        if dev and is_beacon_auto_point(b.get("label")) and str(b.get("device_id") or "") == dev:
+            return True
+        return (str(a.get("floor_id") or "") == str(b.get("floor_id") or "")
+                and math.hypot(float(a["x_m"]) - float(b["x_m"]), float(a["y_m"]) - float(b["y_m"])) <= HELDOUT_RADIUS_M)
+
     for i, pt in enumerate(pts):
-        loo_pts = [p for j, p in enumerate(pts) if j != i]
+        loo_pts = [p for j, p in enumerate(pts) if j != i and not _same_spot(pt, p)]
         query = store._readings_to_map(pt, excl)
         if not query:
             continue
@@ -620,7 +632,8 @@ def _loo_as_it_was(store: CalibrationStore) -> dict | None:
             q_mean = sum(query[s] for s in shared) / len(shared)
             p_mean = sum(fp[s] for s in shared) / len(shared)
             sq_sum = sum(((query[s] - q_mean) - (fp[s] - p_mean)) ** 2 for s in shared)
-            missing = max(0, len(query) - len(shared))
+            # Missing on either side, as the live match (knn_locate) counts it (T0389).
+            missing = max(0, len(query) - len(shared)) + max(0, len(fp) - len(shared))
             scored.append(((sq_sum + missing * MISSING_SCANNER_PENALTY_DB ** 2) / (len(shared) + missing), p2))
         if not scored:
             continue
@@ -628,7 +641,8 @@ def _loo_as_it_was(store: CalibrationStore) -> dict | None:
         top_k = scored[:KNN_K]
         tw = wx = wy = 0.0
         for d, p2 in top_k:
-            w = 1.0 / (math.sqrt(d) + 1e-3)
+            # The match's neighbour weight, written out (calibration_store.knn_weight).
+            w = 1.0 / (math.sqrt(d) ** KNN_WEIGHT_POWER + 1e-3)
             wx += w * float(p2["x_m"])
             wy += w * float(p2["y_m"])
             tw += w
@@ -665,6 +679,20 @@ class TestLooAccuracyWork:
         for seed in (1, 2, 3):
             store = _make_store(points=_random_points(60, seed))
             assert store.loo_accuracy() == _loo_as_it_was(store)
+
+    def test_a_pinned_beacons_copies_do_not_answer_for_each_other(self) -> None:
+        # The house's 1398 points read ~0.19 m and 93-99 % right rooms by leaving out one point, because a pinned
+        # beacon's other copies of the same spot answered for it (T0389). Here 20 copies at (5, 5) and 4 points
+        # taken elsewhere: each copy must be answered by the points elsewhere, so its error is the distance to them.
+        def pt(x, y, rssi, label="", dev=""):
+            return {"x_m": x, "y_m": y, "room": "A" if x < 3 else "B", "floor_id": "f", "label": label,
+                    "device_id": dev, "scanner_readings": [{"source": s, "mean_rssi": v} for s, v in rssi.items()]}
+        pts = [pt(5.0, 5.0, {"s1": -60 - i % 3, "s2": -70, "s3": -80}, "[auto] Beacon", "dev1") for i in range(20)]
+        pts += [pt(0.0, 0.0, {"s1": -75, "s2": -60, "s3": -80}), pt(0.5, 0.0, {"s1": -76, "s2": -61, "s3": -79}),
+                pt(0.0, 0.5, {"s1": -74, "s2": -62, "s3": -81}), pt(0.5, 0.5, {"s1": -75, "s2": -60, "s3": -82})]
+        result = _make_store(points=pts).loo_accuracy()
+        assert result == _loo_as_it_was(_make_store(points=pts))
+        assert result["median_error_m"] > 5.0, result
 
     def test_each_fingerprint_is_made_once_and_unchanged_points_are_not_worked_again(self) -> None:
         store = _make_store(points=_random_points(40, 7))
@@ -1531,17 +1559,21 @@ def test_the_calibration_tab_checks_the_floor_is_measured_before_a_capture():
     js = (Path(__file__).resolve().parents[1] / "custom_components" / "padspan_ha" / "www" / "padspan-ha"
           / "views" / "calibration.js").read_text(encoding="utf-8")
     assert "const ready = !!(cs.deviceId && cs.mapId && _floorScaled(ctx, cs.mapId));" in js
-    for fn in ("function _pinAndListen(", "function _roam("):
-        body = js[js.index(fn):]
-        body = body[:body.index("const maps = ctx.state.maps?.list || [];")]
-        assert "if (!_floorScaled(ctx, cs.mapId))" in body and "_noScaleCard(ctx, el, cs)" in body, fn
     helper = js[js.index("function _floorScaled("):js.index("function _noScaleCard(")]
-    assert "if (!t || !mapId) return true;" in helper, "no model loaded yet must not block"
     # Run for real: before model_get answers, nothing is blocked, even with an
     # empty map_transforms already there (the stable review, 2026-10-29).
     import json as _json, shutil as _sh, subprocess as _sp
     node = _sh.which("node")
     if node:
+        # Pin & Listen and Roam, drawn (tests/js/beacon_tune_lists.mjs, T0389): the way to Measure on an unmeasured
+        # floor, none on a measured one, nothing blocked before the model answers. Either check removed fails it.
+        root = Path(__file__).resolve().parents[1]
+        res = _sp.run([node, str(root / "tests" / "js" / "beacon_tune_lists.mjs"), str(root).replace("\\", "/")],
+                      capture_output=True, text=True, encoding="utf-8", timeout=120)
+        lines = [ln for ln in res.stdout.strip().splitlines() if ln.startswith("{")]
+        assert lines, res.stderr[-3000:]
+        gate = {k: v for k, v in _json.loads(lines[-1])["cases"].items() if k.startswith("scale gate:")}
+        assert len(gate) == 3 and all(v == "ok" for v in gate.values()), gate
         cases = [({"_modelLoaded": False, "model": {"map_transforms": {}}}, "m1", True),
                  ({"_modelLoaded": True, "model": {"map_transforms": {}}}, "m1", False),
                  ({"_modelLoaded": True, "model": {"map_transforms": {"m1": {"scale_x_m": 10}}}}, "m1", True),

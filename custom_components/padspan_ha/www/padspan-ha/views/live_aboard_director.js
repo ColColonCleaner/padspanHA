@@ -131,11 +131,11 @@ export function snapshotOf(st){
 const CSS = `
 .la3d-dircard{position:absolute;left:12px;bottom:64px;z-index:3;width:min(340px,calc(100% - 24px));box-sizing:border-box;padding:10px 12px;
   border-radius:12px;background:rgba(6,14,9,.92);border:1px solid rgba(251,191,36,.55);box-shadow:0 6px 22px rgba(0,0,0,.45);
-  color:#e2e8f0;font:600 13px/1.35 system-ui,"Segoe UI",Roboto,sans-serif}
+  color:var(--ps-text);font:600 13px/1.35 system-ui,"Segoe UI",Roboto,sans-serif}
 .la3d-dircard[hidden]{display:none}
 .la3d-dircard .la3d-dtop{display:flex;align-items:flex-start;gap:8px}
 .la3d-dircard .la3d-dname{flex:1;font-size:15px;font-weight:800}
-.la3d-dircard .la3d-dwhat{color:#fbbf24;font-weight:700}
+.la3d-dircard .la3d-dwhat{color:var(--ps-text-warn);font-weight:700}
 .la3d-dircard .la3d-dwhen{color:rgba(226,240,232,.65);font-weight:600;font-size:12px}
 .la3d-dircard button{all:unset;box-sizing:border-box;cursor:pointer;padding:0 6px;border-radius:6px;font-size:18px;line-height:1;color:rgba(226,240,232,.75)}
 .la3d-dircard button:hover,.la3d-dircard button:focus-visible{background:rgba(255,255,255,.1)}

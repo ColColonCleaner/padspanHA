@@ -61,14 +61,12 @@ def test_settings_offers_it_under_the_atlas() -> None:
 
 
 def test_both_atlas_hosts_ask_only_when_it_is_on() -> None:
-    lp = (_WWW / "lights_panel.js").read_text(encoding="utf-8")
-    assert "this.state._alertPulse = s.atlas_alert_pulse === true;" in lp
-    assert "...(this.state._alertPulse ? { alertPulse: true } : {})," in lp
+    """RUN: the card without alertPulse draws no banner (tests/js/alert_pulse.mjs), and the sidebar panel hands it
+    alertPulse only while atlas_alert_pulse is on (tests/js/lights_panel_lifecycle.mjs, test_lights_panel_lifecycle.py
+    test_the_panel_hands_the_atlas_its_switches, T0389). What stays text: Mapping's host in maps.js, which no harness
+    mounts."""
     maps = (_WWW / "views" / "maps.js").read_text(encoding="utf-8")
     assert "...(ctx.state.settings && ctx.state.settings.atlas_alert_pulse === true ? { alertPulse: true } : {})," in maps
-    lm = (_WWW / "views" / "lights_map.js").read_text(encoding="utf-8")
-    assert "function _cardAlerts(host){\n  if (!host.alertPulse) return { alerts: null, openings: null };" in lm.replace("\r\n", "\n")
-    assert "let { alerts, openings: alertOpenings } = _cardAlerts(host);" in lm
 
 
 def test_the_banner_breathes_in_css_and_rests_for_reduced_motion() -> None:

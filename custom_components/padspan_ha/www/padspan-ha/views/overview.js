@@ -36,44 +36,14 @@ function _drawRoomsBtn(ctx) {
   return ctx.helpers.el("button", { class: "btn inline", "data-draw-rooms": "", style: "font-size:11px;padding:2px 10px",
     onclick: () => ctx.actions.openSetupStep("rooms") }, t("Draw the rooms"));
 }
-// The iPhone setup path (#69): an iPhone's row is told about its key, never the Android-only BLE Transmitter, and
-// its Setup opens the key reader's steps (iphoneRowButton); with iphone_irk_guide on, the card's own lines say so too.
-// keyFields and linkKey: a key saved from a row gets a name and a person, as every save does.
-// If it can't load, the Overview goes on as it always was (the guide reads as off).
-// transmitterAdvice: an Android phone's row says when its BLE Transmitter is
-// set too weak to be heard well.
-const { iphoneGuideOn, isApplePhone, iphoneRowMeta, iphoneRowButton, iphoneKeyHelp, keyFields, linkKey, linkFailedText, irkAdd, noPhonesText, helpNoteText, transmitterAdvice } =
-  await import(`./iphone_irk.js${new URL(import.meta.url).search}`)
-    .catch(() => ({ iphoneGuideOn: () => false, isApplePhone: () => false, iphoneRowMeta: () => "", iphoneRowButton: (c, p, b) => b,
-                    iphoneKeyHelp: () => "", keyFields: null, linkKey: async () => [], linkFailedText: () => "", irkAdd: null,
-                    noPhonesText: () => "", helpNoteText: () => "", transmitterAdvice: () => "" }));
-// A key typed on an Apple row (both cards): its name and whose it is, saved and linked as every save is, and tied to
-// this phone (irk_add device_id) so its row reads tracked by its key, and followed on the map. Any other row saves
-// exactly as it always did.
-function _rowKeyFields(ctx, phone) {
-  if (!keyFields || !irkAdd || !isApplePhone(phone)) return null;
-  const f = keyFields(ctx, { name: phone.device_name || "", person: phone.person || "", style: "font-size:10px;padding:2px 6px" });
-  f.node.style.display = "none";
-  return f;
-}
-async function _rowKeySave(ctx, phone, f, irk, force, tie = false) {
-  const name = f.name() || phone.device_name || "Phone";
-  const r = await irkAdd(ctx, { name, irk_hex: irk, force, follow: true,
-    ...(phone.device_id ? { device_id: phone.device_id, ...(tie ? { tie: true } : {}) } : {}) });
-  return r && r.canonical_id ? linkFailedText(await linkKey(ctx, r.canonical_id, name, f.person(), "overview")) : "";
-}
 // The panel's words in its language (views/i18n.js; English is the key).
 const { t, tn } = await import(`./i18n.js${new URL(import.meta.url).search}`);
-// An Android phone's Setup button (both Track Your Phone cards): the Companion app's steps.
-function androidSetupAlert(){
-  return t("To enable phone tracking:") + "\n\n" + [
-    t("Open the HA Companion App on your phone"),
-    t("Go to Settings > Companion App > Manage Sensors"),
-    t("Find 'BLE Transmitter' and enable it"),
-    t("Turn on 'Transmit enabled'"),
-    t("Restart Home Assistant"),
-  ].map((s, i) => `${i + 1}. ${s}`).join("\n") + "\n\n" + t("The BLE Transmitter sensor must be registered with HA before PadSpan can track the phone.");
-}
+// The one HTML escape (views/util_html.js): it keeps 0 and escapes '.
+const { esc: escHtml } = await import(`./util_html.js${new URL(import.meta.url).search}`);
+const DT = await import(`./data_table.js${new URL(import.meta.url).search}`);
+const LT = await import(`./live_time.js${new URL(import.meta.url).search}`);
+const { ask } = await import(`./ask.js${new URL(import.meta.url).search}`);
+const { PIN_FILL } = await import(`./map_marks.js${new URL(import.meta.url).search}`);
 
 // "Who's where now" (whos_where.js): a house with no rooms drawn yet sees who
 // is in which room from its scanners' Home Assistant areas. If it can't
@@ -153,6 +123,8 @@ function _renderAtlasHome(ctx){
     // Inside the panel: the panel owns the wall-screen count and the build
     // check, so the Atlas skips its own (set before hass, which boots it).
     app._embedded = true;
+    // Its links to Settings and Mapping open the page in this panel, with no page load (lights_panel.js goTo, T0389).
+    app._panelGo = (where) => !!(ctx.actions.openPage && ctx.actions.openPage(where));
     import(`../lights_panel.js${new URL(import.meta.url).search}`)
       .catch(() => { if (ctx.toast) ctx.toast(t("The Atlas could not load. Turn \"Show the Atlas as Overview\" off in Settings → Atlas."), true); });
   }
@@ -172,8 +144,8 @@ export function liveSwitch(ctx){
   const btn = (on, label, title, val) => {
     const b = el("button", { class: "btn inline", title, "aria-pressed": String(on),
       style: "font-size:12px;padding:4px 12px;border-radius:999px;" + (on
-        ? "background:#1b4332;border-color:#52b788;color:#d8f3dc;font-weight:700"
-        : "background:transparent;border-color:#2d4a3a;color:#94a3b8") }, label);
+        ? "background:#1b4332;border-color:var(--ps-accent-line);color:var(--ps-text-pale);font-weight:700"
+        : "background:transparent;border-color:#2d4a3a;color:var(--ps-muted)") }, label);
     b.addEventListener("click", () => {
       if (ctx.state._liveClassic === val) return;
       ctx.state._liveClassic = val;
@@ -224,10 +196,10 @@ function _presentInRoom(ctx, o, room){
 // named, the guest's name leads with a small amber "Guest" pill, and the
 // tag's own label stays in the tooltip. No o.guest, nothing changes.
 // A translation placed inside SVG markup: plain text, escaped.
-const _escT = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const _escT = escHtml;
 function _guestName(o){ return (o && o.guest && o.guest.name) ? String(o.guest.name) : ""; }
 const _GUEST_PILL_CSS = "display:inline-block;font-size:10px;line-height:14px;padding:0 6px;border-radius:999px;"
-  + "background:#f59e0b1f;color:#fbbf24;border:1px solid #f59e0b88;font-weight:600;white-space:nowrap;vertical-align:middle";
+  + "background:#f59e0b1f;color:var(--ps-text-warn);border:1px solid #f59e0b88;font-weight:600;white-space:nowrap;vertical-align:middle";
 function _guestPillSvg(cx, cy){
   return `<rect x="${cx-17}" y="${cy-7}" width="34" height="14" rx="7" fill="#f59e0b" fill-opacity="0.14" stroke="#f59e0b" stroke-opacity="0.6"/>`
     + `<text x="${cx}" y="${cy+3.5}" text-anchor="middle" fill="#fbbf24" font-size="10" font-weight="600">${_escT(t("Guest"))}</text>`;
@@ -255,17 +227,6 @@ export function renderClassic(ctx){
   const fmtNum = (n)=>{
     try{ return new Intl.NumberFormat().format(Number(n||0)); }catch(e){ return String(n||0); }
   };
-  const fmtAgo = (sec)=>{
-    if(sec==null || isNaN(sec)) return "";
-    const s = Math.max(0, Math.round(Number(sec)));
-    if(s < 60) return t("{n}s ago", { n: s });
-    const m = Math.round(s/60);
-    if(m < 60) return t("{n}m ago", { n: m });
-    const h = Math.round(m/60);
-    if(h < 48) return t("{n}h ago", { n: h });
-    const d = Math.round(h/24);
-    return t("{n}d ago", { n: d });
-  };
 
   const dataMode = ctx.state.dataMode || "sample";
   // let, not const: the Flat map and the room grid are drawn again from the
@@ -292,8 +253,8 @@ export function renderClassic(ctx){
   const whosWhere = (dataMode === "live" && liveSnap && _noRoomsDrawn) ? whosWhereCard(ctx) : null;
   // The demo house says so, with the way back, where it can't be missed.
   const sampleBanner = (modeKnown && dataMode === "sample")
-    ? el("div",{style:"display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 12px;border:1px solid #92400e;background:rgba(245,158,11,.08);border-radius:8px;margin-bottom:10px","data-sample-banner":"1"},[
-        el("span",{style:"font-size:13px;color:#fde68a;flex:1;min-width:12em"}, t("You're looking at a sample house, with every feature set up.")),
+    ? el("div",{style:"display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 12px;border:1px solid var(--ps-rust-line);background:rgba(245,158,11,.08);border-radius:8px;margin-bottom:10px","data-sample-banner":"1"},[
+        el("span",{style:"font-size:13px;color:var(--ps-text-sand);flex:1;min-width:12em"}, t("You're looking at a sample house, with every feature set up.")),
         // The first-run question's sample line shows its own "Back to my house" above (views/first_question.js): one only.
         ctx.state._fqSampleLineShown ? null : (() => {
           const b = el("button",{class:"btn inline",style:"font-size:12px;font-weight:700"}, t("Back to my house"));
@@ -355,12 +316,15 @@ export function renderClassic(ctx){
   // room has been drawn: houseRooms is then Home Assistant's areas.
   function openRoomsList(){
     const body = el("div",{});
-    const rows = [...new Set([...houseRooms, ...Object.keys(roomTagMap)])].sort().map((room)=>{
+    // Every room of the house, and any other room with a device in it now (houseRooms; a room with none shows 0).
+    const rows = [...new Set([...houseRooms, ...Object.keys(roomTagMap)])].sort();
+    // One row for each room, by room name (views/data_table.js, T0389).
+    const roomRow = (room)=>{
       const eids = roomTagMap[room] || [];
       const hasFollowed = eids.some(eid => ctx.actions.followedHas(String(eid)));
       const roomLabel = el("td",{},[
         el("span",{}, room),
-        hasFollowed ? el("span",{style:"margin-left:6px;font-size:10px;color:#fbbf24;font-weight:700"}, "\u25C9 " + t("tracked")) : null,
+        hasFollowed ? el("span",{style:"margin-left:6px;font-size:10px;color:var(--ps-text-warn);font-weight:700"}, "\u25C9 " + t("tracked")) : null,
       ].filter(Boolean));
       const row = el("tr",{},[
         roomLabel,
@@ -371,7 +335,7 @@ export function renderClassic(ctx){
       row.title = t("Click for room details");
       row.addEventListener("click", ()=>{ ctx.actions.closeModal(); ctx.actions.showRoomDetail(room); });
       return row;
-    });
+    };
 
     body.appendChild(el("div",{class:"controls"},[
       el("span",{class:"badge"}, tn(rows.length, "{n} room", "{n} rooms")),
@@ -380,14 +344,13 @@ export function renderClassic(ctx){
     ]));
 
     // On a phone the table scrolls sideways in its own box (.table-scroll), not the whole sheet.
-    body.appendChild(el("div",{class:"table-scroll"}, el("table",{class:"table"},[
-      el("thead",{}, el("tr",{},[
-        el("th",{}, t("Room")),
-        el("th",{}, t("Mapped entities")),
-        el("th",{}, t("Entity IDs"))
-      ])),
-      el("tbody",{}, rows.length?rows:el("tr",{}, el("td",{colspan:3}, t("No rooms in current map."))))
-    ])));
+    body.appendChild(el("div",{class:"table-scroll"}, DT.sortableTable({ el, id: "overview-rooms", rows, row: roomRow,
+      defaultSort: { key: "room", dir: "asc" }, empty: t("No rooms in current map."),
+      columns: [
+        { key: "room", label: t("Room"), get: room => room },
+        { key: "count", label: t("Mapped entities"), get: room => (roomTagMap[room] || []).length, type: "num" },
+        { key: "ids", label: t("Entity IDs") },
+      ] })));
 
     ctx.actions.openModal(t("Rooms"), body, t("Current room→entity map"));
   }
@@ -404,10 +367,11 @@ export function renderClassic(ctx){
     const r = radios || [];
     const areas = (liveSnap && Array.isArray(liveSnap.rooms_discovered)) ? liveSnap.rooms_discovered : [];
     body.appendChild(el("div",{class:"controls"},[
-      el("span",{class:"badge"}, tn(r.length, "{n} radio", "{n} radios")),
+      el("span",{class:"badge"}, tn(r.length, "{n} receiver", "{n} receivers")),
       el("span",{class:"badge"}, t("Areas read from HA device registry")),
     ]));
-    const rows = r.map((x)=>{
+    // One row for each receiver, by name (views/data_table.js, T0389).
+    const radioRow = (x)=>{
       const assignBtn = el("button",{class:"btn tiny"}, x.area_name ? t("Change") : t("Assign"));
       assignBtn.addEventListener("click",(e)=>{
         e.stopPropagation();
@@ -417,7 +381,7 @@ export function renderClassic(ctx){
       if(x.disabled){
         areaCell.appendChild(el("span",{class:"badge warn",style:"background:rgba(148,100,220,.18);color:#c084fc;margin-right:4px"},"⊘ " + t("Disabled")));
       } else if(x.lost){
-        areaCell.appendChild(el("span",{class:"badge warn",style:"background:rgba(245,158,11,.18);color:#f59e0b;margin-right:4px"},"⚠ " + t("Lost")));
+        areaCell.appendChild(el("span",{class:"badge warn",style:"background:rgba(245,158,11,.18);color:var(--ps-text-amber);margin-right:4px"},"⚠ " + t("Lost")));
       }
       areaCell.appendChild(document.createTextNode(x.area_name || (x.disabled||x.lost ? "" : "—")));
       const _ovRn = ctx.helpers.radioName(x.source);
@@ -438,23 +402,23 @@ export function renderClassic(ctx){
         ctx.actions.closeModal(); ctx.actions.showScannerDetail(x);
       });
       return tr;
-    });
+    };
 
     // On a phone the table scrolls sideways in its own box (.table-scroll), not the whole sheet.
-    body.appendChild(el("div",{class:"table-scroll"}, el("table",{class:"table"},[
-      el("thead",{}, el("tr",{},[
-        el("th",{}, t("ID")),
-        el("th",{}, t("Name")),
-        el("th",{}, t("Source")),
-        el("th",{}, t("Adapter")),
-        el("th",{}, t("Scanning")),
-        el("th",{}, t("Connectable")),
-        el("th",{}, t("Area")),
-        el("th",{}, ""),
-      ])),
-      el("tbody",{}, rows.length?rows:el("tr",{}, el("td",{colspan:8}, t("No radios found. (Switch to Live mode + ensure Bluetooth is enabled in HA.)"))))
-    ])));
-    ctx.actions.openModal(t("Bluetooth Radios"), body, t("ID = 3-letter label code · Areas read from HA device registry"));
+    body.appendChild(el("div",{class:"table-scroll"}, DT.sortableTable({ el, id: "overview-receivers", rows: r, row: radioRow,
+      defaultSort: { key: "name", dir: "asc" },
+      empty: t("No receivers found. (Switch to Live mode + ensure Bluetooth is enabled in HA.)"),
+      columns: [
+        { key: "id", label: t("ID"), get: x => _sid(x.source) },
+        { key: "name", label: t("Name"), get: x => x.display_name || x.name || "" },
+        { key: "source", label: t("Source"), get: x => x.source || "" },
+        { key: "adapter", label: t("Adapter"), get: x => (x.adapter != null ? String(x.adapter) : "") },
+        { key: "scanning", label: t("Scanning"), get: x => (x.scanning == null ? "" : String(x.scanning)) },
+        { key: "connectable", label: t("Connectable"), get: x => (x.connectable == null ? "" : String(x.connectable)) },
+        { key: "area", label: t("Area"), get: x => x.area_name || "" },
+        { key: "act", label: "" },
+      ] })));
+    ctx.actions.openModal(t("Bluetooth Receivers"), body, t("ID = 3-letter label code · Areas read from HA device registry"));
   }
 
   // The area-picker sub-modal opened from a radio's Assign/Change button.
@@ -531,10 +495,10 @@ export function renderClassic(ctx){
     });
     const radioLabel = [sid, radio.display_name || radio.name || radio.source].filter(Boolean).join("  ·  ");
     const body = el("div",{},[
-      el("div",{class:"muted", style:"margin-bottom:8px"}, t("Radio: {name}", { name: radioLabel })),
-      radio.lost     ? el("div",{style:"color:#f59e0b;font-size:12px;margin-bottom:8px"}, t("⚠ Currently marked as Lost. Select a room to restore it.")) : null,
+      el("div",{class:"muted", style:"margin-bottom:8px"}, t("Receiver: {name}", { name: radioLabel })),
+      radio.lost     ? el("div",{style:"color:var(--ps-text-amber);font-size:12px;margin-bottom:8px"}, t("⚠ Currently marked as Lost. Select a room to restore it.")) : null,
       radio.disabled ? el("div",{style:"color:#c084fc;font-size:12px;margin-bottom:8px"}, t("⊘ Currently Disabled. Select a room to re-enable it.")) : null,
-      el("div",{style:"color:#94a3b8;font-size:12px;margin-bottom:10px"}, areas.length ? t("Select an HA area for this receiver:") : t("No HA areas found. Add areas in HA Settings → Areas, labels & zones.")),
+      el("div",{style:"color:var(--ps-muted);font-size:12px;margin-bottom:10px"}, areas.length ? t("Select an HA area for this receiver:") : t("No HA areas found. Add areas in HA Settings → Areas, labels & zones.")),
       el("div",{class:"row",style:"gap:8px;flex-wrap:wrap"},[sel, saveBtn, cancelBtn]),
       status,
     ].filter(Boolean));
@@ -676,24 +640,7 @@ export function renderClassic(ctx){
       [el("span",{class:"muted",style:"font-size:12px;white-space:nowrap"}, t("History:")), ageSlider, ageLabel]));
     controls.appendChild(stats);
 
-    const table = el("table",{class:"table"});
-    const thead = el("thead",{}, el("tr",{},[
-      el("th",{}, t("Kind")),
-      el("th",{}, t("Name / Entity")),
-      el("th",{}, t("Address")),
-      el("th",{}, t("Room")),
-      el("th",{}, t("Signal")),
-      el("th",{}, t("Last seen")),
-      el("th",{}, t("OUI freq")),
-      el("th",{}, t("Follow")),
-      el("th",{}, t("Tag")),
-      el("th",{}, t("Maker")),
-    ]));
-    const tbody = el("tbody",{});
-    table.appendChild(thead);
-    table.appendChild(tbody);
-
-    // Build rows once, then filter by show/hide (fast, no re-render).
+    // Build rows once, then filter by show/hide (fast, no re-render). A sort moves the same row nodes.
     const _listRows = [];
     const rowEls = list.map((o)=>{
       // Skip entity rows that duplicate a BLE row for the same physical device
@@ -706,7 +653,7 @@ export function renderClassic(ctx){
       const name = deviceName(o, "");
       const room = o.room || "";
       const rssi = (o.rssi==null?"":String(o.rssi));
-      const lastSeen = o.age_s!=null ? fmtAgo(o.age_s) : (o.last_seen || "");
+      const lastSeen = o.age_s!=null ? LT.liveAgeOf(ctx, o.age_s, t("{age} ago", { age: "{age}" })) : (o.last_seen || "");
       const pfxCount = o.prefix_count || 0;
       const pfx = (o.prefix || "").toUpperCase();
       const isCommon = pfx && (commonPrefixes[pfx] || 0) >= 3;
@@ -720,14 +667,14 @@ export function renderClassic(ctx){
         const isF = ctx.actions.followedHas(followKey);
         const btn = el("button",{
           class: "btn tiny",
-          style: isF ? "background:#1a3a2a;border-color:#52b788;color:#52b788" : "",
+          style: isF ? "background:var(--ps-moss);border-color:var(--ps-accent-line);color:var(--ps-text-accent)" : "",
         }, isF ? "✓ " + t("Following") : t("Follow"));
         btn.addEventListener("click",(e)=>{
           e.stopPropagation();
           ctx.actions.followedToggle(followKey);
           const nowF = ctx.actions.followedHas(followKey);
           btn.textContent = nowF ? "✓ " + t("Following") : t("Follow");
-          btn.style.cssText = nowF ? "background:#1a3a2a;border-color:#52b788;color:#52b788" : "";
+          btn.style.cssText = nowF ? "background:var(--ps-moss);border-color:var(--ps-accent-line);color:var(--ps-text-accent)" : "";
         });
         return el("td",{}, btn);
       })();
@@ -738,13 +685,13 @@ export function renderClassic(ctx){
                       : kind === "ibeacon"     ? (o.key || "")
                       : addr;
         if ((kind !== "ble" && kind !== "private_ble" && kind !== "ibeacon") || !tagAddr) return el("td",{}, "");
-        const btn = el("button",{class:"btn tiny"}, userLabel ? t("Relabel") : t("Tag"));
+        const btn = el("button",{class:"btn tiny"}, userLabel ? t("Relabel") : t("Add label"));
         btn.addEventListener("click",(e)=>{
           e.stopPropagation();
           ctx.actions.tagObjectPrompt(tagAddr, userLabel);
         });
         const wrap = el("div",{style:"display:flex;align-items:center;gap:6px"});
-        if(userLabel) wrap.appendChild(el("span",{style:"color:#94a3b8;font-size:12px"}, userLabel));
+        if(userLabel) wrap.appendChild(el("span",{style:"color:var(--ps-muted);font-size:12px"}, userLabel));
         wrap.appendChild(btn);
         return el("td",{}, wrap);
       })();
@@ -773,25 +720,25 @@ export function renderClassic(ctx){
         el("td",{}, [
           (_guestName(o)
             ? el("div",{title:t("Tag: {name}", { name })}, [_guestName(o), " ", el("span",{style:_GUEST_PILL_CSS}, t("Guest")),
-                el("span",{style:"color:#94a3b8;margin-left:6px"}, name)])
+                el("span",{style:"color:var(--ps-muted);margin-left:6px"}, name)])
             : el("div",{}, name)),
-          (userLabel && o.broadcast_name && o.broadcast_name !== userLabel ? el("div",{style:"color:#94a3b8"}, t("Broadcasts as {name}", { name: o.broadcast_name })) : null),
-          (o.entity_id ? el("div",{style:"color:#94a3b8"}, o.entity_id) : null),
-          (Array.isArray(o.linked_entities) && o.linked_entities.length ? el("div",{style:"color:#94a3b8"}, t("Linked: {list}", { list: o.linked_entities.join(", ") })) : null),
-          (kind==="ble" && Array.isArray(o.sources) && o.sources.length ? (() => { const _by = o.sources.map(s=>{const _src=typeof s==="object"?(s.source||""):String(s);const id=_sid(_src);const _fn=ctx.helpers.radioName(_src);return id?id+" "+(_fn||_src):(_fn||_src);}); return el("div",{style:"color:#94a3b8",title:_by.join(", ")}, t("Seen by: {list}", { list: firstFew(_by) })); })() : null),
+          (userLabel && o.broadcast_name && o.broadcast_name !== userLabel ? el("div",{style:"color:var(--ps-muted)"}, t("Broadcasts as {name}", { name: o.broadcast_name })) : null),
+          (o.entity_id ? el("div",{style:"color:var(--ps-muted)"}, o.entity_id) : null),
+          (Array.isArray(o.linked_entities) && o.linked_entities.length ? el("div",{style:"color:var(--ps-muted)"}, t("Linked: {list}", { list: o.linked_entities.join(", ") })) : null),
+          (kind==="ble" && Array.isArray(o.sources) && o.sources.length ? (() => { const _by = o.sources.map(s=>{const _src=typeof s==="object"?(s.source||""):String(s);const id=_sid(_src);const _fn=ctx.helpers.radioName(_src);return id?id+" "+(_fn||_src):(_fn||_src);}); return el("div",{style:"color:var(--ps-muted)",title:_by.join(", ")}, t("Seen by: {list}", { list: firstFew(_by) })); })() : null),
           ((o.company_name || o.service_owner || deviceWhat(o) || o.address_kind || (o.service_names && o.service_names.length))
             ? el("div",{style:"display:flex;flex-wrap:wrap;gap:4px;margin-top:2px"}, [
                 addressBadge(el, o),
-                o.company_name ? el("span",{style:"font-size:10px;padding:1px 5px;border-radius:4px;background:#1a2a3a;color:#7dd3fc;border:1px solid #1e4976"}, o.company_name)
-                  : o.service_owner ? el("span",{style:"font-size:10px;padding:1px 5px;border-radius:4px;background:#1a2a3a;color:#94a3b8;border:1px solid #334155",title:serviceHow()}, serviceWords(o)) : null,
-                listWhat(o) ? el("span",{style:"font-size:10px;padding:1px 5px;border-radius:4px;background:#2a1a3a;color:#c4b5fd;border:1px solid #5b21b6"}, listWhat(o)) : null,
+                o.company_name ? el("span",{style:"font-size:10px;padding:1px 5px;border-radius:4px;background:#1a2a3a;color:var(--ps-text-sky);border:1px solid var(--ps-navy-line)"}, o.company_name)
+                  : o.service_owner ? el("span",{style:"font-size:10px;padding:1px 5px;border-radius:4px;background:#1a2a3a;color:var(--ps-muted);border:1px solid #334155",title:serviceHow()}, serviceWords(o)) : null,
+                listWhat(o) ? el("span",{style:"font-size:10px;padding:1px 5px;border-radius:4px;background:#2a1a3a;color:var(--ps-text-violet);border:1px solid #5b21b6"}, listWhat(o)) : null,
                 ...(o.service_names || []).slice(0,3).map(sn =>
-                  el("span",{style:"font-size:10px;padding:1px 5px;border-radius:4px;background:#1a3a2a;color:#a7f3d0;border:1px solid #166534"}, sn)
+                  el("span",{style:"font-size:10px;padding:1px 5px;border-radius:4px;background:var(--ps-moss);color:var(--ps-text-mint);border:1px solid #166534"}, sn)
                 ),
               ].filter(Boolean))
-            : (kind==="ble" && o.manufacturer_data && Object.keys(o.manufacturer_data).length ? el("div",{style:"color:#94a3b8;font-size:11px"}, t("Manuf ID: {list}", { list: Object.keys(o.manufacturer_data).slice(0,3).join(", ") })) : null)),
-          (o.device && (o.device.manufacturer || o.device.model) ? el("div",{style:"color:#94a3b8"}, `${o.device.manufacturer||""} ${o.device.model||""}`.trim()) : null),
-          (o.connectable === true ? el("span",{style:"font-size:10px;color:#52b788"}, t("connectable")) : null),
+            : (kind==="ble" && o.manufacturer_data && Object.keys(o.manufacturer_data).length ? el("div",{style:"color:var(--ps-muted);font-size:11px"}, t("Manuf ID: {list}", { list: Object.keys(o.manufacturer_data).slice(0,3).join(", ") })) : null)),
+          (o.device && (o.device.manufacturer || o.device.model) ? el("div",{style:"color:var(--ps-muted)"}, `${o.device.manufacturer||""} ${o.device.model||""}`.trim()) : null),
+          (o.connectable === true ? el("span",{style:"font-size:10px;color:var(--ps-text-accent)"}, t("connectable")) : null),
         ].filter(Boolean)),
         el("td",{}, addr || "—"),
         // An object keeps its last known room forever — deliberately, so
@@ -799,8 +746,8 @@ export function renderClassic(ctx){
         // asserts the device is THERE: a car gone for an hour still read as
         // "Garage" in this column while its own entities said not_home.
         el("td",{}, isAway
-          ? el("span",{style:"color:#94a3b8"},[
-              el("span",{style:"color:#f87171;font-size:10px;font-weight:600"},t("Away")),
+          ? el("span",{style:"color:var(--ps-muted)"},[
+              el("span",{style:"color:var(--ps-text-bad);font-size:10px;font-weight:600"},t("Away")),
               o.last_room ? el("span",{}," · " + t("last: {room}", { room: o.last_room })) : null,
             ].filter(Boolean))
           : (room || "—")),
@@ -822,14 +769,34 @@ export function renderClassic(ctx){
       return tr;
     }).filter(Boolean);
 
-    rowEls.forEach(tr=>tbody.appendChild(tr));
-
-    // Rotating addresses nobody named, gathered by kind: "169 Windows PC addresses".
-    const _listGroups = groupRows(el, _listRows, tbody, {
-      openKeys: new Set(),
-      isKept: (o) => ctx.actions.followedHas(o.address || ""),
-      makeShell: (content) => el("tr",{},[el("td",{colspan:"10"}, content)]),
-      reapply: () => apply(),
+    // Rotating addresses nobody named, gathered by kind: "169 Windows PC addresses". A sort draws the
+    // body again, so the groups form again after each fill, in the new order, with the same open groups.
+    const _openKeys = new Set();
+    let _listGroups = null;
+    // Newest first: the list answers "what is around now" (views/data_table.js, T0389).
+    const table = DT.sortableTable({ el, id: "overview-objects", rows: _listRows, row: (r) => r.node,
+      defaultSort: { key: "seen", dir: "asc" },
+      columns: [
+        { key: "kind", label: t("Kind"), get: (r) => r.obj.kind || "" },
+        { key: "name", label: t("Name / Entity"), get: (r) => deviceName(r.obj, "") },
+        { key: "address", label: t("Address"), get: (r) => r.obj.address || "" },
+        { key: "room", label: t("Room"), get: (r) => r.obj.room || r.obj.last_room || "" },
+        { key: "rssi", label: t("Signal"), get: (r) => r.obj.rssi, type: "num", first: "desc" },
+        { key: "seen", label: t("Last seen"), get: (r) => r.obj.age_s, type: "num", first: "asc" },
+        { key: "oui", label: t("OUI freq"), get: (r) => r.obj.prefix_count || 0, type: "num", first: "desc" },
+        { key: "follow", label: t("Follow") },
+        { key: "label", label: t("Label"), get: (r) => r.obj.user_label || "" },
+        { key: "maker", label: t("Maker"), get: (r) => r.obj.company_name || r.obj.vendor || "" },
+      ],
+      after: (tb, sorted) => {
+        _listGroups = groupRows(el, sorted, tb, {
+          openKeys: _openKeys,
+          isKept: (o) => ctx.actions.followedHas(o.address || ""),
+          makeShell: (content) => el("tr",{},[el("td",{colspan:"10"}, content)]),
+          reapply: () => apply(),
+        });
+        apply();
+      },
     });
 
     function apply(){
@@ -893,7 +860,7 @@ export function renderClassic(ctx){
     if(ctx.state.settings && ctx.state.settings.overview_2d_mode && !ovWall){
       _ovForm = "flat";
       return render2DMap(ctx, {
-        esc: s2 => String(s2||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"),
+        esc: escHtml,
         renderRoomGrid,
         radios,
         sid: _sid,
@@ -956,7 +923,7 @@ export function renderClassic(ctx){
     };
     const LAYER_PAL = ["#52b788","#f59e0b","#60a5fa","#e879f9","#fb923c","#34d399","#f87171","#a78bfa"];
     const roomColorFn = ctx.helpers.roomColor;
-    const _esc = s=>String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+    const _esc = escHtml;
     // Locate flash (gap #10, best-in-class roadmap) — ported from
     // iso_lights.js's locateSvg (the Lights map's own "flash to find it"
     // ring): that helper is scoped inside buildIsoSVG, a different
@@ -1012,6 +979,9 @@ export function renderClassic(ctx){
     const _frameAtGaps = () => fabricFrame(ctx.state.model, (ctx.state.model || {}).floors || [], _ovFG, _ovHG);
     let _fabF = _frameAtGaps();
     const _fabOK = !!(_fabF && !_fabF.empty && _fabF.levels && _fabF.levels.length);
+    // The frame's iso() holds the floor spacing and the L/R offset that it was built with: each slider that
+    // changes one builds the frame again (_regap below), or the map keeps the old spacing. The rooms, the
+    // levels and the ranks do not depend on either value (T0389).
     // ── Fabric helpers ──────────────────────────────────────────────────────
     // The storey a floor is drawn at; undefined for a floor the fabric has no
     // rooms on, which cannot be drawn.
@@ -1262,7 +1232,7 @@ export function renderClassic(ctx){
       _refreshIsoObjects();
       // Deliberately cancels _ovFG's own multiplier in the iso projection, so
       // the room-slab extrusion keeps a fixed ~18px on-screen depth no matter
-      // where the Floor Gap slider is set.
+      // where the Floor spacing slider is set.
       const slabWZ = 18/_ovFG;
       // Dynamic viewBox: expand to fit all floors.
       // Vertical: expand upward for tall floor stacks.
@@ -1282,6 +1252,9 @@ export function renderClassic(ctx){
       // the first build, every rebuild in place (Outdoor, Gap, L/R, a floor)
       // tracked nothing and fell back to the heuristic box, which cut the top
       // floor off.
+      _isoBBFrozen = false;
+      // Each build tracks the building again: a frame frozen by the first build kept every
+      // later build's box empty, so a wider floor spacing was framed by the fallback box (T0389).
       _isoBBFrozen = false;
       // The frame. Content decides, both axes: the tracked extent of what was
       // drawn plus a pad, the heuristic box only as the fallback for a build
@@ -1980,8 +1953,10 @@ export function renderClassic(ctx){
             g += `<circle cx="${bx}" cy="${by}" r="${_bf(20)}" fill="none" stroke="${confColor}" stroke-width="1.5" stroke-dasharray="6,3" opacity="0.5"/>`;
           }
         }
-        g += `<circle cx="${bx}" cy="${by}" r="${_bf(16)}" fill="${BEACON_CLR}" opacity="${glowOp}"/>`;
-        g += `<circle cx="${bx}" cy="${by}" r="${_bf(11)}" fill="${BEACON_CLR}" stroke="#071008" stroke-width="1.5" opacity="${dotOp}"/>`;
+        // A pinned beacon's dot is the pin colour of every map (views/map_marks.js, T0389).
+        const dotClr = o._pinned ? PIN_FILL : BEACON_CLR;
+        g += `<circle cx="${bx}" cy="${by}" r="${_bf(16)}" fill="${dotClr}" opacity="${glowOp}"/>`;
+        g += `<circle cx="${bx}" cy="${by}" r="${_bf(11)}" fill="${dotClr}" stroke="#071008" stroke-width="1.5" opacity="${dotOp}"/>`;
         g += `<circle cx="${bx}" cy="${by}" r="${_bf(3.5)}" fill="#071008" opacity="0.7"/>`;
         // The name plate is a share of the MAP, not a fixed 140 units.
         //
@@ -2169,7 +2144,7 @@ export function renderClassic(ctx){
     outer.style.cssText = "margin-bottom:16px";
 
     const focusLbl = document.createElement("span");
-    focusLbl.style.cssText = "font-size:12px;color:#94a3b8;min-width:80px;display:inline-block";
+    focusLbl.style.cssText = "font-size:12px;color:var(--ps-muted);min-width:80px;display:inline-block";
     focusLbl.textContent = _getFocusLbl(ctx.state._overviewIsoFocusIdx);
 
     const focusSlider = document.createElement("input");
@@ -2260,7 +2235,7 @@ export function renderClassic(ctx){
     // Percent, not px, so it holds its proportion on any screen. Raise it if
     // the map feels cramped against the edges.
     const MAP_SIDE_PAD_PCT = 2;
-    isoDiv.style.cssText = "overflow:auto;border-radius:8px;background:#071008;padding:8px " + MAP_SIDE_PAD_PCT + "%";
+    isoDiv.style.cssText = "overflow:auto;border-radius:8px;background:var(--ps-ground);padding:8px " + MAP_SIDE_PAD_PCT + "%";
     // For screen readers: the map is a figure, described by who is in which
     // room (panel.js _updateMapText, a box no one sees). Nothing drawn changes.
     isoDiv.setAttribute("role", "figure");
@@ -2388,7 +2363,7 @@ export function renderClassic(ctx){
     // Initial load: show loading placeholder, defer heavy SVG build until DOM is ready
     // Set a flag so the 5s poll doesn't clobber us before the first build finishes
     ctx.state._isoBuildPending = true;
-    isoDiv.innerHTML = `<div style="text-align:center;padding:60px 0;color:#52b788;font-size:13px">${t("Drawing the tilted map…")}</div>`;
+    isoDiv.innerHTML = `<div style="text-align:center;padding:60px 0;color:var(--ps-text-accent);font-size:13px">${t("Drawing the tilted map…")}</div>`;
     _isoProgressFill.style.transition = "none";
     _isoProgressFill.style.width = "40%";
     _isoProgressFill.style.background = "#a855f7";
@@ -2396,7 +2371,7 @@ export function renderClassic(ctx){
     // Hover info overlay — upper-left corner of the map
     const isoTipEl = document.createElement("div");
     isoTipEl.style.cssText = "position:absolute;top:8px;left:8px;background:rgba(7,16,8,0.92);" +
-      "border:1px solid #2d6a4f;border-radius:8px;padding:6px 10px;font-size:11px;color:#a7f3d0;" +
+      "border:1px solid var(--ps-pine-line);border-radius:8px;padding:6px 10px;font-size:11px;color:var(--ps-text-mint);" +
       "pointer-events:none;white-space:pre-line;max-width:min(260px,calc(100vw - 40px));z-index:5;display:none;" +
       "font-family:ui-monospace,SFMono-Regular,Consolas,monospace;line-height:1.5";
     isoWrap.appendChild(isoDiv);
@@ -2483,21 +2458,11 @@ export function renderClassic(ctx){
       const objsInRoom = allObjects.filter(o=>_presentInRoom(ctx,o,room));
       ovRoomRows.push({ room, floor: flLbl, count: objsInRoom.length, objects: objsInRoom });
     }
-    ovRoomRows.sort((a,b)=>a.room.localeCompare(b.room));
 
     if(ovRoomRows.length){
-      const thStyle = "padding:5px 8px;color:#94a3b8;font-weight:500;text-align:left";
-      const tbl = el("table",{style:"width:100%;border-collapse:collapse;font-size:13px"},[
-        el("thead",{},el("tr",{style:"border-bottom:1px solid #1b3526"},[
-          el("th",{style:thStyle+";width:24px"}),
-          el("th",{style:thStyle},t("Room")),
-          el("th",{style:thStyle},t("Floor")),
-          el("th",{style:thStyle},t("Objects")),
-        ])),
-      ]);
-      const tbody2 = document.createElement("tbody");
+      const thStyle = "padding:5px 8px;color:var(--ps-muted);font-weight:500;text-align:left";
       const roomColorFn2 = ctx.helpers.roomColor;
-      for(const rr of ovRoomRows){
+      const ovRoomRow = (rr)=>{
         const color = roomColorFn2(rr.room);
         const hasFollowed = rr.objects.some(o=> ctx.actions.followedHas(o.address||"") || ctx.actions.followedHas(o.entity_id||""));
         // Build object summary chips
@@ -2515,27 +2480,35 @@ export function renderClassic(ctx){
           }
           objChips.appendChild(chip);
         }
-        if(rr.objects.length > 6) objChips.appendChild(el("span",{style:"font-size:10px;color:#64748b"}, `+${rr.objects.length-6}`));
+        if(rr.objects.length > 6) objChips.appendChild(el("span",{style:"font-size:10px;color:var(--ps-faint)"}, `+${rr.objects.length-6}`));
 
         const roomCell = el("td",{style:"padding:5px 8px"},[
-          el("span",{style:"font-weight:600;color:#e2e8f0"}, rr.room),
-          hasFollowed ? el("span",{style:"margin-left:6px;font-size:10px;color:#fbbf24;font-weight:700"}, "\u25C9 " + t("tracked")) : null,
+          el("span",{style:"font-weight:600;color:var(--ps-text)"}, rr.room),
+          hasFollowed ? el("span",{style:"margin-left:6px;font-size:10px;color:var(--ps-text-warn);font-weight:700"}, "\u25C9 " + t("tracked")) : null,
         ].filter(Boolean));
 
         const tr2 = el("tr",{style:"border-bottom:1px solid #0f2017;cursor:pointer"},[
           el("td",{style:"padding:5px 8px"},el("span",{style:`display:inline-block;width:14px;height:14px;border-radius:50%;background:${color};vertical-align:middle`})),
           roomCell,
-          el("td",{style:"padding:5px 8px;color:#94a3b8"}, rr.floor),
+          el("td",{style:"padding:5px 8px;color:var(--ps-muted)"}, rr.floor),
           el("td",{style:"padding:5px 8px"}, [
-            el("span",{style:"color:#94a3b8"}, rr.count ? String(rr.count) : ""),
+            el("span",{style:"color:var(--ps-muted)"}, rr.count ? String(rr.count) : ""),
             objChips,
           ]),
         ]);
         tr2.addEventListener("click",()=>ctx.actions.showRoomDetail(rr.room));
-        tbody2.appendChild(tr2);
-      }
-      tbl.appendChild(tbody2);
-      roomListPanel.appendChild(tbl);
+        return tr2;
+      };
+      // By room name, as the room lists on other pages (views/data_table.js, T0389).
+      roomListPanel.appendChild(DT.sortableTable({ el, id: "overview-room-list", rows: ovRoomRows, row: ovRoomRow,
+        attrs: { style: "width:100%;border-collapse:collapse;font-size:13px" },
+        defaultSort: { key: "room", dir: "asc" },
+        columns: [
+          { key: "colour", label: "", attrs: { style: thStyle + ";width:24px" } },
+          { key: "room", label: t("Room"), get: (rr) => rr.room, attrs: { style: thStyle } },
+          { key: "floor", label: t("Floor"), get: (rr) => rr.floor, attrs: { style: thStyle } },
+          { key: "count", label: t("Objects"), get: (rr) => rr.count, type: "num", first: "desc", attrs: { style: thStyle } },
+        ] }));
     } else {
       const msg = document.createElement("div");
       msg.className = "muted"; msg.style.cssText = "font-size:12px;padding:8px";
@@ -2555,12 +2528,12 @@ export function renderClassic(ctx){
       roomListPanel.style.display = ctx.state._overviewShowRoomList ? "block" : "none";
     });
 
-    // Spacing sliders (Gap, L/R below) share this debounce timer — see the
+    // The Floor spacing and L/R sliders share this debounce timer — see the
     // comment on ovGapSlider's own "input" handler.
     let _ovGapDebounce = null;
-    // Spacing slider
+    // Floor spacing slider
     const ovGapLbl = document.createElement("span");
-    ovGapLbl.style.cssText = "font-size:11px;color:#94a3b8;min-width:36px;display:inline-block;text-align:right";
+    ovGapLbl.style.cssText = "font-size:11px;color:var(--ps-muted);min-width:36px;display:inline-block;text-align:right";
     ovGapLbl.textContent = String(ctx.state._overviewFloorGap);
     const ovGapSlider = document.createElement("input");
     // The same spacings as the Atlas's fit (atlas_fit.js SPACING and SIDEWAYS), so Fit to screen's answer is a slider value.
@@ -2593,7 +2566,7 @@ export function renderClassic(ctx){
 
     // L/R horizontal offset slider
     const ovHorizLbl = document.createElement("span");
-    ovHorizLbl.style.cssText = "font-size:11px;color:#94a3b8;min-width:36px;display:inline-block;text-align:right";
+    ovHorizLbl.style.cssText = "font-size:11px;color:var(--ps-muted);min-width:36px;display:inline-block;text-align:right";
     ovHorizLbl.textContent = String(ctx.state._overviewHorizGap);
     const ovHorizSlider = document.createElement("input");
     ovHorizSlider.type="range"; ovHorizSlider.min="-520"; ovHorizSlider.max="520"; ovHorizSlider.step="10";
@@ -2625,7 +2598,7 @@ export function renderClassic(ctx){
     };
     const floorUnit = _ctrlUnit();
     const floorLbl = document.createElement("span");
-    floorLbl.style.cssText = "color:#94a3b8";
+    floorLbl.style.cssText = "color:var(--ps-muted)";
     floorLbl.textContent = t("Floor:");
     floorUnit.appendChild(floorLbl);
     // Step buttons (gap #18, best-in-class roadmap) — the practical benefit
@@ -2645,17 +2618,17 @@ export function renderClassic(ctx){
     };
     const floorPrevBtn = document.createElement("button");
     floorPrevBtn.className = "btn inline";
-    floorPrevBtn.style.cssText = "padding:1px 6px;font-size:11px;color:#94a3b8";
+    floorPrevBtn.style.cssText = "padding:1px 6px;font-size:11px;color:var(--ps-muted)";
     floorPrevBtn.textContent = "◀";
     floorPrevBtn.title = t("Previous floor");
     floorPrevBtn.addEventListener("click", () => _stepFloor(-1));
     floorUnit.appendChild(floorPrevBtn);
     focusSlider.style.cssText = "width:90px;accent-color:#52b788;vertical-align:middle;cursor:pointer";
-    focusLbl.style.cssText = "color:#94a3b8;min-width:60px;display:inline-block";
+    focusLbl.style.cssText = "color:var(--ps-muted);min-width:60px;display:inline-block";
     floorUnit.appendChild(focusSlider);
     const floorNextBtn = document.createElement("button");
     floorNextBtn.className = "btn inline";
-    floorNextBtn.style.cssText = "padding:1px 6px;font-size:11px;color:#94a3b8";
+    floorNextBtn.style.cssText = "padding:1px 6px;font-size:11px;color:var(--ps-muted)";
     floorNextBtn.textContent = "▶";
     floorNextBtn.title = t("Next floor");
     floorNextBtn.addEventListener("click", () => _stepFloor(1));
@@ -2665,7 +2638,7 @@ export function renderClassic(ctx){
     // areas that are not a storey of the building.
     const ovOutBtn = document.createElement("button");
     ovOutBtn.className = "btn inline";
-    const _outStyle = (on) => `padding:1px 6px;font-size:11px;margin-left:4px;${on ? "background:#0f2a1a;border-color:#4ade80;color:#a7f3d0;font-weight:700" : "color:#94a3b8"}`;
+    const _outStyle = (on) => `padding:1px 6px;font-size:11px;margin-left:4px;${on ? "background:#0f2a1a;border-color:#4ade80;color:var(--ps-text-mint);font-weight:700" : "color:var(--ps-muted)"}`;
     const _outLabel = (on) => on ? t("Outdoor ON") : t("Outdoor");
     ovOutBtn.style.cssText = _outStyle(ctx.state._overviewShowOutdoor);
     ovOutBtn.textContent = _outLabel(ctx.state._overviewShowOutdoor);
@@ -2680,8 +2653,8 @@ export function renderClassic(ctx){
     ctrlRow.appendChild(ovOutBtn);
     // Spacing
     const ovSpacingLbl = document.createElement("span");
-    ovSpacingLbl.style.cssText = "color:#94a3b8;margin-left:4px";
-    ovSpacingLbl.textContent = t("Gap:");
+    ovSpacingLbl.style.cssText = "color:var(--ps-muted);margin-left:4px";
+    ovSpacingLbl.textContent = t("Floor spacing:");
     const gapUnit = _ctrlUnit();
     gapUnit.appendChild(ovSpacingLbl);
     ovGapSlider.style.cssText = "width:70px;accent-color:#52b788;vertical-align:middle;cursor:pointer";
@@ -2689,7 +2662,7 @@ export function renderClassic(ctx){
     gapUnit.appendChild(ovGapLbl);
     // L/R
     const ovLRLbl = document.createElement("span");
-    ovLRLbl.style.cssText = "color:#94a3b8;margin-left:4px";
+    ovLRLbl.style.cssText = "color:var(--ps-muted);margin-left:4px";
     ovLRLbl.textContent = t("L/R:");
     const lrUnit = _ctrlUnit();
     lrUnit.appendChild(ovLRLbl);
@@ -2698,7 +2671,7 @@ export function renderClassic(ctx){
     lrUnit.appendChild(ovHorizLbl);
     // Save button — persists all three slider values to settings store
     const ovSaveLbl = document.createElement("span");
-    ovSaveLbl.style.cssText = "color:#94a3b8;min-width:40px";
+    ovSaveLbl.style.cssText = "color:var(--ps-muted);min-width:40px";
     const ovSaveBtn = document.createElement("button");
     ovSaveBtn.className = "btn inline";
     ovSaveBtn.style.cssText = "padding:1px 6px;font-size:11px";
@@ -2747,7 +2720,7 @@ export function renderClassic(ctx){
     ovFitBtn.className = "btn inline";
     ovFitBtn.style.cssText = "padding:1px 6px;font-size:11px";
     ovFitBtn.setAttribute("data-ov-fit", "");
-    ovFitBtn.title = t("Set Gap and L/R so the whole house is drawn as large as this screen allows; Save keeps it");
+    ovFitBtn.title = t("Set Floor spacing and L/R so the whole house is drawn as large as this screen allows; Save keeps it");
     ovFitBtn.textContent = t("Fit to screen");
     ovFitBtn.addEventListener("click", ()=>{
       if (!FIT) return;
@@ -2773,7 +2746,7 @@ export function renderClassic(ctx){
     // View-mode toggle — flip to the top-down overhead (2D) map.
     const ovTo2d = document.createElement("button");
     ovTo2d.className = "btn inline";
-    ovTo2d.style.cssText = "padding:1px 6px;font-size:11px;color:#94a3b8";
+    ovTo2d.style.cssText = "padding:1px 6px;font-size:11px;color:var(--ps-muted)";
     ovTo2d.textContent = "▣ " + t("Flat map");
     ovTo2d.title = t("Switch to the Flat map, seen from straight above");
     ovTo2d.addEventListener("click", async ()=>{
@@ -2785,7 +2758,7 @@ export function renderClassic(ctx){
 
     const ovPersistentBtn = document.createElement("button");
     ovPersistentBtn.className = "btn inline";
-    const _pinStyle = (on) => `padding:1px 6px;font-size:11px;${on ? "background:#7f1d1d;border-color:#ef4444;color:#fca5a5;font-weight:700" : "color:#94a3b8"}`;
+    const _pinStyle = (on) => `padding:1px 6px;font-size:11px;${on ? "background:var(--ps-alarm-fill);border-color:#ef4444;color:var(--ps-text-rose);font-weight:700" : "color:var(--ps-muted)"}`;
     ovPersistentBtn.style.cssText = _pinStyle(ctx.state._overviewPersistentPins);
     ovPersistentBtn.textContent = ctx.state._overviewPersistentPins ? t("Pins ON") : t("Pins");
     ovPersistentBtn.addEventListener("click", ()=>{
@@ -2800,7 +2773,7 @@ export function renderClassic(ctx){
 
     const ovWallsBtn = document.createElement("button");
     ovWallsBtn.className = "btn inline";
-    const _wallStyle = (on) => `padding:1px 6px;font-size:11px;${on ? "background:#1a1a2e;border-color:#6366f1;color:#a5b4fc;font-weight:700" : "color:#94a3b8"}`;
+    const _wallStyle = (on) => `padding:1px 6px;font-size:11px;${on ? "background:#1a1a2e;border-color:#6366f1;color:#a5b4fc;font-weight:700" : "color:var(--ps-muted)"}`;
     ovWallsBtn.style.cssText = _wallStyle(ctx.state._overviewShowWalls);
     ovWallsBtn.textContent = ctx.state._overviewShowWalls ? t("Walls ON") : t("Walls");
     ovWallsBtn.addEventListener("click", ()=>{
@@ -2816,7 +2789,7 @@ export function renderClassic(ctx){
     // tracking line" reads as clutter until asked for.
     const ovTrailsBtn = document.createElement("button");
     ovTrailsBtn.className = "btn inline";
-    const _trailStyle = (on) => `padding:1px 6px;font-size:11px;${on ? "background:#422006;border-color:#fbbf24;color:#fde68a;font-weight:700" : "color:#94a3b8"}`;
+    const _trailStyle = (on) => `padding:1px 6px;font-size:11px;${on ? "background:#422006;border-color:var(--ps-warn-line);color:var(--ps-text-sand);font-weight:700" : "color:var(--ps-muted)"}`;
     ovTrailsBtn.style.cssText = _trailStyle(ctx.state._overviewShowTrails);
     ovTrailsBtn.textContent = ctx.state._overviewShowTrails ? t("Trails ON") : t("Trails");
     ovTrailsBtn.addEventListener("click", ()=>{
@@ -2829,8 +2802,8 @@ export function renderClassic(ctx){
     ctrlRow.appendChild(ovTrailsBtn);
 
     // ── Radio Map + Distortion toggles (mutually exclusive) ────────────────
-    const _heatStyle = (on) => `padding:1px 6px;font-size:11px;${on ? "background:#2d1b4e;border-color:#a855f7;color:#d8b4fe;font-weight:700" : "color:#94a3b8"}`;
-    const _distStyle = (on) => `padding:1px 6px;font-size:11px;${on ? "background:#431407;border-color:#f97316;color:#fdba74;font-weight:700" : "color:#94a3b8"}`;
+    const _heatStyle = (on) => `padding:1px 6px;font-size:11px;${on ? "background:#2d1b4e;border-color:#a855f7;color:#d8b4fe;font-weight:700" : "color:var(--ps-muted)"}`;
+    const _distStyle = (on) => `padding:1px 6px;font-size:11px;${on ? "background:#431407;border-color:#f97316;color:#fdba74;font-weight:700" : "color:var(--ps-muted)"}`;
     let _ovHeatBtn = null, _ovDistBtn = null;
     let _isoOverlayCtrl = null; // slider bar — toggled by _syncOverlayBtns
     let _heatLegendRefresh = null; // dBm legend in that bar — set once it exists
@@ -2893,7 +2866,7 @@ export function renderClassic(ctx){
       const isoOverlayCtrl = _isoOverlayCtrl;
       isoOverlayCtrl.classList.add("ov-wall-hide");   // the heatmap's gain and contrast: setting up, not on a wall
       isoOverlayCtrl.style.cssText = (ctx.state._overviewShowHeatmap || ctx.state._overviewShowDistortion)
-        ? "display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;padding:6px 10px;background:#0a1a12;border:1px solid #1a4228;border-radius:8px"
+        ? "display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;padding:6px 10px;background:var(--ps-night);border:1px solid var(--ps-moss-line);border-radius:8px"
         : "display:none";
 
       const _mkSlider = (label, min, max, value, color, width) => {
@@ -2914,7 +2887,7 @@ export function renderClassic(ctx){
 
       const iSaveBtn = document.createElement("button");
       iSaveBtn.className = "btn inline";
-      iSaveBtn.style.cssText = "font-size:10px;padding:2px 8px;color:#52b788;border-color:#2d6a4f";
+      iSaveBtn.style.cssText = "font-size:10px;padding:2px 8px;color:var(--ps-text-accent);border-color:var(--ps-pine-line)";
       iSaveBtn.textContent = t("Save");
       iSaveBtn.addEventListener("click", async () => {
         try {
@@ -2930,13 +2903,13 @@ export function renderClassic(ctx){
 
       // Loading progress bar for overlay rendering
       const progressBar = document.createElement("div");
-      progressBar.style.cssText = "width:60px;height:4px;background:#1a2e1e;border-radius:2px;overflow:hidden;flex-shrink:0";
+      progressBar.style.cssText = "width:60px;height:4px;background:var(--ps-fern);border-radius:2px;overflow:hidden;flex-shrink:0";
       const progressFill = document.createElement("div");
-      progressFill.style.cssText = "width:0;height:100%;background:#52b788;border-radius:2px;transition:width 0.3s";
+      progressFill.style.cssText = "width:0;height:100%;background:var(--ps-accent-fill);border-radius:2px;transition:width 0.3s";
       progressBar.appendChild(progressFill);
 
       const statusLbl = document.createElement("span");
-      statusLbl.style.cssText = "font-size:10px;color:#64748b;min-width:40px";
+      statusLbl.style.cssText = "font-size:10px;color:var(--ps-faint);min-width:40px";
       statusLbl.textContent = "";
 
       const _showProgress = (pct, text) => {
@@ -2999,9 +2972,9 @@ export function renderClassic(ctx){
       const legendWrap = document.createElement("span");
       legendWrap.style.cssText = "display:none;align-items:center;gap:5px;margin-left:4px";
       const legendLo = document.createElement("span");
-      legendLo.style.cssText = "font-size:10px;color:#94a3b8;font-variant-numeric:tabular-nums";
+      legendLo.style.cssText = "font-size:10px;color:var(--ps-muted);font-variant-numeric:tabular-nums";
       const legendBar = document.createElement("span");
-      legendBar.style.cssText = "display:inline-block;width:96px;height:8px;border-radius:4px;border:1px solid #1a4228";
+      legendBar.style.cssText = "display:inline-block;width:96px;height:8px;border-radius:4px;border:1px solid var(--ps-moss-line)";
       const legendHi = document.createElement("span");
       legendHi.style.cssText = legendLo.style.cssText;
       legendWrap.append(legendLo, legendBar, legendHi);
@@ -3097,7 +3070,7 @@ export function renderClassic(ctx){
     const extraH = unassignedRadios.length ? BH * 0.6 + GAP : 0;
     const PALETTE = ["#52b788","#4caf50","#43a047","#388e3c","#66bb6a","#81c784","#a5d6a7","#2e7d32"];
 
-    const _esc = s => String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+    const _esc = escHtml;
 
     let s = `<svg viewBox="0 0 ${svgW} ${svgH + extraH}" xmlns="http://www.w3.org/2000/svg" width="100%" style="display:block;font-family:system-ui,sans-serif">`;
     s += `<rect width="${svgW}" height="${svgH + extraH}" fill="#071008" rx="8"/>`;
@@ -3150,14 +3123,14 @@ export function renderClassic(ctx){
 
       // Bottom summary
       const rc = roomRadios.length, oc = roomObjs.length;
-      const sumTxt = [rc ? tn(rc, "{n} radio", "{n} radios") : "", oc ? tn(oc, "{n} obj", "{n} objs") : ""].filter(Boolean).join(" · ") || t("no devices");
+      const sumTxt = [rc ? tn(rc, "{n} receiver", "{n} receivers") : "", oc ? tn(oc, "{n} obj", "{n} objs") : ""].filter(Boolean).join(" · ") || t("no devices");
       s += `<text x="${x + BW - 8}" y="${y + BH - 7}" text-anchor="end" fill="${color}77" font-size="10">${_esc(sumTxt)}</text>`;
     });
 
     // Unassigned radios row
     if(unassignedRadios.length){
       const uy = svgH + GAP;
-      s += `<text x="${PX}" y="${uy + 14}" fill="#94a3b8" font-size="12" font-weight="600">${_esc(t("Radios not yet assigned to an HA area"))}</text>`;
+      s += `<text x="${PX}" y="${uy + 14}" fill="#94a3b8" font-size="12" font-weight="600">${_esc(t("Receivers not yet assigned to an HA area"))}</text>`;
       unassignedRadios.slice(0,6).forEach((r, ri) => {
         const rx = PX + 20 + ri * 140, ry = uy + 42;
         const rName = (r.display_name || r.name || r.source || t("Unknown")).substring(0, 16);
@@ -3221,7 +3194,7 @@ export function renderClassic(ctx){
     wrap.innerHTML = s;
     if(fp.name){
       const lbl = document.createElement("div");
-      lbl.style.cssText = "color:#94a3b8;font-size:11px;margin-top:4px;text-align:center";
+      lbl.style.cssText = "color:var(--ps-muted);font-size:11px;margin-top:4px;text-align:center";
       lbl.textContent = fp.name;
       wrap.appendChild(lbl);
     }
@@ -3282,7 +3255,7 @@ export function renderClassic(ctx){
     }
 
     const cancelBtn = el("button",{style:
-      "background:#991b1b;color:#fecaca;border:1px solid #b91c1c;border-radius:4px;" +
+      "background:#991b1b;color:var(--ps-text-blush);border:1px solid #b91c1c;border-radius:4px;" +
       "padding:3px 12px;font-size:11px;font-weight:600;cursor:pointer;margin-left:12px"
     }, t("Resume Normal"));
     cancelBtn.addEventListener("click", async () => {
@@ -3306,9 +3279,9 @@ export function renderClassic(ctx){
       "animation:padspan-suspend-pulse 2s ease-in-out infinite"
     },[
       el("span",{style:"font-size:16px;animation:padspan-suspend-dot 1s ease-in-out infinite"}, "\u26a0"),
-      el("span",{style:"color:#fbbf24;font-weight:700;font-size:13px;letter-spacing:0.3px"},
+      el("span",{style:"color:var(--ps-text-warn);font-weight:700;font-size:13px;letter-spacing:0.3px"},
         t("DATABASES SUSPENDED")),
-      el("span",{"data-suspend-countdown":"1",style:"color:#fde68a;font-size:12px;font-weight:400"},
+      el("span",{"data-suspend-countdown":"1",style:"color:var(--ps-text-sand);font-size:12px;font-weight:400"},
         _countdown),
       cancelBtn,
     ]);
@@ -3316,11 +3289,11 @@ export function renderClassic(ctx){
 
   // ── Positioning Diagnostics panel ────────────────────────────────────
   const _buildDiagPanel = () => {
-    const wrap = el("div",{class:"card",style:"border-color:#2d4a38"});
+    const wrap = el("div",{class:"card",style:"border-color:var(--ps-sage-line)"});
     const hdr = el("div",{style:"display:flex;align-items:center;gap:8px;cursor:pointer"});
-    const arrow = el("span",{style:"font-size:11px;color:#52b788;transition:transform .2s"},"\u25B6");
+    const arrow = el("span",{style:"font-size:11px;color:var(--ps-text-accent);transition:transform .2s"},"\u25B6");
     hdr.appendChild(arrow);
-    hdr.appendChild(el("span",{style:"font-weight:700;font-size:13px;color:#52b788"},t("Positioning Diagnostics")));
+    hdr.appendChild(el("span",{style:"font-weight:700;font-size:13px;color:var(--ps-text-accent)"},t("Positioning Diagnostics")));
     hdr.appendChild(el("span",{class:"muted",style:"font-size:11px;flex:1"},t("Tap to load")));
     wrap.appendChild(hdr);
     const body = el("div",{style:"display:none;margin-top:8px"});
@@ -3335,7 +3308,7 @@ export function renderClassic(ctx){
         const devices = res.devices || [];
         if (!devices.length) { body.textContent = t("No labelled devices found."); return; }
         body.textContent = "";
-        const pre = el("pre",{style:"font-size:11px;color:#e2e8f0;background:#071008;padding:10px;border-radius:6px;overflow-x:auto;white-space:pre-wrap;max-height:400px;overflow-y:auto;user-select:all;cursor:text"});
+        const pre = el("pre",{style:"font-size:11px;color:var(--ps-text);background:var(--ps-ground);padding:10px;border-radius:6px;overflow-x:auto;white-space:pre-wrap;max-height:400px;overflow-y:auto;user-select:all;cursor:text"});
         const lines = [];
         // System health summary
         const st = res.stats || {};
@@ -3343,8 +3316,8 @@ export function renderClassic(ctx){
         const ag = res.all_room_geometry || {};
         const agKeys = Object.keys(ag);
         lines.push(`=== PadSpan Positioning Diagnostics ===`);
-        lines.push(`BLE: ${seed.method||"?"} | ${seed.scanner_count||0} scanners | ${st.active||0} active devices of ${st.total||0}`);
-        lines.push(`Scanner positions: ${res.scanner_positions||0} | Room polygons: ${agKeys.length} | Spatial OK: ${st.spatial_ok||0} | OUTSIDE_ALL: ${st.outside_all||0}`);
+        lines.push(`BLE: ${seed.method||"?"} | ${seed.scanner_count||0} receivers | ${st.active||0} active devices of ${st.total||0}`);
+        lines.push(`Receiver positions: ${res.scanner_positions||0} | Room polygons: ${agKeys.length} | Spatial OK: ${st.spatial_ok||0} | OUTSIDE_ALL: ${st.outside_all||0}`);
         if (seed.error) lines.push(`BLE ERROR: ${seed.error}`);
         lines.push("");
         // Per device: decision chain
@@ -3364,7 +3337,7 @@ export function renderClassic(ctx){
           }
           // Line 4: top scanners
           const top = (d.scanners || []).map(s => `${s.room}=${s.rssi}[${s.floor}]`).join(", ");
-          lines.push(`  scanners(${d.ema_count}/${d.ema_with_pos}pos): ${top}`);
+          lines.push(`  receivers(${d.ema_count}/${d.ema_with_pos}pos): ${top}`);
           // Line 5: vote window
           if (d.votes && d.votes.length) {
             // Abbreviate room names for compactness
@@ -3459,287 +3432,6 @@ export function renderClassic(ctx){
     ]);
     if(mapEl) mapCard.appendChild(mapEl);
 
-    // Companion phone discovery (basic mode) — collapsed by default
-    const basicCompanionCard = el("div",{class:"card",style:"border-color:#2563eb"});
-    if (dataMode === "live") {
-      // Collapsed header row — click to expand
-      const _phoneHdr = el("div",{style:"display:flex;align-items:center;gap:8px;cursor:pointer"});
-      const _phoneArrow = el("span",{style:"font-size:11px;color:#60a5fa;transition:transform .2s"}, "\u25B6");
-      _phoneHdr.appendChild(_phoneArrow);
-      _phoneHdr.appendChild(el("span",{style:"font-weight:600;font-size:13px;color:#60a5fa"}, t("Track Your Phone")));
-      _phoneHdr.appendChild(el("span",{class:"muted",style:"font-size:11px;flex:1"}, t("Tap to expand")));
-      _phoneHdr.appendChild(helpBtn("phone_tracking"));
-      basicCompanionCard.appendChild(_phoneHdr);
-      const _phoneBody = el("div",{style:"display:none;margin-top:8px"});
-      basicCompanionCard.appendChild(_phoneBody);
-      _phoneHdr.addEventListener("click", () => {
-        const open = _phoneBody.style.display !== "none";
-        _phoneBody.style.display = open ? "none" : "block";
-        _phoneArrow.style.transform = open ? "" : "rotate(90deg)";
-        _phoneHdr.querySelector(".muted").textContent = open ? t("Tap to expand") : "";
-      });
-      // Before any room is drawn (Who's where now above), it starts open:
-      // tracking a phone is the next thing a new house does.
-      if (whosWhere || ctx.state._trackPhoneOpen) _phoneHdr.click();   // _trackPhoneOpen: Setup's phone step sent them here
-      const _bLoadMsg = el("div",{class:"muted",style:"font-size:12px"}, t("Discovering phones..."));
-      _phoneBody.appendChild(_bLoadMsg);
-      (async () => {
-        try {
-          const res = await ctx.actions.wsCall("padspan_ha/companion_discover", {});
-          const phones = res.phones || [];
-          if (!phones.length) {
-            _bLoadMsg.textContent = iphoneGuideOn(ctx.state.settings) ? noPhonesText()
-              : t("No phones detected. Enable the HA Companion App with BLE Transmitter.");
-            _bLoadMsg.style.color = "#64748b";
-            return;
-          }
-
-          _bLoadMsg.textContent = t("Phones with the HA Companion App. Track or unfollow below.");
-
-          for (const phone of phones) {
-            const row = document.createElement("div");
-            row.style.cssText = "display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:6px;background:#071008;margin-bottom:6px";
-
-            // Name + status
-            const info = document.createElement("div");
-            info.style.cssText = "flex:1;min-width:0";
-            const nameEl = document.createElement("div");
-            nameEl.style.cssText = "font-weight:600;font-size:13px;color:#e2e8f0";
-            nameEl.textContent = phone.device_name || t("Phone");
-            info.appendChild(nameEl);
-            const meta = document.createElement("div");
-            meta.style.cssText = "font-size:11px;color:#64748b;margin-top:2px";
-            const parts = [];
-            if (phone.is_disabled) parts.push(t("Entity disabled"));
-            else if (phone.is_transmitting) parts.push(t("BLE active"));
-            else parts.push(t("BLE: {state}", { state: phone.state || t("off") }));
-            if (!phone.is_disabled) parts.push(phone.is_visible ? t("visible") : t("not seen"));
-            if (phone.is_followed) parts.push(t("tracked"));
-            if (phone.existing_label) parts.push(phone.existing_label);
-            parts.push(phone.has_irk ? "IRK \u2713" : t("no IRK"));
-            meta.textContent = parts.join(" · ");
-            info.appendChild(meta);
-            // The Companion app's own transmitter settings, when they are too weak.
-            const weak = transmitterAdvice(phone.attributes);
-            if (weak) info.appendChild(el("div", { "data-phone-weak": "", style: "font-size:11px;color:#f59e0b;margin-top:3px;line-height:1.4" }, weak));
-
-            // IRK section — add button or show status
-            if (!phone.has_irk && !phone.is_disabled) {
-              const irkRow = document.createElement("div");
-              irkRow.style.cssText = "margin-top:4px;display:flex;align-items:center;gap:6px;flex-wrap:wrap";
-
-              const irkHint = document.createElement("span");
-              irkHint.style.cssText = "font-size:10px;color:#f59e0b";
-              irkHint.textContent = t("No IRK") + " \u2014 ";
-              irkRow.appendChild(irkHint);
-
-              const addIrkBtn = document.createElement("button");
-              addIrkBtn.style.cssText = "font-size:10px;padding:2px 8px;border-radius:3px;cursor:pointer;border:1px solid #2563eb;background:#1e3a5f;color:#93c5fd";
-              addIrkBtn.textContent = t("Add IRK");
-
-              const irkInput = document.createElement("input");
-              irkInput.type = "text";
-              irkInput.placeholder = t("Paste IRK (hex or base64)");
-              // "Save unverified" is for the key it was offered for: an edited key is checked again.
-              irkInput.addEventListener("input", () => { if (irkSaveBtn._force || irkSaveBtn._tie || irkSaveBtn._dead) { irkSaveBtn._force = false; irkSaveBtn._tie = false; irkSaveBtn._dead = false; irkSaveBtn.disabled = false; irkSaveBtn.textContent = t("Save"); irkSaveBtn.style.color = "#4ade80"; irkSaveBtn.style.borderColor = "#16a34a"; } });
-              irkInput.style.cssText = "font-size:10px;padding:2px 6px;background:#071008;color:#e2e8f0;border:1px solid #2d4a38;border-radius:3px;width:220px;box-sizing:content-box;display:none;font-family:monospace";
-
-              const irkSaveBtn = document.createElement("button");
-              irkSaveBtn.style.cssText = "font-size:10px;padding:2px 8px;border-radius:3px;cursor:pointer;border:1px solid #16a34a;background:#052e16;color:#4ade80;display:none";
-              irkSaveBtn.textContent = t("Save");
-
-              const keyF = _rowKeyFields(ctx, phone);
-              addIrkBtn.addEventListener("click", (e) => {
-                e.stopPropagation();
-                addIrkBtn.style.display = "none";
-                irkInput.style.display = "inline";
-                irkSaveBtn.style.display = "inline";
-                if (keyF) keyF.node.style.display = "inline-flex";
-                irkInput.focus();
-              });
-
-              irkSaveBtn.addEventListener("click", async (e) => {
-                e.stopPropagation();
-                const irk = irkInput.value.trim();
-                if (!irk) return;
-                irkSaveBtn.textContent = t("Saving...");
-                irkSaveBtn.disabled = true;
-                try {
-                  let why = "";
-                  if (keyF) why = await _rowKeySave(ctx, phone, keyF, irk, irkSaveBtn._force === true, irkSaveBtn._tie === true);
-                  else await ctx.actions.wsCall("padspan_ha/irk_add", {
-                    name: phone.device_name || "Phone",
-                    irk_hex: irk,
-                    force: irkSaveBtn._force === true,
-                  });
-                  irkRow.innerHTML = "";
-                  const ok = document.createElement("span");
-                  ok.style.cssText = "font-size:10px;color:#4ade80";
-                  ok.textContent = "\u2713 " + t("IRK saved — tracking will activate within 60 seconds") + (why ? " " + why : "");
-                  irkRow.appendChild(ok);
-                } catch (err) {
-                  irkSaveBtn.textContent = t("Error");
-                  irkSaveBtn.style.color = "#f87171";
-                  irkSaveBtn.style.borderColor = "#dc2626";
-                  const errMsg = ctx.helpers.errorText(err);
-                  const errDiv = document.createElement("div");
-                  errDiv.style.cssText = "font-size:10px;color:#f87171;width:100%;margin-top:2px";
-                  errDiv.textContent = errMsg;
-                  irkRow.appendChild(errDiv);
-                  irkSaveBtn.disabled = false;
-                  // A phone asleep or away can't be checked against live traffic; the
-                  // backend asks for "save unverified", which Retry never sent.
-                  if (err && err.code === "unverified") { irkSaveBtn._force = true; irkSaveBtn.textContent = t("Save unverified"); }
-                  // A key PadSpan already has: this row's phone's only by the person's say (the steps' own button).
-                  else if (err && err.code === "duplicate" && keyF && phone.device_id) { irkSaveBtn._tie = true; irkSaveBtn.textContent = t("It's this phone's key"); }
-                  // Another phone's key: it stays that phone's, so nothing to press again until another key is typed.
-                  else if (err && err.code === "tied_elsewhere") { irkSaveBtn._tie = false; irkSaveBtn._dead = true; irkSaveBtn.disabled = true; irkSaveBtn.textContent = t("Save"); }
-                  else irkSaveBtn.textContent = t("Retry");
-                }
-              });
-
-              irkRow.appendChild(addIrkBtn);
-              if (keyF) irkRow.appendChild(keyF.node);
-              irkRow.appendChild(irkInput);
-              irkRow.appendChild(irkSaveBtn);
-
-              // Help text: an iPhone is followed by its key alone, so never "already tracked via iBeacon".
-              const helpText = document.createElement("div");
-              helpText.style.cssText = "font-size:10px;color:#64748b;width:100%;margin-top:2px;display:none";
-              helpText.textContent = isApplePhone(phone) ? iphoneKeyHelp() : t("IRK is optional — your phone is already tracked via iBeacon. For IRK (enhanced tracking), see Settings \u2192 Phone Tracking for extraction methods.");
-              irkRow.appendChild(helpText);
-              addIrkBtn.addEventListener("click", () => { helpText.style.display = "block"; });
-
-              info.appendChild(irkRow);
-            }
-            row.appendChild(info);
-
-            // Action button
-            const btn = document.createElement("button");
-            btn.className = "btn tiny";
-            btn.style.cssText = "white-space:nowrap;font-size:12px;padding:4px 14px";
-
-            // Helper to wire button as Track or Unfollow (allows toggling)
-            const _setTrack = () => {
-              btn.textContent = t("Track");
-              btn.style.color = "#60a5fa";
-              btn.style.borderColor = "#2563eb";
-              btn.disabled = false;
-              btn.onclick = async () => {
-                btn.disabled = true;
-                btn.textContent = t("Setting up...");
-                try {
-                  const r = await ctx.actions.wsCall("padspan_ha/companion_follow", {
-                    ibeacon_key: phone.ibeacon_key,
-                    device_name: phone.device_name,
-                    entity_id: phone.entity_id,
-                  });
-                  if (r.follow_key) {
-                    ctx.state.followedAddrs.add(r.follow_key);
-                    try { localStorage.setItem("padspan_followed", JSON.stringify([...ctx.state.followedAddrs])); } catch(e){}
-                  }
-                  if (r.verified_label && r.verified_followed) {
-                    phone.is_followed = true;
-                    meta.textContent = meta.textContent.replace(t("not tracked"), t("tracked"));
-                    _setUnfollow();
-                  } else {
-                    btn.textContent = t("Error — retry");
-                    btn.style.color = "#f87171";
-                    btn.disabled = false;
-                  }
-                } catch (e) {
-                  btn.textContent = t("Error — retry");
-                  btn.style.color = "#f87171";
-                  btn.disabled = false;
-                }
-              };
-            };
-            const _setUnfollow = () => {
-              btn.textContent = t("Unfollow");
-              btn.style.color = "#f87171";
-              btn.style.borderColor = "#7f1d1d";
-              btn.disabled = false;
-              btn.onclick = async () => {
-                if (!confirm(phone.device_name ? t("Stop tracking {name} and remove its label?", { name: phone.device_name }) : t("Stop tracking this phone and remove its label?"))) return;
-                btn.disabled = true;
-                btn.textContent = t("Removing...");
-                try {
-                  await ctx.actions.wsCall("padspan_ha/companion_unfollow", {
-                    ibeacon_key: phone.ibeacon_key,
-                    device_name: phone.device_name,
-                  });
-                  ctx.state.followedAddrs.delete(phone.ibeacon_key);
-                  ctx.state.followedAddrs.delete(phone.ibeacon_key.toUpperCase());
-                  try { localStorage.setItem("padspan_followed", JSON.stringify([...ctx.state.followedAddrs])); } catch(e){}
-                  phone.is_followed = false;
-                  meta.textContent = meta.textContent.replace(t("tracked"), t("not tracked"));
-                  _setTrack();
-                } catch (e) {
-                  btn.textContent = t("Error");
-                  btn.style.color = "#f87171";
-                  btn.disabled = false;
-                }
-              };
-            };
-
-            if (phone.state === "sensor_not_registered" && isApplePhone(phone)) {
-              // An iPhone: no BLE Transmitter exists for it, so the key reader's steps, or done once its key is linked.
-              meta.textContent = iphoneRowMeta(ctx, phone);
-              iphoneRowButton(ctx, phone, btn);
-            } else if (phone.state === "sensor_not_registered") {
-              // Phone is registered with HA but BLE Transmitter sensor isn't enabled
-              meta.textContent = (phone.model ? phone.model + " · " : "") + t("BLE Transmitter sensor not enabled");
-              btn.textContent = t("Setup");
-              btn.style.color = "#f59e0b";
-              btn.style.borderColor = "#92400e";
-              btn.addEventListener("click", () => {
-                alert(androidSetupAlert());
-              });
-            } else if (phone.is_disabled) {
-              btn.textContent = t("Enable & Track");
-              btn.style.color = "#f59e0b";
-              btn.style.borderColor = "#92400e";
-              btn.addEventListener("click", async () => {
-                btn.disabled = true;
-                btn.textContent = t("Enabling...");
-                try {
-                  await ctx.actions.wsCall("config/entity_registry/update", {
-                    entity_id: phone.entity_id,
-                    disabled_by: null,
-                  });
-                  // Also auto-follow so the notify command turns on BLE transmitter
-                  if (phone.ibeacon_key) {
-                    await ctx.actions.wsCall("padspan_ha/companion_follow", {
-                      ibeacon_key: phone.ibeacon_key,
-                      device_name: phone.device_name,
-                      entity_id: phone.entity_id,
-                    });
-                  }
-                  btn.textContent = t("Enabled — restart HA");
-                  btn.style.color = "#4ade80"; btn.style.borderColor = "#065f46";
-                  // A disabled phone is found with no iBeacon key, so the command is
-                  // only sent when there is one: say which happened.
-                  meta.textContent = phone.ibeacon_key ? t("Entity enabled & BLE command sent. Restart HA to complete.")
-                    : t("Entity enabled. Restart HA, then turn on the BLE Transmitter in the Companion app (or follow the phone here).");
-                } catch (e) {
-                  btn.textContent = t("Enable manually in HA");
-                  btn.style.color = "#f59e0b";
-                  btn.disabled = false;
-                }
-              });
-            } else if (phone.is_followed) {
-              _setUnfollow();
-            } else {
-              _setTrack();
-            }
-            row.appendChild(btn);
-            _phoneBody.appendChild(row);
-          }
-        } catch (e) { _bLoadMsg.textContent = t("Phone discovery error: {why}", { why: ctx.helpers.errorText(e) }); _bLoadMsg.style.color = "#f87171"; }
-      })();
-    } else {
-      basicCompanionCard.style.display = "none";
-    }
 
     // Basic mode quiet toggle
     const bQuietToggle = el("input",{type:"checkbox",style:"width:14px;height:14px;accent-color:#52b788;cursor:pointer;margin:0"});
@@ -3771,7 +3463,6 @@ export function renderClassic(ctx){
       whosWhere,
       summary,
       _buildDiagPanel(),
-      basicCompanionCard,
       mapCard,
     ].filter(Boolean));
     return section;
@@ -3801,8 +3492,8 @@ export function renderClassic(ctx){
         _quietMode ? null : el("button",{class:"btn", style:"width:auto", onclick: ()=>openObjectsList("unidentified")}, t("Unidentified ({n})", { n: liveLoading ? "--" : unidentifiedCount })),
       ].filter(Boolean)),
       unidentifiedCount > 0 ? el("div",{class:"ov-wall-hide",style:"margin-top:6px"},[
-        el("button",{class:"btn inline",style:"font-size:11px;color:#f87171;border-color:#7f1d1d", onclick: async function(){
-          if(!confirm(t("Clear all unidentified objects? Tagged and followed devices will be kept."))) return;
+        el("button",{class:"btn inline",style:"font-size:11px;color:var(--ps-text-bad);border-color:var(--ps-bad-line)", onclick: async function(){
+          if(!(await ask(ctx, { danger: true, yes: t("Clear unidentified"), text: t("Clear all unidentified objects? Tagged and followed devices will be kept.") }))) return;
           this.disabled = true; this.textContent = t("Clearing...");
           try {
             const r = await ctx.actions.wsCall("padspan_ha/objects_clear_history",{});
@@ -3815,18 +3506,18 @@ export function renderClassic(ctx){
     ]),
     el("div",{class:"card"},[
       el("div",{class:"ov-kpi"},[
-        el("div",{class:"k"}, t("Bluetooth radios")),
+        el("div",{class:"k"}, t("Bluetooth receivers")),
         el("div",{class:"v"}, liveLoading ? "--" : String(radiosCount)),
       ]),
       (!liveLoading && radioModeLabel)
-        ? el("div",{style:"margin-top:-2px;color:#94a3b8;font-size:12px",
-             title:t("Active radios transmit scan requests and read the replies. Passive radios only listen. Set per device in Settings → Devices & Services → ESPHome → Configure.")},
+        ? el("div",{style:"margin-top:-2px;color:var(--ps-muted);font-size:12px",
+             title:t("Active receivers transmit scan requests and read the replies. Passive receivers only listen. Set per device in Settings → Devices & Services → ESPHome → Configure.")},
             radioModeLabel)
         : null,
       el("div",{class:"row ov-wall-hide"},[
-        el("button",{class:"btn", style:"width:auto", onclick: openRadiosList}, t("View radios list")),
+        el("button",{class:"btn", style:"width:auto", onclick: openRadiosList}, t("View receivers list")),
       ]),
-      el("div",{style:"margin-top:8px;color:#94a3b8;font-size:12px"}, dataMode==="live" ? t("Live snapshot") : !modeKnown ? t("Connecting to Home Assistant…") : t("Sample data — switch to Live to see your real devices"))
+      el("div",{style:"margin-top:8px;color:var(--ps-muted);font-size:12px"}, dataMode==="live" ? t("Live snapshot") : !modeKnown ? t("Connecting to Home Assistant…") : t("Sample data — switch to Live to see your real devices"))
     ]),
     // Calibration status card
     (() => {
@@ -3853,35 +3544,35 @@ export function renderClassic(ctx){
           el("div",{class:"k"}, t("Calibration")),
           el("div",{class:"v",style:`color:${color}`}, t("{n} pts", { n: usable })),
         ]),
-        el("div",{style:"font-size:11px;color:#94a3b8;margin-top:4px"},
-          parts.join(" · ") + (cs.scanners ? " · " + tn(cs.scanners, "{n} scanner", "{n} scanners") : "") + (cs.maps ? " · " + tn(cs.maps, "{n} map", "{n} maps") : "")),
+        el("div",{style:"font-size:11px;color:var(--ps-muted);margin-top:4px"},
+          parts.join(" · ") + (cs.scanners ? " · " + tn(cs.scanners, "{n} receiver", "{n} receivers") : "") + (cs.maps ? " · " + tn(cs.maps, "{n} map", "{n} maps") : "")),
         el("div",{style:`font-size:11px;margin-top:4px;color:${color}`,title:algoTech},
           t("Positioning: {status}", { status: statusText })),
-        !storeOk ? el("div",{style:"font-size:11px;margin-top:4px;color:#f87171;font-weight:600"},
+        !storeOk ? el("div",{style:"font-size:11px;margin-top:4px;color:var(--ps-text-bad);font-weight:600"},
           t("CalibrationStore was not loaded at startup. Restart Home Assistant to turn on positioning from calibration points.")) : null,
-        empty > 0 ? el("div",{style:"font-size:11px;margin-top:4px;color:#f59e0b"},
+        empty > 0 ? el("div",{style:"font-size:11px;margin-top:4px;color:var(--ps-text-amber)"},
           tn(empty, "{n} point has no RSSI data — re-calibrate to fix", "{n} points have no RSSI data — re-calibrate to fix")) : null,
         // k-NN diagnostic: collapsible
         cs.source_overlap !== undefined ? (() => {
-          const diagWrap = el("div",{class:"ov-wall-hide",style:"font-size:10px;margin-top:6px;padding:6px;background:#071008;border:1px solid #1b3526;border-radius:4px;color:#94a3b8"});
+          const diagWrap = el("div",{class:"ov-wall-hide",style:"font-size:10px;margin-top:6px;padding:6px;background:var(--ps-ground);border:1px solid var(--ps-line);border-radius:4px;color:var(--ps-muted)"});
           const diagHdr = el("div",{style:"display:flex;align-items:center;gap:6px;cursor:pointer"});
-          const diagArrow = el("span",{style:"font-size:10px;color:#52b788;transition:transform .2s"}, "\u25B6");
+          const diagArrow = el("span",{style:"font-size:10px;color:var(--ps-text-accent);transition:transform .2s"}, "\u25B6");
           diagHdr.appendChild(diagArrow);
-          diagHdr.appendChild(el("span",{style:"font-weight:600;color:#e2e8f0"}, t("{method}: details", { method: algoLabel })));
+          diagHdr.appendChild(el("span",{style:"font-weight:600;color:var(--ps-text)"}, t("{method}: details", { method: algoLabel })));
           diagWrap.appendChild(diagHdr);
           const diagBody = el("div",{style:"display:none;margin-top:4px"});
           diagBody.appendChild(el("div",{}, t("Cal sources: {cal} · Live signal sources: {live} · Overlap: {both}", { cal: (cs.cal_sources||[]).length, live: (cs.ema_sources||[]).length, both: cs.source_overlap })));
-          if (cs.source_overlap === 0) diagBody.appendChild(el("div",{style:"color:#f87171;font-weight:600;margin-top:3px"},
-            t("No scanner overlap between calibration data and live objects — cannot match!")));
+          if (cs.source_overlap === 0) diagBody.appendChild(el("div",{style:"color:var(--ps-text-bad);font-weight:600;margin-top:3px"},
+            t("No receiver overlap between calibration data and live objects — cannot match!")));
           if (cs.source_overlap === 0 && (cs.cal_sources||[]).length > 0 && (cs.ema_sources||[]).length > 0)
-            diagBody.appendChild(el("div",{style:"color:#f59e0b;margin-top:3px"},
+            diagBody.appendChild(el("div",{style:"color:var(--ps-text-amber);margin-top:3px"},
               `Cal: ${(cs.cal_sources||[]).slice(0,3).join(", ")} · Live: ${(cs.ema_sources||[]).slice(0,3).join(", ")}`));
           (cs.knn_diag||[]).forEach(d => {
-            diagBody.appendChild(el("div",{style:"margin-top:3px;border-top:1px solid #1b3526;padding-top:3px"}, [
+            diagBody.appendChild(el("div",{style:"margin-top:3px;border-top:1px solid var(--ps-line);padding-top:3px"}, [
               el("div",{}, t("{key}: {n} smoothed, {shared} overlap cal", { key: d.key, n: d.ema_scanners, shared: d.shared_with_cal })),
-              d.knn_result ? el("div",{style:"color:#52b788"},
+              d.knn_result ? el("div",{style:"color:var(--ps-text-accent)"},
                 `→ conf=${(d.knn_result.confidence*100).toFixed(0)}% room=${d.knn_result.room} k=${d.knn_result.k_used} shared=${d.knn_result.shared_scanners||"?"}`) :
-                el("div",{style:"color:#f87171"}, "→ " + (d.shared_with_cal > 0 ? t("locate returned null") : t("no shared scanners"))),
+                el("div",{style:"color:var(--ps-text-bad)"}, "→ " + (d.shared_with_cal > 0 ? t("locate returned null") : t("no shared receivers"))),
             ]));
           });
           diagWrap.appendChild(diagBody);
@@ -3896,324 +3587,6 @@ export function renderClassic(ctx){
     })(),
   ].filter(Boolean));
 
-  // ---------- Companion App Phone Discovery ----------
-  const companionCard = el("div",{class:"card",style:"border-color:#2563eb"});
-  if (dataMode === "live") {
-    // Collapsed header — click to expand
-    const _aPhoneHdr = el("div",{style:"display:flex;align-items:center;gap:8px;cursor:pointer"});
-    const _aPhoneArrow = el("span",{style:"font-size:11px;color:#60a5fa;transition:transform .2s"}, "\u25B6");
-    _aPhoneHdr.appendChild(_aPhoneArrow);
-    _aPhoneHdr.appendChild(el("span",{style:"font-weight:700;font-size:14px;color:#60a5fa"}, t("Track Your Phone")));
-    _aPhoneHdr.appendChild(el("span",{class:"muted",style:"font-size:11px;flex:1"}, t("Tap to expand")));
-    _aPhoneHdr.appendChild(helpBtn("phone_tracking"));
-    companionCard.appendChild(_aPhoneHdr);
-    const _aPhoneBody = el("div",{style:"display:none;margin-top:8px"});
-    companionCard.appendChild(_aPhoneBody);
-    _aPhoneHdr.addEventListener("click", () => {
-      const open = _aPhoneBody.style.display !== "none";
-      _aPhoneBody.style.display = open ? "none" : "block";
-      _aPhoneArrow.style.transform = open ? "" : "rotate(90deg)";
-      _aPhoneHdr.querySelector(".muted").textContent = open ? t("Tap to expand") : "";
-    });
-    // Before any room is drawn (Who's where now above), it starts open:
-    // tracking a phone is the next thing a new house does.
-    if (whosWhere || ctx.state._trackPhoneOpen) _aPhoneHdr.click();   // _trackPhoneOpen: Setup's phone step sent them here
-    const _aLoadMsg = el("div",{class:"muted",style:"font-size:12px;margin-bottom:10px"}, t("Discovering phones..."));
-    _aPhoneBody.appendChild(_aLoadMsg);
-    (async () => {
-      try {
-        const res = await ctx.actions.wsCall("padspan_ha/companion_discover", {});
-        const phones = res.phones || [];
-        if (!phones.length) {
-          _aLoadMsg.textContent = iphoneGuideOn(ctx.state.settings) ? noPhonesText()
-            : t("No phones detected. Enable the HA Companion App with BLE Transmitter.");
-          _aLoadMsg.style.color = "#64748b";
-          return;
-        }
-
-        // An iPhone in the list is told about whatever the setting says (its row shows Setup, never BLE Transmitter).
-        const _anyIphone = phones.some(p => isApplePhone(p));
-        _aLoadMsg.textContent = (iphoneGuideOn(ctx.state.settings) || _anyIphone) ? t("Phones running the HA Companion App. Click to track; an iPhone shows Setup.")
-          : t("Phones running the HA Companion App with BLE Transmitter. Click to track.");
-
-        for (const phone of phones) {
-          const row = document.createElement("div");
-          row.style.cssText = "display:flex;align-items:center;gap:10px;padding:8px;border-radius:6px;background:#071008;margin-bottom:6px";
-
-          // Phone icon + name
-          const info = document.createElement("div");
-          info.style.cssText = "flex:1;min-width:0";
-          const nameEl = document.createElement("div");
-          nameEl.style.cssText = "font-weight:600;font-size:14px;color:#e2e8f0";
-          nameEl.textContent = phone.device_name || t("Phone");
-          info.appendChild(nameEl);
-
-          const meta = document.createElement("div");
-          meta.style.cssText = "font-size:11px;color:#64748b;margin-top:2px";
-          const statusParts = [];
-          if (phone.is_disabled) statusParts.push(t("Entity disabled in HA"));
-          else if (phone.is_transmitting) statusParts.push(t("BLE active"));
-          else statusParts.push(t("BLE off"));
-          if (!phone.is_disabled) {
-            if (phone.is_visible) statusParts.push(t("visible to receivers"));
-            else statusParts.push(t("not seen yet"));
-          }
-          if (phone.existing_label) statusParts.push(t("labelled: {label}", { label: phone.existing_label }));
-          statusParts.push(phone.has_irk ? "IRK \u2713" : t("no IRK"));
-          meta.textContent = statusParts.join(" · ");
-          info.appendChild(meta);
-          // The Companion app's own transmitter settings, when they are too weak.
-          const weak = transmitterAdvice(phone.attributes);
-          if (weak) info.appendChild(el("div", { "data-phone-weak": "", style: "font-size:11px;color:#f59e0b;margin-top:3px;line-height:1.4" }, weak));
-
-          // IRK add form for phones without IRK (advanced view)
-          if (!phone.has_irk && !phone.is_disabled) {
-            const irkRow = document.createElement("div");
-            irkRow.style.cssText = "margin-top:4px;display:flex;align-items:center;gap:6px;flex-wrap:wrap";
-            const irkHint = document.createElement("span");
-            irkHint.style.cssText = "font-size:10px;color:#f59e0b";
-            irkHint.textContent = t("No IRK") + " \u2014 ";
-            irkRow.appendChild(irkHint);
-            const addIrkBtn = document.createElement("button");
-            addIrkBtn.style.cssText = "font-size:10px;padding:2px 8px;border-radius:3px;cursor:pointer;border:1px solid #2563eb;background:#1e3a5f;color:#93c5fd";
-            addIrkBtn.textContent = t("Add IRK");
-            const keyF = _rowKeyFields(ctx, phone);
-            const irkInput = document.createElement("input");
-            irkInput.type = "text";
-            irkInput.placeholder = t("Paste IRK (hex or base64)");
-            // "Save unverified" is for the key it was offered for: an edited key is checked again.
-            irkInput.addEventListener("input", () => { if (irkSaveBtn._force || irkSaveBtn._tie || irkSaveBtn._dead) { irkSaveBtn._force = false; irkSaveBtn._tie = false; irkSaveBtn._dead = false; irkSaveBtn.disabled = false; irkSaveBtn.textContent = t("Save"); irkSaveBtn.style.color = "#4ade80"; irkSaveBtn.style.borderColor = "#16a34a"; } });
-            irkInput.style.cssText = "font-size:10px;padding:2px 6px;background:#071008;color:#e2e8f0;border:1px solid #2d4a38;border-radius:3px;width:220px;box-sizing:content-box;display:none;font-family:monospace";
-            const irkSaveBtn = document.createElement("button");
-            irkSaveBtn.style.cssText = "font-size:10px;padding:2px 8px;border-radius:3px;cursor:pointer;border:1px solid #16a34a;background:#052e16;color:#4ade80;display:none";
-            irkSaveBtn.textContent = t("Save");
-            addIrkBtn.addEventListener("click", (e) => {
-              e.stopPropagation();
-              addIrkBtn.style.display = "none";
-              irkInput.style.display = "inline";
-              irkSaveBtn.style.display = "inline";
-              if (keyF) keyF.node.style.display = "inline-flex";
-              irkHelp.style.display = "block";
-              irkInput.focus();
-            });
-            irkSaveBtn.addEventListener("click", async (e) => {
-              e.stopPropagation();
-              const irk = irkInput.value.trim();
-              if (!irk) return;
-              irkSaveBtn.textContent = t("Saving...");
-              irkSaveBtn.disabled = true;
-              try {
-                let why = "";
-                if (keyF) why = await _rowKeySave(ctx, phone, keyF, irk, irkSaveBtn._force === true, irkSaveBtn._tie === true);
-                else await ctx.actions.wsCall("padspan_ha/irk_add", {
-                  name: phone.device_name || "Phone",
-                  irk_hex: irk,
-                  force: irkSaveBtn._force === true,
-                });
-                irkRow.innerHTML = "";
-                const ok = document.createElement("span");
-                ok.style.cssText = "font-size:10px;color:#4ade80";
-                ok.textContent = "\u2713 " + t("IRK saved — tracking will activate within 60 seconds") + (why ? " " + why : "");
-                irkRow.appendChild(ok);
-              } catch (err) {
-                irkSaveBtn.textContent = t("Error");
-                irkSaveBtn.style.color = "#f87171";
-                irkSaveBtn.style.borderColor = "#dc2626";
-                const errDiv = document.createElement("div");
-                errDiv.style.cssText = "font-size:10px;color:#f87171;width:100%;margin-top:2px";
-                errDiv.textContent = ctx.helpers.errorText(err);
-                irkRow.appendChild(errDiv);
-                irkSaveBtn.disabled = false;
-                // A phone asleep or away can't be checked against live traffic; the
-                  // backend asks for "save unverified", which Retry never sent.
-                  if (err && err.code === "unverified") { irkSaveBtn._force = true; irkSaveBtn.textContent = t("Save unverified"); }
-                  // A key PadSpan already has: this row's phone's only by the person's say (the steps' own button).
-                  else if (err && err.code === "duplicate" && keyF && phone.device_id) { irkSaveBtn._tie = true; irkSaveBtn.textContent = t("It's this phone's key"); }
-                  // Another phone's key: it stays that phone's, so nothing to press again until another key is typed.
-                  else if (err && err.code === "tied_elsewhere") { irkSaveBtn._tie = false; irkSaveBtn._dead = true; irkSaveBtn.disabled = true; irkSaveBtn.textContent = t("Save"); }
-                  else irkSaveBtn.textContent = t("Retry");
-              }
-            });
-            irkRow.appendChild(addIrkBtn);
-            if (keyF) irkRow.appendChild(keyF.node);
-            irkRow.appendChild(irkInput);
-            irkRow.appendChild(irkSaveBtn);
-            const irkHelp = document.createElement("div");
-            irkHelp.style.cssText = "font-size:10px;color:#64748b;width:100%;margin-top:2px;display:none";
-            irkHelp.textContent = isApplePhone(phone) ? iphoneKeyHelp() : t("IRK is optional — your phone is already tracked via iBeacon. For IRK (enhanced tracking), see Settings \u2192 Phone Tracking for extraction methods.");
-            irkRow.appendChild(irkHelp);
-            info.appendChild(irkRow);
-          }
-          row.appendChild(info);
-
-          // Phone registered but BLE sensor not enabled (common on Android)
-          if (phone.state === "sensor_not_registered") {
-            // An iPhone gets the key reader's steps instead (or done, once its key is linked).
-            const _iphone = isApplePhone(phone);
-            meta.textContent = _iphone ? iphoneRowMeta(ctx, phone) : (phone.model ? phone.model + " · " : "") + t("BLE Transmitter sensor not enabled in Companion App");
-            const setupBtn = document.createElement("button");
-            setupBtn.className = "btn inline";
-            setupBtn.style.cssText = "font-size:12px;padding:4px 14px;color:#f59e0b;border-color:#92400e;font-weight:600;white-space:nowrap";
-            setupBtn.textContent = t("Setup");
-            if (_iphone) iphoneRowButton(ctx, phone, setupBtn);
-            else setupBtn.addEventListener("click", () => {
-              alert(androidSetupAlert());
-            });
-            row.appendChild(setupBtn);
-            _aPhoneBody.appendChild(row);
-            continue;
-          }
-
-          // Disabled entity — enable + auto-follow
-          if (phone.is_disabled) {
-            const enableBtn = document.createElement("button");
-            enableBtn.className = "btn inline";
-            enableBtn.style.cssText = "font-size:12px;padding:4px 14px;color:#f59e0b;border-color:#92400e;font-weight:600;white-space:nowrap";
-            enableBtn.textContent = t("Enable & Track");
-            enableBtn.addEventListener("click", async () => {
-              enableBtn.disabled = true;
-              enableBtn.textContent = t("Enabling...");
-              try {
-                // Enable the entity via HA entity registry
-                await ctx.actions.wsCall("config/entity_registry/update", {
-                  entity_id: phone.entity_id,
-                  disabled_by: null,
-                });
-                // Also auto-follow so the notify command turns on BLE transmitter
-                if (phone.ibeacon_key) {
-                  await ctx.actions.wsCall("padspan_ha/companion_follow", {
-                    ibeacon_key: phone.ibeacon_key,
-                    device_name: phone.device_name,
-                    entity_id: phone.entity_id,
-                  });
-                }
-                enableBtn.textContent = t("Enabled — restart HA");
-                enableBtn.style.color = "#4ade80";
-                enableBtn.style.borderColor = "#065f46";
-                meta.textContent = phone.ibeacon_key ? t("Entity enabled & BLE command sent. Restart Home Assistant to complete setup.")
-                  : t("Entity enabled. Restart Home Assistant, then turn on the BLE Transmitter in the Companion app (or follow the phone here).");
-              } catch (e) {
-                enableBtn.textContent = t("Enable manually");
-                enableBtn.disabled = false;
-                meta.textContent = t("Go to HA → Settings → Devices → {name} → Entities → BLE Transmitter → Enable", { name: phone.device_name });
-              }
-            });
-            row.appendChild(enableBtn);
-            _aPhoneBody.appendChild(row);
-            continue;
-          }
-
-          // Status badge + untrack
-          if (phone.is_followed) {
-            const btnWrap = document.createElement("div");
-            btnWrap.style.cssText = "display:flex;align-items:center;gap:6px;flex-wrap:wrap";
-            const badge = document.createElement("span");
-            if (phone.is_visible) {
-              badge.style.cssText = "font-size:11px;color:#4ade80;font-weight:600;padding:3px 8px;border:1px solid #065f46;border-radius:4px";
-              badge.textContent = t("Tracked");
-            } else if (phone.is_transmitting) {
-              badge.style.cssText = "font-size:11px;color:#fbbf24;font-weight:600;padding:3px 8px;border:1px solid #92400e;border-radius:4px";
-              badge.textContent = t("Waiting for signal");
-            } else {
-              badge.style.cssText = "font-size:11px;color:#f87171;font-weight:600;padding:3px 8px;border:1px solid #7f1d1d;border-radius:4px";
-              badge.textContent = t("BLE off");
-            }
-            btnWrap.appendChild(badge);
-            const unBtn = document.createElement("button");
-            unBtn.className = "btn inline";
-            unBtn.style.cssText = "font-size:11px;padding:3px 10px;color:#f87171;border-color:#7f1d1d";
-            unBtn.textContent = t("Untrack");
-            unBtn.addEventListener("click", async () => {
-              if (!confirm(phone.device_name ? t("Stop tracking {name} and remove its label?", { name: phone.device_name }) : t("Stop tracking this phone and remove its label?"))) return;
-              unBtn.disabled = true;
-              unBtn.textContent = t("Removing...");
-              try {
-                await ctx.actions.wsCall("padspan_ha/companion_unfollow", {
-                  ibeacon_key: phone.ibeacon_key,
-                });
-                // Sync local state
-                const fk = phone.ibeacon_key.toUpperCase();
-                ctx.state.followedAddrs.delete(fk);
-                try { localStorage.setItem("padspan_followed", JSON.stringify([...ctx.state.followedAddrs])); } catch(e){}
-                badge.textContent = t("Removed");
-                badge.style.color = "#64748b";
-                badge.style.borderColor = "#2d4a38";
-                unBtn.style.display = "none";
-                setTimeout(() => ctx.actions.renderRooms(), 1500);
-              } catch (e) {
-                unBtn.textContent = "Error";
-                unBtn.disabled = false;
-              }
-            });
-            btnWrap.appendChild(unBtn);
-            row.appendChild(btnWrap);
-          } else {
-            // Follow button
-            const btn = document.createElement("button");
-            btn.className = "btn inline";
-            btn.style.cssText = "font-size:12px;padding:4px 14px;color:#60a5fa;border-color:#2563eb;font-weight:600";
-            btn.textContent = t("Track this phone");
-            btn.addEventListener("click", async () => {
-              btn.disabled = true;
-              btn.textContent = t("Setting up...");
-              try {
-                const r = await ctx.actions.wsCall("padspan_ha/companion_follow", {
-                  ibeacon_key: phone.ibeacon_key,
-                  device_name: phone.device_name,
-                  entity_id: phone.entity_id,
-                });
-                // Sync local followed set so Follow view + overview see it immediately
-                if (r.follow_key) {
-                  ctx.state.followedAddrs.add(r.follow_key);
-                  try { localStorage.setItem("padspan_followed", JSON.stringify([...ctx.state.followedAddrs])); } catch(e){}
-                }
-                // Show status based on actual phone state
-                if (r.verified_label && r.verified_followed) {
-                  if (phone.is_visible) {
-                    btn.textContent = t("Tracked!");
-                    btn.style.cssText = "font-size:12px;padding:4px 14px;color:#4ade80;border-color:#065f46;font-weight:600";
-                    meta.textContent = t("Tagged as \"{label}\" · visible to receivers", { label: r.verified_label });
-                  } else if (phone.is_transmitting || r.transmitter_enabled) {
-                    btn.textContent = t("Registered — waiting for signal");
-                    btn.style.cssText = "font-size:12px;padding:4px 14px;color:#fbbf24;border-color:#92400e;font-weight:600";
-                    meta.textContent = t("Tagged as \"{label}\" · BLE active but not yet seen by receivers. Walk near a receiver.", { label: r.verified_label });
-                  } else {
-                    btn.textContent = t("Registered — enable BLE");
-                    btn.style.cssText = "font-size:12px;padding:4px 14px;color:#f59e0b;border-color:#92400e;font-weight:600";
-                    meta.textContent = t("Tagged as \"{label}\" · BLE transmitter is OFF. Enable it in Companion App → Settings → Companion app → Manage sensors → BLE Transmitter.", { label: r.verified_label });
-                  }
-                } else {
-                  btn.textContent = t("Error saving — retry");
-                  btn.style.cssText = "font-size:12px;padding:4px 14px;color:#f87171;border-color:#7f1d1d;font-weight:600";
-                  btn.disabled = false;
-                }
-                // Refresh to update map + follow view
-                setTimeout(() => ctx.actions.renderRooms(), 1500);
-              } catch (e) {
-                btn.textContent = t("Error — try again");
-                btn.style.color = "#f87171";
-                btn.disabled = false;
-              }
-            });
-            row.appendChild(btn);
-          }
-
-          _aPhoneBody.appendChild(row);
-        }
-
-        // Help note
-        const helpNote = el("div",{style:"font-size:11px;color:#64748b;margin-top:8px"},
-          (iphoneGuideOn(ctx.state.settings) || _anyIphone) ? helpNoteText() :
-          t("Not seeing your phone? Open Companion App \u2192 Settings \u2192 Companion App \u2192 Manage Sensors \u2192 BLE Transmitter \u2192 Enable. The phone will appear here once the transmitter is active."));
-        _aPhoneBody.appendChild(helpNote);
-      } catch (e) {
-        _aLoadMsg.textContent = t("Phone discovery error: {why}", { why: ctx.helpers.errorText(e) });
-        _aLoadMsg.style.color = "#f87171";
-      }
-    })();
-  } else {
-    companionCard.style.display = "none";
-  }
 
   // Quiet Mode toggle for top-right
   const quietToggle = el("input",{type:"checkbox",style:"width:14px;height:14px;accent-color:#52b788;cursor:pointer;margin:0"});
@@ -4232,7 +3605,7 @@ export function renderClassic(ctx){
   quietRow.addEventListener("click", (e)=>{ if(e.target !== quietToggle){ quietToggle.checked = !quietToggle.checked; quietToggle.dispatchEvent(new Event("change")); } });
 
   // The top of the page (2026-12-13 review: 41 % of the screen came before the map): the Mode line small on the
-  // title row, and Positioning Diagnostics beside People in building, over Track Your Phone (_topRow below).
+  // title row, and Positioning Diagnostics beside People in building (_topRow below).
   const diagPanel = _buildDiagPanel();
   const section = el("section",{},[
     _buildSuspendBanner(),
@@ -4255,9 +3628,9 @@ export function renderClassic(ctx){
     const _hasMaps = _maps2.some(m => (m.receivers||[]).length > 0 || (m.has_room_bounds === true));
     const _hasFabric = Object.keys(ctx.state.model?.scanner_positions_m || {}).length > 0 || Object.keys(ctx.state.model?.room_geometry_m || {}).length > 0;
     if (_hasMaps && !_hasFabric) {
-      section.appendChild(el("div",{style:"padding:10px 14px;border:2px solid #f59e0b;background:rgba(245,158,11,.08);border-radius:8px;margin-bottom:10px"},[
-        el("div",{style:"font-weight:700;color:#fbbf24;font-size:13px"},"\u26a0 " + t("Room and receiver layout not built yet")),
-        el("div",{style:"font-size:11px;color:#e2e8f0;margin-top:4px;display:flex;align-items:center;gap:8px;flex-wrap:wrap"},[
+      section.appendChild(el("div",{style:"padding:10px 14px;border:2px solid var(--ps-amber-line);background:rgba(245,158,11,.08);border-radius:8px;margin-bottom:10px"},[
+        el("div",{style:"font-weight:700;color:var(--ps-text-warn);font-size:13px"},"\u26a0 " + t("Room and receiver layout not built yet")),
+        el("div",{style:"font-size:11px;color:var(--ps-text);margin-top:4px;display:flex;align-items:center;gap:8px;flex-wrap:wrap"},[
           el("span",{},t("Your floor plans have rooms or receivers on them, but the room layout PadSpan works from is still empty. It isn't built by itself: press Put it on the map on Setup's Finish step (in Advanced and Development modes, Commit this layout in Mapping → Layout does it too). There is nothing separate to migrate.")),
           _drawRoomsBtn(ctx),
         ].filter(Boolean)),
@@ -4275,15 +3648,15 @@ export function renderClassic(ctx){
     occCard.addEventListener("mouseenter",()=>{occCard.style.borderColor="#5eead4";});
     occCard.addEventListener("mouseleave",()=>{occCard.style.borderColor="#5eead433";});
     occCard.appendChild(el("div",{style:"display:flex;justify-content:space-between;align-items:baseline;gap:8px"},[
-      el("span",{style:"font-size:10px;text-transform:uppercase;letter-spacing:.04em;color:#94a3b8"},t("People in building")),
-      el("span",{style:"font-size:10px;color:#5eead4;white-space:nowrap"},t("Details ›")),
+      el("span",{style:"font-size:10px;text-transform:uppercase;letter-spacing:.04em;color:var(--ps-muted)"},t("People in building")),
+      el("span",{style:"font-size:10px;color:var(--ps-text-teal);white-space:nowrap"},t("Details ›")),
     ]));
-    const occNum = el("span",{style:"font-weight:800;font-size:26px;line-height:1;color:#5eead4"},"…");
-    const occUnit = el("span",{style:"font-size:12px;color:#94a3b8"},"");
-    const occBadge = el("span",{style:"display:none;font-size:10px;padding:1px 6px;border-radius:10px;background:#0a2a2a;border:1px solid #5eead433;color:#5eead4;white-space:nowrap"});
+    const occNum = el("span",{style:"font-weight:800;font-size:26px;line-height:1;color:var(--ps-text-teal)"},"…");
+    const occUnit = el("span",{style:"font-size:12px;color:var(--ps-muted)"},"");
+    const occBadge = el("span",{style:"display:none;font-size:10px;padding:1px 6px;border-radius:10px;background:#0a2a2a;border:1px solid #5eead433;color:var(--ps-text-teal);white-space:nowrap"});
     occCard.appendChild(el("div",{style:"display:flex;align-items:baseline;gap:8px;margin-top:2px"},[occNum,occUnit,occBadge]));
-    const occWho = el("div",{style:"font-size:11px;color:#e2e8f0;margin-top:4px;line-height:1.4"},t("Loading…"));
-    const occWhy = el("div",{style:"font-size:11px;color:#94a3b8;margin-top:2px;line-height:1.4"},"");
+    const occWho = el("div",{style:"font-size:11px;color:var(--ps-text);margin-top:4px;line-height:1.4"},t("Loading…"));
+    const occWhy = el("div",{style:"font-size:11px;color:var(--ps-muted);margin-top:2px;line-height:1.4"},"");
     occCard.appendChild(occWho);
     occCard.appendChild(occWhy);
     section.appendChild(occCard);
@@ -4373,26 +3746,26 @@ export function renderClassic(ctx){
         const col = _confColor(res.confidence);
         const ev = res.evidence || {};
         const body = el("div",{style:"max-width:520px"});
-        const H = (txt) => el("div",{style:"font-weight:700;font-size:11px;color:#94a3b8;text-transform:uppercase;letter-spacing:.04em;margin:12px 0 4px"},txt);
+        const H = (txt) => el("div",{style:"font-weight:700;font-size:11px;color:var(--ps-muted);text-transform:uppercase;letter-spacing:.04em;margin:12px 0 4px"},txt);
 
         body.appendChild(el("div",{style:"display:flex;align-items:baseline;gap:10px"},[
           el("div",{style:`font-weight:800;font-size:28px;color:${col}`},String(res.total_estimate)),
           el("div",{},[
-            el("div",{style:"font-size:13px;color:#e2e8f0"},res.total_estimate === 1 ? t("person in the building") : t("people in the building")),
-            el("div",{style:"font-size:11px;color:#94a3b8"},
+            el("div",{style:"font-size:13px;color:var(--ps-text)"},res.total_estimate === 1 ? t("person in the building") : t("people in the building")),
+            el("div",{style:"font-size:11px;color:var(--ps-muted)"},
               (res.total_low !== res.total_high ? t("possibly {low}–{high}", { low: res.total_low, high: res.total_high }) + " · " : "")
                 + t("confidence {level}", { level: ({ high: t("high"), medium: t("medium"), low: t("low") })[res.confidence] || res.confidence })),
           ]),
         ]));
 
         body.appendChild(H(t("Counted")));
-        if (!(res.people || []).length) body.appendChild(el("div",{style:"font-size:12px;color:#64748b"},t("Nobody")));
+        if (!(res.people || []).length) body.appendChild(el("div",{style:"font-size:12px;color:var(--ps-faint)"},t("Nobody")));
         for (const p of res.people || []) {
           body.appendChild(el("div",{style:"display:flex;gap:8px;font-size:12px;align-items:baseline;flex-wrap:wrap"},[
             el("span",{style:`color:${p.kind === "known" ? "#52b788" : "#f59e0b"};font-weight:600;min-width:110px`},
               p.name + ((p.aliases || []).length ? ` (${p.aliases.join(", ")})` : "")),
-            el("span",{style:"color:#e2e8f0"},(p.room || t("not placed")) + (p.assumed ? " " + t("(assumed)") : "")),
-            el("span",{style:"color:#64748b;font-size:11px"},p.via || ""),
+            el("span",{style:"color:var(--ps-text)"},(p.room || t("not placed")) + (p.assumed ? " " + t("(assumed)") : "")),
+            el("span",{style:"color:var(--ps-faint);font-size:11px"},p.via || ""),
           ]));
         }
 
@@ -4407,7 +3780,7 @@ export function renderClassic(ctx){
             if (r.occupancy) chips.push(t("occupancy"));
             if (r.motion) chips.push(t("motion"));
             tbl.appendChild(el("div",{style:`color:${rc};font-weight:600`},r.room));
-            tbl.appendChild(el("div",{style:"color:#94a3b8;text-align:right"},chips.join(" · ")));
+            tbl.appendChild(el("div",{style:"color:var(--ps-muted);text-align:right"},chips.join(" · ")));
           }
           body.appendChild(tbl);
         }
@@ -4423,28 +3796,28 @@ export function renderClassic(ctx){
           "→ " + tn(res.unknown || 0, "{n} unknown person beyond the known", "{n} unknown people beyond the known"),
         ];
         if ((ev.stuck_sensors || []).length) how.push(t("ignored, held on for over an hour: {list}", { list: ev.stuck_sensors.join(", ") }));
-        for (const line of how) body.appendChild(el("div",{style:"font-size:11px;color:#94a3b8;line-height:1.5"},line));
+        for (const line of how) body.appendChild(el("div",{style:"font-size:11px;color:var(--ps-muted);line-height:1.5"},line));
 
         if ((ev.things_seen || []).length) {
           body.appendChild(H(t("Seen, not people ({n})", { n: ev.things_seen.length })));
-          body.appendChild(el("div",{style:"font-size:11px;color:#64748b;line-height:1.5"},
+          body.appendChild(el("div",{style:"font-size:11px;color:var(--ps-faint);line-height:1.5"},
             ev.things_seen.map(th => th.label + (th.room ? ` · ${th.room}` : "")).join("  •  ")));
         }
 
-        body.appendChild(el("div",{style:"margin-top:12px;font-size:10px;color:#64748b"},
+        body.appendChild(el("div",{style:"margin-top:12px;font-size:10px;color:var(--ps-faint)"},
           t("Training: {n} obs · Hybrid: {state}", { n: res.training_count, state: res.hybrid_enabled === false ? t("off") : t("on") })));
 
         // Training input
-        body.appendChild(el("div",{style:"margin-top:12px;padding-top:12px;border-top:1px solid #1b3526"}));
-        body.appendChild(el("div",{style:"font-weight:700;font-size:12px;color:#5eead4;margin-bottom:6px"},"🎯 " + t("Record the real count")));
-        body.appendChild(el("div",{style:"font-size:11px;color:#94a3b8;margin-bottom:8px"},
+        body.appendChild(el("div",{style:"margin-top:12px;padding-top:12px;border-top:1px solid var(--ps-line)"}));
+        body.appendChild(el("div",{style:"font-weight:700;font-size:12px;color:var(--ps-text-teal);margin-bottom:6px"},"🎯 " + t("Record the real count")));
+        body.appendChild(el("div",{style:"font-size:11px;color:var(--ps-muted);margin-bottom:8px"},
           t("Enter how many people are actually in the building right now. It is stored beside what the estimate said, so the two can be compared.")));
         const trainRow = el("div",{style:"display:flex;align-items:center;gap:8px"});
         const trainInput = document.createElement("input");
         trainInput.type="number";trainInput.min="0";trainInput.max="500";trainInput.step="1";
         trainInput.placeholder=t("people");
-        trainInput.style.cssText="width:80px;padding:4px 8px;border:1px solid #2d4a38;border-radius:4px;background:#1b3526;color:#e2e8f0;font-size:12px";
-        trainRow.appendChild(el("span",{style:"font-size:11px;color:#94a3b8"},t("Actual count:")));
+        trainInput.style.cssText="width:80px;padding:4px 8px;border:1px solid var(--ps-sage-line);border-radius:4px;background:var(--ps-rail);color:var(--ps-text);font-size:12px";
+        trainRow.appendChild(el("span",{style:"font-size:11px;color:var(--ps-muted)"},t("Actual count:")));
         trainRow.appendChild(trainInput);
         const trainBtn = el("button",{class:"btn save-pulse",style:"width:auto;padding:4px 14px;font-size:11px"});
         trainBtn.textContent = "💾 " + t("Save");
@@ -4471,16 +3844,14 @@ export function renderClassic(ctx){
     });
   }
 
-  // Put occupancy + companion on the same row to save vertical space; Positioning Diagnostics stacked over Track Your
-  // Phone in its right cell (it had a row of its own above, with no gap under it).
+  // Occupancy and Positioning Diagnostics on the same row to save vertical space (the diagnostics were a row of their
+  // own above, with no gap under it). The phone setup is in Settings → Phone Tracking (T0389).
   const _topRow = el("div",{class:"grid-2",style:"margin-bottom:10px"});
   // occCard was already appended to section — remove and re-add to row
   if (occCard.parentNode) occCard.parentNode.removeChild(occCard);
   _topRow.appendChild(occCard);
-  companionCard.style.marginBottom = "0";
   diagPanel.style.marginBottom = "0";
-  companionCard.style.flex = "1 1 auto";
-  _topRow.appendChild(el("div",{"data-ov-side":"",style:"display:flex;flex-direction:column;gap:8px;min-width:0"},[diagPanel, companionCard]));
+  _topRow.appendChild(el("div",{"data-ov-side":"",style:"display:flex;flex-direction:column;gap:8px;min-width:0"},[diagPanel]));
   section.appendChild(_topRow);
   if (ovWall) {
     // The wall (panel.js _ovWallOn): the map as large as the screen allows, People in building and the counts in a

@@ -116,6 +116,16 @@ async def ws_house3d_get(hass: HomeAssistant, connection, msg) -> None:
     except Exception:  # noqa: BLE001 — a guide to draw; the file is what the view came for
         _quiet_error("ws_house3d:get_robot")
         _LOGGER.debug("PadSpan: robot furniture not read", exc_info=True)
+    # The furniture models that the file's pieces of kind "model" name (house3d_models.py, Projects T0389 A225): where
+    # they are served and each one's catalog entry, so the view can fetch and fit them. Only where a piece names one.
+    try:
+        from .house3d_models import models_for  # noqa: PLC0415
+        mods = await hass.async_add_executor_job(models_for, hass.config.config_dir, store.data)
+        if mods["items"]:
+            out["models"] = mods
+    except Exception:  # noqa: BLE001 — a model to draw; the file is what the view came for
+        _quiet_error("ws_house3d:get_models")
+        _LOGGER.debug("PadSpan: furniture models not read", exc_info=True)
     connection.send_result(msg["id"], out)
 
 

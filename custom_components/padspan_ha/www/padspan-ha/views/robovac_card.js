@@ -63,6 +63,9 @@ const { t, tn } = await import(`./i18n.js${new URL(import.meta.url).search}`)
 // A robot through Home Assistant, its words (group robot) and the Mapping block's picker. Optional: without it the
 // card is the one for a robot running Valetudo.
 const W = await import(`./robovac_works.js${new URL(import.meta.url).search}`).catch(() => null);
+// The box over the page (views/ask.js overlayAsk) for a host with no ask of its own. Where it cannot load, a question
+// answers no, so nothing is sent.
+const ASK = await import(`./ask.js${new URL(import.meta.url).search}`).catch(() => ({ overlayAsk: async () => false }));
 // The Set up step (map the floor, name its rooms from the floor plan, then presets), where the status has one.
 const S = await import(`./robovac_setup.js${new URL(import.meta.url).search}`).catch(() => null);
 // The Beacon improvement program (robovac_beacon.js; group robot). Optional: without it the card is as before.
@@ -91,18 +94,18 @@ export const SHEET = {
     + "-webkit-backdrop-filter:blur(6px);display:flex;justify-content:center;align-items:flex-end",
   sheet: "width:100%;max-width:520px;max-height:82vh;overflow:auto;padding:14px 16px 18px;box-sizing:border-box;"
     + "background:linear-gradient(180deg,#101f15,#0b1710);border:1px solid rgba(120,190,155,.26);"
-    + "border-radius:18px 18px 0 0;color:#e2e8f0;font:13px/1.45 Inter,system-ui,sans-serif;box-shadow:0 -12px 50px rgba(0,0,0,.6)",
+    + "border-radius:18px 18px 0 0;color:var(--ps-text);font:13px/1.45 Inter,system-ui,sans-serif;box-shadow:0 -12px 50px rgba(0,0,0,.6)",
   head: "display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:6px",
-  title: "font-weight:800;font-size:16px;color:#5eead4",
-  muted: "font-size:12px;color:#94a3b8",
+  title: "font-weight:800;font-size:16px;color:var(--ps-text-teal)",
+  muted: "font-size:12px;color:var(--ps-muted)",
   h: "font-weight:700;font-size:14px;margin:14px 0 4px;padding-top:10px;border-top:1px solid rgba(120,190,155,.15)",
   row: "display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0",
   btn: "font-size:12px;font-weight:600;padding:6px 14px;border-radius:8px;cursor:pointer;min-height:34px;"
     + "background:rgba(255,255,255,.03);border:1px solid rgba(120,190,155,.18);color:rgba(226,240,232,.85)",
   primary: "font-size:12px;font-weight:600;padding:6px 14px;border-radius:8px;cursor:pointer;min-height:34px;"
-    + "color:#e2e8f0;background:#2d6a4f;border:1px solid #52b788",
-  input: "font-size:12px;padding:5px 8px;border-radius:6px;border:1px solid rgba(120,190,155,.25);background:#0a140e;color:#e2e8f0;min-width:200px",
-  warn: "font-size:12px;color:#fbbf24",
+    + "color:var(--ps-text);background:var(--ps-pine);border:1px solid var(--ps-accent-line)",
+  input: "font-size:12px;padding:5px 8px;border-radius:6px;border:1px solid rgba(120,190,155,.25);background:#0a140e;color:var(--ps-text);min-width:200px",
+  warn: "font-size:12px;color:var(--ps-text-warn)",
   close: "all:unset;cursor:pointer;padding:0 4px;font-size:18px;line-height:1;color:rgba(226,240,232,.7)",
 };
 const C = SHEET;
@@ -348,9 +351,10 @@ export function openRobovacCard(api, info){
   const kit = { mk, button, doing, call, C, api, toast, close: closeRobovacCard, ask: (q, yes) => ask(q, yes), raw, robot,
     redraw: () => render() };
 
-  // A yes or no in the host's own box (a wall never freezes on the browser's), else the browser's confirm.
+  // A yes or no in the host's own box, else the box over the page (views/ask.js): a wall never freezes on either.
   const ask = async (q, yes) => {
-    try { return api && typeof api.ask === "function" ? await api.ask(q, yes) : confirm(q); } catch (_) { return false; }
+    try { return (api && typeof api.ask === "function" ? await api.ask(q, yes) : await ASK.overlayAsk({ title: q, yes })) === true; }
+    catch (_) { return false; }
   };
   // Its cleaning presets to start, as the Atlas's robot card offers them (robot_vacuum_atlas): Full house, then each
   // room the robot cleans from here, then each set up under Cleaning presets below. Full house asks first, in the
@@ -548,7 +552,7 @@ export function openRobovacCard(api, info){
     if (O) for (const part of [O.mapPart(kit, s, st), O.settingsPart(kit, s, st)]) if (part) sheet.appendChild(part);
     // Setup and results: everything else, an administrator's, off a wall (they lead away or change calibration).
     if (wall) return;
-    sheet.appendChild(mk("div", `${C.h};font-size:15px;color:#5eead4;margin-top:20px`, t("Setup and results")));
+    sheet.appendChild(mk("div", `${C.h};font-size:15px;color:var(--ps-text-teal);margin-top:20px`, t("Setup and results")));
     const url = s.robot && s.robot.url;
     // The house's robots: add another, remove this one (robovac_fleet.js; an administrator's, never on a wall).
     if (FL) sheet.appendChild(FL.fleetPart(kit, s, robot, reopen, st));
@@ -719,7 +723,7 @@ export function openRobovacCard(api, info){
         "{n} runs from an earlier version stay as they are: their spots were never checked for a tag come off the robovac, so none of them is added now.")));
       const row = mk("div", C.row);
       row.append(button(t("Apply to earlier runs"), doing(async () => {
-        if (!confirm(t("Apply this level to the earlier runs? Calibration is backed up first, and you can undo it here."))) return null;
+        if (!(await ask(t("Apply this level to the earlier runs? Calibration is backed up first, and you can undo it here."), t("Apply to earlier runs")))) return null;
         return call("vacuum_robot_use_apply", {});
       }, (r) => (r ? t("Earlier runs changed: {added} points added, {removed} taken out.", r.done) : null)), true),
       button(t("Leave them as they are"), doing(() => call("vacuum_robot_use_apply", { leave: true }))));
@@ -828,9 +832,9 @@ export function openRobovacCard(api, info){
         { when, rooms: r.room || (r.rooms || []).join(", ") || t("All rooms") })));
       row.appendChild(button(r === last ? t("Undo this run") : t("Undo"), doing(async () => {
         // A spot averaged with another run's visit keeps that visit (vacuum_use.async_take_out).
-        if (!confirm(tn(r.points_kept, "Remove the {n} point this run added? Every other calibration point stays as it is.",
+        if (!(await ask(tn(r.points_kept, "Remove the {n} point this run added? Every other calibration point stays as it is.",
           "Remove the {n} points this run added? Every other calibration point stays as it is.")
-          + (r.averaged ? " " + t("Where it was averaged with another run's visit, that visit stays.") : ""))) return null;
+          + (r.averaged ? " " + t("Where it was averaged with another run's visit, that visit stays.") : ""), t("Undo")))) return null;
         return call("vacuum_run_undo", { run_id: r.id });
       }, (res) => (res ? tn(res.removed, "Removed {n} point", "Removed {n} points") : null))));
       sheet.appendChild(row);

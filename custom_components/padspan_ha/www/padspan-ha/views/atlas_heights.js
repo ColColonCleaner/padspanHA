@@ -34,6 +34,8 @@ const MARKS = await import(`./live_aboard_marks.js${q}`);
 const { t } = await import(`./i18n.js${new URL(import.meta.url).search}`);
 const { deviceClassOf } = await import(`./light_codes.js${q}`);
 const { heightNow, withoutGone } = await import(`./lights_map.js${q}`);
+// The shared sortable table (T0389).
+const DT = await import(`./data_table.js${q}`);
 
 const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
 /** A height as shown: "2.40 m". */
@@ -163,16 +165,6 @@ export function rowsOf(d){
   }
   return out;
 }
-/** Sorted by "name", "room", "floor" or "height" (dir 1 or -1); ties by name. */
-export function sortRows(rows, by = "name", dir = 1){
-  const key = { name: (r) => r.label.toLowerCase(), room: (r) => r.room.toLowerCase(), floor: (r) => r.floorName.toLowerCase(),
-                height: (r) => r.shown }[by] || ((r) => r.label.toLowerCase());
-  return [...rows].sort((a, b) => {
-    const x = key(a), y = key(b);
-    const c = x < y ? -1 : x > y ? 1 : 0;
-    return c * dir || (a.label < b.label ? -1 : a.label > b.label ? 1 : 0);
-  });
-}
 /** The rows the list shows: on `floor` ("all" for every floor), and only the
  *  ones using a default when `onlyDefault`. */
 export const filterRows = (rows, floor, onlyDefault) =>
@@ -220,7 +212,7 @@ export function heightRow(el, r, set){
 }
 
 /** The Heights list (a card), shut or open. st: Mapping's own remembered
- *  {open, floor, onlyDefault, sort, dir, sel: [entity ids]}; rows: rowsOf's;
+ *  {open, floor, onlyDefault, sel: [entity ids]} (the sort lives in the shared table, id "atlas-heights"); rows: rowsOf's;
  *  act = {change() (st changed: draw again),
  *  set(eids, zOf(row)) (one step, one Undo), pick(eid) (select it on the
  *  map), mapSel: [entity ids picked on the map]}. */
@@ -239,7 +231,9 @@ export function heightsCard(el, st, rows, act){
   card.appendChild(head);
   if (!st.open) return card;
 
-  const shown = sortRows(filterRows(rows, st.floor, st.onlyDefault), st.sort, st.dir);
+  // By name: the order before any click, and the order that a sort keeps among equal values.
+  const shown = filterRows(rows, st.floor, st.onlyDefault)
+    .sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true, sensitivity: "base" }));
   const sel = new Set((st.sel || []).filter((e) => rows.some((r) => r.eid === e)));
   const keep = () => { st.sel = [...sel]; act.change(); };
 
@@ -292,31 +286,34 @@ export function heightsCard(el, st, rows, act){
     card.appendChild(setBar);
   }
 
-  // The list, sorted by a column's heading (again: the other way).
-  const sortBy = (by) => { if (st.sort === by) st.dir = -(st.dir || 1); else { st.sort = by; st.dir = 1; } act.change(); };
-  const th = (by, text) => el("th", { class: "lv-sortable", style: "cursor:pointer", onclick: () => sortBy(by),
-    title: t("Sort by this") }, st.sort === by ? `${text} ${st.dir < 0 ? "▼" : "▲"}` : text);
-  // The light index's own table: a row's name picks it on the map.
-  const table = el("table", { class: "table lv-table lv-heightstable", style: "width:100%;margin-top:8px" });
-  table.appendChild(el("thead", {}, [el("tr", {}, [el("th", {}, ""), th("name", t("Device")), th("room", t("Room")),
-    th("floor", t("Floor")), th("height", t("Height"))])]));
-  const body = el("tbody");
-  for (const r of shown) {
-    const tick = document.createElement("input");
-    tick.type = "checkbox"; tick.checked = sel.has(r.eid);
-    tick.setAttribute("aria-label", t("Tick {name}", { name: r.label }));
-    tick.addEventListener("change", () => { if (tick.checked) sel.add(r.eid); else sel.delete(r.eid); keep(); });
-    body.appendChild(el("tr", { "data-eid": r.eid }, [
-      el("td", {}, [tick]),
-      el("td", { class: "lv-name", style: "cursor:pointer", title: t("Pick it on the map"), onclick: () => act.pick(r.eid) }, r.label),
-      el("td", { class: "muted lv-room" }, r.room),
-      el("td", { class: "muted" }, r.floorName),
-      el("td", { style: "font-variant-numeric:tabular-nums" }, r.z === null
-        ? [el("span", { class: "lv-hint" }, t("default ({m})", { m: metres(r.dflt) }))] : metres(Math.min(r.z, r.top))),
-    ]));
-  }
-  table.appendChild(body);
-  card.appendChild(table);
+  // The list on the shared table: a heading sorts it in place, and the order stays until the page reloads. A row's
+  // name picks it on the map.
+  card.appendChild(DT.sortableTable({
+    el, id: "atlas-heights", rows: shown,
+    attrs: { class: "table lv-table", style: "width:100%;margin-top:8px" },
+    columns: [
+      { key: "tick", label: "" },
+      { key: "name", label: t("Device"), get: (r) => r.label },
+      { key: "room", label: t("Room"), get: (r) => r.room },
+      { key: "floor", label: t("Floor"), get: (r) => r.floorName },
+      { key: "height", label: t("Height"), get: (r) => r.shown, type: "num", first: "asc" },
+    ],
+    defaultSort: { key: "name", dir: "asc" },
+    row: (r) => {
+      const tick = document.createElement("input");
+      tick.type = "checkbox"; tick.checked = sel.has(r.eid);
+      tick.setAttribute("aria-label", t("Tick {name}", { name: r.label }));
+      tick.addEventListener("change", () => { if (tick.checked) sel.add(r.eid); else sel.delete(r.eid); keep(); });
+      return el("tr", { "data-eid": r.eid }, [
+        el("td", {}, [tick]),
+        el("td", { class: "lv-name", style: "cursor:pointer", title: t("Pick it on the map"), onclick: () => act.pick(r.eid) }, r.label),
+        el("td", { class: "muted lv-room" }, r.room),
+        el("td", { class: "muted" }, r.floorName),
+        el("td", { style: "font-variant-numeric:tabular-nums" }, r.z === null
+          ? [el("span", { class: "lv-hint" }, t("default ({m})", { m: metres(r.dflt) }))] : metres(Math.min(r.z, r.top))),
+      ]);
+    },
+  }));
   if (!shown.length) card.appendChild(el("div", { class: "lv-hint", style: "margin-top:6px" },
     st.onlyDefault ? t("Every device here has a height of its own.") : t("No placed devices here.")));
   return card;

@@ -108,10 +108,10 @@ What you see depends on how far setup has got:
   150 and 0.
 
 **Basic** keeps it short: the **Quiet** tick, counts of rooms, objects, receivers and calibration
-points, the **Track Your Phone** card, and the map under **Your home**.
+points, and the map under **Your home**.
 
 **Advanced and Development** add **People in building** (click it to see how the number was
-reached) and, under the map, cards for Rooms, Objects, Bluetooth radios and Calibration. Their
+reached) and, under the map, cards for Rooms, Objects, Bluetooth receivers and Calibration. Their
 buttons open full lists: **View rooms list**, **All objects** and **Unidentified**, **View radios
 list**. Click a row for its details. **Rooms** counts the rooms you have drawn (or Home Assistant's
 areas while none is drawn), and under it how many have a device in them now. **Clear unidentified**
@@ -139,7 +139,7 @@ Overview** puts the Atlas here instead.
 
 The live map on its own, as large as the screen allows: good for a wall tablet or a second screen.
 
-- Drag to move the map; the mouse wheel or a pinch zooms; **+**, **−** and **⌂** in the corner do
+- Drag to move the map; Ctrl with the mouse wheel, or a pinch, zooms (a plain wheel scrolls the page); **+**, **−** and **⌂** in the corner do
   the same, and ⌂ resets the view. **Search objects, rooms, scanners…** finds one and moves the map
   to it.
 - Top left: counts of rooms, named devices (Tracked) and receivers (Radios). Top right: your
@@ -289,11 +289,11 @@ On the page:
   is here for support ([chapter 27](27-getting-help.md)).
 - **Hearing less than usual**: a receiver hearing far fewer Bluetooth messages than normal for over
   10 minutes while the others are fine. Rooms near it can be wrong; restarting it often helps.
-- **Scanner Health**: for each receiver, how often it agrees with the room the others point to
+- **Receiver Health**: for each receiver, how often it agrees with the room the others point to
   (**Agreement**) and the same as a figure from 0.5 to 1 (**Reliability**). The figure is shown
   only: a low one doesn't make that receiver count for less.
 - **Room and receiver layout**: PadSpan's model of your home in metres, a list of checks that pass
-  or fail, and its tools (**Resync Scanners**, **Run Radio Audit**, **Reset Spatial Model** and
+  or fail, and its tools (**Resync Receivers**, **Run Receiver Audit**, **Reset Spatial Model** and
   more).
 - **Problems found**: automatic checks of the whole setup, most serious first, each marked **Fix
   this**, **Worth fixing** or **Good to know**, with an **Action:** line and a button to the screen

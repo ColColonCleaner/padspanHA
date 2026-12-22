@@ -224,9 +224,18 @@ def test_every_command_is_an_administrators_registered_and_a_read_in_sample_mode
 
 
 def test_the_stair_finders_loop_stops_on_the_master_code_and_its_menu_item_follows_the_switch():
-    src = (_WWW / "views" / "live_aboard_furnish.js").read_text(encoding="utf-8")
-    assert 'e.code === "ai_plans_off" || e.code === "ai_stairs_off" || e.code === "no_ai_task"' in src
-    assert 'hs.ai_plans_enabled === true && hs.ai_stairs_enabled === true' in src
+    """The stair finder RUNS in tests/js/live_aboard_furnish.mjs (its "stairs:" cases, T0389): a read refused with
+    the master switch's code stops the loop and says it, and the menu item shows only with both switches on and an AI
+    Task. A mutant that reads on past the code, or drops the stairs switch, fails it. What stays text: the hosts'
+    Plans tool, and the module's lazy load."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    res = subprocess.run([node, str(_WWW.parents[3] / "tests" / "js" / "live_aboard_furnish.mjs"), str(_WWW)],
+                         capture_output=True, text=True, encoding="utf-8", timeout=240)
+    out = json.loads([ln for ln in res.stdout.splitlines() if ln.startswith("{")][-1])
+    name = "stairs: the reads stop at the switch's code; the menu item follows the switches"
+    assert out["cases"].get(name) is True, [f for f in out["failures"] if f["name"] == name]
     # The Plans tool: the host hands it only with the switch on, an AI Task chosen, Edit on offer, and not on the sample house.
     card = (_WWW / "views" / "lights_map.js").read_text(encoding="utf-8")
     assert 'plans: h3.settings.ai_plans_enabled === true && h3.sample !== true && h3.admin !== false && String(h3.settings.atlas_3d_ai_task_entity || "").startsWith("ai_task.")' in card
@@ -292,8 +301,19 @@ def test_the_settings_row_is_first_chipped_and_its_rows_hide_while_off():
     body = src[src.index('feats.appendChild(el("div",{class:"h2"}, t("What it does for you")))'):]
     assert body.index("AI map-building research (experimental)") < body.index('"ai_photos_enabled", t("Furniture from a photo")')
     assert body.index('"data-ai-plans-under":""') < body.index('"ai_stairs_enabled", t("Stairs from your floor plans")') < body.index('"ai_photos_enabled", t("Furniture from a photo")')
-    assert '"EXPERIMENTAL"' in body and 'display:${settings.ai_plans_enabled === true ? "" : "none"}' in body
+    assert '"EXPERIMENTAL"' in body
     assert "Turning it off hides it; it does not undo what you kept." in body
+    # The rows hide while the switch is off: drawn in tests/js/settings_plan_build_why.mjs (T0389).
+    import json
+    import subprocess
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    root = Path(__file__).resolve().parents[1]
+    res = subprocess.run([node, str(root / "tests" / "js" / "settings_plan_build_why.mjs"), str(root)],
+                         capture_output=True, text=True, encoding="utf-8", timeout=120)
+    got = json.loads(res.stdout.strip().splitlines()[-1])
+    assert got.get("research rows: hidden while the switch is off, shown while on", {}).get("ok") is True, got
 
 
 def test_only_an_administrator_changes_the_switch(monkeypatch, tmp_path, disk):

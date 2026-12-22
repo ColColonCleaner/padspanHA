@@ -44,6 +44,11 @@
 const _fill = (s, v) => s.replace(/\{(\w+)\}/g, (m, k) => (v && Object.prototype.hasOwnProperty.call(v, k) ? String(v[k]) : m));
 const { t, tn } = await import(`./i18n.js${new URL(import.meta.url).search}`)
   .catch(() => ({ t: _fill, tn: (n, one, other, v) => _fill(n === 1 ? one : other, { n, ...v }) }));
+// A yes or no: the card's own (kit.ask), else the box over the page (views/ask.js). Where neither can ask, the answer
+// is no, so nothing is sent.
+const ASK = await import(`./ask.js${new URL(import.meta.url).search}`).catch(() => ({ overlayAsk: async () => false }));
+const _yes = async (kit, q, yes = "") =>
+  ((kit && typeof kit.ask === "function" ? await kit.ask(q, yes || t("OK")) : await ASK.overlayAsk({ title: q, yes })) === true);
 
 // The step link that means "Mapping → Layout → Import from a robot vacuum" (robot_ha.py rows), and where it goes
 // from a screen that is not the Mapping tab.
@@ -53,7 +58,7 @@ export const IMPORT_PATH = "/padspan-ha?view=maps&tab=rooms";
 // building them (panel.js _robotBuildLink).
 export const BUILD_PATH = "/padspan-ha?view=maps&tab=furnish&robot=build";
 export const FLOORS_PATH = "/padspan-ha?view=maps&tab=furnish&robot=floors";
-const LINK = "color:#52b788;font-size:12px;text-decoration:underline;cursor:pointer";
+const LINK = "color:var(--ps-text-accent);font-size:12px;text-decoration:underline;cursor:pointer";
 
 // Each row's feature (robot_ha.py HaVacuumDriver.rows).
 const FEATURE = {
@@ -157,7 +162,7 @@ export function untestedQuestion(kind) {
 export async function startRun(kit, args, kind) {
   try { return await kit.call("vacuum_run_start", args); } catch (e) {
     if (!(e && e.code === "untested")) throw e;
-    if (!confirm(untestedQuestion(kind))) return null;
+    if (!(await _yes(kit, untestedQuestion(kind)))) return null;
     return kit.call("vacuum_run_start", { ...args, ok_untested: true });
   }
 }
@@ -323,7 +328,7 @@ export function presetsPart(kit, s, got) {
     const add = (text, gone, why) => {
       if (!first) parts.appendChild(mk("span", null, ", "));
       first = false;
-      parts.appendChild(mk("span", gone ? "text-decoration:line-through;color:#94a3b8" : null, text));
+      parts.appendChild(mk("span", gone ? "text-decoration:line-through;color:var(--ps-muted)" : null, text));
       if (gone) parts.appendChild(mk("span", C.muted, " " + why));
     };
     if (Array.isArray(x.rooms) && x.rooms.length) {
@@ -442,8 +447,7 @@ function tiesPart(kit, got) {
     if (!picked.length) { kit.toast(t("Pick at least one room."), true); return; }
     const q = t("Tie these in Home Assistant?\n\n{list}\n\nHome Assistant keeps them with the robovac, and you can change them there: open the robovac, then Clean areas.",
       { list: picked.map(line).join("\n") });
-    const yes = kit.ask ? await kit.ask(q, t("Tie them")) : confirm(q);
-    if (yes !== true) return;
+    if (!(await _yes(kit, q, t("Tie them")))) return;
     await doing(async () => {
       const r = await call("robot_area_map", { ties: picked.map(x => ({ segment_id: x.segment_id, area_id: x.area_id })), confirm: true });
       delete draft.tiesOff;

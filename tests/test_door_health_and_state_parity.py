@@ -110,14 +110,22 @@ def test_aggregate_sheet_gives_doors_a_readonly_badge_not_a_dead_toggle_button()
     the structural guarantee here is stronger, not narrower — ANY class
     with a word from stateWordOf gets no generic toggle button unless it's
     specifically isLock or a latched isFlood, not just door by name."""
-    s = (_VIEWS / "lights_map.js").read_text(encoding="utf-8")
-    sw_fn = s[s.index("export function stateWordOf("):]
-    sw_fn = sw_fn[:sw_fn.index("\n}\n")]
-    assert "l.isDoor" in sw_fn
-    i = sw_fn.index("if (l.isDoor) {")
-    branch = sw_fn[i:i + 300]
-    assert '"OPEN"' in branch and '"CLOSED"' in branch
+    # stateWordOf, run in node (tests/js/lights_map_exports.mjs, Projects T0389): a door's OPEN and CLOSED, an
+    # inverted sensor, a part-open cover, no reading, a lock's words. Without its door branch, four cases fail.
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    res = subprocess.run([node, str(Path(__file__).resolve().parent / "js" / "lights_map_exports.mjs"),
+                          str(_VIEWS.parent).replace("\\", "/")], capture_output=True, text=True, encoding="utf-8",
+                         timeout=120)
+    lines = [ln for ln in res.stdout.strip().splitlines() if ln.startswith("{")]
+    assert lines, res.stderr[-2000:]
+    out = json.loads(lines[-1])
+    words = {k: v for k, v in out["cases"].items() if k.startswith("word:")}
+    assert len(words) == 7 and all(v == "ok" for v in words.values()), words
 
+    # The wiring: the aggregate sheet takes its word from stateWordOf, with no door case of its own.
+    s = (_VIEWS / "lights_map.js").read_text(encoding="utf-8")
     agg_fn = s[s.index("export function openAggregateSheet("):]
     agg_fn = agg_fn[:agg_fn.index("\n}\n")]
     assert "l.isDoor" not in agg_fn, "door's state word moved to stateWordOf — must not be re-special-cased here"
@@ -126,7 +134,12 @@ def test_aggregate_sheet_gives_doors_a_readonly_badge_not_a_dead_toggle_button()
 
 def test_the_barrier_door_picker_admits_the_same_sensors_as_the_atlas():
     """Round 7: after garage_door / opening joined isDoorSensor, the RF
-    Barriers door picker still listed only door and window."""
-    s = (_VIEWS / "maps.js").read_text(encoding="utf-8")
-    i = s.index("const candidates = Object.keys(states)")
-    assert "isDoorSensor({ entity_id: eid" in s[i:i + 200]
+    Barriers door picker still listed only door and window. tests/js/maps_edit_tools.mjs draws Mapping → Edit's wall
+    tool marking a door (T0389): it offers a door, a garage door, an opening and a window sensor, never a motion
+    sensor. With only door and window admitted, it fails."""
+    res = subprocess.run([_NODE, str(_ROOT / "tests" / "js" / "maps_edit_tools.mjs"), str(_VIEWS)],
+                         capture_output=True, text=True, encoding="utf-8", timeout=120)
+    assert res.returncode == 0, res.stderr[-2000:]
+    got = json.loads(res.stdout.strip().splitlines()[-1])
+    picker = {k: v["ok"] for k, v in got.items() if k.startswith("door picker:")}
+    assert len(picker) == 1 and all(picker.values()), picker

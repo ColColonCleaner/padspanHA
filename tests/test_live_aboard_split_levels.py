@@ -49,8 +49,17 @@ def test_split_levels(run: dict, prefix: str, least: int) -> None:
 
 
 def test_the_view_reads_split_levels_before_anything_else() -> None:
+    """The view's read RUNS in tests/js/live_aboard_screen.mjs (T0389): the sunken Den is drawn as a level of its own
+    beside the model's floors, and a view that skips splitLevels fails it. The saves' whole floors stay text."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    res = subprocess.run([node, str(_WWW.parents[3] / "tests" / "js" / "live_aboard_screen.mjs"), str(_WWW)],
+                         capture_output=True, text=True, encoding="utf-8", timeout=400)
+    out = json.loads([ln for ln in res.stdout.splitlines() if ln.startswith("{")][-1])
+    name = "names: the view splits the sunken room into a level of its own"
+    assert out["cases"].get(name) is True, [f for f in out["failures"] if f["name"] == name]
     src = (_WWW / "views" / "live_aboard.js").read_text(encoding="utf-8")
-    assert "HOUSE.splitLevels(p.model)" in src
     # Every save from Edit and Furnish goes through editSave, which stores whole floors only.
     assert "const ch = HOUSE.wholeFloors ? HOUSE.wholeFloors(ch0) : ch0;" in src
     assert src.count("editSave") == 2 and "editor.setEdit(typeof p.edit === \"function\" ? editSave : null)" in src

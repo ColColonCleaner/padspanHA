@@ -76,7 +76,7 @@ const REQUIRED = ["_wsCount", "_logEvent", "_callWS", "_fetchSettings", "_loadSe
   "_updateBadges"];
 // The fixes' own methods: taken when they exist, so this same harness also
 // runs (and fails) against the pre-fix panel.js.
-const OPTIONAL = ["_applyDataMode", "_dataModeLabel", "_retryDataMode", "_onDataModeClick", "_paintDataModeLabel",
+const OPTIONAL = ["_applyDataMode", "_dataModeLabel", "_retryDataMode", "_onDataModeClick", "_paintDataModeLabel", "_paintDataAge",
   // Sample mode's gate in front of Home Assistant (panel.js _sampleCall).
   "_sampleGateOn", "_modeUnknown", "_modeAnswered", "_sampleBlocked", "_sampleCall", "_viewHass", "_syncSampleHass", "_dropHouseCaches",
   "_keepLiveFollow", "_restoreLiveFollow", "_takeServerFollows", "_followSet"];
@@ -402,8 +402,8 @@ async function renderTune(stateOver) {
   document.createElement = (t) => { const n = realCreate(t); made.push(n); return n; };
   try { calib.render(ctx); await flush(); }
   finally { document.createElement = realCreate; }
-  const radiosCard = made.find(n => n.className === "card" && /^Live Radios \(\d+\)/.test(n.textContent));
-  if (!radiosCard) throw new Error("the Tune tab rendered no Live Radios card");
+  const radiosCard = made.find(n => n.className === "card" && /^Live Receivers \(\d+\)/.test(n.textContent));
+  if (!radiosCard) throw new Error("the Tune tab rendered no Live Receivers card");
   const rowFor = (label) => {
     const span = made.find(n => n.tagName === "SPAN" && n.textContent === label);
     return span ? span.parentNode : null;
@@ -678,13 +678,13 @@ await run("calibration: radios arriving after the wizard opened redraw it once",
   await tick(c.p);
   expect(c.renders.length === 1, `radios arrived: expected one redraw, got ${c.renders.length}`);
   expect(c.renders[0] === true, "the redraw skipped the poll-render guards (drag, confirm, focused field)");
-  expect(c.text().includes("Live Radios (3)") && c.text().includes("proxy-AA:06"), `after the redraw: ${c.text()}`);
+  expect(c.text().includes("Live Receivers (3)") && c.text().includes("proxy-AA:06"), `after the redraw: ${c.text()}`);
   expect(!c.text().includes(NO_SCANNERS), "still says no scanners after the radios arrived");
   await tick(c.p); await tick(c.p);
   expect(c.renders.length === 1, `the same three radios were redrawn again (${c.renders.length} redraws)`);
   c.server.snap = radiosSnap("AA:01", "AA:06");               // one went away
   await tick(c.p);
-  expect(c.renders.length === 2 && c.text().includes("Live Radios (2)"), `a removed radio: ${c.renders.length} redraws, ${c.text()}`);
+  expect(c.renders.length === 2 && c.text().includes("Live Receivers (2)"), `a removed radio: ${c.renders.length} redraws, ${c.text()}`);
 });
 
 await run("calibration: the same radios on every poll are not redrawn", async () => {
@@ -722,7 +722,7 @@ await run("calibration: a redraw a guard held back is asked for again on the nex
   expect(c.renders.length === 2, `the held-back redraw was not asked for again (${c.renders.length} asks)`);
   c.p.hold = false;
   await tick(c.p);
-  expect(c.text().includes("Live Radios (2)"), `after the guard let go: ${c.text()}`);
+  expect(c.text().includes("Live Receivers (2)"), `after the guard let go: ${c.text()}`);
   await tick(c.p);
   expect(c.renders.length === 3, `kept redrawing once drawn (${c.renders.length})`);
 });

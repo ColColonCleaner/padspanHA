@@ -85,7 +85,7 @@
 "Run time:": "Laufzeit:",
 "How long the full playback takes": "Wie lange die ganze Wiedergabe dauert",
 "Floor:": "Etage:",
-"Spacing:": "Abstand:",
+"Floor spacing:": "Abstand:",
 "Save these slider positions so both Overview and Traceback use the same layout": "Diese Reglerstellungen speichern, damit Übersicht und Traceback dieselbe Anordnung nutzen",
 "Save": "Speichern",
 "Saved ✓": "Gespeichert ✓",
@@ -107,10 +107,11 @@
 "30-60 min ago": "Vor 30–60 Min.",
 "1-2 hr ago": "Vor 1–2 Std.",
 "2-4 hr ago": "Vor 2–4 Std.",
-"No new objects discovered in this time window. Try a wider range or check that objects are within scanner range.": "In diesem Zeitfenster wurden keine neuen Objekte entdeckt. Versuch einen größeren Zeitraum oder prüfe, ob die Objekte in Reichweite eines Empfängers sind.",
+"No new objects discovered in this time window. Try a wider range or check that objects are within receiver range.": "In diesem Zeitfenster wurden keine neuen Objekte entdeckt. Versuch einen größeren Zeitraum oder prüfe, ob die Objekte in Reichweite eines Empfängers sind.",
 "Kind": "Art",
 "Name / Address": "Name / Adresse",
 "First Seen": "Zuerst gesehen",
+"RSSI": "RSSI",
 "Source": "Quelle",
 "Entity": "Entität",
 "just now": "gerade eben",
@@ -154,7 +155,7 @@
 "This device is a stationary reference — click to remove": "Dieses Gerät ist eine ortsfeste Referenz — zum Entfernen klicken",
 "Mark as stationary reference (known-fixed device for accuracy monitoring)": "Als ortsfeste Referenz markieren (ein Gerät mit bekanntem festem Platz, um die Genauigkeit zu beobachten)",
 "{name} removed as reference": "{name} ist keine Referenz mehr",
-"Mark \"{name}\" as a stationary reference?\n\nStationary references are devices you KNOW don't move (TVs, fixed beacons). Their phantom distance reveals BLE positioning jitter — high distance on a stationary device means your scanner setup needs attention.\n\nThe device stays visible with a reference badge.": "„{name}“ als ortsfeste Referenz markieren?\n\nOrtsfeste Referenzen sind Geräte, von denen du WEISST, dass sie sich nicht bewegen (Fernseher, fest angebrachte Beacons). Ihre Phantomstrecke zeigt den Jitter der BLE-Ortung — eine große Strecke bei einem ortsfesten Gerät heißt, dass deine Empfänger Aufmerksamkeit brauchen.\n\nDas Gerät bleibt sichtbar und bekommt ein Referenz-Abzeichen.",
+"Mark \"{name}\" as a stationary reference?\n\nStationary references are devices you KNOW don't move (TVs, fixed beacons). Their phantom distance reveals BLE positioning jitter — high distance on a stationary device means your receiver setup needs attention.\n\nThe device stays visible with a reference badge.": "„{name}“ als ortsfeste Referenz markieren?\n\nOrtsfeste Referenzen sind Geräte, von denen du WEISST, dass sie sich nicht bewegen (Fernseher, fest angebrachte Beacons). Ihre Phantomstrecke zeigt den Jitter der BLE-Ortung — eine große Strecke bei einem ortsfesten Gerät heißt, dass deine Empfänger Aufmerksamkeit brauchen.\n\nDas Gerät bleibt sichtbar und bekommt ein Referenz-Abzeichen.",
 "{name} marked as stationary reference": "{name} als ortsfeste Referenz markiert",
 "{objects} · {total} total · {pct}% avg reliability · {frames} frames": "{objects} · {total} gesamt · {pct} % Zuverlässigkeit im Schnitt · {frames} Frames",
 "Excellent": "Sehr gut",
@@ -175,7 +176,7 @@
 "one": "1 Objekt",
 "other": "{n} Objekte"
 },
-"{n} stationary refs show {dist} phantom distance (lower = better scanner positioning)": {
+"{n} stationary refs show {dist} phantom distance (lower = better receiver positioning)": {
 "one": "{n} ortsfeste Referenz zeigt {dist} Phantomstrecke (weniger = besser platzierte Empfänger)",
 "other": "{n} ortsfeste Referenzen zeigen {dist} Phantomstrecke (weniger = besser platzierte Empfänger)"
 },

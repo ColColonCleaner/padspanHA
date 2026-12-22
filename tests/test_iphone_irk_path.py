@@ -47,22 +47,28 @@ def test_nothing_new_in_the_report():
 
 
 def test_overview_falls_back_to_todays_text_when_off():
-    js = _src(_VIEWS / "overview.js")
+    # The phone list is one copy in views/phone_card.js, on Settings → Phone Tracking, since T0389.
+    js = _src(_VIEWS / "phone_card.js")
     # The card's own lines ask the setting (or an iPhone in the list); the old text is still there.
     # An iPhone's row does not ask it (2026-12-13): it never gets the Android steps.
-    assert js.count("iphoneGuideOn(ctx.state.settings)") == 4
-    assert js.count('"No phones detected. Enable the HA Companion App with BLE Transmitter."') == 2
-    # 2026-11-21 (panel translations): both cards' Android Setup steps are one function, each step a t() string.
-    assert js.count("alert(androidSetupAlert());") == 2 and js.count("function androidSetupAlert(){") == 1
+    # Three: the one copy has its empty-list line, its list line and its help note (the Basic copy is gone).
+    assert js.count("iphoneGuideOn(ctx.state.settings)") == 3
+    assert js.count('"No phones detected. Enable the HA Companion App with BLE Transmitter."') == 1
+    # 2026-11-21 (panel translations): the Android Setup steps are one function, each step a t() string.
+    # T0389: an Android phone's steps show in the panel's own dialog (views/ask.js tell). An iPhone's Setup is iphoneRowButton's.
+    assert js.count('tell(ctx, { title: t("Setup"), text: androidSetupAlert() });') == 1
+    assert js.count("function androidSetupAlert(){") == 1
     assert "t(\"Find 'BLE Transmitter' and enable it\")," in js
     assert '"BLE Transmitter sensor not enabled in Companion App"' in js
-    assert '+ t("BLE Transmitter sensor not enabled");' in js
+    assert "companion_discover" not in _src(_VIEWS / "overview.js")
     assert '"Phones running the HA Companion App with BLE Transmitter. Click to track."' in js
     assert "Not seeing your phone? Open Companion App" in js
-    assert 'phone.state === "sensor_not_registered" && isApplePhone(phone)' in js
-    assert "alert(iphoneSetupAlert" not in js and js.count("iphoneRowButton(ctx, phone,") == 2
-    # Neither card tells an iPhone it is "already tracked via iBeacon"; an Android row keeps its own help word for word.
-    assert js.count('isApplePhone(phone) ? iphoneKeyHelp() : t("IRK is optional — your phone is already tracked via iBeacon. For IRK (enhanced tracking), see Settings \\u2192 Phone Tracking for extraction methods.");') == 2
+    # The Advanced copy, the one that stayed: an iPhone with the setting on gets the IRK steps.
+    assert 'if (phone.state === "sensor_not_registered") {' in js
+    assert "const _iphone = isApplePhone(phone);" in js
+    assert "alert(iphoneSetupAlert" not in js and js.count("iphoneRowButton(ctx, phone,") == 1
+    # The card does not tell an iPhone it is "already tracked via iBeacon"; an Android row keeps its own help word for word.
+    assert js.count('isApplePhone(phone) ? iphoneKeyHelp() : t("IRK is optional — your phone is already tracked via iBeacon. For IRK (enhanced tracking), see Settings \\u2192 Phone Tracking for extraction methods.");') == 1
 
 
 def test_iphone_path_renders_and_android_path_does_not_move():

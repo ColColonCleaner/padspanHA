@@ -203,6 +203,7 @@ ble:esphome_version_entries
 ble:esphome_version_manager
 ble:load_public
 ble:on_adv
+ble:on_adv_sample
 ble:rate_health_tick
 ble:record_manufacturer
 ble:record_service_data
@@ -219,12 +220,17 @@ ble:setup_public_store
 ble:snapshot
 ble:snapshot_scanner_list
 ble:snapshot_settings
+ble:subscribe_address
 ble:unload
+ble:unsubscribe_address
 bright_import:import
 calibration_store:active_algorithm
+calibration_store:carry_height
 calibration_store:default_n
 calibration_store:excluded_sources
 calibration_store:fit_path_loss
+calibration_store:mapped_floor_bases
+calibration_store:mapped_floor_rooms
 calibration_store:resolve_floor_id
 calibration_store:rf_background
 calibration_store:room_floor
@@ -295,6 +301,7 @@ model_store:put_map_transform
 model_store:reanchor_map
 model_store:sync_floors
 model_store:sync_from_snapshot
+occupancy:companion_phones
 onboarding:note_snapshot
 panel:remove_panels
 panel:setup_panel
@@ -400,12 +407,15 @@ presence:poll_interval
 presence:poll_model_geometry
 presence:poll_path_loss_fits
 presence:poll_pinned_beacons
+presence:poll_receiver_beacons
+presence:poll_receiver_placements
 presence:poll_scanner_offsets
 presence:poll_tag_events
 presence:poll_tag_events_held
 presence:poll_traceback
 presence:poll_vote_settings
 presence:prefer_knn_now
+presence:radio_names
 presence:record_movement
 presence:resolve_door_attenuation
 presence:room_corroborated
@@ -537,6 +547,7 @@ setup:auto_points
 setup:background_alerts
 setup:background_stores
 setup:dump_devices
+setup:models_static
 setup:entry_area_rename
 setup:entry_emergency_test
 setup:entry_first_fetch
@@ -553,9 +564,12 @@ setup:feeds_bluetooth
 setup:feeds_espresense
 setup:feeds_tags
 setup:feeds_tasmota
+setup:flush_adaptive
 setup:flush_forensics
 setup:flush_traceback
 setup:init_model
+setup:redraw_plan_pins
+setup:strip_ignored
 setup:room_walk_default
 setup:unload_area_rename
 setup:unload_bluetooth
@@ -651,6 +665,7 @@ snapshot:same_label_dedup
 snapshot:saved_room_tags
 snapshot:scanner_health
 snapshot:scanner_offsets
+snapshot:screen_snapshot_age
 snapshot:snapshot_ttl_s
 snapshot:tasmota
 snapshot:ws_away
@@ -658,6 +673,7 @@ snapshot:ws_calibration_status
 snapshot:ws_guest_overlay
 snapshot:ws_label_links
 snapshot:ws_objects_envelope
+snapshot:ws_receiver_beacons
 snapshot:ws_slim
 snapshot:ws_suspended
 snapshot:ws_vacuum
@@ -876,6 +892,7 @@ ws_fabric:health_recorder
 ws_fabric:measured_transform_calibration
 ws_fabric:measured_transform_old
 ws_fabric:measured_transform_refs
+ws_fabric:redraw_plan_pins
 ws_fabric:resync_prune
 ws_fabric:resync_snapshot
 ws_fabric:rooms_merge
@@ -895,6 +912,7 @@ ws_guests:guest_tag_mark
 ws_guests:objects
 ws_house3d:get
 ws_house3d:get_robot
+ws_house3d:get_models
 ws_house3d_import:preview_base64
 ws_house3d_photo:ai_task
 ws_house3d_photo:bump
@@ -926,6 +944,8 @@ ws_irk:validate_match
 ws_maps:delete_calibration
 ws_maps:delete_migrate_calibration
 ws_maps:delete_migrate_canvas
+ws_maps:delete_migrate_placement
+ws_maps:delete_placement
 ws_maps:delete_settings
 ws_maps:delete_traceback
 ws_maps:fit_suggest
@@ -952,6 +972,8 @@ ws_objects:label_set_cross_keys
 ws_objects:label_set_registry
 ws_objects:label_set_resolver
 ws_objects:object_label_list
+ws_objects:object_names
+ws_objects:object_names_ha
 ws_occupancy:entity_area_name
 ws_plan_ai:anthropic_set_up
 ws_plan_ai:candidates
@@ -970,6 +992,7 @@ ws_robot_atlas:rooms
 ws_robot_beacon:results
 ws_robot_tighten:status
 ws_settings:free_basics_3d_once
+ws_settings:strip_ignored
 ws_settings:set_espresense
 ws_settings:set_excluded_scanners
 ws_settings:set_follow_auto_label

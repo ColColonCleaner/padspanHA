@@ -227,12 +227,13 @@ DOOR_SHOWN = ("open", "ajar", "shut")
 # What a door is (2026-10-05: "a door will also need swing left, right,
 # roll up or down, etc."), and its options: which way it slides or folds, the
 # face a barn door runs on, how many panels (a bifold's; a gate's 2 is a double
-# gate), glass, and what drives it in Live Aboard (link: a contact sensor or a
-# cover, whose position it follows). None stored: PadSpan's guess. An older
+# gate), glass, what drives it in Live Aboard (link: a contact sensor or a
+# cover, whose position it follows), and its own colour (color, Projects T0389
+# A223). None stored: PadSpan's guess. An older
 # PadSpan keeps these keys (they are not its own) and draws the door hinged.
 DOOR_TYPES = ("hinged", "double", "sliding", "barn", "pocket", "bifold", "overhead", "rollup", "tiltup", "gate")
 DOOR_SLIDES, DOOR_FACES, DOOR_PANELS = ("left", "right", "both"), ("in", "out"), (2, 4)
-_DOOR_TYPE_KEYS = ("type", "slide", "face", "panels", "glass", "link")
+_DOOR_TYPE_KEYS = ("type", "slide", "face", "panels", "glass", "link", "color")
 _ADDED_MAYBE = {"door": ("shown",) + _DOOR_TYPE_KEYS}
 _ADDED_OWNED = frozenset(_ADDED_KEYS["window"] + _ADDED_KEYS["door"] + _ADDED_KEYS["doorway"] + ("shown",) + _DOOR_TYPE_KEYS)
 _BARRIER_OWNED = frozenset(("hinge", "swing", "sill_m", "head_m", "shown") + _DOOR_TYPE_KEYS)
@@ -363,6 +364,12 @@ def _door_type(oid: str, e: dict) -> dict:
         if not (isinstance(lk, str) and len(lk) <= 255 and ENTITY_ID.fullmatch(lk)):
             raise EditError(f"{oid}: link must be an entity id")
         out["link"] = lk
+    if "color" in e:
+        # The door's own colour (Projects T0389 A223), on its leaf and on each panel but glass.
+        c = e["color"]
+        if not (isinstance(c, str) and COLOR.fullmatch(c)):
+            raise EditError(f"{oid}: color must be a colour like #5b6b7a")
+        out["color"] = c.lower()
     return out
 
 

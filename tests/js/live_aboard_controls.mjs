@@ -852,7 +852,7 @@ await tryCase("card: ⚙ Zoom, ◎ Find active and the layout bar drive Live Abo
   const fit = { pct: slot.zoomPct(), lbl: mid.textContent };
   zoomBtns.children[0].click();
   const minus = { pct: slot.zoomPct(), lbl: mid.textContent, flatZoom: view.zoom };
-  const layout = { spacing: lbl(a.c, "Spacing").style.display, lr: lbl(a.c, "L / R").style.display, floor: (lbl(a.c, "Floor") || { style: {} }).style.display };
+  const layout = { spacing: lbl(a.c, "Floor spacing").style.display, lr: lbl(a.c, "L / R").style.display, floor: (lbl(a.c, "Floor") || { style: {} }).style.display };
   const saves0 = saves;
   btn(a.c, "Save view").click();
   await settle();
@@ -875,7 +875,7 @@ await tryCase("card: ⚙ Zoom, ◎ Find active and the layout bar drive Live Abo
   btn(a.c, "Map").click();
   await settle(4);
   const b = atlasCard("ctl-card", { view: { floorGap: 150, horizGap: 0, focusIdx: 0, zoom: 1 } });
-  const flat = { spacing: lbl(b.c, "Spacing").style.display, lr: lbl(b.c, "L / R").style.display };
+  const flat = { spacing: lbl(b.c, "Floor spacing").style.display, lr: lbl(b.c, "L / R").style.display };
   const zb = all(b.c).find(n => n.className === "lv-zoomseg" && !("data-la3d-switch" in n.attributes));
   zb.children[2].click();
   flat.zoom = b.view.zoom; flat.lbl = zb.children[1].textContent;
@@ -895,7 +895,8 @@ await tryCase("card: ⚙ Zoom, ◎ Find active and the layout bar drive Live Abo
     && layout.spacing === "none" && layout.lr === "none" && layout.floor !== "none"
     && kept.length === 1 && reset.saves === 0 && reset.gap === 150 && reset.flying
     && find.focus !== 1 && find.topBefore === 0 && find.top === 2.8 && find.flying && find.target[1] > 2.5
-    && flat.spacing !== "none" && flat.lr !== "none" && Math.abs(flat.zoom - 1.1) < 1e-9 && flat.lbl === "100%" && flat.saves === 1
+    // The flat map's Zoom + multiplies by views/pan_zoom.js ZOOM_STEP, 1.2 (T0389).
+    && flat.spacing !== "none" && flat.lr !== "none" && Math.abs(flat.zoom - 1.2) < 1e-9 && flat.lbl === "100%" && flat.saves === 1
     && flat.gap === 150 && flat.saves2 === 2,
     { shown, lbl0, plus, fit, minus, layout, kept: kept.length, reset, find, flat });
 });
@@ -927,6 +928,68 @@ await tryCase("off: with a class picked, latches and codes hidden, off and below
   localStorage.removeItem(PICK("ctl-off"));
   check("off: with a class picked, latches and codes hidden, off and below Pro are the flat card; on but Map adds only the switch",
     Object.values(out).every(o => Object.values(o).every(Boolean)), out);
+});
+
+// ── quality: the frame-time check (T0389) ───────────────────────────────────
+// Each frame moves the harness's clock by `step` ms, as a screen of that speed would.
+const stepFrames = (step) => { globalThis.requestAnimationFrame = (fn) => shimRaf(() => { clockOff += step; fn(performance.now()); }); };
+const plainFrames = () => { globalThis.requestAnimationFrame = (fn) => shimRaf(() => fn(performance.now())); };
+await tryCase("quality: nothing is timed while the 3D file is on its way; the check runs once it is in", async () => {
+  stepFrames(16);
+  let give = null;
+  const pending = new Promise(r => { give = r; });
+  try {
+    const slot = LA.liveAboardSlot("ctl-quality-wait");
+    card(slot, { load: () => pending });
+    for (let i = 0; i < 6; i++) await settle(30);
+    const waiting = S(slot);
+    give({ data: {} });
+    for (let i = 0; i < 6; i++) await settle(30);
+    const done = S(slot);
+    LA.releaseLiveAboardSlot("ctl-quality-wait");
+    check("quality: nothing is timed while the 3D file is on its way; the check runs once it is in",
+      !!waiting.measuring && waiting.profile === null && Object.keys(waiting.measured).length === 0
+      && done.profile === "low" && !done.failed,    // P's quality is "low"
+      { waiting: { measuring: waiting.measuring, profile: waiting.profile, measured: waiting.measured }, done: { profile: done.profile, failed: done.failed } });
+  } finally { plainFrames(); }
+});
+await tryCase("quality: a slow screen is timed twice before the flat Atlas shows", async () => {
+  stepFrames(100);
+  try {
+    const slot = LA.liveAboardSlot("ctl-quality-slow");
+    card(slot, { quality: "low" });
+    const seen = [];
+    for (let i = 0; i < 20 && !S(slot).failed; i++) {
+      await settle(30);
+      const s = S(slot);
+      if (s.measuring && !seen.length) seen.push("first");
+      if (s.measuring && seen.length === 1 && s.measured.low === undefined && s.frames > 25) seen.push("again");
+    }
+    const end = S(slot);
+    LA.releaseLiveAboardSlot("ctl-quality-slow");
+    check("quality: a slow screen is timed twice before the flat Atlas shows",
+      end.failed === "slow_gpu" && end.frames >= 2 * 20, { failed: end.failed, frames: end.frames, seen });
+  } finally { plainFrames(); }
+});
+
+// ── poll: a data update never moves the camera (T0389) ─────────────────────
+await tryCase("poll: a data update in a new card keeps the camera where it was left", async () => {
+  const slot = await newSlot("ctl-poll");
+  const fit = S(slot).cam;
+  slot.zoom("in");
+  await settle();
+  const left = S(slot).cam;
+  // The Atlas's 5 s tick: a new card and new records, one light switched.
+  const eid = Object.keys(LBE).find(e => e.startsWith("light."));
+  const lbe = { ...LBE, [eid]: { ...LBE[eid], state: LBE[eid].state === "on" ? "off" : "on", on: !LBE[eid].on } };
+  card(slot, { lightsByEid: lbe });
+  await settle();
+  card(slot, { lightsByEid: { ...lbe } });
+  await settle();
+  const now = S(slot).cam;
+  const same = (a, b) => Math.abs(a.theta - b.theta) < 1e-9 && Math.abs(a.phi - b.phi) < 1e-9 && Math.abs(a.radius - b.radius) < 1e-9
+    && a.target.every((v, i) => Math.abs(v - b.target[i]) < 1e-9);
+  check("poll: a data update in a new card keeps the camera where it was left", !same(fit, left) && same(left, now), { fit, left, now });
 });
 
 // The copies this file keeps of the Atlas's (held equal to the originals by

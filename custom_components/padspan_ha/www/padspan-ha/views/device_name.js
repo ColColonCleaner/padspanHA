@@ -13,6 +13,8 @@ export const UNNAMED = "Unnamed device";
 // Its lines and badges in the panel's language (views/i18n.js; English is the key). A device's name stays as the
 // server made it ("Apple device", "Unnamed device"): the code compares those.
 const { t, tn } = await import(`./i18n.js${new URL(import.meta.url).search}`);
+// Live ages (views/live_time.js, T0389). Optional: a page or a test that loads this module without it shows no age.
+const LT = await import(`./live_time.js${new URL(import.meta.url).search}`).catch(() => null);
 
 /** The device's one name. */
 export function deviceName(o, fallback = UNNAMED){
@@ -40,6 +42,27 @@ export function pickName(o, fallback = UNNAMED){
   const one = Array.isArray(o.all_addresses) && o.all_addresses.length === 1 ? o.all_addresses[0] : "";
   const mac = [o.address, one].find(a => MAC_RE.test(String(a || "")));
   return mac ? `${name} · ${String(mac).slice(-8).toUpperCase()}` : name;
+}
+
+/** A device's one name from its key, for a screen that holds a key and maybe a
+ *  saved label but not the live object (T0389). The panel's ctx.helpers.nameOf
+ *  answers: the live device's pickName, else the name PadSpan stores for the key,
+ *  else the label when it is not an address, else the key. Without the panel, as in
+ *  a test: the live device's pickName, else that label, else the key. */
+export function nameOfKey(ctx, key, label = ""){
+  const k = String(key || "").trim();
+  const lab = String(label || "").trim();
+  const h = ctx && ctx.helpers;
+  if(h && typeof h.nameOf === "function") return h.nameOf(k, lab);
+  if(!k) return lab;
+  const list = (ctx && ctx.state && ctx.state.live && ctx.state.live.snapshot && ctx.state.live.snapshot.objects
+    && ctx.state.live.snapshot.objects.list) || [];
+  const u = k.toUpperCase();
+  const o = list.find(x => x && [x.key, x.address, x.canonical_id].some(v => String(v || "").toUpperCase() === u));
+  if(o) return pickName(o, lab || k);
+  if(lab && lab.toUpperCase() !== u && !MAC_RE.test(lab)) return lab;
+  // An address with no name shows as the address alone: some keys carry a "ble:" prefix (T0389).
+  return /^ble:/i.test(k) ? k.slice(4) : k;
 }
 
 const HOW_FIELDS = ["kind", "name", "broadcast_name", "company_name", "maker_source", "service_owner", "maker_guess",
@@ -92,7 +115,7 @@ const LINK_HOW = () => t("On screen only: its calibration, learning, alerts and 
 export function labelLines(el, o, act){
   if(!o) return null;
   const out = [];
-  const line = (text, buttons, title) => el("div", { style: "display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:3px;font-size:11px;color:#94a3b8", title: title || "" },
+  const line = (text, buttons, title) => el("div", { style: "display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:3px;font-size:11px;color:var(--ps-muted)", title: title || "" },
     [el("span", {}, text), ...buttons]);
   let busy = false;       // a double click answers once: the second found the question already closed
   const button = (text, run) => el("button", { type: "button", class: "btn tiny", style: "font-size:10px;padding:1px 6px", onclick: async (e) => {
@@ -140,7 +163,7 @@ export function addressBadge(el, o){
   return el("span", {
     class: "badge",
     style: "font-size:10px;padding:1px 5px;" + (o.address_kind === "fixed"
-      ? "background:#1a3a2a;color:#a7f3d0;border-color:#166534" : "background:#2a2a1a;color:#fde68a;border-color:#854d0e"),
+      ? "background:var(--ps-moss);color:var(--ps-text-mint);border-color:#166534" : "background:#2a2a1a;color:var(--ps-text-sand);border-color:#854d0e"),
     title: word[1],
   }, word[0]);
 }
@@ -189,9 +212,13 @@ export function groupDevices(entries, objOf, isKept){
   return out;
 }
 
-/** "45 s ago" / "12 min ago" / "3 h ago" / "56 days ago": how long since a device was heard. */
-export const ago = (s) => s == null ? "" : s < 90 ? t("{n} s ago", { n: Math.round(s) }) : s < 5400 ? t("{n} min ago", { n: Math.round(s / 60) })
-  : s < 172800 ? t("{n} h ago", { n: Math.round(s / 3600) }) : t("{n} days ago", { n: Math.round(s / 86400) });
+/** How long since a device was heard, as a live age that counts up (views/live_time.js): its age in seconds at the
+ *  newest snapshot, ctx for that snapshot's moment (without ctx, now), and the words around {age}. An empty text
+ *  for no age, or without live_time.js. */
+export function heardAge(ageS, ctx = null, tpl = t("{age} ago", { age: "{age}" })) {
+  if (ageS === null || ageS === undefined || !LT) return "";
+  return LT.liveAgeOf(ctx, ageS, tpl);
+}
 
 /** "169 Windows PC addresses", or "3 of 169 ..." while a search narrows them. */
 export function groupTitle(group, shown = group.entries.length){
@@ -202,8 +229,10 @@ export function groupTitle(group, shown = group.entries.length){
 /** A group's clickable head. makeShell(content) puts it in a row of the list's own kind. */
 export function groupHead(el, group, open, onToggle, makeShell){
   const title = el("span", { style: "font-weight:600" }, "");
-  const when = el("span", { class: "muted", style: "font-size:11px" }, group.newest == null ? "" : t("newest {ago}", { ago: ago(group.newest) }));
-  const arrow = el("span", { "aria-hidden": "true", style: "display:inline-block;width:14px;font-size:15px;color:#52b788" }, open ? "▾" : "▸");
+  // Drawn right after a poll, so the moment is now less the newest age; the live-time ticker counts it up.
+  const when = el("span", { class: "muted", style: "font-size:11px" },
+    heardAge(group.newest, null, t("newest {ago}", { ago: t("{age} ago", { age: "{age}" }) })));
+  const arrow = el("span", { "aria-hidden": "true", style: "display:inline-block;width:14px;font-size:15px;color:var(--ps-text-accent)" }, open ? "▾" : "▸");
   const button = el("button", {
     type: "button",
     "aria-expanded": open ? "true" : "false",

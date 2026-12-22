@@ -19,7 +19,11 @@ A spot's loss is half its error (capped at ERR_CAP_M) and half whether the room 
 and 1 worst: a steadier number to choose by than a median or a share of few spots, both shown beside it.
 
 Kinds of radio model (radio_model.py has what "visits" is): "default" (no calibration: the settings' numbers), "lines"
-(one line per receiver, CalibrationStore.fit_path_loss), "visits" and "visits_robot" (the robot's visits in it too).
+(one line per receiver, CalibrationStore.fit_path_loss), "visits" and "visits_robot" (the robot's visits in it too),
+"scale" (the settings' numbers, each device's own strength solved beside its place, tx_scale.py, as ESPresense
+Companion solves it), and "pins" (the settings' numbers with each receiver's offset tuned on the pinned beacons' error, pin_tune.py; judged
+only where asked for, with adaptive learning on). A spot that is a pin, or near one, is scored with offsets tuned
+without that pin, as every kind leaves a spot's own visits out.
 choose() keeps the kind in use unless another is clearly better on the deciding set and not worse on the other.
 """
 
@@ -30,11 +34,13 @@ import random
 import statistics
 from typing import Any, Callable
 
+from . import pin_tune as pt
 from . import radio_model as rm
 from .heldout import HELDOUT_RADIUS_M, SpatialSite
 from .quiet_errors import note as _quiet_error
 
-KINDS = ("default", "lines", "visits", "visits_robot")
+KINDS = ("default", "lines", "visits", "visits_robot", "scale", "pins")
+BASE_KINDS = KINDS[:-1]      # judged unless "pins" is asked for
 HOLD_M = HELDOUT_RADIUS_M
 ERR_CAP_M = 10.0
 MIN_RX = 3                   # the solver asks for three receivers
@@ -64,7 +70,7 @@ def score(rows: list[tuple[float | None, bool | None]]) -> dict[str, Any]:
 
 
 def judge(points: list[dict], site: SpatialSite, room_at: Callable[[float, float, str], str], *,
-          readings: list[dict] | None = None, kinds: tuple[str, ...] = KINDS,
+          readings: list[dict] | None = None, kinds: tuple[str, ...] = BASE_KINDS,
           excluded: frozenset[str] = frozenset(), leave: frozenset[str] | set[str] = frozenset(),
           floor_of: Callable[[dict], str] | None = None,
           each: Callable[[str, dict, str, str, tuple[float, float] | None, str], None] | None = None) -> dict[str, dict[str, dict]]:
@@ -86,6 +92,18 @@ def judge(points: list[dict], site: SpatialSite, room_at: Callable[[float, float
     cells = {"visits": rm.cells(train, tm, lambda i: not train[i]["robot"]), "visits_robot": rm.cells(train, tm)}
     usable = [p for p in points if isinstance(p.get("x_m"), (int, float)) and isinstance(p.get("y_m"), (int, float))]
     lines = site.fit_terms(usable, excluded) if "lines" in kinds else {}
+    pin_ix = [i for i, v in enumerate(train) if v["auto"] and not v["robot"]] if "pins" in kinds else []
+    tuned: dict[frozenset[int], dict[str, tuple[float, float]]] = {}
+    solved: dict = {}    # each pin's error at each set of offsets, shared by the tunings below (pin_tune.tune's memo)
+
+    def pin_fits(t: dict) -> dict[str, tuple[float, float]]:
+        # The pins near the spot, and the spot's own sender's, are left out of its tuning; one tuning per such set.
+        left = frozenset(i for i in pin_ix if train[i]["sender"] == t["sender"] or (
+            train[i]["floor_id"] == t["floor_id"] and math.hypot(train[i]["x_m"] - t["x_m"], train[i]["y_m"] - t["y_m"]) <= HOLD_M))
+        if left not in tuned:
+            tuned[left] = pt.fits(site, pt.tune(site, [train[i] for i in pin_ix if i not in left], solved))
+        return tuned[left]
+
     out: dict[str, dict[str, dict]] = {}
     for name, vs in sets.items():
         rows: dict[str, list] = {k: [] for k in kinds}
@@ -96,7 +114,14 @@ def judge(points: list[dict], site: SpatialSite, room_at: Callable[[float, float
             true_room = room_at(t["x_m"], t["y_m"], fl)
             on = floor_of(t) if floor_of else fl
             for k in kinds:
-                got = site.locate(t["rx"], on, _fits(k, near, train, tm, cells, lines, usable, t, site))
+                f = pin_fits(t) if k == "pins" else _fits(k, near, train, tm, cells, lines, usable, t, site)
+                f = _with_device(site, f, t["sender"])
+                # Each kind as itself: only "scale" solves the device's strength beside its place.
+                was, site.tx_scale = site.tx_scale, k == "scale"
+                try:
+                    got = site.locate(t["rx"], on, f)
+                finally:
+                    site.tx_scale = was
                 room = room_at(*got, on) if got else ""
                 if each:
                     each(name, t, true_room, on, got, room)
@@ -108,9 +133,21 @@ def judge(points: list[dict], site: SpatialSite, room_at: Callable[[float, float
     return out
 
 
+def _with_device(site: SpatialSite, fits: dict[str, tuple[float, float]], sender: str) -> dict[str, tuple[float, float]]:
+    """The fits with the sender's own strength at 1m (site.tx_1m, the calibration store's "tx_1m" "devices"), as the
+    live solve reads it (tx_strength.py): every receiver's strength moves by the device's difference from the house's.
+    A visit keeps no advert, so its type and an iBeacon's own byte are not known here."""
+    own = ((getattr(site, "tx_1m", None) or {}).get("devices") or {}).get(sender)
+    if not isinstance(own, (int, float)):
+        return fits
+    d = float(own) - site.ref
+    return {rx: ((fits.get(rx) or (site.ref, site.n_exp))[0] + d, (fits.get(rx) or (site.ref, site.n_exp))[1])
+            for rx in site.positions}
+
+
 def _fits(kind: str, near: list[int], train: list[dict], tm: list, cells: dict, lines: dict, usable: list[dict],
           t: dict, site: SpatialSite) -> dict[str, tuple[float, float]]:
-    if kind == "default":
+    if kind in ("default", "scale"):
         return {}
     if kind == "lines":
         out_idx = {j for j, p in enumerate(usable) if str(p.get("floor_id") or "") == t["floor_id"]
@@ -153,7 +190,7 @@ def choose(res: dict[str, dict[str, dict]], current: str) -> tuple[str, str]:
 
 def rooms(geometry: dict) -> Callable[[float, float, str], str]:
     """The room drawn at a place, the lookup the live guess uses."""
-    from .model_store import room_from_geometry  # noqa: PLC0415
+    from .solve_geometry import room_from_geometry  # noqa: PLC0415 - pure: no Home Assistant in fabric_worker.py
 
     def at(x: float, y: float, fl: str) -> str:
         try:

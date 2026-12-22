@@ -103,11 +103,23 @@ SETTINGS_MIGRATED = {
 # v0.38.231 itself does on its next start), and a guest's stay goes on being
 # watched, so its live state and summary move on.
 MAY_CHANGE = {
-    "padspan_ha.fabric": ("/legacy_drift",),
+    # Finalize floor and its flag went in the fork (23957c923, T0389): the load drops each floor's committed and
+    # committed_at, which no code reads (fabric_store._drop_floor_lock). A room's own committed_at stays.
+    # The migration markers are the integration's own record, kept sorted, so a step added since moves the others
+    # along the list (orphan_placements, T0389 A227). test_nothing_the_person_made_is_lost checks that none goes.
+    "padspan_ha.fabric": ("/legacy_drift", "/floors/*/committed", "/floors/*/committed_at", "/migrations_done[[]*"),
     "padspan_ha.guests": ("/sessions/*/live/", "/sessions/*/summary/"),
 }
 # Stores the house only gathers as it runs: they may move on.
 GATHERED = ("padspan_ha.movement_history", "padspan_ha.telemetry_counters", "padspan_ha.backups")
+# The PadSpan device's own entities, which every house gets from 319b13f82 on (instance.py, T0389): its five sensors,
+# Capture recording and three buttons. Each other new entity still fails the upgrade test.
+NEW_FOR_EVERY_HOUSE = {
+    *(f"{ENTRY_ID}_instance_{k}" for k in ("calibration_points", "positioning_error", "positioning_rooms_right",
+                                           "pinned_drift", "receivers_placed")),
+    f"{ENTRY_ID}_capture_recording",
+    *(f"{ENTRY_ID}_button_{k}" for k in ("restart", "capture_start", "capture_stop")),
+}
 # Read commands that go to the network or do heavy work, not a read of the stores.
 NOT_A_STORE_READ = {"house3d_library_search", "house3d_library_get"}
 # Reads an administrator makes beyond the main suite's READ list.
@@ -240,10 +252,11 @@ async def test_it_sets_up_on_the_last_stable_s_house(hass, hass_storage, hass_ws
         state = hass.states.get(e["entity_id"])
         assert state is not None and state.state != "unavailable", f"{e['entity_id']} is not back"
     old_uids = {e["unique_id"] for e in OLD["entities"]}
-    added = sorted(e.entity_id for uid, e in now.items() if uid not in old_uids)
+    added = sorted(e.entity_id for uid, e in now.items() if uid not in old_uids and uid not in NEW_FOR_EVERY_HOUSE)
     assert added == [], f"new entities appeared for the same house: {added}"
+    assert NEW_FOR_EVERY_HOUSE <= set(now), sorted(NEW_FOR_EVERY_HOUSE - set(now))
     devices = dr.async_entries_for_config_entry(dr.async_get(hass), ENTRY_ID)
-    assert sorted(d.name for d in devices) == sorted(d["name"] for d in OLD["devices"])
+    assert sorted(d.name for d in devices) == sorted([d["name"] for d in OLD["devices"]] + ["PadSpan"])
 
     # Every read answers.
     from homeassistant.components import websocket_api  # noqa: PLC0415
@@ -266,6 +279,10 @@ async def test_nothing_the_person_made_is_lost(hass, hass_storage, hass_ws_clien
             continue
         lost = [p for p in _lost(old["data"], _data(hass_storage, key)) if not _may_change(key, p)]
         assert lost == [], f"{key}: {lost[:20]}"
+    # The markers may move along their sorted list, and none may go: a step marked done never runs again.
+    old_done = set(_data(OLD["storage"], "padspan_ha.fabric").get("migrations_done") or [])
+    new_done = set(_data(hass_storage, "padspan_ha.fabric").get("migrations_done") or [])
+    assert old_done <= new_done, sorted(old_done - new_done)
 
     # Settings key by key, through the command the panel reads them with.
     settings = (await call(admin, {"type": "padspan_ha/settings_get"}))["result"]["settings"]

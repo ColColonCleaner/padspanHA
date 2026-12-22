@@ -132,11 +132,10 @@ def test_nothing_is_counted_while_the_report_is_off() -> None:
 
 
 def test_the_frontend_sends_only_while_the_report_is_on() -> None:
-    lp = (_WWW / "lights_panel.js").read_text(encoding="utf-8")
-    block = lp[lp.index("weather: this.state._weather ?"):]
-    block = block[:block.index("} : null,")]
-    assert "if(!this.state._telemetryOn || !this._hass) return;" in block
-    assert 'type:"padspan_ha/telemetry_event"' in block
+    """The sidebar panel RUNS in tests/js/lights_panel_lifecycle.mjs (test_lights_panel_lifecycle.py
+    test_the_panel_hands_the_atlas_its_switches, T0389): the weather host's telemetry sends one telemetry_event with
+    the report on and none with it off. A mutant without the report check fails it. What stays text: Mapping's
+    host in maps.js, which no harness mounts."""
     maps = (_VIEWS / "maps.js").read_text(encoding="utf-8")
     assert 'slot: "builder"' in maps and "ctx.actions.telemetryEvent(name)" in maps
     assert "weather: ctx.state.settings && ctx.state.settings.atlas_weather_enabled !== undefined ?" in maps
@@ -246,13 +245,19 @@ def test_strength_is_clamped_and_never_refused() -> None:
 
 
 def test_the_atlas_reads_every_setting_and_waits_for_them() -> None:
-    lp = (_WWW / "lights_panel.js").read_text(encoding="utf-8")
-    load = lp[lp.index("async _loadSettings("):lp.index("// ── Emergency lighting test")]
-    assert "if (s.atlas_weather_enabled !== undefined) {" in load, "a failed fetch must keep the last answer"
-    # and when the rain sensor turned wet (rain_wet.py): without it the stuck rule never applies.
-    for k in ("atlas_weather_enabled", "atlas_weather_rain_entity", "atlas_weather_condition_entity",
-              "atlas_weather_warning_entity", "atlas_weather_strength", "atlas_weather_rain_wet_since"):
-        assert f"{k}: s.{k}" in load, k
+    """tests/js/lights_panel_lifecycle.mjs boots the Atlas page (T0389): it reads all six weather settings, the rain
+    sensor's wet time among them (without it the stuck rule never applies), and a failed settings read keeps the last
+    answer. Dropping a key, or the guard, fails it."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    res = subprocess.run([node, str(_ROOT / "tests" / "js" / "lights_panel_lifecycle.mjs"), str(_WWW)],
+                         capture_output=True, text=True, encoding="utf-8", timeout=180)
+    lines = [ln for ln in res.stdout.strip().splitlines() if ln.startswith("{")]
+    assert lines, res.stderr[-3000:]
+    w = json.loads(lines[-1])["weatherKept"]
+    assert w["read"] == w["want"], w
+    assert w["afterFailure"] == w["want"], "a failed settings read dropped the weather"
 
 
 def test_every_caller_gives_the_decision_the_time() -> None:

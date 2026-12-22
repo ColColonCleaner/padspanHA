@@ -94,16 +94,16 @@ export function lightsFollowSection(ctx, el){
     return el("span", { class: "badge", title: eid, style: "display:inline-flex;align-items:center;gap:4px" }, [nameOf(eid), x]);
   }));
   const row = (label, ...kids) => el("div", { style: "display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0" },
-    [el("span", { style: "font-size:12px;color:#94a3b8;min-width:150px" }, label), ...kids]);
+    [el("span", { style: "font-size:12px;color:var(--ps-muted);min-width:150px" }, label), ...kids]);
 
   function roomBlock(name){
     const r = rooms[name];
     const now = info && info.now && info.now[name];
-    const box = el("div", { "data-room": name, style: "border:1px solid #2d4a38;border-radius:8px;padding:10px;margin:8px 0" });
+    const box = el("div", { "data-room": name, style: "border:1px solid var(--ps-sage-line);border-radius:8px;padding:10px;margin:8px 0" });
     const remove = el("button", { class: "btn inline", "data-remove": name }, t("Remove"));
     remove.addEventListener("click", async () => { delete rooms[name]; draw(); await saveRooms(); });
     box.appendChild(el("div", { style: "display:flex;align-items:center;gap:8px" }, [
-      el("div", { style: "font-weight:600;color:#e2e8f0;flex:1" }, name), remove]));
+      el("div", { style: "font-weight:600;color:var(--ps-text);flex:1" }, name), remove]));
     if (now) {
       const who = (now.people || []).length ? t("Now: {people}", { people: now.people.join(", ") }) : t("Now: nobody");
       box.appendChild(el("div", { class: "muted", style: "font-size:12px" },
@@ -118,7 +118,7 @@ export function lightsFollowSection(ctx, el){
     box.appendChild(row(t("Lights"), chips(r.lights, async (eid) => {
       r.lights = r.lights.filter(x => x !== eid); draw(); await saveRooms();
     }, "data-light"), addLight));
-    if (!r.lights.length) box.appendChild(el("div", { class: "muted", style: "font-size:12px;color:#fbbf24" }, t("Pick a light: a room is saved once it has one.")));
+    if (!r.lights.length) box.appendChild(el("div", { class: "muted", style: "font-size:12px;color:var(--ps-text-warn)" }, t("Pick a light: a room is saved once it has one.")));
     // Off delay
     const delay = select(DELAYS.map(s => [String(s), delayWords(s)]), String(r.off_delay_s ?? 120), { "data-delay": name });
     delay.addEventListener("change", async () => { r.off_delay_s = parseInt(delay.value, 10); await saveRooms(); });
@@ -171,7 +171,7 @@ export function lightsFollowSection(ctx, el){
   function peopleBlock(){
     const list = (info && info.people) || [];
     const box = el("div", { style: "margin-top:12px" }, [
-      el("div", { style: "font-weight:600;color:#e2e8f0;margin-bottom:4px" }, t("People")),
+      el("div", { style: "font-weight:600;color:var(--ps-text);margin-bottom:4px" }, t("People")),
       el("div", { class: "muted", style: "font-size:12px;margin-bottom:6px" },
         t("Everyone you have named counts, except guest tags. A tag that stays put (keys, a bag) keeps its room's lights on: untick it.")),
     ]);
@@ -184,7 +184,7 @@ export function lightsFollowSection(ctx, el){
         people[key] = cb.checked;
         if (!await save({ lights_follow_people: people }, t("Saved"))) cb.checked = !cb.checked;
       });
-      box.appendChild(el("label", { style: "display:flex;align-items:center;gap:8px;font-size:13px;color:#e2e8f0;margin:3px 0" },
+      box.appendChild(el("label", { style: "display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ps-text);margin:3px 0" },
         [cb, p.name, p.guest ? el("span", { class: "badge warn" }, t("guest tag")) : null].filter(Boolean)));
     }
     return box;
@@ -201,7 +201,7 @@ export function lightsFollowSection(ctx, el){
       } else toggle.checked = !toggle.checked;
     });
     card.appendChild(el("div", { class: "h2", style: "margin-bottom:4px" }, t("Lights follow people")));
-    card.appendChild(el("label", { style: "display:flex;align-items:center;gap:8px;margin-bottom:6px;font-size:13px;color:#e2e8f0;cursor:pointer" },
+    card.appendChild(el("label", { style: "display:flex;align-items:center;gap:8px;margin-bottom:6px;font-size:13px;color:var(--ps-text);cursor:pointer" },
       [toggle, t("Turn room lights on and off as people move")]));
     card.appendChild(el("div", { class: "muted", style: "font-size:12px;margin-bottom:8px;line-height:1.5" },
       t("When someone with a named phone, watch or tag comes into a room, its lights go on. Once nobody has been in the room for the time you set, they go off. A light someone turns off by hand while they are in the room stays off until everyone has left and someone comes back. Off: nothing is switched.")));

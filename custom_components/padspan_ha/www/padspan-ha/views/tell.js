@@ -40,17 +40,17 @@ const C = {
     + "-webkit-backdrop-filter:blur(6px);display:flex;justify-content:center;align-items:flex-end",
   sheet: "width:100%;max-width:520px;max-height:82vh;overflow:auto;padding:14px 16px 18px;box-sizing:border-box;"
     + "background:linear-gradient(180deg,#101f15,#0b1710);border:1px solid rgba(120,190,155,.26);"
-    + "border-radius:18px 18px 0 0;color:#e2e8f0;font:13px/1.45 Inter,system-ui,sans-serif;box-shadow:0 -12px 50px rgba(0,0,0,.6)",
+    + "border-radius:18px 18px 0 0;color:var(--ps-text);font:13px/1.45 Inter,system-ui,sans-serif;box-shadow:0 -12px 50px rgba(0,0,0,.6)",
   head: "display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:8px",
-  title: "font-weight:800;font-size:16px;color:#5eead4",
-  muted: "font-size:12px;color:#94a3b8",
+  title: "font-weight:800;font-size:16px;color:var(--ps-text-teal)",
+  muted: "font-size:12px;color:var(--ps-muted)",
   row: "display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0",
   btn: "font-size:12px;font-weight:600;padding:6px 14px;border-radius:8px;cursor:pointer;min-height:34px;"
     + "background:rgba(255,255,255,.03);border:1px solid rgba(120,190,155,.18);color:rgba(226,240,232,.85)",
   primary: "font-size:12px;font-weight:600;padding:6px 14px;border-radius:8px;cursor:pointer;min-height:34px;"
-    + "color:#e2e8f0;background:#2d6a4f;border:1px solid #52b788",
+    + "color:var(--ps-text);background:var(--ps-pine);border:1px solid var(--ps-accent-line)",
   input: "font:13px/1.45 Inter,system-ui,sans-serif;padding:6px 8px;border-radius:6px;border:1px solid rgba(120,190,155,.25);"
-    + "background:#0a140e;color:#e2e8f0;box-sizing:border-box;width:100%",
+    + "background:#0a140e;color:var(--ps-text);box-sizing:border-box;width:100%",
   close: "all:unset;cursor:pointer;padding:0 4px;font-size:18px;line-height:1;color:rgba(226,240,232,.7)",
 };
 const mk = (tag, style, text) => { const n = document.createElement(tag); if (style) n.style.cssText = style; if (text !== undefined) n.textContent = text; return n; };
@@ -238,7 +238,7 @@ export function openAnnounce(api, room){
     mic.addEventListener("click", (e) => {
       e.stopPropagation();
       if (h) { h.stop(); return; }                                  // Stop: what was said so far is heard
-      mic.style.cssText = C.primary + BIG + ";background:#7f1d1d;border-color:#f87171";
+      mic.style.cssText = C.primary + BIG + ";background:var(--ps-alarm-fill);border-color:#f87171";
       mic.textContent = `■ ${t("Stop")}`;
       h = hear(hass, {
         onState: (st) => { if (_open === o && st === "hearing") { mic.disabled = true; mic.textContent = t("Hearing…"); } },
@@ -381,7 +381,7 @@ export async function cardWaiting(api, eid, el){
   let s = null;
   try { s = await api.ws({ type: "padspan_ha/tell_status" }); } catch (_) { return; }
   if (!s || s.enabled !== true || !el || el.isConnected === false) return;
-  const line = "display:flex;gap:8px;align-items:center;margin-top:6px;font-size:12px;color:#fbbf24";
+  const line = "display:flex;gap:8px;align-items:center;margin-top:6px;font-size:12px;color:var(--ps-text-warn)";
   const mine = (s.waiting || []).filter(m => m && m.to === eid);
   for (const m of mine) {
     const row = mk("div", line), b = mk("button", C.btn + ";min-height:0;padding:3px 10px", t("Cancel"));

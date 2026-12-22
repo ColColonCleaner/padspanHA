@@ -44,7 +44,9 @@ def run():
                                   "atlas-tap", "camera-handoff",
                                   # review round 3: a start confirmed after a tab switch goes to the robot it was pressed
                                   # for; a camera picked for one robot is never another's
-                                  "atlas-confirm", "camera-robot", "atlas-rooms"])
+                                  "atlas-confirm", "camera-robot", "atlas-rooms",
+                                  # T0389: the findings card reads the findings of the robot whose card opened it
+                                  "findings"])
 def test_robovac_fleet(run, case):
     assert run["cases"].get(case) is True, json.dumps([f for f in run["failures"] if f["name"] == case], indent=1)[:4000]
 
@@ -64,16 +66,14 @@ def test_the_fleet_helper_sends_nothing_itself_and_its_words_are_group_robot2():
 
 
 def test_every_robot_screen_names_its_robot_and_robot_1_names_none():
-    card = _src("robovac_card.js")
-    assert ('const call = (type, data) => hass.callWS({ type: `padspan_ha/${type}`, ...(data || {}), '
-            '...(robot !== "1" ? { robot } : {}) });') in card
+    """RUN (tests/js/robovac_fleet.mjs): the card's requests ("one-robot", "tabs"), the Mapping block's ("mapping"),
+    and the findings card's, opened from robot 2's card and from robot 1's ("findings"). A mutant that names robot 1,
+    or names no robot, fails a case. The Mapping block's robot 1 shortcut in robotCtx is not checked: without it,
+    FL.withRobot("1", ...) still names none, so no request differs. What stays text below: the lights_panel host's
+    Atlas read and its card opener, which no harness mounts."""
     lp = (_WWW / "lights_panel.js").read_text(encoding="utf-8")
     assert 'read: (robot)=>this._ws({ type:"padspan_ha/robot_vacuum_atlas", ...(robot && robot !== "1" ? { robot } : {}) }),' in lp
     assert "robot ? { lines: [], robot } : { lines: [], pick: true }" in lp
-    vi = _src("vacuum_import.js")
-    assert "ctx = robotCtx(ctx);" in vi and 'if (robot === "1") return base;' in vi
-    assert "openFindings(api, robot)" in card
-    assert '...(robot && String(robot) !== "1" ? { robot: String(robot) } : {})' in _src("robovac_findings.js")
 
 
 def test_furnish_hides_a_robot_piece_by_where_a_placed_piece_stands_not_by_its_id():

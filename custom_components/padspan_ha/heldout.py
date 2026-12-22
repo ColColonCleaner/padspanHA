@@ -47,9 +47,13 @@ import operator
 import random
 from typing import Any, Callable
 
-from .calibration_store import is_robot_point
+from .point_labels import is_beacon_auto_point, is_robot_point   # no Home Assistant: fabric_worker.py (T0389)
 from .room_walk import is_walk_point
 from .quiet_errors import note as _quiet_error
+from .solve_geometry import (   # no Home Assistant: fabric_worker.py (T0389)
+    _POSITION_MAX_SIGMA_M, _position_sigma_m, _range_weight, _slant_to_horizontal, _wls_refine,
+    walls_attenuation, walls_on,
+)
 
 HELDOUT_RADIUS_M = 1.5
 # Spots tested per run, at most. Each spot is a k-NN pass over every point,
@@ -74,12 +78,10 @@ MIN_VERDICT_SPOTS = 10
 def _is_auto(p: dict[str, Any]) -> bool:
     """A pinned beacon's [auto] point: copies of one spot. A robot run's points
     are each a spot of their own, so each is a test spot (2026-11-24)."""
-    from .calibration_store import is_beacon_auto_point  # noqa: PLC0415
     return is_beacon_auto_point(p.get("label"))
 
 
 def _is_robot(p: dict[str, Any]) -> bool:
-    from .calibration_store import is_robot_point  # noqa: PLC0415
     return is_robot_point(p.get("label"))
 
 
@@ -162,6 +164,11 @@ class SpatialSite:
         self.dev_h = dev_h
         self.barriers = barriers or []
         self.max_range_m = max_range_m
+        # Each device's own strength solved beside its place (tx_scale.py), as kind "scale" does; off, every sender
+        # is the house's strength.
+        self.tx_scale = kind == "scale"
+        # The calibration store's "tx_1m": each device's own strength at 1m, which fabric_judge applies by sender.
+        self.tx_1m: dict = {}
 
     def fit_terms(self, points: list[dict[str, Any]], excluded: frozenset[str]):
         """Per receiver, each point's (log10 slant distance, rssi) — the terms
@@ -244,11 +251,16 @@ class SpatialSite:
 
     def locate(self, readings: dict[str, float], floor_id: str,
                fits: dict[str, tuple[float, float]]) -> tuple[float, float] | None:
-        """One-shot path-loss fix, the coordinator's Path A without smoothing."""
-        from .presence_coordinator import (  # noqa: PLC0415
-            _POSITION_MAX_SIGMA_M, _barrier_attenuation, _position_sigma_m,
-            _range_weight, _slant_to_horizontal, _wls_refine,
-        )
+        """One-shot path-loss fix, the coordinator's Path A without smoothing. With tx_scale on, the device's own
+        strength is solved beside its place (tx_scale.py, ESPresense Companion's scale)."""
+        if self.tx_scale:
+            from . import tx_scale  # noqa: PLC0415
+            return tx_scale.best(lambda k: self.place(readings, floor_id, fits, k))[0]
+        return self.place(readings, floor_id, fits)[0]
+
+    def _receivers(self, readings: dict[str, float], floor_id: str) -> list[tuple[str, float, float, float, float]]:
+        """The receivers a fix on floor_id uses, as (source, x, y, rssi less 10dB per slab between, height above the
+        device): the ones on its floor when three or more are, else every placed one; none with fewer than three."""
         slab_db = 10.0
         dev_idx = self.stack_idx.get(floor_id)
         dev_z = self.floor_bases.get(floor_id, 0.0) + self.dev_h
@@ -268,18 +280,31 @@ class SpatialSite:
             if slabs == 0:
                 on_floor.append(e)
         if len(every) < 3:
-            return None
-        use = on_floor if len(on_floor) >= 3 else every
+            return []
+        return on_floor if len(on_floor) >= 3 else every
+
+    def uses(self, readings: dict[str, float], floor_id: str) -> frozenset[str]:
+        """The receivers whose fits a fix reads (place): a fix changes only when one of these changes."""
+        return frozenset(e[0] for e in self._receivers(readings, floor_id))
+
+    def place(self, readings: dict[str, float], floor_id: str, fits: dict[str, tuple[float, float]],
+              k: float = 1.0) -> tuple[tuple[float, float] | None, list[tuple[float, float]]]:
+        """The fix with every distance read at scale k (the sender's strength offset by tx_scale.offset_db), and the
+        (geometric distance, measured distance at k = 1) of each receiver used, at that fix."""
+        use = self._receivers(readings, floor_id)
+        if not use:
+            return None, []
+        shift = (lambda n: 0.0) if k == 1.0 else (lambda n: -10.0 * n * math.log10(k))
+        walls = walls_on(self.barriers, floor_id) if self.barriers else []
 
         def dists(ref_pt=None):
             out = []
             for src, sx, sy, rssi, dz in use:
                 att = 0.0
                 if ref_pt and self.barriers:
-                    att = _barrier_attenuation(sx, sy, floor_id, ref_pt[0], ref_pt[1],
-                                               floor_id, self.barriers)
+                    att = walls_attenuation(sx, sy, ref_pt[0], ref_pt[1], walls)
                 ref_s, n_s = fits.get(src) or (self.ref, self.n_exp)
-                d = 10.0 ** ((ref_s - (rssi + att)) / (10.0 * n_s))
+                d = 10.0 ** ((ref_s + shift(n_s) - (rssi + att)) / (10.0 * n_s))
                 d_h = _slant_to_horizontal(d, dz)
                 out.append((sx, sy, max(0.3, min(d_h, self.max_range_m)), _range_weight(d_h, d)))
             return out
@@ -294,13 +319,19 @@ class SpatialSite:
 
         p1 = centroid()
         if not p1:
-            return None
+            return None, []
         ex, ey = (centroid(p1) or p1) if self.barriers else p1
         meas = dists((ex, ey) if self.barriers else None)
         rx, ry = _wls_refine(ex, ey, meas)
         if _position_sigma_m(rx, ry, meas) <= _POSITION_MAX_SIGMA_M:
             ex, ey = rx, ry
-        return ex, ey
+        pairs = []
+        for src, sx, sy, rssi, dz in use:
+            att = walls_attenuation(sx, sy, ex, ey, walls) if self.barriers else 0.0
+            ref_s, n_s = fits.get(src) or (self.ref, self.n_exp)
+            pairs.append((math.sqrt((ex - sx) ** 2 + (ey - sy) ** 2 + dz * dz),
+                          10.0 ** ((ref_s - (rssi + att)) / (10.0 * n_s))))
+        return (ex, ey), pairs
 
 
 class _VisitsWithout:
@@ -320,6 +351,25 @@ class _VisitsWithout:
         for k in {self.of[j] for j in out_idx} - {None}:
             self.rm.add(cs, self.vs[k], self.tm[k], -1.0)
         return self.rm.fits(self.rm.solve(cs, self.site), self.site)
+
+
+class _PinsWithout:
+    """Kind "pins" (pin_tune.py) tuned without the pinned beacons' visits a test spot's held-out points belong to."""
+
+    def __init__(self, pts: list[dict[str, Any]], site: SpatialSite, excluded: frozenset[str]) -> None:
+        from . import pin_tune as pt  # noqa: PLC0415
+        from . import radio_model as rm  # noqa: PLC0415
+        self.pt, self.site = pt, site
+        self.pins = pt.pin_visits(rm.visits(pts, excluded))
+        at = {i: k for k, v in enumerate(self.pins) for i in v["index"]}
+        self.of = [at.get(i) for i in range(len(pts))]
+        self.done: dict[frozenset[int], dict[str, tuple[float, float]]] = {}
+
+    def fits(self, out_idx: set[int]) -> dict[str, tuple[float, float]]:
+        left = frozenset({self.of[j] for j in out_idx} - {None})
+        if left not in self.done:
+            self.done[left] = self.pt.fits(self.site, self.pt.tune(self.site, [v for k, v in enumerate(self.pins) if k not in left]))
+        return self.done[left]
 
 
 def _strongest_area(readings: dict[str, float], source_area: dict[str, str]) -> str:
@@ -375,10 +425,13 @@ class _Fingerprints:
     (0.0 where a scanner is missing), a bitmask of the scanners it has, and
     its sums, so a spot's pass over the points is mostly arithmetic."""
 
-    def __init__(self, fps: list[dict[str, float]]) -> None:
+    def __init__(self, fps: list[dict[str, float]], keys: list[Any] | None = None) -> None:
         self.fps = fps
         cols = sorted({src for fp in fps for src in fp})
         self.col = {src: c for c, src in enumerate(cols)}
+        # A receiver's own beacon row and its receiver, never missing there (calibration_store.fp_distances, A228).
+        from .receiver_beacons import own_receivers  # noqa: PLC0415
+        self.own = {j: s for j, s in enumerate(own_receivers(keys, cols)) if s} if keys else {}
         self.width = len(cols)
         self.rows: list[list[float]] = []
         self.masks: list[int] = []
@@ -414,7 +467,7 @@ class _Fingerprints:
         q_sq = sum(v * v for v in query.values())
         # Every query scanner has a column (true for a stored point's own).
         q_mask_full = q_mask if q_mask.bit_count() == nq else -1
-        fps, rows, masks, sums = self.fps, self.rows, self.masks, self.sums
+        fps, rows, masks, sums, own = self.fps, self.rows, self.masks, self.sums, self.own
         mul = operator.mul
         worst = math.inf      # the m-th best so far
         best: list[tuple[float, int]] = []   # max-heap of (-dist, -index)
@@ -435,6 +488,8 @@ class _Fingerprints:
                     continue
                 n = shared.bit_count()
                 missing = (nq - n) + (pm.bit_count() - n)
+                if own and own.get(j) in query:
+                    missing -= 1
                 # The missing term alone already loses: skip the rest.
                 if missing * pen / (n + missing) >= worst or j in out_idx:
                     continue
@@ -506,11 +561,12 @@ def evaluate(points: list[dict[str, Any]], *,
     tests = sample_spots(pts, spots)
     source_area = source_area or {}
     terms = site.fit_terms(pts, excluded) if site else None
-    seen_model = _VisitsWithout(pts, site, excluded) if site and site.kind in ("visits", "visits_robot") else None
+    seen_model = (_VisitsWithout(pts, site, excluded) if site and site.kind in ("visits", "visits_robot")
+                  else _PinsWithout(pts, site, excluded) if site and site.kind == "pins" else None)
 
     # Every point read once per run: its fingerprint, and where it sits.
     fps = [CalibrationStore._readings_to_map(p, excluded) for p in pts]
-    prints = _Fingerprints(fps)
+    prints = _Fingerprints(fps, [p.get("device_id") for p in pts])
     xy = [(float(p["x_m"]), float(p["y_m"])) for p in pts]
     by_floor: dict[str, list[int]] = {}
     by_dev: dict[str, list[int]] = {}
@@ -584,7 +640,7 @@ def evaluate(points: list[dict[str, Any]], *,
                 k_right += 1
 
         if site is not None:
-            fits = ({} if site.kind == "default" else seen_model.fits(out_idx) if seen_model
+            fits = ({} if site.kind in ("default", "scale") else seen_model.fits(out_idx) if seen_model
                     else site.fits_without(terms, out_idx))
             fix = site.locate(query, fl, fits)
             if fix:

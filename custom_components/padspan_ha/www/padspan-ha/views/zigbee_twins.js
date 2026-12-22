@@ -76,7 +76,7 @@ export function duplicateWarningEl(eid, settings, states, onUse, nameOf) {
   if (!w) return null;
   const box = document.createElement("div");
   box.setAttribute("data-zigbee-twin", eid);
-  box.setAttribute("style", "font-size:11px;color:#fbbf24;line-height:1.5;margin-top:4px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px");
+  box.setAttribute("style", "font-size:11px;color:var(--ps-text-warn);line-height:1.5;margin-top:4px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px");
   const words = document.createElement("span");
   words.textContent = w.text;
   box.appendChild(words);
@@ -110,7 +110,7 @@ export function hiddenNoteEl(hidden, via) {
   if (!text) return null;
   const n = document.createElement("div");
   n.setAttribute("data-zigbee-hidden", String(hidden));
-  n.setAttribute("style", "font-size:11px;color:#64748b;margin-top:2px");
+  n.setAttribute("style", "font-size:11px;color:var(--ps-faint);margin-top:2px");
   n.textContent = text;
   return n;
 }

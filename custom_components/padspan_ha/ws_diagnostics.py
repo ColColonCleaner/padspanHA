@@ -812,7 +812,9 @@ async def ws_system_critics(hass: HomeAssistant, connection, msg) -> None:
         radio_name_map: dict[str, str] = {}
         for _r in live_radios:
             _src = _r.get("source") or ""
-            _nm = _r.get("name") or _r.get("area_name") or _r.get("area") or ""
+            # display_name (ws_common.radio_display) is the receiver's one name in the panel: its Home
+            # Assistant name first. The scanner's own name holds its address (T0389).
+            _nm = _r.get("display_name") or _r.get("name") or _r.get("area_name") or _r.get("area") or ""
             if _src and _nm:
                 radio_name_map[_src] = _nm
 

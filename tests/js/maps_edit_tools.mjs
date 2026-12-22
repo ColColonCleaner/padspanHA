@@ -163,4 +163,149 @@ for (const [complexity, step, want] of [["advanced", 2, "measure"], ["advanced",
   check("setup bar: a tool chosen draws it again, naming that tool's step", /Set the scale/.test(m || "") && /Draw the rooms/.test(r || ""), [m, r]);
 }
 
+// ── The Sub-zones tool (T0389): only with sub-zones on (settings subzones_enabled), and its panel only then ──────
+{
+  const SZ_WORDS = /Sub-zones: a named area inside a room/;
+  const off = makeCtx("advanced");
+  const root0 = maps.render(off); await flush();
+  check("sub-zones off: no Sub-zones tool", !tool(root0, "subzones"), tools(root0).map((b) => b.getAttribute("data-edit-tool")));
+  const on = makeCtx("advanced");
+  on.state.settings = { subzones_enabled: true };
+  const root1 = maps.render(on); await flush();
+  const sz = tool(root1, "subzones");
+  check("sub-zones on: the Sub-zones tool is offered", !!sz, tools(root1).map((b) => b.getAttribute("data-edit-tool")));
+  if (sz) {
+    sz.click(); await flush();
+    const root2 = maps.render(on); await flush();
+    check("sub-zones on: the tool opens its panel, lit", on.state.maps._mode === "subzones" && JSON.stringify(lit(root2)) === '["subzones"]'
+      && SZ_WORDS.test(textOf(root2)), [on.state.maps._mode, lit(root2)]);
+    // Turned off while its tool was in use: the tool and its panel go.
+    on.state.settings = { subzones_enabled: false };
+    const root3 = maps.render(on); await flush();
+    check("sub-zones turned off: neither the tool nor its panel stays", !tool(root3, "subzones") && !SZ_WORDS.test(textOf(root3)),
+      [!!tool(root3, "subzones"), SZ_WORDS.test(textOf(root3))]);
+  }
+}
+
+// ── A plan that is gone (T0389): its one-shot tool is not kept for the next plan opened ──────────────────────────
+{
+  const ctx = makeCtx("advanced");
+  ctx.state.activeMapId = "gone";
+  ctx.state.maps._openMode = "measure";
+  const root0 = maps.render(ctx); await flush();
+  check("plan gone: Edit says so and drops the tool it was opened with",
+    /No map selected/.test(textOf(root0)) && ctx.state.maps._openMode === null, [ctx.state.maps._openMode, textOf(root0).slice(0, 200)]);
+  ctx.state.activeMapId = "m1";
+  const root1 = maps.render(ctx); await flush();
+  check("plan gone: the next plan opens on its own first tool, not Measure",
+    ctx.state.maps._mode === "receivers" && JSON.stringify(lit(root1)) === '["receivers"]', [ctx.state.maps._mode, lit(root1)]);
+}
+
+// ── Measure from the 3D Stack (T0389): a plan opened to Measure carries no measurement from another plan ─────────
+{
+  const ctx = makeCtx("advanced");
+  ctx.state.dataMode = "sample";   // no scale reminder in Sample mode, so Measure opens the tool itself
+  ctx.state.mapsTab = "stack";
+  ctx.state.maps.list = [PLAN(), { ...PLAN(), id: "m2", name: "Basement" }];
+  ctx.state.maps._draftMapId = "other";
+  ctx.state.maps._measurements = [{ a: [0, 0], b: [1, 1], m: 3 }];
+  ctx.state.maps._measurePts = [[0.5, 0.5]];
+  const root = maps.render(ctx); await flush();
+  const go = all(root, (n) => n.getAttribute && n.getAttribute("data-stack-go") === "measure")[0];
+  check("stack: a plan with no placement offers Measure it", !!go, null);
+  check("stack: the old plan's measurement is still there before Measure", ctx.state.maps._measurements.length === 1,
+    ctx.state.maps._measurements);
+  if (go) {
+    go.click(); await flush();
+    const ms = ctx.state.maps;
+    const got = [ms._openMode, ms._measurements, ms._measurePts];
+    check("stack: Measure opens the plan on Measure with no measurement carried",
+      JSON.stringify(got) === JSON.stringify(["measure", [], []]), got);
+  }
+}
+
+// ── Save Layout writes metres for a receiver pinned with none (T0389): "How can there be no position when hci0 is
+// on a floor plan?" The plan is placed 10 m by 8 m from the origin; its pin at the middle is (5, 4) m. ─────────────
+{
+  const ctx = makeCtx("advanced");
+  const plan = { ...PLAN(), receivers: [{ id: "rx1", source: "hci0", label: "hci0", x: 0.5, y: 0.5, room: "Kitchen" },
+    { id: "rx2", source: "kiosk", label: "Kiosk", x: 0.1, y: 0.1, room: "Kitchen" }] };
+  ctx.state.maps.list = [plan];
+  ctx.state.model = { ...ctx.state.model, map_transforms: { m1: { origin_x_m: 0, origin_y_m: 0, scale_x_m: 10, scale_y_m: 8, rotation_rad: 0, shear_rad: 0 } },
+    scanner_positions_m: { kiosk: { x_m: 1, y_m: 0.8, z_m: 2.4, floor_id: "main" } } };
+  const sent = [];
+  ctx.actions.wsCall = async (type, data) => { sent.push({ type, ...(data || {}) }); return {}; };
+  const root = maps.render(ctx); await flush();
+  const save = all(root, (n) => n.localName === "button" && /Save Layout$/.test(textOf(n)))[0];
+  check("save layout: Edit offers Save Layout", !!save, null);
+  if (save) {
+    for (const f of (save._listeners.click || []).slice()) await f({ currentTarget: save, target: save, preventDefault() {}, stopPropagation() {} });
+    await flush();
+    const set = sent.filter((m) => m.type === "padspan_ha/fabric_scanner_position_set").map((m) => [m.source, Math.round(m.x_m * 100) / 100, Math.round(m.y_m * 100) / 100, m.floor_id]);
+    check("save layout: the pinned receiver with no metres gets them, and only it", JSON.stringify(set) === JSON.stringify([["hci0", 5, 4, "main"]]), set);
+  }
+}
+
+// ── The wall tool's door picker (round 7): it admits the sensors the Atlas admits (light_codes isDoorSensor), so a
+// garage door and an opening sensor are offered beside a door and a window, and a motion sensor is not. ───────────
+{
+  const ctx = makeCtx("advanced");
+  ctx.state.model = { ...ctx.state.model, map_transforms: { m1: { origin_x_m: 0, origin_y_m: 0, scale_x_m: 10, scale_y_m: 8, rotation_rad: 0, shear_rad: 0 } },
+    rf_barriers_m: [{ id: "w1", name: "Back wall", floor_id: "main", material: "brick", points_m: [[1, 1], [9, 1]] }] };
+  const S = (dc, name) => ({ state: "off", attributes: { device_class: dc, friendly_name: name } });
+  ctx.hass.states = { "binary_sensor.front": S("door", "Front door"), "binary_sensor.garage": S("garage_door", "Garage"),
+    "binary_sensor.patio": S("opening", "Patio"), "binary_sensor.bath": S("window", "Bath window"),
+    "binary_sensor.hall": S("motion", "Hall motion"), "sensor.temp": { state: "20", attributes: { friendly_name: "Temp" } } };
+  maps.render(ctx); await flush();
+  Object.assign(ctx.state.maps, { _mode: "barriers", _doorMarkBarrierId: "w1", _doorMarkPts: [[0.3, 0.125], [0.5, 0.125]] });
+  const root = maps.render(ctx); await flush();
+  const offered = all(root, (n) => n.localName === "option").map((n) => n.getAttribute("value") || n.value).filter((v) => v && v.startsWith("binary_sensor."));
+  check("door picker: a door, a garage door, an opening and a window, never a motion sensor",
+    JSON.stringify(offered) === JSON.stringify(["binary_sensor.bath", "binary_sensor.front", "binary_sensor.garage", "binary_sensor.patio"]), offered);
+}
+
+// ── The wall tool's rows: Door only on a wall with no linked sensor, Invert only on one linked to a contact sensor (a
+// lock reads locked or unlocked), Invert sends the wall's own record in metres with the reading flipped, and Cancel
+// on a door being marked clears both pieces of its state. ────────────────────────────────────────────────────────
+{
+  const ctx = makeCtx("advanced");
+  const W = (id, name, extra, y) => ({ id, name, floor_id: "main", material: "brick", attenuation_dbm: 6, points_m: [[1, y], [9, y]], ...extra });
+  const raw = [W("w1", "Plain wall", {}, 1), W("w2", "Front door", { linked_entity_id: "binary_sensor.front", invert_state: false, door_material: "wood" }, 3),
+    W("w3", "Lock wall", { linked_entity_id: "lock.front" }, 5)];
+  ctx.state.model = { ...ctx.state.model, map_transforms: { m1: { origin_x_m: 0, origin_y_m: 0, scale_x_m: 10, scale_y_m: 8, rotation_rad: 0, shear_rad: 0 } },
+    rf_barriers_m: JSON.parse(JSON.stringify(raw)) };
+  const called = [];
+  ctx.actions.callWS = async (m) => { called.push(m); return {}; };
+  maps.render(ctx); await flush();
+  ctx.state.maps._mode = "barriers";
+  let root = maps.render(ctx); await flush();
+  const rowsWith = (label) => all(root, (n) => n.localName === "button" && /^(Door|Invert|Inverted)$/.test(textOf(n)) && textOf(n) === label)
+    .map((b) => ["Plain wall", "Front door", "Lock wall"].find((w) => textOf(b.parentNode).includes(w)) || "?");
+  check("wall rows: Door only on the wall with no linked sensor", JSON.stringify(rowsWith("Door")) === '["Plain wall"]', rowsWith("Door"));
+  check("wall rows: Invert only on the wall linked to a contact sensor", JSON.stringify(rowsWith("Invert")) === '["Front door"]', rowsWith("Invert"));
+  const inv = all(root, (n) => n.localName === "button" && textOf(n) === "Invert")[0];
+  if (inv) {
+    for (const f of (inv._listeners.click || []).slice()) await f({ stopPropagation() {} });
+    await flush();
+    const sentBar = called.filter((m) => m.type === "padspan_ha/fabric_rf_barrier_set").map((m) => m.barrier);
+    check("wall rows: Invert sends the wall's own record in metres, reading flipped",
+      JSON.stringify(sentBar) === JSON.stringify([{ ...raw[1], invert_state: true }]), sentBar);
+  }
+  root = maps.render(ctx); await flush();
+  const door = all(root, (n) => n.localName === "button" && textOf(n) === "Door")[0];
+  if (door) {
+    for (const f of (door._listeners.click || []).slice()) f({ stopPropagation() {} });
+    await flush();
+    root = maps.render(ctx); await flush();
+    const armed = [ctx.state.maps._doorMarkBarrierId, JSON.stringify(ctx.state.maps._doorMarkPts)];
+    const cancel = all(root, (n) => n.localName === "button" && textOf(n) === "Cancel"
+      && n.parentNode && /Marking a door\/window on "Plain wall"/.test(textOf(n.parentNode)))[0];
+    if (cancel) cancel.click();
+    await flush();
+    check("door marking: Door arms it on that wall, and Cancel clears both pieces",
+      JSON.stringify([armed, ctx.state.maps._doorMarkBarrierId, ctx.state.maps._doorMarkPts]) === JSON.stringify([["w1", "[]"], null, null]),
+      [armed, ctx.state.maps._doorMarkBarrierId, ctx.state.maps._doorMarkPts, !!cancel]);
+  }
+}
+
 console.log(JSON.stringify(results));

@@ -11,6 +11,9 @@
 
 const { h, render: preactRender, html } = await import(`../lib/preact-bundle.js${new URL(import.meta.url).search}`);
 const { useState, useEffect, useRef, useMemo } = await import(`../lib/preact-bundle.js${new URL(import.meta.url).search}`);
+const { nameOfKey } = await import(`./device_name.js${new URL(import.meta.url).search}`);
+// The zoom limit of every 2D map (views/pan_zoom.js, T0389).
+const PZ = await import(`./pan_zoom.js${new URL(import.meta.url).search}`);
 
 // Same metric frame Overview's own iso map is built from (gap #16, best-in-
 // class roadmap: search + fly-to). Pure Live never draws its own copy of the
@@ -242,6 +245,31 @@ function Stats({ rooms, objects, radios, loading }) {
   `;
 }
 
+// Each receiver's devices heard in the last 60 s, counted as the Receivers page counts them
+// (receivers.js HEARD_NOW_S): its distinct addresses in the snapshot's advertisements. Only
+// ESPresense and Tasmota scanners carry device_count, so each Home Assistant Bluetooth proxy
+// showed 0 (T0389). The counts are built once for each advertisement list.
+const HEARD_NOW_S = 60;
+const _heardBySource = new WeakMap();
+export function heardCount(ctx, r) {
+  if (typeof r.device_count === "number") return r.device_count;
+  const snap = ctx.state.live && ctx.state.live.snapshot;
+  const ads = (snap && snap.ble && snap.ble.advertisements) || [];
+  let counts = _heardBySource.get(ads);
+  if (!counts) {
+    const sets = new Map();
+    for (const a of ads) {
+      if (!a || !a.source || !a.address || (typeof a.age_s === "number" && a.age_s > HEARD_NOW_S)) continue;
+      let set = sets.get(a.source);
+      if (!set) sets.set(a.source, set = new Set());
+      set.add(String(a.address).toUpperCase());
+    }
+    counts = new Map([...sets].map(([s, set]) => [s, set.size]));
+    _heardBySource.set(ads, counts);
+  }
+  return counts.get(String(r.source || "")) || 0;
+}
+
 // ── Scanners Overlay ─────────────────────────────────────────────────────────
 function Scanners({ radios, ctx }) {
   if (!radios.length) return null;
@@ -252,10 +280,10 @@ function Scanners({ radios, ctx }) {
         const online = r.scanning !== false;
         return html`
           <div key=${r.source} className="pl-scanner"
-               title="${r.source}\n${r.area || ""}\n${r.device_count ?? 0} devices"
+               title="${r.source}\n${r.area || ""}\n${heardCount(ctx, r)} devices"
                onClick=${() => ctx.actions.showScannerDetail?.(r)}>
             <div className="pl-scanner-id" style="color:${online ? "#52b788" : "#f87171"}">${sid}</div>
-            <div className="pl-scanner-cnt">${r.device_count ?? 0}</div>
+            <div className="pl-scanner-cnt">${heardCount(ctx, r)}</div>
             <div className="pl-sonar ${online ? "" : "offline"}" style="--sonar-color:${online ? "#52b788" : "#f87171"}">
               <div className="pl-scanner-dot" style="background:${online ? "#52b788" : "#f87171"}"></div>
             </div>
@@ -357,23 +385,35 @@ function _tweenCamera(state, target, applyFn, durationMs) {
 // Wraps the iso map with mouse drag-to-pan, scroll-to-zoom, pinch-to-zoom,
 // and double-click/double-tap to reset.
 
+// The view kept across a mount (T0389): a full redraw of the panel detaches the container, so render() mounts the
+// viewport again. Each move writes it here, and a new mount starts from it, as views/pan_zoom.js keeps each slot's
+// view. Only a page reload or a reset (a double-click) returns it to the whole map.
+let _keptView = { scale: 1, tx: 0, ty: 0 };
+
 function MapViewport({ ctx, children }) {
   const viewportRef = useRef(null);
   const innerRef = useRef(null);
-  const stateRef = useRef({ scale: 1, tx: 0, ty: 0, dragging: false, startX: 0, startY: 0, startTx: 0, startTy: 0, pinchDist: 0, pinchScale: 1 });
+  const stateRef = useRef({ ..._keptView, dragging: false, startX: 0, startY: 0, startTx: 0, startTy: 0, pinchDist: 0, pinchScale: 1 });
   const [zoomPct, setZoomPct] = useState(100);
   const [showZoom, setShowZoom] = useState(false);
   const zoomTimerRef = useRef(null);
 
-  const MIN_SCALE = 0.3;
-  const MAX_SCALE = 5;
+  const MIN_SCALE = PZ.MIN_SCALE;
+  const MAX_SCALE = PZ.MAX_SCALE;
 
-  const applyTransform = () => {
+  const paint = () => {
     const s = stateRef.current;
+    _keptView = { scale: s.scale, tx: s.tx, ty: s.ty };
     if (innerRef.current) {
       innerRef.current.style.transform = `translate(${s.tx}px, ${s.ty}px) scale(${s.scale})`;
       _counterScaleSVG(innerRef.current, s.scale);
     }
+  };
+  // A new mount draws the kept view at once, with no zoom readout: nothing was zoomed by hand.
+  useEffect(() => { if (_keptView.scale !== 1 || _keptView.tx || _keptView.ty) paint(); }, []);
+  const applyTransform = () => {
+    const s = stateRef.current;
+    paint();
     setZoomPct(Math.round(s.scale * 100));
     setShowZoom(true);
     clearTimeout(zoomTimerRef.current);
@@ -463,7 +503,10 @@ function MapViewport({ ctx, children }) {
     // the one being held still. This view is read at a glance rather than
     // explored, so the middle stays put and the wheel now matches what the
     // +/− buttons already did.
+    // The wheel zooms only with Ctrl or Cmd held, as in pan_zoom.js. A plain
+    // wheel scrolls the page, and a trackpad pinch sets ctrlKey.
     const onWheel = (e) => {
+      if (!e.ctrlKey && !e.metaKey) return;
       e.preventDefault();
       const [cx, cy] = anchorCentre();
       const factor = e.deltaY < 0 ? 1.12 : 0.89;
@@ -625,7 +668,9 @@ function IsoMap({ ctx }) {
     if (!ov) return;
 
     try {
-      const section = ov.render(ctx);
+      // The classic Overview's map: with "Overview shows the Atlas" on, ov.render gives the Atlas,
+      // which holds no [data-padspan-map], and Pure Live drew nothing (T0389).
+      const section = (typeof ov.renderClassic === "function" ? ov.renderClassic : ov.render)(ctx);
       if (!section) return;
       const map = section.querySelector("[data-padspan-map]");
       if (!map) return;
@@ -655,7 +700,7 @@ function RadioStrip({ radios, ctx }) {
         const sid = ctx.helpers.radioShortId ? ctx.helpers.radioShortId(r.source || "") : "?";
         const online = r.scanning !== false;
         const area = r.area || r.area_name || "";
-        const devs = r.device_count ?? 0;
+        const devs = heardCount(ctx, r);
         const color = online ? "#52b788" : "#f87171";
         return html`
           <div key=${r.source} style="flex-shrink:0;display:flex;align-items:center;gap:6px;padding:4px 10px;border-radius:8px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.05);cursor:pointer;font-size:11px"
@@ -852,7 +897,7 @@ function SearchBox({ ctx }) {
 
   return html`
     <div className="pl-search">
-      <input type="text" placeholder="Search objects, rooms, scanners…" value=${query}
+      <input type="text" placeholder="Search objects, rooms, receivers…" value=${query}
              onInput=${(e) => { setQuery(e.target.value); setOpen(true); }}
              onFocus=${() => setOpen(true)}
              onBlur=${() => setTimeout(() => setOpen(false), 150)} />
@@ -889,7 +934,7 @@ function FollowedTracker({ ctx, snap }) {
     if (!isFollowed) continue;
     devices.push({
       key: addr,
-      label: o.best_name || o.user_label || o.private_ble_name || o.name || addr.substring(0, 12),
+      label: nameOfKey(ctx, o.key || addr, o.user_label || o.name),
       room: o.room || "Unknown",
       rssi: o.rssi,
       age: o.age_s,
@@ -1019,7 +1064,7 @@ function MapControls({ ctx }) {
              style="width:70px;accent-color:#52b788"
              onInput=${e => { ctx.state._overviewIsoFocusIdx=+e.target.value; rebuild(); }} />
       <button title="Next floor" onClick=${() => stepFloor(1)}>▶</button>
-      <span>Gap:</span>
+      <span>Floor spacing:</span>
       <input type="range" min="60" max="420" step="10" value=${gap}
              style="width:60px;accent-color:#52b788"
              onInput=${e => { const v=+e.target.value; setGap(v); ctx.state._overviewFloorGap=v; rebuild(); }} />

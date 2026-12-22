@@ -4,7 +4,7 @@
 //
 // Settings → Atlas (views/settings.js _settingsAtlas), RUN rather than read:
 // draws the Atlas and UI Structure tabs and prints the start of each card's
-// text, the tab bar's labels, and the Show people / Show tags & scanners rows
+// text, the tab bar's labels, and the Show people / Show tags & receivers rows
 // with Live Aboard on and off. The pytest wrapper is tests/test_settings_atlas.py.
 //
 // Run:  node tests/js/settings_atlas.mjs <repo-root>

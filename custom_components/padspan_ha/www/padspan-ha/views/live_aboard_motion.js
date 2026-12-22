@@ -929,7 +929,7 @@ const CHIP_CSS = `.la3d-mchip{position:absolute;left:50%;top:44px;z-index:2;tran
 .la3d-mchip .la3d-msep{opacity:.45}
 .la3d-mchip .la3d-minfo{font-weight:600;color:rgba(226,240,232,.7);padding:4px 8px}
 .la3d-mkey{position:absolute;left:50%;top:84px;z-index:5;transform:translateX(-50%);padding:9px 12px;border-radius:12px;background:rgba(6,14,9,.95);
-  border:1px solid rgba(120,190,155,.26);box-shadow:0 12px 32px rgba(0,0,0,.5);color:#e2e8f0;font:600 13px/1.3 system-ui,"Segoe UI",Roboto,sans-serif}
+  border:1px solid rgba(120,190,155,.26);box-shadow:0 12px 32px rgba(0,0,0,.5);color:var(--ps-text);font:600 13px/1.3 system-ui,"Segoe UI",Roboto,sans-serif}
 .la3d-mkey[hidden]{display:none}
 .la3d.la3d-narrow .la3d-mkey{top:auto;bottom:100px;max-width:calc(100% - 20px)}
 .la3d-mkey b{display:block;margin-bottom:6px}

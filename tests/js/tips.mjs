@@ -281,7 +281,7 @@ attempt("looks", () => {
   const words = acts.map(b => b.getAttribute("data-feature-tip-act")).join();
   check("looks: the Overview card: Show me, Not now, No more tips, ✕", words === "dismiss,go,not_now,off", words);
   check("looks: every button 36 px tall at least", acts.every(tall), acts.map(b => b.style.cssText).join(" | "));
-  check("looks: the Overview cards' style", /background:#0a1f14/.test(card.style.cssText) && /border-radius:8px/.test(card.style.cssText));
+  check("looks: the Overview cards' style", /background:var\(--ps-deep\)/.test(card.style.cssText) && /border-radius:8px/.test(card.style.cssText));
   card.querySelector('[data-feature-tip-act="go"]').click();
   check("looks: Show me goes there", went.length === 1 && sent.at(-1).startsWith("tip_go:"));
   check("looks: answered: no card on the next draw", T.overviewCard(h, NOW) === null);

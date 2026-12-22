@@ -85,8 +85,11 @@ def test_a_new_install_on_the_demo_house_notices_the_switch() -> None:
     assert 'if(this.state.settings?.onboarding?.live_first === "switched")' in panel
 
 
-def test_the_phone_card_starts_open_while_who_is_where_shows() -> None:
+def test_the_phone_setup_is_in_settings_not_on_the_overview() -> None:
+    # T0389: the phone card left the Overview, a Live page, for Settings → Phone Tracking. Setup's phone step and the
+    # Bluetooth wizard's Android path open that card (views/focus.js openPhoneTracking).
     ov = _src(_WWW / "views" / "overview.js")
-    # 2026-11-21: and when Setup's phone step sent them to it (an install without the phone wizard).
-    assert ov.count("if (whosWhere || ctx.state._trackPhoneOpen) _phoneHdr.click();") == 1      # Basic
-    assert ov.count("if (whosWhere || ctx.state._trackPhoneOpen) _aPhoneHdr.click();") == 1     # Advanced
+    assert "companion_discover" not in ov and "_trackPhoneOpen" not in ov
+    assert "phoneTrackingList(ctx)" in _src(_WWW / "views" / "settings.js")
+    assert "FOCUS.openPhoneTracking(ctx, { back: { view: \"setup\", label: t(\"Setup\") } })" in _src(_WWW / "views" / "setup.js")
+    assert "FOCUS.openPhoneTracking(ctx)" in _src(_WWW / "views" / "bluetooth.js")

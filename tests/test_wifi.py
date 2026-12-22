@@ -33,16 +33,20 @@ def test_the_view_under_the_dom_shim():
     assert len(out["cases"]) >= 20 and not out["failures"], out["failures"]
 
 
+@pytest.mark.skipif(_NODE is None, reason="node is not installed")
 def test_the_tab_follows_unifi_utopias_answer():
+    """tests/js/wifi_tab.mjs lifts the panel's menu, link gate and probe with the real editions.js (T0389): the probe
+    asks UniFi Utopia once in ten minutes, on a live house with PadSpan Pro or the Wi-Fi coverage add-on (the owner,
+    2026-11-25), never in Sample mode or on a wall screen; its answer puts the tab in the menu; a lapsed licence takes
+    it out; a ?view=wifi link stays only with the add-on. Each gate removed fails its case."""
     p = (_WWW / "panel.js").read_text(encoding="utf-8")
     assert '["wifi","Wi-Fi coverage","mdi:wifi"]' in p
-    # And with PadSpan Pro or the Wi-Fi coverage add-on (the owner, 2026-11-25; tests/test_addon_gates.py).
-    assert 'if (!this.state._wifiSurveyOn || !this._addon("wifi")) out.delete("wifi");' in p
-    assert 'if (view === "wifi" && !this._addon("wifi")) return false;' in p, "a ?view= link neither"
-    probe = p[p.index("  _wifiProbe(){"):p.index("  _loadMissingView(v){")]
-    assert 'st.dataMode !== "live" || st.kioskMode' in probe, "never asked on a wall screen or in Sample mode"
-    assert '!this._addon("wifi")) return;' in probe, "never asked without the add-on"
-    assert '"unifi_utopia/wifi_heatmap"' in probe and "600000" in probe
+    res = subprocess.run([_NODE, str(_ROOT / "tests" / "js" / "wifi_tab.mjs"), str(_WWW)],
+                         capture_output=True, text=True, encoding="utf-8", timeout=60)
+    lines = [ln for ln in res.stdout.strip().splitlines() if ln.startswith("{")]
+    assert lines, res.stderr[-3000:]
+    out = json.loads(lines[-1])
+    assert len(out["cases"]) == 9 and not out["failures"], out
 
 
 def test_the_view_asks_only_unifi_utopia():

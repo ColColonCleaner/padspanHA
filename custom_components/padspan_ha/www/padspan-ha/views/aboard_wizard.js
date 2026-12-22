@@ -209,36 +209,36 @@ export async function openLiveAboardWizard(ctx, step) {
     if (where.toast && ctx.toast) ctx.toast(where.toast);
   };
   const btn = (label, fn, primary) => {
-    const b = el("button", { class: "btn inline", style: primary ? "background:#1b4332;border-color:#52b788;color:#d8f3dc;font-weight:700" : "" }, label);
+    const b = el("button", { class: "btn inline", style: primary ? "background:#1b4332;border-color:var(--ps-accent-line);color:var(--ps-text-pale);font-weight:700" : "" }, label);
     b.addEventListener("click", fn);
     return b;
   };
-  const p = (text, style) => el("p", { style: "margin:6px 0;font-size:13px;line-height:1.55;color:#e2e8f0;" + (style || "") }, text);
+  const p = (text, style) => el("p", { style: "margin:6px 0;font-size:13px;line-height:1.55;color:var(--ps-text);" + (style || "") }, text);
   const tip = (text) => el("div", { style: "margin:8px 0;padding:8px 10px;border-radius:8px;background:rgba(82,183,136,.08);font-size:12px;line-height:1.5;color:#a7c4b5" }, text);
   const toggle = (label, on, fn, sub) => {
     const cb = el("input", { type: "checkbox" }); cb.checked = !!on;
-    const note = el("span", { style: "font-size:11px;color:#94a3b8;margin-left:6px" });
+    const note = el("span", { style: "font-size:11px;color:var(--ps-muted);margin-left:6px" });
     cb.addEventListener("change", () => fn(cb.checked, note));
     return el("div", { style: "margin:8px 0" }, [
-      el("label", { style: "display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;color:#e2e8f0" }, [cb, label, note]),
-      sub ? el("div", { style: "font-size:11px;color:#94a3b8;margin:2px 0 0 24px;line-height:1.45" }, sub) : null,
+      el("label", { style: "display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;color:var(--ps-text)" }, [cb, label, note]),
+      sub ? el("div", { style: "font-size:11px;color:var(--ps-muted);margin:2px 0 0 24px;line-height:1.45" }, sub) : null,
     ]);
   };
   const select = (label, value, options, fn, sub) => {
     const s = el("select", { class: "select", style: "max-width:260px" });
     for (const [v, t] of options) { const o = el("option", { value: String(v) }, t); if (String(v) === String(value)) o.selected = true; s.appendChild(o); }
-    const note = el("span", { style: "font-size:11px;color:#94a3b8;margin-left:6px" });
+    const note = el("span", { style: "font-size:11px;color:var(--ps-muted);margin-left:6px" });
     s.addEventListener("change", () => fn(s.value, note));
     return el("div", { style: "margin:8px 0" }, [
-      el("div", { style: "display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:#e2e8f0" }, [el("span", { style: "min-width:150px" }, label), s, note]),
-      sub ? el("div", { style: "font-size:11px;color:#94a3b8;margin:2px 0 0 0;line-height:1.45" }, sub) : null,
+      el("div", { style: "display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--ps-text)" }, [el("span", { style: "min-width:150px" }, label), s, note]),
+      sub ? el("div", { style: "font-size:11px;color:var(--ps-muted);margin:2px 0 0 0;line-height:1.45" }, sub) : null,
     ]);
   };
   // After first setup: a setting's value and the Settings tab that switches it
   // (Settings → Atlas, or → AI for the photo AI task), instead of a second switch.
   // The card each one is on (views/focus.js PARTS), for Basic.
   const SETTING_PART = { "Show the Atlas as Overview": "atlasHome", "Outdoor weather on the Atlas": "atlasWeather" };
-  const setting = (label, value, tab = "atlas") => el("div", { "data-wiz-setting": label, style: "margin:8px 0;display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:#e2e8f0" }, [
+  const setting = (label, value, tab = "atlas") => el("div", { "data-wiz-setting": label, style: "margin:8px 0;display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--ps-text)" }, [
     el("span", { style: "min-width:150px" }, label), el("span", {}, value),
     btn(`Open Settings → ${tab === "ai" ? "AI" : "Atlas"}`, () => go({ settings: tab, part: SETTING_PART[label] })),
   ]);
@@ -249,7 +249,7 @@ export async function openLiveAboardWizard(ctx, step) {
   const overviewAtlas = (s, sub) => !s.hasOverview ? null : first
     ? toggle("Show the Atlas as Overview", s.overviewAtlas, (v, n) => { ctx.state._liveClassic = false; save({ overview_atlas: v }, n); }, sub)
     : setting("Show the Atlas as Overview", s.overviewAtlas ? "On" : "Off");
-  const list = (rows) => el("ul", { style: "margin:6px 0 6px 18px;padding:0;font-size:12px;color:#e2e8f0;line-height:1.6;max-height:160px;overflow:auto" },
+  const list = (rows) => el("ul", { style: "margin:6px 0 6px 18px;padding:0;font-size:12px;color:var(--ps-text);line-height:1.6;max-height:160px;overflow:auto" },
     rows.map(r => el("li", {}, r)));
 
   const STEP = {
@@ -273,10 +273,10 @@ export async function openLiveAboardWizard(ctx, step) {
       for (const f of s.floors) {
         const inp = el("input", { type: "number", class: "input", min: "1.5", max: "10", step: "0.05", value: f.f2f != null ? String(f.f2f) : "", placeholder: "2.8", style: "width:80px;box-sizing:content-box" });
         inputs.push([f.id, inp]);
-        out.push(el("div", { style: "display:flex;align-items:center;gap:8px;margin:4px 0;font-size:13px;color:#e2e8f0" },
-          [el("span", { style: "min-width:150px" }, f.name), inp, el("span", { style: "color:#94a3b8;font-size:12px" }, `m · ${f.rooms} room${f.rooms === 1 ? "" : "s"}`)]));
+        out.push(el("div", { style: "display:flex;align-items:center;gap:8px;margin:4px 0;font-size:13px;color:var(--ps-text)" },
+          [el("span", { style: "min-width:150px" }, f.name), inp, el("span", { style: "color:var(--ps-muted);font-size:12px" }, `m · ${f.rooms} room${f.rooms === 1 ? "" : "s"}`)]));
       }
-      const note = el("span", { style: "font-size:11px;color:#94a3b8;margin-left:8px" });
+      const note = el("span", { style: "font-size:11px;color:var(--ps-muted);margin-left:8px" });
       out.push(el("div", { style: "margin-top:8px" }, [btn("Save heights", async () => {
         const floors = inputs.map(([id, inp]) => ({ id, floor_to_floor_m: inp.value === "" ? null : Number(inp.value) }));
         try {
@@ -313,7 +313,7 @@ export async function openLiveAboardWizard(ctx, step) {
         out.push(p("Not on a door or window yet (the button opens the right tool; pick this sensor under Follows):"));
         out.push(el("div", { style: "max-height:180px;overflow:auto;margin:4px 0" }, unl.map(d => {
           const t = d.cls === "door" || d.cls === "garage_door" ? "door" : "window";
-          return el("div", { style: "display:flex;align-items:center;gap:8px;padding:3px 0;font-size:12px;color:#e2e8f0" }, [
+          return el("div", { style: "display:flex;align-items:center;gap:8px;padding:3px 0;font-size:12px;color:var(--ps-text)" }, [
             el("span", { style: "flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" }, `${d.name} (${d.cls.replace("_", " ")})`),
             btn(t === "door" ? "Draw its door" : "Draw its window", () => go({ tab: "lights", liveAboard: true, tool: t })),
           ]);
@@ -333,7 +333,7 @@ export async function openLiveAboardWizard(ctx, step) {
       if (todo.length) {
         out.push(p("Look like strips and aren't laid out:"));
         out.push(el("div", { style: "max-height:180px;overflow:auto;margin:4px 0" }, todo.map(x =>
-          el("div", { style: "display:flex;align-items:center;gap:8px;padding:3px 0;font-size:12px;color:#e2e8f0" }, [
+          el("div", { style: "display:flex;align-items:center;gap:8px;padding:3px 0;font-size:12px;color:var(--ps-text)" }, [
             el("span", { style: "flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" }, x.name),
             btn("Lay it out", () => go({ tab: "lights", liveAboard: true, tool: "strip", eid: x.id })),
           ]))));
@@ -366,9 +366,9 @@ export async function openLiveAboardWizard(ctx, step) {
       // setup needs no choice: "Same as the Atlas" is the default.
       const looks = [["atlas", "Same as the Atlas"], ["own", "Live Aboard's own colours"], ["studio", "Studio: soft light and sky"]];
       const lookNow = (looks.find(([v]) => v === set.atlas_3d_look) || looks[0])[1];
-      out.push(el("div", { "data-wiz-look": "", style: "margin:8px 0;display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:#e2e8f0" }, [
+      out.push(el("div", { "data-wiz-look": "", style: "margin:8px 0;display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--ps-text)" }, [
         el("span", { style: "min-width:150px" }, "Look"), el("span", {}, lookNow),
-        el("span", { style: "font-size:11px;color:#94a3b8" }, "Set it in Settings → Atlas."),
+        el("span", { style: "font-size:11px;color:var(--ps-muted)" }, "Set it in Settings → Atlas."),
         btn("Open Settings → Atlas", () => go({ settings: true })),
       ]));
       if (first) {
@@ -386,14 +386,14 @@ export async function openLiveAboardWizard(ctx, step) {
       // Show people / Show tags & scanners: switched in Live Aboard's Views ▾
       // while it is on, in Settings → Atlas while it is off (settings.js).
       const shown = (label, on, sub) => el("div", { "data-wiz-shown": "", style: "margin:8px 0" }, [
-        el("div", { style: "font-size:13px;color:#e2e8f0" }, `${label}: ${on ? "On" : "Off"}. ` +
+        el("div", { style: "font-size:13px;color:var(--ps-text)" }, `${label}: ${on ? "On" : "Off"}. ` +
           (s.on ? `Switch it in Live Aboard: Views ▾ → ${label}.` : "Set it in Settings → Atlas.")),
-        el("div", { style: "font-size:11px;color:#94a3b8;margin:2px 0 0 0;line-height:1.45" }, sub),
+        el("div", { style: "font-size:11px;color:var(--ps-muted);margin:2px 0 0 0;line-height:1.45" }, sub),
       ]);
       out.push(shown("Show people", set.atlas_3d_people === true,
         `Optional. Everyone PadSpan can place (${s.people} ${s.people === 1 ? "person" : "people"} in Home Assistant) as a figure in their room. Furnish → People & devices says who carries what.`));
-      out.push(shown("Show tags & scanners", set.atlas_3d_tags === true,
-        "Optional. Every placed tag with its name, and every scanner at its height."));
+      out.push(shown("Show tags & receivers", set.atlas_3d_tags === true,
+        "Optional. Every placed tag with its name, and every receiver at its height."));
       out.push(first ? select("Back to home view", String(set.atlas_3d_home_idle_s ?? 60), IDLE, (v, n) => save({ atlas_3d_home_idle_s: Number(v) }, n),
         "On the sidebar Atlas: how long it waits untouched before flying back to its home view.")
         : setting("Back to home view", OPT(IDLE, set.atlas_3d_home_idle_s ?? 60)));
@@ -420,14 +420,14 @@ export async function openLiveAboardWizard(ctx, step) {
     const rail = el("div", { style: "display:flex;flex-wrap:wrap;gap:4px;margin-bottom:12px" });
     STEPS.forEach((t, i) => {
       const b = el("button", { class: "btn inline", title: c[t.id].line,
-        style: "font-size:11px;padding:2px 8px;border-radius:999px;" + (i === W.i ? "background:#1b4332;border-color:#52b788;color:#d8f3dc;font-weight:700"
-          : c[t.id].done ? "border-color:#2d6a4f;color:#74c69d" : "border-color:#3f3f46;color:#94a3b8") },
+        style: "font-size:11px;padding:2px 8px;border-radius:999px;" + (i === W.i ? "background:#1b4332;border-color:var(--ps-accent-line);color:var(--ps-text-pale);font-weight:700"
+          : c[t.id].done ? "border-color:var(--ps-pine-line);color:#74c69d" : "border-color:#3f3f46;color:var(--ps-muted)") },
         `${c[t.id].done ? "✓" : i + 1} ${t.title}`);
       b.addEventListener("click", () => { W.i = i; draw(); });
       rail.appendChild(b);
     });
     body.appendChild(rail);
-    body.appendChild(el("div", { style: "font-weight:700;font-size:15px;color:#e2e8f0;margin-bottom:2px" }, `${W.i + 1}. ${step.title}`));
+    body.appendChild(el("div", { style: "font-weight:700;font-size:15px;color:var(--ps-text);margin-bottom:2px" }, `${W.i + 1}. ${step.title}`));
     body.appendChild(el("div", { style: "font-size:12px;color:" + (c[step.id].done ? "#74c69d" : "#fbbf24") + ";margin-bottom:6px" },
       (c[step.id].done ? "✓ " : "") + c[step.id].line));
     for (const n of STEP[step.id](s, c)) if (n) body.appendChild(n);

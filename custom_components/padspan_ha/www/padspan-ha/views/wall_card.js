@@ -44,14 +44,14 @@ export function wallCard(ctx, el, settings){
   // night dimming, the burn-in shift and floors in turn stay Pro's.
   const wallOk = pro || tierAtLeast(s.tier, wallTier(s));
   const card = el("div", { class: "card", style: "padding:16px;margin-top:20px" });
-  card.appendChild(el("div", { style: "font-weight:700;font-size:14px;color:#52b788;margin-bottom:6px;display:flex;align-items:center;gap:8px" },
+  card.appendChild(el("div", { style: "font-weight:700;font-size:14px;color:var(--ps-text-accent);margin-bottom:6px;display:flex;align-items:center;gap:8px" },
     ["📺 Wall screens", ctx.helpers && ctx.helpers.helpBtn ? ctx.helpers.helpBtn("wall_screens") : null]));
-  card.appendChild(el("div", { style: "font-size:12px;color:#94a3b8;margin-bottom:12px;line-height:1.55" },
+  card.appendChild(el("div", { style: "font-size:12px;color:var(--ps-muted);margin-bottom:12px;line-height:1.55" },
     "A screen showing the Atlas page as /padspan-lights?kiosk=1 is a wall: the whole house fits on it, and its controls, room names " +
     "and rain are drawn for the room it hangs in. Tell PadSpan how big the screen is and how far away people usually are, and text is " +
     "sized the way control rooms size it: by how big it looks from there, not by how many pixels the screen has."));
   if (!wallOk || (pro && !s.atlas_layout_v2)) {
-    card.appendChild(el("div", { style: "font-size:12px;color:#fbbf24;line-height:1.5" },
+    card.appendChild(el("div", { style: "font-size:12px;color:var(--ps-text-warn);line-height:1.5" },
       !wallOk ? "Wall screens come with PadSpan Pro (Settings → Features → PadSpan licence), on the Atlas's new layout."
            : "Wall screens need the Atlas's new layout: Mapping → Atlas builder → ▦ New layout."));
     return card;
@@ -68,7 +68,7 @@ export function wallCard(ctx, el, settings){
     cycle: Number(s.wall_floor_cycle_s) >= 10 ? Number(s.wall_floor_cycle_s) : 0,
     fully: !!s.wall_fully,
   };
-  const note = el("div", { style: "font-size:11px;color:#94a3b8;margin-top:10px" }, "Saves as soon as you change it. Wall screens follow within half a minute.");
+  const note = el("div", { style: "font-size:11px;color:var(--ps-muted);margin-top:10px" }, "Saves as soon as you change it. Wall screens follow within half a minute.");
   // "Just make a link": the size, distance and text then build a link for
   // one screen and change nothing else (night and burn-in stay house-wide).
   let linkOnly = false;
@@ -116,7 +116,7 @@ export function wallCard(ctx, el, settings){
   const slider = (label, min, max, step, get, set, fmt, key, toStored) => {
     const range = el("input", { type: "range", min: String(min), max: String(max), step: String(step), style: "flex:1 1 180px;min-width:160px" });
     range.value = String(get());
-    const val = el("span", { style: "color:#e2e8f0;font-size:13px;font-variant-numeric:tabular-nums;min-width:150px" }, fmt(get()));
+    const val = el("span", { style: "color:var(--ps-text);font-size:13px;font-variant-numeric:tabular-nums;min-width:150px" }, fmt(get()));
     // What it was before this drag: a save that fails puts that back.
     let was = null;
     range.addEventListener("input", () => { if (was === null) was = get(); set(Number(range.value)); val.textContent = fmt(get()); paint(); });
@@ -126,7 +126,7 @@ export function wallCard(ctx, el, settings){
       save({ [key]: toStored ? toStored(get()) : get() }, () => { set(before); range.value = String(before); val.textContent = fmt(before); paint(); });
     });
     return el("div", { style: "display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:6px 0" }, [
-      el("span", { style: "color:#cbd5e1;font-size:13px;min-width:130px" }, label), range, val,
+      el("span", { style: "color:var(--ps-text-soft);font-size:13px;min-width:130px" }, label), range, val,
     ]);
   };
 
@@ -165,19 +165,19 @@ export function wallCard(ctx, el, settings){
   // ── the preview: a 4K screen drawn to scale, and what it comes to ──
   const preview = el("div", { style: "display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start;margin:10px 0 4px" });
   const pic = el("div", { style: "flex:0 0 auto" });
-  const facts = el("div", { style: "flex:1 1 220px;font-size:12px;color:#cbd5e1;line-height:1.7" });
+  const facts = el("div", { style: "flex:1 1 220px;font-size:12px;color:var(--ps-text-soft);line-height:1.7" });
   preview.appendChild(pic); preview.appendChild(facts);
   card.appendChild(preview);
 
   // ── night and burn-in, and floors in turn: Pro's ──
   if (!pro) {
-    card.appendChild(el("div", { "data-wall-pro": "", style: "font-size:12px;color:#94a3b8;margin:10px 0 0;line-height:1.5" },
+    card.appendChild(el("div", { "data-wall-pro": "", style: "font-size:12px;color:var(--ps-muted);margin:10px 0 0;line-height:1.5" },
       t("Night dimming, burn-in protection and showing each floor in turn come with PadSpan Pro (Settings → Features → PadSpan licence).")));
   } else {
     card.appendChild(slider("Dim at night", 0, 70, 5, () => Math.round(v.dim * 100), (x) => { v.dim = x / 100; },
       (x) => (x > 0 ? `${Math.round(x)}% darker after sunset` : "Off"), "wall_night_dim", (x) => Math.round(x) / 100));
     if (!(ctx.hass && ctx.hass.states && ctx.hass.states["sun.sun"])) {
-      card.appendChild(el("div", { style: "font-size:11px;color:#fbbf24;margin:-2px 0 4px 142px" },
+      card.appendChild(el("div", { style: "font-size:11px;color:var(--ps-text-warn);margin:-2px 0 4px 142px" },
         "Night dimming goes by sun.sun, which this Home Assistant doesn't have (Settings → Devices & services → Sun)."));
     }
     const shiftRow = el("label", { style: "display:flex;align-items:center;gap:8px;cursor:pointer;margin:8px 0 0" });
@@ -185,7 +185,7 @@ export function wallCard(ctx, el, settings){
     shiftCb.checked = v.shift;
     shiftCb.addEventListener("change", () => { const want = shiftCb.checked; v.shift = want; save({ wall_pixel_shift: want }, () => { shiftCb.checked = !want; v.shift = !want; }); });
     shiftRow.appendChild(shiftCb);
-    shiftRow.appendChild(el("span", { style: "color:#e2e8f0;font-size:13px" }, "Protect against burn-in: move the picture a couple of pixels every few minutes (OLED screens)"));
+    shiftRow.appendChild(el("span", { style: "color:var(--ps-text);font-size:13px" }, "Protect against burn-in: move the picture a couple of pixels every few minutes (OLED screens)"));
     card.appendChild(shiftRow);
 
     // ── floors in turn, and Fully Kiosk ──
@@ -199,15 +199,15 @@ export function wallCard(ctx, el, settings){
       save({ wall_floor_cycle_s: v.cycle }, () => { v.cycle = was; cycleSel.value = String(was); });
     });
     card.appendChild(el("div", { style: "display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:10px 0 0" }, [
-      el("span", { style: "color:#cbd5e1;font-size:13px;min-width:130px" }, "Show each floor"), cycleSel,
-      el("span", { style: "color:#94a3b8;font-size:12px" }, "All, then one floor at a time, while nobody is touching the wall"),
+      el("span", { style: "color:var(--ps-text-soft);font-size:13px;min-width:130px" }, "Show each floor"), cycleSel,
+      el("span", { style: "color:var(--ps-muted);font-size:12px" }, "All, then one floor at a time, while nobody is touching the wall"),
     ]));
     const fullyRow = el("label", { style: "display:flex;align-items:center;gap:8px;cursor:pointer;margin:8px 0 0" });
     const fullyCb = el("input", { type: "checkbox" });
     fullyCb.checked = v.fully;
     fullyCb.addEventListener("change", () => { const want = fullyCb.checked; v.fully = want; save({ wall_fully: want }, () => { fullyCb.checked = !want; v.fully = !want; }); });
     fullyRow.appendChild(fullyCb);
-    fullyRow.appendChild(el("span", { style: "color:#e2e8f0;font-size:13px" },
+    fullyRow.appendChild(el("span", { style: "color:var(--ps-text);font-size:13px" },
       "On Fully Kiosk tablets: dim at night by turning the screen's own brightness down, and turn the screen on when its motion detection sees someone " +
       "(needs Fully's JavaScript Interface, and Motion Detection for the second)"));
     card.appendChild(fullyRow);
@@ -220,7 +220,7 @@ export function wallCard(ctx, el, settings){
     try { await navigator.clipboard.writeText(location.origin + linkBox.value); ctx.toast("Link copied"); }
     catch (_) { linkBox.select(); ctx.toast("Select the link and copy it"); }
   });
-  card.appendChild(el("div", { style: "font-size:12px;color:#94a3b8;margin:14px 0 4px" },
+  card.appendChild(el("div", { style: "font-size:12px;color:var(--ps-muted);margin:14px 0 4px" },
     "A screen that's different from the others (a smaller tablet, a far TV) can carry its own size in its link, which wins over the settings above:"));
   const onlyRow = el("label", { style: "display:flex;align-items:center;gap:8px;cursor:pointer;margin:0 0 6px" });
   const onlyCb = el("input", { type: "checkbox" });
@@ -233,7 +233,7 @@ export function wallCard(ctx, el, settings){
     else paint();
   });
   onlyRow.appendChild(onlyCb);
-  onlyRow.appendChild(el("span", { style: "color:#e2e8f0;font-size:13px" }, "Just make a link (the house's walls stay as they are)"));
+  onlyRow.appendChild(el("span", { style: "color:var(--ps-text);font-size:13px" }, "Just make a link (the house's walls stay as they are)"));
   card.appendChild(onlyRow);
   // A screen hung on its side: most TVs and sticks can't turn their picture,
   // so the link turns PadSpan instead (wall_scale.js rotationOf). One screen's
@@ -243,7 +243,7 @@ export function wallCard(ctx, el, settings){
   rotSel.value = String(v.rotate || 0);
   rotSel.addEventListener("change", () => { v.rotate = parseInt(rotSel.value, 10) || 0; paint(); });
   card.appendChild(el("div", { style: "display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 6px" }, [
-    el("span", { style: "color:#e2e8f0;font-size:13px" }, "Screen orientation"), rotSel,
+    el("span", { style: "color:var(--ps-text);font-size:13px" }, "Screen orientation"), rotSel,
     el("span", { class: "muted", style: "font-size:11px" },
       "A screen that shows portrait by itself needs nothing here. Use a turn only for a screen hung on its side whose TV or stick can't turn the picture; if the map comes out upside down, pick the other one."),
   ]));
@@ -289,14 +289,14 @@ export function wallCard(ctx, el, settings){
     const mm4 = WALLS.textMm(k4, o.inches, 3840, 2160), mm1 = WALLS.textMm(k1, o.inches, 1920, 1080);
     const x = (n) => n.toFixed(2).replace(/\.?0+$/, "");
     const lines = [
-      `<b style="color:#e2e8f0">On a 4K screen:</b> everything ${x(k4)}× its desktop size` + (mm4 ? `, text about ${(mm4 / 10).toFixed(1)} cm tall` : ""),
-      `<b style="color:#e2e8f0">On a 1080p screen:</b> ${x(k1)}×` + (mm1 ? `, text about ${(mm1 / 10).toFixed(1)} cm tall` : ""),
+      `<b style="color:var(--ps-text)">On a 4K screen:</b> everything ${x(k4)}× its desktop size` + (mm4 ? `, text about ${(mm4 / 10).toFixed(1)} cm tall` : ""),
+      `<b style="color:var(--ps-text)">On a 1080p screen:</b> ${x(k1)}×` + (mm1 ? `, text about ${(mm1 / 10).toFixed(1)} cm tall` : ""),
       v.mode === "room"
-        ? `<span style="color:#94a3b8">${Math.round(v.inches)}" seen from ${v.meters.toFixed(1)} m. At about ${(v.inches * 0.0254 * 1.5 * 0.49).toFixed(1)} m or nearer, 4K's extra pixels show; further away the screen only needs bigger, not sharper.</span>`
-        : `<span style="color:#94a3b8">Sized from the screen's pixels alone. Choose <b>Size for my room</b> to size it for how far away people are.</span>`,
+        ? `<span style="color:var(--ps-muted)">${Math.round(v.inches)}" seen from ${v.meters.toFixed(1)} m. At about ${(v.inches * 0.0254 * 1.5 * 0.49).toFixed(1)} m or nearer, 4K's extra pixels show; further away the screen only needs bigger, not sharper.</span>`
+        : `<span style="color:var(--ps-muted)">Sized from the screen's pixels alone. Choose <b>Size for my room</b> to size it for how far away people are.</span>`,
     ];
-    if (o.inches > 0) lines.push(`<span style="color:#94a3b8">Buttons about ${Math.round(WALLS.BASE_CTL_PX * c4 * WALLS.pitchMm(o.inches, 3840, 2160))} mm across on a 4K screen: sized for a finger, since whoever touches it is close.</span>`);
-    if (k4 >= WALLS.WALL_UI_MAX) lines.push(`<span style="color:#fbbf24">That's as big as a wall draws (${WALLS.WALL_UI_MAX}×).</span>`);
+    if (o.inches > 0) lines.push(`<span style="color:var(--ps-muted)">Buttons about ${Math.round(WALLS.BASE_CTL_PX * c4 * WALLS.pitchMm(o.inches, 3840, 2160))} mm across on a 4K screen: sized for a finger, since whoever touches it is close.</span>`);
+    if (k4 >= WALLS.WALL_UI_MAX) lines.push(`<span style="color:var(--ps-text-warn)">That's as big as a wall draws (${WALLS.WALL_UI_MAX}×).</span>`);
     facts.innerHTML = lines.map(l => `<div>${l}</div>`).join("") + (v.mode === "room" ? sideView(v.inches, v.meters) : "");
   }
   paint();

@@ -100,7 +100,8 @@ export const DOT = { right: "#52b788", wrong_room: "#fbbf24", wrong_floor: "#f87
 export const RESULTS_EVERY_MS = 60000;
 export const EXPORT_FILE = "padspan-beacon-readings.jsonl";
 
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+// The one HTML escape (views/util_html.js).
+const { esc } = await import(`./util_html.js${new URL(import.meta.url).search}`);
 const num = (v) => (Math.round(Number(v) * 100) / 100).toString();
 /** Seconds as "4 min 51 s", or "45 s" under a minute. */
 export function duration(sec){
@@ -167,7 +168,7 @@ const when = (iso) => {
     + d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 };
 // "Beacon fell off on last run" flashes; steady red where the device asks for less motion.
-const TAG_OFF_CSS = "@keyframes padspanTagOff{0%,100%{background:#7f1d1d}50%{background:#c81e1e}}"
+const TAG_OFF_CSS = "@keyframes padspanTagOff{0%,100%{background:var(--ps-alarm-fill)}50%{background:#c81e1e}}"
   + ".padspan-tag-off{animation:padspanTagOff 1.2s ease-in-out infinite}"
   + "@media (prefers-reduced-motion: reduce){.padspan-tag-off{animation:none;background:#991b1b}}";
 

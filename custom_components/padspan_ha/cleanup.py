@@ -125,7 +125,8 @@ def _work(inp: dict, dismissed: dict, radios_ok: dict, site: Any, kind: str, exc
     for r in shown:
         r["explains"] = pts["by_radio"].get(r["source"], 0)
     return {"radios": shown, "points": pts["points"], "spots": radios["spots"], "ts": time.time(),
-            "one_test": len(set(radios.get("doubted") or ()) - {r["source"] for r in named})}
+            "one_test": len(set(radios.get("doubted") or ()) - {r["source"] for r in named}),
+            "robot_spots": robot_spots(inp)}
 
 
 def _count(hass, out: dict) -> None:
@@ -137,6 +138,17 @@ def _count(hass, out: dict) -> None:
         count_event_daily(hass, "radio_check:named_strong")
     if out["one_test"]:
         count_event_daily(hass, "radio_check:one_test")
+
+
+def robot_spots(inp: dict) -> int:
+    """How many robot vacuum spots the check has as its evidence: with none, no point or receiver can be suspected."""
+    return len(inp.get("runs") or []) + len(inp.get("pauses") or [])
+
+
+async def async_evidence(hass) -> dict:
+    """{"robot_spots"}: the evidence count alone, without the check, so a page shows the card only for a house that
+    has robot vacuum readings (T0389)."""
+    return {"robot_spots": robot_spots(await _inputs(hass, _vs(hass)))}
 
 
 async def async_check(hass, force: bool = False) -> dict:

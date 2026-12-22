@@ -90,10 +90,13 @@ EXPECTED = {
 }
 
 # Entity classes with nothing that changes per poll: written only when what
-# they report changes (a sub-zone's people, Vacation Mode, a guest, a team).
+# they report changes (a sub-zone's people, Vacation Mode, a guest, a team),
+# or read by Home Assistant every 30 s, not at each coordinator poll (the
+# PadSpan device's sensors and its Capture recording, instance.py).
 NOTHING_PER_POLL = {
     "PadSpanSubzoneWhoSensor", "PadSpanSubzoneOccupied",
     "PadSpanVacationMode", "PadSpanGuestHome", "PadSpanTeamLight",
+    "PadSpanInstanceSensor", "PadSpanCaptureRecording",
 }
 
 

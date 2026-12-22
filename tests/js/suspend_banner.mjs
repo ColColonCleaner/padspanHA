@@ -57,6 +57,8 @@ const p = {
   // 2026-12-18: and a big crowd's held adverts (_mergeHeldAds, #91); not what this test is about.
   _mergeHeldAds: () => {},
   _overviewPolled: overviewPolled,
+  // T0389: the address follows the page (tests/test_panel_address.py); not what this test is about.
+  _syncAddress: () => {},
 };
 const poll = () => {
   try { render.call(p, true); return "skipped"; }

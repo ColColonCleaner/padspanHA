@@ -55,6 +55,8 @@
 const _fill = (s, v) => s.replace(/\{(\w+)\}/g, (m, k) => (v && Object.prototype.hasOwnProperty.call(v, k) ? String(v[k]) : m));
 const { t, tn } = await import(`./i18n.js${new URL(import.meta.url).search}`)
   .catch(() => ({ t: _fill, tn: (n, one, other, v) => _fill(n === 1 ? one : other, { n, ...(v || {}) }) }));
+// The box over the page (views/ask.js overlayAsk) where the host gives no ask. Where it cannot load, the answer is no.
+const ASK = await import(`./ask.js${new URL(import.meta.url).search}`).catch(() => ({ overlayAsk: async () => false }));
 // The Beacon improvement program's line and buttons (robovac_beacon_line.js, group robot). Optional.
 const BEACON = await import(`./robovac_beacon_line.js${new URL(import.meta.url).search}`).catch(() => null);
 // Several robots in one house (robovac_fleet.js, group robot2; 2026-12-01). Optional: without it, robot 1's card.
@@ -65,7 +67,7 @@ const M = await import(`./robovac_mode.js${new URL(import.meta.url).search}`).ca
 // "Beacon fell off on last run" (the owner, 2026-12-11): the round button's ring and the card's line flash red; steady
 // red where the device asks for less motion.
 const TAG_OFF_CSS = "@keyframes padspanTagOffFab{0%,100%{box-shadow:0 0 0 3px #7f1d1d}50%{box-shadow:0 0 0 8px #ef4444}}"
-  + "@keyframes padspanTagOffLine{0%,100%{background:#7f1d1d}50%{background:#c81e1e}}"
+  + "@keyframes padspanTagOffLine{0%,100%{background:var(--ps-alarm-fill)}50%{background:#c81e1e}}"
   + ".padspan-tag-off-fab{animation:padspanTagOffFab 1.2s ease-in-out infinite;border-color:#ef4444!important}"
   + ".padspan-tag-off-line{animation:padspanTagOffLine 1.2s ease-in-out infinite;color:#fff;border-radius:6px;padding:2px 6px}"
   + "@media (prefers-reduced-motion: reduce){.padspan-tag-off-fab{animation:none;box-shadow:0 0 0 5px #b91c1c}"
@@ -234,10 +236,10 @@ const C = {
     + "flex-direction:column;align-items:flex-end;gap:8px;pointer-events:none",
   card: "box-sizing:border-box;width:236px;max-width:100%;"
     + "padding:10px 12px 12px;border-radius:14px;background:rgba(6,14,9,.95);border:1px solid rgba(120,190,155,.26);"
-    + "box-shadow:0 12px 32px rgba(0,0,0,.5);color:#e2e8f0;font:13px/1.35 Inter,system-ui,sans-serif;pointer-events:auto",
-  title: "font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#94a3b8;margin-bottom:4px",
+    + "box-shadow:0 12px 32px rgba(0,0,0,.5);color:var(--ps-text);font:13px/1.35 Inter,system-ui,sans-serif;pointer-events:auto",
+  title: "font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--ps-muted);margin-bottom:4px",
   state: "font-size:14px;font-weight:700;margin-bottom:8px",
-  run: "font-size:12px;color:#a7f3d0;margin-bottom:8px",
+  run: "font-size:12px;color:var(--ps-text-mint);margin-bottom:8px",
   list: "display:flex;flex-direction:column;gap:6px",
   // The rooms (answer.presets' room entries): as many to a line as fit, two on the card's width, a long name wrapped;
   // four lines at most (4 × 44 px and the gaps), the rest scrolled inside the row, so a house of many rooms never
@@ -247,23 +249,23 @@ const C = {
   // Vacuum, Mop, Vacuum then mop, both at once (robovac_mode.js), above Full house and the rooms: the one the robot is set to filled.
   modes: "display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 10px",
   mode: "box-sizing:border-box;flex:1 1 auto;min-width:0;min-height:44px;padding:8px 10px;border-radius:10px;cursor:pointer;"
-    + "text-align:center;font:600 13px/1.2 Inter,system-ui,sans-serif;color:#e2e8f0;background:rgba(255,255,255,.04);"
+    + "text-align:center;font:600 13px/1.2 Inter,system-ui,sans-serif;color:var(--ps-text);background:rgba(255,255,255,.04);"
     + "border:1px solid rgba(120,190,155,.26)",
   modeOn: "box-sizing:border-box;flex:1 1 auto;min-width:0;min-height:44px;padding:8px 10px;border-radius:10px;cursor:pointer;"
-    + "text-align:center;font:700 13px/1.2 Inter,system-ui,sans-serif;color:#fff;background:#2d6a4f;border:2px solid #52b788",
+    + "text-align:center;font:700 13px/1.2 Inter,system-ui,sans-serif;color:#fff;background:var(--ps-pine);border:2px solid var(--ps-accent-line)",
   room: "box-sizing:border-box;flex:1 1 96px;min-width:0;min-height:44px;padding:8px 10px;border-radius:10px;cursor:pointer;"
-    + "text-align:left;overflow-wrap:anywhere;font:600 13px/1.25 Inter,system-ui,sans-serif;color:#e2e8f0;"
+    + "text-align:left;overflow-wrap:anywhere;font:600 13px/1.25 Inter,system-ui,sans-serif;color:var(--ps-text);"
     + "background:rgba(255,255,255,.04);border:1px solid rgba(120,190,155,.26)",
   // A room picked: filled (the palette's deep green, its accent edge), bold, a ✓ before its name (seen across a room on
   // a wall too). Only a picked room is filled: Full house is an outline (full).
   roomOn: "box-sizing:border-box;flex:1 1 96px;min-width:0;min-height:44px;padding:8px 10px;border-radius:10px;cursor:pointer;"
     + "text-align:left;overflow-wrap:anywhere;font:700 13px/1.25 Inter,system-ui,sans-serif;color:#fff;"
-    + "background:#2d6a4f;border:2px solid #52b788",
+    + "background:var(--ps-pine);border:2px solid var(--ps-accent-line)",
   // Full house: set apart by an accent outline, never filled, so it never looks picked (review 2026-12-04).
   full: "box-sizing:border-box;width:100%;min-height:44px;padding:8px 12px;border-radius:10px;cursor:pointer;text-align:left;"
-    + "font:700 13px/1.25 Inter,system-ui,sans-serif;color:#e2e8f0;background:rgba(255,255,255,.04);border:2px solid #52b788",
+    + "font:700 13px/1.25 Inter,system-ui,sans-serif;color:var(--ps-text);background:rgba(255,255,255,.04);border:2px solid var(--ps-accent-line)",
   btn: "box-sizing:border-box;width:100%;min-height:44px;padding:8px 12px;border-radius:10px;cursor:pointer;text-align:left;"
-    + "font:600 13px/1.25 Inter,system-ui,sans-serif;color:#e2e8f0;background:rgba(255,255,255,.04);border:1px solid rgba(120,190,155,.26)",
+    + "font:600 13px/1.25 Inter,system-ui,sans-serif;color:var(--ps-text);background:rgba(255,255,255,.04);border:1px solid rgba(120,190,155,.26)",
   // The round button: the emergency button's dial (styles.css .lv-emerg-dial), in the robot's green: a 72 px ring of
   // 16 px band, and the 40 px centre with the robot. One button: ring and centre both open the card.
   fab: "appearance:none;margin:0;padding:0;font:inherit;color:inherit;box-sizing:border-box;position:relative;display:block;width:72px;height:72px;flex:none;align-self:flex-end;"
@@ -273,13 +275,13 @@ const C = {
     + "background:radial-gradient(circle at 40% 35%,#40916c,#2d6a4f 60%,#1b4332);border:2px solid #b7e4c7;"
     + "box-shadow:0 0 0 2px rgba(27,67,50,.7);pointer-events:none",
   primary: "box-sizing:border-box;width:100%;min-height:44px;padding:8px 12px;border-radius:10px;cursor:pointer;text-align:left;"
-    + "font:700 13px/1.25 Inter,system-ui,sans-serif;color:#e2e8f0;background:#2d6a4f;border:1px solid #52b788",
+    + "font:700 13px/1.25 Inter,system-ui,sans-serif;color:var(--ps-text);background:var(--ps-pine);border:1px solid var(--ps-accent-line)",
   // The robots' tabs, with two robots or more (robovac_fleet.js tabsRow): small, side by side, still finger-sized.
   tabs: "display:flex;gap:6px;flex-wrap:wrap",
   tab: "box-sizing:border-box;min-height:36px;padding:6px 10px;border-radius:9px;cursor:pointer;"
-    + "font:600 12px/1.2 Inter,system-ui,sans-serif;color:#e2e8f0;background:rgba(255,255,255,.04);border:1px solid rgba(120,190,155,.26)",
+    + "font:600 12px/1.2 Inter,system-ui,sans-serif;color:var(--ps-text);background:rgba(255,255,255,.04);border:1px solid rgba(120,190,155,.26)",
   tabOn: "box-sizing:border-box;min-height:36px;padding:6px 10px;border-radius:9px;cursor:pointer;"
-    + "font:700 12px/1.2 Inter,system-ui,sans-serif;color:#e2e8f0;background:#2d6a4f;border:1px solid #52b788",
+    + "font:700 12px/1.2 Inter,system-ui,sans-serif;color:var(--ps-text);background:var(--ps-pine);border:1px solid var(--ps-accent-line)",
 };
 
 /**
@@ -579,8 +581,8 @@ export function createRobotCard(o = {}){
     if (M && M.pickUsed) M.pickUsed(forRobot);
     return got;
   };
-  // The yes-or-no: the host's in-page box (it does not freeze a wall), else the browser's.
-  const yes = (q, y) => (typeof ask === "function" ? ask(q, y) : confirm(q));
+  // The yes-or-no: the host's in-page box, else the box over the page (views/ask.js): neither freezes a wall.
+  const yes = (q, y) => (typeof ask === "function" ? ask(q, y) : ASK.overlayAsk({ title: q, yes: y }));
   // A preset. Full house is asked first (the owner, 2026-12-04: "Keep it on Full house only"); No: nothing is sent. A
   // group starts on its press, which is the screen's confirm: the server starts a preset only with confirm
   // (robot_vacuum_clean, contracts §24.4). The first group through Home Assistant's own room cleaning on a kind of

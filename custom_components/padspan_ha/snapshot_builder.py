@@ -64,13 +64,15 @@ from .device_detail import (
     apply_detail as _apply_detail,
     broadcast_name as _broadcast_name,
     scrub_apple_hex as _scrub_apple_hex,
+    takes_address as _takes_address,
 )
 from . import device_tables as _device_tables
 from . import low_memory as _low_memory
 from .espresense_mqtt import random_kind_id as _espresense_random_kind
 from .merge_guard import MergeGuard
+from .receiver_beacons import RECEIVER_BEACON_UUID, is_receiver_beacon_key, receiver_beacon_key
 from .perf_sampler import record_duration
-from .presence_rules import away_timeout_s, is_away
+from .presence_rules import away_timeout_s, is_away, mark_departed
 from .util import ha_device_config_entries, ha_devices
 from .ws_common import (
     RadioDeviceIndex,
@@ -177,6 +179,47 @@ _HELD_LOG_CAP = 500
 
 # What a clear of the history or a factory reset lets go of (forget_history_memos).
 _HISTORY_MEMOS = (_NRPA_MEMO, _MERGE_MEMO, _HELD, _HELD_ANSWER, _HELD_ADS, _HELD_ADS_ANSWER)
+
+
+def _receiver_beacon_names(snapshot: dict[str, Any]) -> dict[str, dict[str, str]]:
+    """{receiver beacon key (lower case): {"source", "name"}} for each receiver in the snapshot: the key of the iBeacon
+    that receiver sends (receiver_beacons.receiver_beacon_key), and the receiver's shown name (T0389)."""
+    out: dict[str, dict[str, str]] = {}
+    for radio in ((snapshot.get("ble") or {}).get("radios") or []):
+        src = str(radio.get("source") or "")
+        key = receiver_beacon_key(src)
+        if key:
+            out[key.lower()] = {"source": src, "name": str(radio.get("display_name") or radio.get("name") or src)}
+    return out
+
+
+
+def set_aside_receiver_beacons(snap: dict[str, Any]) -> int:
+    """Move each receiver's own beacon (receiver_beacons.py) from objects.list to objects.receiver_beacons, in the
+    copy that live_snapshot sends, and take them off the summary's counts. It belongs to its receiver, so no page
+    lists or maps it as a device that a user could move, rename or label (T0389). The presence coordinator reads the
+    built snapshot, which keeps them. The key prefix also catches the per-address keys of an older split. Returns
+    how many went aside."""
+    objs = snap.get("objects")
+    if not isinstance(objs, dict) or not isinstance(objs.get("list"), list):
+        return 0
+    kept, aside = [], []
+    for o in objs["list"]:
+        rb = isinstance(o, dict) and (bool(o.get("receiver_beacon_of"))
+                                      or is_receiver_beacon_key(str(o.get("key") or "")))
+        (aside if rb else kept).append(o)
+    objs["receiver_beacons"] = aside
+    if not aside:
+        return 0
+    objs["list"] = kept
+    summary = objs.get("summary")
+    if isinstance(summary, dict):
+        summary = objs["summary"] = dict(summary)
+        if isinstance(summary.get("total"), int):
+            summary["total"] = max(0, summary["total"] - len(aside))
+        if isinstance(summary.get("unidentified"), int):
+            summary["unidentified"] = max(0, summary["unidentified"] - sum(1 for o in aside if not o.get("identified")))
+    return len(aside)
 
 
 def _non_resolvable_private(obj: dict[str, Any]) -> bool:
@@ -444,6 +487,37 @@ async def _findmy_step(hass: HomeAssistant, ble_by_addr: dict, canonical_by_addr
         if store is not None:
             store.async_delay_save(bridge.to_state, 5)
     return res["linked"]
+
+
+# How old a shared build a screen's poll takes (ws_live_snapshot). A screen polls every 5s, so it still gets a build
+# newer than its last; the presence poll keeps snapshot_ttl_s and builds every few seconds, so the screens read its
+# builds and start none of their own while it runs. Several screens out of step each started a build of their own at
+# the 2.0s limit, about 0.4s each on the owner's house (Projects T0389 A188).
+SCREEN_SNAPSHOT_AGE_S = 4.5
+
+
+def screen_snapshot_age_s(hass: HomeAssistant) -> float:
+    """How old a shared build a screen takes: SCREEN_SNAPSHOT_AGE_S, snapshot_ttl_s, or the presence poll's interval
+    and a second, whichever is longest. The positions change only at each presence poll, so a build one poll old shows
+    the screen the same positions; at a 10 s poll, screens out of step started a build of about 0.4 s every 5 s between
+    the polls at the 4.5 s limit (Projects T0389 A188)."""
+    age = max(SCREEN_SNAPSHOT_AGE_S, snapshot_ttl_s(hass))
+    try:
+        interval = getattr((hass.data.get(DOMAIN) or {}).get("presence_coordinator"), "update_interval", None)
+        if interval is not None:
+            age = max(age, float(interval.total_seconds()) + 1.0)
+    except Exception:  # noqa: BLE001
+        _quiet_error("snapshot:screen_snapshot_age")
+    return age
+
+
+async def _screen_snapshot(hass: HomeAssistant) -> dict:
+    """The live snapshot for a screen: the shared build when it is under screen_snapshot_age_s old, else
+    _live_snapshot's."""
+    cached = (hass.data.get(DOMAIN) or {}).get(_DATA_SNAPSHOT_CACHE)
+    if cached and (time.monotonic() - cached[0]) < screen_snapshot_age_s(hass):
+        return cached[1]
+    return await _live_snapshot(hass)
 
 
 async def _live_snapshot(hass: HomeAssistant) -> dict:
@@ -1653,12 +1727,16 @@ async def _build_live_snapshot(hass: HomeAssistant) -> dict:
             try:
                 for (ctype, cid) in (dev.connections or set()):
                     if str(ctype) == "bluetooth" and isinstance(cid, str):
-                        addr_to_device[cid.upper()] = {
+                        _bt_entry = {
                             "device_id": dev.id,
                             "name": dev.name_by_user or dev.name or dev.model or "",
                             "manufacturer": dev.manufacturer or "",
                             "model": dev.model or "",
                         }
+                        # PadSpan's own device for the address never replaces
+                        # another integration's (device_detail.takes_address).
+                        if _takes_address(addr_to_device.get(cid.upper()), _bt_entry):
+                            addr_to_device[cid.upper()] = _bt_entry
             except Exception:
                 _quiet_error("snapshot:device_connections")
                 continue
@@ -2254,6 +2332,9 @@ async def _build_live_snapshot(hass: HomeAssistant) -> dict:
                         default_uuid=_is_default_uuid and _two_keep,
                         same_oui=_same_oui and _two_keep,
                         settled=_memory_is_settled(_prev, _SETTLED_POLLS),
+                        # A receiver beacon's key holds its receiver's address, so one kiosk sends it.
+                        # Its non-resolvable random addresses split it into one object per address (T0389).
+                        single_sender=str(g.get("uuid") or "").lower() == RECEIVER_BEACON_UUID,
                     )
                     _resolver_diag.setdefault("split_reasons", {})[uuid_key[:48]] = _split_decision.reason
                     if _split_decision.split:
@@ -2624,6 +2705,7 @@ async def _build_live_snapshot(hass: HomeAssistant) -> dict:
         _obj_store_c = hass.data.get(DOMAIN, {}).get(DATA_OBJECTS)
         _moved = shared.moved()
         _was_key = {new: old for old, new in _moved.items()}
+        _rb_names = _receiver_beacon_names(snapshot)
         for uuid_key, g in ibeacon_groups.items():
             all_linked: list[str] = sorted({
                 e for a in g["addrs"] for e in addr_to_entities.get(a, [])
@@ -2665,7 +2747,17 @@ async def _build_live_snapshot(hass: HomeAssistant) -> dict:
             # For split groups (multiple physical devices sharing same UUID:major:minor),
             # append the MAC suffix so the user can distinguish them.
             _is_split = "_split_from" in g and bool(own_address(uuid_key))
-            _default_name = _ib_ble_name or f"iBeacon {g['uuid'][:8]}"
+            # A pack of beacons that shares one identity splits into one object for each address. The name that the
+            # person gave the shared identity goes on each of them, with the address after it, so no half of a named
+            # pack reads as an unnamed beacon (T0389).
+            _parent_label = None
+            if _is_split and _obj_store_c:
+                _pe = _obj_store_c.get(g["_split_from"])
+                _parent_label = (_pe.get("label") if isinstance(_pe, dict) else None) or None
+            # A receiver's own beacon (receiver_beacons.py) is named after its receiver, never "iBeacon fde3b150": its
+            # sender's addresses rotate, and a nameless iBeacon read as a tag nobody could track (T0389).
+            _rb_of = _rb_names.get(str(uuid_key).lower())
+            _default_name = (f"{_rb_of['name']}'s own beacon" if _rb_of else None) or _parent_label or _ib_ble_name or f"iBeacon {g['uuid'][:8]}"
             if _is_split and g["addrs"]:
                 _mac_short = g["addrs"][0][-8:]  # last 8 chars of MAC (XX:XX:XX)
                 _default_name = f"{_default_name} ({_mac_short})"
@@ -2699,6 +2791,12 @@ async def _build_live_snapshot(hass: HomeAssistant) -> dict:
                 # sensors were made under that key (entity_identity.alternates_of).
                 if uuid_key in _was_key:
                     obj_ib["was_key"] = _was_key[uuid_key]
+            if _is_split:
+                # The shared identity that this object was split out of: a placed beacon on that key reads its
+                # newest child (views/calibration.js), never a stale remainder of the pack (T0389).
+                obj_ib["split_from"] = g["_split_from"]
+            if _rb_of:
+                obj_ib["receiver_beacon_of"] = dict(_rb_of)   # {source, name}: the receiver that sends it
             objects.append(obj_ib)
 
         # ── Cross-link MAC ↔ iBeacon ↔ entity for the same physical device ──
@@ -4030,6 +4128,7 @@ async def _build_live_snapshot(hass: HomeAssistant) -> dict:
     # "iPad" all night and an "iPhone" at 08:09 (2026-09-27). Display-only.
     # Runs over the FINAL lists: objects replayed from history carry whatever
     # an older build stored, so off (or not Find My) clears it.
+    _classify = False
     try:
         _classify = _apple_on(hass)
         _apple_classes(((snapshot.get("objects") or {}).get("list") or [])
@@ -4066,13 +4165,12 @@ async def _build_live_snapshot(hass: HomeAssistant) -> dict:
         _quiet_error("snapshot:device_detail")
         _LOGGER.debug("Device detail: %s", _detail_err)
 
-    # ── Enrich raw advertisements with decoded metadata + object cross-reference ──
-    try:
-        _enrich_adverts(hass, (snapshot.get("ble") or {}).get("advertisements") or [],
-                        _advert_index((snapshot.get("objects") or {}).get("list") or []), _classify, _radio_says)
-    except Exception:
-        _quiet_error("snapshot:ad_enrichment")
-        pass
+    # ── Raw advertisements: decoded and cross-referenced once per build, for a screen ──
+    # Only the panel reads what this adds to an advertisement; the presence poll reads its
+    # address, source, RSSI, transmit power and age. So a build that only the poll reads skips it,
+    # and ws_live_snapshot runs it once on the shared build (ensure_ads_enriched). On the
+    # owner's house it was about a quarter of each build (Projects T0389 A188).
+    hass.data.setdefault(DOMAIN, {})[_DATA_ADS_TO_ENRICH] = (snapshot, _classify, _radio_says)
 
     snapshot["bermuda_devices"] = snapshot.get("receivers") or []
 
@@ -4520,6 +4618,32 @@ async def ws_objects_held(hass: HomeAssistant, connection, msg) -> None:
     connection.send_result(msg["id"], {**answer, "built_s_ago": max(0.0, time.time() - (answer.get("now") or time.time()))})
 
 
+_DATA_ADS_TO_ENRICH = "snapshot_ads_to_enrich"
+
+
+def _enrich_advertisements(hass: HomeAssistant, snapshot: dict, _classify: bool, _radio_says: Any) -> None:
+    """The newest build's raw advertisements, decoded and cross-referenced to its objects, in place: the
+    step that ran in _build_live_snapshot, moved here (Projects T0389 A188)."""
+    # ── Enrich raw advertisements with decoded metadata + object cross-reference ──
+    try:
+        _enrich_adverts(hass, (snapshot.get("ble") or {}).get("advertisements") or [],
+                        _advert_index((snapshot.get("objects") or {}).get("list") or []), _classify, _radio_says)
+    except Exception:
+        _quiet_error("snapshot:ad_enrichment")
+        pass
+
+
+def ensure_ads_enriched(hass: HomeAssistant, snapshot: dict) -> None:
+    """Run _enrich_advertisements once on `snapshot`, if it is the build that left its inputs. A newer build
+    replaces them, and a build already done drops them, so each runs at most once."""
+    dom = hass.data.get(DOMAIN) or {}
+    pending = dom.get(_DATA_ADS_TO_ENRICH)
+    if pending is None or pending[0] is not snapshot:
+        return
+    dom.pop(_DATA_ADS_TO_ENRICH, None)
+    _enrich_advertisements(hass, snapshot, pending[1], pending[2])
+
+
 @websocket_api.websocket_command({"type": "padspan_ha/live_snapshot", vol.Optional("slim"): bool})
 @websocket_api.async_response
 async def ws_live_snapshot(hass: HomeAssistant, connection, msg) -> None:
@@ -4531,7 +4655,8 @@ async def ws_live_snapshot(hass: HomeAssistant, connection, msg) -> None:
       3. Injects stale followed objects that are missing from BLE
       4. Attaches calibration status metadata for the Setup tab
     """
-    snap = await _live_snapshot(hass)
+    snap = await _screen_snapshot(hass)
+    ensure_ads_enriched(hass, snap)    # before the copies below, as when the build ran it
     from .perf_sampler import note_snapshot_request  # noqa: PLC0415
     note_snapshot_request(hass)
 
@@ -4607,32 +4732,25 @@ async def ws_live_snapshot(hass: HomeAssistant, connection, msg) -> None:
         if _lost_and_found:
             _prune_lost_and_found_strangers(hass, _lost_and_found,
                                             (snap.get("objects") or {}).get("list") or [])
-        for _obj in (snap.get("objects") or {}).get("list") or []:
-            if not is_away(_obj, _away_s):
-                continue
-            if _obj.get("room"):
-                _obj["last_room"] = _obj["room"]
-                # Persistent lost-and-found (gap #10, best-in-class
-                # roadmap): the same one-time-per-transition moment
-                # `last_room` is set is exactly when a confirmation is
-                # worth persisting — the underlying room already goes
-                # blank right after, so this does not re-fire every poll.
-                if _lost_and_found:
-                    _key = _obj.get("key") or ""
-                    if _key:
-                        await _lost_and_found.record(
-                            _key, _obj["room"],
-                            label=_obj.get("user_label") or _obj.get("name"),
-                            padspan_id=_obj.get("padspan_id"),
-                            seen_at=time.time() - float(_obj.get("age_s") or 0),
-                            # Followed counts too: the Follow button needs
-                            # no label, and the prune keeps followed devices.
-                            identified=(obj_is_identified(_obj)
-                                        or str(_obj.get("address") or "").upper() in _lf_followed
-                                        or _key.upper() in _lf_followed),
-                        )
-            _obj["room"] = ""
-            _obj["away"] = True
+        for _obj in mark_departed((snap.get("objects") or {}).get("list") or [], _away_s):
+            # Persistent lost-and-found (gap #10, best-in-class
+            # roadmap): the same one-time-per-transition moment
+            # `last_room` is set is exactly when a confirmation is
+            # worth persisting — the room is blank already, so this
+            # does not re-fire every poll.
+            _key = _obj.get("key") or ""
+            if _lost_and_found and _key:
+                await _lost_and_found.record(
+                    _key, _obj["last_room"],
+                    label=_obj.get("user_label") or _obj.get("name"),
+                    padspan_id=_obj.get("padspan_id"),
+                    seen_at=time.time() - float(_obj.get("age_s") or 0),
+                    # Followed counts too: the Follow button needs
+                    # no label, and the prune keeps followed devices.
+                    identified=(obj_is_identified(_obj)
+                                or str(_obj.get("address") or "").upper() in _lf_followed
+                                or _key.upper() in _lf_followed),
+                )
     except Exception as _away_err:
         _LOGGER.warning("Away marking failed: %s", _away_err, exc_info=True)
 
@@ -4822,6 +4940,12 @@ async def ws_live_snapshot(hass: HomeAssistant, connection, msg) -> None:
     except Exception:
         _quiet_error("snapshot:ws_vacuum")
         pass
+
+    # A receiver's own beacon belongs to its receiver: no page lists or maps it as a device to move, rename or label.
+    try:
+        set_aside_receiver_beacons(snap)
+    except Exception:  # noqa: BLE001 — the full list goes instead
+        _quiet_error("snapshot:ws_receiver_beacons")
 
     # Optimize for scale: the slim copy, only while the setting is on.
     if msg.get("slim") and _scale_on(hass):

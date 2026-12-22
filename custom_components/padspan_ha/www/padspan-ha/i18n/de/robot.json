@@ -334,6 +334,7 @@
 "The robovac's readings on another floor match its points better than the points where it stood ({spots} spots). They may have been taken while it was somewhere else.": "Messungen des Saugroboters auf einem anderen Stockwerk passen besser zu diesen Punkten als die Punkte, an denen er stand ({spots} Stellen). Sie entstanden vielleicht, als der Beacon woanders war.",
 "The robovac's readings {away} m away match its points better than the points where it stood ({spots} spots). They may have been taken while it was somewhere else.": "Messungen des Saugroboters in {away} m Entfernung passen besser zu diesen Punkten als die Punkte, an denen er stand ({spots} Stellen). Sie entstanden vielleicht, als der Beacon woanders war.",
 "Open Cleanup": "Aufräumen öffnen",
+"OK": "OK",
 "In 3D": "In 3D",
 "In the 3D house, Mapping → Furnish → Build ▾ → From the robovac's map has its furniture, rugs, doorways and openings, and each room's floor.": "Im 3D-Haus hat Karten → Einrichten → Bauen ▾ → Aus der Saugroboterkarte seine Möbel, Teppiche, Durchgänge und Öffnungen und den Boden jedes Raums.",
 "Photos of what it finds, for each floor's colour": "Fotos von dem, was er findet, für die Farbe jedes Bodens",

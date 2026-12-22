@@ -154,7 +154,7 @@ const C = {
 };
 const CHIP_LOOK = {
   triggered: "color:#fff;background:#dc2626;border:1px solid #fecaca",
-  pending: "color:#111827;background:#fbbf24;border:1px solid #fbbf24",
+  pending: "color:#111827;background:#fbbf24;border:1px solid var(--ps-warn-line)",
   armed: "color:#bfdbfe;border:1px solid rgba(96,165,250,.55)",
   disarmed: "color:rgba(226,240,232,.7);border:1px solid rgba(226,240,232,.25)",
   off: "color:rgba(226,240,232,.4);border:1px dashed rgba(226,240,232,.25)",
@@ -213,12 +213,12 @@ export function alarmSection(host){
         el("span", { style: "flex:1;font-size:13px;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis" }, p.name),
         el("span", { style: C.chip + CHIP_LOOK[kind] }, stateWord(p.state)),
       ])];
-      if (by.length) rows.push(el("div", { style: "font-size:12px;color:#fecaca;margin-top:4px" }, t("Set off by {sensors}", { sensors: by.join(", ") })));
+      if (by.length) rows.push(el("div", { style: "font-size:12px;color:var(--ps-text-blush);margin-top:4px" }, t("Set off by {sensors}", { sensors: by.join(", ") })));
       const acts = host.controls ? actionsFor(p) : [];
       const mine = busy === p.eid;
       if (acts.length) rows.push(el("div", { style: "display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px",
         "aria-busy": mine ? "true" : null }, [
-        ...acts.map(a => el("button", { style: C.btn + (a.mode === "disarmed" ? ";background:#7f1d1d;border-color:#dc2626;color:#fff" : "")
+        ...acts.map(a => el("button", { style: C.btn + (a.mode === "disarmed" ? ";background:var(--ps-alarm-fill);border-color:var(--ps-red-line);color:#fff" : "")
           + (busy ? ";opacity:.55;cursor:progress" : ""), "data-alarm-action": a.service, onclick: () => act(p, a) }, a.label())),
         ...(mine ? [el("span", { style: "font-size:12px;color:rgba(254,226,226,.75)" }, t("Sending…"))] : []),
       ]));

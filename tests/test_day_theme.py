@@ -188,16 +188,28 @@ def test_a_palette_name_from_anywhere_is_checked():
     assert _js("m.PALETTES") == ["graphite", "ocean", "dusk", "contrast"]
 
 
-def test_seven_theme_choices_and_light_is_still_the_inversion():
-    panel = (_WWW / "panel.js").read_text(encoding="utf-8")
-    body = panel[panel.index("  async _applyTheme(){"):]
-    body = body[:body.index("\n  }\n")]
-    # look: the settings themselves unless Follow the sun is on (test_auto_look.py).
-    assert "const look = this._sunLook(pro);" in body
-    assert 'const invert = !on && !!look.light_theme;' in body
-    assert 'this.style.filter = invert ? "invert(1) hue-rotate(180deg)" : "";' in body
-    assert "look.day_theme" in body and "attachDayTheme" in body
-    assert 'this.state.view === "purelive"' in body, "Pure Live must never be repainted"
+@pytest.fixture(scope="module")
+def theme() -> dict:
+    """tests/js/panel_theme.mjs lifts panel.js's _applyTheme, _sunLook, _addon and _fetchSettings (T0389)."""
+    if _NODE is None:
+        pytest.skip("node is not installed")
+    res = subprocess.run([_NODE, str(Path(__file__).parent / "js" / "panel_theme.mjs"), str(_WWW)],
+                         capture_output=True, text=True, encoding="utf-8", timeout=60)
+    lines = [ln for ln in res.stdout.strip().splitlines() if ln.startswith("{")]
+    assert lines, res.stderr[-3000:]
+    return json.loads(lines[-1])["cases"]
+
+
+def _ran(cases: dict, *names: str) -> None:
+    for name in names:
+        assert cases.get(name) == "ok", (name, cases.get(name))
+
+
+def test_seven_theme_choices_and_light_is_still_the_inversion(theme):
+    # The panel side runs (tests/js/panel_theme.mjs): Light inverts the page, Day wins over it, Follow the sun picks
+    # the look, and Pure Live is never repainted. The Settings choices and the photo counter-invert stay as text.
+    _ran(theme, "theme: Light is everyone's, the inversion", "theme: Day wins over Light",
+         "theme: Follow the sun gives Day by day with Pro, Light without", "theme: Pure Live is never repainted")
     css = (_WWW / "styles.css").read_text(encoding="utf-8")
     assert ":host([data-invert]) img," in css, "the inversion's photo counter-invert must stay"
     settings = (_WWW / "views" / "settings.js").read_text(encoding="utf-8")
@@ -207,28 +219,21 @@ def test_seven_theme_choices_and_light_is_still_the_inversion():
     assert 'settingsSet({ light_theme: val === "light", day_theme: val === "day", theme_palette: palette })' in settings
 
 
-def test_day_and_the_palettes_are_pro_or_the_looks_pack_light_is_everyones():
-    panel = (_WWW / "panel.js").read_text(encoding="utf-8").replace("\r\n", "\n")
-    body = panel[panel.index("  async _applyTheme(){"):]
-    body = body[:body.index("\n  }\n")]
-    # PadSpan Pro or the Looks pack add-on (panel.js _addon, editions.js addonAllowed; tests/test_addon_gates.py).
-    assert 'const pro = this._addon("looks");' in body
-    assert "const day = pro && !!look.day_theme;" in body
-    assert '(pro ? ["graphite", "ocean", "dusk", "contrast"] : ["contrast"]).includes(named)' in body, "High contrast is everyone's"
-    assert "const invert = !on && !!look.light_theme;" in body, "Light never needs Pro"
+def test_day_and_the_palettes_are_pro_or_the_looks_pack_light_is_everyones(theme):
+    # PadSpan Pro or the Looks pack add-on (panel.js _addon, editions.js addonAllowed; tests/test_addon_gates.py). The
+    # panel side runs (tests/js/panel_theme.mjs); the Settings picker's locks stay as text.
+    _ran(theme, "theme: Day is Pro's", "theme: Day without Pro or the Looks pack is Night", "theme: the Looks pack alone gives Day",
+         "theme: Ocean is Pro's, Night without it", "theme: High contrast is everyone's", "theme: Light is everyone's, the inversion")
     settings = (_WWW / "views" / "settings.js").read_text(encoding="utf-8")
     assert 'const PRO_LOOKS = ["graphite", "ocean", "dusk", "day"];' in settings
     assert 'const proOk = addonAllowed(settings, "looks");' in settings
     assert "const locked = PRO_LOOKS.includes(val) && !proOk;" in settings
 
 
-def test_every_settings_read_applies_skin_and_theme():
+def test_every_settings_read_applies_skin_and_theme(theme):
     # _fetchSettings (the full-refresh path) used to skip both, so a panel whose
-    # settings came that way never showed its chosen skin or theme.
-    panel = (_WWW / "panel.js").read_text(encoding="utf-8")
-    body = panel[panel.index("  async _fetchSettings(){"):]
-    body = body[:body.index("\n  }\n")]
-    assert "this._applySkin();" in body and "this._applyTheme();" in body
+    # settings came that way never showed its chosen skin or theme. Run in tests/js/panel_theme.mjs (T0389).
+    _ran(theme, "settings read: every read applies the skin and the theme")
 
 
 def test_a_re_entry_puts_the_skin_back_straight_after_the_rebuild():

@@ -20,6 +20,7 @@
  */
 
 const { testerTerm } = await import(`./editions.js${new URL(import.meta.url).search}`);
+const { ask } = await import(`./ask.js${new URL(import.meta.url).search}`);
 
 // The same keys as tester.py INTERESTS and tester.php $INTERESTS.
 export const TESTER_INTERESTS = [
@@ -171,17 +172,17 @@ export function testerSection(ctx, reportOn){
   const focus = ctx.state._testerFocus === true;
   if (!reportOn && !signedUp) {
     if (!focus) return null;
-    const hint = el("div", { "data-tester": "section", style: "margin-top:16px;padding-top:14px;border-top:1px solid #1e3a2a" }, [
-      el("div", { style: "font-weight:700;font-size:14px;color:#a7f3d0;margin-bottom:6px" }, "Become a tester"),
-      el("div", { "data-tester": "needs-report", style: "font-size:12px;color:#cbd5e1;line-height:1.55" },
+    const hint = el("div", { "data-tester": "section", style: "margin-top:16px;padding-top:14px;border-top:1px solid var(--ps-deep-line)" }, [
+      el("div", { style: "font-weight:700;font-size:14px;color:var(--ps-text-mint);margin-bottom:6px" }, "Become a tester"),
+      el("div", { "data-tester": "needs-report", style: "font-size:12px;color:var(--ps-text-soft);line-height:1.55" },
         "Switch the usage report on above (Preview shows exactly what it sends), and the sign-up opens right here."),
     ]);
     _scrollOnce(ctx, "hint", hint);
     return hint;
   }
   const box = el("div", { "data-tester": "section",
-    style: "margin-top:16px;padding-top:14px;border-top:1px solid #1e3a2a" });
-  box.appendChild(el("div", { style: "font-weight:700;font-size:14px;color:#a7f3d0;margin-bottom:6px" }, "Become a tester"));
+    style: "margin-top:16px;padding-top:14px;border-top:1px solid var(--ps-deep-line)" });
+  box.appendChild(el("div", { style: "font-weight:700;font-size:14px;color:var(--ps-text-mint);margin-bottom:6px" }, "Become a tester"));
   const isAdmin = !!(ctx.hass && ctx.hass.user && ctx.hass.user.is_admin);
   if (!isAdmin) {
     box.appendChild(el("div", { class: "muted", "data-tester": "not-admin", style: "font-size:12px" }, signedUp
@@ -195,7 +196,7 @@ export function testerSection(ctx, reportOn){
     if (s.loadError) {
       const again = el("button", { class: "btn inline", "data-tester": "retry" }, "Try again");
       again.addEventListener("click", () => { s.loadError = ""; ctx.actions.renderRooms(); });
-      box.appendChild(el("div", { style: "font-size:12px;color:#f87171;margin-bottom:8px" },
+      box.appendChild(el("div", { style: "font-size:12px;color:var(--ps-text-bad);margin-bottom:8px" },
         "Could not load your tester details: " + s.loadError));
       box.appendChild(again);
     } else {
@@ -220,7 +221,7 @@ export function testerSection(ctx, reportOn){
 
 function _testerProblemsBox(ctx, s){
   const { el } = ctx.helpers;
-  const list = el("div", { "data-tester": "problems", style: "font-size:12px;color:#f87171;margin-top:8px;line-height:1.5" });
+  const list = el("div", { "data-tester": "problems", style: "font-size:12px;color:var(--ps-text-bad);margin-top:8px;line-height:1.5" });
   for (const p of s.problems || []) list.appendChild(el("div", {}, p));
   return list;
 }
@@ -244,7 +245,7 @@ function _testerInvite(ctx, s){
     // Only while the offer is on (the update check's answer can switch it
     // off: settings.offer_tester, views/pro_invite.js testerOfferOn).
     (ctx.state.settings || {}).offer_tester !== false
-      ? el("div", { "data-tester": "pro", style: "font-size:12px;margin-bottom:10px;line-height:1.55;color:#a7f3d0" },
+      ? el("div", { "data-tester": "pro", style: "font-size:12px;margin-bottom:10px;line-height:1.55;color:var(--ps-text-mint)" },
         testerProLine())
       : null,
     open,
@@ -265,11 +266,11 @@ function _testerSignedUp(ctx, s, reportOn){
     ctx.actions.renderRooms();
   });
   const stop = el("button", { class: "btn inline", "data-tester": "withdraw",
-    style: "color:#f87171;border-color:rgba(248,113,113,.45)" }, s.busy ? "Stopping…" : "Stop being a tester");
+    style: "color:var(--ps-text-bad);border-color:rgba(248,113,113,.45)" }, s.busy ? "Stopping…" : "Stop being a tester");
   if (s.busy) { update.disabled = true; stop.disabled = true; }
   stop.addEventListener("click", async () => {
-    if (!confirm("Stop being a tester?\n\nThis asks padspan.traks.ca to delete your sign-up. " +
-                 "It is removed from this Home Assistant once the server confirms.")) return;
+    if (!(await ask(ctx, { danger: true, yes: "Stop being a tester", text: "Stop being a tester?\n\nThis asks padspan.traks.ca to delete your sign-up. " +
+                 "It is removed from this Home Assistant once the server confirms." }))) return;
     s.busy = true;
     s.problems = [];
     ctx.actions.renderRooms();
@@ -285,7 +286,7 @@ function _testerSignedUp(ctx, s, reportOn){
     ctx.actions.renderRooms();
   });
   return el("div", {}, [
-    el("div", { "data-tester": "status", style: "font-size:13px;color:#e2e8f0;margin-bottom:4px" },
+    el("div", { "data-tester": "status", style: "font-size:13px;color:var(--ps-text);margin-bottom:4px" },
       `Signed up on ${since}${upd}`),
     r.linked === true
       ? el("div", { class: "muted", style: "font-size:11px;margin-bottom:4px" }, "Your anonymous usage reports are linked to this sign-up.")
@@ -302,10 +303,10 @@ function _testerForm(ctx, s){
   const f = s.form || (s.form = testerDraft(s.status));
   const lines = Array.isArray(s.status && s.status.setup) ? s.status.setup : [];
   const updating = !!(s.status && s.status.signed_up === true);
-  const inputStyle = "width:100%;max-width:360px;box-sizing:border-box;background:#0a150e;border:1px solid #2d5a3d;" +
-    "border-radius:6px;color:#e2e8f0;padding:5px 8px;font-size:13px";
+  const inputStyle = "width:100%;max-width:360px;box-sizing:border-box;background:var(--ps-bg);border:1px solid var(--ps-fern-line);" +
+    "border-radius:6px;color:var(--ps-text);padding:5px 8px;font-size:13px";
   const cbStyle = "width:15px;height:15px;accent-color:#52b788;cursor:pointer;flex-shrink:0";
-  const label = (t) => el("div", { style: "font-size:12px;color:#a7f3d0;margin:12px 0 4px" }, t);
+  const label = (t) => el("div", { style: "font-size:12px;color:var(--ps-text-mint);margin:12px 0 4px" }, t);
   const hint = (t) => el("div", { class: "muted", style: "font-size:11px;margin-top:3px;line-height:1.5" }, t);
   const previewOut = el("pre", { class: "pre", "data-tester": "preview",
     style: "display:none;margin-top:10px;max-height:320px;overflow:auto;font-size:11px" });
@@ -334,7 +335,7 @@ function _testerForm(ctx, s){
     cb.addEventListener("change", () => { onChange(cb.checked); touched(); });
     return cb;
   };
-  const row = (cb, words) => el("label", { style: "display:flex;align-items:flex-start;gap:8px;font-size:12px;color:#e2e8f0;margin:3px 0;cursor:pointer" },
+  const row = (cb, words) => el("label", { style: "display:flex;align-items:flex-start;gap:8px;font-size:12px;color:var(--ps-text);margin:3px 0;cursor:pointer" },
     [cb, el("span", { style: "line-height:1.45" }, words)]);
 
   const wrap = el("div", { "data-tester": "form" });
@@ -400,7 +401,7 @@ function _testerForm(ctx, s){
 
   const previewBtn = el("button", { class: "btn inline", "data-tester": "preview-btn" }, "Preview what will be sent");
   const sendBtn = el("button", { class: "btn inline", "data-tester": "send",
-    style: "background:#0a2a1a;border-color:#52b788;color:#52b788;font-weight:700" },
+    style: "background:var(--ps-well);border-color:var(--ps-accent-line);color:var(--ps-text-accent);font-weight:700" },
     s.busy ? "Sending…" : (updating ? "Send update" : "Send sign-up"));
   const cancelBtn = el("button", { class: "btn inline", "data-tester": "cancel" }, "Cancel");
   if (s.busy) { previewBtn.disabled = true; sendBtn.disabled = true; cancelBtn.disabled = true; }

@@ -130,6 +130,10 @@ def test_without_the_licence_a_light_padspan_ran_can_be_given_back(out) -> None:
     # A PadSpan team keeps being switched together; a plain WLED light, a
     # non-admin and a licensed card (it has the Advanced tab) get nothing.
     assert (lp["teamMember"], lp["plainWled"], lp["notAdmin"], lp["licensed"]) == (False, False, False, False)
+    # A member of a team PadSpan runs: the whole team goes back at once, never one member (test_wled_give_back_on_remove
+    # .py's lapsed licence; a mutant that skips team members, or sends another mode, fails this).
+    assert lp["team"] == {"shown": True, "sent": [{"type": "padspan_ha/wled_team_mode", "team_id": "t1", "mode": "mirror"}],
+                          "solo": False, "licensed": False}
 
 
 def test_a_map_scene_leaves_exact_lights_their_look(out) -> None:

@@ -675,6 +675,9 @@ def test_the_panels_side() -> None:
     assert L["hrefs"][0] == f"https://traks.ca/license/?action=buy&item=padspan-pro-annual&{ref}&from=app"
     assert L["hrefs"][1] in {f"https://traks.ca/license/?action=buy&item=padspan-pro-{item}&{ref}&from=app" for item in ("lifetime", "2year")}
     assert all(h.startswith("https://traks.ca/license/?action=buy&item=padspan-") and ref in h for h in L["hrefs"]), L["hrefs"]
+    # From PRO_PASS_FROM on, the 2-year pass takes the lifetime licence's place (the harness pins each clock, T0389).
+    assert out["linksAfterPass"][:2] == [f"https://traks.ca/license/?action=buy&item=padspan-pro-annual&{ref}&from=app",
+                                         f"https://traks.ca/license/?action=buy&item=padspan-pro-2year&{ref}&from=app"]
     assert L["buyUrl"] == L["pitch"] == f"https://padspan.traks.ca/?{ref}#pro" and L["buyUrlNoKey"] == "https://padspan.traks.ca/#pro"
     assert L["buyLink"] == f"https://traks.ca/license/?action=buy&item=padspan-pro-2year&{ref}&lang=de&from=app"
     assert L["refLinks"] == [True, True, False, False, False]

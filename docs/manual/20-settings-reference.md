@@ -70,7 +70,7 @@ folding heading on that tab.
 | Tell a person: Send a message to someone, where they are | off | on or off | Tell a person: a message typed for someone on the Atlas is said on a speaker in the room they are in, else sent to their phone, else kept until they are home ([chapter 13](13-alerts.md)). PadSpan Pro; needs Home Assistant 2024.10 or later. | `tell_enabled` |
 | Tell a person: Speak with | empty |  | The text-to-speech entity that says the message. Empty: the first one Home Assistant has. | `tell_tts_entity` |
 | Tell a person: Quiet hours (the phone instead) | empty |  | A time span, `HH:MM-HH:MM`, in which nothing is said aloud: a message goes to the phone. Empty: none. | `tell_quiet` |
-| Phone Tracking (Private BLE) | empty |  | The phones and watches whose key (IRK) you added in PadSpan. | `irk_devices` |
+| Phone Tracking | empty |  | The phones and watches whose key (IRK) you added in PadSpan. | `irk_devices` |
 
 ### Settings → Tracking → What the panel shows
 
@@ -107,7 +107,7 @@ folding heading on that tab.
 | Card: control | Default | Range or choices | What it does | Key |
 |---|---|---|---|---|
 | Bluetooth refresh interval: Refresh interval | 5 | 1 to 60 | Seconds between PadSpan's reads of every receiver's list. | `ble_reseed_interval_s` |
-| Bluetooth refresh interval: Refresh every 5 s for passive proxy scanners | off | on or off | Reads every 5 seconds whatever the interval, for Shelly and other passive receivers. | `aggressive_ble_reseed` |
+| Bluetooth refresh interval: Refresh every 5 s for passive proxy receivers | off | on or off | Reads every 5 seconds whatever the interval, for Shelly and other passive receivers. | `aggressive_ble_reseed` |
 | Receiver signal adjustments | empty |  | A trim in dB for each receiver's readings. | `scanner_offsets` |
 
 ### Settings → Tracking → Performance
@@ -208,9 +208,11 @@ folding heading on that tab.
 | Live Aboard: Look | `atlas` | `atlas`, `own`, `studio` | The same look as the Atlas, Live Aboard's own colours, or Studio. | `atlas_3d_look` |
 | Live Aboard: Back to home view | 60 | `0`, `30`, `60`, `300` | Seconds untouched before the sidebar's Live Aboard goes back to its home view. 0: never. | `atlas_3d_home_idle_s` |
 | Live Aboard: Show people | off | on or off | People in the 3D house. | `atlas_3d_people` |
-| Live Aboard: Show tags & scanners | off | on or off | Every placed tag and receiver in the 3D house. | `atlas_3d_tags` |
+| Live Aboard: Show tags & receivers | off | on or off | Every placed tag and receiver in the 3D house. | `atlas_3d_tags` |
 | Live Aboard: Stronger contrast | off | on or off | Deeper shadows and softer highlights in the 3D house; nothing changes with the Studio look or while Showcase is on. | `atlas_3d_contrast` |
 | Live Aboard: Rain and snow | on | on or off | Rain and snow in Live Aboard, while Outdoor weather is on too. | `atlas_3d_weather` |
+| Live Aboard: Follow the real sun | on | on or off | On (the default): Live Aboard's light follows the sun outside. Off: the sun stands due south at the Fixed sun height, at any hour. | `atlas_3d_sun_follow` |
+| Live Aboard: Fixed sun height | 90 | 0 to 90 | 0 to 90 degrees above the horizon for the fixed sun, 90 straight overhead (the default). It counts while Follow the real sun is off. | `atlas_3d_sun_angle` |
 | Live Aboard: Fly to when it goes off | empty |  | Doorbells, doors, sensors or alarms the view flies to when they go off. | `atlas_3d_director` |
 | Live Aboard: Fly to when they arrive | empty |  | People and tags the view flies to when they come into a room. | `atlas_3d_director_people` |
 | Live Aboard: Use the shared furniture library | off | on or off | Swaps furniture with other PadSpan homes. Off unless an administrator turns it on. | `atlas_3d_library` |
@@ -254,9 +256,10 @@ Settings PadSpan keeps for a control on another screen. Each is saved when you u
 | Follow | Follow | not set |  | One device followed: it joins the list as the server holds it, so what other screens follow stays. | `follow_add` |
 | Follow | Follow | not set |  | One device no longer followed: it leaves the list, and the rest stays. | `follow_remove` |
 | Locate | Locate: You | empty |  | Pro or the Presence insights add-on: which device is you, for directions. | `locate_self_key` |
-| Bluetooth | Scanners: Exclude | empty |  | Receivers left out of positioning. Nothing they recorded is deleted. | `excluded_scanners` |
-| Bluetooth | Scanners: Min signal: off | empty |  | For each receiver, readings weaker than this are ignored. | `scanner_min_rssi` |
+| Bluetooth | Receivers: Exclude | empty |  | Receivers left out of positioning. Nothing they recorded is deleted. | `excluded_scanners` |
+| Bluetooth | Receivers: Min signal: off | empty |  | For each receiver, readings weaker than this are ignored. | `scanner_min_rssi` |
 | Calibration | Beacon Tune: Auto-Cal | off | on or off | PadSpan takes calibration points by itself from pinned beacons, about every ten minutes. Off in a new installation; one that already has such points keeps it as it was. | `beacon_auto_calibrate` |
+| Calibration | Beacon Tune: Receivers as beacons | off | on or off | Each placed receiver that sends PadSpan's receiver iBeacon counts as a beacon pinned at that receiver. | `receiver_beacons` |
 | Devices | Door Openers | empty |  | Entities marked as door or window openers. | `door_opener_ids` |
 | Devices | Door Openers | empty |  | What each opener built from relays made in Home Assistant, so Remove deletes exactly that. | `door_composites` |
 | Traceback | Full house activity | 0 | 0 to 64 | The floor Full house activity opens on. | `traceback_house_focus` |
@@ -310,6 +313,8 @@ Settings PadSpan keeps for a control on another screen. Each is saved when you u
 | Mapping → Atlas builder | Atlas builder | empty |  | Each light's marker shape. | `light_shapes` |
 | Mapping → Atlas builder | Atlas builder | empty |  | Pro or the Advanced smart lighting add-on: a light forced to be drawn as WLED, a partition or plain. | `light_type_overrides` |
 | Mapping → Atlas builder | Atlas builder | not set | a list | Lights hidden from the Atlas. | `lights_hidden` |
+| Mapping → Excluded | Excluded | not set | a list | Entities the Atlas leaves out entirely (excluded): no tile, code, count or row. | `atlas_excluded_entities` |
+| Mapping → Excluded | Excluded | not set | a list | Entities marked as included on purpose. One in neither list is undecided and counts as included. | `atlas_included_entities` |
 | Mapping → Atlas builder | Save view | 150 | 60 to 420 | Space between floors on the Overview and the Atlas. | `overview_iso_floor_gap` |
 | Mapping → Atlas builder | Save view | 0 | -520 to 520 | Sideways offset between floors. | `overview_iso_horiz_gap` |
 | Mapping → Atlas builder | Save view | not set |  | The one floor shown; empty: all floors. | `overview_iso_focus` |

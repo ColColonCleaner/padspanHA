@@ -113,11 +113,13 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 
 from .const import (
     DOMAIN, DATA_SETTINGS, DATA_CALIBRATION, DATA_ADAPTIVE, DATA_MODEL,
-    DATA_OBJECTS, DATA_CAPTURE, DATA_TRACEBACK, DATA_LOCATION_TRUTH, OUTSIDE_FLOOR_ID,
+    DATA_OBJECTS, DATA_CAPTURE, DATA_TRACEBACK, DATA_LOCATION_TRUTH, DATA_MAPS, OUTSIDE_FLOOR_ID,
     DEFAULT_KALMAN_Q, DEFAULT_KALMAN_R,
     DEFAULT_REF_POWER, DEFAULT_PATH_LOSS_EXP,
 )
 from . import fabric_truth as _fabric_truth, still_watch as _still_watch
+from . import tx_scale as _tx_scale
+from . import tx_strength as _tx_strength
 from .beacon_drift import compute_drift_m, drift_severity
 from .perf_sampler import record_duration
 from .presence_rules import below_floor as _below_floor
@@ -126,11 +128,33 @@ from .telemetry import enabled as _telemetry_on
 from .presence_rules import (
     indoor_coverage_floor, is_outdoor_floor, modelled_coverage_floor, room_change_delay_s,
     coverage_evidence, coverage_window_polls, loud_indoors, loudest_two, outdoor_attribution,
-    outside_by_coverage, away_timeout_s, is_away,
+    outside_by_coverage, away_timeout_s, is_away, required_votes as _required_votes,
 )
 from .quiet_errors import COUNTS as _QUIET_COUNTS, note as _quiet_error
+from .receiver_beacons import is_receiver_beacon_key as _is_receiver_beacon_key
+from .object_store import is_generic_beacon_label as _is_generic_beacon_label
+from .solve_geometry import (  # noqa: F401 - the solver's geometry, also read by heldout.py in the child process
+    _POSITION_MAX_SIGMA_M, _barrier_attenuation, _position_sigma_m, _range_weight, _slant_to_horizontal,
+    _wls_refine,
+)
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def is_receiver_beacon(key: object) -> bool:
+    """The key is a receiver's own iBeacon. A receiver never hears its own advertisement (T0389: no kiosk is
+    among the hearers of its own beacon), so the receiver that hears such a beacon loudest always sits
+    elsewhere, and the beacon says nothing about whether that receiver points to the right room."""
+    return _is_receiver_beacon_key(str(key or ""))
+
+
+def _auto_point_name(obj: Any, key: str) -> str:
+    """The name that a pinned beacon's [auto] point carries: the owner's label, else its key, which is unique. A
+    generic beacon name, `iBeacon fde3b150`, names every beacon of one UUID, so it gives way: the kiosks' beacons all
+    carried it, and their points read as one device's (Projects T0389 A228)."""
+    o = obj if isinstance(obj, dict) else {}
+    name = str(o.get("user_label") or "").strip()
+    return name if name and not _is_generic_beacon_label(name) else key
 
 _SCAN_INTERVAL = timedelta(seconds=10)
 # The per-object loop runs on Home Assistant's event loop in cpu_mode
@@ -361,6 +385,10 @@ _KNN_MIN_LIVE_SCANNERS: int = 2
 # With the normalized confidence formula (mean-sq-error / REF_VARIANCE), a
 # per-scanner RMS error of ~8 dBm gives ~28% confidence, ~5 dBm gives ~50%.
 _KNN_LIVE_THRESHOLD: float = 0.15
+# The trained model's query also takes a receiver that missed this poll while its grace holds its last real reading
+# (_grace): a receiver that skips one poll then no longer leaves the query, and its stored points no longer pay the
+# missing-receiver penalty for that poll. A decayed reading never joins. Projects T0389 A198.
+_KNN_QUERY_HELD: bool = True
 # positioning_unsure: the nearest fingerprint's RSSI-shape confidence below
 # which it is a poor match — 1/(1+mean_sq/25) at 8 dB RMS per scanner, the
 # per-scanner spread calibration_store flags as high (HIGH_STD_DBM).
@@ -383,55 +411,6 @@ _FUSION_MARGIN_DB: float = 3.0
 
 # _room_centroids_from_maps and _room_from_bounds removed.
 # Fabric is the sole authority: model.room_centroids_m() and model.beacon_room_from_geometry().
-
-
-def _segments_intersect(
-    ax: float, ay: float, bx: float, by: float,
-    cx: float, cy: float, dx: float, dy: float,
-) -> bool:
-    """Return True if segment AB crosses segment CD.
-
-    Standard orientation-test approach: a point P is "left of" or "right
-    of" a directed line through two other points depending on the sign of
-    the cross product of (line direction) x (direction to P). AB crosses
-    CD exactly when A and B fall on OPPOSITE sides of line CD, AND C and D
-    fall on opposite sides of line AB — checking one pair alone would also
-    pass for two segments that merely come close without truly crossing
-    (e.g. AB's line crosses CD's line, but outside CD's own extent).
-    Feeds `_barrier_attenuation` below: an RF barrier (wall/door) attenuates
-    a scanner-to-device signal only when the line between them actually
-    crosses the barrier's drawn segment, not merely its infinite extension.
-    """
-    def _cross(o1x: float, o1y: float, o2x: float, o2y: float, o3x: float, o3y: float) -> float:
-        return (o2x - o1x) * (o3y - o1y) - (o2y - o1y) * (o3x - o1x)
-    d1 = _cross(cx, cy, dx, dy, ax, ay)
-    d2 = _cross(cx, cy, dx, dy, bx, by)
-    d3 = _cross(ax, ay, bx, by, cx, cy)
-    d4 = _cross(ax, ay, bx, by, dx, dy)
-    if ((d1 > 0 and d2 < 0) or (d1 < 0 and d2 > 0)) and \
-       ((d3 > 0 and d4 < 0) or (d3 < 0 and d4 > 0)):
-        return True
-    return False
-
-
-def _barrier_attenuation(
-    sx: float, sy: float, s_floor: str,
-    rx: float, ry: float, r_floor: str,
-    barriers: list[dict],
-) -> float:
-    """Compute total RF attenuation (dBm) for barriers crossing the line from
-    point (sx,sy) to point (rx,ry). Only considers barriers on the same floor."""
-    total = 0.0
-    for bar in barriers:
-        _bar_floor = bar.get("floor_id") or bar.get("map_id", "")
-        if _bar_floor != s_floor:
-            continue
-        pts = bar["points"]
-        for i in range(len(pts) - 1):
-            if _segments_intersect(sx, sy, rx, ry, pts[i][0], pts[i][1], pts[i+1][0], pts[i+1][1]):
-                total += bar["attenuation_dbm"]
-                break  # one crossing per barrier is enough
-    return total
 
 
 _MIN_RANGE_CAP_M = 50.0
@@ -462,55 +441,6 @@ def _site_range_cap(positions: dict[str, tuple[float, float, str]]) -> float:
     return max(_MIN_RANGE_CAP_M, 2.0 * diagonal)
 
 
-def _slant_to_horizontal(d_slant: float, dz: float) -> float:
-    """Project an RSSI slant range onto the horizontal plane (issue #54).
-
-    d_h = sqrt(d² − dz²).  When the slant reading is shorter than the known
-    vertical offset (measurement noise, or the device is directly under a
-    ceiling scanner), the horizontal distance is ~0 — return a small floor
-    rather than a complex number.  dz=0 is the exact 2D legacy behaviour.
-
-    The projection is only half the story: a small d_h is also a *poorly
-    determined* d_h.  See _range_weight, which carries that uncertainty into
-    the solve so a near-vertical reading cannot outvote an honest one.
-    """
-    if not dz:
-        return d_slant
-    under = d_slant * d_slant - dz * dz
-    return math.sqrt(under) if under > 0.09 else 0.3
-
-
-def _range_weight(d_h: float, d_slant: float) -> float:
-    """Least-squares weight (1/σ²) for one horizontal range estimate.
-
-    RSSI ranging error is multiplicative — σ_d ∝ d — which is why near
-    receivers are more reliable and the solve has always weighted by 1/d².
-    Projecting to the horizontal plane amplifies that error by
-    ∂d_h/∂d = d/d_h, so σ_h ∝ d²/d_h and the weight is d_h²/d⁴.
-
-    For a same-floor scanner (d_h == d_slant) this reduces to exactly the
-    legacy 1/d², so flat installs keep the behaviour they have today.  For a
-    scanner nearly overhead or on another floor, d_h is a small difference of
-    two large numbers: weighting by 1/d_h² handed those least-determined
-    readings the *most* authority, and one hot cross-floor reading could
-    outvote every honest scanner and snap the estimate onto its coordinates —
-    routinely outside the building, and only on the polls where noise pushed
-    that reading below its own vertical offset.
-    """
-    _d2 = max(d_slant * d_slant, 1e-6)
-    # Written as d²·(d²+0.01) rather than d⁴ so that d_h == d_slant collapses
-    # to the legacy 1/(d²+0.01) exactly, epsilon included.
-    return (d_h * d_h) / (_d2 * (_d2 + 0.01))
-
-
-# The largest positional uncertainty that still counts as a POSITION.
-#
-# Beyond this the solve has not located the device, it has merely failed to
-# rule places out, and the honest output is the seed — a convex combination of
-# receiver positions, i.e. "somewhere among these radios" — rather than a
-# confident-looking point.
-_POSITION_MAX_SIGMA_M = 5.0
-
 # How far into the next room a solved position must be before it counts for
 # that room rather than the one the device is shown in (_smooth_room, Path A):
 # the metre twin of the strongest-scanner path's 3 dB.
@@ -535,134 +465,6 @@ def _spatial_hyst_m(new_geo: dict | None, shown_geo: dict | None) -> float:
     if reach is None:
         return _SPATIAL_HYST_M
     return min(_SPATIAL_HYST_M, _SPATIAL_HYST_SHARE * reach)
-
-# The standard error of a single range, in metres, below which we do not
-# believe our own measurements.
-#
-# A least-squares fit reports the uncertainty implied by how well the data
-# AGREE. With three ranges and two unknowns there is one degree of freedom, so
-# ranges that are even roughly consistent produce a residual near zero — and
-# since the geometric term is MULTIPLIED by that residual, a degenerate solve
-# came out as exactly certain. Three receivers in a line, exact ranges, a point
-# 200 m away that is determined only up to reflection across that line: sigma
-# 0.0 m, published as fact.
-#
-# The residual may RAISE the uncertainty above what the radios can deliver. It
-# must never lower it below. BLE ranging is a path-loss estimate off an RSSI
-# that moves metres when a person turns around; 1.5 m is a conservative floor.
-_RANGE_SIGMA_M = 1.5
-
-
-def _position_sigma_m(x: float, y: float,
-                      meas: list[tuple[float, float, float, float]]) -> float:
-    """Standard error of a range-based fix, in metres. inf when undetermined.
-
-    A least-squares solve returns a point whether or not the geometry
-    determines one, which is the flaw that lets a refinement walk into a field:
-    when every receiver lies in roughly the same direction the residual surface
-    is FLAT along that direction, so moving the estimate further out costs
-    almost nothing and nothing pulls it back.
-
-    That flatness is not a mystery to be fenced off — it is measurable, and it
-    is exactly what the covariance of the fit reports. Each range contributes a
-    unit vector from the receiver to the estimate; those vectors are the rows of
-    the Jacobian. Spread out, JᵀWJ is well conditioned and the fix is tight.
-    All pointing one way, it is near-singular and sigma goes to infinity, which
-    is the estimator saying "this is not determined" instead of guessing.
-
-    sigma^2 = (weighted residual / dof) * trace((JᵀWJ)^-1), dof = n - 2.
-    """
-    n = len(meas)
-    if n < 3:
-        return math.inf
-    a00 = a01 = a11 = 0.0
-    wsum = 0.0
-    for sx, sy, _d, w in meas:
-        wsum += w
-        dx, dy = x - sx, y - sy
-        r = math.hypot(dx, dy)
-        if r < 1e-6:
-            continue
-        jx, jy = dx / r, dy / r
-        a00 += w * jx * jx
-        a01 += w * jx * jy
-        a11 += w * jy * jy
-    det = a00 * a11 - a01 * a01
-    if not math.isfinite(det) or det <= 1e-12:
-        return math.inf                      # geometry does not determine a point
-    trace_inv = (a00 + a11) / det            # trace of the 2x2 inverse
-    dof = max(1, n - 2)
-    resid = sum(w * (math.hypot(x - sx, y - sy) - d) ** 2 for sx, sy, d, w in meas)
-    # Variance of unit weight, floored at the ranging noise we know we have.
-    # Carrying the same weighting convention as `resid` keeps the two
-    # comparable — the floor is what one _RANGE_SIGMA_M-sized error per range
-    # would contribute. Without it a perfect fit reports perfect certainty and
-    # the geometry term never gets to speak.
-    var = max(resid / dof, (_RANGE_SIGMA_M ** 2) * (wsum / n))
-    sigma_sq = var * trace_inv
-    if not math.isfinite(sigma_sq) or sigma_sq < 0:
-        return math.inf
-    return math.sqrt(sigma_sq)
-
-
-def _wls_refine(
-    x0: float, y0: float, meas: list[tuple[float, float, float]], iters: int = 3
-) -> tuple[float, float]:
-    """Refine a position estimate via weighted-least-squares multilateration.
-
-    meas: [(scanner_x, scanner_y, estimated_distance_m, weight)].  Runs
-    Gauss-Newton iterations minimizing Σ wᵢ(‖x−pᵢ‖ − dᵢ)², with the weights
-    supplied by _range_weight so a poorly-determined horizontal range cannot
-    dominate.  Seeded at (x0, y0), typically the IDW centroid — unlike the
-    centroid, the solution CAN sit between or outside the receivers.
-
-    Damped (max 5 m movement per iteration) and conservative: on singular
-    geometry (collinear receivers), non-finite results, or a refinement that
-    fits the ranges WORSE than the seed did, returns the seed.
-    """
-    def _cost(px: float, py: float) -> float:
-        return sum(
-            w * (math.hypot(px - sx, py - sy) - d) ** 2 for sx, sy, d, w in meas
-        )
-
-    x, y = x0, y0
-    for _ in range(iters):
-        a11 = a12 = a22 = b1 = b2 = 0.0
-        for sx, sy, d, w in meas:
-            dx = x - sx
-            dy = y - sy
-            r = math.hypot(dx, dy)
-            if r < 1e-6:
-                continue
-            ux = dx / r
-            uy = dy / r
-            resid = r - d
-            a11 += w * ux * ux
-            a12 += w * ux * uy
-            a22 += w * uy * uy
-            b1 += w * ux * resid
-            b2 += w * uy * resid
-        det = a11 * a22 - a12 * a12
-        if abs(det) < 1e-9:
-            break
-        step_x = (a22 * b1 - a12 * b2) / det
-        step_y = (a11 * b2 - a12 * b1) / det
-        mag = math.hypot(step_x, step_y)
-        if mag > 5.0:
-            step_x *= 5.0 / mag
-            step_y *= 5.0 / mag
-        x -= step_x
-        y -= step_y
-        if mag < 0.05:
-            break
-    if not (math.isfinite(x) and math.isfinite(y)):
-        return x0, y0
-    # Gauss-Newton takes the full step regardless of whether it helps.  On
-    # mutually inconsistent ranges — the normal state of BLE RSSI — that can
-    # walk the estimate away from the seed while fitting the data no better.
-    if _cost(x, y) > _cost(x0, y0):
-        return x0, y0
-    return x, y
 
 
 def _floor_bounds_from_geometry(
@@ -1419,6 +1221,8 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._known_objs: dict[str, dict[str, Any]] = {}
         # {key: int}  — consecutive polls the object has been absent
         self._away_miss: dict[str, int] = {}
+        # {source: receiver display name}, from each poll's snapshot
+        self.radio_names: dict[str, str] = {}
 
         # ── Kalman smoothing state (keyed by addr/key) ───────────────────────
         # {addr: {source: filtered_rssi}}  — Kalman state estimate x
@@ -1492,6 +1296,11 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._pl_fits: dict[str, dict[str, Any]] = {}
         # {key: dict}  — spatial IDW centroid position (independent of k-NN)
         self._spatial_position: dict[str, dict] = {}
+        # {key: distance scale} — each device's own strength under radio kind "scale" (tx_scale.py), carried
+        # from one solve to the next as ESPresense Companion carries it.
+        self._tx_k: dict[str, float] = {}
+        self._radio_kind: str = ""
+        self._tx_1m: dict[str, Any] = {}   # the calibration store's "tx_1m": devices' and types' strength at 1m
         # {key: (x, y)}  — EMA-smoothed position for spatial (independent of k-NN)
         self._spatial_smooth_xy: dict[str, tuple[float, float]] = {}
         # {key: str}  — spatial debug info (why centroid succeeded/failed)
@@ -1637,6 +1446,8 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # (rebuilt each poll). Their room is the pin's: the vote does not
         # change it (_smooth_room).
         self._pin_rooms: dict[str, str] = {}
+        # {key: height above its floor (m)} — this poll's pinned objects whose height the owner gave
+        self._pin_heights: dict[str, float] = {}
 
         # Suspend: when set, use only raw radio + spatial centroid (no k-NN, no adaptive)
         self._suspend_until: float = 0.0  # monotonic timestamp when suspend ends
@@ -1724,6 +1535,7 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._smooth_xy.clear()
         self._spatial_position.clear()
         self._spatial_smooth_xy.clear()
+        self._tx_k.clear()
         self._scanner_agree.clear()
         self._scanner_reliability.clear()
         self._last_room_change_mono.clear()
@@ -1940,6 +1752,14 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         except Exception as err:
             raise UpdateFailed(f"PadSpan snapshot error: {err}") from err
 
+        # Each receiver's display name by source, for the per-receiver
+        # distance sensors' names (sensor.PadSpanScannerDistanceSensor).
+        try:
+            from .ws_common import radio_names_by_source  # noqa: PLC0415
+            self.radio_names = radio_names_by_source((snap.get("ble") or {}).get("radios"))
+        except Exception:
+            _QUIET_COUNTS["presence:radio_names"] += 1
+
         now = time.monotonic()
 
         # ── Dynamic poll interval from settings ──────────────────────────────
@@ -2091,9 +1911,18 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 self._pl_fits = _calib_pl.path_loss_by_source() or {}
             else:
                 self._pl_fits = {}
+            # The kind of radio model the house's test chose (fabric_refresh.py): "scale" solves each device's
+            # strength beside its place.
+            _radio = (getattr(_calib_pl, "data", None) or {}).get("radio") if _calib_pl else None
+            self._radio_kind = str(_radio.get("kind") or "") if isinstance(_radio, dict) else ""
+            # Each device's own strength at 1m and each type's amount (ws_tx_strength.py).
+            _t1 = (getattr(_calib_pl, "data", None) or {}).get("tx_1m") if _calib_pl else None
+            self._tx_1m = _t1 if isinstance(_t1, dict) else {}
         except Exception:
             _QUIET_COUNTS["presence:poll_path_loss_fits"] += 1
             self._pl_fits = {}
+            self._radio_kind = ""
+            self._tx_1m = {}
 
         # ── Build source-to-area and source-to-floor lookups ──────────────
         # Phase 1: read from the positioning fabric (ModelStore) when available.
@@ -2228,6 +2057,25 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         result: dict[str, Any] = {}
 
         # ── Load pinned beacons from fabric (floor-based, no maps) ─────────
+        # Receivers as pinned beacons (receiver_beacons.py): each placed receiver's own iBeacon is a stored pin at
+        # the receiver, kept in step with it here before the pins are read. A pin the owner set for that key stays.
+        try:
+            _st_rb = self.hass.data.get(DOMAIN, {}).get(DATA_SETTINGS)
+            if _model and _st_rb is not None:
+                await _model.async_sync_receiver_beacon_pins(bool(_st_rb.data.get("receiver_beacons", False)))
+        except Exception:
+            _QUIET_COUNTS["presence:poll_receiver_beacons"] += 1
+        # Once per start: a receiver's own beacon that an earlier re-derive placed on a plan leaves every plan, so
+        # Calibration lists it no more (receiver_beacons.is_receiver_placement).
+        if not getattr(self, "_rx_placements_cleared", False):
+            self._rx_placements_cleared = True
+            _maps_rb = self.hass.data.get(DOMAIN, {}).get(DATA_MAPS)
+            if _maps_rb is not None and hasattr(_maps_rb, "async_remove_beacons"):
+                from .receiver_beacons import is_receiver_placement  # noqa: PLC0415
+                try:
+                    await _maps_rb.async_remove_beacons(is_receiver_placement)
+                except Exception:
+                    _QUIET_COUNTS["presence:poll_receiver_placements"] += 1
         _pinned: dict[str, dict[str, Any]] = {}
         try:
             if _model:
@@ -2239,6 +2087,8 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                         "floor_id": _bk_pos.get("floor_id", ""),
                         "x_m": _bk_pos.get("x_m"),
                         "y_m": _bk_pos.get("y_m"),
+                        # Its height above its floor, when the owner gave one (fabric beacon_heights_m).
+                        "z_m": _bk_pos.get("z_m"),
                     }
         except Exception:
             _QUIET_COUNTS["presence:poll_pinned_beacons"] += 1
@@ -2322,6 +2172,15 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             _pk: _pp["room"] for _pk, _pp in _pinned.items()
             if _pp["room"] and (_pp["room"] in _fabric_rooms or _pp["room"] in self._room_centroids)
         }
+        # Pinned objects whose height above their floor is known: their solve takes it in place of the assumed
+        # carry height of a person's device (assumed_device_height_m).
+        self._pin_heights = {
+            _pk: float(_pp["z_m"]) for _pk, _pp in _pinned.items()
+            if isinstance(_pp.get("z_m"), (int, float)) and not isinstance(_pp.get("z_m"), bool) and 0.0 <= _pp["z_m"] <= 10.0
+        }
+        # The height of a pinned object with no height of its own, as the model's points take it.
+        from .calibration_store import carry_height_m  # noqa: PLC0415
+        _carry_h = carry_height_m(self)
 
         # positioning_signal_map: each own device's step over the signal map, worked out before the loop reads it.
         # With the databases suspended it is silent like every other method that learned from them.
@@ -2459,23 +2318,16 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                         # Propagate sub-room position — prefer spatial (real-time geometry)
                         # over k-NN (historical calibration that may be stale), unless
                         # Pick the better method found k-NN better in this house.
-                        if self._map_says(key):
-                            _pos = self._map_says(key)
-                        elif self._prefer_knn_now():
-                            _pos = self._knn_position.get(key) or self._spatial_position.get(key)
-                        else:
-                            _pos = self._spatial_position.get(key) or self._knn_position.get(key)
+                        _pos = self._drawn_position(key)
                         if key in self._room_unsure:
                             obj["room_unsure"] = self._room_unsure[key]
                         if _pos:
                             obj.update(self._placed(key, _pos))
-                            # Metres only: where the thing is, not where it lands
-                            # on some photo. Drawing that is the panel's job.
                             obj["knn_confidence"] = _pos.get("confidence")
-                            if _pos.get("x_m") is not None:
-                                obj["x_m"] = _pos["x_m"]
-                                obj["y_m"] = _pos["y_m"]
-                                obj["floor_id"] = _pos.get("floor_id", obj.get("floor_id", ""))
+                        # Metres only: where the thing is, not where it lands
+                        # on some photo. Drawing that is the panel's job.
+                        self._apply_drawn_place(obj, _pos)
+                        if _pos:
                             # k-NN's weighted room vote, normalised to fractions —
                             # the "why this room" breakdown. Only present when
                             # _pos came from k-NN (spatial has no vote to show).
@@ -2518,21 +2370,14 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                         obj["rssi_margin_confidence"] = self._rssi_margin_confidence.get(key, 0.0)
                         # Propagate sub-room position — prefer spatial over k-NN
                         # (or k-NN, when Pick the better method chose it)
-                        if self._map_says(key):
-                            _pos_ib = self._map_says(key)
-                        elif self._prefer_knn_now():
-                            _pos_ib = self._knn_position.get(key) or self._spatial_position.get(key)
-                        else:
-                            _pos_ib = self._spatial_position.get(key) or self._knn_position.get(key)
+                        _pos_ib = self._drawn_position(key)
                         if key in self._room_unsure:
                             obj["room_unsure"] = self._room_unsure[key]
                         if _pos_ib:
                             obj.update(self._placed(key, _pos_ib))
                             obj["knn_confidence"] = _pos_ib.get("confidence")
-                            if _pos_ib.get("x_m") is not None:
-                                obj["x_m"] = _pos_ib["x_m"]
-                                obj["y_m"] = _pos_ib["y_m"]
-                                obj["floor_id"] = _pos_ib.get("floor_id", obj.get("floor_id", ""))
+                        self._apply_drawn_place(obj, _pos_ib)
+                        if _pos_ib:
                             if _pos_ib.get("room_scores"):
                                 obj["room_scores"] = _pos_ib["room_scores"]
                             if _pos_ib.get("tighten_from"):
@@ -2577,8 +2422,16 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                             obj["anchor_true_x_m"] = _pin["x_m"]
                             obj["anchor_true_y_m"] = _pin["y_m"]
                             obj["anchor_true_floor_id"] = _pin.get("floor_id", "")
+                            # At the model's 3D place, the drift is in 3D: each height is its floor's base plus
+                            # the height above it, the pin's own or the carry height (Projects T0389 A199).
+                            _solved_z = _true_z = None
+                            if self._is_model_place(obj):
+                                _solved_z = self._floor_bases.get(obj.get("floor_id") or "", 0.0) + float(obj["z_m"])
+                                _true_z = (self._floor_bases.get(_pin.get("floor_id") or "", 0.0)
+                                           + self._pin_heights.get(key, _carry_h))
                             obj["anchor_drift_m"] = compute_drift_m(
                                 obj.get("x_m"), obj.get("y_m"), _pin["x_m"], _pin["y_m"],
+                                solved_z_m=_solved_z, true_z_m=_true_z,
                             )
                             obj["anchor_drift_severity"] = drift_severity(obj["anchor_drift_m"])
 
@@ -2588,7 +2441,8 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     # site, after every way the room can be set, so a pin applied
                     # last or a kind with no branch cannot leave the solver's
                     # floor (or none) beside a room the fabric places elsewhere.
-                    _fl = self._object_floor(obj.get("room"), obj.get("floor_id"), _floor_of_room)
+                    _fl = self._object_floor(obj.get("room"), obj.get("floor_id"), _floor_of_room,
+                                             model_place=self._is_model_place(obj))
                     _outside_now = bool(self._outside_by_cov.get(key))
                     if _fl != (obj.get("floor_id") or "") or _outside_now != bool(obj.get("outside")):
                         obj = dict(obj)  # copy — the snapshot is shared via the TTL cache
@@ -3065,9 +2919,33 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._coverage_floor_src = "modelled" if floor is not None else "inactive:no_data"
 
     @staticmethod
+    def _apply_drawn_place(obj: dict[str, Any], pos: dict[str, Any] | None) -> None:
+        """Copy the drawn place onto the object: x, y and floor, and the trained model's height above that floor
+        (z_m). Only the model's place holds a height, so a spatial place, or no place, leaves the object with none
+        (Projects T0389 A199)."""
+        if pos and pos.get("x_m") is not None:
+            obj["x_m"] = pos["x_m"]
+            obj["y_m"] = pos["y_m"]
+            obj["floor_id"] = pos.get("floor_id", obj.get("floor_id", ""))
+            z = pos.get("z_m")
+            if isinstance(z, (int, float)) and not isinstance(z, bool):
+                obj["z_m"] = z
+                return
+        obj.pop("z_m", None)
+
+    @staticmethod
+    def _is_model_place(obj: dict[str, Any]) -> bool:
+        """The object sits at the trained model's 3D place: _apply_drawn_place gave it the model's height."""
+        z = obj.get("z_m")
+        return isinstance(z, (int, float)) and not isinstance(z, bool)
+
+    @staticmethod
     def _object_floor(room: str | None, solver_floor: str | None,
-                      floor_of_room: dict[str, str]) -> str:
-        """The floor an object is on: the floor of the room it is in.
+                      floor_of_room: dict[str, str], model_place: bool = False) -> str:
+        """The floor an object is on: the model's floor at the model's place, else the floor of the room it is in.
+
+        The trained model gives one 3D place, and its floor follows from its height (Projects T0389 A199). The
+        positioning work judges that place alone, not rooms, so the room does not move it to another floor.
 
         The room is the vote's answer — the most defended output of this
         pipeline — and the solvers' per-poll floor was a second, undefended
@@ -3075,9 +2953,11 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         supplying it, and the FLOOR flipped upper↔main every few polls on a
         beacon whose ROOM never left the closet. Measured: 26 floor-change
         events in a 55-frame capture, all but three on objects whose room did
-        not change. The solver's floor stands only for an object whose room
-        the fabric cannot place.
+        not change. Away from the model's place, the solver's floor stands only
+        for an object whose room the fabric cannot place.
         """
+        if model_place and solver_floor:
+            return solver_floor
         return floor_of_room.get(room or "", "") or (solver_floor or "")
 
     def _select_floor(
@@ -3382,6 +3262,9 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # display, but must not feed fingerprint (k-NN/RF) or adaptive
         # queries as if they were real measurements.
         _live_ema = {s: v for s, v in ema.items() if _miss.get(s, 0) == 0}
+        # The model's query: the live subset, and each receiver whose last real reading its grace still holds.
+        _knn_query = ({s: v for s, v in ema.items() if _miss.get(s, 0) < _grace(s)} if _KNN_QUERY_HELD
+                      else dict(_live_ema))
 
         # ── Stage 1.5 prep: read path-loss model parameters ────────────────
         # ref_power: RSSI at 1 meter (typically -59 to -65 dBm)
@@ -3563,7 +3446,8 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
                     # Assumed device height: carry height above the estimated
                     # floor's walking surface (pocketed phone ~1.0 m).
-                    _dev_abs_z = self._floor_bases.get(_best_floor, 0.0) + _dev_h
+                    # A pinned device whose height is known sits at it (self._pin_heights).
+                    _dev_abs_z = self._floor_bases.get(_best_floor, 0.0) + self._pin_heights.get(key, _dev_h)
                     # ESPresense nodes publish a node-calibrated distance —
                     # use it directly instead of the global path-loss model.
                     # Slab penalty translates to distance space as a
@@ -3596,13 +3480,15 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                         _all_scanners = _on_floor
 
                     if len(_all_scanners) >= 2:
-                        # Per-tag reference power: iBeacon measured power is a
-                        # genuine RSSI@1m; BLE AD 0x0A radiated power (0..+12
-                        # dBm) is NOT — only accept plausible dBm@1m values.
-                        _tag_ref = None
-                        _tp = self._addr_tx_power.get(addr)
-                        if _tp is not None and -90 <= _tp <= -30:
-                            _tag_ref = float(_tp)
+                        # The device's own strength at 1m (tx_strength.py, ESPresense's order): its own value, an
+                        # iBeacon's advertised one, its type's, its TX Power Level added to the house's, or the
+                        # house's. As a difference from the house's strength, added to every receiver's own value.
+                        _tx_obj = dict(self._known_objs.get(key) or {})
+                        if _tx_obj.get("tx_power") is None and self._addr_tx_power.get(addr) is not None:
+                            _tx_obj["tx_power"] = self._addr_tx_power[addr]
+                        _dev_1m, _dev_src = _tx_strength.strength(_tx_obj, key, _ref, self._tx_1m)
+                        _dev_db = _dev_1m - _ref
+                        _k_cell = [1.0]   # the distance scale of kind "scale" (below), 1 for every other kind
 
                         # ── Two-pass IDW centroid with RF barrier correction ──
                         def _scanner_dists(scanners, ref_pt=None):
@@ -3624,15 +3510,15 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                                         ref_pt[0], ref_pt[1], _best_floor,
                                         self._rf_barriers,
                                     )
-                                # Reference power / exponent: per-receiver fit
-                                # from calibration data when available, else
-                                # the tag's own measured power, else global.
+                                # Strength at 1m / exponent: the receiver's own numbers from calibration
+                                # where it has them, else the settings', each with the device's own
+                                # difference from the house's strength.
                                 _fit = self._pl_fits.get(_s_src)
                                 if _fit:
-                                    _ref_s = float(_fit.get("rssi_1m", _ref))
+                                    _ref_s = float(_fit.get("rssi_1m", _ref)) + _dev_db
                                     _n_s = float(_fit.get("n", _n_exp))
                                 else:
-                                    _ref_s = _tag_ref if _tag_ref is not None else _ref
+                                    _ref_s = _ref + _dev_db
                                     _n_s = _n_exp
                                 _dd = _es_direct.get(_s_src)
                                 if _dd is not None:
@@ -3645,6 +3531,9 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                                     # ADDING the attenuation back (the old -=
                                     # doubled the through-wall error instead).
                                     _d = 10.0 ** ((_ref_s - (_rssi + _att)) / (10.0 * _n_s))
+                                # The device's own strength (radio model kind "scale", tx_scale.py): a scale k on
+                                # every distance, solved per device below. 1 elsewhere.
+                                _d = _d / _k_cell[0]
                                 _d_slant = _d
                                 _d = _slant_to_horizontal(_d, _dz)
                                 _out.append((
@@ -3662,6 +3551,35 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                                 _wt += _w
                             return (_wx / _wt, _wy / _wt) if _wt > 0 else None
 
+                        # Kind "scale" (tx_scale.py, ESPresense Companion's scale): each device's own strength,
+                        # solved beside its place. The scales one step either side of the device's last one are
+                        # tried (every scale on its first solve), each placed as below, and the one with the least
+                        # error is kept for this solve and the next.
+                        _k_cell[0] = 1.0
+                        if self._radio_kind == "scale" and len(_all_scanners) >= 3:
+                            def _place_at(_k):
+                                _k_cell[0] = _k
+                                _q = _idw_centroid(_all_scanners)
+                                if not _q:
+                                    return None, []
+                                if self._rf_barriers:
+                                    _q = _idw_centroid(_all_scanners, ref_pt=_q) or _q
+                                _m = _scanner_dists(_all_scanners, ref_pt=_q if self._rf_barriers else None)
+                                _qx, _qy = _wls_refine(_q[0], _q[1], _m)
+                                if _position_sigma_m(_qx, _qy, _m) > _POSITION_MAX_SIGMA_M:
+                                    _qx, _qy = _q
+                                _k_cell[0] = 1.0
+                                _pairs = []
+                                for (_s_src, _sx, _sy, _rssi, _dz), (_mx, _my, _md, _mw) in zip(
+                                        _all_scanners, _scanner_dists(_all_scanners, ref_pt=(_qx, _qy) if self._rf_barriers else None)):
+                                    _pairs.append((math.sqrt((_qx - _sx) ** 2 + (_qy - _sy) ** 2 + _dz * _dz),
+                                                   math.sqrt(_md * _md + _dz * _dz)))
+                                return (_qx, _qy), _pairs
+                            _k_prev = self._tx_k.get(key)
+                            _k_xy, _k_best = _tx_scale.best(
+                                _place_at, _tx_scale.near(_k_prev) if _k_prev else _tx_scale.SCALES)
+                            self._tx_k[key] = _k_best
+                            _k_cell[0] = _k_best
                         _p1 = _idw_centroid(_all_scanners)
                         if _p1:
                             _p2 = _idw_centroid(_all_scanners, ref_pt=_p1) if self._rf_barriers else _p1
@@ -4046,9 +3964,9 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 _st2 = self.hass.data.get(DOMAIN, {}).get(DATA_SETTINGS)
                 _algo = ((_st2.data if _st2 else {}).get("positioning_algorithm") or "knn")
                 if _algo == "rf" and _calib.rf_trained:
-                    _knn = _calib.rf_locate(dict(_live_ema))
+                    _knn = _calib.rf_locate(dict(_knn_query))
                 else:
-                    _knn = _calib.knn_locate(dict(_live_ema))
+                    _knn = _calib.knn_locate(dict(_knn_query))
                 # Periodic debug log (first object each cycle)
                 if not hasattr(self, "_knn_log_count"):
                     self._knn_log_count = 0
@@ -4092,19 +4010,7 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                         self._knn_position.pop(key, None)
                         _knn = None
                     if _knn is not None:
-                        _raw_x = float(_knn["x_m"])
-                        _raw_y = float(_knn["y_m"])
-                        _prev_fl = (self._knn_position.get(key) or {}).get("floor_id", "")
-                        _new_fl = _knn.get("floor_id", "")
-                        if _prev_fl and _prev_fl != _new_fl:
-                            self._smooth_xy.pop(key, None)  # new floor → fresh state
-                        # α-β filtered (replaces the velocity-aware EMA whose
-                        # 0.03 near-stationary alpha froze sub-metre movement)
-                        _sx, _sy = self._ab_smooth_xy(self._smooth_xy, key, _raw_x, _raw_y)
-                        _knn_smoothed = dict(_knn)
-                        _knn_smoothed["x_m"] = round(_sx, 3)
-                        _knn_smoothed["y_m"] = round(_sy, 3)
-                        self._knn_position[key] = _knn_smoothed
+                        self._keep_knn_position(key, _knn)
                     # k-NN room override: only when spatial didn't resolve.
                     # Spatial (IDW centroid + room geometry) is the primary
                     # positioning method.  k-NN uses historical calibration
@@ -4118,6 +4024,10 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                         _known_rooms = set(self._room_centroids) | set(source_to_area.values())
                         if _knn_room in _known_rooms:
                             candidate = _knn_room
+                elif _knn and _knn.get("x_m") is not None:
+                    # The trained model's place is drawn at any confidence: one place per device, the model's (the
+                    # owner, Projects T0389 A190). Only its room override waits for _KNN_LIVE_THRESHOLD above.
+                    self._keep_knn_position(key, _knn)
                 else:
                     self._knn_position.pop(key, None)
                     self._smooth_xy.pop(key, None)
@@ -4414,18 +4324,10 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                         # requirements — geometry-confirmed transitions shouldn't
                         # need unanimous votes to escape the current room.
                         _spatial_confirms_new = (_spatial_candidate == top_room) if _spatial_candidate else False
-                        if _is_outdoor_cross:
-                            _required = len(votes) if not _spatial_confirms_new else vote_threshold
-                        elif _is_cross_floor and _dwell < 60.0:
-                            # Never more votes than the window holds: with a short Room Change
-                            # Delay (one vote) a confirmed move would wait out the minute.
-                            _required = len(votes) if not _spatial_confirms_new else min(len(votes), vote_threshold + 1)
-                        elif _is_rapid or _is_distant:
-                            _required = len(votes) if not _spatial_confirms_new else vote_threshold
-                        elif _is_cross_floor and _dwell < 120.0:
-                            _required = min(len(votes), vote_threshold + 1)
-                        else:
-                            _required = vote_threshold  # normal
+                        _required = _required_votes(
+                            n_votes=len(votes), threshold=vote_threshold, dwell_s=_dwell,
+                            outdoor_cross=_is_outdoor_cross, cross_floor=_is_cross_floor,
+                            rapid_or_distant=bool(_is_rapid or _is_distant), spatial_confirms=_spatial_confirms_new)
                         # The clear move (above) needs no more, unless it
                         # is to a far room, another floor or outdoors. A
                         # move this house usually makes counts as near.
@@ -4485,8 +4387,10 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # This prevents the negative feedback loop where a wrong room assignment
         # poisons scanner reliability scores, making it impossible to recover.
         # Skip when suspended — don't pollute reliability with potentially wrong data.
+        # A receiver's own beacon judges no receiver (is_receiver_beacon).
         _spatial_agrees = (_spatial_candidate == confirmed) if _spatial_candidate else False
-        if confirmed and confidence >= 0.9 and _spatial_agrees and ema and not self.suspended:
+        if (confirmed and confidence >= 0.9 and _spatial_agrees and ema and not self.suspended
+                and not is_receiver_beacon(key)):
             # Only the scanner that hears the object best is judged: it is the
             # one whose reading says "in my room". Every scanner that heard
             # the object at all used to be marked, and marked wrong unless the
@@ -4529,28 +4433,37 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # self-reinforcing or redundant observations out of the fingerprints
         # — see _adaptive_obs_quality_ok.  And nothing is learned of a room the
         # daily location checks find PadSpan often wrong about (_learned_ok).
+        # A pinned beacon (an owner's pin, or a receiver's own beacon at its
+        # receiver, receiver_beacons.py) is in its pin's room for certain: its
+        # room is declared, not solved. So it records whatever the vote's
+        # confidence, identified or not, and with no motion check (T0389).
         _is_identified_device = self.is_identified_object(key)
         if _adaptive_on and confirmed and confidence >= 0.7 and _live_ema and _is_identified_device:
             self._adaptive_move(key, confirmed, _t_now)
-        if (_adaptive_on and confirmed and confidence >= 0.7 and _live_ema and _is_identified_device
-                and self._learned_ok(confirmed)):
+        _pin_room = self._pin_rooms.get(key)
+        _learn_room = _pin_room or confirmed
+        _sure_room = bool(_pin_room)
+        if (_adaptive_on and _learn_room and _live_ema and (
+                _sure_room or (confidence >= 0.7 and _is_identified_device))
+                and self._learned_ok(_learn_room)):
             try:
                 _now_mono = _t_now
                 _last = self._adaptive_last_obs.get(key, 0.0)
                 if (_now_mono - _last >= 300.0
-                        and self._adaptive_obs_quality_ok(key, confirmed, dict(_live_ema), _now_mono)):
+                        and self._adaptive_obs_quality_ok(key, _learn_room, dict(_live_ema), _now_mono,
+                                                          sure_room=_sure_room)):
                     self._adaptive_last_obs[key] = _now_mono
                     self._adaptive_last_vec[key] = dict(_live_ema)
                     _ad = self.hass.data.get(DOMAIN, {}).get(DATA_ADAPTIVE)
                     if _ad:
-                        # Derive floor of confirmed room
+                        # The learned room's floor: the floor of a receiver in that room.
                         _conf_floor = None
                         if source_to_floor:
                             for _src, _area in source_to_area.items():
-                                if _area == confirmed and _src in (source_to_floor or {}):
+                                if _area == _learn_room and _src in (source_to_floor or {}):
                                     _conf_floor = source_to_floor[_src]
                                     break
-                        _ad.observe(confirmed, _conf_floor, dict(_live_ema), source_to_area, source_to_floor or {})
+                        _ad.observe(_learn_room, _conf_floor, dict(_live_ema), source_to_area, source_to_floor or {})
                         self._adaptive_saved(_ad)
             except Exception as _obs_err:
                 _LOGGER.warning("Adaptive observe error for %s: %s", key[:30], _obs_err, exc_info=True)
@@ -4683,7 +4596,7 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._adaptive_settled[key] = (room, now_mono)
 
     def _adaptive_obs_quality_ok(
-        self, key: str, room: str, ema: dict[str, float], now_mono: float
+        self, key: str, room: str, ema: dict[str, float], now_mono: float, *, sure_room: bool = False
     ) -> bool:
         """Quality gates for adaptive-learning observations.
 
@@ -4701,6 +4614,8 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         3. Ground truth — if the room's HA area has motion/occupancy/presence
            sensors, one must corroborate.  Rooms without such sensors record
            as before (no evidence either way is not counted against).
+           sure_room (a pinned beacon's declared room) skips this gate: motion
+           says whether a person is there, and the beacon's room is known.
         """
         _dwell_start = self._room_dwell_start.get(key)
         if _dwell_start and now_mono - _dwell_start < ADAPTIVE_DWELL_S:
@@ -4712,7 +4627,7 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         ):
             return False
 
-        return self._room_corroborated(room) is not False
+        return sure_room or self._room_corroborated(room) is not False
 
     def _room_corroborated(self, room: str) -> bool | None:
         """Check for independent HA evidence that a person is in `room`.
@@ -5000,13 +4915,39 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 out[key] = (adrs, one)
         return out
 
+    def _keep_knn_position(self, key: str, knn: dict[str, Any]) -> None:
+        """The fingerprint place, α-β smoothed in metres, kept as this device's model place (_knn_position). A move
+        to another floor starts the smoothing afresh."""
+        _prev_fl = (self._knn_position.get(key) or {}).get("floor_id", "")
+        if _prev_fl and _prev_fl != knn.get("floor_id", ""):
+            self._smooth_xy.pop(key, None)  # new floor → fresh state
+        # α-β filtered (replaces the velocity-aware EMA whose
+        # 0.03 near-stationary alpha froze sub-metre movement)
+        _sx, _sy = self._ab_smooth_xy(self._smooth_xy, key, float(knn["x_m"]), float(knn["y_m"]))
+        _knn_smoothed = dict(knn)
+        _knn_smoothed["x_m"] = round(_sx, 3)
+        _knn_smoothed["y_m"] = round(_sy, 3)
+        self._knn_position[key] = _knn_smoothed
+
+    def _drawn_position(self, key: str) -> dict[str, Any] | None:
+        """The place the map draws for a device: the signal map's answer where it has one that stands (_map_says),
+        else the trained model's when _prefer_knn_now, the spatial solve's only where the model has none."""
+        _map = self._map_says(key)
+        if _map:
+            return _map
+        if self._prefer_knn_now():
+            return self._knn_position.get(key) or self._spatial_position.get(key)
+        return self._spatial_position.get(key) or self._knn_position.get(key)
+
     def _prefer_knn_now(self) -> bool:
-        """positioning_pick_better is on and the held-out test chose k-NN."""
-        if self._preferred_method != "knn":
-            return False
+        """The trained model draws the map's dot: the fingerprint place (the k-NN match, or the forest in the learned
+        mode), trained on the stored readings at known places, whenever the calibration holds enough points for it.
+        The spatial solve draws only a device the model has no place for. The owner, 2026-12-17: "There should only be
+        one place the model thinks a device is ... ABC is what gets drawn on the map" (Projects T0389 A190). Upstream
+        drew the solve unless positioning_pick_better was on and the held-out test chose k-NN."""
         try:
-            _d = (getattr(self.hass.data.get(DOMAIN, {}).get(DATA_SETTINGS), "data", None) or {})
-            return _d.get("positioning_pick_better") is True
+            cal = self.hass.data.get(DOMAIN, {}).get(DATA_CALIBRATION)
+            return cal is not None and len((cal.data or {}).get("points") or []) >= _KNN_MIN_POINTS
         except Exception:
             _QUIET_COUNTS["presence:prefer_knn_now"] += 1
             return False
@@ -5126,13 +5067,16 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             {"points": [(float(p[0]), float(p[1])) for p in b.get("points_m") or ()],
              "attenuation_dbm": float(b.get("attenuation_dbm", 6)), "floor_id": str(b.get("floor_id", ""))}
             for b in walls if len(b.get("points_m") or ()) >= 2]
-        return _ho.SpatialSite(
+        site = _ho.SpatialSite(
             positions=dict(self._scanner_positions), fit_sources=set(fit_sources),
             ref=ref, n_exp=n_exp, stack_idx=dict(self._floor_stack_idx),
             abs_z=dict(self._scanner_abs_z), floor_bases=dict(self._floor_bases),
             dev_h=dev_h, barriers=barriers, max_range_m=self._max_range_m,
             kind=_ho.model_kind(self.hass.data.get(DOMAIN, {}).get(DATA_CALIBRATION)),
         )
+        # Each device's own strength at 1m, so the house's test judges what the live solve does (fabric_judge).
+        site.tx_1m = {"devices": dict((getattr(self, "_tx_1m", None) or {}).get("devices") or {})}
+        return site
 
     async def async_heldout(self, max_age_s: float = 600.0) -> dict[str, Any] | None:
         """The held-out result, recomputed in the executor when older than
@@ -5277,6 +5221,7 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._room_alert_held.pop(key, None)
         self._room_alert_reported.pop(key, None)
         self._pin_rooms.pop(key, None)      # rebuilt every poll from the pins
+        self._pin_heights.pop(key, None)    # the same
         # Out of its device group (rebuilt every poll, but not before the
         # next one, and an unlabelled key is its own group).
         self._prev_groups.pop(key, None)
@@ -5298,6 +5243,7 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._smooth_xy.pop(key, None)
         self._spatial_position.pop(key, None)
         self._spatial_smooth_xy.pop(key, None)
+        self._tx_k.pop(key, None)
         self._beacon_autocal_last.pop(key, None)
         self._beacon_autocal_buf.pop(key, None)
         self._adaptive_last_obs.pop(key, None)
@@ -5363,10 +5309,10 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
         Display-only — the spatial solver's own multilateration in
         _update_positions is the position of record. This mirrors that
-        solver's per-scanner fit selection (self._pl_fits, else the tag's
-        own measured power, else the global setting) so a ring drawn for
-        a scanner here uses the same number the solve itself would have,
-        without touching the solver's WLS/IDW loop to get it.
+        solver's per-scanner fit selection (self._pl_fits, else the global
+        setting, each with the device's own strength, tx_strength.py) so a
+        ring drawn for a scanner here uses the same number the solve itself
+        would have, without touching the solver's WLS/IDW loop to get it.
         """
         if not source_rssi:
             return {}
@@ -5374,23 +5320,15 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         _sd = (_st.data if _st else {}) or {}
         _ref = float(_sd.get("ref_power", DEFAULT_REF_POWER))
         _n_exp = float(_sd.get("path_loss_exp", DEFAULT_PATH_LOSS_EXP))
-        _tag_ref = None
-        _tp = obj.get("tx_power")
-        if _tp is not None:
-            try:
-                _tpf = float(_tp)
-            except (TypeError, ValueError):
-                _tpf = None
-            if _tpf is not None and -90.0 <= _tpf <= -30.0:
-                _tag_ref = _tpf
+        _dev_db = _tx_strength.strength(obj, str(obj.get("key") or ""), _ref, self._tx_1m)[0] - _ref
         out: dict[str, float] = {}
         for src, rssi in source_rssi.items():
             fit = self._pl_fits.get(src)
             if fit:
-                ref_s = float(fit.get("rssi_1m", _ref))
+                ref_s = float(fit.get("rssi_1m", _ref)) + _dev_db
                 n_s = float(fit.get("n", _n_exp))
             else:
-                ref_s = _tag_ref if _tag_ref is not None else _ref
+                ref_s = _ref + _dev_db
                 n_s = _n_exp
             out[src] = round(max(0.0, 10 ** ((ref_s - rssi) / (10.0 * n_s))), 1)
         return out
@@ -5737,7 +5675,10 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     "y_m": pin.get("y_m"),
                     "floor_id": pin.get("floor_id", ""),
                     "room": self._autocal_room(pin, obj),
-                    "label": f"[auto] {obj.get('user_label') or key}",
+                    # Its height above its floor, when known: the fits read each point at its own height.
+                    **({"device_height_m": float(pin["z_m"])} if isinstance(pin.get("z_m"), (int, float))
+                       and not isinstance(pin.get("z_m"), bool) else {}),
+                    "label": f"[auto] {_auto_point_name(obj, key)}",
                     "device_id": key,
                     "duration_s": 10,
                     "scanner_readings": [
@@ -5783,7 +5724,7 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 continue
             _pt: dict[str, Any] = {
                 "floor_id": floor_id,
-                "label": f"[auto] {(self._known_objs.get(key) or {}).get('user_label') or key}",
+                "label": f"[auto] {_auto_point_name(self._known_objs.get(key), key)}",
                 "device_id": key,
                 "duration_s": 10,
                 "scanner_readings": [

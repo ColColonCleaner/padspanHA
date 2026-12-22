@@ -88,53 +88,15 @@ def test_a_non_enum_mode_still_degrades_to_a_string(scanning_mode) -> None:
     assert scanning_mode(_Scanner(current_mode=_Plain()), "current_mode") == "active"
 
 
-# ── the frontend must key off the right one ─────────────────────────────────
-
-@pytest.mark.parametrize("view", ["views/overview.js", "views/plan_viewer.js"])
-def test_the_map_marker_uses_scan_mode_not_connectable(view: str) -> None:
-    """Both renderers draw the same radio marker: two rings and a centre dot.
-    The inner ring turns red when the radio is ACTIVELY scanning.
-
-    The failure this guards is silent and plausible-looking — the marker still
-    renders, it is just wrong about every radio. So the check is on which fact
-    the decision reads.
-    """
-    src = (_WWW / view).read_text(encoding="utf-8")
-    m = re.search(r"const rxActive = ([^;]+);", src)
-    assert m, f"{view} no longer derives rxActive — did the marker change?"
-    expr = m.group(1)
-    assert "scan_mode" in expr, (
-        f"{view}: the active-radio ring is not keyed on scan_mode: {expr!r}")
-    assert "connectable" not in expr, (
-        f"{view}: the active-radio ring reads `connectable`, which means 'can open "
-        f"GATT connections', NOT 'transmits scan requests': {expr!r}. On the "
-        "maintainer's own install 16 of 18 passive radios are connectable, so this "
-        "would light nearly every radio red while none is transmitting.")
-    assert '=== "active"' in expr or "=== 'active'" in expr, (
-        f"{view}: rxActive must require an exact \"active\", so that \"auto\" and a "
-        f"missing value are not treated as transmitting: {expr!r}")
-
-
-@pytest.mark.parametrize("view", ["views/overview.js", "views/plan_viewer.js"])
-def test_only_the_active_marker_carries_the_animation(view: str) -> None:
-    """The blink is a declarative SVG <animate>, matching follow.js and
-    iso_lights.js. A passive or unknown radio must emit the markup it always
-    did — no animation node, nothing for the browser to run. Every radio on a
-    normal install is passive, so the common path has to stay free."""
-    src = (_WWW / view).read_text(encoding="utf-8")
-    block = re.search(r"s \+= rxActive\s*\?(.+?);\n", src, re.S)
-    assert block, f"{view}: the active/inactive ring branch is gone"
-    active_arm, _, passive_arm = block.group(1).partition(": `")
-    assert "<animate" in active_arm, f"{view}: the active ring no longer blinks"
-    assert "<animate" not in passive_arm, (
-        f"{view}: a non-active radio emits an <animate> node — every radio on a "
-        "normal install is passive, so this would animate the whole map")
-
-
-# ── the markup itself, not the source text ──────────────────────────────────
+# ── the frontend must key off the right one: the markup itself ──────────────
 
 def test_the_marker_markup_is_right_for_every_radio_state() -> None:
-    """The checks above read the source. This one RUNS it.
+    """Both renderers draw the same radio marker: two rings and a centre dot. The inner ring turns red, and blinks,
+    only while the radio is ACTIVELY scanning (scan_mode exactly "active"). `connectable` means 'can open GATT
+    connections', NOT 'transmits scan requests': on the maintainer's own install 16 of 18 passive radios are
+    connectable. A passive or unknown radio emits no animation node, since every radio on a normal install is passive.
+    The text checks of both rules went (T0389): a marker keyed on connectable, or one that takes "auto" for active,
+    fails this run.
 
     `tests/js/radio_scan_mode.mjs` lifts the three expressions the marker is
     built from out of BOTH renderers and evaluates them against every state a

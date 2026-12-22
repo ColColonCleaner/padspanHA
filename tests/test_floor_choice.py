@@ -16,6 +16,7 @@ from custom_components.padspan_ha import floor_choice as fc
 from custom_components.padspan_ha import radio_model as rm
 from custom_components.padspan_ha.calibration_store import CalibrationStore
 from custom_components.padspan_ha.const import DATA_CALIBRATION, DATA_SETTINGS, DOMAIN
+from custom_components.padspan_ha.presence_coordinator import PresenceCoordinator
 from custom_components.padspan_ha.presence_rules import loud_indoors, loudest_two
 from tests import floor_sim as fs
 
@@ -146,7 +147,11 @@ def _radio(house, pts, judged):
             "rx": {s: [*v, 0.5] for s, v in m["rx"].items()}, "floors": judged}
 
 
-def test_devices_below_and_above_the_busy_floor_are_put_on_their_own():
+def test_devices_below_and_above_the_busy_floor_are_put_on_their_own(monkeypatch):
+    """The floor choice weighs the floor of the spatial solve. The fork draws the fingerprint match's place from 5
+    calibration points on, and takes its floor from place_floor, so the choice cannot act there. This test turns that
+    preference off, as upstream has it, to test the path that the choice acts on."""
+    monkeypatch.setattr(PresenceCoordinator, "_prefer_knn_now", lambda self: False)
     pts = fs.points(fs.THIN)
     radio = _radio(fs.THIN, pts, _judge(fs.THIN, pts))
     right = {}
@@ -224,7 +229,7 @@ def test_the_refresh_asks_only_while_the_switch_is_on_and_once_it_is_turned_on(m
     pts = fs.points(fs.THIN)
     geo, site = fs.THIN.rooms, fs.THIN.site()
     assert "floors" not in fr.work(pts, site, geo, [], frozenset(), "visits")
-    got = fr.work(pts, site, geo, [], frozenset(), "visits", True)
+    got = fr.work(pts, site, geo, [], frozenset(), "visits", floors=True)
     assert got["floors"]["use"] is True
     settings = SimpleNamespace(data={"positioning_floor_choice": False})
     cal = SimpleNamespace(data={"points": pts, "radio": {"sig": "s", "kind": "visits", "made": 1.0}}, _rf_changes=0, excluded_sources=lambda: frozenset())

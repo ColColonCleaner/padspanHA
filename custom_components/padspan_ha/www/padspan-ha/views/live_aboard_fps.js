@@ -12,7 +12,7 @@
 
 export const FPS_MS = 1000;           // how often the readout is read again
 export const FPS_CSS = `.la3d-fps{position:absolute;right:12px;bottom:60px;z-index:3;padding:3px 9px;border-radius:999px;
-  background:rgba(6,14,9,.72);border:1px solid rgba(120,190,155,.26);color:#e2e8f0;
+  background:rgba(6,14,9,.72);border:1px solid rgba(120,190,155,.26);color:var(--ps-text);
   font:600 11px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace;pointer-events:none;white-space:nowrap}`;
 
 /** What the readout says for n frames over ms milliseconds. */

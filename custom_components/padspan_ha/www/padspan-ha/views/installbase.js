@@ -20,6 +20,9 @@
  * are two small charts, not one with two scales.
  */
 
+// The shared sortable table (T0389): every table here sorts by a header click.
+const DT = await import(`./data_table.js${new URL(import.meta.url).search}`);
+
 // The PIN sits in public source, so it's a casual lock; the server's developer-key check is the real gate.
 const PIN = "4525";
 const PIN_KEY = "padspan_installbase_unlocked";
@@ -541,8 +544,8 @@ function renderUnlocked(ctx, root) {
         ...(Object.keys(s.usage || {}).some(k => /^stairs_/.test(k)) ? [pairCard(el, "Stairs at work (page loads)", "Each time Live Aboard drew a house with stairs: whether they land in a room, what they reach, their shapes and styles",
           Object.fromEntries(Object.entries(s.usage || {}).filter(([k]) => /^stairs_/.test(k))), "count", 12, "usage")] : []),
         ...(s.fixes ? [kvCard(el, "Recent fixes at work (installs)", "Homes where a fix from the last betas made a difference", [
-          ["A Shelly's scanner found by its MAC (0.38.175)", s.fixes.shelly_mac, n],
-          ["A scanner's room taken from its Shelly (0.38.176)", s.fixes.shelly_area_via, n],
+          ["A Shelly's receiver found by its MAC (0.38.175)", s.fixes.shelly_mac, n],
+          ["A receiver's room taken from its Shelly (0.38.176)", s.fixes.shelly_area_via, n],
           ["Forensics on", s.fixes.forensics_on, n],
           ["  ↳ paused: the licence no longer reaches Pro (0.38.191)", s.fixes.forensics_paused_licence, s.fixes.forensics_on],
         ])] : []),
@@ -1460,14 +1463,25 @@ function expandable(el, key, count, short, build) {
   return out;
 }
 
-/** A table; with `key`, a long one shows its first SHORT_ROWS until "Show all". */
+/** A cell's value for a sort: its number where the text is one ("1,234", "45%", "3.2"), else the text. */
+function sortValue(v) {
+  const s = String(v ?? "").trim();
+  const n = Number(s.replace(/[,%\s]/g, ""));
+  return s !== "" && s !== "–" && Number.isFinite(n) ? n : (s === "–" ? "" : s);
+}
+
+/** A table on the shared sortable table (views/data_table.js): rows in the order given until a header is clicked.
+ *  With `key`, a long one shows its first SHORT_ROWS of the order shown until "Show all". */
 function dataTable(el, cols, rows, key = null) {
-  const draw = (limit) => {
-    const t = el("table", { class: "ib-table" });
-    t.appendChild(el("tr", {}, cols.map((c, i) => el("th", { class: i ? "num" : "" }, c))));
-    for (const r of rows.slice(0, limit)) t.appendChild(el("tr", {}, r.map((v, i) => el("td", { class: i ? "num" : "" }, String(v)))));
-    return el("div", { class: "ib-scroll" }, [t]);
-  };
+  const columns = cols.map((label, i) => ({
+    key: String(i), label, attrs: { class: i ? "num" : "" }, get: (r) => sortValue(r[i]),
+    type: rows.every(r => typeof sortValue(r[i]) === "number" || sortValue(r[i]) === "") ? "num" : "text",
+  }));
+  const draw = (limit) => el("div", { class: "ib-scroll" }, [DT.sortableTable({
+    el, id: "installbase:" + (key || cols.join("|")), columns, rows, attrs: { class: "ib-table" },
+    row: (r) => el("tr", {}, r.map((v, i) => el("td", { class: i ? "num" : "" }, String(v)))),
+    after: (tbody) => { while (tbody.children.length > limit) tbody.removeChild(tbody.children[tbody.children.length - 1]); },
+  })]);
   return key ? expandable(el, "rows:" + key, rows.length, SHORT_ROWS, draw) : draw(rows.length);
 }
 
@@ -1584,7 +1598,6 @@ function installsTable(el, rows) {
   const card = el("div", { class: "ib-card" }, [
     el("div", { class: "ib-card-head" }, [el("div", { class: "ib-card-title" }, `Installs (${rows.length})`)]),
   ]);
-  const t = el("table", { class: "ib-table ib-installs" });
   const cols = ["id", "first", "last", "days", "stage", "version", "ha", "tier", "scanners", "floors", "rooms", "maps", "cal", "irks", "irks_resolving", "objects", "identified", "pbd", "uptime", "flags"];
   const numeric = new Set(["days", "scanners", "floors", "rooms", "maps", "cal", "irks", "irks_resolving", "objects", "identified"]);
   const HEAD = {
@@ -1598,32 +1611,36 @@ function installsTable(el, rows) {
     identified: ["named", "Devices given a name or identified"], pbd: ["Private BLE", "Home Assistant Private BLE Device entries (+Bermuda: Bermuda also runs)"],
     uptime: ["up for", "Time since Home Assistant last started"], flags: ["problems", "Setup checks that found something wrong"],
   };
-  const headRow = el("tr", {}, cols.map(c => el("th", { class: numeric.has(c) ? "num" : "", title: (HEAD[c] || [c, ""])[1] }, (HEAD[c] || [c])[0])));
-  const trs = [];
-  for (const r of rows) {
-    const tr = el("tr");
-    for (const c of cols) {
-      let v = r[c];
-      if (c === "flags") v = (v || []).map(f => word("flag", f)).join("; ") || "–";
-      if (c === "stage") v = v ? word("stage", v) : "–";
-      if (c === "tier") v = word("tier", v);
-      if (c === "pbd") v = r.bermuda ? `${v} +Bermuda` : String(v);
-      const cls = [numeric.has(c) ? "num" : "", c === "id" ? "mono" : "", c === "flags" && r.flags && r.flags.length ? "ib-flagged" : ""].filter(Boolean).join(" ");
-      tr.appendChild(el("td", { class: cls }, numeric.has(c) ? fmt(v ?? "") : String(v ?? "")));
-    }
-    trs.push(tr);
-  }
+  // What a cell shows: a count formatted, a word for a code, "–" for none.
+  const shown = (r, c) => {
+    let v = r[c];
+    if (c === "flags") v = (v || []).map(f => word("flag", f)).join("; ") || "–";
+    if (c === "stage") v = v ? word("stage", v) : "–";
+    if (c === "tier") v = word("tier", v);
+    if (c === "pbd") v = r.bermuda ? `${v} +Bermuda` : String(v);
+    return numeric.has(c) ? fmt(v ?? "") : String(v ?? "");
+  };
+  // The shared sortable table (views/data_table.js): a count sorts as a number, every other column by what it shows.
+  const columns = cols.map(c => ({
+    key: c, label: (HEAD[c] || [c])[0], attrs: { class: numeric.has(c) ? "num" : "", title: (HEAD[c] || [c, ""])[1] },
+    type: numeric.has(c) ? "num" : "text",
+    get: (r) => numeric.has(c) ? (Number.isFinite(Number(r[c])) && r[c] !== null && r[c] !== "" ? Number(r[c]) : null) : shown(r, c),
+  }));
+  const rowOf = (r) => el("tr", {}, cols.map(c => el("td", {
+    class: [numeric.has(c) ? "num" : "", c === "id" ? "mono" : "", c === "flags" && r.flags && r.flags.length ? "ib-flagged" : ""].filter(Boolean).join(" "),
+  }, shown(r, c))));
   // A filter over every column (an id, a version, a problem), then the first
   // SHORT_ROWS of what matches until "Show all".
   const q = el("input", { class: "ib-filter", type: "search", placeholder: "Filter: an id, a version, a problem…", "aria-label": "Filter installs" });
   const holder = el("div");
   const paint = () => {
     const f = String(q.value || "").trim().toLowerCase();
-    const hit = f ? trs.filter(tr => tr.textContent.toLowerCase().includes(f)) : trs;
-    holder.replaceChildren(expandable(el, "rows:installs", hit.length, SHORT_ROWS, (limit) => {
-      t.replaceChildren(headRow, ...hit.slice(0, limit));
-      return el("div", { class: "ib-scroll" }, [t]);
-    }));
+    const hit = f ? rows.filter(r => cols.map(c => shown(r, c)).join("").toLowerCase().includes(f)) : rows;
+    holder.replaceChildren(expandable(el, "rows:installs", hit.length, SHORT_ROWS, (limit) => el("div", { class: "ib-scroll" }, [
+      DT.sortableTable({
+        el, id: "installbase:installs", columns, rows: hit, row: rowOf, attrs: { class: "ib-table ib-installs" },
+        after: (tbody) => { while (tbody.children.length > limit) tbody.removeChild(tbody.children[tbody.children.length - 1]); },
+      })])));
   };
   q.addEventListener("input", paint);
   card.querySelector(".ib-card-head").appendChild(q);
@@ -1753,7 +1770,7 @@ function styleEl() {
 #installbase .ib-att-go{color:var(--ib-ink3)}
 #installbase .ib-more{width:auto;margin:8px 0 0;padding:4px 12px;border-radius:999px;background:transparent;border:1px solid var(--ib-line);color:var(--ib-accent);font-size:11px;font-weight:600;cursor:pointer}
 #installbase .ib-more:hover{border-color:var(--ib-accent)}
-#installbase .ib-filter{width:min(100%,260px);margin:0;padding:5px 10px;border-radius:8px;border:1px solid var(--ib-line);background:#0a150e;color:var(--ib-ink);font-size:12px}
+#installbase .ib-filter{width:min(100%,260px);margin:0;padding:5px 10px;border-radius:8px;border:1px solid var(--ib-line);background:var(--ps-bg);color:var(--ib-ink);font-size:12px}
 #installbase .ib-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:12px;margin-top:12px}
 #installbase .ib-grid-wide{grid-template-columns:repeat(auto-fill,minmax(min(100%,460px),1fr))}
 #installbase .ib-card{background:var(--ib-surface);border:1px solid var(--ib-line);border-radius:12px;padding:12px 14px 10px;min-width:0;position:relative}
@@ -1806,7 +1823,7 @@ function styleEl() {
 #installbase .ib-tile-value{font-size:24px;line-height:1.1;font-weight:700;margin-top:4px;color:var(--ib-ink)}
 #installbase .ib-tile-sub{font-size:10px;line-height:1.45;margin-top:4px;color:var(--ib-ink3)}
 #installbase .ib-cols-chart{position:relative}
-#installbase .ib-tip{position:absolute;top:-6px;display:none;pointer-events:none;background:#0a150e;border:1px solid var(--ib-line);border-radius:8px;padding:5px 9px;font-size:11px;color:var(--ib-ink);white-space:nowrap;box-shadow:0 6px 18px rgba(0,0,0,.4)}
+#installbase .ib-tip{position:absolute;top:-6px;display:none;pointer-events:none;background:var(--ps-bg);border:1px solid var(--ib-line);border-radius:8px;padding:5px 9px;font-size:11px;color:var(--ib-ink);white-space:nowrap;box-shadow:0 6px 18px rgba(0,0,0,.4)}
 #installbase .ib-callout{display:flex;align-items:baseline;gap:12px;margin-top:14px;padding:14px 16px;border:1px dashed rgba(120,190,155,.38);border-radius:14px;font-size:13px;line-height:1.5;color:var(--ib-ink2)}
 #installbase .ib-callout-fig{font-size:30px;font-weight:800;color:var(--ib-ink);flex-shrink:0}
 #installbase .ib-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}
@@ -1824,7 +1841,7 @@ function styleEl() {
 #installbase .ib-pin-title{margin-top:10px;font-size:18px;font-weight:800;text-transform:uppercase;letter-spacing:-.005em}
 #installbase .ib-pin-sub{margin-top:6px;font-size:12px;color:var(--ib-ink2)}
 #installbase .ib-pin-row{display:flex;gap:8px;margin-top:16px}
-#installbase .ib-pin-input{flex:1;min-width:0;margin:0;padding:9px 12px;border-radius:10px;border:1px solid #2d6a4f;background:#0a150e;color:var(--ib-ink);font-size:16px;letter-spacing:.3em;text-align:center}
+#installbase .ib-pin-input{flex:1;min-width:0;margin:0;padding:9px 12px;border-radius:10px;border:1px solid var(--ps-pine-line);background:var(--ps-bg);color:var(--ib-ink);font-size:16px;letter-spacing:.3em;text-align:center}
 #installbase .ib-pin-input:focus{outline:2px solid var(--ib-accent);outline-offset:1px}
 #installbase .ib-pin-btn{width:auto;margin:0;padding:9px 14px;border-radius:10px;border:1px solid var(--ib-accent);background:rgba(69,168,120,.18);color:var(--ib-ink);font-weight:700;cursor:pointer}
 #installbase .ib-pin-btn:hover{background:rgba(69,168,120,.3)}

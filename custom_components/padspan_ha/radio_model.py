@@ -32,7 +32,7 @@ import math
 import statistics
 from typing import Any, Callable
 
-from .calibration_store import is_beacon_auto_point, is_robot_point
+from .point_labels import is_beacon_auto_point, is_robot_point   # no Home Assistant: fabric_worker.py (T0389)
 from .room_walk import is_walk_point
 
 CELL_M = 0.5                 # one spot
@@ -131,7 +131,7 @@ def row(v: dict, src: str, site: Any) -> tuple[float, float] | None:
     if d_sq < 0.09:     # under 0.3 m
         return None
     if pos[2] == fl:
-        from .presence_coordinator import _barrier_attenuation  # noqa: PLC0415
+        from .solve_geometry import _barrier_attenuation  # noqa: PLC0415
         loss = _barrier_attenuation(pos[0], pos[1], fl, v["x_m"], v["y_m"], fl, site.barriers) if site.barriers else 0.0
     else:
         a, b = site.stack_idx.get(pos[2]), site.stack_idx.get(fl)

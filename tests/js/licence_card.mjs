@@ -120,7 +120,7 @@ if (S.reportOffConfirmText({ ...KINDS.addons, license_homes_used: 3 }) !== "")
 const GRACE = { tier: "pro", pro_has_key: true, pro_active: true, license_tier: "pro", pro_days_left: -3,
                 forensics_license_expires: "2026-11-20" };   // 11 days of grace left
 const statusOf = (s) => { const n = licenceCard(s)._all().find(x => /margin:8px 0 10px/.test(x.getAttribute && x.getAttribute("style") || "")); return n ? n.textContent : ""; };
-const footOf = (s) => { const n = licenceCard(s)._all().find(x => /font-size:11px;color:#94a3b8;margin-top:10px/.test(x.getAttribute && x.getAttribute("style") || "")); return n ? n.textContent : ""; };
+const footOf = (s) => { const n = licenceCard(s)._all().find(x => /font-size:11px;color:var\(--ps-muted\);margin-top:10px/.test(x.getAttribute && x.getAttribute("style") || "")); return n ? n.textContent : ""; };
 const wizardOf = (step) => (s) => renderFeatures(s, { _tiersWizard: { step } }).textContent;
 const BR = { edition: "bright" };
 const FB_SENTENCES = [
@@ -149,8 +149,8 @@ const FB_SENTENCES = [
     "A PadSpan Pro key unlocks the paid features, among them light placement (fixture shapes and sizes, WLED, Showcase, Fit room), the 3D house and the wall screen. A PadSpan Bright Pro key unlocks light placement only.",
     "A PadSpan Pro key unlocks the paid features, among them the lights' looks (fixture shapes and sizes, WLED, Showcase, Fit room), the 3D editor, Furnish and the wall screen's night dimming. A PadSpan Bright Pro key unlocks the lights' looks only. Light placement, the plain wall screen and the 3D house are free."],
   ["wizard_free", KINDS.nokey, wizardOf(1),
-    "A PadSpan Pro key adds the paid features: light placement (fixture shapes and sizes, WLED, Showcase, Fit room), Forensics (which Bluetooth devices were near a scanner in any time window, with dwell time and CSV export), the 3D house (Live Aboard), the wall screen, Locate, Busy Times and more.",
-    "A PadSpan Pro key adds the paid features: the lights' looks (fixture shapes and sizes, WLED, Showcase, Fit room), Forensics (which Bluetooth devices were near a scanner in any time window, with dwell time and CSV export), the 3D editor, Furnish and people in 3D, the wall screen's night dimming and burn-in protection, Locate, Busy Times and more."],
+    "A PadSpan Pro key adds the paid features: light placement (fixture shapes and sizes, WLED, Showcase, Fit room), Forensics (which Bluetooth devices were near a receiver in any time window, with dwell time and CSV export), the 3D house (Live Aboard), the wall screen, Locate, Busy Times and more.",
+    "A PadSpan Pro key adds the paid features: the lights' looks (fixture shapes and sizes, WLED, Showcase, Fit room), Forensics (which Bluetooth devices were near a receiver in any time window, with dwell time and CSV export), the 3D editor, Furnish and people in 3D, the wall screen's night dimming and burn-in protection, Locate, Busy Times and more."],
   ["wizard_free_bright", { ...KINDS.nokey, ...BR }, wizardOf(1),
     "Placing each one exactly where it hangs needs a key — see below.A PadSpan Pro key adds the paid features: light placement (fixture shapes and sizes, WLED, Showcase, Fit room), the 3D house (Live Aboard), the wall screen and more.",
     "and so are the plain wall screen and the 3D house. Each light's shape, size and looks need a key — see below.A PadSpan Pro key adds the paid features: the lights' looks (fixture shapes and sizes, WLED, Showcase, Fit room), the 3D editor and Furnish, the wall screen's night dimming and burn-in protection, and more."],

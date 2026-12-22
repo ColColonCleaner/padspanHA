@@ -42,6 +42,17 @@ ROOMS = p10_rooms()
 RX = {"rx_garage_side": (1.0, -8.0), "rx_laundry": (9.0, -8.0), "rx_bedroom": (1.5, 10.0), "rx_bath": (9.0, 10.0)}
 
 
+@pytest.fixture(autouse=True)
+def _short_robot_waits(monkeypatch):
+    """The waits for a robot's map to show an edit or a backup, 1000 times shorter, each in the same ratio to its
+    poll. The fake robot shows a change at once or never, so only the time changes: two tests waited about 120 s
+    each for the real 60 s and 90 s (T0389). A test that sets its own value does so after this fixture."""
+    monkeypatch.setattr(rd, "EDIT_WAIT_S", rd.EDIT_WAIT_S / 1000)
+    monkeypatch.setattr(rd, "EDIT_POLL_S", rd.EDIT_POLL_S / 1000)
+    monkeypatch.setattr(rd, "BACKUP_WAIT_S", rd.BACKUP_WAIT_S / 1000)
+    monkeypatch.setattr(rd, "BACKUP_POLL_S", rd.BACKUP_POLL_S / 1000)
+
+
 def _riding(dre):
     """The tag riding the robot, where its map puts it on "main"."""
     x, y = vi._apply(P10_TO_M, dre.x, dre.y)

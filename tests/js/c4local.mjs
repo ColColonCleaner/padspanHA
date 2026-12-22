@@ -73,7 +73,7 @@ function host({ admin = true, settings = {}, answers = {}, components = ["contro
         return typeof a === "function" ? a(data) : a;
       },
       settingsSet: async (payload) => { sets.push(payload); },
-      renderRooms() {}, renderNav() {},
+      renderRooms() {}, renderNav() {}, openModal, closeModal() {},
     }, { get: (t, k) => (k in t ? t[k] : () => {}) }),
     toast() {},
   };
@@ -81,7 +81,14 @@ function host({ admin = true, settings = {}, answers = {}, components = ["contro
 }
 let confirmSays = true;
 const asked = [];
-globalThis.confirm = (q) => { asked.push(q); return confirmSays; };
+// The panel's own dialog (views/ask.js, T0389): it records each question's text, at once, and presses yes or no by
+// confirmSays, as the browser confirm stub did.
+function openModal(title, body) {
+  if (!body || typeof body.querySelector !== "function" || !body.querySelector("[data-ask]")) return;
+  asked.push(String((body.firstChild && body.firstChild.textContent) || ""));
+  const yes = confirmSays;
+  queueMicrotask(() => { const b = body.querySelector(`[data-ask="${yes ? "yes" : "no"}"]`); if (b) b.click(); });
+}
 
 const PRO = { tier: "pro", pro_has_key: true, pro_active: true, license_tier: "pro", addons_licensed: ["c4local"] };
 const C4KEY = { tier: "free", pro_has_key: true, addon_key: true, pro_active: true, license_tier: "free",

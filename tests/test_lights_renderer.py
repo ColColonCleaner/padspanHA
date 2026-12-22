@@ -21,6 +21,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.views_mjs import copy_views
+
 _WWW = Path(__file__).resolve().parents[1] / "custom_components" / "padspan_ha" / "www" / "padspan-ha"
 _VIEWS = _WWW / "views"
 _NODE = shutil.which("node")
@@ -35,12 +37,7 @@ def _run_js(tmp_path: Path, script: str) -> dict:
     import.meta.url; copying to .mjs and rewriting that one specifier is all
     node needs to run the real file rather than a reimplementation of it.
     """
-    for name in ("iso_lights", "light_codes", "room_color", "wall_geom"):
-        src = (_VIEWS / f"{name}.js").read_text(encoding="utf-8")
-        src = src.replace("./light_codes.js${new URL(import.meta.url).search}", "./light_codes.mjs")
-        src = src.replace("./room_color.js${new URL(import.meta.url).search}", "./room_color.mjs")
-        src = src.replace("./wall_geom.js${new URL(import.meta.url).search}", "./wall_geom.mjs")
-        (tmp_path / f"{name}.mjs").write_text(src, encoding="utf-8")
+    copy_views(tmp_path, ("iso_lights", "light_codes", "room_color", "wall_geom", "map_marks"))
     (tmp_path / "run.mjs").write_text(script, encoding="utf-8")
     # encoding is explicit: text=True decodes with the locale codepage, which
     # on Windows mangles the module's UTF-8 arrows and dashes into mojibake.
@@ -798,6 +795,23 @@ def test_a_beacon_draws_a_dot_and_its_label_on_its_own_floor(tmp_path):
     assert "Alex Phone" in svg, "the beacon's own label must be drawn beside its dot"
 
 
+def test_a_pinned_beacon_draws_in_the_pin_colour(tmp_path):
+    # The pin colour of every map (views/map_marks.js): pink on the Atlas as on Overview, Beacon Tune and Mapping →
+    # Layout; an unpinned beacon keeps the teal (T0389).
+    out = _run_js(tmp_path, (
+        "import * as M from './iso_lights.mjs';\n"
+        f"const MODEL={json.dumps(_MODEL)};\nconst FLOORS={json.dumps(_FLOORS)};\n"
+        f"const LBE={json.dumps(_LIGHTS_BY_EID)};\nconst out={{}};\n"
+        "out.pinned=M.buildIsoSVG(MODEL,{},new Set(),null,150,0,LBE,false,FLOORS,"
+        "{beacons:[{key:'ble:AA', label:'Hall sensor', x_m:3, y_m:2, floor_id:'main', pinned:true}]});"
+        "out.free=M.buildIsoSVG(MODEL,{},new Set(),null,150,0,LBE,false,FLOORS,"
+        "{beacons:[{key:'ble:AA', label:'Hall sensor', x_m:3, y_m:2, floor_id:'main'}]});"
+        "console.log(JSON.stringify(out));"
+    ))
+    assert 'r="4.5" fill="#e879f9"' in out["pinned"] and 'r="4.5" fill="#e879f9"' not in out["free"]
+    assert 'r="4.5" fill="#5eead4"' in out["free"]
+
+
 def test_a_beacon_with_no_label_still_draws_its_dot(tmp_path):
     out = _run_js(tmp_path, (
         "import * as M from './iso_lights.mjs';\n"
@@ -1476,7 +1490,7 @@ def test_every_control_keeps_its_label():
         "appendChild called with more than one node — everything after the "
         "first argument is silently dropped: {}".format(multi[:3])
     )
-    for caption in ('"Floor"', '"Spacing"', '"L / R"', '"Zoom"'):
+    for caption in ('"Floor"', '"Floor spacing"', '"L / R"', '"Zoom"'):
         assert caption in src, "the {} control lost its label".format(caption)
 
 

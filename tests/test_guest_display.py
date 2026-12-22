@@ -55,11 +55,45 @@ def test_a_guest_tag_is_named_for_the_guest_and_keeps_its_label(out) -> None:
     assert g["want"]["lines"][0] == "Guest tag: Guest tag 1"
 
 
+_PRESET_SCRIPT = """
+import { pathToFileURL } from 'node:url';
+const H = await import(pathToFileURL(%s).href);
+const out = {};
+const open = (preset) => {
+  const { ctx } = H.makeCtx({ wsCall: (t) => t === "padspan_ha/traceback_get" ? { frames: [], range: {} } : {} });
+  ctx.actions.renderRooms = () => { H.TB.render(ctx); };
+  H.TB.openTracebackFor(ctx, preset);
+  const tb = ctx.state._traceback || {};
+  const once = { left: "_tracebackPreset" in ctx.state, view: ctx.state.view, mode: tb.mode, key: tb.filterKey,
+    name: tb.filterName, from: tb.startTs, to: tb.endTs, house: tb.house && tb.house.on };
+  tb.filterKey = "changed by hand";
+  H.TB.render(ctx);
+  once.again = tb.filterKey;
+  return once;
+};
+out.guest = open({ key: "ble:AA", start_ms: 2000000, end_ms: 1000000, name: "Guest phone" });
+out.all = open({ start_ms: 1000000, end_ms: 2000000 });
+console.log(JSON.stringify(out));
+""" % json.dumps(str(_ROOT / "tests" / "js" / "traceback_harness.mjs"))
+
+
 def test_the_traceback_preset_is_used_up_once() -> None:
-    src = (_VIEWS / "traceback.js").read_text(encoding="utf-8")
-    assert "export function openTracebackFor(ctx, preset)" in src
-    assert "delete ctx.state._tracebackPreset;" in src
-    assert "tb.filterKey = _preset.key ? String(_preset.key) : null;" in src   # no key: every device (Yesterday at home's link)
+    """openTracebackFor, run in node over tests/js/traceback_harness.mjs (Projects T0389): Traceback opens in playback
+    on the preset's object over its window, the preset is used up, and a later draw keeps what the user changed. No
+    key: every object (Yesterday at home's link)."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    res = subprocess.run([node, "--input-type=module", "-e", _PRESET_SCRIPT], capture_output=True, text=True,
+                         encoding="utf-8", timeout=90, cwd=str(_ROOT))
+    assert res.returncode == 0, res.stderr[-3000:]
+    out = json.loads(res.stdout.strip().splitlines()[-1])
+    g = out["guest"]
+    assert (g["left"], g["view"], g["mode"], g["key"], g["from"], g["to"], g["house"]) == (
+        False, "traceback", "playback", "ble:AA", 1000, 2000, False), g
+    assert g["again"] == "changed by hand", "the preset was applied a second time"
+    a = out["all"]
+    assert a["key"] is None and a["name"] == "All objects" and (a["from"], a["to"]) == (1000, 2000), a
 
 
 def test_overview_and_atlas_draw_the_guest_only_when_there_is_one() -> None:

@@ -24,8 +24,8 @@ def _src(rel: str) -> str:
 
 def test_the_overview_sheets_tables_are_in_their_own_scroll_box():
     s = _src("views/overview.js")
-    # Rooms and View radios list: the table built inside the wrapper.
-    assert s.count('body.appendChild(el("div",{class:"table-scroll"}, el("table",{class:"table"},[') == 2
+    # Rooms and View radios list: the shared sortable table built inside the wrapper (views/data_table.js, T0389).
+    assert s.count('body.appendChild(el("div",{class:"table-scroll"}, DT.sortableTable({ el, id: "overview-') == 2
     # All objects: the table built first, then put in the wrapper.
     assert 'body.appendChild(el("div",{class:"table-scroll"}, table));' in s
     assert "body.appendChild(table);" not in s

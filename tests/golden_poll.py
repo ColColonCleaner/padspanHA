@@ -58,7 +58,7 @@ STATE_BY_KEY = (
     "_last_seen", "_away_miss", "_kalman_addr_key",
     "_room_votes", "_confirmed_room", "_room_confidence", "_rssi_margin_confidence",
     "_knn_position", "_smooth_xy", "_room_unsure", "_unsure_run", "_clear_run",
-    "_spatial_position", "_spatial_smooth_xy", "_spatial_debug",
+    "_spatial_position", "_spatial_smooth_xy", "_spatial_debug", "_tx_k",
     "_floor_evidence", "_outside_by_cov", "_coverage_hist", "_last_candidate",
     "_beacon_autocal_last", "_beacon_autocal_buf",
     "_last_room_change_mono", "_room_dwell_start", "_floor_dwell_start", "_device_floor",
@@ -86,8 +86,10 @@ STATE_LEFT_OUT = {
     "logger": "logging", "name": "a constant", "data": "set by Home Assistant, not by the poll",
     "update_interval": "recorded as poll_s",
     "signal": "the signal map (signal_locator.py), off in every scenario: tests/test_signal_locator.py",
+    "radio_names": "receiver names read from each snapshot, for entity names only",
     "_compute_executor": "the worker thread", "_compute_executor_mode": "the worker thread",
     "_loop_off_event_loop": "the worker thread", "_cycle_running": "between polls always False",
+    "_rx_placements_cleared": "a once-per-start cleanup of the plans, changes no output of the poll",
     # The house as the poll reads it from the model each time: an input, the
     # same on every poll of a scenario. What it does shows in every position.
     "_room_centroids": "geometry read each poll", "_scanner_positions": "geometry read each poll",
@@ -95,12 +97,15 @@ STATE_LEFT_OUT = {
     "_floor_stack_idx": "geometry read each poll", "_max_range_m": "geometry read each poll",
     "_floor_bounds": "geometry read each poll", "_rf_barriers": "geometry read each poll",
     "_floor_rooms": "geometry read each poll", "_pl_fits": "calibration fits read each poll",
+    "_radio_kind": "calibration's radio model kind read each poll",
+    "_tx_1m": "calibration's strengths at 1m read each poll",
     "_last_source_to_area": "scanner areas read each poll",
     "_pin_rooms": "the pins read each poll",
     # positioning_floor_choice, which no scenario turns on: made from the calibration store's own test.
     "_floor_house": "floor choice, off", "_floor_house_of": "floor choice, off",
     "_stay_did": "the opt-in report's counts, replaced after each poll",
     "_heard_now": "stay put, off; which receivers are on, made each poll",
+    "_pin_heights": "the pins read each poll",
     # The object as last listed: the same dict the poll returned (recorded as
     # the object's result); only its "_stale" mark is state, recorded as stale.
     "_known_objs": "recorded as result and stale",
@@ -268,12 +273,25 @@ def mean_rssi(tx_1m: float, x: float, y: float, floor: str, source: str) -> floa
     return tx_1m - 10.0 * sim.PATH_LOSS_N * math.log10(max(d, 0.5)) - wall_db * crossed - SLAB_DB * slabs
 
 
+class _HouseFabric:
+    """The fabric's floor status: each floor of ROOMS holds rooms, so each one is a mapped floor for the model's
+    3D frame (calibration_store.mapped_floor_bases, Projects T0389 A200)."""
+
+    @staticmethod
+    def floors_status() -> dict:
+        out: dict[str, dict[str, list[str]]] = {}
+        for room, (fl, _box) in ROOMS.items():
+            out.setdefault(fl, {"rooms": []})["rooms"].append(room)
+        return out
+
+
 class HouseModel(sim.FakeModel):
     """HOUSE as the poll reads it from the model store."""
 
     def __init__(self, pins: dict[str, dict[str, Any]]) -> None:
         super().__init__()
         self._pins = pins
+        self.fabric = _HouseFabric()
         # One floor has a picture, so a solved position there is also given
         # as a place on it.
         self.data = {"map_transforms": {"map_main": {"floor_id": MAIN}}}
@@ -407,11 +425,13 @@ def devices() -> list[Dev]:
             ("go", 6.0, 6.0), ("go", 5.0, 7.5), ("go", 4.0, 7.5), ("go", 2.0, 7.5), ("stay", 150),
             ("away", 240), ("stay", 400)],
             interval_s=1.0, tx_1m=-59.0, payload_change_p=0.3, label="Phone", seed=1),
-        # A tag that states its own reference power; carried downstairs once.
+        # A tag that states its transmit power in its adverts (TX Power Level, a radiated power in dBm: BlueZ
+        # bluetoothctl-advertise.rst "tx-power"); carried downstairs once. Its -62dBm at 1m is the house's -59 plus
+        # its -9dBm plus 6dB, ESPresense's rule (tx_strength.py).
         Dev("C0:FF:EE:00:00:02", "ble", ("C0:FF:EE:00:00:02",), [
             ("at", 8.0, 2.0, UPPER), ("stay", 700), ("go", 7.5, 5.0), ("go", *STAIRS), ("floor", MAIN),
             ("go", 5.0, 2.0), ("go", 6.0, 2.0), ("go", 8.0, 2.0), ("stay", 800)],
-            tx_1m=-62.0, tx_power=-62, seed=2),
+            tx_1m=-62.0, tx_power=-9, seed=2),
         # An iBeacon that changes address every five minutes.
         Dev(IBEACON_KEY, "ibeacon", ("C0:FF:EE:00:00:03", "C0:FF:EE:00:00:13"), [
             ("at", 1.5, 8.5, MAIN), ("stay", 800), ("go", 4.0, 7.5), ("go", 5.0, 7.0),
@@ -443,11 +463,15 @@ def devices() -> list[Dev]:
 
 
 def calibration_points() -> list[dict[str, Any]]:
-    """A walked grid on both floors, as the calibration store keeps points."""
+    """A walked grid on both floors and in the garden, as the calibration store keeps points. The garden's points come
+    last, so the indoor points keep their values. With them, the model's 3D place can be outdoors (Projects T0389
+    A200)."""
     rng = random.Random(20261119)
     pts: list[dict[str, Any]] = []
-    for floor, rooms in ((MAIN, sim.ROOMS), (UPPER, UPPER_ROOMS)):
-        for gx in (1.5, 3.5, 5.0, 7.0, 8.5):
+    indoor_x = (1.5, 3.5, 5.0, 7.0, 8.5)
+    for floor, rooms, grid_x in ((MAIN, sim.ROOMS, indoor_x), (UPPER, UPPER_ROOMS, indoor_x),
+                                 (OUT, {GARDEN[0]: GARDEN[1]}, (11.5, 13.5))):
+        for gx in grid_x:
             for gy in (1.5, 4.0, 6.5, 9.0):
                 room = next(r for r, (x0, y0, x1, y1) in rooms.items() if x0 <= gx < x1 and y0 <= gy < y1)
                 readings = []

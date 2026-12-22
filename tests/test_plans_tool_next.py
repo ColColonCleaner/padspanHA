@@ -134,8 +134,16 @@ def test_the_first_tab_and_the_stop_send_nobody_to_3d_stack() -> None:
 
 
 def test_a_plan_gone_leaves_no_tool_armed_and_no_measurement_carried() -> None:
-    root = Path(__file__).resolve().parents[1] / "custom_components" / "padspan_ha" / "www" / "padspan-ha" / "views"
-    js = (root / "maps.js").read_text(encoding="utf-8")
-    gone = js[js.index("  if(!map){"):js.index("No map selected. Go to Library")]
-    assert "ctx.state.maps._openMode = null;" in gone
-    assert 'else { ms._openMode = "measure"; ms._measurePts = []; ms._measurements = []; }' in js
+    """tests/js/maps_edit_tools.mjs draws Mapping (T0389): Edit on a plan that is gone says so and drops the tool it
+    was opened with, so the next plan opens on its own first tool; Measure from the 3D Stack opens a plan on Measure
+    with no measurement carried from another plan. Without either reset, a case fails."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    views = Path(__file__).resolve().parents[1] / "custom_components" / "padspan_ha" / "www" / "padspan-ha" / "views"
+    res = subprocess.run([node, str(Path(__file__).parent / "js" / "maps_edit_tools.mjs"), str(views)],
+                         capture_output=True, text=True, encoding="utf-8", timeout=120)
+    assert res.returncode == 0, res.stderr[-2000:]
+    got = json.loads(res.stdout.strip().splitlines()[-1])
+    ran = {k: v["ok"] for k, v in got.items() if k.startswith(("plan gone:", "stack:"))}
+    assert len(ran) == 5 and all(ran.values()), ran

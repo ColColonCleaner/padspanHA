@@ -380,7 +380,7 @@ def test_the_labels_are_read_from_the_panel() -> None:
     assert "Home/Away Timeout" in tabs["Tracking"] and "Low-memory mode" in tabs["Tracking"]
     assert "Wall screens" in tabs["Atlas"] and "Wall screens" not in tabs["UI Structure"]
     assert "PadSpan licence" in tabs["Features"] and "Theme" in tabs["Appearance"]
-    assert _basic_buttons() == ["Usage report", "Guest tags"]
+    assert _basic_buttons() == ["Phone Tracking", "Usage report", "Guest tags"]
     assert {"Library", "Layout", "Line up floors", "Atlas builder"} <= set(_mapping_tabs()) and "Rooms" not in _mapping_tabs()
     names = [n for n, _ in _sources(True)]
     assert "site/guides/get-started/de/index.html" in names and "help_content.js" in names
@@ -429,7 +429,8 @@ def test_no_document_states_another_home_assistant_minimum() -> None:
 @pytest.mark.parametrize("sentence", [
     "Low-memory mode is in Settings → Presence.",
     "In <b>Settings → UI Structure → 📺 Wall screens</b>, choose Size for my room.",
-    "Settings → Phone Tracking → Detailed Setup Guide has the steps.",
+    # T0389 made "Phone Tracking" a real Basic Settings button: a name that is no tab and no button is the drift now.
+    "Settings → Track Your Phone → Detailed Setup Guide has the steps.",
     "**Settings → Optimize for scale** (off by default)",
     "Rooms made this way edit in **Mapping → Rooms** like any other.",
     "Open Mapping → Atlas and pick a light.",

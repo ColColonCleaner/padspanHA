@@ -28,6 +28,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.views_mjs import copy_views
+
 _ROOT = Path(__file__).resolve().parents[1]
 _WWW = _ROOT / "custom_components" / "padspan_ha" / "www" / "padspan-ha"
 _VIEWS = _WWW / "views"
@@ -36,18 +38,11 @@ _NODE = shutil.which("node")
 
 pytestmark = pytest.mark.skipif(_NODE is None, reason="node is not installed")
 
-_QUERY = "${new URL(import.meta.url).search}"
 
 
 def _stage(tmp_path: Path) -> None:
     """Copy the shared lights pipeline and its imports to .mjs, specifiers rewritten."""
-    for name in ("lights_map", "iso_lights", "light_codes", "room_color", "editions", "wall_geom"):
-        src = (_VIEWS / f"{name}.js").read_text(encoding="utf-8")
-        for dep in ("iso_lights", "light_codes", "editions"):
-            src = src.replace(f"./{dep}.js{_QUERY}", f"./{dep}.mjs")
-        src = src.replace("./room_color.js${new URL(import.meta.url).search}", "./room_color.mjs")
-        src = src.replace("./wall_geom.js${new URL(import.meta.url).search}", "./wall_geom.mjs")
-        (tmp_path / f"{name}.mjs").write_text(src, encoding="utf-8")
+    copy_views(tmp_path, ("lights_map", "iso_lights", "light_codes", "room_color", "editions", "wall_geom", "data_table", "i18n"))
     shutil.copy(_SHIM, tmp_path / "dom_shim.mjs")
 
 
@@ -913,10 +908,11 @@ console.log(JSON.stringify({ opts1, rows1, badge1, rows2, badge2, filterArg }));
     assert out["filterArg"] == "fan", "picking a dropdown option must hand its value straight to onTableClassFilter"
 
 
-def test_table_sort_cycles_three_states_and_orders_temperatures_numerically(tmp_path):
+def test_table_sort_cycles_two_states_and_orders_temperatures_numerically(tmp_path):
     """The owner: "allow for sort by column as is standard in these type of
-    lists". Three clicks on a header must cycle ascending -> descending ->
-    back to the unsorted order — the standard contract. The State column's
+    lists". Clicks on a header must cycle ascending -> descending ->
+    ascending, the one rule of every table in PadSpan (the operator chose two
+    clicks). The State column's
     own comment warns it sorts on the number, not the printed string: 9,
     68, 105 only come out in that order under a NUMERIC sort ("105" <
     "68" < "9" as text), so this fixture would catch a regression to
@@ -951,7 +947,7 @@ host.tableSort = click2;
 root = LM.buildLightsTable(host, lights);
 const descIds = [...root.querySelectorAll("tr[data-eid]")].map(r => r.getAttribute("data-eid"));
 
-// Click 3 (now sorted desc) -> back to unsorted (null).
+// Click 3 (now sorted desc) -> ascending again.
 [...root.querySelectorAll("th")].find(t => t.textContent.startsWith("State")).click();
 const click3 = sortArg;
 
@@ -962,7 +958,7 @@ console.log(JSON.stringify({ click1, ascIds, click2, descIds, click3 }));
         f"9, 68, 105 must sort in that numeric order, got {out['ascIds']}"
     assert out["click2"] == {"column": "state", "dir": "desc"}, out["click2"]
     assert out["descIds"] == ["sensor.c", "sensor.b", "sensor.a"], out["descIds"]
-    assert out["click3"] is None, "a third click on the same column must return to the unsorted order"
+    assert out["click3"] == {"column": "state", "dir": "asc"}, "a third click on the same column must turn the order round, as the shared table does"
 
 
 # ── Motion + occupancy pairing ────────────────────────────────────────────────
@@ -1514,13 +1510,16 @@ console.log(JSON.stringify({ rowClicked }));
 
 def test_both_hosts_pass_the_tier():
     """The gate is only as good as its callers: both hosts hand settings.tier
-    to gatherLights and to the card, and neither re-derives the ladder."""
+    to gatherLights and to the card, and neither re-derives the ladder.
+
+    The sidebar panel's tier to the card RUNS in tests/js/lights_panel_lifecycle.mjs (test_lights_panel_lifecycle.py
+    test_the_panel_hands_the_atlas_its_switches, T0389): a mutant that drops its read of settings.tier fails it. What
+    stays text: the tier with the add-ons into gatherLights in both hosts, and Mapping's host."""
     panel = (_WWW / "lights_panel.js").read_text(encoding="utf-8")
     maps = (_VIEWS / "maps.js").read_text(encoding="utf-8")
-    assert "this.state._tier" in panel and "tier: this.state._tier" in panel
     # gatherLights gets the tier with the install's add-ons (Advanced smart lighting: lights_map.js designUnlocked).
-    assert "gatherLights(this._hass?.states||{}, reg.areaMap, this.state._shapeOverrides, { tier: this.state._tier, addons: this.state._addons }, reg.platformMap, this.state._typeOverrides, reg.pairMap, reg.manufacturerMap, undefined, false, this.state._motionReconnects," in panel
-    assert "gatherLights(ctx.hass?.states || {}, reg.areaMap, shapeOverrides, { tier, addons: ctx.state.settings?.addons_licensed }, reg.platformMap, typeOverrides, reg.pairMap, reg.manufacturerMap,\n    undefined, false, ctx.state._motionReconnects," in maps
+    assert "gatherLights(withoutExcluded(this._hass?.states||{}, this.state._excludedEntities), reg.areaMap, this.state._shapeOverrides, { tier: this.state._tier, addons: this.state._addons }, reg.platformMap, this.state._typeOverrides, reg.pairMap, reg.manufacturerMap, undefined, false, this.state._motionReconnects," in panel
+    assert "gatherLights(withoutExcluded(ctx.hass?.states || {}, ctx.state.settings?.atlas_excluded_entities), reg.areaMap, shapeOverrides, { tier, addons: ctx.state.settings?.addons_licensed }, reg.platformMap, typeOverrides, reg.pairMap, reg.manufacturerMap,\n    undefined, false, ctx.state._motionReconnects," in maps
     assert "\n    tier,\n" in maps
     for src, name in ((panel, "lights_panel.js"), (maps, "maps.js")):
         assert "LIGHTING_TIER" not in src, f"{name} re-derives the lighting gate; lights_map.js owns it"

@@ -4,7 +4,8 @@
 # See LICENSE file or https://www.gnu.org/licenses/gpl-3.0.html
 """The Cleanup card's commands (cleanup.py; the robot's card and Calibration), administrators only.
 
-    padspan_ha/cleanup_get        {force?}            suspected bad points and receivers, the last changes
+    padspan_ha/cleanup_get        {force?, evidence_only?}  suspected bad points and receivers, the last changes;
+                                                      evidence_only: the robot vacuum spot count alone
     padspan_ha/cleanup_preview    {point, action}     what a change does, before anything is written
     padspan_ha/cleanup_act        {point, action}     keep, less, move or delete one point (each with a backup, an Undo)
     padspan_ha/cleanup_radio_act  {source, action}    move, aside or right for one receiver
@@ -42,11 +43,16 @@ async def _answer(connection, msg, coro) -> None:
     connection.send_result(msg["id"], out)
 
 
-@websocket_api.websocket_command({"type": "padspan_ha/cleanup_get", vol.Optional("force", default=False): bool})
+@websocket_api.websocket_command({"type": "padspan_ha/cleanup_get", vol.Optional("force", default=False): bool,
+                                  vol.Optional("evidence_only", default=False): bool})
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_cleanup_get(hass: HomeAssistant, connection, msg) -> None:
-    """The Cleanup card's list: the receivers and the points its check suspects, and the changes made from it."""
+    """The Cleanup card's list: the receivers and the points its check suspects, and the changes made from it.
+    evidence_only: only {"robot_spots"}, the robot vacuum spots that the check would use, without the check."""
+    if msg["evidence_only"]:
+        await _answer(connection, msg, cu.async_evidence(hass))
+        return
     await _answer(connection, msg, cu.async_check(hass, force=msg["force"]))
 
 

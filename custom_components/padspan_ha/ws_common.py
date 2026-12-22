@@ -839,6 +839,21 @@ def radio_display_name(radio: dict, device: Any = None) -> str:
     return radio_display(radio, device)[0]
 
 
+def radio_names_by_source(radios: Any) -> dict[str, str]:
+    """Each receiver's display name (radio_display) by its source, for the
+    per-receiver distance sensors. A name that is only the source, or only an
+    address, stays out, so the sensor keeps its source."""
+    names: dict[str, str] = {}
+    for radio in radios or ():
+        if not isinstance(radio, dict):
+            continue
+        src = str(radio.get("source") or "")
+        name = str(radio.get("display_name") or "").strip()
+        if src and name and name != src and not _norm_mac(name):
+            names[src] = name
+    return names
+
+
 class RadioMatch(NamedTuple):
     """device is None unless exactly one device was identified.
 

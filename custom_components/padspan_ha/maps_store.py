@@ -46,6 +46,7 @@ import zlib
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
+from collections.abc import Callable
 from typing import Any
 
 from homeassistant.core import HomeAssistant
@@ -363,7 +364,7 @@ class MapsStore:
         await self.store.async_save(self.data)
         return True
 
-    async def async_update_map(self, map_id: str, *, receivers: list[dict[str, Any]] | None = None, beacons: list[dict[str, Any]] | None = None, calibration: dict[str, Any] | None = None, notes: str | None = None, floor_id: str | None = None, room_bounds: dict[str, Any] | None = None, stack: dict | None = None) -> dict[str, Any]:
+    async def async_update_map(self, map_id: str, *, receivers: list[dict[str, Any]] | None = None, beacons: list[dict[str, Any]] | None = None, calibration: dict[str, Any] | None = None, notes: str | None = None, floor_id: str | None = None, room_bounds: dict[str, Any] | None = None, stack: dict | None = None, name: str | None = None) -> dict[str, Any]:
         """Update map metadata — only fields that are not None are changed.
 
         Each field is validated and sanitised (coords clamped 0-1, strings
@@ -393,9 +394,10 @@ class MapsStore:
             m["receivers"] = clean
 
         if isinstance(beacons, list):
+            from .receiver_beacons import is_receiver_placement  # noqa: PLC0415
             clean_bk: list[dict[str, Any]] = []
             for bk in beacons:
-                if not isinstance(bk, dict):
+                if not isinstance(bk, dict) or is_receiver_placement(bk):   # a receiver's own beacon: no placement
                     continue
                 entry = {
                     "id": str(bk.get("id") or f"bk_{os.urandom(4).hex()}")[:80],
@@ -418,6 +420,11 @@ class MapsStore:
 
         if notes is not None:
             m["notes"] = str(notes)[:10000]
+
+        # A new name (Projects T0389 A222), as async_add_map keeps one: at most 120 characters. A blank one changes
+        # nothing, so a map never loses its name to an empty field.
+        if isinstance(name, str) and name.strip():
+            m["name"] = name.strip()[:120]
 
         if floor_id is not None:
             m["floor_id"] = str(floor_id or DEFAULT_FLOOR_ID)[:40]
@@ -709,6 +716,22 @@ class MapsStore:
     def receiver_key(rx: dict) -> str:
         """A plan receiver's source: `source`, or `id` on the older records (as the migrations read them)."""
         return str((rx or {}).get("source") or (rx or {}).get("id") or "")
+
+    async def async_remove_beacons(self, matches: Callable[[dict[str, Any]], bool]) -> int:
+        """Remove each beacon that `matches` accepts from every plan, in one save (ignored_strip.py, T0389).
+        Returns how many went."""
+        removed = 0
+        for m in self.data.get("maps", []):
+            bks = m.get("beacons")
+            if not isinstance(bks, list) or not bks:
+                continue
+            keep = [b for b in bks if not (isinstance(b, dict) and matches(b))]
+            if len(keep) != len(bks):
+                removed += len(bks) - len(keep)
+                m["beacons"] = keep
+        if removed:
+            await self.store.async_save(self.data)
+        return removed
 
     async def async_remove_receiver_by_source(self, source: str) -> int:
         """Remove receivers matching a specific source from all maps.

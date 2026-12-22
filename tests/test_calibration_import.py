@@ -81,7 +81,10 @@ def test_the_confirm_prompt_is_not_silently_removed():
     exactly the kind of silent bulk-write mistake this codebase avoids
     elsewhere (see Maps' own Restore from Backup, which confirms too)."""
     block = _model_tab_block()
-    assert "if (!confirm(" in block
+    # The panel's own dialog now (views/ask.js, T0389): the import still asks before it writes.
+    ask_at = block.index('text: tn(importN, "Import 1 calibration point?", "Import {n} calibration points?")')
+    assert "if (!(await ask(ctx," in block[max(0, ask_at - 200):ask_at]
+    assert ask_at < block.index("await ctx.actions.calibrationSavePoint(p);")
 
 
 # The dedupe key above only works if a saved point keeps the date it was

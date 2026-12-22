@@ -56,10 +56,20 @@ def test_switching_off_lets_go_of_the_sprites_geometry_and_the_host() -> None:
     """three.js hangs a listener on the one geometry all sprites share for
     every renderer that draws one; renderer.dispose() never takes it off.
     The teardown disposes it before the renderer, then lets go of the host's
-    card, data and callbacks."""
+    card, data and callbacks.
+
+    The order RUNS in tests/js/live_aboard_screen.mjs (its "release:" case, T0389): switching a view off disposes the
+    sprites' shared geometry, and three.js's renderer is disposed after it. A teardown that skips the geometry, or
+    disposes it after the renderer, fails it. What stays text: the host's references let go."""
+    if _NODE is None:
+        pytest.skip("node is not installed")
+    res = subprocess.run([_NODE, str(Path(__file__).parent / "js" / "live_aboard_screen.mjs"), str(_VIEWS.parent)],
+                         capture_output=True, text=True, encoding="utf-8", timeout=400)
+    out = json.loads([ln for ln in res.stdout.splitlines() if ln.startswith("{")][-1])
+    name = "release: switching off disposes the sprites' shared geometry before the renderer"
+    assert out["cases"].get(name) is True, [f for f in out["failures"] if f["name"] == name]
     la = (_VIEWS / "live_aboard.js").read_text(encoding="utf-8")
     td = la[la.index("  function teardown(){"):la.index("  function fail(kind){")]
-    assert td.index("o.isSprite && o.geometry) o.geometry.dispose()") < td.index("{ renderer.dispose();")
     for name in ("lastP", "apiOf", "apiNow", "stage", "send", "touchCb", "saveNorthCb"):
         assert f"{name} = null" in td, name
 

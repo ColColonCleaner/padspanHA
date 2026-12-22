@@ -174,7 +174,7 @@ export function foundPart(kit, s, st){
       row.appendChild(b);
     }
     if (!(api && api.kiosk)) {
-      const a = mk("a", "font-size:12px;color:#5eead4;align-self:center", t("Show me"));
+      const a = mk("a", "font-size:12px;color:var(--ps-text-teal);align-self:center", t("Show me"));
       a.href = showLink(f);
       row.appendChild(a);
     }

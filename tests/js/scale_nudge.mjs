@@ -167,6 +167,18 @@ const count = (h, w) => h.tele.filter(t => t === "scale_nudge:" + w).length;
   check("the nudge: counted shown once over two draws", count(h, "shown") === 1, h.tele);
   check("the nudge: none of the helper's Claude words", !/Claude|Anthropic|read|Pro\b/.test(q(root, '[data-nudge="card"]').textContent), q(root, '[data-nudge="card"]').textContent);
   check("the nudge: Save waits for a measurement", q(root, '[data-nudge="save"]').disabled === true);
+  {
+    // T0389: held at the bottom of a phone's screen the bar lay over the picture, where the two ends are tapped: on a
+    // screen 600 px wide or less it is an ordinary row; wider, it stays held at the bottom.
+    const sticky = (r) => /position:sticky/.test(q(r, '[data-nudge="bar"]').getAttribute("style") || "");
+    const wide = sticky(root);
+    const mm0 = globalThis.matchMedia;
+    globalThis.matchMedia = (query) => ({ ...mm0(query), matches: /max-width:\s*600px/.test(query) });
+    const phone = await render(h);
+    globalThis.matchMedia = mm0;
+    root = await render(h);
+    check("the nudge: its bar is held at the bottom on a wide screen and an ordinary row on a phone", wide && !sticky(phone), [wide, sticky(phone)]);
+  }
   tap(root, 80, 300);                                        // the shim's layer is 800 x 600: (0.1, 0.5)
   root = await render(h);
   tap(root, 480, 300);                                       // (0.6, 0.5): half the width

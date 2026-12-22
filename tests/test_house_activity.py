@@ -146,15 +146,21 @@ out.inVac = [HA.inVacation([[100, 200], [500, null]], 150_000), HA.inVacation([[
 
 
 def test_full_house_activity_is_offered_to_pro_or_time_travel_only():
-    """PadSpan Pro or the Full house activity add-on (the owner, 2026-11-25; tests/test_addon_gates.py)."""
-    src = (_VIEWS / "traceback.js").read_text(encoding="utf-8")
-    m = re.search(r"const _houseOK = ([^;]+);", src)
-    assert m, "traceback.js no longer computes _houseOK"
-    assert m.group(1) == 'addonAllowed(ctx.state.settings, "timetravel")'
-    # The switch is only put on screen at all when _houseOK holds…
-    assert "if (_houseOK) modeRow.appendChild(houseBtn);" in src
-    # …and a stored "on" does nothing without it.
-    assert re.search(r"const _houseActive = \(\) => _houseOK && tb\.house\.on", src)
+    """PadSpan Pro or the Full house activity add-on (the owner, 2026-11-25; tests/test_addon_gates.py). Run in
+    tests/js/traceback_bits.mjs (T0389): the switch shows with Pro or the add-on only, and a stored "on" with its
+    devices reads Home Assistant's history only then. The gate opened, or the switch always shown, fails it."""
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    res = subprocess.run([node, str(Path(__file__).parent / "js" / "traceback_bits.mjs")],
+                         capture_output=True, text=True, encoding="utf-8", timeout=90)
+    lines = [ln for ln in res.stdout.strip().splitlines() if ln.startswith("{")]
+    assert lines, res.stderr[-3000:]
+    house = {k: v for k, v in json.loads(lines[-1])["cases"].items() if k.startswith("house:")}
+    assert len(house) == 3 and all(v == "ok" for v in house.values()), house
 
 
 def test_house_activity_asks_home_assistant_not_a_new_store():

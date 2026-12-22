@@ -72,7 +72,7 @@ is. One step per phone fixes that, and then PadSpan puts it in a room by name.</
 <div style="overflow-x:auto">
 <table>
   <tr><th></th><th>What it needs</th><th>Then in PadSpan</th></tr>
-  <tr><td>Android phone</td><td>The Companion app's <b>BLE Transmitter</b>, switched on</td><td><b>Track Your Phone → Track this phone</b></td></tr>
+  <tr><td>Android phone</td><td>The Companion app's <b>BLE Transmitter</b>, switched on</td><td><b>Settings → Phone Tracking → Track this phone</b></td></tr>
   <tr><td>iPhone</td><td>Its key (the IRK) in Home Assistant's <b>Private BLE Device</b>. You get the key once, from a Mac or an irk-capture ESP32</td><td><b>Track</b> in <b>Who's where now</b>, or a name in <b>All objects</b></td></tr>
   <tr><td>Apple Watch</td><td>Its own key, the same way as an iPhone</td><td>The same</td></tr>
 </table>
@@ -98,8 +98,8 @@ The app starts on its weakest settings, and receivers barely hear it. High costs
 the app can also send only on your home Wi-Fi.</li>
 <li>If the phone drops off after a while, take the Companion app out of Android's battery
 optimisation, or Android stops it.</li>
-<li>In PadSpan's Overview, open <b>Track Your Phone</b>. Your Companion-app phones are listed. Choose
-<b>Track this phone</b> (in Basic mode, <b>Track</b>).</li>
+<li>In PadSpan's <b>Settings</b>, open <b>Phone Tracking</b>. Your Companion-app phones are listed. Choose
+<b>Track this phone</b>.</li>
 </ol>
 <p>PadSpan takes the name of the phone's Home Assistant device, follows it, and asks the app to start
 sending. What the button says:</p>
@@ -131,7 +131,7 @@ That ESP32 can't be a receiver at the same time.</p>
 <ul>
 <li><b>In Home Assistant</b>: <b>Settings → Devices &amp; services → Add integration → Private BLE Device</b>,
 and paste it.</li>
-<li><b>In PadSpan</b>: <b>Settings → Tracking → Phones and guest tags → Phone Tracking (Private BLE)</b>.
+<li><b>In PadSpan</b>: <b>Settings → Tracking → Phones and guest tags → Phone Tracking</b>, under <b>Private BLE keys (IRK)</b>.
 Type a name, paste the key and choose <b>Add IRK</b>. PadSpan listens for up to 30 seconds
 (<b>Scanning for device...</b>) to check the key matches a phone your receivers hear, then adds the
 Private BLE Device entry to Home Assistant for you. <b>Detailed Setup Guide</b> has the steps for each
@@ -158,7 +158,7 @@ like a tag (<a href="/manual/tags-and-beacons/">chapter 7</a>).</p>
 <p>Setup's phone step, and <b>Bluetooth → IRK Manager</b> in Advanced mode, open <b>Track your phone</b>,
 with three ways in: <b>I have an Android phone</b>, <b>I have an iPhone</b> and
 <b>I have an IRK Capture ESP32</b>. Each has the steps above, in the panel.</p>
-<p>On an install from before 0.38.165, the Overview's <b>Track Your Phone</b> card shows iPhones the
+<p>On an install from before 0.38.165, the <b>Phone Tracking</b> card shows iPhones the
 Android steps unless <b>Settings → Features → iPhone Setup Path</b> is on. Newer installs start with it
 on. <b>Phone Setup Wizard</b> on the same tab turns the wizard itself on or off.</p>
 <h2 id="what-you-get">What you get</h2>

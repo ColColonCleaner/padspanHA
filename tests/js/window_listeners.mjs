@@ -143,14 +143,20 @@ const { attachPanZoom } = await import(pathToFileURL(join(VIEWS_DIR, "pan_zoom.j
   check("edit: a tap selects its receiver and does not move it", ctx.state.maps._selectedRxId === "rx3" && rx3.x === 0.8 && rx3.y === 0.3 && live.length === first,
     { sel: ctx.state.maps._selectedRxId, rx3, live: live.length });
 
-  // A gesture the system cancels is released the same way.
-  fireOn(markers(root)[0], "touchstart", { touches: [{ clientX: 400, clientY: 300 }] });
+  // A gesture the system cancels is released the same way. rx2 has no metres, so its pin moves here (rx1's is
+  // locked: maps.js _rxPlacedInMetres, T0389).
+  fireOn(markers(root)[1], "touchstart", { touches: [{ clientX: 400, clientY: 300 }] });
   fireWindow("touchcancel", {});
   await flush();
   check("edit: a cancelled touch releases the drag", ctx.state.maps._editDragging === false && live.length === first, { live: live.length, first });
 
-  // Redrawn while held (an answer from the server arriving mid-drag): the drag in hand still ends.
+  // A receiver with metres moves in Mapping → Layout only: its pin here takes no drag (T0389).
   fireOn(markers(root)[0], "mousedown", { clientX: 400, clientY: 300 });
+  check("edit: a receiver placed in metres takes no drag", live.length === first && !ctx.state.maps._editDragging,
+    { live: live.length, first, dragging: ctx.state.maps._editDragging });
+
+  // Redrawn while held (an answer from the server arriving mid-drag): the drag in hand still ends.
+  fireOn(markers(root)[1], "mousedown", { clientX: 400, clientY: 300 });
   tool(root, "receivers").click(); await flush();
   check("edit: a redraw while held keeps the drag's own listeners", live.length === first + 5, { live: live.length, first });
   fireWindow("mouseup", {});
@@ -159,7 +165,7 @@ const { attachPanZoom } = await import(pathToFileURL(join(VIEWS_DIR, "pan_zoom.j
 
   // Another tool: a press on a marker starts nothing.
   tool(root, "rooms").click(); await flush();
-  fireOn(markers(root)[0], "mousedown", { clientX: 400, clientY: 300 });
+  fireOn(markers(root)[1], "mousedown", { clientX: 400, clientY: 300 });
   check("edit: outside the Receivers tool a press starts no drag", live.length === first && !ctx.state.maps._editDragging, { live: live.length, first });
 }
 

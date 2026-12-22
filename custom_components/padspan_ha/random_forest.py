@@ -99,45 +99,67 @@ class _DecisionTree:
         n_feat = max(1, int(self.n_features * self.max_features))
         feat_candidates = self._rng.sample(range(self.n_features), min(n_feat, self.n_features))
 
+        # The split search (T0389): one sweep per feature over its sorted values, with running sums of y and y^2,
+        # gives each threshold's gain in O(n log n). The old search walked every index again for each threshold,
+        # O(n^2): 58 s for one training on a house of 1318 points, in pure Python, which starved Home Assistant's
+        # event loop. The sweep's gain differs from the exact one only by rounding, so it picks the candidates,
+        # and the old rule picks among them: the exact gain (the mean-subtracted sums), the features in their
+        # sampled order and the thresholds rising, a strictly greater gain winning. The trees stay the same.
+        sweeps: list[tuple[int, float, float]] = []      # (feature, threshold, gain from the sums)
+        top = 0.0
+        for f in feat_candidates:
+            # Collect unique values for this feature, ignoring MISSING_RSSI
+            real_n = sum(1 for i in indices if X[i][f] > MISSING_RSSI + 1)
+            if real_n < self.min_leaf:
+                continue  # too few real readings — skip this scanner
+            order = sorted(indices, key=lambda i: X[i][f])
+            n = len(order)
+            total = sum(y[i] for i in order)
+            total_sq = sum(y[i] * y[i] for i in order)
+            ls = lsq = 0.0
+            for p in range(1, n):
+                yi = y[order[p - 1]]
+                ls += yi
+                lsq += yi * yi
+                lo, hi = X[order[p - 1]][f], X[order[p]][f]
+                if lo == hi:
+                    continue   # not between two unique values
+                # Skip thresholds near MISSING_RSSI — splits "heard vs not heard"
+                # are uninformative and cause clumping
+                if lo <= MISSING_RSSI + 1:
+                    continue
+                if p < self.min_leaf or n - p < self.min_leaf:
+                    continue
+                rs, rsq = total - ls, total_sq - lsq
+                gain = var - (lsq - ls * ls / p) - (rsq - rs * rs / (n - p))
+                sweeps.append((f, (lo + hi) / 2.0, gain))
+                top = max(top, gain)
+
         best_gain = 0.0
         best_feat = -1
         best_thresh = 0.0
         best_left: list[int] = []
         best_right: list[int] = []
-
-        for f in feat_candidates:
-            # Collect unique values for this feature, ignoring MISSING_RSSI
-            real_vals = [X[i][f] for i in indices if X[i][f] > MISSING_RSSI + 1]
-            if len(real_vals) < self.min_leaf:
-                continue  # too few real readings — skip this scanner
-            fvals = sorted(set(X[i][f] for i in indices))
-            if len(fvals) < 2:
-                continue
-            # Try midpoints between sorted unique values
-            for vi in range(len(fvals) - 1):
-                # Skip thresholds near MISSING_RSSI — splits "heard vs not heard"
-                # are uninformative and cause clumping
-                if fvals[vi] <= MISSING_RSSI + 1:
-                    continue
-                thresh = (fvals[vi] + fvals[vi + 1]) / 2.0
-                left_idx = [i for i in indices if X[i][f] <= thresh]
-                right_idx = [i for i in indices if X[i][f] > thresh]
-                if len(left_idx) < self.min_leaf or len(right_idx) < self.min_leaf:
-                    continue
-                # Variance reduction
-                lvals = [y[i] for i in left_idx]
-                rvals = [y[i] for i in right_idx]
-                lmean = sum(lvals) / len(lvals)
-                rmean = sum(rvals) / len(rvals)
-                lvar = sum((v - lmean) ** 2 for v in lvals)
-                rvar = sum((v - rmean) ** 2 for v in rvals)
-                gain = var - lvar - rvar
-                if gain > best_gain:
-                    best_gain = gain
-                    best_feat = f
-                    best_thresh = thresh
-                    best_left = left_idx
-                    best_right = right_idx
+        slack = 1e-6 * max(1.0, abs(var))
+        for f, thresh, fast in sweeps:
+            if fast < top - slack:
+                continue   # cannot be the best: its exact gain is below the top one's
+            left_idx = [i for i in indices if X[i][f] <= thresh]
+            right_idx = [i for i in indices if X[i][f] > thresh]
+            # Variance reduction
+            lvals = [y[i] for i in left_idx]
+            rvals = [y[i] for i in right_idx]
+            lmean = sum(lvals) / len(lvals)
+            rmean = sum(rvals) / len(rvals)
+            lvar = sum((v - lmean) ** 2 for v in lvals)
+            rvar = sum((v - rmean) ** 2 for v in rvals)
+            gain = var - lvar - rvar
+            if gain > best_gain:
+                best_gain = gain
+                best_feat = f
+                best_thresh = thresh
+                best_left = left_idx
+                best_right = right_idx
 
         if best_feat < 0:
             return node  # no valid split
@@ -167,8 +189,43 @@ class _DecisionTree:
                 node = node.right
         return node
 
+    def to_dict(self) -> dict[str, Any]:
+        """What predict and predict_leaf read, as plain data: the bootstrap sample and the nodes, each split as
+        [feature, threshold, value, left, right] and each leaf as [-1, 0, value, indices]."""
+        def node(n: _Node | None) -> list | None:
+            if n is None:
+                return None
+            if n.feature < 0:
+                return [-1, 0.0, n.value, list(n.indices)]
+            return [n.feature, n.threshold, n.value, node(n.left), node(n.right)]
+        return {"sample_idx": list(self.sample_idx), "n_features": self.n_features, "root": node(self.root)}
+
+    @classmethod
+    def from_dict(cls, d: dict[str, Any]) -> _DecisionTree:
+        def node(v: list | None) -> _Node | None:
+            if v is None:
+                return None
+            n = _Node()
+            n.feature, n.threshold, n.value = int(v[0]), float(v[1]), float(v[2])
+            if n.feature < 0:
+                n.indices = [int(i) for i in v[3]]
+            else:
+                n.left, n.right = node(v[3]), node(v[4])
+            return n
+        t = cls()
+        t.sample_idx = [int(i) for i in d.get("sample_idx") or []]
+        t.n_features = int(d.get("n_features") or 0)
+        t.root = node(d.get("root"))
+        return t
+
 
 # ── Random Forest Locator ────────────────────────────────────────────────────
+
+def valid_points(points: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The points a forest trains on: readings and a position in metres. Training and from_dict both filter with
+    this, so a leaf's index names the same point in each."""
+    return [p for p in points if p.get("scanner_readings") and p.get("x_m") is not None and p.get("y_m") is not None]
+
 
 class RandomForestLocator:
     """
@@ -222,12 +279,7 @@ class RandomForestLocator:
         empty exclusion set restores the old model exactly.
         """
         self._use_metres = True
-        valid = [
-            p for p in points
-            if p.get("scanner_readings")
-            and p.get("x_m") is not None
-            and p.get("y_m") is not None
-        ]
+        valid = valid_points(points)
         if len(valid) < 4:
             self._trained = False
             return
@@ -287,6 +339,26 @@ class RandomForestLocator:
 
         self._trained = True
 
+    def to_dict(self) -> dict[str, Any]:
+        """The trained forest as plain data, for rf_process.py: a training in another process returns it as JSON.
+        The training points stay out: from_dict takes them again from the caller."""
+        return {"n_trees": self.n_trees, "max_depth": self.max_depth, "min_leaf": self.min_leaf, "seed": self._seed,
+                "trained": self._trained, "use_metres": self._use_metres, "sources": list(self._sources),
+                "x_trees": [t.to_dict() for t in self._x_trees], "y_trees": [t.to_dict() for t in self._y_trees]}
+
+    @classmethod
+    def from_dict(cls, d: dict[str, Any], points: list[dict[str, Any]]) -> RandomForestLocator:
+        """A forest from to_dict's data and the points it was trained on (filtered by valid_points, as train
+        filters them, so each leaf index names the same point)."""
+        rf = cls(int(d.get("n_trees", 30)), int(d.get("max_depth", 8)), int(d.get("min_leaf", 2)), int(d.get("seed", 42)))
+        rf._sources = [str(s) for s in d.get("sources") or []]
+        rf._x_trees = [_DecisionTree.from_dict(t) for t in d.get("x_trees") or []]
+        rf._y_trees = [_DecisionTree.from_dict(t) for t in d.get("y_trees") or []]
+        rf._use_metres = bool(d.get("use_metres"))
+        rf._points = valid_points(points)
+        rf._trained = bool(d.get("trained")) and bool(rf._x_trees) and bool(rf._sources)
+        return rf
+
     def predict(
         self,
         query_rssi: dict[str, float],
@@ -327,7 +399,11 @@ class RandomForestLocator:
         # node.indices are positions within each tree's bootstrap sample, so
         # they must be mapped back to original training indices through the
         # tree's sample_idx before dereferencing self._points.
-        vote_pts: list[dict] = []
+        # Each training point's votes, counted by its index in the order of its first vote (T0389): the same votes,
+        # in the same order, as a list of the voting points' dicts, which a pinned beacon's 50 copies at one spot
+        # filled to thousands per query, at each poll, on the event loop.
+        n_pts = len(self._points)
+        counts: dict[int, int] = {}
         for tx, ty in zip(self._x_trees, self._y_trees):
             leaf_x = tx.predict_leaf(qvec)
             leaf_y = ty.predict_leaf(qvec)
@@ -338,31 +414,32 @@ class RandomForestLocator:
             if leaf_y:
                 leaf_indices.update(ty.sample_idx[i] for i in leaf_y.indices)
             for idx in leaf_indices:
-                if idx < len(self._points):
-                    vote_pts.append(self._points[idx])
+                if idx < n_pts:
+                    counts[idx] = counts.get(idx, 0) + 1
 
         # Dominant floor among voting points (metre space only) — mirrors
         # knn_locate's floor grouping so overlapping floors don't cross-vote.
         best_floor = ""
         if self._use_metres:
             floor_votes: dict[str, int] = {}
-            for pt in vote_pts:
-                fl = pt.get("floor_id", "")
+            for idx, c in counts.items():
+                fl = self._points[idx].get("floor_id", "")
                 if fl:
-                    floor_votes[fl] = floor_votes.get(fl, 0) + 1
+                    floor_votes[fl] = floor_votes.get(fl, 0) + c
             best_floor = max(floor_votes, key=lambda f: floor_votes[f]) if floor_votes else ""
 
         room_votes: dict[str, int] = {}
         map_votes: dict[str, int] = {}
-        for pt in vote_pts:
+        for idx, c in counts.items():
+            pt = self._points[idx]
             if best_floor and pt.get("floor_id", "") != best_floor:
                 continue
             rm = pt.get("room", "")
             if rm:
-                room_votes[rm] = room_votes.get(rm, 0) + 1
+                room_votes[rm] = room_votes.get(rm, 0) + c
             mid = pt.get("map_id", "")
             if mid:
-                map_votes[mid] = map_votes.get(mid, 0) + 1
+                map_votes[mid] = map_votes.get(mid, 0) + c
 
         best_room = max(room_votes, key=lambda r: room_votes[r]) if room_votes else ""
         best_map = max(map_votes, key=lambda m: map_votes[m]) if map_votes else ""

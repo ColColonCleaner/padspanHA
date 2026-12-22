@@ -12,6 +12,8 @@
 const { pickName, hideIrks } = await import(`./device_name.js${new URL(import.meta.url).search}`);
 // A big crowd's strangers not heard for 15 minutes, asked for when this screen opens (views/held_objects.js).
 const HELD = await import(`./held_objects.js${new URL(import.meta.url).search}`);
+// The shared sortable table (T0389).
+const DT = await import(`./data_table.js${new URL(import.meta.url).search}`);
 
 // Signal quality, per scanner (Diagnostics + Insights tabs).
 //
@@ -49,6 +51,51 @@ export function _qualityGrade(avg) {
   if (avg >= -70) return { label: "Good", color: "#81c784" };
   if (avg >= -80) return { label: "Fair", color: "#ffd54f" };
   return { label: "Poor", color: "#ef5350" };
+}
+
+/**
+ * One receiver table for Diagnostics' Per-Receiver Breakdown and Insights' Signal Quality, on the shared sortable
+ * table: the most devices first before any click, and a click on a row opens the receiver.
+ *   rows   [{ src, name, devs, radio }]
+ *   kind   the rows' data-table, "now" or "totals": with data-src, the focus finds the row again after a poll
+ *          redraw (dialog_keys.js)
+ *   pad    the cells' padding; widths  the five column widths; gradeLabel  the last column's heading
+ */
+function _receiverTable(ctx, _sid, { id, kind, rows, ads, pad, widths, gradeLabel }) {
+  const { el } = ctx.helpers;
+  const quality = _scannerQuality(ads);
+  const data = rows.map(r => {
+    const q = quality[r.src];
+    return { ...r, avg: q && q.count > 0 ? Math.round(q.rssiSum / q.count) : null };
+  });
+  const th = (w, align, extra = "") => ({ style: `text-align:${align};padding:${pad};color:var(--ps-muted);font-weight:600;width:${w};${extra}` });
+  const rssiTip = "Average RSSI of each device's OWN strongest receiver only — a device closer to another receiver doesn't count against this one.";
+  return DT.sortableTable({
+    el, id, rows: data,
+    attrs: { style: "width:100%;font-size:12px;border-collapse:collapse;table-layout:fixed" },
+    columns: [
+      { key: "id", label: "ID", get: r => _sid(r.src), attrs: th(widths[0], "left") },
+      { key: "scanner", label: "Scanner", get: r => r.name, attrs: th(widths[1], "left", "overflow:hidden;text-overflow:ellipsis") },
+      { key: "devices", label: "Devices", get: r => r.devs, type: "num", attrs: th(widths[2], "right") },
+      { key: "rssi", label: "Best-RSSI", get: r => r.avg, type: "num", attrs: { ...th(widths[3], "right"), title: rssiTip } },
+      { key: "grade", label: gradeLabel, get: r => r.avg, type: "num", attrs: th(widths[4], "left") },
+    ],
+    defaultSort: { key: "devices", dir: "desc" },
+    row: r => {
+      const { label: grade, color: gradeColor } = _qualityGrade(r.avg);
+      const tr = el("tr", { style: "cursor:pointer", "data-src": r.src, "data-table": kind });
+      tr.addEventListener("mouseenter", () => { tr.style.background = "rgba(255,255,255,0.04)"; });
+      tr.addEventListener("mouseleave", () => { tr.style.background = ""; });
+      tr.addEventListener("click", () => { if (r.radio) ctx.actions.showScannerDetail(r.radio); });
+      const rn = ctx.helpers.radioName(r.src);
+      tr.appendChild(el("td", { style: `padding:${pad};font-family:monospace;font-weight:700;font-size:11px;letter-spacing:.04em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ps-text-sky)`, title: (rn ? rn + " · " : "") + r.src }, _sid(r.src)));
+      tr.appendChild(el("td", { style: `padding:${pad};overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ps-text-sky);text-decoration:underline;text-decoration-color:rgba(125,211,252,0.35);text-underline-offset:2px`, title: r.name }, r.name));
+      tr.appendChild(el("td", { style: `padding:${pad};text-align:right` }, String(r.devs)));
+      tr.appendChild(el("td", { style: `padding:${pad};text-align:right;font-family:monospace` }, r.avg !== null ? `${r.avg}` : "—"));
+      tr.appendChild(el("td", { style: `padding:${pad};color:${gradeColor};font-weight:600` }, grade));
+      return tr;
+    },
+  });
 }
 
 export function render(ctx){
@@ -94,9 +141,9 @@ export function render(ctx){
   const bleDiag = snap && snap.ble && snap.ble.diag;
   if(bleDiag && bleDiag.ok === false){
     const errors = (bleDiag.errors || []).join("; ") || "BLE subsystem unhealthy";
-    root.appendChild(el("div",{class:"card",style:"border:1px solid #7f1d1d;background:#1a0a0a;margin-bottom:14px"},[
+    root.appendChild(el("div",{class:"card",style:"border:1px solid var(--ps-bad-line);background:#1a0a0a;margin-bottom:14px"},[
       el("div",{style:"font-weight:700;color:#ef5350;margin-bottom:4px"},"BLE Feed Unhealthy"),
-      el("div",{style:"font-size:12px;color:#fca5a5"}, errors),
+      el("div",{style:"font-size:12px;color:var(--ps-text-rose)"}, errors),
       el("div",{class:"muted",style:"font-size:11px;margin-top:6px"},"Try restarting Home Assistant (Settings → System → Restart)."),
     ]));
   }
@@ -149,7 +196,7 @@ export function render(ctx){
       el("div",{class:"row",style:"gap:8px;flex-wrap:wrap;margin-top:8px"},[
         el("span",{class:"badge"}, `${displayTotal} ${_quietMode ? "tracked" : "total"}`),
         _quietMode ? null : el("span",{class:"badge"}, `${ble} BLE ads`),
-        quietHidden > 0 ? el("span",{class:"muted",style:"font-size:11px;color:#64748b;white-space:nowrap;align-self:center"}, `${quietHidden} hidden (quiet mode)`) : null,
+        quietHidden > 0 ? el("span",{class:"muted",style:"font-size:11px;color:var(--ps-faint);white-space:nowrap;align-self:center"}, `${quietHidden} hidden (quiet mode)`) : null,
         unidBadge,
       ].filter(Boolean)),
     ]));
@@ -171,39 +218,13 @@ export function render(ctx){
       if(!scannerData[src]) scannerData[src] = { name: src, devs: 0, radio: null };
       scannerData[src].devs++;
     }
-    const qualityBySrc = _scannerQuality(ads);
-
-    const tbl = el("table",{style:"width:100%;font-size:12px;border-collapse:collapse;table-layout:fixed"});
-    tbl.appendChild(el("tr",{},[
-      el("th",{style:"text-align:left;padding:4px 6px;color:#94a3b8;font-weight:600;width:15%"},"ID"),
-      el("th",{style:"text-align:left;padding:4px 6px;color:#94a3b8;font-weight:600;width:35%;overflow:hidden;text-overflow:ellipsis"},"Scanner"),
-      el("th",{style:"text-align:right;padding:4px 6px;color:#94a3b8;font-weight:600;width:14%"},"Devices"),
-      el("th",{style:"text-align:right;padding:4px 6px;color:#94a3b8;font-weight:600;width:16%",title:"Average RSSI of each device's OWN strongest scanner only \u2014 a device closer to another scanner doesn't count against this one."},"Best-RSSI"),
-      el("th",{style:"text-align:left;padding:4px 6px;color:#94a3b8;font-weight:600;width:20%"},"Quality"),
-    ]));
-    for(const [src, st] of Object.entries(scannerData).sort((a,b)=>b[1].devs-a[1].devs)){
-      const q = qualityBySrc[src];
-      const avg = q && q.count > 0 ? Math.round(q.rssiSum / q.count) : null;
-      const { label: quality, color: qColor } = _qualityGrade(avg);
-      // data-src: which receiver the row is (its numbers change every poll), so the focus finds it again (dialog_keys.js).
-      const tr = el("tr",{style:"cursor:pointer","data-src":src,"data-table":"now"});
-      tr.addEventListener("mouseenter", ()=>{ tr.style.background = "rgba(255,255,255,0.04)"; });
-      tr.addEventListener("mouseleave", ()=>{ tr.style.background = ""; });
-      tr.addEventListener("click", ()=>{
-        if(st.radio) ctx.actions.showScannerDetail(st.radio);
-      });
-      const _rn1 = ctx.helpers.radioName(src);
-      tr.appendChild(el("td",{style:"padding:4px 6px;font-family:monospace;font-weight:700;font-size:11px;letter-spacing:.04em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#7dd3fc",title:(_rn1?_rn1+" \u00b7 ":"")+src}, _sid(src)));
-      tr.appendChild(el("td",{style:"padding:4px 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#7dd3fc;text-decoration:underline;text-decoration-color:rgba(125,211,252,0.35);text-underline-offset:2px"}, st.name));
-      tr.appendChild(el("td",{style:"padding:4px 6px;text-align:right"}, String(st.devs)));
-      tr.appendChild(el("td",{style:"padding:4px 6px;text-align:right;font-family:monospace"}, avg !== null ? `${avg}` : "\u2014"));
-      tr.appendChild(el("td",{style:`padding:4px 6px;color:${qColor};font-weight:600`}, quality));
-      tbl.appendChild(tr);
-    }
     const tblWrap = el("div",{style:"overflow-x:auto"});
-    tblWrap.appendChild(tbl);
+    tblWrap.appendChild(_receiverTable(ctx, _sid, {
+      id: "monitor-receivers", kind: "now", ads, pad: "4px 6px", widths: ["15%", "35%", "14%", "16%", "20%"], gradeLabel: "Quality",
+      rows: Object.entries(scannerData).map(([src, st]) => ({ src, name: st.name, devs: st.devs, radio: st.radio })),
+    }));
     const scannerCard = el("div",{class:"card",style:"grid-column:1/-1"});
-    scannerCard.appendChild(el("div",{style:"font-weight:700;margin-bottom:8px"},"Per-Scanner Breakdown"));
+    scannerCard.appendChild(el("div",{style:"font-weight:700;margin-bottom:8px"},"Per-Receiver Breakdown"));
     scannerCard.appendChild(tblWrap);
     grid.appendChild(scannerCard);
   }
@@ -225,13 +246,13 @@ export function render(ctx){
     grid.appendChild(el("div",{class:"card"},[
       el("div",{style:"font-weight:700;margin-bottom:8px"},"Advertisement Freshness"),
       el("div",{style:"display:flex;height:18px;border-radius:4px;overflow:hidden;margin-bottom:8px"},[
-        fresh > 0 ? el("div",{style:`width:${freshPct}%;background:#52b788`}) : null,
+        fresh > 0 ? el("div",{style:`width:${freshPct}%;background:var(--ps-accent-fill)`}) : null,
         stale > 0 ? el("div",{style:`width:${stalePct}%;background:#ffd54f`}) : null,
         old > 0 ? el("div",{style:`width:${oldPct}%;background:#ef5350`}) : null,
       ].filter(Boolean)),
       el("div",{style:"display:flex;gap:16px;font-size:12px"},[
-        el("span",{}, [el("span",{style:"color:#52b788;font-weight:600"}, `${fresh}`), ` fresh (<10s)`]),
-        el("span",{}, [el("span",{style:"color:#ffd54f;font-weight:600"}, `${stale}`), ` stale (10-60s)`]),
+        el("span",{}, [el("span",{style:"color:var(--ps-text-accent);font-weight:600"}, `${fresh}`), ` fresh (<10s)`]),
+        el("span",{}, [el("span",{style:"color:var(--ps-text-gold);font-weight:600"}, `${stale}`), ` stale (10-60s)`]),
         el("span",{}, [el("span",{style:"color:#ef5350;font-weight:600"}, `${old}`), ` old (>60s)`]),
       ]),
     ]));
@@ -374,8 +395,8 @@ function _zones(ctx, el){
         objRow.addEventListener("mouseenter", ()=>{ objRow.style.background = "rgba(255,255,255,0.06)"; });
         objRow.addEventListener("mouseleave", ()=>{ objRow.style.background = ""; });
         objRow.addEventListener("click", (e)=>{ e.stopPropagation(); ctx.actions.showObjectDetail(o); });
-        if(isFollowed) objRow.appendChild(el("span",{style:"color:#f59e0b;font-size:10px;flex-shrink:0"},"\u25C9"));
-        objRow.appendChild(el("span",{style:"color:#cbd5e1"}, label));
+        if(isFollowed) objRow.appendChild(el("span",{style:"color:var(--ps-text-amber);font-size:10px;flex-shrink:0"},"\u25C9"));
+        objRow.appendChild(el("span",{style:"color:var(--ps-text-soft)"}, label));
         objRow.appendChild(el("span",{class:"muted",style:"font-size:11px"}, rssiText));
         list.appendChild(objRow);
       }
@@ -392,7 +413,7 @@ function _zones(ctx, el){
     for(const [fid, fdata] of Object.entries(floorRooms)){
       if(fdata.rooms.length === 0) continue;
       const sorted = [...fdata.rooms].sort((a,b)=>(roomObjs[b]||[]).length - (roomObjs[a]||[]).length || a.localeCompare(b));
-      wrap.appendChild(el("div",{style:"font-size:14px;font-weight:700;color:#94a3b8;margin:16px 0 8px;border-bottom:1px solid rgba(255,255,255,0.06);padding-bottom:4px"}, fdata.name));
+      wrap.appendChild(el("div",{style:"font-size:14px;font-weight:700;color:var(--ps-muted);margin:16px 0 8px;border-bottom:1px solid rgba(255,255,255,0.06);padding-bottom:4px"}, fdata.name));
       const grid = el("div",{class:"grid"});
       for(const room of sorted) grid.appendChild(renderRoomCard(room));
       wrap.appendChild(grid);
@@ -465,7 +486,7 @@ function _insights(ctx, el, _sid){
       row.addEventListener("mouseleave", ()=>{ row.style.background = ""; });
       row.addEventListener("click", ()=>ctx.actions.showRoomDetail(room));
       row.appendChild(el("div",{style:"width:100px;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex-shrink:0"}, room));
-      row.appendChild(el("div",{style:"flex:1;background:#1a2e1e;border-radius:3px;height:14px;position:relative"}, [
+      row.appendChild(el("div",{style:"flex:1;background:var(--ps-fern);border-radius:3px;height:14px;position:relative"}, [
         el("div",{style:`width:${pct}%;height:100%;background:${rc};border-radius:3px;min-width:2px`}),
       ]));
       row.appendChild(el("div",{style:"width:24px;text-align:right;font-size:12px;font-weight:600"}, String(count)));
@@ -481,42 +502,18 @@ function _insights(ctx, el, _sid){
     const src = ad.source || "unknown";
     scannerTotals[src] = (scannerTotals[src] || 0) + 1;
   }
-  const qualityBySrc2 = _scannerQuality(ads);
-
   const sigCard = el("div",{class:"card",style:"overflow:hidden"});
   sigCard.appendChild(el("div",{style:"font-weight:700;margin-bottom:10px"},"Signal Quality"));
   if(Object.keys(scannerTotals).length === 0){
-    sigCard.appendChild(el("div",{class:"muted"},"No scanner data available."));
+    sigCard.appendChild(el("div",{class:"muted"},"No receiver data available."));
   } else {
-    const tbl = el("table",{style:"width:100%;font-size:12px;border-collapse:collapse;table-layout:fixed"});
-    tbl.appendChild(el("tr",{},[
-      el("th",{style:"text-align:left;padding:4px 4px;color:#94a3b8;font-weight:600;width:15%"},"ID"),
-      el("th",{style:"text-align:left;padding:4px 4px;color:#94a3b8;font-weight:600;width:32%;overflow:hidden;text-overflow:ellipsis"},"Scanner"),
-      el("th",{style:"text-align:right;padding:4px 4px;color:#94a3b8;font-weight:600;width:16%"},"Devices"),
-      el("th",{style:"text-align:right;padding:4px 4px;color:#94a3b8;font-weight:600;width:18%",title:"Average RSSI of each device's OWN strongest scanner only \u2014 a device closer to another scanner doesn't count against this one."},"Best-RSSI"),
-      el("th",{style:"text-align:left;padding:4px 4px;color:#94a3b8;font-weight:600;width:19%"},"Grade"),
-    ]));
-    for(const [src, total] of Object.entries(scannerTotals).sort((a,b)=>b[1]-a[1])){
-      const q = qualityBySrc2[src];
-      const avg = q && q.count > 0 ? Math.round(q.rssiSum / q.count) : null;
-      const { label: grade, color: gradeColor } = _qualityGrade(avg);
-      const radio = radios.find(r=>r.source===src);
-      const name = (radio && (radio.display_name || radio.name)) || src;
-      const tr = el("tr",{style:"cursor:pointer","data-src":src,"data-table":"totals"});
-      tr.addEventListener("mouseenter", ()=>{ tr.style.background = "rgba(255,255,255,0.04)"; });
-      tr.addEventListener("mouseleave", ()=>{ tr.style.background = ""; });
-      tr.addEventListener("click", ()=>{
-        if(radio) ctx.actions.showScannerDetail(radio);
-      });
-      const _rn2 = ctx.helpers.radioName(src);
-      tr.appendChild(el("td",{style:"padding:4px 4px;font-family:monospace;font-weight:700;font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#7dd3fc",title:(_rn2?_rn2+" \u00b7 ":"")+src}, _sid(src)));
-      tr.appendChild(el("td",{style:"padding:4px 4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#7dd3fc;text-decoration:underline;text-decoration-color:rgba(125,211,252,0.35);text-underline-offset:2px",title:name}, name));
-      tr.appendChild(el("td",{style:"padding:4px 4px;text-align:right"}, String(total)));
-      tr.appendChild(el("td",{style:"padding:4px 4px;text-align:right;font-family:monospace"}, avg !== null ? `${avg}` : "\u2014"));
-      tr.appendChild(el("td",{style:`padding:4px 4px;color:${gradeColor};font-weight:600`}, grade));
-      tbl.appendChild(tr);
-    }
-    sigCard.appendChild(tbl);
+    sigCard.appendChild(_receiverTable(ctx, _sid, {
+      id: "monitor-signal", kind: "totals", ads, pad: "4px 4px", widths: ["15%", "32%", "16%", "18%", "19%"], gradeLabel: "Grade",
+      rows: Object.entries(scannerTotals).map(([src, total]) => {
+        const radio = radios.find(r => r.source === src);
+        return { src, name: (radio && (radio.display_name || radio.name)) || src, devs: total, radio };
+      }),
+    }));
   }
   grid.appendChild(sigCard);
 
@@ -566,12 +563,12 @@ function _insights(ctx, el, _sid){
   if(emptyRooms.length > 0){
     const roomLinks = el("div",{style:"display:flex;flex-wrap:wrap;gap:4px;margin-top:4px"});
     for(const r of emptyRooms){
-      const chip = el("span",{...ctx.helpers.asButton, style:"font-size:11px;color:#ffd54f;cursor:pointer;text-decoration:underline;text-decoration-style:dotted"}, r);
+      const chip = el("span",{...ctx.helpers.asButton, style:"font-size:11px;color:var(--ps-text-gold);cursor:pointer;text-decoration:underline;text-decoration-style:dotted"}, r);
       chip.addEventListener("click", ()=>ctx.actions.showRoomDetail(r));
       roomLinks.appendChild(chip);
     }
     gapItems.push(el("div",{style:"font-size:12px;margin-bottom:6px"},[
-      el("span",{style:"color:#ffd54f;font-weight:600"}, `${emptyRooms.length} empty room${emptyRooms.length>1?"s":""}:`),
+      el("span",{style:"color:var(--ps-text-gold);font-weight:600"}, `${emptyRooms.length} empty room${emptyRooms.length>1?"s":""}:`),
       roomLinks,
     ]));
   }
@@ -584,18 +581,18 @@ function _insights(ctx, el, _sid){
   if(unmappedScanners.length > 0){
     const scanLinks = el("div",{style:"display:flex;flex-wrap:wrap;gap:4px;margin-top:4px"});
     for(const s of unmappedScanners){
-      const chip = el("span",{...ctx.helpers.asButton, style:"font-size:11px;color:#ffd54f;cursor:pointer;text-decoration:underline;text-decoration-style:dotted"}, s.display_name||s.name||s.source);
+      const chip = el("span",{...ctx.helpers.asButton, style:"font-size:11px;color:var(--ps-text-gold);cursor:pointer;text-decoration:underline;text-decoration-style:dotted"}, s.display_name||s.name||s.source);
       chip.addEventListener("click", ()=>ctx.actions.showScannerDetail(s));
       scanLinks.appendChild(chip);
     }
     gapItems.push(el("div",{style:"font-size:12px;margin-bottom:6px"},[
-      el("span",{style:"color:#ffd54f;font-weight:600"}, `${unmappedScanners.length} scanner${unmappedScanners.length>1?"s":""} not on any map:`),
+      el("span",{style:"color:var(--ps-text-gold);font-weight:600"}, `${unmappedScanners.length} receiver${unmappedScanners.length>1?"s":""} not on any map:`),
       scanLinks,
     ]));
   }
 
   if(gapItems.length === 0){
-    gapCard.appendChild(el("div",{style:"font-size:12px;color:#52b788;font-weight:600"},"No coverage gaps detected."));
+    gapCard.appendChild(el("div",{style:"font-size:12px;color:var(--ps-text-accent);font-weight:600"},"No coverage gaps detected."));
   } else {
     for(const item of gapItems) gapCard.appendChild(item);
   }
@@ -645,7 +642,7 @@ function _insights(ctx, el, _sid){
     for(const [room, count] of roomCells){
       const rc = ctx.helpers.roomColor ? ctx.helpers.roomColor(room) : "#52b788";
       const cell = el("div",{style:`background:${ctx.helpers.roomColorAlpha(rc, "18")};border:1px solid ${ctx.helpers.roomColorAlpha(rc, "44")};border-radius:6px;padding:8px;text-align:center;overflow:hidden;min-width:0`},[
-        el("div",{style:"font-size:11px;color:#94a3b8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"}, room),
+        el("div",{style:"font-size:11px;color:var(--ps-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap"}, room),
         el("div",{style:`font-size:20px;font-weight:800;color:${rc}`}, String(count)),
         el("div",{style:"display:flex;justify-content:center;gap:2px;margin-top:4px"},
           Array.from({length: Math.min(count, 5)}, ()=> el("span",{style:`width:6px;height:6px;border-radius:50%;background:${rc}`}))
@@ -675,8 +672,8 @@ function _health(ctx, el){
     else { ctx.state.view = "health"; ctx.actions.renderRooms(); }
   };
   return el("div",{class:"card","data-monitor-quick":"",style:"display:flex;align-items:center;gap:10px;flex-wrap:wrap"},[
-    el("span",{style:"font-size:13px;color:#cbd5e1"},
-      "The quick status (version, what PadSpan found, problems found) is on the Health page, with the scanner health table."),
+    el("span",{style:"font-size:13px;color:var(--ps-text-soft)"},
+      "The quick status (version, what PadSpan found, problems found) is on the Health page, with the receiver health table."),
     el("button",{class:"btn inline","data-goto":"health",onclick:open},"Open Health"),
   ]);
 }

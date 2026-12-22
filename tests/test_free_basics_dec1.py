@@ -285,6 +285,8 @@ def test_from_the_moment_the_mapping_tab_still_offers_off_reject_stop_and_undo()
         pytest.skip("node is not installed")
     views = _ROOT / "custom_components" / "padspan_ha" / "www" / "padspan-ha" / "views"
     run = ("import { install } from " + json.dumps((_ROOT / "tests" / "js" / "dom_shim.mjs").as_uri()) + "; install(globalThis);"
+           # No panel dialog in this context: views/ask.js asks in its box over the page, answered as confirm says (T0389).
+           "(await import(" + json.dumps((_ROOT / "tests" / "js" / "overlay_answers.mjs").as_uri()) + ")).answerOverlayAsks();"
            "const V = await import(" + json.dumps((views / "vacuum_import.js").as_uri()) + ");"
            "const el = (tag, attrs = {}, kids = []) => { const n = document.createElement(tag);"
            " for (const [k, v] of Object.entries(attrs || {})) { if (k.startsWith('on') && typeof v === 'function') n.addEventListener(k.slice(2), v);"

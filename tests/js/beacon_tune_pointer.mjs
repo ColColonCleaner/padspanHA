@@ -49,7 +49,9 @@ function tab() {
     bs, ctx, isoDiv, document, maps_list: [{ id: "m1" }],
     mapXforms: { m1: { mapPt: (x, y) => [x, y], invMapPt: (x, y) => [x, y] } },
     iso: (x, y) => [x, y], invIso: (x, y) => [x, y],
-    _refreshInfo() {}, _refreshSVG() {}, _refreshDirtyLabel() {}, _detectRoom: () => "Hall",
+    _refreshInfo() {}, _refreshSVG() {}, _refreshDirtyLabel() {}, _refreshBeaconList() {}, _detectRoom: () => "Hall",
+    // calibration.js _bkName with no live snapshot: the placement's label, else its key (T0389).
+    _bkName: (_c, bk, fb) => (bk && (bk.label || bk.key)) || fb,
     _autoSaveAndStartTimer: (bk) => saved.push({ key: bk.key, x: bk.x, y: bk.y }),
     _placeAtPoint: (e) => placed.push([e.clientX, e.clientY]),
     tuneBeaconInBounds: P.tuneBeaconInBounds,

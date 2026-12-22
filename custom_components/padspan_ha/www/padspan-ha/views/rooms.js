@@ -79,7 +79,7 @@ function _roomLights(ctx) {
   const linked = new Set(((st.model && st.model.rf_barriers_m) || []).map(b => b.linked_entity_id).filter(Boolean));
   const placed = (st.model && st.model.light_positions_m) || {};
   // A Zigbee device's duplicate copy is counted once, as on the Atlas (lights_map.js withoutZigbeeDuplicates).
-  const { lights } = _LM.withoutZigbeeDuplicates(_LM.gatherLights((ctx.hass && ctx.hass.states) || {}, reg.areaMap, obj(s.light_shapes), { tier: s.tier, addons: s.addons_licensed },
+  const { lights } = _LM.withoutZigbeeDuplicates(_LM.gatherLights(_LM.withoutExcluded((ctx.hass && ctx.hass.states) || {}, s.atlas_excluded_entities), reg.areaMap, obj(s.light_shapes), { tier: s.tier, addons: s.addons_licensed },
     reg.platformMap, obj(s.light_type_overrides), reg.pairMap, reg.manufacturerMap, undefined, false, st._motionReconnects, linked),
     s, (eid) => !!placed[eid] || linked.has(eid));
   const hidden = new Set(Array.isArray(s.lights_hidden) ? s.lights_hidden : []);
@@ -247,7 +247,7 @@ function _receivers(ctx) {
 /** A link into Home Assistant's own pages (Areas), in the same window;
  *  the rooms helper (views/ai_wizard.js) uses it too. */
 export function _haLink(el, path, label) {
-  const a = el("a", { href: path, target: "_top", style: "color:#52b788;font-size:12px;text-decoration:underline;cursor:pointer" }, label);
+  const a = el("a", { href: path, target: "_top", style: "color:var(--ps-text-accent);font-size:12px;text-decoration:underline;cursor:pointer" }, label);
   a.addEventListener("click", (e) => {
     try {
       history.pushState(null, "", path);
@@ -298,14 +298,14 @@ async function _setRoom(ctx, row, msg, ok) {
 
 // ── The page ────────────────────────────────────────────────────────────────
 
-const INPUT = "width:76px;background:#071008;color:#e2e8f0;border:1px solid #2d4a38;border-radius:6px;padding:4px 6px;font-size:12px";
-const LABEL = "font-size:11px;color:#94a3b8;margin-bottom:3px";
-const LINKBTN = "background:none;border:none;color:#52b788;font-size:12px;padding:0;text-decoration:underline;cursor:pointer";
+const INPUT = "width:76px;background:var(--ps-ground);color:var(--ps-text);border:1px solid var(--ps-sage-line);border-radius:6px;padding:4px 6px;font-size:12px";
+const LABEL = "font-size:11px;color:var(--ps-muted);margin-bottom:3px";
+const LINKBTN = "background:none;border:none;color:var(--ps-text-accent);font-size:12px;padding:0;text-decoration:underline;cursor:pointer";
 
 function _field(el, label, kids, basis = 130) {
   return el("div", { style: `display:flex;flex-direction:column;min-width:120px;flex:1 1 ${basis}px` }, [
     el("div", { style: LABEL }, label),
-    el("div", { style: "display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:#e2e8f0" }, kids),
+    el("div", { style: "display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--ps-text)" }, kids),
   ]);
 }
 
@@ -314,16 +314,16 @@ function _field(el, label, kids, basis = 130) {
 const _isSample = (st) => st.dataMode === "sample" && !!st._dataModeKnown;
 
 function _row(ctx, el, row, readOnly = false, presence = true) {
-  const card = el("div", { style: "border-top:1px solid #1b3526;padding:12px 0", "data-room": row.name });
+  const card = el("div", { style: "border-top:1px solid var(--ps-line);padding:12px 0", "data-room": row.name });
 
   // Name, colour, and where to rename it.
-  const col = el("input", { type: "color", title: t("Room colour, on every map"), style: "width:34px;height:26px;padding:0;border:1px solid #2d4a38;border-radius:6px;background:#071008;cursor:pointer" });
+  const col = el("input", { type: "color", title: t("Room colour, on every map"), style: "width:34px;height:26px;padding:0;border:1px solid var(--ps-sage-line);border-radius:6px;background:var(--ps-ground);cursor:pointer" });
   col.value = row.color;
   col.setAttribute("data-edit", "color");
   col.addEventListener("change", () => { if (col.value && col.value.toLowerCase() !== row.color) _setColor(ctx, row, col.value.toLowerCase()); });
   card.appendChild(el("div", { style: "display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px" }, [
     col,
-    el("div", { style: "font-weight:700;font-size:14px;color:#e2e8f0" }, row.name),
+    el("div", { style: "font-weight:700;font-size:14px;color:var(--ps-text)" }, row.name),
     row.haId
       ? _haLink(el, `/config/areas/area/${encodeURIComponent(row.haId)}`, t("Rename in Home Assistant"))
       : el("span", { class: "muted", style: "font-size:11px", title: ctx.state.complexity === "basic" ? t("A room PadSpan has that isn't an area in Home Assistant") : t("Drawn in PadSpan's layout (Mapping → Layout) but not an area in Home Assistant") }, t("PadSpan only, not a Home Assistant area")),
@@ -493,7 +493,7 @@ export function render(ctx) {
   for (const g of groups) {
     const card = el("div", { class: "card", style: "margin-top:12px", "data-floor": g.floorId });
     card.appendChild(el("div", { style: "display:flex;align-items:baseline;gap:8px;margin-bottom:2px" }, [
-      el("div", { style: "font-weight:700;font-size:13px;color:#a7f3d0" }, g.floorName),
+      el("div", { style: "font-weight:700;font-size:13px;color:var(--ps-text-mint)" }, g.floorName),
       el("span", { class: "muted", style: "font-size:12px" }, tn(g.rooms.length, "{n} room", "{n} rooms")),
     ]));
     for (const row of g.rooms) card.appendChild(_row(ctx, el, row, readOnly, presence));

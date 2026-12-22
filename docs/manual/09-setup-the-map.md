@@ -160,6 +160,10 @@ Use **Add** in this list. The step's own text says you can double-click the map,
 does the same, but those make a blank "Receiver N" tied to no real receiver, and **Put it on the
 map** leaves it out.
 
+**Once a receiver is on the map of your house**, its pin on a plan is locked. Move it in
+**Mapping → Layout**, or in Calibration's first step, **Check receiver positions**. The pin on each
+plan follows.
+
 **Or let PadSpan do it.** **Put my receivers in their rooms** puts each receiver whose room has an
 outline in the middle of that room, on the map of your house. It says what it placed, what it
 couldn't, and why. **Undo the … placed last** takes them back. Drag each one to where it is mounted
@@ -167,7 +171,7 @@ later, in Calibration's first step, **Check receiver positions**.
 
 **A receiver with no room.** Where a receiver has no Home Assistant area, this step lists it with a
 room list and **Set room**, the room its name points to already chosen. That gives the receiver's
-device the area in Home Assistant, as the Overview's **View radios list → Assign** does.
+device the area in Home Assistant, as the Overview's **View receivers list → Assign** does.
 
 **A receiver in the wrong room.** Once you have calibration points, this step can say **Signals say
 Kitchen Proxy is in Dining Room, not Kitchen: 4 of the 5 calibration points it hears best are
@@ -218,8 +222,8 @@ The step opens the phone wizard, **Track your phone** (in Advanced, on
 
 - **I have an Android phone**: in the Companion app, open
   **Settings → Companion app → Manage sensors → BLE Transmitter**, switch it on, set **Transmit power** to **High** and **Advertise mode** to
-  **Low latency**. Then **Track it on the Overview →** opens the **Track Your Phone** card: choose
-  **Track this phone** (in Basic, **Track**).
+  **Low latency**. Then the **Track it in Settings** button opens the **Phone Tracking** card:
+  choose **Track this phone**.
 - **I have an iPhone**: the steps to get its IRK, add it to Home Assistant's Private BLE Device, and
   check it: paste it and choose **Check**, and PadSpan says how many of the rotating addresses it
   hears now are this iPhone.
@@ -230,7 +234,7 @@ The step opens the phone wizard, **Track your phone** (in Advanced, on
   **Track Your Phone** card.
 
 On an older install with both phone switches off (**Phone Setup Wizard** and **iPhone Setup Path**,
-in **Settings → Features**), the step opens the Overview's **Track Your Phone** card instead.
+in **Settings → Features**), the step opens **Settings → Phone Tracking** instead.
 [Which room is my phone in?](https://padspan.traks.ca/guides/phone-room-presence/) has every step,
 with pictures.
 

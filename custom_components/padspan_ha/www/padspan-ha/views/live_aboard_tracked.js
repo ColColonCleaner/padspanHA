@@ -83,6 +83,9 @@ const CARRY_H = 0.9;                       // a beacon's height above its floor:
 const SCANNER_Z = 2.2;                     // a scanner with no height: the map's own default
 const MARKER = "#7dd3fc";                  // someone with no figure: a soft marker
 const TAG = "#5eead4";                     // a tag: the flat Atlas's beacon teal
+// A pinned tag: the pin colour of every map (views/map_marks.js PIN_FILL, T0389). Optional: without it, teal.
+const MARKS = await import(`./map_marks.js${new URL(import.meta.url).search}`).catch(() => ({}));
+const PINNED = MARKS.PIN_FILL || TAG;
 const SCANNER = "#cbd5e1";                 // a plain scanner
 // A tag is a few centimetres: drawn at least this big (m) so it can be seen
 // from across the house; a scanner too.
@@ -286,13 +289,13 @@ export function seenText(age){
 }
 /** A scanner's name: the one name the panel gives it everywhere (the live
  *  radio's display_name), else its room on the map and the end of its
- *  address ("Living Room scanner (D7:1E)"). */
+ *  address ("Living Room receiver (D7:1E)"). */
 export function scannerName(addr, model, radios){
   const live = Array.isArray(radios) ? radios.find(r => r && String(r.source || "") === String(addr || "")) : null;
   if (live && live.display_name) return live.display_name;
   const info = model && model.scanners && typeof model.scanners === "object" ? model.scanners[addr] : null;
   const end = String(addr || "").slice(-5);
-  return info && info.room ? t("{room} scanner ({end})", { room: info.room, end }) : t("Scanner {id}", { id: addr });
+  return info && info.room ? t("{room} receiver ({end})", { room: info.room, end }) : t("Receiver {id}", { id: addr });
 }
 /** What a tapped tag says: {title, lines}. Its room, when last heard, and
  *  which scanners hear it, the strongest first; pinned, that it is, and how
@@ -307,9 +310,9 @@ export function tagCard(o, model, pin, radios){
   if (seen) lines.push(seen);
   const heard = (o.heard || []).slice().sort((a, b) => (b.rssi ?? -999) - (a.rssi ?? -999));
   if (heard.length) {
-    const names = heard.slice(0, HEARD_MAX).map(s => scannerName(s.source, model, radios).replace(/ scanner \(/, " ("));
+    const names = heard.slice(0, HEARD_MAX).map(s => scannerName(s.source, model, radios).replace(/ receiver \(/, " ("));
     lines.push(t("Heard by: {names}", { names: names.join(", ") + (heard.length > HEARD_MAX ? " " + t("and {n} more", { n: heard.length - HEARD_MAX }) : "") }));
-  } else lines.push(t("No scanner hears it right now"));
+  } else lines.push(t("No receiver hears it right now"));
   // A guest's tag: the guest's name leads, the tag's own label right under it.
   if (o.guest) { lines.unshift(t("Guest tag: {name}", { name: o.label || "Tag" })); return { title: t("{name} (Guest)", { name: o.guest }), lines }; }
   return { title: o.label || "Tag", lines };
@@ -544,11 +547,16 @@ export function createTrackedLayer(ctx){
         rim: new THREE.RingGeometry(0.95, 1, 48).rotateX(-Math.PI / 2),
         rimMat: new THREE.MeshBasicMaterial({ color: TAG, transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide }),
         stemMat: new THREE.LineBasicMaterial({ color: TAG, transparent: true, opacity: 0.55, depthWrite: false }),
+        // The same, for a pinned tag (T0389): pink on every map.
+        pinTagMat: new THREE.MeshBasicMaterial({ color: PINNED }),
+        pinDiscMat: new THREE.MeshBasicMaterial({ color: PINNED, transparent: true, opacity: 0.13, depthWrite: false }),
+        pinRimMat: new THREE.MeshBasicMaterial({ color: PINNED, transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide }),
+        pinStemMat: new THREE.LineBasicMaterial({ color: PINNED, transparent: true, opacity: 0.55, depthWrite: false }),
       };
     }
     return tagRes;
   }
-  function plain(kind){
+  function plain(kind, pinned = false){
     const R = res(), g = new THREE.Group();
     if (kind === "scanner") {
       const b = new THREE.Mesh(R.box, R.boxMat), l = new THREE.Mesh(R.led, R.ledMat);
@@ -556,7 +564,7 @@ export function createTrackedLayer(ctx){
       g.add(b, l);
       g.userData.size = { w: 0.16, d: 0.1, h: 0.06 };
     } else {
-      const b = new THREE.Mesh(R.tag, R.tagMat);
+      const b = new THREE.Mesh(R.tag, pinned ? R.pinTagMat : R.tagMat);   // a pinned tag's dot is pink (T0389)
       b.position.y = 0.075;
       g.add(b);
       g.userData.size = { w: 0.15, d: 0.15, h: 0.15 };
@@ -570,7 +578,7 @@ export function createTrackedLayer(ctx){
       if (w.kind !== "person" && w.recipe && FURN && FURN.buildPiece) return { g: FURN.buildPiece(THREE, w.recipe, { quality }), own: false };
     } catch (_) { /* a marker, below */ }
     if (w.kind === "person") return { g: marker(), own: true };
-    return { g: plain(w.kind), own: true, plain: true };
+    return { g: plain(w.kind, !!w.pinned), own: true, plain: true };
   }
   /** A name over a tag: a pill the same size on screen whichever camera
    *  draws it (the 3D view's, or Furnish's plan), always on top. */
@@ -731,6 +739,15 @@ export function createTrackedLayer(ctx){
       I.root.add(I.stem);
     }
     I.halo.scale.set(w.halo, 1, w.halo);
+    // A pinned tag is pink, as on every other map (views/map_marks.js): its ring, its stem, and a plain tag's dot.
+    const pin = !!w.pinned;
+    if (I.pinTint !== pin) {
+      I.pinTint = pin;
+      const [disc, rim] = I.halo.children;
+      if (disc) disc.material = pin ? R.pinDiscMat : R.discMat;
+      if (rim) rim.material = pin ? R.pinRimMat : R.rimMat;
+      if (I.stem) I.stem.material = pin ? R.pinStemMat : R.stemMat;
+    }
     // The robot vacuum's clean so far rides in its name's pill ("Robot vacuum · 42 %"), sized for a wall as names are.
     const label = w.badge ? `${w.name} · ${w.badge}` : w.name;
     if (!I.name || I.name.text !== label) {
@@ -791,7 +808,8 @@ export function createTrackedLayer(ctx){
     });
     return true;
   }
-  const drawnKey = (I) => I.to.toArray().join() + (I.F && I.F.fl.id) + (I.name ? I.name.text : "") + (I.halo ? I.halo.scale.x : "");
+  const drawnKey = (I) => I.to.toArray().join() + (I.F && I.F.fl.id) + (I.name ? I.name.text : "") + (I.halo ? I.halo.scale.x : "")
+    + (I.pinTint ? "pin" : "");
   // Each floor's ways from room to room (doorLinks), worked out once per floor as built (a floor built again is a new F).
   const links = new WeakMap();
   function linksOf(F){
@@ -889,7 +907,8 @@ export function createTrackedLayer(ctx){
           I.root.name = "tracked:" + w.key; I.root.visible = !quietKinds.has(w.kind); items.set(w.key, I); changed = true;
         }
         if (rebuilt) { I.F = null; if (I.root.parent) I.root.parent.remove(I.root); }
-        const look = JSON.stringify([w.recipe || null, w.figure || null, quality, !!w.dim]);
+        // A pin change rebuilds the body too: a plain tag's dot takes the pin colour when it is made (plain).
+        const look = JSON.stringify([w.recipe || null, w.figure || null, quality, !!w.dim, !!w.pinned]);
         if (look !== I.look) {
           dropBody(I);
           I.body = body(w);
@@ -1047,7 +1066,10 @@ export function createTrackedLayer(ctx){
         yaw: r(I.yaw), walking: I.walking, walked: r(I.walked), marker: !!I.marker, plain: !!I.plain, shown: shown(I),
         name: I.name ? I.name.text : null, halo: I.halo ? r(I.halo.scale.x) : null, ground: I.halo ? r(I.at.y + I.lift.y + I.halo.position.y) : null,
         dim: !!I.dim, opacity: I.body ? Math.max(...(I.body.dimMats && I.body.dimMats.length ? I.body.dimMats.map(m => m.opacity) : [1])) : null,
-        pinned: !!I.pinned, card: I.card ? { title: I.card.title, lines: I.card.lines.slice() } : null }));
+        pinned: !!I.pinned, card: I.card ? { title: I.card.title, lines: I.card.lines.slice() } : null,
+        // The ring's colour and a plain tag's dot colour: pink for a pinned tag (views/map_marks.js, T0389).
+        tint: I.halo && I.halo.children[1] ? "#" + I.halo.children[1].material.color.getHexString() : null,
+        dot: I.plain && I.kind === "beacon" && I.body ? (() => { let c = null; I.body.g.traverse((o) => { if (!c && o.isMesh) c = "#" + o.material.color.getHexString(); }); return c; })() : null }));
     },
     /** The trails drawn: [{owner, floor, shown, segments, alpha: [newest, oldest]}]. */
     trails(){

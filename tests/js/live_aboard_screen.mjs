@@ -664,7 +664,39 @@ await tryCase("names: a sunken room's name shows with its own floor, which is op
   check("names: a sunken room's name shows with its own floor, which is open over it",
     by.Den && by.Den.shown && !by.Den.covered && by["Living room"] && by["Living room"].shown && den && den.shown,
     { names: st.names, den });
+  // The view reads the split levels before anything else (test_live_aboard_split_levels.py, T0389): the sunken Den is
+  // a level of its own, drawn beside the model's two floors.
+  check("names: the view splits the sunken room into a level of its own", st.floors === SUNK.floors.length + 1,
+    { drawn: st.floors, model: SUNK.floors.length });
   LA.releaseLiveAboardSlot("scr-sunk");
+});
+
+// three.js hangs a listener on the one geometry all sprites share for every renderer that draws one, and
+// renderer.dispose() never takes it off: the teardown disposes that geometry before the renderer
+// (test_live_aboard_view.py, T0389). The geometry's disposal is recorded on three.js's own prototype, the module the view
+// loads; the renderer sets its dispose on each instance, and its dispose takes the canvas's webglcontextlost listener off.
+await tryCase("release: switching off disposes the sprites' shared geometry before the renderer", async () => {
+  const THREE = await import(pathToFileURL(join(WWW, "vendor", "three", "three.module.min.js")).href);
+  const shared = new THREE.Sprite().geometry;
+  const order = [];
+  const geoDispose = THREE.BufferGeometry.prototype.dispose;
+  THREE.BufferGeometry.prototype.dispose = function(){ if (this === shared) order.push("sprites"); return geoDispose.call(this); };
+  try {
+    const { slot } = await newSlot("scr-release");
+    const cv = canvasOf(slot);
+    if (cv) {
+      const off = cv.removeEventListener.bind(cv);
+      cv.removeEventListener = (t, f, o) => { if (t === "webglcontextlost") order.push("renderer"); return off(t, f, o); };
+    }
+    order.length = 0;
+    LA.releaseLiveAboardSlot("scr-release");
+    await settle();
+    check("release: switching off disposes the sprites' shared geometry before the renderer",
+      // The view takes its own webglcontextlost listener off first; three.js's renderer takes its own off last.
+      !!cv && order.indexOf("sprites") >= 0 && order.lastIndexOf("renderer") > order.indexOf("sprites"), { canvas: !!cv, order });
+  } finally {
+    THREE.BufferGeometry.prototype.dispose = geoDispose;
+  }
 });
 
 // ── phone ───────────────────────────────────────────────────────────────────
@@ -839,6 +871,30 @@ await tryCase("glass: the ⋯ list's Glass walls line opens this screen on Glass
   LA.releaseLiveAboardSlot("scr-glass2");
   check("glass: the ⋯ list's Glass walls line opens this screen on Glass; a room open turns its floor's inside walls to glass",
     opened.mode === "glass" && opened.drawn && inRoom.room && inRoom.room.name === "Den" && inRoom.placed > opened.placed, { opened, inRoom });
+});
+
+// A real wall screen, 2026-11-09: after ⟳ 90° without Fit a corner of the house dipped behind the scene row. Not zoomed
+// in, the turn frames the house again at its new angle as Fit does, so a Fit after it moves nothing (test_wall_mode.py,
+// T0389). The house is twice as wide as it is deep, so the framing at the old angle is not the new one's.
+await tryCase("turn: framed, a quarter turn frames the house as Fit does; zoomed in, it stays in", async () => {
+  const name = "turn: framed, a quarter turn frames the house as Fit does; zoomed in, it stays in";
+  const { slot } = await newSlot("scr-turn");
+  const press = async (label) => { const b = btnByText(slot, label); if (b) click(b); for (let i = 0; i < 6; i++) await settle(); return !!b; };
+  const camNow = () => { const c = S(slot).cam; return { r: c.radius, theta: c.theta, t: Array.from(c.target.toArray ? c.target.toArray() : c.target) }; };
+  const same = (a, b) => Math.abs(a.r - b.r) <= 1e-6 * Math.max(1, a.r) && a.t.every((v, i) => Math.abs(v - b.t[i]) <= 1e-6);
+  const fitOk = await press("Fit");
+  const fitted = camNow();
+  const turnOk = await press("⟳ 90°");
+  const turned = camNow();
+  await press("Fit");
+  const fitAfter = camNow();
+  // Zoomed in well past the fit: the turn keeps the zoom (it frames nothing).
+  await wheel(slot, 4);
+  const inBefore = camNow();
+  await press("⟳ 90°");
+  const inAfter = camNow();
+  check(name, fitOk && turnOk && !same(fitted, turned) && same(turned, fitAfter) && Math.abs(inAfter.r - inBefore.r) <= 1e-6 * inBefore.r,
+    { fitted, turned, fitAfter, inBefore, inAfter });
 });
 
 process.stdout.write(JSON.stringify({ cases, failures }) + "\n", () => process.exit(0));   // exit only once the result is written (a pipe holds 64 KiB)

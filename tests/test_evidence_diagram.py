@@ -17,15 +17,15 @@ from pathlib import Path
 
 import pytest
 
-_ROOT = Path(__file__).resolve().parents[1]
-_VIEWS = _ROOT / "custom_components" / "padspan_ha" / "www" / "padspan-ha" / "views"
+from tests.views_mjs import copy_views
+
 _NODE = shutil.which("node")
 
 pytestmark = pytest.mark.skipif(_NODE is None, reason="node is not installed")
 
 
 def _run(tmp_path: Path, script_body: str) -> dict:
-    shutil.copy(_VIEWS / "evidence_diagram.js", tmp_path / "evidence_diagram.mjs")
+    copy_views(tmp_path, ("evidence_diagram",))
     script = "const ED = await import('./evidence_diagram.mjs');\n" + script_body
     (tmp_path / "run.mjs").write_text(script, encoding="utf-8")
     res = subprocess.run([_NODE, str(tmp_path / "run.mjs")], capture_output=True,

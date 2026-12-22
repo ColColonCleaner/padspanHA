@@ -250,7 +250,7 @@ def test_discover_links_after_every_tier():
 def test_every_save_links_its_key_the_one_way():
     ip = (_VIEWS / "iphone_irk.js").read_text(encoding="utf-8")
     assert "export async function linkKey(ctx, key, name, person, where" in ip and "_linkKey" not in ip
-    where = {"capture": "iphone_irk.js", "manager": "bluetooth.js", "card": "bluetooth.js", "overview": "overview.js",
+    where = {"capture": "iphone_irk.js", "manager": "bluetooth.js", "card": "bluetooth.js", "overview": "phone_card.js",
              "settings": "settings.js", "settings_found": "settings.js"}
     for w, f in where.items():
         assert f'"{w}"))' in (_VIEWS / f).read_text(encoding="utf-8") or f'"{w}")' in (_VIEWS / f).read_text(encoding="utf-8"), (w, f)
@@ -267,13 +267,14 @@ def test_every_save_links_its_key_the_one_way():
     # Where keys are stored is unchanged: Settings' card still makes Private BLE Device entries, the IRK Manager
     # and the rows still keep them in PadSpan's own list.
     assert st.count('"padspan_ha/private_ble_add_irk"') == 2
-    assert '"padspan_ha/irk_add"' in (_VIEWS / "overview.js").read_text(encoding="utf-8")
+    assert '"padspan_ha/irk_add"' in (_VIEWS / "phone_card.js").read_text(encoding="utf-8")
 
 
 def test_android_rows_are_as_they_were():
     """The owner was told nothing changes for Android phones: their rows save exactly as on origin/main."""
-    ov = (_VIEWS / "overview.js").read_text(encoding="utf-8")
-    assert ov.count("""else await ctx.actions.wsCall("padspan_ha/irk_add", {""") == 2
+    # The phone list is one copy since T0389 (views/phone_card.js): one plain save, where the Overview had two.
+    ov = (_VIEWS / "phone_card.js").read_text(encoding="utf-8")
+    assert ov.count("""else await ctx.actions.wsCall("padspan_ha/irk_add", {""") == 1
     assert "if (!keyFields || !irkAdd || !isApplePhone(phone)) return null;" in ov
 
 

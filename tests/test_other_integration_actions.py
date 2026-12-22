@@ -58,15 +58,25 @@ async def test_admin_area_delete_still_deletes_the_area(monkeypatch):
 
 def test_manage_deletes_confirm_twice_naming_the_object_and_its_owner():
     m = (_VIEWS / "manage.js").read_text(encoding="utf-8")
-    # Entity: the owner comes from HA's registry (hass.entities[...].platform);
-    # PadSpan's own entities keep the inline Yes, delete.
-    assert "ctx.hass.entities[o.entity_id]" in m and 'if(platform !== "padspan_ha"){' in m
-    assert 'if(!confirm(t("Delete {id}? {owner}; deleting it removes it from Home Assistant.", { id: o.entity_id, owner }))) return;' in m
-    assert 't("It belongs to {name}, not PadSpan", { name: String(platform)' in m
-    assert 'if(!confirm(t("Are you sure? {id} will be deleted from Home Assistant.' in m
-    # Area: both confirms name it, before the delete is sent.
-    a = m.index('if(!confirm(t("Delete the area \\"{name}\\"?')
-    b = m.index('if(!confirm(t("Are you sure? \\"{name}\\" will be deleted from Home Assistant.", { name: area.name }))) return;')
+    # Entity, drawn in tests/js/manage_data.mjs (T0389): another integration's entity asks twice in the panel's own
+    # dialog, the first naming it and its owner from HA's registry; PadSpan's own asks once; a No deletes nothing.
+    import json
+    import shutil
+    import subprocess
+
+    import pytest
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    res = subprocess.run([node, str(pathlib.Path(__file__).parent / "js" / "manage_data.mjs"), str(_VIEWS)],
+                         capture_output=True, text=True, encoding="utf-8", timeout=120)
+    lines = [ln for ln in res.stdout.strip().splitlines() if ln.startswith("{")]
+    assert lines, res.stderr[-3000:]
+    ent = {k: v for k, v in json.loads(lines[-1])["cases"].items() if k.startswith("entity:")}
+    assert len(ent) == 3 and all(v == "ok" for v in ent.values()), ent
+    # Area: both questions name it, before the delete is sent.
+    a = m.index('text: t("Delete the area \\"{name}\\"?')
+    b = m.index('text: t("Are you sure? \\"{name}\\" will be deleted from Home Assistant.", { name: area.name }) }))) return;')
     assert a < b < m.index("await ctx.actions.areaDelete(area.id);")
 
 

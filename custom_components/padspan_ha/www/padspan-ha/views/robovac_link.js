@@ -193,7 +193,9 @@ function startPlace(rooms, cand) {
 }
 
 // Text inside the drawing's markup (not the panel's ctx.helpers.esc: this module draws without the view context).
-export const xml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+// The one HTML escape (views/util_html.js), under the name this module's drawing code uses.
+const { esc: _esc } = await import(`./util_html.js${new URL(import.meta.url).search}`);
+export const xml = _esc;
 export const q = (v) => String(Math.round(v * 1000) / 1000);
 const shape = (r, attrs) => (r.circle
   ? `<circle cx="${q(r.circle[0])}" cy="${q(r.circle[1])}" r="${q(r.circle[2])}" ${attrs}/>`
@@ -380,7 +382,7 @@ function draw(ctx, F) {
   // Read again for the robot already linked: has its map moved since (a new map, in a new frame)?
   const moved = !F.adj ? linkMoved(link, p, place) : null;
   if (moved !== null) box.appendChild(el("div", { "data-robovac": moved > MOVED_M ? "fit-moved" : "fit-same",
-    style: `font-size:12px;${moved > MOVED_M ? "color:#fbbf24" : ""}` }, moved > MOVED_M
+    style: `font-size:12px;${moved > MOVED_M ? "color:var(--ps-text-warn)" : ""}` }, moved > MOVED_M
     ? t("Its map has moved up to {m} m since it was linked: the robovac made a new map. Link it again so its place and runs land right.", { m: moved.toFixed(1) })
     : t("Its map still sits where it was linked (within {m} m): nothing has moved.", { m: Math.max(moved, 0.1).toFixed(1) })));
   for (const m of matchesFor(rooms, p, place, !!F.adj)) {

@@ -22,6 +22,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+import pytest
+
 _VIEWS = (
     Path(__file__).resolve().parents[1]
     / "custom_components" / "padspan_ha" / "www" / "padspan-ha" / "views"
@@ -107,20 +109,30 @@ def test_iso_overlays_take_a_fabric_storey_not_photos():
         assert gone not in src, f"photo-based iso overlay {gone} is back"
 
 
+def _stack_transform_run() -> dict:
+    """tests/js/stack_transform_exports.mjs: fabricWorldScanners, run in node (Projects T0389)."""
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    res = subprocess.run([node, str(Path(__file__).resolve().parent / "js" / "stack_transform_exports.mjs"),
+                          str(_STACK_TRANSFORM.parent.parent).replace("\\", "/")], capture_output=True, text=True,
+                         encoding="utf-8", timeout=60)
+    lines = [ln for ln in res.stdout.strip().splitlines() if ln.startswith("{")]
+    assert lines, res.stderr[-2000:]
+    return json.loads(lines[-1])
+
+
 def test_the_fabric_source_exists_and_refuses_to_guess():
-    """fabricWorldScanners must return null rather than invent a scale."""
-    src = _STACK_TRANSFORM.read_text(encoding="utf-8", errors="replace")
-    assert "export function fabricWorldScanners(" in src
-    body = src[src.index("export function fabricWorldScanners("):]
-    body = body[:body.index("\n}\n") + 3]
-    assert "worldGauge(" in body, (
-        "fabric metres must be converted through the stored world gauge, not "
-        "a per-map scale guess and not a scale measured off a photograph"
-    )
-    assert "return null" in body, (
-        "an ungauged fabric must return null so callers render nothing, "
-        "rather than falling back to photo coordinates"
-    )
+    """fabricWorldScanners returns null rather than invent a scale: no receivers, no gauge or a gauge that is no
+    number. Metres become world units through the stored gauge."""
+    out = _stack_transform_run()
+    for name in ("scan: no receivers gives null", "scan: no world gauge gives null, never a guessed scale",
+                 "scan: a gauge that is no number gives null",
+                 "scan: metres become world units through the gauge, with the gauge returned"):
+        assert out["cases"].get(name) == "ok", (name, out["cases"].get(name))
 
 
 def test_no_assumed_map_width_anywhere():
@@ -161,6 +173,7 @@ def test_every_live_rssi_model_uses_the_vertical_offset():
 
 
 def test_fabric_scanners_carry_height():
-    stack = _STACK_TRANSFORM.read_text(encoding="utf-8", errors="replace")
-    assert "abs_z" in stack, "fabricWorldScanners drops the scanner's absolute height"
-    assert "m_per_unit" in stack, "fabricWorldScanners drops the world gauge"
+    """Each receiver carries its height above its floor and its floor's base (abs_z), and the result its gauge.
+    Without the floor's base, the case fails (Projects T0389)."""
+    out = _stack_transform_run()
+    assert out["cases"].get("scan: each receiver carries its height and its floor's base") == "ok", out["cases"]

@@ -20,7 +20,7 @@ _ROOT = Path(__file__).resolve().parents[1]
 _WWW = _ROOT / "custom_components" / "padspan_ha" / "www" / "padspan-ha"
 _SCRIPT = Path(__file__).parent / "js" / "cleanup_card.mjs"
 _NODE = shutil.which("node")
-_CASES = ["closed", "list", "point", "undo", "worse", "radio", "german"]
+_CASES = ["closed", "list", "point", "undo", "worse", "radio", "evidence", "german"]
 
 
 @pytest.fixture(scope="module")
@@ -45,8 +45,19 @@ def test_it_is_mounted_in_both_places_for_an_administrator_only():
     card = (_WWW / "views" / "robovac_card.js").read_text(encoding="utf-8")
     cal = (_WWW / "views" / "calibration.js").read_text(encoding="utf-8")
     assert "cleanup_card.js" in card and "CU.createCleanupCard(" in card
-    assert "cleanup_card.js" in cal and "CU.createCleanupCard(" in cal
-    assert re.search(r"if \(CU && ctx\.hass && ctx\.hass\.user && ctx\.hass\.user\.is_admin\)", cal)
+    # Calibration → Model, drawn (tests/js/beacon_tune_lists.mjs, T0389): an administrator's only, shown only with
+    # robot vacuum readings, asked for that evidence alone. Each gate removed fails a case.
+    if _NODE is None:
+        pytest.skip("node is not installed")
+    res = subprocess.run([_NODE, str(_ROOT / "tests" / "js" / "beacon_tune_lists.mjs"), str(_ROOT).replace("\\", "/")],
+                         capture_output=True, text=True, encoding="utf-8", timeout=120)
+    lines = [ln for ln in res.stdout.strip().splitlines() if ln.startswith("{")]
+    assert lines, res.stderr[-3000:]
+    ran = {k: v for k, v in json.loads(lines[-1])["cases"].items() if k.startswith("cleanup card:")}
+    assert len(ran) == 3 and all(v == "ok" for v in ran.values()), ran
+    # Its questions in the panel's own dialog (T0389); the robot's card shows it with no evidence check.
+    assert "ask: (q, yes) => ask(ctx, { text: q, yes })" in cal
+    assert "onlyWithEvidence" not in card
     # On the robot's card it sits after What the robot found, which is drawn only for an administrator off a wall.
     assert card.index("F.foundPart(") < card.index("sheet.appendChild(st.cleanup.node)") < card.index("B.beaconPart(")
     assert "kit.openCleanup" in card                          # What the robot found opens it

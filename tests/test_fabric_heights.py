@@ -407,10 +407,13 @@ def test_nothing_that_computes_presence_reads_a_device_record() -> None:
         p = cc / name
         if p.exists():
             assert "light_positions_m" not in p.read_text(encoding="utf-8"), name
-    # A pinned beacon's height is not read where presence reads the pins.
+    # A pinned beacon's own height is read where presence reads the pins (T0389, the operator asked for a height on
+    # each pinned beacon): it moves that beacon's own solve and its automatic points only, never another device.
+    # tests/test_pin_height.py runs both. The place where it is kept for that use is _pin_heights, keyed by the pin.
     src = (cc / "presence_coordinator.py").read_text(encoding="utf-8")
-    pins = src[src.index("_model.beacon_positions_m().items()"):][:600]
-    assert "z_m" not in pins and math.isfinite(1.0)
+    pins = src[src.index("_model.beacon_positions_m().items()"):][:900]
+    assert '"z_m": _bk_pos.get("z_m")' in pins and math.isfinite(1.0)
+    assert "self._pin_heights.get(key, _dev_h)" in src
 
 
 # ═══ review 2026-10-05: rolling back, Default, Auto position ═════════════════

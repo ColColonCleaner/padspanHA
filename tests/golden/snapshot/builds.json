@@ -172,7 +172,7 @@
         "label": "Dog collar",
         "user_label": "Dog collar",
         "identified": true,
-        "room": null
+        "room": "Kitchen"
        }
       },
       {
@@ -198,7 +198,7 @@
         "label": "Dog collar",
         "user_label": "Dog collar",
         "identified": true,
-        "room": null
+        "room": "Kitchen"
        }
       },
       {
@@ -224,7 +224,7 @@
         "label": "Dog collar",
         "user_label": "Dog collar",
         "identified": true,
-        "room": null
+        "room": "Kitchen"
        }
       },
       {
@@ -249,7 +249,7 @@
         "kind": "ble",
         "label": "Old tag",
         "identified": false,
-        "room": null
+        "room": "Office"
        }
       },
       {
@@ -373,7 +373,7 @@
         "kind": "ble",
         "label": "C4:00:00:00:00:73",
         "identified": false,
-        "room": null
+        "room": "Kitchen"
        }
       },
       {
@@ -400,7 +400,7 @@
         "kind": "ble",
         "label": "7A:00:00:00:00:72",
         "identified": false,
-        "room": null
+        "room": "Office"
        }
       },
       {
@@ -427,7 +427,7 @@
         "kind": "ble",
         "label": "Galaxy Watch",
         "identified": false,
-        "room": null
+        "room": "Lounge"
        }
       },
       {
@@ -452,7 +452,7 @@
         "kind": "ble",
         "label": "F2:00:00:00:00:63",
         "identified": false,
-        "room": null
+        "room": "Office"
        }
       },
       {
@@ -477,7 +477,7 @@
         "kind": "ble",
         "label": "F2:00:00:00:00:62",
         "identified": false,
-        "room": null
+        "room": "Office"
        }
       },
       {
@@ -502,7 +502,7 @@
         "kind": "ble",
         "label": "F2:00:00:00:00:61",
         "identified": false,
-        "room": null
+        "room": "Office"
        }
       },
       {
@@ -527,7 +527,7 @@
         "kind": "ble",
         "label": "EX90",
         "identified": false,
-        "room": null
+        "room": "Lounge"
        }
       },
       {
@@ -556,7 +556,7 @@
         "label": "Keys",
         "user_label": "Keys",
         "identified": true,
-        "room": null
+        "room": "Kitchen"
        }
       },
       {
@@ -585,7 +585,7 @@
         "label": "Keys",
         "user_label": "Keys",
         "identified": true,
-        "room": null
+        "room": "Kitchen"
        }
       },
       {
@@ -612,7 +612,7 @@
         "kind": "ble",
         "label": "5B:11:22:33:44:55",
         "identified": false,
-        "room": null
+        "room": "Kitchen"
        }
       },
       {
@@ -639,7 +639,7 @@
         "kind": "private_ble",
         "label": "Private phone",
         "identified": false,
-        "room": null,
+        "room": "Lounge",
         "canonical_id": "irk:ec0234a357c8ad05341010a60a397d9b",
         "all_addresses": ["70:81:94:0D:FB:AA"]
        }
@@ -668,7 +668,7 @@
         "kind": "private_ble",
         "label": "Private phone",
         "identified": false,
-        "room": null,
+        "room": "Lounge",
         "canonical_id": "irk:ec0234a357c8ad05341010a60a397d9b",
         "all_addresses": ["70:81:94:0D:FB:AA"]
        }
@@ -697,7 +697,7 @@
         "kind": "ibeacon",
         "label": "iBeacon fda50693 (00:00:42)",
         "identified": false,
-        "room": null,
+        "room": "Office",
         "all_addresses": ["C4:00:00:00:00:42"],
         "ibeacon_uuid": "fda50693-a4e2-4fb1-afcf-c6eb07647825",
         "ibeacon_major": 10011,
@@ -728,7 +728,7 @@
         "kind": "ibeacon",
         "label": "iBeacon fda50693 (00:00:41)",
         "identified": false,
-        "room": null,
+        "room": "Kitchen",
         "all_addresses": ["C4:00:00:00:00:41"],
         "ibeacon_uuid": "fda50693-a4e2-4fb1-afcf-c6eb07647825",
         "ibeacon_major": 10011,
@@ -759,7 +759,7 @@
         "kind": "ibeacon",
         "label": "iBeacon 0a1b2c3d",
         "identified": false,
-        "room": null,
+        "room": "Lounge",
         "all_addresses": ["D6:00:00:00:00:31"],
         "ibeacon_uuid": "0a1b2c3d-0000-4000-8000-00000000beef",
         "ibeacon_major": 7,
@@ -791,7 +791,7 @@
         "label": "Bike",
         "user_label": "Bike",
         "identified": true,
-        "room": null,
+        "room": "Office",
         "all_addresses": ["C4:00:00:00:00:22"],
         "ibeacon_uuid": "0a1b2c3d-0000-4000-8000-00000000cafe",
         "ibeacon_major": 1,
@@ -823,7 +823,7 @@
         "label": "Bike",
         "user_label": "Bike",
         "identified": true,
-        "room": null,
+        "room": "Office",
         "all_addresses": ["C4:00:00:00:00:22"],
         "ibeacon_uuid": "0a1b2c3d-0000-4000-8000-00000000cafe",
         "ibeacon_major": 1,
@@ -912,7 +912,7 @@
         "kind": "ble",
         "label": "E6:00:00:00:00:B1",
         "identified": false,
-        "room": null,
+        "room": "Lounge",
         "all_addresses": ["E6:00:00:00:00:B1", "E6:00:00:00:00:B2"]
        }
       },
@@ -940,7 +940,7 @@
         "kind": "ble",
         "label": "E6:00:00:00:00:B1",
         "identified": false,
-        "room": null,
+        "room": "Lounge",
         "all_addresses": ["E6:00:00:00:00:B1", "E6:00:00:00:00:B2"]
        }
       },
@@ -966,7 +966,7 @@
         "kind": "ble",
         "label": "Lamp left",
         "identified": false,
-        "room": null
+        "room": "Lounge"
        }
       },
       {
@@ -991,7 +991,7 @@
         "kind": "ble",
         "label": "Lamp right",
         "identified": false,
-        "room": null
+        "room": "Lounge"
        }
       },
       {
@@ -1018,7 +1018,7 @@
         "kind": "ble",
         "label": "E6:00:00:00:00:B1",
         "identified": false,
-        "room": null,
+        "room": "Lounge",
         "all_addresses": ["E6:00:00:00:00:B1", "E6:00:00:00:00:B2"]
        }
       },
@@ -1046,7 +1046,7 @@
         "kind": "ble",
         "label": "E6:00:00:00:00:B1",
         "identified": false,
-        "room": null,
+        "room": "Lounge",
         "all_addresses": ["E6:00:00:00:00:B1", "E6:00:00:00:00:B2"]
        }
       },
@@ -1074,7 +1074,7 @@
         "kind": "ble",
         "label": "EA:00:00:00:00:C1",
         "identified": false,
-        "room": null,
+        "room": "Office",
         "all_addresses": ["EA:00:00:00:00:C1", "EA:00:00:00:00:C2"]
        }
       },
@@ -1102,7 +1102,7 @@
         "kind": "ble",
         "label": "EA:00:00:00:00:C1",
         "identified": false,
-        "room": null,
+        "room": "Office",
         "all_addresses": ["EA:00:00:00:00:C1", "EA:00:00:00:00:C2"]
        }
       },
@@ -1128,7 +1128,7 @@
         "kind": "ble",
         "label": "Unknown BLE (2 rotations)",
         "identified": false,
-        "room": null,
+        "room": "Kitchen",
         "all_addresses": ["F6:00:00:00:00:A1", "F6:00:00:00:00:A2"]
        }
       },
@@ -1154,7 +1154,7 @@
         "kind": "ble",
         "label": "Unknown BLE (2 rotations)",
         "identified": false,
-        "room": null,
+        "room": "Kitchen",
         "all_addresses": ["F6:00:00:00:00:A1", "F6:00:00:00:00:A2"]
        }
       }
@@ -2076,6 +2076,7 @@
        "identified": false,
        "linked_entities": [],
        "device": null,
+       "split_from": "ibeacon:fda50693-a4e2-4fb1-afcf-c6eb07647825:10011:19641",
        "device_type": "iBeacon",
        "company_name": null,
        "service_names": [],
@@ -2116,6 +2117,7 @@
        "identified": false,
        "linked_entities": [],
        "device": null,
+       "split_from": "ibeacon:fda50693-a4e2-4fb1-afcf-c6eb07647825:10011:19641",
        "device_type": "iBeacon",
        "company_name": null,
        "service_names": [],
@@ -3120,6 +3122,7 @@
       "identified": false,
       "linked_entities": [],
       "device": null,
+      "split_from": "ibeacon:fda50693-a4e2-4fb1-afcf-c6eb07647825:10011:19641",
       "device_type": "iBeacon",
       "company_name": null,
       "service_names": [],
@@ -3157,6 +3160,7 @@
       "identified": false,
       "linked_entities": [],
       "device": null,
+      "split_from": "ibeacon:fda50693-a4e2-4fb1-afcf-c6eb07647825:10011:19641",
       "device_type": "iBeacon",
       "company_name": null,
       "service_names": [],
@@ -3436,7 +3440,7 @@
         "kind": "ble",
         "label": "E2:22:22:22:22:22",
         "identified": false,
-        "room": null
+        "room": "Kitchen"
        }
       },
       {
@@ -3464,7 +3468,7 @@
         "kind": "ble",
         "label": "E2:22:22:22:22:22",
         "identified": false,
-        "room": null
+        "room": "Kitchen"
        }
       },
       {
@@ -3490,7 +3494,7 @@
         "label": "Dog collar",
         "user_label": "Dog collar",
         "identified": true,
-        "room": null
+        "room": "Kitchen"
        }
       },
       {
@@ -3516,7 +3520,7 @@
         "label": "Dog collar",
         "user_label": "Dog collar",
         "identified": true,
-        "room": null
+        "room": "Kitchen"
        }
       },
       {
@@ -3542,7 +3546,7 @@
         "label": "Dog collar",
         "user_label": "Dog collar",
         "identified": true,
-        "room": null
+        "room": "Kitchen"
        }
       },
       {
@@ -3666,7 +3670,7 @@
         "kind": "ble",
         "label": "C4:00:00:00:00:73",
         "identified": false,
-        "room": null
+        "room": "Kitchen"
        }
       },
       {
@@ -3693,7 +3697,7 @@
         "kind": "ble",
         "label": "7A:00:00:00:00:72",
         "identified": false,
-        "room": null
+        "room": "Office"
        }
       },
       {
@@ -3720,7 +3724,7 @@
         "kind": "ble",
         "label": "Galaxy Watch",
         "identified": false,
-        "room": null
+        "room": "Lounge"
        }
       },
       {
@@ -3745,7 +3749,7 @@
         "kind": "ble",
         "label": "F2:00:00:00:00:63",
         "identified": false,
-        "room": null
+        "room": "Office"
        }
       },
       {
@@ -3770,7 +3774,7 @@
         "kind": "ble",
         "label": "F2:00:00:00:00:62",
         "identified": false,
-        "room": null
+        "room": "Office"
        }
       },
       {
@@ -3795,7 +3799,7 @@
         "kind": "ble",
         "label": "F2:00:00:00:00:61",
         "identified": false,
-        "room": null
+        "room": "Office"
        }
       },
       {
@@ -3820,7 +3824,7 @@
         "kind": "ble",
         "label": "EX90",
         "identified": false,
-        "room": null,
+        "room": "Lounge",
         "all_addresses": ["DA:00:00:00:00:51", "DA:00:00:00:00:52"]
        }
       },
@@ -3846,7 +3850,7 @@
         "kind": "ble",
         "label": "EX90",
         "identified": false,
-        "room": null,
+        "room": "Lounge",
         "all_addresses": ["DA:00:00:00:00:51", "DA:00:00:00:00:52"]
        }
       },
@@ -3876,7 +3880,7 @@
         "label": "Keys",
         "user_label": "Keys",
         "identified": true,
-        "room": null
+        "room": "Kitchen"
        }
       },
       {
@@ -3905,7 +3909,7 @@
         "label": "Keys",
         "user_label": "Keys",
         "identified": true,
-        "room": null
+        "room": "Kitchen"
        }
       },
       {
@@ -3932,7 +3936,7 @@
         "kind": "ble",
         "label": "5B:11:22:33:44:55",
         "identified": false,
-        "room": null
+        "room": "Kitchen"
        }
       },
       {
@@ -3959,7 +3963,7 @@
         "kind": "private_ble",
         "label": "Private phone",
         "identified": false,
-        "room": null,
+        "room": "Lounge",
         "canonical_id": "irk:ec0234a357c8ad05341010a60a397d9b",
         "all_addresses": ["70:81:94:0D:FB:AA"]
        }
@@ -3988,7 +3992,7 @@
         "kind": "private_ble",
         "label": "Private phone",
         "identified": false,
-        "room": null,
+        "room": "Lounge",
         "canonical_id": "irk:ec0234a357c8ad05341010a60a397d9b",
         "all_addresses": ["70:81:94:0D:FB:AA"]
        }
@@ -4017,7 +4021,7 @@
         "kind": "ibeacon",
         "label": "iBeacon fda50693 (00:00:42)",
         "identified": false,
-        "room": null,
+        "room": "Office",
         "all_addresses": ["C4:00:00:00:00:42"],
         "ibeacon_uuid": "fda50693-a4e2-4fb1-afcf-c6eb07647825",
         "ibeacon_major": 10011,
@@ -4048,7 +4052,7 @@
         "kind": "ibeacon",
         "label": "iBeacon fda50693 (00:00:41)",
         "identified": false,
-        "room": null,
+        "room": "Kitchen",
         "all_addresses": ["C4:00:00:00:00:41"],
         "ibeacon_uuid": "fda50693-a4e2-4fb1-afcf-c6eb07647825",
         "ibeacon_major": 10011,
@@ -4079,7 +4083,7 @@
         "kind": "ibeacon",
         "label": "iBeacon 0a1b2c3d",
         "identified": false,
-        "room": null,
+        "room": "Lounge",
         "all_addresses": ["D6:00:00:00:00:31"],
         "ibeacon_uuid": "0a1b2c3d-0000-4000-8000-00000000beef",
         "ibeacon_major": 7,
@@ -4111,7 +4115,7 @@
         "label": "Bike",
         "user_label": "Bike",
         "identified": true,
-        "room": null,
+        "room": "Office",
         "all_addresses": ["C4:00:00:00:00:22"],
         "ibeacon_uuid": "0a1b2c3d-0000-4000-8000-00000000cafe",
         "ibeacon_major": 1,
@@ -4143,7 +4147,7 @@
         "label": "Bike",
         "user_label": "Bike",
         "identified": true,
-        "room": null,
+        "room": "Office",
         "all_addresses": ["C4:00:00:00:00:22"],
         "ibeacon_uuid": "0a1b2c3d-0000-4000-8000-00000000cafe",
         "ibeacon_major": 1,
@@ -4232,7 +4236,7 @@
         "kind": "ble",
         "label": "E6:00:00:00:00:B1",
         "identified": false,
-        "room": null,
+        "room": "Lounge",
         "all_addresses": ["E6:00:00:00:00:B1", "E6:00:00:00:00:B2"]
        }
       },
@@ -4260,7 +4264,7 @@
         "kind": "ble",
         "label": "E6:00:00:00:00:B1",
         "identified": false,
-        "room": null,
+        "room": "Lounge",
         "all_addresses": ["E6:00:00:00:00:B1", "E6:00:00:00:00:B2"]
        }
       },
@@ -4286,7 +4290,7 @@
         "kind": "ble",
         "label": "Lamp left",
         "identified": false,
-        "room": null
+        "room": "Lounge"
        }
       },
       {
@@ -4311,7 +4315,7 @@
         "kind": "ble",
         "label": "Lamp right",
         "identified": false,
-        "room": null
+        "room": "Lounge"
        }
       },
       {
@@ -4338,7 +4342,7 @@
         "kind": "ble",
         "label": "E6:00:00:00:00:B1",
         "identified": false,
-        "room": null,
+        "room": "Lounge",
         "all_addresses": ["E6:00:00:00:00:B1", "E6:00:00:00:00:B2"]
        }
       },
@@ -4366,7 +4370,7 @@
         "kind": "ble",
         "label": "E6:00:00:00:00:B1",
         "identified": false,
-        "room": null,
+        "room": "Lounge",
         "all_addresses": ["E6:00:00:00:00:B1", "E6:00:00:00:00:B2"]
        }
       },
@@ -4394,7 +4398,7 @@
         "kind": "ble",
         "label": "EA:00:00:00:00:C1",
         "identified": false,
-        "room": null,
+        "room": "Office",
         "all_addresses": ["EA:00:00:00:00:C1", "EA:00:00:00:00:C2"]
        }
       },
@@ -4422,7 +4426,7 @@
         "kind": "ble",
         "label": "EA:00:00:00:00:C1",
         "identified": false,
-        "room": null,
+        "room": "Office",
         "all_addresses": ["EA:00:00:00:00:C1", "EA:00:00:00:00:C2"]
        }
       },
@@ -4448,7 +4452,7 @@
         "kind": "ble",
         "label": "Unknown BLE (2 rotations)",
         "identified": false,
-        "room": null,
+        "room": "Kitchen",
         "all_addresses": ["F6:00:00:00:00:A1", "F6:00:00:00:00:A2"]
        }
       },
@@ -4474,7 +4478,7 @@
         "kind": "ble",
         "label": "Unknown BLE (2 rotations)",
         "identified": false,
-        "room": null,
+        "room": "Kitchen",
         "all_addresses": ["F6:00:00:00:00:A1", "F6:00:00:00:00:A2"]
        }
       },
@@ -4500,7 +4504,7 @@
         "kind": "ble",
         "label": "Old tag",
         "identified": false,
-        "room": null
+        "room": "Office"
        }
       }
      ],
@@ -5468,6 +5472,7 @@
        "identified": false,
        "linked_entities": [],
        "device": null,
+       "split_from": "ibeacon:fda50693-a4e2-4fb1-afcf-c6eb07647825:10011:19641",
        "device_type": "iBeacon",
        "company_name": null,
        "service_names": [],
@@ -5508,6 +5513,7 @@
        "identified": false,
        "linked_entities": [],
        "device": null,
+       "split_from": "ibeacon:fda50693-a4e2-4fb1-afcf-c6eb07647825:10011:19641",
        "device_type": "iBeacon",
        "company_name": null,
        "service_names": [],
@@ -6479,6 +6485,7 @@
       "identified": false,
       "linked_entities": [],
       "device": null,
+      "split_from": "ibeacon:fda50693-a4e2-4fb1-afcf-c6eb07647825:10011:19641",
       "device_type": "iBeacon",
       "company_name": null,
       "service_names": [],
@@ -6516,6 +6523,7 @@
       "identified": false,
       "linked_entities": [],
       "device": null,
+      "split_from": "ibeacon:fda50693-a4e2-4fb1-afcf-c6eb07647825:10011:19641",
       "device_type": "iBeacon",
       "company_name": null,
       "service_names": [],
@@ -7475,6 +7483,7 @@
         "identified": false,
         "linked_entities": [],
         "device": null,
+        "split_from": "ibeacon:fda50693-a4e2-4fb1-afcf-c6eb07647825:10011:19641",
         "device_type": "iBeacon",
         "company_name": null,
         "service_names": [],
@@ -7512,6 +7521,7 @@
         "identified": false,
         "linked_entities": [],
         "device": null,
+        "split_from": "ibeacon:fda50693-a4e2-4fb1-afcf-c6eb07647825:10011:19641",
         "device_type": "iBeacon",
         "company_name": null,
         "service_names": [],
@@ -7782,7 +7792,7 @@
         "label": "Dog collar",
         "user_label": "Dog collar",
         "identified": true,
-        "room": null
+        "room": "Kitchen"
        }
       },
       {
@@ -7808,7 +7818,7 @@
         "label": "Dog collar",
         "user_label": "Dog collar",
         "identified": true,
-        "room": null
+        "room": "Kitchen"
        }
       },
       {
@@ -7834,7 +7844,7 @@
         "label": "Dog collar",
         "user_label": "Dog collar",
         "identified": true,
-        "room": null
+        "room": "Kitchen"
        }
       },
       {
@@ -7958,7 +7968,7 @@
         "kind": "ble",
         "label": "C4:00:00:00:00:73",
         "identified": false,
-        "room": null
+        "room": "Kitchen"
        }
       },
       {
@@ -7985,7 +7995,7 @@
         "kind": "ble",
         "label": "7A:00:00:00:00:72",
         "identified": false,
-        "room": null
+        "room": "Office"
        }
       },
       {
@@ -8012,7 +8022,7 @@
         "kind": "ble",
         "label": "Galaxy Watch",
         "identified": false,
-        "room": null
+        "room": "Lounge"
        }
       },
       {
@@ -8037,7 +8047,7 @@
         "kind": "ble",
         "label": "F2:00:00:00:00:63",
         "identified": false,
-        "room": null
+        "room": "Office"
        }
       },
       {
@@ -8062,7 +8072,7 @@
         "kind": "ble",
         "label": "F2:00:00:00:00:62",
         "identified": false,
-        "room": null
+        "room": "Office"
        }
       },
       {
@@ -8087,7 +8097,7 @@
         "kind": "ble",
         "label": "F2:00:00:00:00:61",
         "identified": false,
-        "room": null
+        "room": "Office"
        }
       },
       {
@@ -8112,7 +8122,7 @@
         "kind": "ble",
         "label": "EX90",
         "identified": false,
-        "room": null,
+        "room": "Lounge",
         "all_addresses": ["DA:00:00:00:00:51", "DA:00:00:00:00:52"]
        }
       },
@@ -8138,7 +8148,7 @@
         "kind": "ble",
         "label": "EX90",
         "identified": false,
-        "room": null,
+        "room": "Lounge",
         "all_addresses": ["DA:00:00:00:00:51", "DA:00:00:00:00:52"]
        }
       },
@@ -8167,7 +8177,7 @@
         "kind": "ble",
         "label": "E2:22:22:22:22:22",
         "identified": false,
-        "room": null
+        "room": "Kitchen"
        }
       },
       {
@@ -8195,7 +8205,7 @@
         "kind": "ble",
         "label": "E2:22:22:22:22:22",
         "identified": false,
-        "room": null
+        "room": "Kitchen"
        }
       },
       {
@@ -8222,7 +8232,7 @@
         "kind": "ble",
         "label": "5B:11:22:33:44:55",
         "identified": false,
-        "room": null
+        "room": "Kitchen"
        }
       },
       {
@@ -8249,7 +8259,7 @@
         "kind": "private_ble",
         "label": "Private phone",
         "identified": false,
-        "room": null,
+        "room": "Office",
         "canonical_id": "irk:ec0234a357c8ad05341010a60a397d9b",
         "all_addresses": ["4A:1B:2C:A4:90:BB", "70:81:94:0D:FB:AA"]
        }
@@ -8278,7 +8288,7 @@
         "kind": "private_ble",
         "label": "Private phone",
         "identified": false,
-        "room": null,
+        "room": "Office",
         "canonical_id": "irk:ec0234a357c8ad05341010a60a397d9b",
         "all_addresses": ["4A:1B:2C:A4:90:BB", "70:81:94:0D:FB:AA"]
        }
@@ -8307,7 +8317,7 @@
         "kind": "ibeacon",
         "label": "iBeacon fda50693 (00:00:42)",
         "identified": false,
-        "room": null,
+        "room": "Office",
         "all_addresses": ["C4:00:00:00:00:42"],
         "ibeacon_uuid": "fda50693-a4e2-4fb1-afcf-c6eb07647825",
         "ibeacon_major": 10011,
@@ -8338,7 +8348,7 @@
         "kind": "ibeacon",
         "label": "iBeacon fda50693 (00:00:41)",
         "identified": false,
-        "room": null,
+        "room": "Kitchen",
         "all_addresses": ["C4:00:00:00:00:41"],
         "ibeacon_uuid": "fda50693-a4e2-4fb1-afcf-c6eb07647825",
         "ibeacon_major": 10011,
@@ -8369,7 +8379,7 @@
         "kind": "ibeacon",
         "label": "iBeacon 0a1b2c3d",
         "identified": false,
-        "room": null,
+        "room": "Lounge",
         "all_addresses": ["D6:00:00:00:00:31", "E7:00:00:00:00:32"],
         "ibeacon_uuid": "0a1b2c3d-0000-4000-8000-00000000beef",
         "ibeacon_major": 7,
@@ -8400,7 +8410,7 @@
         "kind": "ibeacon",
         "label": "iBeacon 0a1b2c3d",
         "identified": false,
-        "room": null,
+        "room": "Lounge",
         "all_addresses": ["D6:00:00:00:00:31", "E7:00:00:00:00:32"],
         "ibeacon_uuid": "0a1b2c3d-0000-4000-8000-00000000beef",
         "ibeacon_major": 7,
@@ -8432,7 +8442,7 @@
         "label": "Bike",
         "user_label": "Bike",
         "identified": true,
-        "room": null,
+        "room": "Office",
         "all_addresses": ["C4:00:00:00:00:22"],
         "ibeacon_uuid": "0a1b2c3d-0000-4000-8000-00000000cafe",
         "ibeacon_major": 1,
@@ -8464,7 +8474,7 @@
         "label": "Bike",
         "user_label": "Bike",
         "identified": true,
-        "room": null,
+        "room": "Office",
         "all_addresses": ["C4:00:00:00:00:22"],
         "ibeacon_uuid": "0a1b2c3d-0000-4000-8000-00000000cafe",
         "ibeacon_major": 1,
@@ -8553,7 +8563,7 @@
         "kind": "ble",
         "label": "E6:00:00:00:00:B1",
         "identified": false,
-        "room": null,
+        "room": "Lounge",
         "all_addresses": ["E6:00:00:00:00:B1", "E6:00:00:00:00:B2"]
        }
       },
@@ -8581,7 +8591,7 @@
         "kind": "ble",
         "label": "E6:00:00:00:00:B1",
         "identified": false,
-        "room": null,
+        "room": "Lounge",
         "all_addresses": ["E6:00:00:00:00:B1", "E6:00:00:00:00:B2"]
        }
       },
@@ -8607,7 +8617,7 @@
         "kind": "ble",
         "label": "Lamp left",
         "identified": false,
-        "room": null
+        "room": "Lounge"
        }
       },
       {
@@ -8632,7 +8642,7 @@
         "kind": "ble",
         "label": "Lamp right",
         "identified": false,
-        "room": null
+        "room": "Lounge"
        }
       },
       {
@@ -8659,7 +8669,7 @@
         "kind": "ble",
         "label": "E6:00:00:00:00:B1",
         "identified": false,
-        "room": null,
+        "room": "Lounge",
         "all_addresses": ["E6:00:00:00:00:B1", "E6:00:00:00:00:B2"]
        }
       },
@@ -8687,7 +8697,7 @@
         "kind": "ble",
         "label": "E6:00:00:00:00:B1",
         "identified": false,
-        "room": null,
+        "room": "Lounge",
         "all_addresses": ["E6:00:00:00:00:B1", "E6:00:00:00:00:B2"]
        }
       },
@@ -8715,7 +8725,7 @@
         "kind": "ble",
         "label": "EA:00:00:00:00:C1",
         "identified": false,
-        "room": null,
+        "room": "Office",
         "all_addresses": ["EA:00:00:00:00:C1", "EA:00:00:00:00:C2"]
        }
       },
@@ -8743,7 +8753,7 @@
         "kind": "ble",
         "label": "EA:00:00:00:00:C1",
         "identified": false,
-        "room": null,
+        "room": "Office",
         "all_addresses": ["EA:00:00:00:00:C1", "EA:00:00:00:00:C2"]
        }
       },
@@ -8769,7 +8779,7 @@
         "kind": "ble",
         "label": "Unknown BLE (2 rotations)",
         "identified": false,
-        "room": null,
+        "room": "Kitchen",
         "all_addresses": ["F6:00:00:00:00:A1", "F6:00:00:00:00:A2"]
        }
       },
@@ -8795,7 +8805,7 @@
         "kind": "ble",
         "label": "Unknown BLE (2 rotations)",
         "identified": false,
-        "room": null,
+        "room": "Kitchen",
         "all_addresses": ["F6:00:00:00:00:A1", "F6:00:00:00:00:A2"]
        }
       },
@@ -8881,7 +8891,7 @@
         "kind": "private_ble",
         "label": "Private phone",
         "identified": false,
-        "room": null,
+        "room": "Office",
         "canonical_id": "irk:ec0234a357c8ad05341010a60a397d9b",
         "all_addresses": ["4A:1B:2C:A4:90:BB", "70:81:94:0D:FB:AA"]
        }
@@ -8910,7 +8920,7 @@
         "kind": "private_ble",
         "label": "Private phone",
         "identified": false,
-        "room": null,
+        "room": "Office",
         "canonical_id": "irk:ec0234a357c8ad05341010a60a397d9b",
         "all_addresses": ["4A:1B:2C:A4:90:BB", "70:81:94:0D:FB:AA"]
        }
@@ -8939,7 +8949,7 @@
         "kind": "ibeacon",
         "label": "iBeacon 0a1b2c3d",
         "identified": false,
-        "room": null,
+        "room": "Lounge",
         "all_addresses": ["D6:00:00:00:00:31", "E7:00:00:00:00:32"],
         "ibeacon_uuid": "0a1b2c3d-0000-4000-8000-00000000beef",
         "ibeacon_major": 7,
@@ -9944,6 +9954,7 @@
        "identified": false,
        "linked_entities": [],
        "device": null,
+       "split_from": "ibeacon:fda50693-a4e2-4fb1-afcf-c6eb07647825:10011:19641",
        "device_type": "iBeacon",
        "company_name": null,
        "service_names": [],
@@ -9984,6 +9995,7 @@
        "identified": false,
        "linked_entities": [],
        "device": null,
+       "split_from": "ibeacon:fda50693-a4e2-4fb1-afcf-c6eb07647825:10011:19641",
        "device_type": "iBeacon",
        "company_name": null,
        "service_names": [],
@@ -10966,6 +10978,7 @@
       "identified": false,
       "linked_entities": [],
       "device": null,
+      "split_from": "ibeacon:fda50693-a4e2-4fb1-afcf-c6eb07647825:10011:19641",
       "device_type": "iBeacon",
       "company_name": null,
       "service_names": [],
@@ -11003,6 +11016,7 @@
       "identified": false,
       "linked_entities": [],
       "device": null,
+      "split_from": "ibeacon:fda50693-a4e2-4fb1-afcf-c6eb07647825:10011:19641",
       "device_type": "iBeacon",
       "company_name": null,
       "service_names": [],
@@ -11972,6 +11986,7 @@
         "identified": false,
         "linked_entities": [],
         "device": null,
+        "split_from": "ibeacon:fda50693-a4e2-4fb1-afcf-c6eb07647825:10011:19641",
         "device_type": "iBeacon",
         "company_name": null,
         "service_names": [],
@@ -12009,6 +12024,7 @@
         "identified": false,
         "linked_entities": [],
         "device": null,
+        "split_from": "ibeacon:fda50693-a4e2-4fb1-afcf-c6eb07647825:10011:19641",
         "device_type": "iBeacon",
         "company_name": null,
         "service_names": [],
@@ -12279,7 +12295,7 @@
         "label": "Dog collar",
         "user_label": "Dog collar",
         "identified": true,
-        "room": null
+        "room": "Kitchen"
        }
       },
       {
@@ -12305,7 +12321,7 @@
         "label": "Dog collar",
         "user_label": "Dog collar",
         "identified": true,
-        "room": null
+        "room": "Kitchen"
        }
       },
       {
@@ -12331,7 +12347,7 @@
         "label": "Dog collar",
         "user_label": "Dog collar",
         "identified": true,
-        "room": null
+        "room": "Kitchen"
        }
       },
       {
@@ -12455,7 +12471,7 @@
         "kind": "ble",
         "label": "C4:00:00:00:00:73",
         "identified": false,
-        "room": null
+        "room": "Kitchen"
        }
       },
       {
@@ -12482,7 +12498,7 @@
         "kind": "ble",
         "label": "7A:00:00:00:00:72",
         "identified": false,
-        "room": null
+        "room": "Office"
        }
       },
       {
@@ -12509,7 +12525,7 @@
         "kind": "ble",
         "label": "Galaxy Watch",
         "identified": false,
-        "room": null
+        "room": "Lounge"
        }
       },
       {
@@ -12534,7 +12550,7 @@
         "kind": "ble",
         "label": "EX90",
         "identified": false,
-        "room": null,
+        "room": "Lounge",
         "all_addresses": ["DA:00:00:00:00:51", "DA:00:00:00:00:52"]
        }
       },
@@ -12560,7 +12576,7 @@
         "kind": "ble",
         "label": "EX90",
         "identified": false,
-        "room": null,
+        "room": "Lounge",
         "all_addresses": ["DA:00:00:00:00:51", "DA:00:00:00:00:52"]
        }
       },
@@ -12590,7 +12606,7 @@
         "label": "Keys",
         "user_label": "Keys",
         "identified": true,
-        "room": null,
+        "room": "Kitchen",
         "canonical_id": "D1:11:11:11:11:11",
         "findmy": true,
         "all_addresses": ["D1:11:11:11:11:11", "E2:22:22:22:22:22"]
@@ -12622,7 +12638,7 @@
         "label": "Keys",
         "user_label": "Keys",
         "identified": true,
-        "room": null,
+        "room": "Kitchen",
         "canonical_id": "D1:11:11:11:11:11",
         "findmy": true,
         "all_addresses": ["D1:11:11:11:11:11", "E2:22:22:22:22:22"]
@@ -12652,7 +12668,7 @@
         "kind": "ble",
         "label": "6C:11:22:33:44:66",
         "identified": false,
-        "room": null
+        "room": "Kitchen"
        }
       },
       {
@@ -12679,7 +12695,7 @@
         "kind": "private_ble",
         "label": "Private phone",
         "identified": false,
-        "room": null,
+        "room": "Office",
         "canonical_id": "irk:ec0234a357c8ad05341010a60a397d9b",
         "all_addresses": ["4A:1B:2C:A4:90:BB", "70:81:94:0D:FB:AA"]
        }
@@ -12708,7 +12724,7 @@
         "kind": "private_ble",
         "label": "Private phone",
         "identified": false,
-        "room": null,
+        "room": "Office",
         "canonical_id": "irk:ec0234a357c8ad05341010a60a397d9b",
         "all_addresses": ["4A:1B:2C:A4:90:BB", "70:81:94:0D:FB:AA"]
        }
@@ -12737,7 +12753,7 @@
         "kind": "ibeacon",
         "label": "iBeacon fda50693 (00:00:42)",
         "identified": false,
-        "room": null,
+        "room": "Office",
         "all_addresses": ["C4:00:00:00:00:42"],
         "ibeacon_uuid": "fda50693-a4e2-4fb1-afcf-c6eb07647825",
         "ibeacon_major": 10011,
@@ -12768,7 +12784,7 @@
         "kind": "ibeacon",
         "label": "iBeacon fda50693 (00:00:41)",
         "identified": false,
-        "room": null,
+        "room": "Kitchen",
         "all_addresses": ["C4:00:00:00:00:41"],
         "ibeacon_uuid": "fda50693-a4e2-4fb1-afcf-c6eb07647825",
         "ibeacon_major": 10011,
@@ -12799,7 +12815,7 @@
         "kind": "ibeacon",
         "label": "iBeacon 0a1b2c3d",
         "identified": false,
-        "room": null,
+        "room": "Lounge",
         "all_addresses": ["D6:00:00:00:00:31", "E7:00:00:00:00:32"],
         "ibeacon_uuid": "0a1b2c3d-0000-4000-8000-00000000beef",
         "ibeacon_major": 7,
@@ -12830,7 +12846,7 @@
         "kind": "ibeacon",
         "label": "iBeacon 0a1b2c3d",
         "identified": false,
-        "room": null,
+        "room": "Lounge",
         "all_addresses": ["D6:00:00:00:00:31", "E7:00:00:00:00:32"],
         "ibeacon_uuid": "0a1b2c3d-0000-4000-8000-00000000beef",
         "ibeacon_major": 7,
@@ -12862,7 +12878,7 @@
         "label": "Bike",
         "user_label": "Bike",
         "identified": true,
-        "room": null,
+        "room": "Office",
         "all_addresses": ["C4:00:00:00:00:22"],
         "ibeacon_uuid": "0a1b2c3d-0000-4000-8000-00000000cafe",
         "ibeacon_major": 1,
@@ -12894,7 +12910,7 @@
         "label": "Bike",
         "user_label": "Bike",
         "identified": true,
-        "room": null,
+        "room": "Office",
         "all_addresses": ["C4:00:00:00:00:22"],
         "ibeacon_uuid": "0a1b2c3d-0000-4000-8000-00000000cafe",
         "ibeacon_major": 1,
@@ -12983,7 +12999,7 @@
         "kind": "ble",
         "label": "E6:00:00:00:00:B1",
         "identified": false,
-        "room": null,
+        "room": "Lounge",
         "all_addresses": ["E6:00:00:00:00:B1", "E6:00:00:00:00:B2"]
        }
       },
@@ -13011,7 +13027,7 @@
         "kind": "ble",
         "label": "E6:00:00:00:00:B1",
         "identified": false,
-        "room": null,
+        "room": "Lounge",
         "all_addresses": ["E6:00:00:00:00:B1", "E6:00:00:00:00:B2"]
        }
       },
@@ -13037,7 +13053,7 @@
         "kind": "ble",
         "label": "Lamp left",
         "identified": false,
-        "room": null
+        "room": "Lounge"
        }
       },
       {
@@ -13062,7 +13078,7 @@
         "kind": "ble",
         "label": "Lamp right",
         "identified": false,
-        "room": null
+        "room": "Lounge"
        }
       },
       {
@@ -13089,7 +13105,7 @@
         "kind": "ble",
         "label": "E6:00:00:00:00:B1",
         "identified": false,
-        "room": null,
+        "room": "Lounge",
         "all_addresses": ["E6:00:00:00:00:B1", "E6:00:00:00:00:B2"]
        }
       },
@@ -13117,7 +13133,7 @@
         "kind": "ble",
         "label": "E6:00:00:00:00:B1",
         "identified": false,
-        "room": null,
+        "room": "Lounge",
         "all_addresses": ["E6:00:00:00:00:B1", "E6:00:00:00:00:B2"]
        }
       },
@@ -13145,7 +13161,7 @@
         "kind": "ble",
         "label": "EA:00:00:00:00:C1",
         "identified": false,
-        "room": null,
+        "room": "Office",
         "all_addresses": ["EA:00:00:00:00:C1", "EA:00:00:00:00:C2"]
        }
       },
@@ -13173,7 +13189,7 @@
         "kind": "ble",
         "label": "EA:00:00:00:00:C1",
         "identified": false,
-        "room": null,
+        "room": "Office",
         "all_addresses": ["EA:00:00:00:00:C1", "EA:00:00:00:00:C2"]
        }
       },
@@ -13357,7 +13373,7 @@
         "label": "Keys",
         "user_label": "Keys",
         "identified": true,
-        "room": null,
+        "room": "Kitchen",
         "canonical_id": "D1:11:11:11:11:11",
         "findmy": true,
         "all_addresses": ["D1:11:11:11:11:11", "E2:22:22:22:22:22"]
@@ -13389,7 +13405,7 @@
         "label": "Keys",
         "user_label": "Keys",
         "identified": true,
-        "room": null,
+        "room": "Kitchen",
         "canonical_id": "D1:11:11:11:11:11",
         "findmy": true,
         "all_addresses": ["D1:11:11:11:11:11", "E2:22:22:22:22:22"]
@@ -13419,7 +13435,7 @@
         "kind": "private_ble",
         "label": "Private phone",
         "identified": false,
-        "room": null,
+        "room": "Office",
         "canonical_id": "irk:ec0234a357c8ad05341010a60a397d9b",
         "all_addresses": ["4A:1B:2C:A4:90:BB", "70:81:94:0D:FB:AA"]
        }
@@ -13448,7 +13464,7 @@
         "kind": "private_ble",
         "label": "Private phone",
         "identified": false,
-        "room": null,
+        "room": "Office",
         "canonical_id": "irk:ec0234a357c8ad05341010a60a397d9b",
         "all_addresses": ["4A:1B:2C:A4:90:BB", "70:81:94:0D:FB:AA"]
        }
@@ -13477,7 +13493,7 @@
         "kind": "ibeacon",
         "label": "iBeacon 0a1b2c3d",
         "identified": false,
-        "room": null,
+        "room": "Lounge",
         "all_addresses": ["D6:00:00:00:00:31", "E7:00:00:00:00:32"],
         "ibeacon_uuid": "0a1b2c3d-0000-4000-8000-00000000beef",
         "ibeacon_major": 7,
@@ -14553,6 +14569,7 @@
        "identified": false,
        "linked_entities": [],
        "device": null,
+       "split_from": "ibeacon:fda50693-a4e2-4fb1-afcf-c6eb07647825:10011:19641",
        "device_type": "iBeacon",
        "company_name": null,
        "service_names": [],
@@ -14593,6 +14610,7 @@
        "identified": false,
        "linked_entities": [],
        "device": null,
+       "split_from": "ibeacon:fda50693-a4e2-4fb1-afcf-c6eb07647825:10011:19641",
        "device_type": "iBeacon",
        "company_name": null,
        "service_names": [],
@@ -15552,6 +15570,7 @@
       "identified": false,
       "linked_entities": [],
       "device": null,
+      "split_from": "ibeacon:fda50693-a4e2-4fb1-afcf-c6eb07647825:10011:19641",
       "device_type": "iBeacon",
       "company_name": null,
       "service_names": [],
@@ -15589,6 +15608,7 @@
       "identified": false,
       "linked_entities": [],
       "device": null,
+      "split_from": "ibeacon:fda50693-a4e2-4fb1-afcf-c6eb07647825:10011:19641",
       "device_type": "iBeacon",
       "company_name": null,
       "service_names": [],
@@ -16603,6 +16623,7 @@
         "identified": false,
         "linked_entities": [],
         "device": null,
+        "split_from": "ibeacon:fda50693-a4e2-4fb1-afcf-c6eb07647825:10011:19641",
         "device_type": "iBeacon",
         "company_name": null,
         "service_names": [],
@@ -16640,6 +16661,7 @@
         "identified": false,
         "linked_entities": [],
         "device": null,
+        "split_from": "ibeacon:fda50693-a4e2-4fb1-afcf-c6eb07647825:10011:19641",
         "device_type": "iBeacon",
         "company_name": null,
         "service_names": [],
@@ -16962,7 +16984,7 @@
         "label": "Dog collar",
         "user_label": "Dog collar",
         "identified": true,
-        "room": null
+        "room": "Kitchen"
        }
       },
       {
@@ -16988,7 +17010,7 @@
         "label": "Dog collar",
         "user_label": "Dog collar",
         "identified": true,
-        "room": null
+        "room": "Kitchen"
        }
       },
       {
@@ -17014,7 +17036,7 @@
         "label": "Dog collar",
         "user_label": "Dog collar",
         "identified": true,
-        "room": null
+        "room": "Kitchen"
        }
       },
       {
@@ -17138,7 +17160,7 @@
         "kind": "ble",
         "label": "C4:00:00:00:00:73",
         "identified": false,
-        "room": null
+        "room": "Kitchen"
        }
       },
       {
@@ -17165,7 +17187,7 @@
         "kind": "ble",
         "label": "7A:00:00:00:00:72",
         "identified": false,
-        "room": null
+        "room": "Office"
        }
       },
       {
@@ -17192,7 +17214,7 @@
         "kind": "ble",
         "label": "Galaxy Watch",
         "identified": false,
-        "room": null
+        "room": "Lounge"
        }
       },
       {
@@ -17217,7 +17239,7 @@
         "kind": "ble",
         "label": "EX90",
         "identified": false,
-        "room": null,
+        "room": "Lounge",
         "all_addresses": ["DA:00:00:00:00:51", "DA:00:00:00:00:52"]
        }
       },
@@ -17243,7 +17265,7 @@
         "kind": "ble",
         "label": "EX90",
         "identified": false,
-        "room": null,
+        "room": "Lounge",
         "all_addresses": ["DA:00:00:00:00:51", "DA:00:00:00:00:52"]
        }
       },
@@ -17273,7 +17295,7 @@
         "label": "Keys",
         "user_label": "Keys",
         "identified": true,
-        "room": null,
+        "room": "Kitchen",
         "canonical_id": "D1:11:11:11:11:11",
         "findmy": true,
         "all_addresses": ["D1:11:11:11:11:11", "E2:22:22:22:22:22"]
@@ -17305,7 +17327,7 @@
         "label": "Keys",
         "user_label": "Keys",
         "identified": true,
-        "room": null,
+        "room": "Kitchen",
         "canonical_id": "D1:11:11:11:11:11",
         "findmy": true,
         "all_addresses": ["D1:11:11:11:11:11", "E2:22:22:22:22:22"]
@@ -17335,7 +17357,7 @@
         "kind": "ble",
         "label": "6C:11:22:33:44:66",
         "identified": false,
-        "room": null
+        "room": "Kitchen"
        }
       },
       {
@@ -17362,7 +17384,7 @@
         "kind": "private_ble",
         "label": "Private phone",
         "identified": false,
-        "room": null,
+        "room": "Office",
         "canonical_id": "irk:ec0234a357c8ad05341010a60a397d9b",
         "all_addresses": ["4A:1B:2C:A4:90:BB", "70:81:94:0D:FB:AA"]
        }
@@ -17391,7 +17413,7 @@
         "kind": "private_ble",
         "label": "Private phone",
         "identified": false,
-        "room": null,
+        "room": "Office",
         "canonical_id": "irk:ec0234a357c8ad05341010a60a397d9b",
         "all_addresses": ["4A:1B:2C:A4:90:BB", "70:81:94:0D:FB:AA"]
        }
@@ -17420,7 +17442,7 @@
         "kind": "ibeacon",
         "label": "iBeacon fda50693 (00:00:42)",
         "identified": false,
-        "room": null,
+        "room": "Office",
         "all_addresses": ["C4:00:00:00:00:42"],
         "ibeacon_uuid": "fda50693-a4e2-4fb1-afcf-c6eb07647825",
         "ibeacon_major": 10011,
@@ -17451,7 +17473,7 @@
         "kind": "ibeacon",
         "label": "iBeacon fda50693 (00:00:41)",
         "identified": false,
-        "room": null,
+        "room": "Kitchen",
         "all_addresses": ["C4:00:00:00:00:41"],
         "ibeacon_uuid": "fda50693-a4e2-4fb1-afcf-c6eb07647825",
         "ibeacon_major": 10011,
@@ -17482,7 +17504,7 @@
         "kind": "ibeacon",
         "label": "iBeacon 0a1b2c3d",
         "identified": false,
-        "room": null,
+        "room": "Lounge",
         "all_addresses": ["D6:00:00:00:00:31", "E7:00:00:00:00:32"],
         "ibeacon_uuid": "0a1b2c3d-0000-4000-8000-00000000beef",
         "ibeacon_major": 7,
@@ -17513,7 +17535,7 @@
         "kind": "ibeacon",
         "label": "iBeacon 0a1b2c3d",
         "identified": false,
-        "room": null,
+        "room": "Lounge",
         "all_addresses": ["D6:00:00:00:00:31", "E7:00:00:00:00:32"],
         "ibeacon_uuid": "0a1b2c3d-0000-4000-8000-00000000beef",
         "ibeacon_major": 7,
@@ -17545,7 +17567,7 @@
         "label": "Bike",
         "user_label": "Bike",
         "identified": true,
-        "room": null,
+        "room": "Office",
         "all_addresses": ["C4:00:00:00:00:22"],
         "ibeacon_uuid": "0a1b2c3d-0000-4000-8000-00000000cafe",
         "ibeacon_major": 1,
@@ -17577,7 +17599,7 @@
         "label": "Bike",
         "user_label": "Bike",
         "identified": true,
-        "room": null,
+        "room": "Office",
         "all_addresses": ["C4:00:00:00:00:22"],
         "ibeacon_uuid": "0a1b2c3d-0000-4000-8000-00000000cafe",
         "ibeacon_major": 1,
@@ -17666,7 +17688,7 @@
         "kind": "ble",
         "label": "E6:00:00:00:00:B1",
         "identified": false,
-        "room": null,
+        "room": "Lounge",
         "all_addresses": ["E6:00:00:00:00:B1", "E6:00:00:00:00:B2"]
        }
       },
@@ -17694,7 +17716,7 @@
         "kind": "ble",
         "label": "E6:00:00:00:00:B1",
         "identified": false,
-        "room": null,
+        "room": "Lounge",
         "all_addresses": ["E6:00:00:00:00:B1", "E6:00:00:00:00:B2"]
        }
       },
@@ -17720,7 +17742,7 @@
         "kind": "ble",
         "label": "Lamp left",
         "identified": false,
-        "room": null
+        "room": "Lounge"
        }
       },
       {
@@ -17745,7 +17767,7 @@
         "kind": "ble",
         "label": "Lamp right",
         "identified": false,
-        "room": null
+        "room": "Lounge"
        }
       },
       {
@@ -17772,7 +17794,7 @@
         "kind": "ble",
         "label": "E6:00:00:00:00:B1",
         "identified": false,
-        "room": null,
+        "room": "Lounge",
         "all_addresses": ["E6:00:00:00:00:B1", "E6:00:00:00:00:B2"]
        }
       },
@@ -17800,7 +17822,7 @@
         "kind": "ble",
         "label": "E6:00:00:00:00:B1",
         "identified": false,
-        "room": null,
+        "room": "Lounge",
         "all_addresses": ["E6:00:00:00:00:B1", "E6:00:00:00:00:B2"]
        }
       },
@@ -17828,7 +17850,7 @@
         "kind": "ble",
         "label": "EA:00:00:00:00:C1",
         "identified": false,
-        "room": null,
+        "room": "Office",
         "all_addresses": ["EA:00:00:00:00:C1", "EA:00:00:00:00:C2"]
        }
       },
@@ -17856,7 +17878,7 @@
         "kind": "ble",
         "label": "EA:00:00:00:00:C1",
         "identified": false,
-        "room": null,
+        "room": "Office",
         "all_addresses": ["EA:00:00:00:00:C1", "EA:00:00:00:00:C2"]
        }
       },
@@ -18040,7 +18062,7 @@
         "label": "Keys",
         "user_label": "Keys",
         "identified": true,
-        "room": null,
+        "room": "Kitchen",
         "canonical_id": "D1:11:11:11:11:11",
         "findmy": true,
         "all_addresses": ["D1:11:11:11:11:11", "E2:22:22:22:22:22"]
@@ -18072,7 +18094,7 @@
         "label": "Keys",
         "user_label": "Keys",
         "identified": true,
-        "room": null,
+        "room": "Kitchen",
         "canonical_id": "D1:11:11:11:11:11",
         "findmy": true,
         "all_addresses": ["D1:11:11:11:11:11", "E2:22:22:22:22:22"]
@@ -18102,7 +18124,7 @@
         "kind": "private_ble",
         "label": "Private phone",
         "identified": false,
-        "room": null,
+        "room": "Office",
         "canonical_id": "irk:ec0234a357c8ad05341010a60a397d9b",
         "all_addresses": ["4A:1B:2C:A4:90:BB", "70:81:94:0D:FB:AA"]
        }
@@ -18131,7 +18153,7 @@
         "kind": "private_ble",
         "label": "Private phone",
         "identified": false,
-        "room": null,
+        "room": "Office",
         "canonical_id": "irk:ec0234a357c8ad05341010a60a397d9b",
         "all_addresses": ["4A:1B:2C:A4:90:BB", "70:81:94:0D:FB:AA"]
        }
@@ -18160,7 +18182,7 @@
         "kind": "ibeacon",
         "label": "iBeacon 0a1b2c3d",
         "identified": false,
-        "room": null,
+        "room": "Lounge",
         "all_addresses": ["D6:00:00:00:00:31", "E7:00:00:00:00:32"],
         "ibeacon_uuid": "0a1b2c3d-0000-4000-8000-00000000beef",
         "ibeacon_major": 7,
@@ -19236,6 +19258,7 @@
        "identified": false,
        "linked_entities": [],
        "device": null,
+       "split_from": "ibeacon:fda50693-a4e2-4fb1-afcf-c6eb07647825:10011:19641",
        "device_type": "iBeacon",
        "company_name": null,
        "service_names": [],
@@ -19276,6 +19299,7 @@
        "identified": false,
        "linked_entities": [],
        "device": null,
+       "split_from": "ibeacon:fda50693-a4e2-4fb1-afcf-c6eb07647825:10011:19641",
        "device_type": "iBeacon",
        "company_name": null,
        "service_names": [],
@@ -20235,6 +20259,7 @@
       "identified": false,
       "linked_entities": [],
       "device": null,
+      "split_from": "ibeacon:fda50693-a4e2-4fb1-afcf-c6eb07647825:10011:19641",
       "device_type": "iBeacon",
       "company_name": null,
       "service_names": [],
@@ -20272,6 +20297,7 @@
       "identified": false,
       "linked_entities": [],
       "device": null,
+      "split_from": "ibeacon:fda50693-a4e2-4fb1-afcf-c6eb07647825:10011:19641",
       "device_type": "iBeacon",
       "company_name": null,
       "service_names": [],
@@ -21286,6 +21312,7 @@
         "identified": false,
         "linked_entities": [],
         "device": null,
+        "split_from": "ibeacon:fda50693-a4e2-4fb1-afcf-c6eb07647825:10011:19641",
         "device_type": "iBeacon",
         "company_name": null,
         "service_names": [],
@@ -21323,6 +21350,7 @@
         "identified": false,
         "linked_entities": [],
         "device": null,
+        "split_from": "ibeacon:fda50693-a4e2-4fb1-afcf-c6eb07647825:10011:19641",
         "device_type": "iBeacon",
         "company_name": null,
         "service_names": [],
@@ -21645,7 +21673,7 @@
         "label": "Dog collar",
         "user_label": "Dog collar",
         "identified": true,
-        "room": null
+        "room": "Kitchen"
        }
       },
       {
@@ -21671,7 +21699,7 @@
         "label": "Dog collar",
         "user_label": "Dog collar",
         "identified": true,
-        "room": null
+        "room": "Kitchen"
        }
       },
       {
@@ -21697,7 +21725,7 @@
         "label": "Dog collar",
         "user_label": "Dog collar",
         "identified": true,
-        "room": null
+        "room": "Kitchen"
        }
       },
       {
@@ -21792,7 +21820,7 @@
         "kind": "ble",
         "label": "C4:00:00:00:00:73",
         "identified": false,
-        "room": null
+        "room": "Kitchen"
        }
       },
       {
@@ -21819,7 +21847,7 @@
         "kind": "ble",
         "label": "7A:00:00:00:00:72",
         "identified": false,
-        "room": null
+        "room": "Office"
        }
       },
       {
@@ -21846,7 +21874,7 @@
         "kind": "ble",
         "label": "Galaxy Watch",
         "identified": false,
-        "room": null
+        "room": "Lounge"
        }
       },
       {
@@ -21871,7 +21899,7 @@
         "kind": "ble",
         "label": "EX90",
         "identified": false,
-        "room": null,
+        "room": "Lounge",
         "all_addresses": ["DA:00:00:00:00:51", "DA:00:00:00:00:52"]
        }
       },
@@ -21897,7 +21925,7 @@
         "kind": "ble",
         "label": "EX90",
         "identified": false,
-        "room": null,
+        "room": "Lounge",
         "all_addresses": ["DA:00:00:00:00:51", "DA:00:00:00:00:52"]
        }
       },
@@ -21927,7 +21955,7 @@
         "label": "Keys",
         "user_label": "Keys",
         "identified": true,
-        "room": null,
+        "room": "Kitchen",
         "canonical_id": "D1:11:11:11:11:11",
         "findmy": true,
         "all_addresses": ["D1:11:11:11:11:11", "E2:22:22:22:22:22"]
@@ -21959,7 +21987,7 @@
         "label": "Keys",
         "user_label": "Keys",
         "identified": true,
-        "room": null,
+        "room": "Kitchen",
         "canonical_id": "D1:11:11:11:11:11",
         "findmy": true,
         "all_addresses": ["D1:11:11:11:11:11", "E2:22:22:22:22:22"]
@@ -21989,7 +22017,7 @@
         "kind": "ble",
         "label": "6C:11:22:33:44:66",
         "identified": false,
-        "room": null
+        "room": "Kitchen"
        }
       },
       {
@@ -22016,7 +22044,7 @@
         "kind": "private_ble",
         "label": "Private phone",
         "identified": false,
-        "room": null,
+        "room": "Office",
         "canonical_id": "irk:ec0234a357c8ad05341010a60a397d9b",
         "all_addresses": ["4A:1B:2C:A4:90:BB", "70:81:94:0D:FB:AA"]
        }
@@ -22045,7 +22073,7 @@
         "kind": "private_ble",
         "label": "Private phone",
         "identified": false,
-        "room": null,
+        "room": "Office",
         "canonical_id": "irk:ec0234a357c8ad05341010a60a397d9b",
         "all_addresses": ["4A:1B:2C:A4:90:BB", "70:81:94:0D:FB:AA"]
        }
@@ -22074,7 +22102,7 @@
         "kind": "ibeacon",
         "label": "iBeacon fda50693 (00:00:42)",
         "identified": false,
-        "room": null,
+        "room": "Office",
         "all_addresses": ["C4:00:00:00:00:42"],
         "ibeacon_uuid": "fda50693-a4e2-4fb1-afcf-c6eb07647825",
         "ibeacon_major": 10011,
@@ -22105,7 +22133,7 @@
         "kind": "ibeacon",
         "label": "iBeacon fda50693 (00:00:41)",
         "identified": false,
-        "room": null,
+        "room": "Kitchen",
         "all_addresses": ["C4:00:00:00:00:41"],
         "ibeacon_uuid": "fda50693-a4e2-4fb1-afcf-c6eb07647825",
         "ibeacon_major": 10011,
@@ -22136,7 +22164,7 @@
         "kind": "ibeacon",
         "label": "iBeacon 0a1b2c3d",
         "identified": false,
-        "room": null,
+        "room": "Lounge",
         "all_addresses": ["D6:00:00:00:00:31", "E7:00:00:00:00:32"],
         "ibeacon_uuid": "0a1b2c3d-0000-4000-8000-00000000beef",
         "ibeacon_major": 7,
@@ -22167,7 +22195,7 @@
         "kind": "ibeacon",
         "label": "iBeacon 0a1b2c3d",
         "identified": false,
-        "room": null,
+        "room": "Lounge",
         "all_addresses": ["D6:00:00:00:00:31", "E7:00:00:00:00:32"],
         "ibeacon_uuid": "0a1b2c3d-0000-4000-8000-00000000beef",
         "ibeacon_major": 7,
@@ -22199,7 +22227,7 @@
         "label": "Bike",
         "user_label": "Bike",
         "identified": true,
-        "room": null,
+        "room": "Office",
         "all_addresses": ["C4:00:00:00:00:22"],
         "ibeacon_uuid": "0a1b2c3d-0000-4000-8000-00000000cafe",
         "ibeacon_major": 1,
@@ -22231,7 +22259,7 @@
         "label": "Bike",
         "user_label": "Bike",
         "identified": true,
-        "room": null,
+        "room": "Office",
         "all_addresses": ["C4:00:00:00:00:22"],
         "ibeacon_uuid": "0a1b2c3d-0000-4000-8000-00000000cafe",
         "ibeacon_major": 1,
@@ -22320,7 +22348,7 @@
         "kind": "ble",
         "label": "E6:00:00:00:00:B1",
         "identified": false,
-        "room": null,
+        "room": "Lounge",
         "all_addresses": ["E6:00:00:00:00:B1", "E6:00:00:00:00:B2"]
        }
       },
@@ -22348,7 +22376,7 @@
         "kind": "ble",
         "label": "E6:00:00:00:00:B1",
         "identified": false,
-        "room": null,
+        "room": "Lounge",
         "all_addresses": ["E6:00:00:00:00:B1", "E6:00:00:00:00:B2"]
        }
       },
@@ -22374,7 +22402,7 @@
         "kind": "ble",
         "label": "Lamp left",
         "identified": false,
-        "room": null
+        "room": "Lounge"
        }
       },
       {
@@ -22399,7 +22427,7 @@
         "kind": "ble",
         "label": "Lamp right",
         "identified": false,
-        "room": null
+        "room": "Lounge"
        }
       },
       {
@@ -22426,7 +22454,7 @@
         "kind": "ble",
         "label": "E6:00:00:00:00:B1",
         "identified": false,
-        "room": null,
+        "room": "Lounge",
         "all_addresses": ["E6:00:00:00:00:B1", "E6:00:00:00:00:B2"]
        }
       },
@@ -22454,7 +22482,7 @@
         "kind": "ble",
         "label": "E6:00:00:00:00:B1",
         "identified": false,
-        "room": null,
+        "room": "Lounge",
         "all_addresses": ["E6:00:00:00:00:B1", "E6:00:00:00:00:B2"]
        }
       },
@@ -22482,7 +22510,7 @@
         "kind": "ble",
         "label": "EA:00:00:00:00:C1",
         "identified": false,
-        "room": null,
+        "room": "Office",
         "all_addresses": ["EA:00:00:00:00:C1", "EA:00:00:00:00:C2"]
        }
       },
@@ -22510,7 +22538,7 @@
         "kind": "ble",
         "label": "EA:00:00:00:00:C1",
         "identified": false,
-        "room": null,
+        "room": "Office",
         "all_addresses": ["EA:00:00:00:00:C1", "EA:00:00:00:00:C2"]
        }
       },
@@ -22723,7 +22751,7 @@
         "label": "Keys",
         "user_label": "Keys",
         "identified": true,
-        "room": null,
+        "room": "Kitchen",
         "canonical_id": "D1:11:11:11:11:11",
         "findmy": true,
         "all_addresses": ["D1:11:11:11:11:11", "E2:22:22:22:22:22"]
@@ -22755,7 +22783,7 @@
         "label": "Keys",
         "user_label": "Keys",
         "identified": true,
-        "room": null,
+        "room": "Kitchen",
         "canonical_id": "D1:11:11:11:11:11",
         "findmy": true,
         "all_addresses": ["D1:11:11:11:11:11", "E2:22:22:22:22:22"]
@@ -22785,7 +22813,7 @@
         "kind": "private_ble",
         "label": "Private phone",
         "identified": false,
-        "room": null,
+        "room": "Office",
         "canonical_id": "irk:ec0234a357c8ad05341010a60a397d9b",
         "all_addresses": ["4A:1B:2C:A4:90:BB", "70:81:94:0D:FB:AA"]
        }
@@ -22814,7 +22842,7 @@
         "kind": "private_ble",
         "label": "Private phone",
         "identified": false,
-        "room": null,
+        "room": "Office",
         "canonical_id": "irk:ec0234a357c8ad05341010a60a397d9b",
         "all_addresses": ["4A:1B:2C:A4:90:BB", "70:81:94:0D:FB:AA"]
        }
@@ -22843,7 +22871,7 @@
         "kind": "ibeacon",
         "label": "iBeacon 0a1b2c3d",
         "identified": false,
-        "room": null,
+        "room": "Lounge",
         "all_addresses": ["D6:00:00:00:00:31", "E7:00:00:00:00:32"],
         "ibeacon_uuid": "0a1b2c3d-0000-4000-8000-00000000beef",
         "ibeacon_major": 7,
@@ -23919,6 +23947,7 @@
        "identified": false,
        "linked_entities": [],
        "device": null,
+       "split_from": "ibeacon:fda50693-a4e2-4fb1-afcf-c6eb07647825:10011:19641",
        "device_type": "iBeacon",
        "company_name": null,
        "service_names": [],
@@ -23959,6 +23988,7 @@
        "identified": false,
        "linked_entities": [],
        "device": null,
+       "split_from": "ibeacon:fda50693-a4e2-4fb1-afcf-c6eb07647825:10011:19641",
        "device_type": "iBeacon",
        "company_name": null,
        "service_names": [],
@@ -24918,6 +24948,7 @@
       "identified": false,
       "linked_entities": [],
       "device": null,
+      "split_from": "ibeacon:fda50693-a4e2-4fb1-afcf-c6eb07647825:10011:19641",
       "device_type": "iBeacon",
       "company_name": null,
       "service_names": [],
@@ -24955,6 +24986,7 @@
       "identified": false,
       "linked_entities": [],
       "device": null,
+      "split_from": "ibeacon:fda50693-a4e2-4fb1-afcf-c6eb07647825:10011:19641",
       "device_type": "iBeacon",
       "company_name": null,
       "service_names": [],
@@ -25969,6 +26001,7 @@
         "identified": false,
         "linked_entities": [],
         "device": null,
+        "split_from": "ibeacon:fda50693-a4e2-4fb1-afcf-c6eb07647825:10011:19641",
         "device_type": "iBeacon",
         "company_name": null,
         "service_names": [],
@@ -26006,6 +26039,7 @@
         "identified": false,
         "linked_entities": [],
         "device": null,
+        "split_from": "ibeacon:fda50693-a4e2-4fb1-afcf-c6eb07647825:10011:19641",
         "device_type": "iBeacon",
         "company_name": null,
         "service_names": [],

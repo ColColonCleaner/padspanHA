@@ -62,8 +62,9 @@ export function estateFixture(q){
     rf_barriers_m: BARRIERS,
     scanner_positions_m: SCANNERS, scanners: {},
   };
-  const ago = (min) => new Date(Date.now() - min * 60e3).toISOString();
-  const S = (state, fn, a = {}, min = 60) => ({ state, attributes: { friendly_name: fn, ...a }, last_changed: ago(min), last_updated: ago(min), last_reported: ago(Math.min(min, 3)) });
+  // A sample timestamp: the moment `min` minutes before now, as Home Assistant writes it.
+  const minutesBefore = (min) => new Date(Date.now() - min * 60e3).toISOString();
+  const S = (state, fn, a = {}, min = 60) => ({ state, attributes: { friendly_name: fn, ...a }, last_changed: minutesBefore(min), last_updated: minutesBefore(min), last_reported: minutesBefore(Math.min(min, 3)) });
   const STATES = {};
   for (const [eid, [kind, name, room]] of Object.entries(STATE_OF)) {
     const r = room.toLowerCase().replace(/[^a-z0-9]+/g, "_"), k = steady(eid);
@@ -79,7 +80,7 @@ export function estateFixture(q){
     else if (kind === "garage_door") STATES[eid] = S("off", name, { device_class: "garage_door" }, 240);
     else STATES[eid] = S("off", name, { device_class: kind }, 5 + 60 * k);
   }
-  STATES["sun.sun"] = { state: night ? "below_horizon" : "above_horizon", attributes: { elevation: night ? -20 : 35, azimuth: 200 }, last_changed: ago(30) };
+  STATES["sun.sun"] = { state: night ? "below_horizon" : "above_horizon", attributes: { elevation: night ? -20 : 35, azimuth: 200 }, last_changed: minutesBefore(30) };
   STATES["weather.home"] = S(q.get("sky") || "partlycloudy", "Home", { temperature: 12 });
   const HOUSE3D = { pieces: PIECES };
   return { MODEL, STATES, HOUSE3D, WALKERS, MOTION };

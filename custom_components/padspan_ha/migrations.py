@@ -49,6 +49,7 @@ WORLD_GAUGE = "world_gauge_seed"
 UNMEASURED_PLACEMENTS = "unmeasured_placements"
 TIE_INS_TO_METRES = "tie_ins_to_metres"
 DERIVED_PLACEMENT = "derived_world_placement"
+ORPHAN_PLACEMENTS = "orphan_placements"
 
 # Per-MAP markers for the conversion, beside the per-step ones. A step marker
 # would say "the conversion ran" for a store where half the maps had nothing
@@ -167,7 +168,7 @@ async def async_run_photo_divorce(
     # still get its turn — one shared flag would silently skip it forever.
     todo = {PHOTO_DIVORCE, LIGHTS_TO_METRES, CAL_POINT_FLOORS, BARRIER_IDS,
             AUTOCAL_HYGIENE, SHEAR_SIGN, UNREADABLE_PLACEMENTS, WORLD_GAUGE,
-            UNMEASURED_PLACEMENTS, TIE_INS_TO_METRES, DERIVED_PLACEMENT} - done
+            UNMEASURED_PLACEMENTS, TIE_INS_TO_METRES, DERIVED_PLACEMENT, ORPHAN_PLACEMENTS} - done
     if not todo:
         return {"skipped": True}
     # A step is marked done by the code path that RUNS it, never by the list
@@ -199,6 +200,7 @@ async def async_run_photo_divorce(
         "unmeasured_placed": 0, "tie_ins_converted": 0, "tie_ins_dropped": 0,
         "measured_records_kept": 0,
         "conversion": None, "conversion_backup_id": None,
+        "orphan_placements_dropped": [],
     }
 
     maps_list = _maps_now
@@ -486,6 +488,30 @@ async def async_run_photo_divorce(
                 _c["unplaced"], _c["worst_fidelity_m"], CONVERSION_FIDELITY_M,
                 ", ".join(f"{e['map']} {e['moved_m']} m ({e['winner']})"
                           for e in _c["moved"]) or "none", _bk)
+
+    # 14. A placement whose map is gone (Projects T0389 A226). A map's delete
+    #     scrubbed the calibration points, the traceback and the hidden list,
+    #     and left the map's record in `map_transforms`, where the setup
+    #     status's "the plan has a scale" and Health's Map Transforms and
+    #     Scale Calibration still counted it. The delete now takes it
+    #     (ModelStore.async_forget_map); this takes the ones left before.
+    #
+    #     Only with a maps store that lists at least one map: an empty list
+    #     can be a store that did not load, and then every placement in the
+    #     house would go. The world gauge stays, as the delete leaves it.
+    if ORPHAN_PLACEMENTS in todo and ms is not None and maps_list:
+        try:
+            live = {str(m.get("id")) for m in maps_list if isinstance(m, dict) and m.get("id")}
+            orphans = sorted(mid for mid in (mdl.data.get("map_transforms") or {}) if str(mid) not in live)
+            for mid in orphans:
+                await mdl.async_forget_map(mid)
+            stats["orphan_placements_dropped"] = orphans
+            if orphans:
+                _LOGGER.info("The placements of %d deleted map(s) were removed: %s.",
+                             len(orphans), ", ".join(orphans))
+            ran.add(ORPHAN_PLACEMENTS)
+        except Exception as err:  # never block the rest of the migration
+            _LOGGER.warning("Removing the placements of deleted maps during migration failed: %s", err)
 
     # A step that could not run has not run, so it stays on the todo list and
     # gets another turn next startup. Without a metre anchor there is no world

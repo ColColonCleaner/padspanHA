@@ -10,7 +10,8 @@ is built again only when its device or its state word changed, the header
 only when its counts did, and anything else the table reads from the host (a
 filter, the sort, hidden lights, another map, a setting) builds a new card,
 as before. The result is always what a new card makes. On the poll's update a
-row holding the focused control stays. The Mapping tab's builder keeps nothing.
+row holding the focused control stays. The Mapping tab's builder keeps no table;
+it keeps its map card (Projects T0389 A184), with a new drawing at each rebuild.
 
 The map card above it is kept the same way (buildLightsMapCard with
 host.keepCard): the same card and stage while it is built from the same, the
@@ -65,10 +66,15 @@ def test_only_the_sidebar_keeps_its_table() -> None:
     assert "keepTable" not in _read("views/maps.js")
 
 
-def test_only_the_sidebar_keeps_its_map_card() -> None:
+def test_the_sidebar_and_the_builder_keep_their_map_cards() -> None:
+    """Mapping's builder keeps its card too since Projects T0389 A184, with no patchSvg: each rebuild draws a new
+    drawing into the kept stage, because its wiring adds listeners to the drawing (maps.js _wireLightsBuild, safe to
+    repeat on the stage since A183). tests/js/atlas_keep_builder.mjs runs it."""
     panel = _read("lights_panel.js")
     assert "keepCard: this._cardKeep || (this._cardKeep = {})," in panel
-    assert "keepCard" not in _read("views/maps.js")
+    maps = _read("views/maps.js")
+    assert "keepCard: mapState._atlasKeepCard || (mapState._atlasKeepCard = {})," in maps
+    assert "patchSvg" not in maps
 
 
 def test_only_the_poll_holds_a_focused_row() -> None:

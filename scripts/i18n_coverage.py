@@ -63,7 +63,9 @@ GROUPS: dict[str, tuple[str, ...]] = {
     "calibration": ("views/calibration.js", "views/calibration_results.js", "views/calibration_walk.js"),
     "beacon": ("views/calibration.js#beacon",),
     "screens": ("views/overview.js", "views/location_health.js", "views/whos_where.js", "views/receiver_room.js", "views/map_text.js",
-                "views/follow.js", "views/locate.js", "views/occupancy.js", "views/plan_viewer.js"),
+                "views/follow.js", "views/locate.js", "views/occupancy.js", "views/plan_viewer.js",
+                # The phone list that left the Overview for Settings → Phone Tracking keeps its words here (T0389).
+                "views/phone_card.js"),
     "health": ("views/health.js", "views/diagnostics.js"),
     "devices": ("views/receivers.js", "views/switched_off.js", "views/devices.js", "views/objects.js", "views/device_name.js"),
     "bluetooth": ("views/bluetooth.js",),
@@ -240,6 +242,10 @@ def server_sentences() -> dict[str, Path]:
             elif isinstance(node, ast.Call) and getattr(node.func, "id", getattr(node.func, "attr", "")) == "refusal" \
                     and node.args:
                 said = _whole(node.args[0], local[p], anywhere)   # const.refusal(template, **values)
+            elif isinstance(node, ast.Call) and getattr(node.func, "id", "") == "CaptureError" and len(node.args) >= 2:
+                # ws_capture.CaptureError(code, message): its message is what ws_capture_start sends with
+                # send_error (T0389).
+                said = _whole(node.args[1], local[p], anywhere)
             elif p.name == "ws_diagnostics.py" and isinstance(node, ast.Dict):
                 for k, v in zip(node.keys, node.values):
                     if isinstance(k, ast.Constant) and k.value in CRITIC_FIELDS:

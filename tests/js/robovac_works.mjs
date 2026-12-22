@@ -161,7 +161,7 @@ const btn = (box, label) => all(box, "button").find(b => b.textContent === label
   ctx.state._vacuumImport.open = false;
   const a = all(card, "a").find(x => x.textContent.startsWith("Import its map from"));
   for (const f of (a._listeners.click || []).slice()) await f({ stopPropagation() {}, preventDefault() {}, target: a });
-  check("pick-open-card", ctx.state._vacuumImport.open === true && ctx.renders === 1 && !all(document.body, "div").some(d => d.className === "ps-robovac-card"), ctx.renders);
+  check("pick-open-card", ctx.state._vacuumImport.open === true && ctx.state._vacuumImport.refit !== true && ctx.renders === 1 && !all(document.body, "div").some(d => d.className === "ps-robovac-card"), { renders: ctx.renders, v: ctx.state._vacuumImport });
   // The card's import step hands the block the robot's map camera to read (2026-11-29: the list stayed blank).
   check("pick-camera", ctx.state._vacuumImport.cam === "camera.valetudo_robot_map_data", ctx.state._vacuumImport.cam);
   RC.closeRobovacCard();
@@ -169,6 +169,24 @@ const btn = (box, label) => all(box, "button").find(b => b.textContent === label
   await ticks(10);
   const after = ctx.state._robotPick.box;
   check("pick-card-closed", after.textContent.includes("Through Home Assistant: Valetudo robot") && !btn(after, "Pick it from Home Assistant"), after.textContent);
+}
+
+// Its map moved: the card's re-fit link opens this block with the re-fit asked for (robovac_link.js refitPart).
+{
+  const moved = { ...FIX("status_mqtt_suggest"), rooms: ["Kitchen", "Hall"], map_check: "map_changed" };
+  moved.link = { ...moved.link, map: true };
+  moved.driver = { ...moved.driver, can_run: true };   // Room location shows for a robot that can run
+  const ctx = makeCtx({ vacuum_robot_status: moved });
+  ctx.hass.callWS = async (msg) => { ctx.sent.push(msg); return moved; };
+  await press(btn(draw(ctx), "Open its card"));
+  const card = all(document.body, "div").find(d => d.className === "ps-robovac-card");
+  ctx.state._vacuumImport.open = false;
+  const a = card && all(card, "a").find(x => x.getAttribute("data-robovac") === "refit");
+  const before = ctx.renders;
+  for (const f of ((a && a._listeners.click) || []).slice()) await f({ stopPropagation() {}, preventDefault() {}, target: a });
+  check("pick-refit", !!a && ctx.state._vacuumImport.open === true && ctx.state._vacuumImport.refit === true && ctx.renders > before, { a: !!a, v: ctx.state._vacuumImport, before, renders: ctx.renders, text: card && card.textContent });
+  RC.closeRobovacCard();
+  await ticks(10);
 }
 
 // Picked here: its map camera goes to the block's camera list, unless one was picked there already.

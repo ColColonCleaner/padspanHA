@@ -46,6 +46,9 @@ from .presence_rules import away_timeout_s, calc_distance as _calc_distance, dev
 from .entity_identity import alternates_of, kept_device_info, pick_uid_key, registry_ready, uid_safe
 from .subzones import SubzoneEntityMixin, async_setup_entities as _subzone_entities
 from .quiet_errors import note as _quiet_error
+from .device_detail import own_device_name
+from .instance import INSTANCE_SENSORS, instance_device_info
+from .receiver_beacons import is_receiver_beacon_key
 
 # A PadSpan device names its Bluetooth address as a device connection. Before
 # Home Assistant 2026.8 the device registry matched connections across ALL
@@ -120,7 +123,7 @@ async def async_setup_entry(
         # Only labelled objects can have entities: sorting the whole street
         # every poll was wasted work (issue #91).
         items = sorted(
-            ((k, o) for k, o in coordinator.data.items() if _should_track(o)),
+            ((k, o) for k, o in coordinator.data.items() if _should_track(o, k)),
             key=lambda kv: kv[1].get("age_s") if isinstance(kv[1].get("age_s"), (int, float)) else 999999,
         )
         by_label: dict[str, list[tuple[str, str]]] = {}
@@ -138,7 +141,7 @@ async def async_setup_entry(
             return isinstance(age, (int, float)) and (not isinstance(old_age, (int, float)) or age < old_age)
 
         for key, obj in items:
-            if not _should_track(obj):
+            if not _should_track(obj, key):
                 continue
             label = obj["user_label"]
             if label in label_sensors:
@@ -210,10 +213,47 @@ async def async_setup_entry(
     # ── Sub-zones: who is in each (subzones.py; none unless switched on and added) ──
     await _subzone_entities(hass, entry, async_add_entities, PadSpanSubzoneWhoSensor)
 
+    # ── The PadSpan device's own sensors (instance.py) ──
+    async_add_entities([PadSpanInstanceSensor(hass, entry, *s) for s in INSTANCE_SENSORS])
 
-def _should_track(obj: dict[str, Any]) -> bool:
-    """Only create entities for BLE objects the user has explicitly labelled."""
-    return obj.get("kind") in ("ble", "private_ble", "ibeacon") and bool(obj.get("user_label"))
+
+class PadSpanInstanceSensor(SensorEntity):
+    """One of PadSpan's system values on the PadSpan device (instance.INSTANCE_SENSORS). Home Assistant polls it at
+    the platform's interval (30 s), not at each coordinator update, so the recorder takes few rows."""
+
+    _attr_has_entity_name = True
+    _attr_should_poll = True
+
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry, key: str, name: str, reader: Any,
+                 unit: str | None, icon: str, device_class: str | None) -> None:
+        self.hass = hass
+        self._reader = reader
+        self._attr_unique_id = f"{entry.entry_id}_instance_{key}"
+        self._attr_name = name
+        self._attr_icon = icon
+        self._attr_native_unit_of_measurement = unit
+        if device_class:
+            self._attr_device_class = device_class
+        if unit:
+            self._attr_state_class = SensorStateClass.MEASUREMENT
+        self._attr_device_info = instance_device_info(entry)
+        self._attr_native_value = None
+        self._attr_extra_state_attributes = {}
+
+    @property
+    def unique_id(self) -> str:
+        """As every other sensor of this file gives it, so that code that lists the platform's entities reads it."""
+        return self._attr_unique_id
+
+    async def async_update(self) -> None:
+        self._attr_native_value, self._attr_extra_state_attributes = self._reader(self.hass)
+
+
+def _should_track(obj: dict[str, Any], key: str = "") -> bool:
+    """Only create entities for BLE objects the user has explicitly labelled. A receiver's own beacon gets none: it
+    is an anchor for positioning that the panel hides, by the operator's choice (Projects T0389 A228)."""
+    return (obj.get("kind") in ("ble", "private_ble", "ibeacon") and bool(obj.get("user_label"))
+            and not is_receiver_beacon_key(str(key or obj.get("key") or "")))
 
 
 def _device_uid(obj: dict[str, Any]) -> str:
@@ -270,7 +310,7 @@ class PadSpanAreaSensor(CoordinatorEntity[PresenceCoordinator], SensorEntity):
         super().__init__(coordinator)
         self._key = key
         obj = (coordinator.data or {}).get(key, {})
-        self._init_label = str(obj.get("user_label") or obj.get("name") or key)
+        self._init_label = own_device_name(obj, key)
         self._init_uid = _device_uid(obj) or key
         # Snapshot at creation: unique_id must never follow _key migrations
         self._uid_key = uid_key or _stable_uid_key(coordinator.hass, key, obj)
@@ -283,7 +323,7 @@ class PadSpanAreaSensor(CoordinatorEntity[PresenceCoordinator], SensorEntity):
 
     def _label(self) -> str:
         obj = self._obj
-        return str(obj.get("user_label") or obj.get("name") or self._init_label)
+        return own_device_name(obj, self._init_label)
 
     def _away_after_s(self) -> float:
         """The away timeout. With the things' time set (off by default), that
@@ -419,7 +459,7 @@ class PadSpanDistanceSensor(CoordinatorEntity[PresenceCoordinator], SensorEntity
         super().__init__(coordinator)
         self._key = key
         obj = (coordinator.data or {}).get(key, {})
-        self._init_label = str(obj.get("user_label") or obj.get("name") or key)
+        self._init_label = own_device_name(obj, key)
         self._init_uid = _device_uid(obj) or key
         # Snapshot at creation: unique_id must never follow _key migrations
         self._uid_key = uid_key or _stable_uid_key(coordinator.hass, key, obj)
@@ -430,7 +470,7 @@ class PadSpanDistanceSensor(CoordinatorEntity[PresenceCoordinator], SensorEntity
 
     def _label(self) -> str:
         obj = self._obj
-        return str(obj.get("user_label") or obj.get("name") or self._init_label)
+        return own_device_name(obj, self._init_label)
 
     @property
     def unique_id(self) -> str:
@@ -509,7 +549,7 @@ class PadSpanScannerDistanceSensor(CoordinatorEntity[PresenceCoordinator], Senso
         self._key = key
         self._source = source
         obj = (coordinator.data or {}).get(key, {})
-        self._init_label = str(obj.get("user_label") or obj.get("name") or key)
+        self._init_label = own_device_name(obj, key)
         self._init_uid = _device_uid(obj) or key
         # Snapshot at creation: unique_id must never follow _key migrations
         self._uid_key = uid_key or _stable_uid_key(coordinator.hass, key, obj)
@@ -520,7 +560,7 @@ class PadSpanScannerDistanceSensor(CoordinatorEntity[PresenceCoordinator], Senso
 
     def _label(self) -> str:
         obj = self._obj
-        return str(obj.get("user_label") or obj.get("name") or self._init_label)
+        return own_device_name(obj, self._init_label)
 
     @property
     def unique_id(self) -> str:
@@ -530,7 +570,10 @@ class PadSpanScannerDistanceSensor(CoordinatorEntity[PresenceCoordinator], Senso
 
     @property
     def name(self) -> str:
-        return f"Distance {self._source}"
+        # The receiver's display name (PresenceCoordinator.radio_names), and
+        # its source while no name is known.
+        names = getattr(self.coordinator, "radio_names", None) or {}
+        return f"Distance {names.get(self._source) or self._source}"
 
     @property
     def device_info(self) -> dict[str, Any]:

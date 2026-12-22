@@ -182,6 +182,10 @@ doppelklicken, und **Empfänger hinzufügen** tut dasselbe, aber beides macht ei
 „Receiver N“, der an keinen echten Empfänger gebunden ist, und **Auf die Karte setzen** lässt ihn
 weg.
 
+**Sobald ein Empfänger auf der Karte deines Hauses ist**, ist sein Pin auf einem Grundriss gesperrt.
+Verschieb ihn in **Karten → Aufteilung** oder im ersten Schritt der Kalibrierung, **Positionen der
+Empfänger prüfen**. Der Pin auf jedem Grundriss folgt.
+
 **Oder lass PadSpan es machen.** **Meine Empfänger in ihre Räume setzen** setzt jeden Empfänger,
 dessen Raum einen Umriss hat, in die Mitte dieses Raums, auf der Karte deines Hauses. Es sagt, was
 es platziert hat, was nicht und warum. **Die zuletzt platzierten … rückgängig machen** nimmt sie

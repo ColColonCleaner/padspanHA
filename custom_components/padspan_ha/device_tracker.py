@@ -37,6 +37,8 @@ from .presence_coordinator import PresenceCoordinator
 from .entity_identity import alternates_of, kept_device_info, pick_uid_key, registry_ready, uid_safe
 from .presence_rules import device_away_timeout_s, is_away
 from .quiet_errors import note as _quiet_error
+from .device_detail import own_device_name
+from .receiver_beacons import is_receiver_beacon_key
 
 # HA's own constant, with a literal fallback so an import change upstream
 # cannot silently turn the away state back into "unknown".
@@ -46,6 +48,12 @@ except ImportError:  # pragma: no cover
     STATE_NOT_HOME = "not_home"
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def _labelled(key: str, obj: Any) -> bool:
+    """An object that a tracker may follow: one with a label. A receiver's own beacon gets none: it is an anchor for
+    positioning that the panel hides, by the operator's choice (Projects T0389 A228)."""
+    return isinstance(obj, dict) and bool(obj.get("user_label")) and not is_receiver_beacon_key(str(key or ""))
 
 try:
     from homeassistant.components.device_tracker import SourceType, TrackerEntity
@@ -99,8 +107,7 @@ async def async_setup_entry(
         # Everything below needs a label: sorting the whole street every poll
         # was wasted work (issue #91).
         items = sorted(
-            ((k, o) for k, o in coordinator.data.items()
-             if isinstance(o, dict) and o.get("user_label")),
+            ((k, o) for k, o in coordinator.data.items() if _labelled(k, o)),
             key=lambda kv: kv[1].get("age_s") if isinstance(kv[1].get("age_s"), (int, float)) else 999999,
         )
         for key, obj in items:
@@ -228,7 +235,7 @@ class PadSpanDeviceTracker(CoordinatorEntity["PresenceCoordinator"], TrackerEnti
         # the object).  This prevents device_info from returning empty identifiers
         # if the object temporarily drops out of the coordinator result.
         obj = (coordinator.data or {}).get(key, {})
-        self._init_label = str(obj.get("user_label") or obj.get("name") or key)
+        self._init_label = own_device_name(obj, key)
         self._init_uid = _device_uid(obj) or key
         # Snapshot at creation: unique_id must never follow _key migrations
         self._uid_key = uid_key or _stable_uid_key(coordinator.hass, key, obj)
@@ -241,7 +248,7 @@ class PadSpanDeviceTracker(CoordinatorEntity["PresenceCoordinator"], TrackerEnti
 
     def _label(self) -> str:
         obj = self._obj
-        return str(obj.get("user_label") or obj.get("name") or self._init_label)
+        return own_device_name(obj, self._init_label)
 
     def _away_after_s(self) -> float:
         """The away timeout. With the things' time set (off by default), that

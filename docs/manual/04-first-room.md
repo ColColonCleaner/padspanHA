@@ -46,7 +46,7 @@ also:
 
 - set the area on the device in Home Assistant: **Settings → Devices & services → Devices**, open
   the receiver, edit its area;
-- in PadSpan, on the Overview's **Bluetooth radios** card (Advanced mode), choose **View radios
+- in PadSpan, on the Overview's **Bluetooth receivers** card (Advanced mode), choose **View radios
   list**, then **Assign** beside the receiver (or **Change**, if it has an area already).
 
 A Shelly's Bluetooth scanner is a device of its own in Home Assistant: give that device the area.
@@ -84,8 +84,7 @@ state is the room, an area sensor and distance sensors, and PadSpan follows it.
 1. In the Home Assistant Companion app, open
    **Settings → Companion app → Manage sensors → BLE Transmitter** and switch it on. In the same place, set **Transmit power** to **High** and
    **Advertise mode** to **Low latency**: out of the box it sends too weakly to be heard well.
-2. In PadSpan's Overview, open the **Track Your Phone** card and choose **Track this phone** beside
-   it (in Basic mode the button says **Track**).
+2. In PadSpan's **Settings**, open **Phone Tracking** and choose **Track this phone** beside it.
 
 PadSpan names the phone, follows it, and asks the app to start sending. If the button says
 **Setup**, the sensor isn't on in the app yet; if it says **Enable & Track**, it is switched off in

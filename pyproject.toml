@@ -1,3 +1,5 @@
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
+# No percentage: tests/run_log.py writes a line for each test with its result and its time.
+console_output_style = "classic"

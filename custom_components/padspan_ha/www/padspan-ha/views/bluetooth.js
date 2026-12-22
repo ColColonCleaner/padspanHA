@@ -16,7 +16,7 @@
 // The iPhone setup path (#69), behind iphone_irk_guide; query inherited from
 // our own module URL so the ?b= cache-buster propagates.
 // If it can't load, the page goes on as it always was (the guide reads as off).
-const { deviceName, deviceWhat, listWhat, addressBadge, serviceWords, serviceHow, fillHowKnown } = await import(`./device_name.js${new URL(import.meta.url).search}`);
+const { deviceName, deviceWhat, listWhat, addressBadge, serviceWords, serviceHow, fillHowKnown, nameOfKey } = await import(`./device_name.js${new URL(import.meta.url).search}`);
 // renderCaptureSteps: the IRK Capture ESP32's steps in the phone wizard. personPicker and linkKey: a saved key's
 // name and whose it is, the one way every save does it.
 const { iphoneGuideOn, isApplePhone, renderIphonePath, renderCaptureSteps, phoneConsent, personPicker, linkKey, linkFailedText, irkAdd, alreadyText } =
@@ -28,6 +28,11 @@ const { iphoneGuideOn, isApplePhone, renderIphonePath, renderCaptureSteps, phone
 // the phone wizard ("Track your phone"), one of the first-run screens.
 const { t, tn } = await import(`./i18n.js${new URL(import.meta.url).search}`);
 const { switchedOffLines } = await import(`./switched_off.js${new URL(import.meta.url).search}`);
+const { esc: escHtml } = await import(`./util_html.js${new URL(import.meta.url).search}`);
+// One age format, and ages that count up between redraws (T0389).
+const LT = await import(`./live_time.js${new URL(import.meta.url).search}`);
+const DT = await import(`./data_table.js${new URL(import.meta.url).search}`);
+const { ask } = await import(`./ask.js${new URL(import.meta.url).search}`);
 // Basic's focused views (views/focus.js): Setup's "Track your phone or watch" opens just the phone wizard.
 const FOCUS = await import(`./focus.js${new URL(import.meta.url).search}`);
 // A big crowd's strangers not heard for 15 minutes, for an advert's "Full object details".
@@ -66,6 +71,64 @@ function sigEl(el, rssi, opts) {
 
 // One relative-time formatter. There were two, character-identical, one in
 // each sub-tab; a third would have been written the next time.
+// The Search box's one rule, for every tab: a lower-case `filter` found in the
+// advertisement's names, address, receiver, maker, services or cross-reference,
+// or in the name that the owning object carries. An empty filter matches all.
+export function adMatches(a, objIndex, filter) {
+  if (!filter) return true;
+  if (!a) return false;
+  const xr = a._xref || {};
+  const _o = (objIndex && objIndex.get(String(a.address || "").toUpperCase())) || a;
+  const hay = `${_o.best_name || ""} ${_o.user_label || ""} ${_o.what_it_is || ""} ${a.name || ""} ${a.address || ""} ${a.source || ""} ${a.company_name || ""} ${a.device_type || ""} ${a.auto_class || ""} ${(a.service_names||[]).join(" ")} ${xr.label || ""} ${xr.kind || ""} ${xr.room || ""} ${xr.canonical_id || ""} ${xr.ibeacon_uuid || ""}`.toLowerCase();
+  return hay.includes(filter);
+}
+
+// The receivers that a search keeps: those whose display name, name, source or
+// area holds the filter, and those that hear an advertisement that matches it.
+export function scannerMatches(radios, ads, objIndex, filter) {
+  if (!filter) return radios || [];
+  const hearing = new Set();
+  for (const a of ads || []) if (a && a.source && adMatches(a, objIndex, filter)) hearing.add(String(a.source));
+  return (radios || []).filter(r => {
+    const src = String(r.source || "");
+    const own = `${r.display_name || ""} ${r.name || ""} ${src} ${r.area_name || ""}`.toLowerCase();
+    return own.includes(filter) || hearing.has(src);
+  });
+}
+
+// A text box that rebuilds the page at each key keeps its focus and its cursor.
+// The rebuild replaces the element, so the new element marked data-keep-focus=<key>
+// takes the focus back, as ai_wizard.js rerenderKeep does (T0389). A user action
+// renders at once (panel.js _scheduleRender), so the new element exists on return.
+export function keepTyping(e, key, render) {
+  const box = e && e.target;
+  const root = box && box.getRootNode ? box.getRootNode() : null;
+  let pos = null;
+  try { if (typeof box.selectionStart === "number") pos = [box.selectionStart, box.selectionEnd]; } catch (_) { pos = null; }
+  render();
+  if (!root || !root.querySelector) return;
+  const next = root.querySelector(`[data-keep-focus="${key}"]`);
+  if (!next || next === box || !next.focus) return;
+  next.focus();
+  try { if (pos && next.setSelectionRange) next.setSelectionRange(pos[0], pos[1]); } catch (_) { /* a number box has no selection */ }
+}
+
+// One receiver's advertisements in the current snapshot, one row for each address (its strongest), heard in the
+// last 30 s: what Find the one in your hand compares, read at each call (T0389).
+export function freshAdsOf(ctx, src) {
+  const snap = (ctx && ctx.state && ctx.state.live && ctx.state.live.snapshot) || {};
+  const ads = (snap.ble && Array.isArray(snap.ble.advertisements)) ? snap.ble.advertisements : [];
+  const best = new Map();
+  for (const a of ads) {
+    if (!a || String(a.source || "") !== String(src || "")) continue;
+    const addr = String(a.address || "").toUpperCase();
+    if (!addr) continue;
+    const prev = best.get(addr);
+    if (!prev || (a.rssi || -200) > (prev.rssi || -200)) best.set(addr, a);
+  }
+  return [...best.values()].filter(a => (a.age_s ?? 0) <= 30);
+}
+
 // "Find the one in my hand": what got louder at one receiver since Start.
 // base: {ADDR: rssi} when Start was pressed; ads: one row per address now.
 // An address not heard at Start counts from -100. Strongest jump first; only
@@ -104,19 +167,6 @@ export function holdNearRank(base, ads, mode = "louder") {
   return out.slice(0, HOLD_MAX);
 }
 
-export function btAgo(sec) {
-  const v = Number(sec);
-  if (!isFinite(v)) return "\u2014";
-  if (v < 1) return t("just now");
-  if (v < 60) return `${Math.round(v)}s`;
-  const m = Math.floor(v / 60);
-  if (m < 60) return `${m}m ${Math.round(v - m * 60)}s`;
-  const h = Math.floor(m / 60);
-  if (h < 24) return `${h}h ${m % 60}m`;
-  const d = Math.floor(h / 24);
-  return `${d}d ${h % 24}h`;
-}
-
 // A chip. tone ∈ good | ok | bad | info | violet | accent | mono | sid | quiet
 // How a device's maker is known (ble_enrichment.enrich_object, apply_address_maker).
 // The words in the panel's language: functions, read when drawn.
@@ -137,7 +187,7 @@ function chip(el, text, tone, title) {
 // so a device missing from the list is explained. null when off or none hidden.
 export function quietHiddenNote(el, quietOn, hidden) {
   if (!quietOn || !(hidden > 0)) return null;
-  return el("span", { class: "muted", style: "font-size:11px;color:#64748b;white-space:nowrap" }, t("{n} hidden (quiet mode)", { n: hidden }));
+  return el("span", { class: "muted", style: "font-size:11px;color:var(--ps-faint);white-space:nowrap" }, t("{n} hidden (quiet mode)", { n: hidden }));
 }
 
 function emptyState(el, mark, title, hint) {
@@ -249,12 +299,7 @@ export function render(ctx) {
     .filter(a => {
       if (!a) return false;
       if (sourceSel !== "all" && String(a.source || "") !== sourceSel) return false;
-      if (!filter) return true;
-      // Concatenate all searchable fields into one haystack string for substring match
-      const xr = a._xref || {};
-      const _o = objIndex.get(String(a.address || "").toUpperCase()) || a;
-      const hay = `${_o.best_name || ""} ${_o.what_it_is || ""} ${a.name || ""} ${a.address || ""} ${a.source || ""} ${a.company_name || ""} ${a.device_type || ""} ${a.auto_class || ""} ${(a.service_names||[]).join(" ")} ${xr.label || ""} ${xr.kind || ""} ${xr.room || ""} ${xr.canonical_id || ""} ${xr.ibeacon_uuid || ""}`.toLowerCase();
-      return hay.includes(filter);
+      return adMatches(a, objIndex, filter);
     })
     .slice(0, maxItems);
 
@@ -307,17 +352,17 @@ export function render(ctx) {
         ctx.helpers.helpBtn("bluetooth_overview"),
       ]),
       el("div", { class: "bt-head-sub" },
-        t("Every scanner this install can see, and every advertisement they have heard recently.")),
+        t("Every receiver this install can see, and every advertisement they have heard recently.")),
     ]),
     el("div", { class: "bt-kpis" }, [
-      stat(radios.length, t("Scanners"), { title: t("BLE scanners reporting to this install") }),
+      stat(radios.length, t("Receivers"), { title: t("BLE receivers reporting to this install") }),
       // Active vs passive. ACTIVE transmits — it sends SCAN_REQ and reads the
       // SCAN_RSP that comes back; PASSIVE only listens. Read from `scan_mode`,
       // which bleak-esphome sets from the proxy's own firmware state report.
       // "auto" is shown separately rather than folded in: HA promotes an auto
       // scanner to active in short windows, so it is neither one nor the other.
       stat(_scanModeLabel(radios), t("Active / passive"),
-        { title: t("Active radios transmit scan requests and read the replies; passive radios only listen. Set per device in Settings → Devices & Services → ESPHome → Configure → Bluetooth scanning mode.") }),
+        { title: t("Active receivers transmit scan requests and read the replies; passive receivers only listen. Set per device in Settings → Devices & Services → ESPHome → Configure → Bluetooth scanning mode.") }),
       stat(adsAll.length, t("Recent ads"), { title: t("Advertisements in the current window") }),
       stat(diag.unique_cached || 0, t("Unique MACs"), { title: t("Distinct addresses cached") }),
       stat(_res.irk_devices || 0, t("Private BLE IRKs"),
@@ -423,20 +468,19 @@ export function render(ctx) {
       if (st.devices && st.devices.length > 0) {
         detail.appendChild(el("div", { class: "bt-kv-title", style: "margin-top:0" },
           t("Registered IRK devices ({n})", { n: st.devices.length })));
-        const tbl = el("table", { class: "table" });
-        const thead = el("tr", {});
-        for (const h of [t("Name"), t("Canonical ID"), t("Source")]) thead.appendChild(el("th", {}, h));
-        tbl.appendChild(el("thead", {}, thead));
-        const tb = el("tbody");
-        for (const d of st.devices) {
-          const tr = el("tr", {});
-          tr.appendChild(el("td", { style: "font-weight:700" }, d.name || "?"));
-          tr.appendChild(el("td", { class: "bt-adv-sub", style: "white-space:normal;word-break:break-all" }, d.canonical_id || ""));
-          tr.appendChild(el("td", { class: "muted" }, d.source || ""));
-          tb.appendChild(tr);
-        }
-        tbl.appendChild(tb);
-        detail.appendChild(tbl);
+        // By name (views/data_table.js, T0389).
+        detail.appendChild(el("div", { class: "table-scroll" }, DT.sortableTable({ el, id: "bluetooth-irk-devices",
+          rows: st.devices, defaultSort: { key: "name", dir: "asc" },
+          row: (d) => el("tr", {}, [
+            el("td", { style: "font-weight:700" }, d.name || "?"),
+            el("td", { class: "bt-adv-sub", style: "white-space:normal;word-break:break-all" }, d.canonical_id || ""),
+            el("td", { class: "muted" }, d.source || ""),
+          ]),
+          columns: [
+            { key: "name", label: t("Name"), get: (d) => d.name || "" },
+            { key: "id", label: t("Canonical ID"), get: (d) => d.canonical_id || "" },
+            { key: "source", label: t("Source"), get: (d) => d.source || "" },
+          ] })));
       } else {
         detail.appendChild(el("div", { class: "muted", style: "font-size:12px;margin-bottom:8px" },
           t("No IRK registered. Phones and watches change their address every ~15 minutes; without the key, each change looks like a new device.")));
@@ -510,7 +554,8 @@ export function render(ctx) {
             const rmBtn = el("button", { class: "btn tiny bt-btn-danger" }, t("Remove"));
             rmBtn.addEventListener("click", async (ev) => {
               ev.stopPropagation();
-              if (!confirm(t("Remove IRK for {name}?", { name: d.name }))) return;
+              if (!(await ask(ctx, { title: t("Remove"), yes: t("Remove"), danger: true,
+                text: t("Remove IRK for {name}?", { name: d.name }) }))) return;
               const hex = (d.canonical_id || "").replace("irk:", "");
               await ctx.actions.wsCall("padspan_ha/irk_remove", { irk_hex: hex });
               ctx.state._pbleStatus = null;
@@ -528,7 +573,7 @@ export function render(ctx) {
       // ── How to find IRK ──
       detail.appendChild(el("div", { class: "muted", style: "font-size:12px;margin-top:10px;line-height:1.6" }, [
         el("div", { class: "bt-kv-title", style: "margin-top:0;border:none;padding:0" }, t("Where to find the IRK")),
-        el("div", {}, t("Android: no key needed. Switch on the Companion app's BLE Transmitter (Settings \u2192 Companion App \u2192 Manage Sensors) and track the phone from Overview \u2192 Track Your Phone.")),
+        el("div", {}, t("Android: no key needed. Switch on the Companion app's BLE Transmitter (Settings → Companion App → Manage Sensors) and track the phone from Settings → Phone Tracking.")),
         el("div", {}, [
           el("span", {}, t("Apple: IRK is shared via Bluetooth pairing. ")),
           el("a", { href: "https://community.home-assistant.io/t/private-ble-device-apple-devices/546810", target: "_blank", rel: "noopener", class: "bt-link" }, t("Apple IRK guide")),
@@ -566,7 +611,7 @@ export function render(ctx) {
           el("div", { class: "bt-notice-body" }, [
             el("div", { class: "bt-notice-title" }, t("The Bluetooth feed looks unhealthy")),
             el("div", { class: "bt-notice-sub" },
-              t("Usually the HA Bluetooth integration is not enabled, or the scanner API callback failed. The page still renders; the data may be empty.")),
+              t("Usually the HA Bluetooth integration is not enabled, or the receiver API callback failed. The page still renders; the data may be empty.")),
           ]),
           el("pre", { class: "pre", style: "width:100%;margin:8px 0 0" }, JSON.stringify(diag, null, 2)),
         ])
@@ -593,7 +638,7 @@ export function render(ctx) {
   const tabs = el("div", { class: "bt-seg", role: "tablist" }, [
     tabButton("visualization", t("Visualisation")),
     tabButton("monitor", t("Advertisements")),
-    tabButton("scanners", t("Scanners")),
+    tabButton("scanners", t("Receivers")),
     tabButton("irk_panel", t("IRK Manager")),
     tabButton("esphome_configs", t("ESPHome Configs")),
   ]);
@@ -605,11 +650,12 @@ export function render(ctx) {
       el("div", { class: "label" }, t("Search")),
       el("input", {
         class: "input",
-        placeholder: t("Name, address or scanner…"),
+        placeholder: t("Name, address or receiver…"),
         value: ctx.state.btFilter,
+        "data-keep-focus": "search",
         oninput: e => {
           ctx.state.btFilter = e.target.value;
-          ctx.actions.renderRooms();
+          keepTyping(e, "search", () => ctx.actions.renderRooms());
         },
       }),
     ]),
@@ -624,7 +670,7 @@ export function render(ctx) {
             ctx.actions.renderRooms();
           },
         },
-        sources.map(s => el("option", { value: s, ...(s === sourceSel ? { selected: "selected" } : {}) }, s === "all" ? t("All scanners") : s))
+        sources.map(s => el("option", { value: s, ...(s === sourceSel ? { selected: "selected" } : {}) }, s === "all" ? t("All receivers") : s))
       ),
     ]),
     el("div", { class: "field", style: "flex:0 0 90px" }, [
@@ -635,9 +681,10 @@ export function render(ctx) {
         min: 10,
         max: 1000,
         value: String(ctx.state.btMax),
+        "data-keep-focus": "max",
         oninput: e => {
           ctx.state.btMax = e.target.value;
-          ctx.actions.renderRooms();
+          keepTyping(e, "max", () => ctx.actions.renderRooms());
         },
       }),
     ]),
@@ -663,7 +710,7 @@ export function render(ctx) {
     const out = el("div", { id: "bluetooth" }, [header, privateBleCard, diagCard, bleDiagCard, tabs, body]);
     return out;
   } else if (ctx.state.btTab === "scanners") {
-    body = renderScanners(ctx, radios, sources, adsAll);
+    body = renderScanners(ctx, radios, sources, adsAll, objIndex, filter);
   } else if (ctx.state.btTab === "monitor") {
     body = renderMonitor(ctx, ads, radios, objIndex);
   } else {
@@ -691,7 +738,7 @@ function _scanModeLabel(radios) {
 }
 
 
-function renderScanners(ctx, radios, sources, adsAll) {
+function renderScanners(ctx, radios, sources, adsAll, objIndex, filter = "") {
   const { el, radioShortId } = ctx.helpers;
   const snap = (ctx.state.live && ctx.state.live.snapshot) || null;
   const scannerOffsets = (snap && snap.scanner_offsets) || (ctx.state.settings && ctx.state.settings.scanner_offsets) || {};
@@ -700,8 +747,8 @@ function renderScanners(ctx, radios, sources, adsAll) {
     Array.isArray(ctx.state.settings?.excluded_scanners) ? ctx.state.settings.excluded_scanners : []);
 
   if (!radios.length) {
-    return emptyState(el, "\u25CC", t("No scanners reported"),
-      t("If you expected scanners, check that Settings \u2192 Devices & services \u2192 Bluetooth is enabled in Home Assistant, and that your ESPHome proxies are online."));
+    return emptyState(el, "\u25CC", t("No receivers reported"),
+      t("If you expected receivers, check that Settings \u2192 Devices & services \u2192 Bluetooth is enabled in Home Assistant, and that your ESPHome proxies are online."));
   }
 
   const row = r => {
@@ -715,7 +762,7 @@ function renderScanners(ctx, radios, sources, adsAll) {
 
     const nameRow = el("div", { style: "display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0" }, [
       sid ? chip(el, sid, "sid", (name ? name + " \u00b7 " : "") + src) : null,
-      el("div", { class: "bt-scanner-name" }, name || src || t("Scanner")),
+      el("div", { class: "bt-scanner-name" }, name || src || t("Receiver")),
       r.lost     ? chip(el, t("lost"), "ok", t("Not heard from recently")) : null,
       r.disabled ? chip(el, t("disabled"), "violet") : null,
       excludedSrcs.has(src)
@@ -735,7 +782,7 @@ function renderScanners(ctx, radios, sources, adsAll) {
     const offsetInput = el("input", {
       type: "number", min: "-20", max: "20", step: "1",
       value: String(currentOffset),
-      title: t("RSSI offset in dBm — positive = scanner reads weaker than reality; negative = reads stronger"),
+      title: t("RSSI offset in dBm — positive = receiver reads weaker than reality; negative = reads stronger"),
       "aria-label": t("RSSI offset in dBm"),
     });
     const offsetSaveBtn = el("button", { class: "btn tiny" }, t("Set"));
@@ -753,7 +800,7 @@ function renderScanners(ctx, radios, sources, adsAll) {
       offsetInput,
       el("span", { class: "muted", style: "font-size:10px" }, "dBm"),
       offsetSaveBtn,
-      currentOffset !== 0 ? el("span", { class: "badge", style: "font-size:10px;background:#1a3a2a;color:#52b788" }, t("{db} dBm active", { db: `${currentOffset > 0 ? "+" : ""}${currentOffset}` })) : null,
+      currentOffset !== 0 ? el("span", { class: "badge", style: "font-size:10px;background:var(--ps-moss);color:var(--ps-text-accent)" }, t("{db} dBm active", { db: `${currentOffset > 0 ? "+" : ""}${currentOffset}` })) : null,
     ].filter(Boolean));
 
     // ── Exclude from positioning (issue #59) ────────────────────────────────
@@ -826,7 +873,7 @@ function renderScanners(ctx, radios, sources, adsAll) {
       const rb = document.createElement("button");
       rb.className = "btn tiny bt-btn-danger";
       rb.textContent = t("Reset");
-      rb.title = t("Clear all stored data for this radio (calibration, placement, offsets, fingerprints)");
+      rb.title = t("Clear all stored data for this receiver (calibration, placement, offsets, fingerprints)");
       rb.addEventListener("click", (ev) => {
         ev.stopPropagation();
         resetWrap.innerHTML = "";
@@ -855,7 +902,7 @@ function renderScanners(ctx, radios, sources, adsAll) {
             if (sm.calibration?.readings_removed) parts.push(t("{n} cal reading(s)", { n: sm.calibration.readings_removed }));
             if (sm.adaptive?.room_pairs_removed) parts.push(t("{n} fingerprint(s)", { n: sm.adaptive.room_pairs_removed }));
             if (sm.settings?.offset_cleared) parts.push(t("offset cleared"));
-            ctx.toast(parts.length ? t("Radio reset: {what}", { what: parts.join(", ") }) : t("Radio reset"));
+            ctx.toast(parts.length ? t("Receiver reset: {what}", { what: parts.join(", ") }) : t("Receiver reset"));
             ctx.actions.renderRooms();
           } catch (e) {
             ctx.toast(t("Reset failed: {why}", { why: ctx.helpers.errorText(e) }), true);
@@ -948,7 +995,7 @@ function renderScanners(ctx, radios, sources, adsAll) {
       // Agreement is a proportion, so it is drawn as one: a filled track says
       // "how much" at a glance, and the numbers stay for the people who want them.
       healthBadge = el("div", { class: "bt-health", title:
-        t("How often this scanner agrees with the consensus room. Low agreement means placement, antenna or offset needs attention.") }, [
+        t("How often this receiver agrees with the consensus room. Low agreement means placement, antenna or offset needs attention.") }, [
         el("span", { class: "bt-health-dot", style: `background:${hColor}` }, ""),
         el("span", { style: `color:${hColor};font-weight:700` }, hLabel),
         el("span", { class: "bt-health-track" },
@@ -1004,7 +1051,7 @@ function renderScanners(ctx, radios, sources, adsAll) {
       ].filter(Boolean)),
     ]);
     div.style.cursor = "pointer";
-    div.title = t("Click to see devices heard by this scanner");
+    div.title = t("Click to see devices heard by this receiver");
     return div;
   };
 
@@ -1017,7 +1064,14 @@ function renderScanners(ctx, radios, sources, adsAll) {
   // Selected scanner gets a green left border highlight.
   // Clicks on buttons/inputs (offset, reset) are excluded from selection.
   const scannerListEl = el("div", { class: "bt-list list-scroll", style: "max-height:78vh" });
-  for (const r of radios) {
+  // The Search box: a receiver shows when its own name, source or area holds the
+  // text, or when it hears an advertisement that matches (T0389).
+  const shownRadios = scannerMatches(radios, adsAll, objIndex, filter);
+  if (filter) {
+    scannerListEl.appendChild(el("div", { class: "muted", style: "font-size:11px;margin:0 0 6px" },
+      t("{n} of {total} receivers match the search", { n: shownRadios.length, total: radios.length })));
+  }
+  for (const r of shownRadios) {
     const rowEl = row(r);
     const src = String(r.source || "");
     // A class, so the selected state is one rule in the stylesheet (an accent
@@ -1056,13 +1110,13 @@ function renderScanners(ctx, radios, sources, adsAll) {
   }
   const uniqueAds = [...addrMap.values()].sort((a, b) => (b.rssi || -200) - (a.rssi || -200));
 
-  // One relative-time formatter for the whole view (top of this file).
-  const fmtAgo = btAgo;
+  // The one age format (views/live_time.js, T0389).
+  const fmtAgo = LT.formatAge;
 
   // Quiet mode: only show devices the user has labeled, identified, or is following.
   // Hides the flood of unknown BLE advertisements for a cleaner view.
   const _quietMode = !!(ctx.state.settings && ctx.state.settings.quiet_mode);
-  const _filteredAds = _quietMode
+  const _quietAds = _quietMode
     ? uniqueAds.filter(a => {
         const addr = (a.address || "").toUpperCase();
         const obj = objByAddr.get(addr);
@@ -1071,11 +1125,14 @@ function renderScanners(ctx, radios, sources, adsAll) {
         return false;
       })
     : uniqueAds;
+  // The Search box narrows this receiver's list too (T0389). Find the one in your
+  // hand reads uniqueAds, so a search never hides the device being held up.
+  const _filteredAds = filter ? _quietAds.filter(a => adMatches(a, objByAddr, filter)) : _quietAds;
 
   // Find the one in my hand: a baseline of this receiver's readings at Start,
   // then what jumped since. Fresh ads only (a device just held up is fresh).
   const hold = ctx.state._holdNear && ctx.state._holdNear.src === selSrc ? ctx.state._holdNear : null;
-  const freshAds = uniqueAds.filter(a => (a.age_s ?? 0) <= 30);
+  const freshAds = freshAdsOf(ctx, selSrc);
   const holdMode = ctx.state._holdMode === "quieter" ? "quieter" : "louder";
   const holdRows = hold ? holdNearRank(hold.base, freshAds, hold.mode || "louder") : null;
   if (hold && holdRows.length && !hold.found) {
@@ -1083,8 +1140,10 @@ function renderScanners(ctx, radios, sources, adsAll) {
     if (ctx.actions.telemetryEvent) ctx.actions.telemetryEvent("hold_near_found");
   }
   const startHold = () => {
+    // The baseline is the snapshot at the click, not the list as this page drew it: a page drawn minutes ago gave
+    // a baseline that the first redraw already beat, so every device listed at once (T0389).
     const base = {};
-    for (const a of freshAds) base[String(a.address || "").toUpperCase()] = a.rssi;
+    for (const a of freshAdsOf(ctx, selSrc)) base[String(a.address || "").toUpperCase()] = a.rssi;
     ctx.state._holdNear = { src: selSrc, at: Date.now(), base, mode: holdMode };
     if (ctx.actions.telemetryEvent) ctx.actions.telemetryEvent("hold_near_started");
     ctx.actions.renderRooms();
@@ -1101,9 +1160,9 @@ function renderScanners(ctx, radios, sources, adsAll) {
   detailCard.appendChild(el("div", { class: "bt-panel-head" }, [
     _sid ? chip(el, _sid, "sid", selSrc) : null,
     el("div", { class: "bt-panel-title", style: "font-size:14px" }, selName),
-    el("div", { class: "bt-panel-sub" }, t("Everything this scanner can hear, strongest first.")),
+    el("div", { class: "bt-panel-sub" }, t("Everything this receiver can hear, strongest first.")),
     chip(el, `${_filteredAds.length} ${_quietMode ? "tracked" : "devices"}`, "quiet"),
-    quietHiddenNote(el, _quietMode, uniqueAds.length - _filteredAds.length),
+    quietHiddenNote(el, _quietMode, uniqueAds.length - _quietAds.length),
   ].filter(Boolean)));
 
   const holdBox = el("div", { class: "bt-hold", style: "margin:6px 0 10px;padding:8px 10px;border-radius:8px;background:rgba(82,183,136,.08);font-size:12px;line-height:1.45" });
@@ -1117,14 +1176,19 @@ function renderScanners(ctx, radios, sources, adsAll) {
         : t("Keep the device near this receiver and press Start. Then hide it in a metal bin or a saucepan with a lid for about 20 seconds. Whatever went quiet comes up here, ready to tag. Good for checking a guess too."),
     ]));
     holdBox.appendChild(el("div", { style: "margin-top:6px;display:flex;gap:6px;align-items:center;flex-wrap:wrap" }, [
-      el("span", { style: "color:#94a3b8" }, t("Find what got:")), modeBtn("louder", t("Louder")), modeBtn("quieter", t("Quieter")),
+      el("span", { style: "color:var(--ps-muted)" }, t("Find what got:")), modeBtn("louder", t("Louder")), modeBtn("quieter", t("Quieter")),
       el("button", { class: "btn tiny", onclick: startHold, style: "margin-left:6px" }, t("Start")),
     ]));
   } else {
     const secs = Math.round((Date.now() - hold.at) / 1000);
+    // One heading in every state: the time since Start, counting each second (views/live_time.js), and what was
+    // found so far. It switched between five headings, and only one of them held a time, fixed at draw time (T0389).
+    const found = holdRows.length
+      ? (hold.mode === "quieter" ? tn(holdRows.length, "{n} device went quiet", "{n} devices went quiet")
+                                 : tn(holdRows.length, "{n} device got louder", "{n} devices got louder"))
+      : t("nothing yet");
     holdBox.appendChild(el("div", { style: "display:flex;align-items:center;gap:8px;flex-wrap:wrap" }, [
-      el("b", {}, holdRows.length ? (hold.mode === "quieter" ? t("Went quiet since Start:") : t("Got louder since Start:"))
-        : (secs < 20 ? t("Listening… {s} s", { s: secs }) : (hold.mode === "quieter" ? t("Nothing went quiet yet") : t("Nothing got louder yet")))),
+      el("b", { "data-hold-heading": "" }, [LT.liveAge(hold.at, t("Listening… {age}")), el("span", { style: "font-weight:400;color:var(--ps-muted)" }, " · " + found)]),
       el("button", { class: "btn tiny", onclick: startHold }, t("Start again")),
       el("button", { class: "btn tiny", onclick: stopHold }, t("Done")),
     ]));
@@ -1134,31 +1198,34 @@ function renderScanners(ctx, radios, sources, adsAll) {
       const label = obj ? deviceName(obj, addr) : deviceName(r.ad, addr);
       holdBox.appendChild(el("div", { style: "display:flex;align-items:center;gap:8px;margin-top:4px" }, [
         el("span", { style: "flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" }, label),
-        el("span", { style: "color:#52b788;white-space:nowrap" }, r.gone ? t("gone quiet") : r.fresh ? t("new") : `${r.jump > 0 ? "+" : ""}${Math.round(r.jump)} dB`),
+        el("span", { style: "color:var(--ps-text-accent);white-space:nowrap" }, r.gone ? t("gone quiet") : r.fresh ? t("new") : `${r.jump > 0 ? "+" : ""}${Math.round(r.jump)} dB`),
         r.ad.rssi != null ? sigEl(el, r.ad.rssi) : null,
         el("button", { class: "btn tiny", onclick: () => {
           if (ctx.actions.telemetryEvent) ctx.actions.telemetryEvent("hold_near_tagged");
           ctx.actions.tagObjectPrompt(tagAddrOf(obj, addr), obj && obj.user_label || "");
         } },
-          obj && obj.user_label ? t("Relabel") : t("Tag")),
+          obj && obj.user_label ? t("Relabel") : t("Add label")),
       ]));
     }
     if (!holdRows.length && secs >= 20) {
-      holdBox.appendChild(el("div", { style: "margin-top:4px;color:#94a3b8" },
+      holdBox.appendChild(el("div", { style: "margin-top:4px;color:var(--ps-muted)" },
         t("Readings here are smoothed over about 15 seconds, so give it a little longer. Most TV and air-conditioner remotes are infrared and send no Bluetooth at all, so they never show up.")));
     }
   }
   detailCard.appendChild(holdBox);
 
-  if (!_filteredAds.length) {
+  if (!_filteredAds.length && filter && _quietAds.length) {
+    detailCard.appendChild(emptyState(el, "\u25CC", t("No device here matches the search"),
+      t("This receiver hears {n} devices, and none of them matches the Search box.", { n: _quietAds.length })));
+  } else if (!_filteredAds.length) {
     detailCard.appendChild(emptyState(el, "\u25CC",
       _quietMode ? t("No tracked devices here") : t("Nothing heard yet"),
       _quietMode
         ? t("Quiet mode only shows devices you have labelled, identified or followed.")
-        : t("This scanner has not reported an advertisement in the current window.")));
+        : t("This receiver has not reported an advertisement in the current window.")));
   } else {
-    const tbody = el("tbody");
-    for (const a of _filteredAds) {
+    // One row for each advertisement this receiver hears, strongest first (views/data_table.js, T0389).
+    const adRows = _filteredAds.map((a) => {
       const addr = (a.address || "").toUpperCase();
       const obj = objByAddr.get(addr);
       const displayName = obj ? deviceName(obj, addr) : deviceName(a, addr);
@@ -1167,7 +1234,9 @@ function renderScanners(ctx, radios, sources, adsAll) {
       const kindLabel = obj ? (obj.findmy ? "Find My" : obj.kind === "private_ble" ? "Private BLE" : obj.kind === "ibeacon" ? "iBeacon" : obj.identified ? "BLE" : "BLE?") : "";
       const kindTone = obj ? (obj.kind === "private_ble" ? "info" : obj.kind === "ibeacon" ? "ok"
                             : obj.identified ? "violet" : "quiet") : "quiet";
-
+      return { a, addr, obj, displayName, kindLabel, kindTone };
+    });
+    const adRow = ({ a, addr, obj, displayName, kindLabel, kindTone }) => {
       const tr = el("tr", { style: "cursor:pointer" }, [
         el("td", { style: "max-width:220px" }, [
           el("div", { class: "bt-adv-name" }, displayName),
@@ -1177,24 +1246,28 @@ function renderScanners(ctx, radios, sources, adsAll) {
         // The same meter the advertisement rows use — one reading of "signal"
         // across the view, instead of a percentage bar here and a pill there.
         el("td", { style: "white-space:nowrap" }, sigEl(el, a.rssi)),
-        el("td", { class: "bt-age", style: "text-align:left" }, fmtAgo(a.age_s)),
+        el("td", { class: "bt-age", style: "text-align:left" }, LT.liveAgeOf(ctx, a.age_s)),
       ]);
       if (obj) {
         tr.addEventListener("click", () => ctx.actions.showObjectDetail(obj));
       }
-      tbody.appendChild(tr);
-    }
-    detailCard.appendChild(el("table", { class: "table" }, [
-      el("thead", {}, el("tr", {}, [el("th",{},t("Device")), el("th",{},t("Kind")), el("th",{},t("Signal")), el("th",{},t("Age"))])),
-      tbody,
-    ]));
+      return tr;
+    };
+    detailCard.appendChild(el("div", { class: "table-scroll" }, DT.sortableTable({ el, id: "bluetooth-receiver-hears",
+      rows: adRows, row: adRow, defaultSort: { key: "signal", dir: "desc" },
+      columns: [
+        { key: "device", label: t("Device"), get: (r) => r.displayName },
+        { key: "kind", label: t("Kind"), get: (r) => r.kindLabel },
+        { key: "signal", label: t("Signal"), get: (r) => r.a.rssi, type: "num", first: "desc" },
+        { key: "age", label: t("Age"), get: (r) => r.a.age_s, type: "num", first: "asc" },
+      ] })));
   }
 
   return el("div", { class: "grid-2" }, [
     el("div", { class: "bt-panel" }, [
       el("div", { class: "bt-panel-head" }, [
-        el("div", { class: "bt-panel-title" }, t("Scanners")),
-        el("div", { class: "bt-panel-sub" }, t("Pick one to see what it hears. Each row carries that scanner's own controls.")),
+        el("div", { class: "bt-panel-title" }, t("Receivers")),
+        el("div", { class: "bt-panel-sub" }, t("Pick one to see what it hears. Each row carries that receiver's own controls.")),
         chip(el, `${radios.length}`, "quiet"),
         ctx.actions.openReceivers && (!ctx.actions.canOpen || ctx.actions.canOpen("receivers")) ? el("button", { class: "btn tiny", "data-all-receivers": "bluetooth", onclick: () => ctx.actions.openReceivers() }, t("All receivers")) : null,
       ].filter(Boolean)),
@@ -1219,14 +1292,14 @@ function renderMonitor(ctx, ads, radios, objIndex) {
 
   if (!ads.length) {
     return emptyState(el, "\u25CC", t("No advertisements in this window"),
-      t("Widen Max rows, clear the filters, or give the scanners a moment — BLE devices advertise every few seconds."));
+      t("Widen Max rows, clear the filters, or give the receivers a moment — BLE devices advertise every few seconds."));
   }
 
   // ── Display helpers ────────────────────────────────────────────────────────
   // Signal, age and every badge come from the shared vocabulary at the top of
   // this file, so an advertisement here and the same device in the Scanners
   // table read identically.
-  const ageText = btAgo;
+  const ageText = LT.formatAge;
 
   // Object kind — one tone each, from the chip palette.
   const kindBadge = kind => {
@@ -1284,7 +1357,7 @@ function renderMonitor(ctx, ads, radios, objIndex) {
     const tagAddr = xr.kind === "private_ble" ? (xr.canonical_id || addr)
                   : xr.kind === "ibeacon"     ? (xr.key || addr)
                   : addr;
-    const tagBtn = el("button", { class: "btn tiny" }, userLabel ? t("Relabel") : t("Tag"));
+    const tagBtn = el("button", { class: "btn tiny" }, userLabel ? t("Relabel") : t("Add label"));
     tagBtn.addEventListener("click", e => { e.stopPropagation(); ctx.actions.tagObjectPrompt(tagAddr, userLabel); });
 
     const mainDiv = el("div", { class: "bt-adv-main", style: "min-width:0;flex:1" }, [
@@ -1306,7 +1379,7 @@ function renderMonitor(ctx, ads, radios, objIndex) {
       mainDiv,
       el("div", { class: "bt-adv-right" }, [
         sigEl(el, a.rssi),
-        el("span", { class: "bt-age", title: t("Last heard") }, ageText(a.age_s)),
+        el("span", { class: "bt-age", title: t("Last heard") }, LT.liveAgeOf(ctx, a.age_s)),
         tagBtn,
       ]),
     ]);
@@ -1345,7 +1418,8 @@ function renderMonitor(ctx, ads, radios, objIndex) {
         class: "btn inline", style: "font-size:12px",
         title: t("PadSpan linked this address to the tag when its last one stopped. If this is a different tag, undo it."),
         onclick: async () => {
-          if (typeof confirm === "function" && !confirm(t("Is this not {name}? PadSpan will stop treating this address as {name} and won't link it to it again.", { name: hdrName }))) return;
+          if (!(await ask(ctx, { title: t("Not {name}? Unlink", { name: hdrName }), yes: t("Not {name}? Unlink", { name: hdrName }),
+            text: t("Is this not {name}? PadSpan will stop treating this address as {name} and won't link it to it again.", { name: hdrName }) }))) return;
           try {
             await ctx.actions.wsCall("padspan_ha/findmy_unlink", { key: obj.key, address: selected });
             if (ctx.toast) ctx.toast(t("Unlinked — this address is its own device again"));
@@ -1389,8 +1463,8 @@ function renderMonitor(ctx, ads, radios, objIndex) {
     const sigRows = [
       ["RSSI", a.rssi != null ? `${a.rssi} dBm` : "\u2014"],
       [t("TX Power"), a.tx_power != null ? `${a.tx_power} dBm` : "\u2014"],
-      [t("Age"), ageText(a.age_s)],
-      [t("Scanner"), (_rsid(a.source) ? _rsid(a.source) + " " : "") + (a.source || "\u2014")],
+      [t("Age"), LT.liveAgeOf(ctx, a.age_s)],
+      [t("Receiver"), (_rsid(a.source) ? _rsid(a.source) + " " : "") + (a.source || "\u2014")],
       [t("Connectable"), a.connectable === true ? t("Yes") : a.connectable === false ? t("No") : t("Unknown")],
     ];
     card.appendChild(section(t("Signal"), sigRows));
@@ -1496,7 +1570,7 @@ function renderMonitor(ctx, ads, radios, objIndex) {
         ? el("div", { class: "bt-list bt-adv-list list-scroll" }, _monitorAds.map(row))
         : emptyState(el, "\u25CC", t("Nothing matches"),
             _qm ? t("Quiet mode hides everything untracked. Turn it off in the top bar to see the rest.")
-                : t("No advertisement matches the current search and scanner filter.")),
+                : t("No advertisement matches the current search and receiver filter.")),
     ]),
     details || el("div", { class: "bt-panel" }, [
       el("div", { class: "bt-panel-head" }, [el("div", { class: "bt-panel-title" }, t("Details"))]),
@@ -1552,7 +1626,7 @@ function renderVisualization(ctx, radios, ads, objIndex) {
 
   if (!radios.length && !ads.length) {
     return emptyState(el, "\u25CC", t("Nothing to draw yet"),
-      t("Waiting for the scanner list and the first advertisements. If this stays empty, the Health tab will say why."));
+      t("Waiting for the receiver list and the first advertisements. If this stays empty, the Health tab will say why."));
   }
 
   // ── SVG coordinate system ─────────────────────────────────────────────────
@@ -1838,7 +1912,7 @@ function renderVisualization(ctx, radios, ads, objIndex) {
           if (ad) {
             ctx.actions.showObjectDetail({
               address: ad.address || d.id,
-              name: ad.name || ad.address || d.id,
+              name: nameOfKey(ctx, ad.address || d.id, ad.name),
               kind: "ble",
               room: ad.area_name || "",
               rssi: ad.rssi,
@@ -1850,7 +1924,7 @@ function renderVisualization(ctx, radios, ads, objIndex) {
     }
 
     // Column titles at the top of the SVG
-    s += `<text x="${sx - S_GAP}" y="${pad}" class="bt-viz-title" text-anchor="end" dominant-baseline="middle">${_escSvg(t("Scanners"))}</text>`;
+    s += `<text x="${sx - S_GAP}" y="${pad}" class="bt-viz-title" text-anchor="end" dominant-baseline="middle">${_escSvg(t("Receivers"))}</text>`;
     s += `<text x="${dx + D_GAP}" y="${pad}" class="bt-viz-title" text-anchor="start" dominant-baseline="middle">${_escSvg(t("Devices"))}</text>`;
 
     return s + `</svg>`;
@@ -1927,12 +2001,12 @@ function renderVisualization(ctx, radios, ads, objIndex) {
     el("div", { class: "bt-panel-head" }, [
       el("div", { class: "bt-panel-title" }, t("Who hears what")),
       el("div", { class: "bt-panel-sub" },
-        t("Each line is one scanner hearing one device; its colour is how strongly. Click either end for details.")),
+        t("Each line is one receiver hearing one device; its colour is how strongly. Click either end for details.")),
       el("span", { class: "bt-chip quiet" }, `${scannerNodes.length} \u00d7 ${deviceNodes.length}`),
     ]),
     svgWrap,
     el("div", { class: "muted", style: "margin-top:10px;font-size:12px" },
-      t("Narrow it with the scanner and search filters above.")),
+      t("Narrow it with the receiver and search filters above.")),
   ]);
 }
 
@@ -1950,7 +2024,7 @@ const ESPHOME_CONFIGS = [
     connection: "Ethernet",
     get badge() { return t("Maximum performance"); },
     badgeColor: "#06b6d4",
-    get description() { return t("Dual-core S3 with wired Ethernet. No WiFi means the radio is 100% available for BLE. Highest possible scan duty at 93.75%. Best for dedicated scanner deployments."); },
+    get description() { return t("Dual-core S3 with wired Ethernet. No WiFi means the radio is 100% available for BLE. Highest possible scan duty at 93.75%. Best for dedicated receiver deployments."); },
     get notes() {
       return [
         t("Scan duty 93.75% (300 ms window / 320 ms interval) — the maximum"),
@@ -2158,7 +2232,7 @@ text_sensor:
     connection: "WiFi",
     get badge() { return t("Dual-core — best WiFi"); },
     badgeColor: "#10b981",
-    get description() { return t("Dual-core Xtensa with PSRAM. BLE runs on core 1 while WiFi runs on core 0, so continuous scanning is safe. Best general-purpose WiFi scanner."); },
+    get description() { return t("Dual-core Xtensa with PSRAM. BLE runs on core 1 while WiFi runs on core 0, so continuous scanning is safe. Best general-purpose WiFi receiver."); },
     get notes() {
       return [
         t("Scan duty ~31% (100 ms window / 320 ms interval) — WiFi still needs airtime"),
@@ -2264,7 +2338,7 @@ text_sensor:
     connection: "WiFi",
     get badge() { return t("Minimal / passive"); },
     badgeColor: "#94a3b8",
-    get description() { return t("A stripped-down passive-only scanner that works on any ESP32 variant. Good starting point if you are unsure which board you have."); },
+    get description() { return t("A stripped-down passive-only receiver that works on any ESP32 variant. Good starting point if you are unsure which board you have."); },
     get notes() {
       return [
         t("Works on C3, C6, S3, and original ESP32"),
@@ -2277,7 +2351,7 @@ text_sensor:
 
 esphome:
   name: padspan-scanner
-  friendly_name: "PadSpan Scanner"
+  friendly_name: "PadSpan Receiver"
 
 esp32:
   board: esp32dev                 # change to your board
@@ -2475,7 +2549,7 @@ text_sensor:
     id: "irk_capture",
     get chip() { return t("Any ESP32"); },
     get connection() { return t("Key reader for iPhones"); },
-    get badge() { return t("Not a scanner"); },
+    get badge() { return t("Not a receiver"); },
     badgeColor: "#c4b5fd",
     get description() { return t("Turns a spare ESP32 into the key reader an iPhone or Apple Watch pairs with once, so PadSpan can follow it through its rotating addresses. Built on irk-capture by Derek Seaman (MIT licence), pinned to its v1.7.12 release."); },
     get notes() {
@@ -2620,13 +2694,8 @@ function renderIrkPanel(ctx, snap) {
     // that category — the five hand-picked hexes were the same five ideas.
     const srcTone = { padspan: "violet", private_ble_device: "good", mobile_app: "info",
                       bluetooth_bond: "ok" };
-    const tbl = el("table", { class: "table" });
-    const thead = el("tr", {});
-    for (const h of [t("Name"), t("Source"), t("Canonical ID"), ""]) thead.appendChild(el("th", {}, h));
-    tbl.appendChild(el("thead", {}, thead));
-    const tb = el("tbody");
-
-    for (const d of devices) {
+    // One row for each key, by name (views/data_table.js, T0389).
+    const keyRow = (d) => {
       const tr = el("tr", {});
       tr.appendChild(el("td", { style: "font-weight:700" }, d.name || t("Unknown")));
       tr.appendChild(el("td", {}, chip(el, d.source || "unknown", srcTone[d.source] || "quiet")));
@@ -2637,7 +2706,8 @@ function renderIrkPanel(ctx, snap) {
       if (d.source === "padspan") {
         const rmBtn = el("button", { class: "btn tiny bt-btn-danger" }, t("Remove"));
         rmBtn.addEventListener("click", async () => {
-          if (!confirm(t("Remove IRK for \"{name}\"?", { name: d.name }))) return;
+          if (!(await ask(ctx, { title: t("Remove"), yes: t("Remove"), danger: true,
+            text: t("Remove IRK for \"{name}\"?", { name: d.name }) }))) return;
           const hex = (d.canonical_id || "").replace("irk:", "");
           try {
             await ctx.actions.wsCall("padspan_ha/irk_remove", { irk_hex: hex });
@@ -2649,8 +2719,10 @@ function renderIrkPanel(ctx, snap) {
       } else if (d.source === "private_ble_device" && d.entry_id) {
         const rmBtn = el("button", { class: "btn tiny bt-btn-danger" }, t("Delete"));
         rmBtn.addEventListener("click", async () => {
-          if (!confirm(t("Delete \"{name}\" from Home Assistant? This removes the Private BLE Device integration entry itself — the device disappears from HA, not just from PadSpan.", { name: d.name }))) return;
-          if (!confirm(t("Are you sure? \"{name}\" will be deleted from Home Assistant. You would need its IRK to re-add it.", { name: d.name }))) return;
+          if (!(await ask(ctx, { title: t("Delete"), yes: t("Delete"), danger: true,
+            text: t("Delete \"{name}\" from Home Assistant? This removes the Private BLE Device integration entry itself — the device disappears from HA, not just from PadSpan.", { name: d.name }) }))) return;
+          if (!(await ask(ctx, { title: t("Delete"), yes: t("Delete"), danger: true,
+            text: t("Are you sure? \"{name}\" will be deleted from Home Assistant. You would need its IRK to re-add it.", { name: d.name }) }))) return;
           try {
             await ctx.actions.wsCall("padspan_ha/private_ble_delete_irk", { entry_id: d.entry_id });
             ctx.state._irkPanelStatus = null;
@@ -2662,10 +2734,16 @@ function renderIrkPanel(ctx, snap) {
         tdAct.appendChild(el("span", { class: "bt-mini-lbl" }, d.source === "bluetooth_bond" ? t("System") : t("HA-managed")));
       }
       tr.appendChild(tdAct);
-      tb.appendChild(tr);
-    }
-    tbl.appendChild(tb);
-    devCard.appendChild(tbl);
+      return tr;
+    };
+    devCard.appendChild(el("div", { class: "table-scroll" }, DT.sortableTable({ el, id: "bluetooth-irk-keys",
+      rows: devices, row: keyRow, defaultSort: { key: "name", dir: "asc" },
+      columns: [
+        { key: "name", label: t("Name"), get: (d) => d.name || "" },
+        { key: "source", label: t("Source"), get: (d) => d.source || "" },
+        { key: "id", label: t("Canonical ID"), get: (d) => d.canonical_id || "" },
+        { key: "act", label: "" },
+      ] })));
   } else {
     devCard.appendChild(emptyState(el, "\u25CC", t("No IRKs registered"),
       t("Without one, a phone that rotates its address looks like a new device every fifteen minutes. Add a key below.")));
@@ -2861,14 +2939,14 @@ function renderIrkPanel(ctx, snap) {
       t("The easiest way to track an Android phone: Install the HA Companion App \u2192 Settings \u2192 Companion app \u2192 Manage sensors \u2192 BLE Transmitter \u2192 Enable.") + " " +
       t("Your phone will broadcast an iBeacon signal that PadSpan tracks automatically. No IRK needed.") + " " +
       t("In the same place, set Transmit power to High and Advertise mode to Low latency: out of the box it sends too weakly to be heard well.")));
-    // Then the Overview's Track Your Phone card names and follows it, so PadSpan knows it is yours (and Setup's phone
-    // step is done): opened there, already unfolded.
+    // Then Settings → Phone Tracking names and follows it, so PadSpan knows it is yours (and Setup's phone step is
+    // done). In Basic only that card opens (T0389).
     const trackRow = el("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px" }, [
       el("span", { class: "muted", style: "font-size:12px;line-height:1.55;flex:1 1 200px" },
-        t("Then press Track beside it on the Overview's Track Your Phone card, so PadSpan knows it is yours.")),
+        t("Then press Track this phone beside it on Settings → Phone Tracking, so PadSpan knows it is yours.")),
     ]);
-    const trackBtn = el("button", { class: "btn inline", "data-phone-wizard": "track-android" }, t("Track it on the Overview →"));
-    trackBtn.addEventListener("click", () => { ctx.state._trackPhoneOpen = true; ctx.actions.showView("overview"); });
+    const trackBtn = el("button", { class: "btn inline", "data-phone-wizard": "track-android" }, t("Track it in Settings →"));
+    trackBtn.addEventListener("click", () => FOCUS.openPhoneTracking(ctx));
     trackRow.appendChild(trackBtn);
     pathB.appendChild(trackRow);
     wizCard.appendChild(pathB);
@@ -2913,7 +2991,7 @@ function renderIrkPanel(ctx, snap) {
       compCard.appendChild(el("div", { class: "bt-note ok" },
         tn(appsWithoutIrk.length, "{n} companion app without one: {list}", "{n} companion apps without one: {list}", { list: appsWithoutIrk.join(", ") })));
       compCard.appendChild(el("div", { class: "muted", style: "font-size:12px;line-height:1.6;margin-top:8px" },
-        t("Android phones don't need one: the Companion app's BLE Transmitter sends a fixed ID instead (track the phone from Overview → Track Your Phone). The iPhone app doesn't show its key: get it once from a Mac or an irk-capture ESP32.")));
+        t("Android phones don't need one: the Companion app's BLE Transmitter sends a fixed ID instead (track the phone from Settings → Phone Tracking). The iPhone app doesn't show its key: get it once from a Mac or an irk-capture ESP32.")));
     }
     wrap.appendChild(compCard);
   }
@@ -2931,7 +3009,7 @@ function renderIrkPanel(ctx, snap) {
     issues.push({ tone: "", text: t("Home Assistant has no Private BLE Device entries. PadSpan resolves the keys it holds on its own; a Private BLE Device entry adds a Home Assistant device you can automate on.") });
   }
   if (devices.length > 0 && rpaCount === 0) {
-    issues.push({ tone: "ok", text: t("IRKs are registered but nothing rotating is being heard. Check that the scanners are online and the devices are in range.") });
+    issues.push({ tone: "ok", text: t("IRKs are registered but nothing rotating is being heard. Check that the receivers are online and the devices are in range.") });
   }
   if (issues.length === 0) {
     issues.push({ tone: "good", text: t("Everything is working: the keys are loaded and rotating addresses are resolving.") });
@@ -2947,7 +3025,7 @@ function renderIrkPanel(ctx, snap) {
     el("div", { class: "bt-kv-title", style: "margin-top:0;border:none;padding:0" }, t("Where to find an IRK")),
     el("dl", { class: "bt-kv" }, [
       el("dt", {}, t("Android")),
-      el("dd", {}, t("None needed: the Companion app's BLE Transmitter (Overview \u2192 Track Your Phone)")),
+      el("dd", {}, t("None needed: the Companion app's BLE Transmitter (Settings → Phone Tracking)")),
       el("dt", {}, t("iPhone / iPad")),
       el("dd", {}, t("On a Mac: sudo defaults read /private/var/root/Library/Preferences/com.apple.bluetoothd.plist")),
       el("dt", {}, t("Linux bonds")),
@@ -3022,13 +3100,13 @@ function renderEsphomeConfigs(ctx) {
       el("div", { style: "flex:1;min-width:200px;background:var(--bt-inset);border:1px solid var(--bt-line);border-radius:10px;padding:11px 13px" }, [
         el("div", { class: "bt-kv-title", style: "margin:0 0 5px;border:none;padding:0" }, t("Scan parameters")),
         el("div", { class: "muted", style: "font-size:11px;line-height:1.5" },
-          t("interval and window must be multiples of 0.625 ms (one BLE time slot). 320 ms interval is the standard. WiFi scanners: window = 100 ms (31% duty). Ethernet scanners: window = 300 ms (93.75% duty).")
+          t("interval and window must be multiples of 0.625 ms (one BLE time slot). 320 ms interval is the standard. WiFi receivers: window = 100 ms (31% duty). Ethernet receivers: window = 300 ms (93.75% duty).")
         ),
       ]),
       el("div", { style: "flex:1;min-width:200px;background:var(--bt-inset);border:1px solid var(--bt-line);border-radius:10px;padding:11px 13px" }, [
         el("div", { class: "bt-kv-title", style: "margin:0 0 5px;border:none;padding:0" }, t("Why passive scanning")),
         el("div", { class: "muted", style: "font-size:11px;line-height:1.5" },
-          t("active: false means the scanner only listens — it never sends scan requests. This reduces RF contention, saves power, and is all PadSpan needs for RSSI-based presence. Active scanning is only needed if you want to connect to BLE devices.")
+          t("active: false means the receiver only listens — it never sends scan requests. This reduces RF contention, saves power, and is all PadSpan needs for RSSI-based presence. Active scanning is only needed if you want to connect to BLE devices.")
         ),
       ]),
     ]),
@@ -3045,10 +3123,10 @@ function renderEsphomeConfigs(ctx) {
           el("span", { class: "bt-chip ok" }, "#1 upgrade"),
         ]),
         el("div", { class: "muted", style: "font-size:12px;line-height:1.7;max-width:650px" },
-          "Adding an external antenna to your ESP32 scanner is the most impactful upgrade you can make. " +
+          "Adding an external antenna to your ESP32 receiver is the most impactful upgrade you can make. " +
           "The tiny PCB antennas on most boards have limited range and are easily blocked by enclosures. " +
           "An external antenna dramatically improves RSSI consistency, range, and positioning accuracy — " +
-          "often doubling effective coverage per scanner."
+          "often doubling effective coverage per receiver."
         ),
       ]),
     ]),
@@ -3193,7 +3271,7 @@ button:
       el("div", { style: "display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap" }, [
         el("div", {}, [
           el("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:4px" }, [
-            el("span", { style: "font-weight:800;font-size:14px;color:#8ee5b4" }, "Recommended: ESP32-S3 Ethernet board"),
+            el("span", { style: "font-weight:800;font-size:14px;color:var(--ps-text-jade)" }, "Recommended: ESP32-S3 Ethernet board"),
             el("span", { class: "bt-chip good" }, "tested"),
           ]),
           el("div", { class: "muted", style: "font-size:12px;line-height:1.6;max-width:600px" },
@@ -3223,7 +3301,7 @@ button:
     ),
     el("div", { class: "bt-notes" }, [
       el("div", { class: "bt-note" }, t("For iPhones and Apple Watches. Not for Android phones: they don't keep sending this key in the background; track them with the Companion app's BLE Transmitter")),
-      el("div", { class: "bt-note" }, t("Flash any spare ESP32 \u2014 only needed once per device, then reflash back to scanner duty")),
+      el("div", { class: "bt-note" }, t("Flash any spare ESP32 \u2014 only needed once per device, then reflash back to receiver duty")),
       el("div", { class: "bt-note ok" }, t("Third-party community project \u2014 not maintained by PadSpan")),
     ]),
     (() => {
@@ -3244,27 +3322,27 @@ button:
   const chipTable = Date.now() < _chipExpiry ? el("div", { class: "bt-panel" }, [
     el("div", { class: "bt-panel-head" }, [
       el("div", { class: "bt-panel-title" }, t("Which chip")),
-      el("div", { class: "bt-panel-sub" }, t("Scan duty is what decides how much a scanner actually hears.")),
+      el("div", { class: "bt-panel-sub" }, t("Scan duty is what decides how much a receiver actually hears.")),
     ]),
     (() => {
-      const wrap = document.createElement("div");
-      wrap.style.cssText = "overflow-x:auto";
-      // The shared table style; the only inline colour left is the verdict,
-      // and it comes from the same three tone tokens as everything else.
+      // The shared table with no sortable column: a fixed reference list, the best chip first. The only inline
+      // colour is the verdict, from the same tone tokens as everything else. Each cell is [text, style].
       const _g = "color:var(--bt-good)", _o = "color:var(--bt-ok)",
             _b = "color:var(--bt-bad)", _v = "color:var(--bt-violet)";
-      wrap.innerHTML = `<table class="table">
-        <thead><tr>
-          <th>${_escSvg(t("Chip"))}</th><th>${_escSvg(t("Cores"))}</th><th>BLE</th><th>WiFi</th><th>${_escSvg(t("Max scan duty"))}</th><th>${_escSvg(t("Best for"))}</th>
-        </tr></thead>
-        <tbody>
-          <tr><td style="font-weight:700;${_g}">ESP32-S3</td><td style="${_g}">2 (Xtensa)</td><td>5.0</td><td>4 (b/g/n)</td><td style="${_g}">~31% WiFi / 93.75% Eth</td><td style="${_g};font-weight:700">${_escSvg(t("Best overall"))}</td></tr>
-          <tr><td style="font-weight:700">ESP32-C6</td><td>1 (RISC-V)</td><td style="${_v}">5.3</td><td style="${_v}">6 (ax)</td><td style="${_o}">~31%</td><td>${_escSvg(t("Future-proof, Wi-Fi 6"))}</td></tr>
-          <tr><td style="font-weight:700">${_escSvg(t("ESP32 (original)"))}</td><td>2 (Xtensa)</td><td>4.2</td><td>4 (b/g/n)</td><td style="${_o}">~31%</td><td>${_escSvg(t("Legacy installs"))}</td></tr>
-          <tr><td style="font-weight:700;${_b}">ESP32-C3</td><td>1 (RISC-V)</td><td>5.0</td><td>4 (b/g/n)</td><td style="${_b}">~20-25%</td><td style="${_b}">${_escSvg(t("Not recommended \u2014 existing installs only"))}</td></tr>
-        </tbody>
-      </table>`;
-      return wrap;
+      const chips = [
+        [["ESP32-S3", `font-weight:700;${_g}`], ["2 (Xtensa)", _g], ["5.0"], ["4 (b/g/n)"], ["~31% WiFi / 93.75% Eth", _g], [t("Best overall"), `${_g};font-weight:700`]],
+        [["ESP32-C6", "font-weight:700"], ["1 (RISC-V)"], ["5.3", _v], ["6 (ax)", _v], ["~31%", _o], [t("Future-proof, Wi-Fi 6")]],
+        [[t("ESP32 (original)"), "font-weight:700"], ["2 (Xtensa)"], ["4.2"], ["4 (b/g/n)"], ["~31%", _o], [t("Legacy installs")]],
+        [["ESP32-C3", `font-weight:700;${_b}`], ["1 (RISC-V)"], ["5.0"], ["4 (b/g/n)"], ["~20-25%", _b], [t("Not recommended \u2014 existing installs only"), _b]],
+      ];
+      return el("div", { style: "overflow-x:auto" }, DT.sortableTable({
+        el, id: "bluetooth-chips", rows: chips,
+        columns: [
+          { key: "chip", label: t("Chip") }, { key: "cores", label: t("Cores") }, { key: "ble", label: "BLE" },
+          { key: "wifi", label: "WiFi" }, { key: "duty", label: t("Max scan duty") }, { key: "best", label: t("Best for") },
+        ],
+        row: (cells) => el("tr", {}, cells.map(([text, style]) => el("td", style ? { style } : {}, text))),
+      }));
     })(),
   ]) : null;
 
@@ -3377,9 +3455,9 @@ button:
   const tips = el("div", { class: "bt-panel" }, [
     el("div", { style: "font-weight:700;margin-bottom:6px" }, t("Tips for Best Results")),
     el("div", { class: "muted", style: "display:flex;flex-direction:column;gap:6px;font-size:12px;line-height:1.55" }, [
-      el("div", {}, t("1. Use Ethernet S3 boards for dedicated rooms — 3x the scan coverage of WiFi scanners.")),
-      el("div", {}, t("2. Place scanners at chest height (1.2 m) for best RSSI consistency with carried devices.")),
-      el("div", {}, t("3. After flashing, check Bluetooth → Scanners tab — PadSpan shows IP, WiFi signal, and SSID automatically from these configs.")),
+      el("div", {}, t("1. Use Ethernet S3 boards for dedicated rooms — 3x the scan coverage of WiFi receivers.")),
+      el("div", {}, t("2. Place receivers at chest height (1.2 m) for best RSSI consistency with carried devices.")),
+      el("div", {}, t("3. After flashing, check Bluetooth → Receivers tab — PadSpan shows IP, WiFi signal, and SSID automatically from these configs.")),
       el("div", {}, t("4. The diagnostic sensors (IP, signal, temp) appear in HA as entities and PadSpan reads them with zero extra setup.")),
       el("div", {}, t("5. For Ethernet boards: adjust the ethernet: section pins to match your specific board (W5500, LAN8720, etc).")),
       el("div", {}, t("6. All configs use active: false (passive scanning). PadSpan only needs RSSI — active scanning adds no benefit and wastes airtime.")),
@@ -3394,6 +3472,5 @@ button:
 // ── SVG text escaping ───────────────────────────────────────────────────────
 // Escape HTML entities for safe inclusion in SVG innerHTML strings.
 // Required because labels may contain user-supplied text (device names, etc.).
-function _escSvg(s) {
-  return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-}
+// The one HTML escape (views/util_html.js): it keeps 0 and escapes '.
+const _escSvg = escHtml;

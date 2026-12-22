@@ -60,7 +60,7 @@ from .const import (
     DATA_MOVEMENT,
     DATA_TRACEBACK,
 )
-from .build_info import BUILD_ID, BUILD_VERSION
+from .build_info import ASSET_ID, BUILD_ID, BUILD_VERSION
 from .model_store import ROOM_SURFACES
 from .presence_rules import ROOM_SPACES, outdoor_kind
 
@@ -173,6 +173,7 @@ from .ws_floorplan_import import (  # noqa: F401  (re-exported: registration, te
     ws_floorplan_import_sh3d,
 )
 from .ws_vacuum import HANDLERS as _VACUUM_HANDLERS
+from .ws_tx_strength import HANDLERS as _TX_STRENGTH_HANDLERS
 from .ws_objects import (  # noqa: F401  (re-exported: registration, tests, callers)
     ws_device_how_known,
     ws_findmy_unlink,
@@ -181,6 +182,7 @@ from .ws_objects import (  # noqa: F401  (re-exported: registration, tests, call
     ws_label_link_hint_off,
     ws_object_label_delete,
     ws_object_label_list,
+    ws_object_names,
     ws_object_label_set,
     ws_objects_clear_history,
 )
@@ -266,7 +268,6 @@ from .ws_fabric import (  # noqa: F401  (re-exported: registration, tests, calle
     ws_fabric_correct_room,
     ws_fabric_rooms_merge,
     ws_fabric_floor_elevations_set,
-    ws_fabric_floor_finalize,
     ws_fabric_health,
     ws_fabric_light_height_set,
     ws_fabric_light_position_set,
@@ -343,6 +344,8 @@ def async_register_websockets(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_floorplan_import_roomplan)
     for _h in _VACUUM_HANDLERS:   # robot-vacuum import (ws_vacuum.py)
         websocket_api.async_register_command(hass, _h)
+    for _h in _TX_STRENGTH_HANDLERS:   # each device's own strength at 1m (ws_tx_strength.py)
+        websocket_api.async_register_command(hass, _h)
     # The robot vacuum's card on the Atlas (ws_robot_atlas.py, behind the Robot vacuum add-on): its state and the
     # cleaning presets, for any logged-in user, as Home Assistant's own vacuum controls are; a start needs the confirm.
     from .ws_robot_atlas import WS_COMMANDS as _robot_atlas_commands
@@ -359,6 +362,7 @@ def async_register_websockets(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_object_label_set)
     websocket_api.async_register_command(hass, ws_object_label_delete)
     websocket_api.async_register_command(hass, ws_object_label_list)
+    websocket_api.async_register_command(hass, ws_object_names)
     websocket_api.async_register_command(hass, ws_radio_area_set)
     websocket_api.async_register_command(hass, ws_radio_lost_set)
     websocket_api.async_register_command(hass, ws_radio_disabled_set)
@@ -427,6 +431,10 @@ def async_register_websockets(hass: HomeAssistant) -> None:
     # Live Aboard's import preview (ws_house3d_import.py): a .sh3d's doors, windows and furniture; writes nothing.
     from .ws_house3d_import import WS_COMMANDS as _house3d_import_commands
     for _cmd in _house3d_import_commands:
+        websocket_api.async_register_command(hass, _cmd)
+    # The furniture libraries imported from Sweet Home 3D (house3d_models.py): each catalog and its files' URL.
+    from .house3d_models import _ws_commands as _house3d_model_commands
+    for _cmd in _house3d_model_commands():
         websocket_api.async_register_command(hass, _cmd)
     # Its shared furniture library (ws_house3d_library.py) — no library call unless its own switch is on too.
     from .ws_house3d_library import WS_COMMANDS as _house3d_library_commands
@@ -585,7 +593,6 @@ def async_register_websockets(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_fabric_correct_room)
     websocket_api.async_register_command(hass, ws_fabric_rooms_merge)
     websocket_api.async_register_command(hass, ws_fabric_rooms_reconcile)
-    websocket_api.async_register_command(hass, ws_fabric_floor_finalize)
     websocket_api.async_register_command(hass, ws_fabric_truth_candidates)
     websocket_api.async_register_command(hass, ws_fabric_rf_barrier_set)
     websocket_api.async_register_command(hass, ws_fabric_rf_barrier_remove)
@@ -645,8 +652,10 @@ async def ws_status(hass: HomeAssistant, connection, msg) -> None:
 @websocket_api.websocket_command({"type": "padspan_ha/version"})
 @websocket_api.async_response
 async def ws_version(hass: HomeAssistant, connection, msg) -> None:
-    """Return version info.  BUILD_ID is a YYYYMMDDTHHMMSSZ cache-buster for JS imports."""
-    connection.send_result(msg["id"], {"version": VERSION, "build_version": BUILD_VERSION, "build_id": BUILD_ID})
+    """Return version info.  BUILD_ID is the release's YYYYMMDDTHHMMSSZ; asset_id (ASSET_ID) is the cache-buster for JS
+    imports, which also moves when only the frontend files change (a fork commit), so an open page can tell (T0389)."""
+    connection.send_result(msg["id"], {"version": VERSION, "build_version": BUILD_VERSION, "build_id": BUILD_ID,
+                                       "asset_id": ASSET_ID})
 
 
 @websocket_api.websocket_command({"type": "padspan_ha/model_get"})
@@ -698,7 +707,10 @@ async def ws_model_get(hass: HomeAssistant, connection, msg) -> None:
     room_geometry_m = mdl.room_geometry_m() if mdl else {}
     rf_barriers_m = mdl.rf_barriers_m() if mdl else []
     map_transforms = mdl.data.get("map_transforms", {}) if mdl else {}
-    beacon_positions_m = mdl.beacon_positions_m() if mdl else {}
+    # A receiver's own beacon is a stored pin that follows its receiver (receiver_beacons.is_receiver_pin): nothing to
+    # edit, so no view gets it, as the live snapshot sets the receiver beacons aside (snapshot_builder).
+    from .receiver_beacons import is_receiver_pin  # noqa: PLC0415
+    beacon_positions_m = {k: v for k, v in (mdl.beacon_positions_m() if mdl else {}).items() if not is_receiver_pin(v)}
     _fab = hass.data.get(DOMAIN, {}).get(DATA_FABRIC)
     fabric_floors = _fab.floors_status() if _fab else {}
 

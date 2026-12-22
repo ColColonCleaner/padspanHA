@@ -110,7 +110,7 @@ const CTRL = /[\x00-\x1f\x7f]/;
 export const LABELS = {
   category: { seating: "Seating", sleeping: "Beds", tables: "Tables", storage: "Storage", lighting: "Lighting",
     media: "TV and media", decor: "Decor", outdoor: "Outdoor", appliance: "Appliances", kids: "Kids", pets: "Pets",
-    office: "Office", bath: "Bathroom", kitchen: "Kitchen", device: "Tags and scanners", other: "Other" },
+    office: "Office", bath: "Bathroom", kitchen: "Kitchen", device: "Tags and receivers", other: "Other" },
   room: { living: "Living room", bedroom: "Bedroom", "kids-room": "Kids' room", kitchen: "Kitchen", dining: "Dining",
     office: "Office", bathroom: "Bathroom", hallway: "Hallway", garage: "Garage", patio: "Patio", any: "Any room" },
   style: { modern: "Modern", "mid-century": "Mid-century", traditional: "Traditional", rustic: "Rustic",
@@ -368,6 +368,37 @@ export function wordsOf(s){
   const t = trimPhp(lowerAscii(s).replace(/[-_]/g, " "));
   return t === "" ? [] : t.split(/[ \t\n\v\f\r]+/);
 }
+// The imported Sweet Home 3D libraries' models (house3d_models.py, Projects T0389 A225): the catalogs that
+// house3d_models answers, as cards to place. A model is a piece of kind model, params.model its key.
+export const MODEL_PAGE = 60;
+/** The models of a house3d_models reply that match every word of `text` (in the name, category, creator, licence
+ *  or library), the first `limit` of them: {total, libraries, entries: [{key, title, category, creator, license,
+ *  library, icon (its URL, or null), item (the catalog entry the view fits), recipe}]}. */
+export function modelEntries(reply, text = "", limit = MODEL_PAGE){
+  const url = reply && typeof reply.url === "string" ? reply.url.replace(/\/+$/, "") : "";
+  const libs = reply && Array.isArray(reply.libraries) ? reply.libraries : [];
+  const words = wordsOf(text);
+  const pathUrl = (parts) => `${url}/${parts.map(encodeURIComponent).join("/")}`;
+  const all = [];
+  for (const lib of libs) {
+    const name = lib && typeof lib.library === "string" ? lib.library : "";
+    for (const it of lib && Array.isArray(lib.items) ? lib.items : []) {
+      if (!it || typeof it.key !== "string" || typeof it.model !== "string") continue;
+      const hay = wordsOf([it.name, it.category, it.creator, it.license, name].filter(Boolean).join(" ")).join(" ");
+      if (words.length && !words.every(w => hay.includes(w))) continue;
+      const size = (v) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : 0.5);
+      all.push({
+        key: it.key, title: it.name || "Untitled model", category: it.category || null, creator: it.creator || null,
+        license: it.license || null, library: name,
+        icon: typeof it.icon === "string" && it.icon ? pathUrl([name, ...it.icon.split("/")]) : null,
+        item: { model: it.model, rotation: it.rotation, width_m: it.width_m, depth_m: it.depth_m, height_m: it.height_m },
+        recipe: { kind: "model", params: { model: it.key }, colors: [], width_m: size(it.width_m), depth_m: size(it.depth_m),
+                  height_m: size(it.height_m), details: { title: String(it.name || "Untitled model").slice(0, 60) } },
+      });
+    }
+  }
+  return { total: all.length, libraries: libs.length, entries: all.slice(0, Math.max(0, limit)) };
+}
 function haystack(e){
   const d = e.recipe.details || {};
   return wordsOf(["title", "brand", "model", "kind", "style", "material"].filter(k => d[k] != null).map(k => d[k]).join(" ")).join(" ");
@@ -564,43 +595,43 @@ function thumbnailer(tools){
 
 // ── The page ─────────────────────────────────────────────────────────────────
 const CSS = `
-.lal{font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:#e2e8f0;background:#0b1410;border:1px solid rgba(120,190,155,.26);
+.lal{font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ps-text);background:#0b1410;border:1px solid rgba(120,190,155,.26);
   border-radius:14px;padding:12px;box-sizing:border-box;max-width:100%}
 .lal *{box-sizing:border-box}
 .lal-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:10px}
-.lal-head h3{margin:0;font-size:17px;color:#a7f3d0;flex:1 1 auto}
-.lal button{font:inherit;color:#e2e8f0;background:#16241c;border:1px solid #2d4a37;border-radius:9px;padding:7px 12px;cursor:pointer;min-height:36px}
-.lal button:hover{border-color:#52b788}
+.lal-head h3{margin:0;font-size:17px;color:var(--ps-text-mint);flex:1 1 auto}
+.lal button{font:inherit;color:var(--ps-text);background:#16241c;border:1px solid #2d4a37;border-radius:9px;padding:7px 12px;cursor:pointer;min-height:36px}
+.lal button:hover{border-color:var(--ps-accent-line)}
 .lal button:disabled{opacity:.45;cursor:default}
-.lal button.lal-go{background:#2d6a4f;color:#e2e8f0;border-color:#52b788;font-weight:700}
-.lal button.lal-link{background:none;border:none;color:#a7f3d0;padding:4px 6px;min-height:0;text-decoration:underline}
-.lal input[type=text],.lal input[type=search],.lal input[type=number],.lal select{font:inherit;color:#e2e8f0;background:#0a150e;
+.lal button.lal-go{background:var(--ps-pine);color:var(--ps-text);border-color:var(--ps-accent-line);font-weight:700}
+.lal button.lal-link{background:none;border:none;color:var(--ps-text-mint);padding:4px 6px;min-height:0;text-decoration:underline}
+.lal input[type=text],.lal input[type=search],.lal input[type=number],.lal select{font:inherit;color:var(--ps-text);background:var(--ps-bg);
   border:1px solid #2d4a37;border-radius:8px;padding:7px 9px;min-height:36px;max-width:100%}
 .lal-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0}
-.lal-row > label{display:flex;align-items:center;gap:6px;color:#e2e8f0}
+.lal-row > label{display:flex;align-items:center;gap:6px;color:var(--ps-text)}
 .lal-search{flex:1 1 220px;min-width:0}
-.lal-filters{display:none;padding:8px;border:1px solid #1e3a2a;border-radius:10px;margin:6px 0 4px;background:#0d1a13}
+.lal-filters{display:none;padding:8px;border:1px solid var(--ps-deep-line);border-radius:10px;margin:6px 0 4px;background:#0d1a13}
 .lal-filters.on{display:block}
 .lal-filters select{flex:1 1 140px;min-width:0}
 .lal-chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
 .lal-chip{border-radius:999px!important;padding:5px 11px!important;min-height:32px!important;font-size:13px}
-.lal-chip[aria-pressed=true]{background:rgba(82,183,136,.28)!important;border-color:#52b788!important;color:#ecfdf5!important}
-.lal-status{font-size:13px;color:#94a3b8;margin:8px 2px}
+.lal-chip[aria-pressed=true]{background:rgba(82,183,136,.28)!important;border-color:var(--ps-accent-line)!important;color:#ecfdf5!important}
+.lal-status{font-size:13px;color:var(--ps-muted);margin:8px 2px}
 .lal-status.warn{color:#fcd34d}
 .lal-sec{margin-top:12px}
-.lal-sec h4{margin:0 0 6px;font-size:14px;color:#e2e8f0}
+.lal-sec h4{margin:0 0 6px;font-size:14px;color:var(--ps-text)}
 .lal-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:10px}
 .lal-card{display:flex;flex-direction:column;gap:4px;padding:8px;border-radius:12px;background:#101c15;border:1px solid #1f3a2a;min-width:0}
 .lal-card canvas{width:100%;height:auto;aspect-ratio:4/3;border-radius:8px;background:radial-gradient(circle at 50% 35%,#1d3326,#0d1812)}
 .lal-card .t{font-weight:600;color:#f1f5f9;overflow-wrap:anywhere}
-.lal-card .m{font-size:12px;color:#94a3b8}
+.lal-card .m{font-size:12px;color:var(--ps-muted)}
 .lal-tags{display:flex;flex-wrap:wrap;gap:4px}
-.lal-tag{font-size:11px;padding:1px 7px;border-radius:999px;background:#17291f;color:#e2e8f0;display:inline-flex;align-items:center;gap:4px}
+.lal-tag{font-size:11px;padding:1px 7px;border-radius:999px;background:#17291f;color:var(--ps-text);display:inline-flex;align-items:center;gap:4px}
 .lal-dot{width:9px;height:9px;border-radius:50%;border:1px solid rgba(255,255,255,.4);display:inline-block}
-.lal-ok{color:#a7f3d0}
+.lal-ok{color:var(--ps-text-mint)}
 .lal-card .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto}
 .lal-card .acts button{flex:1 1 auto}
-.lal-report{font-size:13px;color:#e2e8f0}
+.lal-report{font-size:13px;color:var(--ps-text)}
 .lal-terms{max-width:760px}
 .lal-draft{display:inline-block;margin:0 0 8px;padding:3px 10px;border-radius:999px;background:#3b2a07;color:#fcd34d;font-size:13px;font-weight:600}
 .lal-terms ul{margin:6px 0 10px;padding-left:20px}
@@ -608,14 +639,14 @@ const CSS = `
 .lal-sheet{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr);gap:12px}
 .lal-sheet .lal-side canvas{width:100%;height:auto;aspect-ratio:4/3;border-radius:10px;background:radial-gradient(circle at 50% 35%,#1d3326,#0d1812)}
 .lal-field{display:flex;flex-direction:column;gap:3px;margin:8px 0}
-.lal-field > span{font-size:13px;color:#e2e8f0}
-.lal-field > span b{color:#fca5a5;font-weight:600}
+.lal-field > span{font-size:13px;color:var(--ps-text)}
+.lal-field > span b{color:var(--ps-text-rose);font-weight:600}
 .lal-field.bad input,.lal-field.bad select{border-color:#ef4444}
-.lal-field .why{font-size:13px;color:#fca5a5}
+.lal-field .why{font-size:13px;color:var(--ps-text-rose)}
 .lal-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:0 12px}
-.lal-fixed{font-size:13px;color:#e2e8f0;padding:6px 0}
-.lal-note{font-size:12px;color:#94a3b8}
-.lal-msg{margin:8px 0;padding:8px 10px;border-radius:9px;background:#3a1212;color:#fecaca;font-size:13px;display:none}
+.lal-fixed{font-size:13px;color:var(--ps-text);padding:6px 0}
+.lal-note{font-size:12px;color:var(--ps-muted)}
+.lal-msg{margin:8px 0;padding:8px 10px;border-radius:9px;background:#3a1212;color:var(--ps-text-blush);font-size:13px;display:none}
 .lal-msg.on{display:block}
 .lal-msg.good{background:#0f2e1d;color:#bbf7d0}
 @media (max-width:560px){.lal{padding:10px}.lal-sheet{grid-template-columns:1fr}.lal-sheet .lal-side canvas{max-width:220px}
@@ -775,6 +806,48 @@ export function libraryFlow(ctx){
     stSec.append(stHead, stGrid);
     main.append(libSec, stSec);
     if (!libraryOn) libSec.style.display = "none";
+    // The imported Sweet Home 3D models: read only when asked for, searched by the same box.
+    const mdSec = h("div", { class: "lal-sec", "data-lal": "models" });
+    const mdOpen = h("button", { type: "button", "data-lal": "models-open" }, "Show the imported Sweet Home 3D models");
+    const mdHead = h("h4", { style: "display:none" }, "Sweet Home 3D models");
+    const mdGrid = h("div", { class: "lal-grid" });
+    const mdMore = h("button", { type: "button", style: "display:none;margin-top:8px", "data-lal": "models-more" }, "More");
+    mdSec.append(mdOpen, mdHead, mdGrid, mdMore);
+    main.append(mdSec);
+    const md = { reply: null, shown: MODEL_PAGE, state: "closed" };
+    mdOpen.addEventListener("click", async () => {
+      mdOpen.disabled = true;
+      try { md.reply = await call({ type: "padspan_ha/house3d_models" }); md.state = "ok"; }
+      catch (err) { md.state = "down"; mdHead.textContent = `Could not read the models: ${errText(err)}`; }
+      if (closed) return;
+      mdOpen.style.display = "none";
+      mdHead.style.display = "";
+      renderModels();
+    });
+    mdMore.addEventListener("click", () => { md.shown += MODEL_PAGE; renderModels(); });
+    function renderModels(){
+      if (md.state !== "ok") return;
+      const found = modelEntries(md.reply, q.text, md.shown);
+      mdHead.textContent = found.total ? `Sweet Home 3D models (${found.total})`
+        : found.libraries ? "Sweet Home 3D models: nothing matches"
+          : "No Sweet Home 3D library is imported yet. An administrator imports one with the action padspan_ha.models_import.";
+      mdGrid.replaceChildren(...found.entries.map(modelCard));
+      mdMore.style.display = found.total > found.entries.length ? "" : "none";
+      // So a placed model draws at once, before the house is saved and read again.
+      if (tools && typeof tools.addModelItems === "function") {
+        tools.addModelItems(md.reply.url, Object.fromEntries(found.entries.map(e => [e.key, e.item])));
+      }
+    }
+    function modelCard(e){
+      const pic = e.icon ? h("img", { src: e.icon, alt: "", loading: "lazy", width: String(TW), height: String(TH), style: "object-fit:contain" })
+        : h("div", { style: `width:${TW}px;height:${TH}px` });
+      const r = e.recipe;
+      const place = h("button", { type: "button", class: "lal-go", "data-lal": "model-place" }, "Place");
+      place.addEventListener("click", () => finish({ recipe: tidy(r), library_id: null }));
+      return h("div", { class: "lal-card", "data-key": e.key }, [pic, h("div", { class: "t" }, e.title),
+        h("div", { class: "m" }, `${e.category ? `${e.category} · ` : ""}${metres(r.width_m)} × ${metres(r.depth_m)} × ${metres(r.height_m)} m`),
+        h("div", { class: "m" }, [e.license, e.creator, e.library].filter(Boolean).join(" · ")), h("div", { class: "acts" }, [place])]);
+    }
 
     search.addEventListener("input", () => {
       if (timer) clearTimeout(timer);
@@ -929,6 +1002,8 @@ export function libraryFlow(ctx){
     function refresh(){
       if (closed) return;
       renderStarters();
+      md.shown = MODEL_PAGE;
+      renderModels();
       fetchLibrary(false);
     }
 
@@ -941,7 +1016,7 @@ export function libraryFlow(ctx){
 // ── The terms screen ─────────────────────────────────────────────────────────
 function showTerms(root, { onAccept, onBack, onLater }){
   const box = h("div", { class: "lal-terms", "data-lal": "terms-screen" });
-  box.appendChild(h("h3", { style: "margin:0 0 6px;color:#a7f3d0" }, TERMS.title));
+  box.appendChild(h("h3", { style: "margin:0 0 6px;color:var(--ps-text-mint)" }, TERMS.title));
   if (TERMS.status) box.appendChild(h("div", { class: "lal-draft" }, TERMS.status));
   box.appendChild(h("ul", {}, TERMS.points.map(p => h("li", {}, p))));
   const msg = h("div", { class: "lal-msg" });

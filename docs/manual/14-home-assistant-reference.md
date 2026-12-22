@@ -10,7 +10,8 @@ they and the code disagree, so they describe the version they ship with.
 
 PadSpan makes entities only for devices you have **named** in PadSpan (a label on a Bluetooth
 address, a phone or watch named through its key, or an iBeacon). The thousands of unnamed devices a
-house hears get none.
+house hears get none, and neither does a receiver's own beacon: it is an anchor for positioning, and
+PadSpan keeps it out of sight.
 
 Each named device is a Home Assistant device with PadSpan's name for it. Its entities take their ids
 from that name the way Home Assistant always does: lower case, with spaces and marks as `_`. A tag
@@ -218,6 +219,48 @@ read them.
 |---|---|---|
 | `guests` | Each guest staying now: `name`, `tag`, `home` (`true` while heard) and `room`. | yes |
 
+### `binary_sensor.padspan_capture_recording`
+
+| | |
+|---|---|
+| Platform | `binary_sensor` |
+| Unique id | `<entry id>_capture_recording` |
+| State | `on` while an RSSI capture records. Read every 30 seconds. |
+| There | Always, on the PadSpan device. |
+
+### `sensor.padspan_calibration_points, sensor.padspan_positioning_typical_error, sensor.padspan_positioning_rooms_right, sensor.padspan_pinned_devices_drift, sensor.padspan_receivers_placed`
+
+| | |
+|---|---|
+| Platform | `sensor` |
+| Unique id | `<entry id>_instance_<key>` |
+| State | Calibration points: how many points the calibration holds. Positioning typical error: the median distance (m) between where the method in use places a held-out spot and where it is. Positioning rooms right: the share (%) of held-out spots it puts in the right room. Pinned devices drift: the median distance (m) of the pinned devices' live positions from their pins. Receivers placed: how many receivers sit on a plan. Each is read every 30 seconds, and is unknown until PadSpan has the value. |
+| There | Always, on the PadSpan device. |
+
+| Attribute | What it is | In HA's history |
+|---|---|---|
+| `taken_by_hand` | Calibration points: the points a person took. | yes |
+| `automatic` | Calibration points: the points PadSpan made from pinned beacons. | yes |
+| `method` | Positioning: `spatial` or `knn`, the method that places devices now. | yes |
+| `spots` | Positioning typical error: how many held-out spots the score rests on. | yes |
+| `rooms_right_pc` | Positioning typical error: the share of spots in the right room. | yes |
+| `knn` | Positioning typical error: the match's held-out score. | yes |
+| `spatial` | Positioning typical error: the spatial solve's held-out score. | yes |
+| `untestable_rooms` | Positioning typical error: rooms with too few spots to test. | yes |
+| `room_spots` | Positioning rooms right: how many spots have a room. | yes |
+| `pinned` | Pinned devices drift: how many pinned devices have a live position. | yes |
+| `over_2m` | Pinned devices drift: how many sit more than 2 m from their pins. | yes |
+| `worst` | Pinned devices drift: the five farthest, each with `key` and `drift_m`. | yes |
+
+### `button.padspan_restart, button.padspan_capture_start, button.padspan_capture_stop`
+
+| | |
+|---|---|
+| Platform | `button` |
+| Unique id | `<entry id>_button_<key>` |
+| State | Restart: PadSpan starts again without a Home Assistant restart, as `padspan_ha.restart` does. Capture start: an RSSI capture records for 60 minutes. Capture stop: the capture that records stops. |
+| There | Always, on the PadSpan device. |
+
 ### `light.<power team>`
 
 | | |
@@ -304,6 +347,54 @@ Shows a message big over the open PadSpan pages for a few seconds, with a chime,
 | `seconds` | no | number, 3 to 300 s | 15 | How long it stays up. |
 | `chime` | no | true or false | true | Play a short chime first. |
 | `speak` | no | true or false | false | Read the message aloud with the screen's own browser voice. |
+
+### `padspan_ha.capture_start`: Start an RSSI capture
+
+Records what every receiver hears from each tracked device, poll by poll, with the room and position PadSpan chose, for a replay against changed settings. Needs RSSI Vector Capture switched on in PadSpan's Settings. A session stops itself after its minutes or at 25 MB. Admin only.
+
+| Field | Required | Takes | Default | What it does |
+|---|---|---|---|---|
+| `minutes` | no | number, 1 to 60 min | 60 | How long to record, 1 to 60 minutes. |
+| `label` | no | text |  | A name for the session. |
+| `include_calibration` | no | true or false | false | Also store the calibration points in the session's header. |
+
+### `padspan_ha.house_import`: Import a house plan
+
+Sets the house's maps, floor heights and rooms from one plan file under the config folder, with the exact numbers of a house drawn in a CAD program. It can erase the calibration points and move each receiver, pinned beacon, light and wall on a floor into the plan's frame. It can mark the open edges between rooms, set signal walls with their material and loss, and, with Live Aboard on and PadSpan Pro, put doors, windows, doorways, stairs and furniture into Live Aboard. A dry run, the default, checks the file and answers with what each step would change, and writes nothing. Admin only.
+
+| Field | Required | Takes | Default | What it does |
+|---|---|---|---|---|
+| `file` | yes | text |  | The plan file's path under the config folder. |
+| `dry_run` | no | true or false | true | Check the file and count the changes, and write nothing. |
+
+### `padspan_ha.models_import`: Import a furniture library
+
+Makes the pieces of a Sweet Home 3D furniture library (.sh3f) under the config folder available to Live Aboard. It writes each piece's model, materials and pictures, and a catalog with each piece's name, size, creator and licence, under padspan_ha/models/, in place of an earlier import of the same library. It takes no file that would leave that folder and no other file type. A dry run, the default, reads the library and counts, and writes nothing. Admin only.
+
+| Field | Required | Takes | Default | What it does |
+|---|---|---|---|---|
+| `file` | yes | text |  | The library's path under the config folder. |
+| `library` | no | text |  | The library's name in PadSpan: letters, digits, - and _. Left out, the file's name. |
+| `dry_run` | no | true or false | true | Read the library and count its pieces and files, and write nothing. |
+
+### `padspan_ha.capture_stop`: Stop the RSSI capture
+
+Stops the running capture session, if one runs. Admin only.
+
+### `padspan_ha.restart`: Restart PadSpan
+
+PadSpan starts again without a Home Assistant restart: its config entry reloads, as the Restart button on the PadSpan device does. Answers with the entry's id. Admin only.
+
+### `padspan_ha.capture_mark`: Mark where a device is
+
+Writes the true room, and the position if given, into the running capture, for the devices named, so a replay can score itself against it. Admin only.
+
+| Field | Required | Takes | Default | What it does |
+|---|---|---|---|---|
+| `room` | yes | text |  | The room the devices are really in. |
+| `x_m` | no | number, -1000 to 1000 m |  | The true position across the house, in metres. |
+| `y_m` | no | number, -1000 to 1000 m |  | The true position along the house, in metres. |
+| `keys` | no | text |  | The PadSpan keys of the devices this mark is for. Leave empty for the session's own devices, or every captured device when the session names none. |
 <!-- /generated:services -->
 
 `padspan_ha.dump_devices` can return its list to the caller: in a script, give the action a

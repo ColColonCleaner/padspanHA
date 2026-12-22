@@ -23,10 +23,19 @@
 // a wall screen reloads itself, once per build (a reload that didn't help
 // must not loop). An older one is a page newer than the running backend:
 // files updated, HA not restarted yet (or a downgrade).
-export function staleBuildAction(pageBuild, backendBuild, kiosk, reloadedFor){
-  if(!pageBuild || !backendBuild || pageBuild === backendBuild) return null;
-  const newer = backendBuild > pageBuild;
-  return { newer, reload: newer && !!kiosk && reloadedFor !== backendBuild };
+//
+// pageAsset and backendAsset: the frontend files' digest (build_info.ASSET_ID) this page loaded with and the one the
+// backend serves now. The same release with other files (a fork commit, files copied by hand) keeps the release id,
+// and only the digest moves; the page loaded with the backend's digest of then, so a different one is newer (T0389).
+export function staleBuildAction(pageBuild, backendBuild, kiosk, reloadedFor, pageAsset = "", backendAsset = ""){
+  if(pageBuild && backendBuild && pageBuild !== backendBuild){
+    const newer = backendBuild > pageBuild;
+    return { newer, reload: newer && !!kiosk && reloadedFor !== backendBuild };
+  }
+  if(pageAsset && backendAsset && pageAsset !== backendAsset){
+    return { newer: true, files: true, reload: !!kiosk && reloadedFor !== backendAsset };
+  }
+  return null;
 }
 // A wall screen: ?kiosk=1, or a window that fills the screen (Chrome
 // --kiosk, a full-screen tablet), which nobody is there to press Reload on.

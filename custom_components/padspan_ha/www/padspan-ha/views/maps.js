@@ -5,10 +5,46 @@
 
 // Shared stack transform (P2-5); query inherited from our own module URL so
 // the ?b= cache-buster propagates (see docs/06_UI_CACHE_BUSTING.md).
-const { deviceName } = await import(`./device_name.js${new URL(import.meta.url).search}`);
+const { deviceName, pickName, nameOfKey } = await import(`./device_name.js${new URL(import.meta.url).search}`);
+// A pinned beacon's colour and a moved pin's, the same on every map (T0389).
+const { PIN_FILL, MOVED_FILL } = await import(`./map_marks.js${new URL(import.meta.url).search}`);
+// The panel's own questions (T0389), in place of the browser's confirm().
+const { ask } = await import(`./ask.js${new URL(import.meta.url).search}`);
+const DT = await import(`./data_table.js${new URL(import.meta.url).search}`);
+
+// A receiver's name as every screen shows it (snapshot_builder radio_display),
+// else the saved name, else its address (T0389).
+function _rxName(ctx, source, saved) {
+  const s = String(source || "").toUpperCase();
+  const r = (ctx.state.live?.snapshot?.ble?.radios || []).find(x => String(x.source || "").toUpperCase() === s);
+  return (r && r.display_name) || saved || source || "";
+}
+// Whether the live snapshot lists the receiver. With no snapshot yet every
+// receiver counts as listed, so nothing is offered for removal by mistake.
+function _rxListed(ctx, source) {
+  const radios = ctx.state.live?.snapshot?.ble?.radios;
+  if (!Array.isArray(radios)) return true;
+  const s = String(source || "").toUpperCase();
+  return radios.some(x => String(x.source || "").toUpperCase() === s);
+}
+// The live object behind a beacon pin, or null; undefined with no snapshot yet.
+function _pinObject(ctx, key) {
+  const list = ctx.state.live?.snapshot?.objects?.list;
+  if (!Array.isArray(list)) return undefined;
+  return list.find(o => o.key === key) || null;
+}
+// Whether a pin's label is only an address: empty, a Bluetooth address, or the
+// pin's own key because no name was found for it (T0389).
+const _ADDR_RE = /^(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$/;
+function _onlyAddress(label, key) {
+  const s = String(label || "").trim();
+  return !s || _ADDR_RE.test(s) || s.toUpperCase() === String(key || "").trim().toUpperCase();
+}
 // Escape, Tab and the focus for the builder's guide and the Point Align
 // window (dialog_keys.js). Optional: missing, they close as they did.
 const KEYS = await import(`./dialog_keys.js${new URL(import.meta.url).search}`).catch(() => null);
+// The browser's question before a reload throws a draft away (unsaved.js, T0389).
+const UNSAVED = await import(`./unsaved.js${new URL(import.meta.url).search}`).catch(() => ({ watchUnsaved: () => {} }));
 const { buyUrl: _licBuyUrl, proPrice: _licPrice, withAbout: _licAbout, LICENCE_PATH: _LIC_PATH, tierAtLeast: _tierAtLeast,
         surfacesForEdition: _surfacesForEdition, addonAllowed: _addonAllowed, addonPrice: _addonPrice, addonGate: _addonGate, vacuumAllowed: _vacuumAllowed,
         placementTier: _placementTier, freeBasics: _freeBasics, addonOfferSeen: _addonOfferSeen } =
@@ -31,7 +67,7 @@ const { fabricFrame, markerScale, markerRadiusPx, cmFromHandlePx, MAX_FIXTURE_CM
 // THE shared Lights view (data pipeline, map card, index table) — used
 // verbatim by the Lights sidebar panel, so the two tools always show the
 // identical map; this tab layers the build tools on top of it.
-const { ensureLightsRegistry, gatherLights, buildLightsMapCard, buildLightsTable, lightIsTouched,
+const { ensureLightsRegistry, gatherLights, withoutExcluded, buildLightsMapCard, buildLightsTable, lightIsTouched,
         sunAmbient, spreadInRoom, createUndoStack, toggleEntity,
         wireUseSurface, openControlCard, controlApiFor, openBarrierCard, openRoomSheet, openFloorSheet, openActivityCalendar, setManyStates, doorInvertOf,
         isOutdoorFloorId, wireHoverHud, pressRing, HOLD_MS, PRESS_RING_MS,
@@ -97,6 +133,8 @@ const { trialOfferFromCtx } = await import(`./trial_offer.js${new URL(import.met
 // The panel's words in its language (views/i18n.js; English is the key). So far
 // the Setup Wizard's own frame: its steps, their words, Back / Skip / Next, Finish.
 const { t, tn } = await import(`./i18n.js${new URL(import.meta.url).search}`);
+// The one HTML escape (views/util_html.js): it keeps 0 and escapes '.
+const { esc: escHtml } = await import(`./util_html.js${new URL(import.meta.url).search}`);
 
 // "Not a leak sensor" on a leak alarm (issue #112; an administrator's, lights_map.js
 // mayMarkNotLeak): one choice sent, the server makes it on its own lists, and the alarm goes at once.
@@ -140,6 +178,7 @@ const TIPS = await import(`./tips.js${new URL(import.meta.url).search}`).catch((
 // Dispatches to the active tab. Called every 5s by the poll cycle and on
 // user-initiated state changes.
 export function render(ctx){
+  _watchMapsDrafts(ctx);
   const { el, esc, pill, helpBtn } = ctx.helpers;
   const isBasic = ctx.state.complexity === "basic";
   const root = el("section",{id:"maps"});
@@ -193,7 +232,7 @@ export function render(ctx){
         : t("Adding a floor plan needs an administrator of this Home Assistant. Ask one to sign in on this phone, or to give the scan file to PadSpan themselves: Mapping → Upload → No floor plan? → Scan the floor.");
       const no = el("div",{class:"card","data-rough":"walk-no",style:"max-width:560px;margin:0 auto"},[
         el("div",{class:"h2",style:"font-size:20px"},t("Scan a floor with an iPhone or iPad")),
-        el("div",{style:"font-size:16px;line-height:1.6;color:#cbd5e1;margin:8px 0"}, why)]);
+        el("div",{style:"font-size:16px;line-height:1.6;color:var(--ps-text-soft);margin:8px 0"}, why)]);
       const ok = el("button",{class:"btn inline","data-rough":"walk-close",style:"font-size:16px;padding:12px 18px;min-height:48px"},t("Close"));
       ok.addEventListener("click", ()=>{ ctx.state._roughPlan.walk = null; ROUGH.forgetNote(); ctx.actions.renderRooms(); });
       no.appendChild(ok);
@@ -223,7 +262,7 @@ export function render(ctx){
   // without a key, which left PadSpan Bright's free program with no map at all.
   const tabDefs = isBasic
     ? [["library",t("Library")],["upload",t("Upload")]]
-    : [["library",t("Library")],["upload",t("Upload")],["edit",t("Edit")],["stack",t("Line up floors")],["rooms",t("Layout")],["lights",t("Atlas builder")],["export",t("Export")],["help",t("Help")]];
+    : [["library",t("Library")],["upload",t("Upload")],["edit",t("Edit")],["stack",t("Line up floors")],["rooms",t("Layout")],["excluded",t("Excluded")],["lights",t("Atlas builder")],["export",t("Export")],["help",t("Help")]];
 
   // Live Aboard's Furnish (P2), after Atlas: only while Live Aboard shows (the
   // switch on, at Pro or Bright Pro). Otherwise there is no such tab, the way
@@ -296,6 +335,7 @@ export function render(ctx){
     activeTab==="lights" ? _lightsTab(ctx, maps, active) :
     activeTab==="furnish" ? _lightsTab(ctx, maps, active) :
     activeTab==="export" ? _export(ctx, active, maps) :
+    activeTab==="excluded" ? _excludedTab(ctx) :
     _help(ctx),
   ]);
 
@@ -374,7 +414,7 @@ function _compareAllMaps(ctx, maps, resultDiv) {
   const hiddenIds = (ctx.state.maps && ctx.state.maps._hiddenMapIds) || new Set();
   const visMaps = maps.filter(m => !hiddenIds.has(m.id));
   if (visMaps.length < 2) {
-    resultDiv.appendChild(el("div",{style:"padding:10px;font-size:12px;color:#f59e0b"},
+    resultDiv.appendChild(el("div",{style:"padding:10px;font-size:12px;color:var(--ps-text-amber)"},
       "Need at least 2 visible maps to compare. Toggle visibility in the Line up floors tab."));
     return;
   }
@@ -435,12 +475,12 @@ function _compareAllMaps(ctx, maps, resultDiv) {
   }
 
   const notPlacedNote = () => notPlaced.length
-    ? el("div",{"data-compare-not-placed":"",style:"padding:4px 10px;font-size:11px;color:#f59e0b"},
+    ? el("div",{"data-compare-not-placed":"",style:"padding:4px 10px;font-size:11px;color:var(--ps-text-amber)"},
         "Not placed yet, so not compared: " + notPlaced.join(", ") + ".")
     : null;
 
   if (!pairs.length) {
-    resultDiv.appendChild(el("div",{style:"padding:10px;font-size:12px;color:#94a3b8"},
+    resultDiv.appendChild(el("div",{style:"padding:10px;font-size:12px;color:var(--ps-muted)"},
       "No shared rooms found between visible maps. Room names must match exactly."));
     const n = notPlacedNote();
     if (n) resultDiv.appendChild(n);
@@ -468,12 +508,12 @@ function _compareAllMaps(ctx, maps, resultDiv) {
   // Headline
   const headline = el("div",{style:"display:flex;align-items:center;gap:10px;flex-wrap:wrap"});
   headline.appendChild(el("span",{style:"font-size:14px;font-weight:700;color:" + overallColor}, overallLabel));
-  headline.appendChild(el("span",{style:"font-size:12px;color:#94a3b8"},
+  headline.appendChild(el("span",{style:"font-size:12px;color:var(--ps-muted)"},
     "Worst error: " + _m(worstErr) + " (" + worstRoom + ")"));
-  headline.appendChild(el("span",{style:"font-size:11px;color:#64748b"},
+  headline.appendChild(el("span",{style:"font-size:11px;color:var(--ps-faint)"},
     "Avg: " + _m(avgErr) + " across " + pairs.length + " room pair(s)"));
   card.appendChild(headline);
-  card.appendChild(el("div",{"data-compare-limits":"",style:"font-size:11px;color:#64748b;margin-top:2px"},
+  card.appendChild(el("div",{"data-compare-limits":"",style:"font-size:11px;color:var(--ps-faint);margin-top:2px"},
     "For this house: Excellent under " + _m(0.02) + ", Good under " + _m(0.05) + ", Fair under " + _m(0.10) + "."));
 
   // Detail table
@@ -482,19 +522,19 @@ function _compareAllMaps(ctx, maps, resultDiv) {
     const [lbl, col] = _rating(p.pct);
     const row = el("div",{style:"display:flex;flex-wrap:wrap;gap:0 8px;padding:2px 0;border-bottom:1px solid #1a2a1a"});
     row.appendChild(el("span",{style:"width:100px;color:" + col + ";font-weight:600"}, _m(p.dist)));
-    row.appendChild(el("span",{style:"flex:1 1 120px;color:#e2e8f0"}, p.room));
-    row.appendChild(el("span",{style:"color:#64748b"}, p.mapA + " vs " + p.mapB));
+    row.appendChild(el("span",{style:"flex:1 1 120px;color:var(--ps-text)"}, p.room));
+    row.appendChild(el("span",{style:"color:var(--ps-faint)"}, p.mapA + " vs " + p.mapB));
     table.appendChild(row);
   }
   if (pairs.length > 20) {
-    table.appendChild(el("div",{style:"color:#64748b;padding:4px 0"}, "...and " + (pairs.length - 20) + " more"));
+    table.appendChild(el("div",{style:"color:var(--ps-faint);padding:4px 0"}, "...and " + (pairs.length - 20) + " more"));
   }
   card.appendChild(table);
   { const n = notPlacedNote(); if (n) card.appendChild(n); }
 
   // Tip
   if (worstPct > 5) {
-    const tip = el("div",{style:"margin-top:8px;font-size:11px;color:#f59e0b"});
+    const tip = el("div",{style:"margin-top:8px;font-size:11px;color:var(--ps-text-amber)"});
     tip.textContent = "Tip: Hide the worst map in Line up floors → Floor Assignment, then re-run Compare to isolate it. " +
       "Worst offender: \"" + worstRoom + "\" between " + worstMaps + ".";
     card.appendChild(tip);
@@ -575,7 +615,7 @@ function _library(ctx, maps, activeId, helpBtn, isBasic){
       el("div",{style:"display:flex;align-items:center;gap:10px;flex-wrap:wrap"},[
         el("div",{class:"muted"}, isBasic ? "Your floor plans" : "Maps Library"),
         el("div",{class:"muted"},`${maps.length} map${maps.length === 1 ? "" : "s"}`),
-        ...(!isBasic && maps.length >= 2 ? [el("button",{class:"btn inline",style:"font-size:11px;padding:2px 10px;background:#0a1a2a;border-color:#1e4976;color:#7dd3fc",
+        ...(!isBasic && maps.length >= 2 ? [el("button",{class:"btn inline",style:"font-size:11px;padding:2px 10px;background:#0a1a2a;border-color:var(--ps-navy-line);color:var(--ps-text-sky)",
           onclick:()=>{ _compareAllMaps(ctx, maps, _compareResultDiv); }
         }, "Compare Maps")] : []),
         ...(maps.length ? [el("button",{class:"btn inline",style:"font-size:11px;padding:2px 10px",
@@ -602,7 +642,7 @@ function _library(ctx, maps, activeId, helpBtn, isBasic){
   }
 
   if(!maps.length){
-    const empty = el("div",{style:"margin-top:14px;padding:18px;border-radius:10px;background:#0a1a12;border:1px solid #1a4228;text-align:center"});
+    const empty = el("div",{style:"margin-top:14px;padding:18px;border-radius:10px;background:var(--ps-night);border:1px solid var(--ps-moss-line);text-align:center"});
     // No drawing at all: a first map from Home Assistant's own floors and areas (rough_plan.js starterOffer), on a press.
     { const o = ROUGH && ROUGH.starterOffer ? ROUGH.starterOffer(ctx, { onMade: (made) => { if (made[0]) ctx.state.activeMapId = made[0].id; } }) : null;
       if (o) empty.appendChild(o); }
@@ -626,7 +666,7 @@ function _library(ctx, maps, activeId, helpBtn, isBasic){
     empty.appendChild(startBtn);
     empty.appendChild(el("div",{style:"margin-top:10px"},[
       el("span",{class:"muted", style:"font-size:12px"}, "Prefer to do it by hand? "),
-      (()=>{ const a = el("span",{...ctx.helpers.asButton, style:"font-size:12px;color:#5eead4;cursor:pointer;text-decoration:underline"}, "Go to the Upload tab");
+      (()=>{ const a = el("span",{...ctx.helpers.asButton, style:"font-size:12px;color:var(--ps-text-teal);cursor:pointer;text-decoration:underline"}, "Go to the Upload tab");
         a.addEventListener("click", ()=>ctx.actions.setMapsTab("upload")); return a; })(),
     ]));
     wrap.appendChild(empty);
@@ -642,12 +682,12 @@ function _library(ctx, maps, activeId, helpBtn, isBasic){
     if(tgtMap){
       const undoBanner = el("div",{style:"margin-top:8px;padding:10px 14px;border-radius:8px;background:#2a1a0a;border:1px solid #d97706;display:flex;align-items:center;gap:10px;flex-wrap:wrap"},[
         el("div",{style:"flex:1;min-width:200px"},[
-          el("div",{style:"font-weight:600;color:#fbbf24;font-size:13px"}, `Data migrated from "${_mig.srcMapName}" to "${_mig.targetMapName}"`),
+          el("div",{style:"font-weight:600;color:var(--ps-text-warn);font-size:13px"}, `Data migrated from "${_mig.srcMapName}" to "${_mig.targetMapName}"`),
           el("div",{class:"muted",style:"font-size:11px"}, "Review the target map. If things look wrong, revert the migrated data."),
         ]),
-        el("button",{class:"btn inline", style:"color:#52b788;border-color:#52b788", onclick:()=>_openForEdit(ctx, _mig.targetMapId)}, "Review map"),
+        el("button",{class:"btn inline", style:"color:var(--ps-text-accent);border-color:var(--ps-accent-line)", onclick:()=>_openForEdit(ctx, _mig.targetMapId)}, "Review map"),
         el("button",{class:"btn danger", style:"font-size:12px", onclick:async ()=>{
-          if(!confirm("Remove all migrated receivers, beacons, and room outlines from the target map?")) return;
+          if(!(await ask(ctx, { danger: true, text: "Remove all migrated receivers, beacons, and room outlines from the target map?" }))) return;
           // Remove migrated items from target map — computed from a FRESH
           // fetch, never this render's copy: the same stale-tab guard the
           // orphan delete carries, for the same reason.
@@ -734,7 +774,7 @@ function _library(ctx, maps, activeId, helpBtn, isBasic){
     floorMaps.sort((a, b) => String(a.created || "").localeCompare(String(b.created || "")));
     const floorObj = _floors.find(f => f.id === fid);
     const floorName = fid === OUTSIDE_FLOOR_ID ? _outsideLabel(_floors.filter(f => _floorMap.has(f.id))) : floorObj ? (floorObj.name || fid) : fid;
-    list.appendChild(el("div",{style:"font-weight:700;font-size:13px;color:#52b788;margin-top:8px;margin-bottom:2px;text-transform:uppercase;letter-spacing:.5px"},
+    list.appendChild(el("div",{style:"font-weight:700;font-size:13px;color:var(--ps-text-accent);margin-top:8px;margin-bottom:2px;text-transform:uppercase;letter-spacing:.5px"},
       `${floorName} (${floorMaps.length})`));
 
   for(const m of floorMaps){
@@ -898,12 +938,14 @@ export function _laFileHeights(ctx, mapState, eids, r) {
 // own command and gate). The rest of the record goes as it is and its height never (left out, the stored one stays: a
 // move never sends back an old copy of a height); then the map is read again, so both views have it. A place dragged
 // on the flat map and not yet saved is let go: this one is newer.
+// A patch (rotation, width_cm, height_cm: the Atlas builder inspector's Rotate, Width and Length) goes over the record
+// with the new place, for Live Aboard's number boxes (Projects T0389).
 export function _laMovePut(ctx, mapState) {
-  return (eid, x_m, y_m) => {
+  return (eid, x_m, y_m, patch) => {
     const pos = ctx.state.model && ctx.state.model.light_positions_m, rec = pos && pos[eid];
     if (!rec) return Promise.reject(new Error("it has no place on the map yet"));
     const { z_m, ...lp } = rec;
-    return ctx.actions.wsCall("padspan_ha/fabric_light_position_set", { entity_id: eid, ...lp, x_m, y_m })
+    return ctx.actions.wsCall("padspan_ha/fabric_light_position_set", { entity_id: eid, ...lp, ...(patch || {}), x_m, y_m })
       .then((r) => {
         if (mapState && mapState._lightsDraftM) delete mapState._lightsDraftM[eid];
         return Promise.resolve(ctx.actions.modelRefresh()).then(() => r);
@@ -989,7 +1031,7 @@ function _deleteMapModal(ctx, srcMap, allMaps){
   if(srcRooms.length) dataBadges.push(`${srcRooms.length} room outline(s)`);
 
   const summary = el("div",{style:"margin-bottom:10px"},[
-    el("div",{style:"font-weight:600;margin-bottom:6px;color:#f59e0b"}, "This map has data that will be lost:"),
+    el("div",{style:"font-weight:600;margin-bottom:6px;color:var(--ps-text-amber)"}, "This map has data that will be lost:"),
     el("div",{style:"display:flex;flex-wrap:wrap;gap:6px"},
       dataBadges.map(b => el("span",{class:"badge warn"}, b))
     ),
@@ -1015,7 +1057,7 @@ function _deleteMapModal(ctx, srcMap, allMaps){
 
   // Has same-floor targets → show migration option
   const targetSel = document.createElement("select");
-  targetSel.style.cssText = "padding:6px 10px;border-radius:6px;border:1px solid #334;background:#0a1a10;color:#e2e8f0;width:100%";
+  targetSel.style.cssText = "padding:6px 10px;border-radius:6px;border:1px solid #334;background:#0a1a10;color:var(--ps-text);width:100%";
   for(const tm of sameFloorMaps){
     const opt = document.createElement("option");
     opt.value = tm.id;
@@ -1029,7 +1071,7 @@ function _deleteMapModal(ctx, srcMap, allMaps){
   extendCheckbox.checked = false;
   extendCheckbox.disabled = true;
   extendCheckbox.id = "_mig_extend_cb";
-  const extendLabel = el("label",{for:"_mig_extend_cb", style:"display:none;font-size:12px;color:#7dd3fc;cursor:pointer;align-items:center;gap:6px"},[
+  const extendLabel = el("label",{for:"_mig_extend_cb", style:"display:none;font-size:12px;color:var(--ps-text-sky);cursor:pointer;align-items:center;gap:6px"},[
     extendCheckbox,
     el("span",{}, "Extend target map canvas to fit migrated data"),
   ]);
@@ -1115,14 +1157,14 @@ function _deleteMapModal(ctx, srcMap, allMaps){
 
     previewDiv.innerHTML = "";
     if(willMove.length){
-      previewDiv.appendChild(el("div",{style:"font-size:12px;color:#52b788;margin-bottom:4px;font-weight:600"}, `Will migrate (${willMove.length}):`));
-      previewDiv.appendChild(el("div",{style:"font-size:11px;color:#a7f3d0;max-height:120px;overflow-y:auto;padding-left:8px"},
+      previewDiv.appendChild(el("div",{style:"font-size:12px;color:var(--ps-text-accent);margin-bottom:4px;font-weight:600"}, `Will migrate (${willMove.length}):`));
+      previewDiv.appendChild(el("div",{style:"font-size:11px;color:var(--ps-text-mint);max-height:120px;overflow-y:auto;padding-left:8px"},
         willMove.map(m => el("div",{}, m))
       ));
     }
     if(willSkip.length){
-      previewDiv.appendChild(el("div",{style:"font-size:12px;color:#f59e0b;margin-top:6px;margin-bottom:4px;font-weight:600"}, `Will skip (${willSkip.length}):`));
-      previewDiv.appendChild(el("div",{style:"font-size:11px;color:#fbbf24;max-height:80px;overflow-y:auto;padding-left:8px"},
+      previewDiv.appendChild(el("div",{style:"font-size:12px;color:var(--ps-text-amber);margin-top:6px;margin-bottom:4px;font-weight:600"}, `Will skip (${willSkip.length}):`));
+      previewDiv.appendChild(el("div",{style:"font-size:11px;color:var(--ps-text-warn);max-height:80px;overflow-y:auto;padding-left:8px"},
         willSkip.map(m => el("div",{}, m))
       ));
     }
@@ -1167,7 +1209,7 @@ function _deleteMapModal(ctx, srcMap, allMaps){
         ctx.actions.closeModal();
         ctx.toast(`Deleted "${srcMap.name||srcMap.id}" — data was NOT migrated`);
       }}, "Delete without migrating"),
-      el("button",{class:"btn", style:"background:#1a3a2a;border-color:#52b788;color:#52b788", onclick:async ()=>{
+      el("button",{class:"btn", style:"background:var(--ps-moss);border-color:var(--ps-accent-line);color:var(--ps-text-accent)", onclick:async ()=>{
         const tgtId = targetSel.value;
         statusDiv.textContent = "Migrating...";
         try {
@@ -1266,7 +1308,7 @@ function _upload(ctx, helpBtn, isBasic){
 
   // First-upload tip: shown only when no maps exist yet
   if(!(ctx.state.maps?.list||[]).length){
-    card.appendChild(el("div",{style:"margin:10px 0 4px;padding:10px 12px;border-radius:8px;background:#0a1a0a;border:1px solid #52b788;font-size:12px;color:#a7f3d0;line-height:1.6"},
+    card.appendChild(el("div",{style:"margin:10px 0 4px;padding:10px 12px;border-radius:8px;background:#0a1a0a;border:1px solid var(--ps-accent-line);font-size:12px;color:var(--ps-text-mint);line-height:1.6"},
       t("💡 First map tip — Upload your most precise, to-scale floor plan first. ") +
       // Basic has no 3D Stack (review 2026-11-11, C5): what the first plan is for, in Basic's terms.
       (isBasic ? t("PadSpan lines your other floors up with it, so accuracy starts here.")
@@ -1581,7 +1623,7 @@ function _upload(ctx, helpBtn, isBasic){
   card.appendChild(maxw);
   card.appendChild(file);
   card.appendChild(pdfPage);
-  if (_roughOn) card.appendChild(el("label",{style:"display:flex;gap:8px;align-items:center;font-size:12px;color:#94a3b8;margin:8px 0"},
+  if (_roughOn) card.appendChild(el("label",{style:"display:flex;gap:8px;align-items:center;font-size:12px;color:var(--ps-muted);margin:8px 0"},
     [sketch, el("span",{}, t("This is my own sketch, not to scale (PadSpan then takes a length each way)"))]));
   card.appendChild(previewOuter);
   card.appendChild(btn);
@@ -1778,9 +1820,83 @@ async function _saveLayout(ctx, map){
   await ctx.actions.mapsUpdateQuiet({ map_id: map.id, calibration: map.calibration||{}, notes: map.notes||"", floor_id: ms._draftFloorId,
     room_bounds: ms._draftRoomBounds, receivers: ms._draftReceivers });
   await ctx.actions.mapsRefreshQuiet();
-  return (ms.list||[]).find(m => m.id === map.id) || null;
+  const saved = (ms.list||[]).find(m => m.id === map.id) || null;
+  await _metresForNewReceivers(ctx, saved);
+  return saved;
+}
+
+/** Each receiver pinned on the plan with no place in metres yet gets one from its pin (T0389). A pin alone kept a
+ *  receiver off Layout and out of positioning, and the Receivers page said "No position yet". The Tune planner
+ *  converts, as the Setup Wizard's "Put it on the map" does (wizard_build.js). A plan with no readable scale
+ *  converts nothing. After the write, the pin follows the metres (ws_fabric._redraw_plan_pins). */
+export async function _metresForNewReceivers(ctx, map){
+  if(!TSP || !map || ctx.state.dataMode !== "live") return 0;
+  const mdl = ctx.state.model || {};
+  const spm = mdl.scanner_positions_m || {};
+  const rows = (map.receivers || []).filter(r => r && r.source && !spm[r.source]);
+  if(!rows.length) return 0;
+  const base = Object.fromEntries(rows.map(r => [r.source, { x: r.x, y: r.y }]));
+  const p = TSP.tuneDiffMapDraft(map, rows, spm, mdl.map_transforms || {}, base, true);
+  if(!p || p.refused) return 0;
+  let n = 0;
+  for(const w of p.writes || []){
+    try {
+      await ctx.actions.wsCall("padspan_ha/fabric_scanner_position_set", {
+        source: w.source, x_m: w.x_m, y_m: w.y_m, floor_id: w.floor_id,
+        ...(w.z_m !== undefined ? { z_m: w.z_m } : {}),
+      });
+      n++;
+    } catch(e){ console.warn("PadSpan: a receiver's place from its pin failed", w.source, e); }
+  }
+  if(n){ try { await ctx.actions.modelRefresh(); } catch(_){ /* the next load shows it */ } }
+  return n;
+}
+/** The middle of a floor's rooms in metres, [x, y]: the box around every outline, at its centre, or [0, 0] with
+ *  no outline. Where Layout's Add a receiver puts a new receiver to be dragged (T0389). */
+export function _roomsMiddle(rooms){
+  const xs = [], ys = [];
+  for(const g of Object.values(rooms || {})){
+    if(!g) continue;
+    if(g.type === "circle" && isFinite(g.cx_m) && isFinite(g.cy_m)){ xs.push(g.cx_m); ys.push(g.cy_m); continue; }
+    for(const p of (g.points_m || [])){ if(p && isFinite(p[0]) && isFinite(p[1])){ xs.push(p[0]); ys.push(p[1]); } }
+  }
+  if(!xs.length) return [0, 0];
+  const r = (v) => Math.round(v * 1000) / 1000;
+  return [r((Math.min(...xs) + Math.max(...xs)) / 2), r((Math.min(...ys) + Math.max(...ys)) / 2)];
 }
 const _layoutKey = (rooms, rx) => JSON.stringify([rooms||{}, (rx||[]).map(r=>[r.x,r.y,r.source,r.room])]);
+
+// The Mapping drafts that a reload or a closed tab would throw away (T0389):
+// Edit's outlines and pins before Save Layout, Layout's rooms, pins and walls
+// before their save or commit, and the Atlas builder's light placements before
+// Save placements. Each check reads the draft when the page unloads.
+function _editUnsaved(ctx){
+  const ms = ctx.state.maps || {};
+  if(ctx.state.dataMode !== "live" || !ms._draftMapId || ms._draftRoomBounds == null) return false;
+  const map = (ms.list||[]).find(m => m.id === ms._draftMapId);
+  return !!map && _layoutKey(map.room_bounds, map.receivers) !== _layoutKey(ms._draftRoomBounds, ms._draftReceivers);
+}
+export function _layoutUnsaved(ms, mdl){
+  ms = ms || {}; mdl = mdl || {};
+  const geom = (g) => !g ? null : g.type === "circle" ? [g.cx_m, g.cy_m, g.r_m] : g.points_m;
+  const roomsDiffer = (d, o) => Object.keys(d || {}).some(rn => JSON.stringify(geom(d[rn])) !== JSON.stringify(geom((o || {})[rn])));
+  if(roomsDiffer(ms._roomsDraft, ms._roomsOrig)) return true;
+  if(ms._roomsCandDraft && roomsDiffer(ms._roomsCandDraft.rooms, ms._roomsCandDraft.orig)) return true;
+  const moved = (draft, saved) => Object.entries(draft || {}).some(([k, p]) => {
+    const s = (saved || {})[k];
+    return !!s && (Math.abs(p.x_m - s.x_m) > 0.001 || Math.abs(p.y_m - s.y_m) > 0.001);
+  });
+  if(moved(ms._roomsScannerDraft, mdl.scanner_positions_m) || moved(ms._roomsBeaconDraft, mdl.beacon_positions_m)) return true;
+  // A receiver added with Add a receiver and not saved yet (T0389).
+  if(Object.entries(ms._roomsScannerDraft || {}).some(([k, p]) => p && p._added && !(mdl.scanner_positions_m || {})[k])) return true;
+  const walls = new Map((mdl.rf_barriers_m || []).map(b => [b.id, b]));
+  return (ms._roomsBarrierDraft || []).some(b => walls.has(b.id) && JSON.stringify(b.points_m) !== JSON.stringify(walls.get(b.id).points_m));
+}
+function _watchMapsDrafts(ctx){
+  UNSAVED.watchUnsaved("maps-edit", () => _editUnsaved(ctx));
+  UNSAVED.watchUnsaved("maps-layout", () => ctx.state.dataMode === "live" && _layoutUnsaved(ctx.state.maps, ctx.state.model));
+  UNSAVED.watchUnsaved("maps-lights", () => ctx.state.dataMode === "live" && Object.keys((ctx.state.maps || {})._lightsDraftM || {}).length > 0);
+}
 /** In the Setup Wizard nothing drawn waits for Save Layout (2026-11-15: a room drawn there, then Next and Finish, was
  *  never saved, and the house ended with a plan and no rooms). A finished outline, and any step left, saves what the
  *  draft holds; one write at a time, each taking the draft as it is then. Nothing on the demo house or outside the wizard. */
@@ -1846,7 +1962,7 @@ function _wizardFooter(ctx, w, opts){
   bar.appendChild(left);
   const right = el("div",{style:"display:flex;gap:8px"});
   if (opts.skip) {
-    const sk = el("button",{class:"btn inline", style:"color:#94a3b8"}, opts.skipLabel || t("Skip for now"));
+    const sk = el("button",{class:"btn inline", style:"color:var(--ps-muted)"}, opts.skipLabel || t("Skip for now"));
     sk.addEventListener("click", ()=>_wizardMove(ctx, w, 1));
     right.appendChild(sk);
   }
@@ -1894,7 +2010,7 @@ function _wizardScale(ctx, map, maps, w){
     : _planHasScale(ctx.state, map && map.id)
       ? t("This plan has a scale. To measure it again, mark two lengths at different angles below; the two together check that the plan picture isn't stretched.")
       : t("This plan has no scale yet. To set it, mark two lengths at different angles below; the two together check that the plan picture isn't stretched.")));
-  if (done && !first) wrap.appendChild(el("div",{style:"margin-bottom:10px;padding:8px 12px;background:#0a1f14;border:1px solid #1a4228;border-radius:6px;color:#a7f3d0;font-size:13px"},
+  if (done && !first) wrap.appendChild(el("div",{style:"margin-bottom:10px;padding:8px 12px;background:var(--ps-deep);border:1px solid var(--ps-moss-line);border-radius:6px;color:var(--ps-text-mint);font-size:13px"},
     "✓ " + t("Scale is set for this house.")));
   if (AIW && AIW.stepSeen && !done) AIW.stepSeen(ctx, "scale");          // the rooms helper's pull trigger: met again, unfinished
   const aiw = AIW && AIW.offerLine(ctx, "maps_wizard");
@@ -1923,8 +2039,8 @@ function _wizardRooms(ctx, map, maps, w){
   const aiw = AIW && AIW.offerLine(ctx, "maps_wizard");
   if (aiw) wrap.appendChild(aiw);
   if (areaNames.length) {
-    const check = el("div",{style:"margin-bottom:10px;padding:10px 12px;background:#0a1a12;border:1px solid #1a4228;border-radius:8px"});
-    check.appendChild(el("div",{style:"font-weight:700;font-size:13px;color:#52b788;margin-bottom:6px"},
+    const check = el("div",{style:"margin-bottom:10px;padding:10px 12px;background:var(--ps-night);border:1px solid var(--ps-moss-line);border-radius:8px"});
+    check.appendChild(el("div",{style:"font-weight:700;font-size:13px;color:var(--ps-text-accent);margin-bottom:6px"},
       tn(areaNames.length, "{drawn} of {n} room drawn", "{drawn} of {n} rooms drawn", { drawn: drawnCount })));
     if (undrawn.length) {
       const list = el("div",{style:"display:flex;flex-wrap:wrap;gap:6px"});
@@ -1940,11 +2056,11 @@ function _wizardRooms(ctx, map, maps, w){
         });
         list.appendChild(b);
       }
-      if (now) check.appendChild(el("div",{"data-wiz-room-now":"1", style:"font-size:12px;color:#a7f3d0;margin-bottom:6px"},
+      if (now) check.appendChild(el("div",{"data-wiz-room-now":"1", style:"font-size:12px;color:var(--ps-text-mint);margin-bottom:6px"},
         t("Drawing {room}: click each corner on the plan, then double-click the last one to close it.", { room: now })));
       check.appendChild(list);
     } else {
-      check.appendChild(el("div",{style:"font-size:12px;color:#a7f3d0"}, t("Every room from Home Assistant has a boundary here.")));
+      check.appendChild(el("div",{style:"font-size:12px;color:var(--ps-text-mint)"}, t("Every room from Home Assistant has a boundary here.")));
     }
     wrap.appendChild(check);
   }
@@ -1978,7 +2094,7 @@ function _wizardScanners(ctx, map, maps, w){
   wrap.appendChild(el("div",{class:"muted", style:"margin-bottom:10px;line-height:1.5"},
     t("Place a marker for every Bluetooth receiver on this floor, where it's actually mounted: press Add beside it in Live BLE Receivers, then drag it into position.") + " " +
     t("Or let PadSpan put each one in its room first (below, beside the receiver tools).")));
-  wrap.appendChild(el("div",{"data-wizard-count":"receivers", style:"margin-bottom:10px;padding:8px 12px;background:#0a1a12;border:1px solid #1a4228;border-radius:6px;color:#a7f3d0;font-size:13px"},
+  wrap.appendChild(el("div",{"data-wizard-count":"receivers", style:"margin-bottom:10px;padding:8px 12px;background:var(--ps-night);border:1px solid var(--ps-moss-line);border-radius:6px;color:var(--ps-text-mint);font-size:13px"},
     count ? tn(count, "{n} receiver placed on this floor.", "{n} receivers placed on this floor.") + (onHouse > 0
       ? " " + tn(onHouse, "{n} is on the map of your house, not pinned on this plan: drag it to where it is mounted in Calibration's first step, \"Check receiver positions\".",
         "{n} are on the map of your house, not pinned on this plan: drag them to where they are mounted in Calibration's first step, \"Check receiver positions\".") : "")
@@ -2054,7 +2170,7 @@ function _wizardFinish(ctx, map, w){
   const plan = traced ? planHouse(traced, ctx.state.model) : null;
   const writeBlock = TSP ? TSP.tuneWriteBlock(ctx.state) : null;
   if (plan && (plan.rooms.length || plan.scanners.length)) {
-    const box = el("div",{style:"padding:10px 12px;border:1px solid #2d6a4f;border-radius:8px;margin-bottom:14px","data-wizard-build":"1"});
+    const box = el("div",{style:"padding:10px 12px;border:1px solid var(--ps-pine-line);border-radius:8px;margin-bottom:14px","data-wizard-build":"1"});
     if (writeBlock) {
       box.appendChild(el("div",{style:"font-size:13px"}, writeBlock));
     } else if (!plan.readable) {
@@ -2218,14 +2334,14 @@ function _rxHeightRow(ctx, sel, rerender){
   const fab = src ? ((ctx.state.model && ctx.state.model.scanner_positions_m) || {})[src] : null;
   if(!fab){
     return el("div",{class:"muted", style:"font-size:11px;margin-top:8px", "data-rx-height":"none"},
-      t("Height: set once this radio has a position (Save Layout, then Calibration → Tune → Save)."));
+      t("Height: set once this receiver has a position (Save Layout, then Calibration → Tune → Save)."));
   }
   const zInp = el("input",{type:"number", min:"0", max:"100", step:"0.1",
-    style:"width:72px;background:#071008;border:1px solid #2d4a38;color:#e2e8f0;padding:6px 8px;border-radius:8px;font-size:12px"});
+    style:"width:72px;background:var(--ps-ground);border:1px solid var(--ps-sage-line);color:var(--ps-text);padding:6px 8px;border-radius:8px;font-size:12px"});
   zInp.value = String(fab.z_m != null ? fab.z_m : 2.4);
   zInp.setAttribute("aria-label", t("Height above floor (m)"));
   const zBtn = el("button",{class:"btn inline", style:"margin-top:0",
-    title:t("Mounting height above this radio's own floor. Used for 3D distance; survives map syncs. Same value as Calibration → Tune.")}, t("Save height"));
+    title:t("Mounting height above this receiver's own floor. Used for 3D distance; survives map syncs. Same value as Calibration → Tune.")}, t("Save height"));
   zBtn.addEventListener("click", async ()=>{
     const v = parseFloat(zInp.value);
     if(!Number.isFinite(v) || v < 0 || v > 100){
@@ -2357,7 +2473,7 @@ function _goStep(ctx, mapId, step, w, counted = true){
 // next (with the rooms helper's line where its rule offers it); rooms and no
 // receivers, the receivers; receivers, calibration until it is done. Read
 // from what is saved, so Save Layout paints it again (Edit's onSaved).
-const _NEXT_BOX = "display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px;color:#a7f3d0;line-height:1.5;margin:6px 0;padding:6px 10px;background:#0a1f14;border:1px solid #1a4228;border-radius:8px";
+const _NEXT_BOX = "display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--ps-text-mint);line-height:1.5;margin:6px 0;padding:6px 10px;background:var(--ps-deep);border:1px solid var(--ps-moss-line);border-radius:8px";
 // After Save Floor Heights (review 2026-11-11, C6): the "Next: …" line the other steps have, read from what is saved
 // so the save paints it, on Setup's floors screen (Basic: the card alone; Advanced: 3D Stack) and the wizard's step.
 // Next is the first step after the floors not done; in the wizard its own footer's Next is the button.
@@ -2431,6 +2547,21 @@ function _edit(ctx, map, allMaps, opts){
   // The image sha is the picture's identity, so the draft lives exactly
   // as long as the picture it was traced against.
   const _draftImgSha = (map.image && map.image.sha256) || null;
+  // The plan's saved pins follow the metres (ws_fabric._redraw_plan_pins), so a receiver moved in Mapping → Layout
+  // moves its saved pin too. A draft whose pins nobody moved since it was made takes the saved pins. Its outlines
+  // and its other parts stay (T0389).
+  const _pinKey = (rs) => JSON.stringify((rs||[]).map(r=>[r.id||r.source||"", Number(r.x||0), Number(r.y||0)]));
+  if(ctx.state.maps._draftReceivers && ctx.state.maps._draftMapId === map.id
+     && ctx.state.maps._draftImageSha === _draftImgSha
+     && ctx.state.maps._draftRxBase !== undefined && ctx.state.maps._draftRxBase !== _pinKey(map.receivers)
+     && _pinKey(ctx.state.maps._draftReceivers) === ctx.state.maps._draftRxBase){
+    const _src = new Map(ctx.state.maps._draftReceivers.map(r=>[r.id, r.source]));
+    ctx.state.maps._draftReceivers = (map.receivers||[]).map(r=>({
+      id: r.id||"", label: r.label||"", x: Number(r.x||0), y: Number(r.y||0), room: r.room || "",
+      source: r.source || _src.get(r.id||"") || "",
+    }));
+    ctx.state.maps._draftRxBase = _pinKey(map.receivers);
+  }
   if(!ctx.state.maps._draftReceivers || ctx.state.maps._draftMapId !== map.id
      || ctx.state.maps._draftImageSha !== _draftImgSha){
     ctx.state.maps._draftReceivers = (map.receivers||[]).map(r=>({
@@ -2458,6 +2589,7 @@ function _edit(ctx, map, allMaps, opts){
     }
     ctx.state.maps._draftRoomBounds = JSON.parse(JSON.stringify(map.room_bounds||{}));
     ctx.state.maps._draftFloorId = map.floor_id || (floors[0] && floors[0].id) || "main";
+    ctx.state.maps._draftRxBase = _pinKey(map.receivers);
     ctx.state.maps._draftMapId = map.id;
     ctx.state.maps._draftImageSha = _draftImgSha;
     ctx.state.maps._selectedRxId = null;
@@ -2744,7 +2876,7 @@ function _edit(ctx, map, allMaps, opts){
     let r;
     if (walls.length) {
       const plan = _replaceWalls(walls, part, hit.room, hit.with);
-      if (!confirm(plan.text)) { ctx.state.maps._selectedBarrierId = walls[0].bar.id; return; }
+      if (!(await ask(ctx, { text: plan.text }))) { ctx.state.maps._selectedBarrierId = walls[0].bar.id; return; }
       r = await _openEdgesApply("replaced", [...plan.set, open], plan.remove);
     } else {
       r = await _openEdgesApply("tap", [open]);
@@ -2771,8 +2903,8 @@ function _edit(ctx, map, allMaps, opts){
       ctx.toast(t("{room}: no edges to mark", { room }) + tail, !!walled);
       return;
     }
-    if (!confirm(tn(todo.length, "Mark 1 edge of {room} open?", "Mark {n} edges of {room} open?", { room }) + "\n\n" + t("The 3D house leaves its walls out there. Signal doesn't change: nothing counted a wall there.")
-      + `${left ? `\n\n${left[0].toUpperCase()}${left.slice(1)}.` : ""}\n\n` + t("Remove open edges takes them back."))) return;
+    if (!(await ask(ctx, { text: tn(todo.length, "Mark 1 edge of {room} open?", "Mark {n} edges of {room} open?", { room }) + "\n\n" + t("The 3D house leaves its walls out there. Signal doesn't change: nothing counted a wall there.")
+      + `${left ? `\n\n${left[0].toUpperCase()}${left.slice(1)}.` : ""}\n\n` + t("Remove open edges takes them back.") }))) return;
     const r = await _openEdgesApply("all", todo.map(g => _openEdgeRecord(room, g)));
     if (!r) return;
     ctx.toast(tn(todo.length, "{room}: 1 edge marked open", "{room}: {n} edges marked open", { room }) + tail, !!walled);
@@ -2788,7 +2920,7 @@ function _edit(ctx, map, allMaps, opts){
   const _removeOpenEdges = (room) => _oneOpenEdgeWrite(async () => {
     const mine = _openEdgesOf(room);
     if (!mine.length) { ctx.toast(t("{room} has no open edges to remove.", { room })); return; }
-    if (!confirm(tn(mine.length, "Remove 1 open edge of {room}?", "Remove {n} open edges of {room}?", { room }) + "\n\n" + t("The 3D house draws its walls there again. Signal doesn't change: an open edge counts for nothing. A signal wall one replaced doesn't come back; it would have to be drawn again."))) return;
+    if (!(await ask(ctx, { danger: true, text: tn(mine.length, "Remove 1 open edge of {room}?", "Remove {n} open edges of {room}?", { room }) + "\n\n" + t("The 3D house draws its walls there again. Signal doesn't change: an open edge counts for nothing. A signal wall one replaced doesn't come back; it would have to be drawn again.") }))) return;
     const ids = mine.map(x => x.id);
     if (!(await _openEdgesApply("removed", [], ids))) return;
     if (ids.includes(ctx.state.maps._selectedBarrierId)) ctx.state.maps._selectedBarrierId = null;
@@ -2911,10 +3043,10 @@ function _edit(ctx, map, allMaps, opts){
   // would hide .primary.
   const modeRow = () => el("div",{style:"display:flex;gap:8px;flex-wrap:wrap;align-items:center"},[
     // In build order (review 2026-11-13): measure the plan, draw its rooms, place its receivers, then signal walls.
-    _toolOk("measure") ? el("button",{class:"btn inline"+(ctx.state.maps._mode==="measure"?" primary":""), "data-edit-tool":"measure", style:ctx.state.maps._mode==="measure"?"":"background:#0a1a2a;border-color:#1e4976;color:#7dd3fc", onclick:()=>{ ctx.state.maps._mode="measure"; ctx.state.maps._selectedRxId=null; ctx.state.maps._drawing=null; ctx.state.maps._measurePts=[]; renderAll(); renderTools(); }}, t("\ud83d\udccf Measure")) : null,
+    _toolOk("measure") ? el("button",{class:"btn inline"+(ctx.state.maps._mode==="measure"?" primary":""), "data-edit-tool":"measure", style:ctx.state.maps._mode==="measure"?"":"background:#0a1a2a;border-color:var(--ps-navy-line);color:var(--ps-text-sky)", onclick:()=>{ ctx.state.maps._mode="measure"; ctx.state.maps._selectedRxId=null; ctx.state.maps._drawing=null; ctx.state.maps._measurePts=[]; renderAll(); renderTools(); }}, t("\ud83d\udccf Measure")) : null,
     _toolOk("rooms") ? el("button",{class:"btn inline"+(ctx.state.maps._mode==="rooms"?" primary":""), "data-edit-tool":"rooms", onclick:()=>{ ctx.state.maps._mode="rooms"; ctx.state.maps._selectedRxId=null; renderAll(); renderTools(); }}, t("Rooms")) : null,
     _toolOk("receivers") ? el("button",{class:"btn inline"+(ctx.state.maps._mode==="receivers"?" primary":""), "data-edit-tool":"receivers", onclick:()=>{ ctx.state.maps._mode="receivers"; ctx.state.maps._drawing=null; renderAll(); renderTools(); }}, t("Receivers")) : null,
-    _toolOk("barriers") ? el("button",{class:"btn inline"+(ctx.state.maps._mode==="barriers"?" primary":""), "data-edit-tool":"barriers", style:ctx.state.maps._mode==="barriers"?"":"background:#1a0a0a;border-color:#7f1d1d;color:#fca5a5", onclick:()=>{ ctx.state.maps._mode="barriers"; ctx.state.maps._selectedRxId=null; ctx.state.maps._drawing=null; ctx.state.maps._openEdgeTap=false; renderAll(); renderTools(); }}, t("Signal walls")) : null,
+    _toolOk("barriers") ? el("button",{class:"btn inline"+(ctx.state.maps._mode==="barriers"?" primary":""), "data-edit-tool":"barriers", style:ctx.state.maps._mode==="barriers"?"":"background:#1a0a0a;border-color:var(--ps-bad-line);color:var(--ps-text-rose)", onclick:()=>{ ctx.state.maps._mode="barriers"; ctx.state.maps._selectedRxId=null; ctx.state.maps._drawing=null; ctx.state.maps._openEdgeTap=false; renderAll(); renderTools(); }}, t("Signal walls")) : null,
     ...(_szOn() ? [el("button",{class:"btn inline"+(ctx.state.maps._mode==="subzones"?" primary":""), "data-edit-tool":"subzones", onclick:()=>{ ctx.state.maps._mode="subzones"; ctx.state.maps._selectedRxId=null; ctx.state.maps._drawing=null; ctx.state.maps._szDrawing=null; _szLoad(); }}, t("Sub-zones"))] : []).filter(() => _toolOk("subzones")),
     el("span",{class:"muted", style:"font-size:12px"}, _modeHelp[ctx.state.maps._mode] || ""),
     helpBtn("maps_edit"),
@@ -3181,7 +3313,11 @@ function _edit(ctx, map, allMaps, opts){
         ev.stopPropagation();
         _selectRx();
       });
-      _makeDraggable(mk, r, overlay, ()=>{ renderAll(); refreshList(); }, ()=>ctx.state.maps._mode==="receivers", (v)=>{ if(ctx.state.maps) ctx.state.maps._editDragging=v; }, _selectRx);
+      // A receiver with a place in metres moves in Mapping → Layout only. A move here changed only this plan's pin,
+      // which positioning never reads; the pin now follows the metres (ws_fabric._redraw_plan_pins, T0389).
+      const _locked = _rxPlacedInMetres(ctx, r);
+      if(_locked){ mk.style.cursor = "default"; mk.title += " • " + t("Moves in Mapping → Layout"); }
+      _makeDraggable(mk, r, overlay, ()=>{ renderAll(); refreshList(); }, ()=>ctx.state.maps._mode==="receivers" && !_locked, (v)=>{ if(ctx.state.maps) ctx.state.maps._editDragging=v; }, _selectRx);
       overlay.appendChild(mk);
     }
 
@@ -3329,6 +3465,10 @@ function _edit(ctx, map, allMaps, opts){
             el("div",{class:"pill"}, sel.id),
             el("div",{class:"muted", style:"font-size:12px"}, `x=${(sel.x||0).toFixed(3)} y=${(sel.y||0).toFixed(3)}`),
           ]),
+          _rxPlacedInMetres(ctx, sel)
+            ? el("div",{class:"muted", style:"font-size:12px;margin-top:6px", "data-rx-locked":""},
+                t("This receiver has its place on the map of your house. Move it in Mapping → Layout: this plan's pin follows."))
+            : null,
           lbl,
           roomLbl,
           roomSel,
@@ -3340,7 +3480,7 @@ function _edit(ctx, map, allMaps, opts){
           }}, t("Delete receiver")),
         ]));
       } else {
-        right.appendChild(el("div",{class:"muted", style:"margin-top:10px;font-size:12px"}, t("Tip: tap or click a radio marker to edit its room assignment, or use Edit next to a placed radio below.")));
+        right.appendChild(el("div",{class:"muted", style:"margin-top:10px;font-size:12px"}, t("Tip: tap or click a receiver marker to edit its room assignment, or use Edit next to a placed receiver below.")));
       }
 
       // Live BLE Radios panel — shows actual HA BLE scanners for placement
@@ -3367,7 +3507,7 @@ function _edit(ctx, map, allMaps, opts){
           const bg = radio.disabled ? "rgba(148,100,220,.06)" : radio.lost ? "rgba(245,158,11,.06)" : "#0a150e";
           const row = el("div",{style:`display:flex;align-items:center;gap:6px;padding:4px 6px;border:1px solid ${borderColor};border-radius:6px;background:${bg};opacity:${(radio.lost||radio.disabled)?0.75:1}`});
           // ID pill
-          row.appendChild(el("span",{style:"font-family:monospace;font-weight:700;font-size:10px;color:#94a3b8;white-space:nowrap"}, sid));
+          row.appendChild(el("span",{style:"font-family:monospace;font-weight:700;font-size:10px;color:var(--ps-muted);white-space:nowrap"}, sid));
           // Name + room
           const info = el("div",{style:"flex:1;min-width:0"});
           info.appendChild(el("div",{style:"font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"}, radio.display_name || radio.name || radio.source || t("Unknown")));
@@ -3380,14 +3520,14 @@ function _edit(ctx, map, allMaps, opts){
           if(radio.disabled){
             row.appendChild(el("span",{style:"font-size:10px;color:#c084fc;white-space:nowrap"}, t("⊘ Disabled")));
           } else if(radio.lost){
-            row.appendChild(el("span",{style:"font-size:10px;color:#f59e0b;white-space:nowrap"}, t("⚠ Lost")));
+            row.appendChild(el("span",{style:"font-size:10px;color:var(--ps-text-amber);white-space:nowrap"}, t("⚠ Lost")));
           } else if(alreadyPlaced){
             // Existing room editing: selecting a placed radio loads the same
             // label + room editor above (identical eligibleRooms choices as Add
             // receiver, same draft, same Save Layout persistence). Identity,
             // coordinates and all other properties preserved — only room/label
             // edits change until Save. No backend/schema change.
-            row.appendChild(el("span",{style:"font-size:10px;color:#52b788;white-space:nowrap"}, t("✓ placed")));
+            row.appendChild(el("span",{style:"font-size:10px;color:var(--ps-text-accent);white-space:nowrap"}, t("✓ placed")));
             row.appendChild(el("button",{class:"btn inline", style:"font-size:10px;padding:2px 8px;white-space:nowrap", onclick:()=>{
               ctx.state.maps._selectedRxId = placedRx.id; renderAll(); renderTools();
             }}, t("Edit")));
@@ -3426,7 +3566,7 @@ function _edit(ctx, map, allMaps, opts){
       for(const z of szList){
         right.appendChild(el("div",{style:"display:flex;gap:8px;align-items:center;margin-top:6px;font-size:12px"},[
           el("div",{style:"flex:1"}, `${z.name}${z.room ? " · " + z.room : ""} — ${(z.people || []).length ? z.people.join(", ") : t("nobody")}`),
-          el("button",{class:"btn tiny", onclick:()=>{ if(confirm(t("Delete sub-zone \"{name}\" and its two sensors?", { name: z.name }))) _szRemove(z.id); }}, t("Delete")),
+          el("button",{class:"btn tiny", onclick: async ()=>{ if(await ask(ctx, { danger: true, yes: t("Delete"), text: t("Delete sub-zone \"{name}\" and its two sensors?", { name: z.name }) })) _szRemove(z.id); }}, t("Delete")),
         ]));
         // Its presence sensor: "Bluetooth says who, the sensor says when".
         const sel = document.createElement("select");
@@ -3527,7 +3667,7 @@ function _edit(ctx, map, allMaps, opts){
           if(!room){ ctx.toast(t("Choose a room first."), true); return; }
           await _removeOpenEdges(room); renderAll(); renderTools();
         }}, t("Remove open edges"));
-      right.appendChild(el("div",{style:"margin-top:12px;padding-top:8px;border-top:1px solid #1b3526"},[
+      right.appendChild(el("div",{style:"margin-top:12px;padding-top:8px;border-top:1px solid var(--ps-line)"},[
         el("div",{class:"muted",style:"font-size:12px;font-weight:600;margin-bottom:4px"}, t("Open edges")),
         el("div",{style:"display:flex;gap:8px;flex-wrap:wrap;align-items:center"}, oeRooms.length ? [oeTapBtn, oeSel, oeAllBtn, oeRemoveBtn] : [oeTapBtn]),
         el("div",{class:"muted",style:"font-size:11px;margin-top:6px;line-height:1.4"}, oeArmed
@@ -3547,7 +3687,7 @@ function _edit(ctx, map, allMaps, opts){
         const dmBar = _fabricWallsHere().find(b => b.id === ctx.state.maps._doorMarkBarrierId);
         const dmPts = ctx.state.maps._doorMarkPts || [];
         const panel = el("div",{style:"margin-top:12px;padding:10px;border:1px solid #7c3aed;border-radius:8px;background:#1a1030"});
-        panel.appendChild(el("div",{style:"font-size:12px;font-weight:600;color:#c4b5fd"},
+        panel.appendChild(el("div",{style:"font-size:12px;font-weight:600;color:var(--ps-text-violet)"},
           t("Marking a door/window on \"{wall}\"", { wall: (dmBar && dmBar.name) || t("wall") })));
         if(!dmBar){
           panel.appendChild(el("div",{class:"muted",style:"font-size:11px;margin-top:6px"}, t("That wall no longer exists.")));
@@ -3639,7 +3779,7 @@ function _edit(ctx, map, allMaps, opts){
           const delBtn = el("button",{class:"btn tiny"},t("Delete"));
           delBtn.addEventListener("click", async (ev)=>{
             ev.stopPropagation();
-            if(!confirm(t("Delete wall \"{wall}\"?", { wall: bar.name || t("wall") }))) return;
+            if(!(await ask(ctx, { danger: true, yes: t("Delete"), text: t("Delete wall \"{wall}\"?", { wall: bar.name || t("wall") }) }))) return;
             await _removeWall(bar.id);
             if(ctx.state.maps._selectedBarrierId === bar.id) ctx.state.maps._selectedBarrierId = null;
             renderAll(); renderTools();
@@ -3657,7 +3797,7 @@ function _edit(ctx, map, allMaps, opts){
           row.appendChild(el("div",{style:"flex:1"},[
             el("div",{style:"font-size:12px;font-weight:600"}, bar.name || t("Barrier {n}", { n: bi+1 })),
             el("div",{class:"muted",style:"font-size:10px"}, bar.material === "open" ? t("Open (Loft) · {n} pts", { n: (bar.points||[]).length }) : t("{material} · {db}dB · {n} pts", { material: _matLower(bar.material), db: bar.attenuation_dbm, n: (bar.points||[]).length })),
-            linkedName ? el("div",{style:"font-size:10px;color:#c4b5fd;margin-top:2px"}, `🚪 ${linkedName}`) : null,
+            linkedName ? el("div",{style:"font-size:10px;color:var(--ps-text-violet);margin-top:2px"}, `🚪 ${linkedName}`) : null,
           ]));
           // An Open (Loft) edge's railing in Live Aboard (2026-11-02): the
           // barrier's own choice (rail "glass" or "none"). One drawn before
@@ -3723,7 +3863,7 @@ function _edit(ctx, map, allMaps, opts){
           layersDiv.appendChild(row);
         }
         const clearAllBtn = el("button",{class:"btn inline",style:"margin-top:6px",onclick: async ()=>{
-          if(!confirm(tn(bList.length, "Delete the 1 wall on this floor from the layout?", "Delete all {n} walls on this floor from the layout?"))) return;
+          if(!(await ask(ctx, { danger: true, yes: t("Delete"), text: tn(bList.length, "Delete the 1 wall on this floor from the layout?", "Delete all {n} walls on this floor from the layout?") }))) return;
           for (const bar of bList) await _removeWall(bar.id);
           ctx.state.maps._selectedBarrierId = null;
           renderAll(); renderTools();
@@ -3810,7 +3950,7 @@ function _edit(ctx, map, allMaps, opts){
           if(ctx.actions.modelRefresh) await Promise.resolve(ctx.actions.modelRefresh()).catch(()=>{});
           renderAll(); renderTools();
         }}, t("Add to Home Assistant"));
-        right.appendChild(el("div",{"data-area-add":"box", style:"margin-top:6px;padding:8px 10px;border-radius:8px;background:#0a1f14;border:1px solid #1a4228;font-size:12px;color:#cbd5e1;line-height:1.5"},[
+        right.appendChild(el("div",{"data-area-add":"box", style:"margin-top:6px;padding:8px 10px;border-radius:8px;background:var(--ps-deep);border:1px solid var(--ps-moss-line);font-size:12px;color:var(--ps-text-soft);line-height:1.5"},[
           el("div",{}, t("There is no room to choose for this floor yet: rooms are Home Assistant's areas. Name one and it is added to Home Assistant, on this plan's floor.")),
           el("div",{style:"display:flex;gap:8px;margin-top:6px;flex-wrap:wrap"},[nameIn, addBtn]),
         ]));
@@ -3819,12 +3959,12 @@ function _edit(ctx, map, allMaps, opts){
       // Warning if selected room is already drawn on another map
       const _selRoom = ctx.state.maps._selectedRoom;
       if(_selRoom && _roomPlacedOn[_selRoom]){
-        right.appendChild(el("div",{style:"margin-top:6px;padding:6px 10px;border-radius:6px;background:#2a1a0a;border:1px solid #d97706;font-size:11px;color:#fbbf24"},
+        right.appendChild(el("div",{style:"margin-top:6px;padding:6px 10px;border-radius:6px;background:#2a1a0a;border:1px solid #d97706;font-size:11px;color:var(--ps-text-warn)"},
           t("This room already has a boundary on \"{map}\". Drawing it here will create a duplicate.", { map: _roomPlacedOn[_selRoom] })));
       }
 
       // "Enclose" button — auto-generate RF barriers along all edges of this room's polygon
-      const encloseBtn = el("button",{class:"btn inline", style:"color:#f59e0b;border-color:#92400e",
+      const encloseBtn = el("button",{class:"btn inline", style:"color:var(--ps-text-amber);border-color:var(--ps-rust-line)",
         title:t("Add weak signal walls (3 dB) along every edge of this room's boundary polygon — models thin interior walls"),
         onclick: async ()=>{
         const r2 = ctx.state.maps._selectedRoom;
@@ -3869,7 +4009,7 @@ function _edit(ctx, map, allMaps, opts){
       right.appendChild(el("div",{style:"display:flex;gap:10px;flex-wrap:wrap;margin-top:8px"},[
         startBtn, undoPt, finishBtn, clearBtn, straightBtn, _toolOk("barriers") ? encloseBtn : null,
       ]));
-      right.appendChild(el("div",{"data-room-snap":"hint", style:"margin-top:6px;font-size:12px;color:#94a3b8"},
+      right.appendChild(el("div",{"data-room-snap":"hint", style:"margin-top:6px;font-size:12px;color:var(--ps-muted)"},
         t("A corner you click near another room's corner or edge lands on it. Hold Alt to place it exactly where you click.")));
       // Rooms on this plan drawn over each other (the report's own check), in metres: needs the plan's scale.
       {
@@ -3884,7 +4024,7 @@ function _edit(ctx, map, allMaps, opts){
       if(ROUGH && ROUGH.hasScanRooms(map)){
         const picking = !!ctx.state.maps._scanPick && !!ctx.state.maps._selectedRoom && !ctx.state.maps._drawing;
         if(!picking) ctx.state.maps._scanPick = false;
-        right.appendChild(el("div",{"data-scan-rooms":"line", style:"display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px;font-size:12px;color:#94a3b8"},[
+        right.appendChild(el("div",{"data-scan-rooms":"line", style:"display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px;font-size:12px;color:var(--ps-muted)"},[
           el("span",{}, picking ? t("Click inside the scanned room that is {room}.", { room: ctx.state.maps._selectedRoom }) : t("Corners you click near a scanned wall end land on it.")),
           ctx.state.maps._selectedRoom && !ctx.state.maps._drawing ? el("button",{class:"btn inline", "data-scan-rooms":"use", style:"font-size:11px;padding:2px 10px", onclick:()=>{
             ctx.state.maps._scanPick = !picking; renderTools();
@@ -3908,7 +4048,7 @@ function _edit(ctx, map, allMaps, opts){
       }
       // What the plan's file had that was left out, said where the rooms are drawn (rough_plan.js skippedLine).
       { const left = ROUGH && ROUGH.skippedLine ? ROUGH.skippedLine(map) : "";
-        if(left) right.appendChild(el("div",{"data-scan-rooms":"skipped", style:"margin-top:6px;font-size:12px;color:#94a3b8"}, left)); }
+        if(left) right.appendChild(el("div",{"data-scan-rooms":"skipped", style:"margin-top:6px;font-size:12px;color:var(--ps-muted)"}, left)); }
 
       const r = ctx.state.maps._selectedRoom;
       if(r){
@@ -3959,10 +4099,10 @@ function _edit(ctx, map, allMaps, opts){
             delete ctx.state.maps._draftRoomBounds[room];
             renderAll(); refreshList(); renderTools();
           });
-          const row = el("div",{style:"display:flex;align-items:center;gap:6px;padding:5px 8px;border:1px solid #1b3526;border-radius:6px;background:#0a150e;margin-bottom:4px"},[
+          const row = el("div",{style:"display:flex;align-items:center;gap:6px;padding:5px 8px;border:1px solid var(--ps-line);border-radius:6px;background:var(--ps-bg);margin-bottom:4px"},[
             el("span",{style:`width:10px;height:10px;border-radius:50%;background:${c};flex-shrink:0`}),
             el("div",{style:"flex:1"},[
-              el("div",{style:`font-size:12px;font-weight:600${isOrphan?";color:#f59e0b":""}`},room+(isOrphan?" " + t("⚠ orphan"):"")),
+              el("div",{style:`font-size:12px;font-weight:600${isOrphan?";color:var(--ps-text-amber)":""}`},room+(isOrphan?" " + t("⚠ orphan"):"")),
               el("div",{class:"muted",style:"font-size:10px"},tn(nPts, "1 point", "{n} points") + (isOrphan ? " · " + t("not in room registry") : "")),
             ]),
             delBtn,
@@ -3975,7 +4115,7 @@ function _edit(ctx, map, allMaps, opts){
 
     // ── Measure tool panel (two-measurement aspect ratio validation) ─────
     if (ctx.state.maps._mode === "measure") {
-      const mPanel = el("div",{style:"margin-top:10px;padding:10px;border:1px solid #1e4976;border-radius:8px;background:#0a1a2a"});
+      const mPanel = el("div",{style:"margin-top:10px;padding:10px;border:1px solid var(--ps-navy-line);border-radius:8px;background:#0a1a2a"});
       const mPts = ctx.state.maps._measurePts || [];
       const imgW = map.image?.width || 800;
       const imgH = map.image?.height || 600;
@@ -3985,7 +4125,7 @@ function _edit(ctx, map, allMaps, opts){
       // Feet and inches with the switch on: the number typed is feet, every length said in feet; stored in metres.
       const _ft = PM.feetOn(ctx), _len1 = (v) => (_ft ? PM.feetText(v) : `${v.toFixed(1)}m`);
 
-      mPanel.appendChild(el("div",{style:"font-weight:700;font-size:13px;color:#7dd3fc;margin-bottom:6px"},
+      mPanel.appendChild(el("div",{style:"font-weight:700;font-size:13px;color:var(--ps-text-sky);margin-bottom:6px"},
         t("\ud83d\udccf Reference Distance Calibration")));
       mPanel.appendChild(el("div",{class:"muted",style:"font-size:11px;margin-bottom:8px;line-height:1.5"},
         t("Two measurements at different angles are required to verify the map's aspect ratio. Click two points, enter the real distance, then repeat at a different angle.")));
@@ -3993,21 +4133,21 @@ function _edit(ctx, map, allMaps, opts){
       // Current measurement progress
       const needed = 2 - meas.length;
       if (needed > 0) {
-        mPanel.appendChild(el("div",{style:"font-size:11px;color:#f59e0b;margin-bottom:6px;font-weight:600"},
+        mPanel.appendChild(el("div",{style:"font-size:11px;color:var(--ps-text-amber);margin-bottom:6px;font-weight:600"},
           t("Measurement {n} of 2", { n: meas.length + 1 })));
       }
 
       if (mPts.length === 0) {
-        mPanel.appendChild(el("div",{style:"color:#94a3b8;font-size:12px"}, t("Click the first point on the map\u2026")));
+        mPanel.appendChild(el("div",{style:"color:var(--ps-muted);font-size:12px"}, t("Click the first point on the map\u2026")));
       } else if (mPts.length === 1) {
-        mPanel.appendChild(el("div",{style:"color:#7dd3fc;font-size:12px"}, t("Point 1 set. Now click the second point…")));
+        mPanel.appendChild(el("div",{style:"color:var(--ps-text-sky);font-size:12px"}, t("Point 1 set. Now click the second point…")));
       } else if (mPts.length >= 2) {
         const dx_px = (mPts[1][0] - mPts[0][0]) * imgW;
         const dy_px = (mPts[1][1] - mPts[0][1]) * imgH;
         const dist_px = Math.sqrt(dx_px * dx_px + dy_px * dy_px);
         const angle_deg = Math.round(Math.atan2(Math.abs(dy_px), Math.abs(dx_px)) * 180 / Math.PI);
 
-        mPanel.appendChild(el("div",{style:"color:#52b788;font-size:12px;margin-bottom:4px"},
+        mPanel.appendChild(el("div",{style:"color:var(--ps-text-accent);font-size:12px;margin-bottom:4px"},
           t("Two points selected — {px}px at {deg}°", { px: dist_px.toFixed(1), deg: angle_deg })));
 
         const inputRow = el("div",{style:"display:flex;align-items:center;gap:8px;flex-wrap:wrap"});
@@ -4017,12 +4157,12 @@ function _edit(ctx, map, allMaps, opts){
         if (_ft) { distInput.type = "text"; distInput.setAttribute("data-measure-length", ""); }
         else { distInput.type = "number"; distInput.min = "0.1"; distInput.max = "500"; distInput.step = "0.1"; }
         distInput.placeholder = _ft ? t("13' 9\", 13.5 or 4.2 m") : t("metres");
-        distInput.style.cssText = "width:100px;padding:4px 8px;border:1px solid #2d4a38;border-radius:4px;background:#1b3526;color:#e2e8f0;font-size:12px";
-        inputRow.appendChild(el("span",{style:"font-size:11px;color:#94a3b8"},t("Real distance:")));
+        distInput.style.cssText = "width:100px;padding:4px 8px;border:1px solid var(--ps-sage-line);border-radius:4px;background:var(--ps-rail);color:var(--ps-text);font-size:12px";
+        inputRow.appendChild(el("span",{style:"font-size:11px;color:var(--ps-muted)"},t("Real distance:")));
         inputRow.appendChild(distInput);
-        if (!_ft) inputRow.appendChild(el("span",{style:"font-size:11px;color:#94a3b8"},"m"));
+        if (!_ft) inputRow.appendChild(el("span",{style:"font-size:11px;color:var(--ps-muted)"},"m"));
 
-        const addBtn = el("button",{class:"btn inline",style:"font-size:11px;padding:4px 12px;color:#7dd3fc;border-color:#1e4976"},
+        const addBtn = el("button",{class:"btn inline",style:"font-size:11px;padding:4px 12px;color:var(--ps-text-sky);border-color:var(--ps-navy-line)"},
           meas.length === 0 ? t("Add 1st Measurement") : t("Add 2nd Measurement"));
         addBtn.addEventListener("click", async () => {
           let realDist;
@@ -4055,10 +4195,10 @@ function _edit(ctx, map, allMaps, opts){
         const measDiv = el("div",{style:"margin-top:8px;border-top:1px solid #1e3a4a;padding-top:8px"});
         for (let i = 0; i < meas.length; i++) {
           const m2 = meas[i];
-          measDiv.appendChild(el("div",{style:"font-size:11px;color:#7dd3fc;margin-bottom:2px"},
+          measDiv.appendChild(el("div",{style:"font-size:11px;color:var(--ps-text-sky);margin-bottom:2px"},
             t("#{i}: {len} → {ppm} px/m at {deg}°", { i: i+1, len: _ft ? PM.feetText(m2.distance_m) : `${m2.distance_m}m`, ppm: m2.px_per_meter.toFixed(1), deg: m2.angle_deg })));
         }
-        if (_ft && ctx.state.maps._measRead) measDiv.appendChild(el("div",{"data-measure-read":"", style:"font-size:11px;color:#a7f3d0;margin-bottom:2px"}, ctx.state.maps._measRead));
+        if (_ft && ctx.state.maps._measRead) measDiv.appendChild(el("div",{"data-measure-read":"", style:"font-size:11px;color:var(--ps-text-mint);margin-bottom:2px"}, ctx.state.maps._measRead));
         mPanel.appendChild(measDiv);
       }
 
@@ -4076,25 +4216,25 @@ function _edit(ctx, map, allMaps, opts){
         if (angleDiff < 15) {
           analysisDiv.style.background = "rgba(245,158,11,.08)";
           analysisDiv.style.border = "1px solid #f59e0b33";
-          analysisDiv.appendChild(el("div",{style:"font-size:11px;color:#fbbf24;font-weight:600"},
+          analysisDiv.appendChild(el("div",{style:"font-size:11px;color:var(--ps-text-warn);font-weight:600"},
             t("⚠ Measurements are at similar angles ({a}° vs {b}°). For best results, measure at different orientations (e.g., one horizontal, one more vertical).", { a: meas[0].angle_deg, b: meas[1].angle_deg })));
         }
 
         if (diffPct <= 10) {
           analysisDiv.style.background = analysisDiv.style.background || "rgba(82,183,136,.08)";
           analysisDiv.style.border = analysisDiv.style.border || "1px solid #52b78833";
-          analysisDiv.appendChild(el("div",{style:"font-size:12px;color:#52b788;font-weight:700;margin-bottom:4px"},
+          analysisDiv.appendChild(el("div",{style:"font-size:12px;color:var(--ps-text-accent);font-weight:700;margin-bottom:4px"},
             t("✅ Aspect ratio OK — {pct}% difference", { pct: diffPct.toFixed(1) })));
-          analysisDiv.appendChild(el("div",{style:"font-size:11px;color:#94a3b8"},
+          analysisDiv.appendChild(el("div",{style:"font-size:11px;color:var(--ps-muted)"},
             t("Scale: {ppm} px/m (avg of {a} and {b}). Map width = {w}, height = {h}", { ppm: avgPpm.toFixed(1), a: ppm1.toFixed(1), b: ppm2.toFixed(1), w: _len1(imgW/avgPpm), h: _len1(imgH/avgPpm) })));
         } else {
           analysisDiv.style.background = "rgba(248,113,113,.08)";
           analysisDiv.style.border = "1px solid #f8717133";
-          analysisDiv.appendChild(el("div",{style:"font-size:12px;color:#f87171;font-weight:700;margin-bottom:4px"},
+          analysisDiv.appendChild(el("div",{style:"font-size:12px;color:var(--ps-text-bad);font-weight:700;margin-bottom:4px"},
             t("⚠ Map appears stretched — {pct}% scale difference", { pct: diffPct.toFixed(1) })));
-          analysisDiv.appendChild(el("div",{style:"font-size:11px;color:#94a3b8"},
+          analysisDiv.appendChild(el("div",{style:"font-size:11px;color:var(--ps-muted)"},
             t("Measurement 1: {a} px/m at {da}°. Measurement 2: {b} px/m at {db}°. Average: {ppm} px/m", { a: ppm1.toFixed(1), da: meas[0].angle_deg, b: ppm2.toFixed(1), db: meas[1].angle_deg, ppm: avgPpm.toFixed(1) })));
-          analysisDiv.appendChild(el("div",{style:"font-size:10px;color:#fca5a5;margin-top:4px"},
+          analysisDiv.appendChild(el("div",{style:"font-size:10px;color:var(--ps-text-rose);margin-top:4px"},
             t("The floor plan image may have non-uniform scaling. Consider re-exporting the image with correct proportions.")));
         }
         mPanel.appendChild(analysisDiv);
@@ -4104,7 +4244,7 @@ function _edit(ctx, map, allMaps, opts){
         const _preview_y_m = Math.round((imgH / avgPpm) * 10000) / 10000;
 
         // Save button — prominent green to make it clear this is the save action
-        const applyBtn = el("button",{class:"btn save-pulse",style:"margin-top:12px;width:100%;padding:12px;font-size:15px;background:#1a3a0a;border:2px solid #52b788;color:#a7f3d0;font-weight:800;border-radius:8px;cursor:pointer"},
+        const applyBtn = el("button",{class:"btn save-pulse",style:"margin-top:12px;width:100%;padding:12px;font-size:15px;background:#1a3a0a;border:2px solid var(--ps-accent-line);color:var(--ps-text-mint);font-weight:800;border-radius:8px;cursor:pointer"},
           t("💾  Save Scale: {ppm} px/m → {w} × {h}", { ppm: avgPpm.toFixed(1), w: _len1(_preview_x_m), h: _len1(_preview_y_m) }));
         applyBtn.addEventListener("click", async () => {
           applyBtn.disabled = true; applyBtn.textContent = t("Saving\u2026");
@@ -4167,19 +4307,19 @@ function _edit(ctx, map, allMaps, opts){
       // Current scale from fabric transform
       const _fabTx = (ctx.state.model?.map_transforms || {})[map.id];
       if (_fabTx && _fabTx.scale_x_m) {
-        mPanel.appendChild(el("div",{style:"font-size:11px;color:#52b788;margin-top:8px"},
+        mPanel.appendChild(el("div",{style:"font-size:11px;color:var(--ps-text-accent);margin-top:8px"},
           t("Current layout scale: {w} × {h}", { w: _len1(_fabTx.scale_x_m), h: _len1(_fabTx.scale_y_m) })));
-        mPanel.appendChild(el("div",{style:"font-size:10px;color:#64748b;margin-top:2px"},
+        mPanel.appendChild(el("div",{style:"font-size:10px;color:var(--ps-faint);margin-top:2px"},
           t("World origin: ({x}, {y})m — locked; display edits never move it", { x: (_fabTx.origin_x_m||0).toFixed(2), y: (_fabTx.origin_y_m||0).toFixed(2) })));
         // No "Re-anchor origin" button: it sent only the map id, which the
         // backend treats as a no-op (there is no stack placement left to anchor
         // to), and still toasted "Re-anchored". Placement edits go through the
         // align editor, which sends the new pose.
       } else if (cal.px_per_meter) {
-        mPanel.appendChild(el("div",{style:"font-size:11px;color:#f59e0b;margin-top:8px"},
+        mPanel.appendChild(el("div",{style:"font-size:11px;color:var(--ps-text-amber);margin-top:8px"},
           t("Legacy map scale: {ppm} px/m (not in the layout yet)", { ppm: cal.px_per_meter.toFixed(1) })));
       }
-      const resetBtn = el("button",{class:"btn inline",style:"font-size:10px;padding:2px 8px;margin-top:6px;color:#94a3b8"}, t("Start Over"));
+      const resetBtn = el("button",{class:"btn inline",style:"font-size:10px;padding:2px 8px;margin-top:6px;color:var(--ps-muted)"}, t("Start Over"));
       resetBtn.addEventListener("click", () => { ctx.state.maps._measurePts = []; ctx.state.maps._measurements = []; renderAll(); renderTools(); });
       mPanel.appendChild(resetBtn);
 
@@ -4479,7 +4619,7 @@ function _edit(ctx, map, allMaps, opts){
     let _rotAngle = 0;
     const rotStatus = el("div",{class:"mono",style:"font-size:12px;margin-top:6px"}, "0°");
 
-    const rotWrap = el("div",{style:"position:relative;display:inline-block;max-width:100%;border:1px solid #253e2e;border-radius:6px;overflow:visible;background:#0a150e;padding:20px"});
+    const rotWrap = el("div",{style:"position:relative;display:inline-block;max-width:100%;border:1px solid #253e2e;border-radius:6px;overflow:visible;background:var(--ps-bg);padding:20px"});
     const rotImg = document.createElement("img");
     rotImg.src = url;
     rotImg.style.cssText = "display:block;max-width:100%;max-height:320px;transition:transform 0.3s ease";
@@ -4554,7 +4694,7 @@ function _edit(ctx, map, allMaps, opts){
 
     rotatePanel.appendChild(el("div",{class:"muted",style:"font-size:12px;margin-bottom:6px"},t("Preview rotation, then click Apply to bake it into the image:")));
     if((map.receivers||[]).length || Object.keys(map.room_bounds||{}).length){
-      rotatePanel.appendChild(el("div",{style:"font-size:11px;color:#fbbf24;margin-bottom:6px"},t("Receivers and room boundaries will be remapped to match the rotated image.")));
+      rotatePanel.appendChild(el("div",{style:"font-size:11px;color:var(--ps-text-warn);margin-bottom:6px"},t("Receivers and room boundaries will be remapped to match the rotated image.")));
     }
     rotatePanel.appendChild(rotWrap);
     rotatePanel.appendChild(rotBtns);
@@ -4591,7 +4731,7 @@ function _edit(ctx, map, allMaps, opts){
         const im = await _loadImage(objUrl);
         const nw = im.naturalWidth || im.width, nh = im.naturalHeight || im.height;
         if(Math.abs((nw/nh) - (W/H)) > 0.02*(W/H)
-           && !confirm(t("This picture's shape ({nw}×{nh}) is not the map's ({w}×{h}). Rooms and pins are placed on the map's shape, so it will be stretched to fit. Use it anyway?", { nw, nh, w: W, h: H }))) return;
+           && !(await ask(ctx, { text: t("This picture's shape ({nw}×{nh}) is not the map's ({w}×{h}). Rooms and pins are placed on the map's shape, so it will be stretched to fit. Use it anyway?", { nw, nh, w: W, h: H }) }))) return;
         const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
         cv.getContext("2d").drawImage(im, 0, 0, W, H);
         const blob = await new Promise(r=>cv.toBlob(r,"image/png"));
@@ -4688,7 +4828,7 @@ function _libraryThumb(m, ctx, reco){
 
   const wrap = document.createElement("div");
   wrap.style.cssText = `position:relative;width:${TW}px;height:${TH}px;flex-shrink:0;`
-    + `border-radius:6px;overflow:hidden;border:1px solid #1b3526;background:#071008`;
+    + `border-radius:6px;overflow:hidden;border:1px solid var(--ps-line);background:var(--ps-ground)`;
 
   if(m.image?.filename){
     const img = document.createElement("img");
@@ -4782,6 +4922,13 @@ function _layoutText(receivers, roomBounds){
 // real drag never selects mid-gesture; movement below it is never applied, so
 // a tap never moves the receiver. The drag/commit path itself is
 // untouched by this change (see companion PR #74 for the touch-drag fix).
+// Whether a plan's receiver pin has a place in metres in the house's own map (scanner_positions_m), so that
+// Mapping → Edit locks it and Mapping → Layout moves it (T0389).
+export function _rxPlacedInMetres(ctx, r){
+  const src = r && (r.source || r.id);
+  return !!(src && ((ctx.state.model && ctx.state.model.scanner_positions_m) || {})[src]);
+}
+
 function _makeDraggable(node, receiver, container, onMoved=null, isEnabled=null, onDragState=null, onTap=null){
   let dragging = false;
   let rect = null;
@@ -5163,7 +5310,7 @@ function _export(ctx, active, maps_list){
   // ── 2: Room Drawing SVG ───────────────────────────────────────────────────
   const sec2 = el("div",{class:"card",style:"margin-top:10px"});
   sec2.appendChild(el("div",{style:"font-weight:600;margin-bottom:4px"},"2 · Room Drawing (SVG)"));
-  sec2.appendChild(el("div",{class:"muted",style:"font-size:12px;margin-bottom:8px"},"Scalable SVG of room boundaries and radio positions."));
+  sec2.appendChild(el("div",{class:"muted",style:"font-size:12px;margin-bottom:8px"},"Scalable SVG of room boundaries and receiver positions."));
   const dlSvgBtn = el("button",{class:"btn inline", onclick:()=>{
     const svgStr = _buildRoomBoundsSVG(exportMap, ctx, false);
     _downloadBlob(new Blob([svgStr], {type:"image/svg+xml"}), (exportMap.name||exportMap.id||"map")+"_rooms.svg");
@@ -5292,13 +5439,13 @@ function _export(ctx, active, maps_list){
   secJ.appendChild(el("div",{style:"display:flex;gap:10px;align-items:center;flex-wrap:wrap"},[backupBtn, backupStatus]));
 
   // ── Restore from backup
-  secJ.appendChild(el("div",{style:"margin-top:14px;border-top:1px solid #1b3526;padding-top:12px;font-weight:600;font-size:13px"},"Restore from Backup"));
+  secJ.appendChild(el("div",{style:"margin-top:14px;border-top:1px solid var(--ps-line);padding-top:12px;font-weight:600;font-size:13px"},"Restore from Backup"));
   secJ.appendChild(el("div",{class:"muted",style:"font-size:12px;margin-bottom:8px"},
     "Choose a maps_backup_*.json file. Maps whose names already exist will be skipped to prevent duplicates."));
 
   const restoreInput = document.createElement("input");
   restoreInput.type = "file"; restoreInput.accept = ".json,application/json"; restoreInput.style.display = "none";
-  const restorePreview = el("div",{style:"font-size:12px;color:#94a3b8;min-height:18px;margin-top:6px"});
+  const restorePreview = el("div",{style:"font-size:12px;color:var(--ps-muted);min-height:18px;margin-top:6px"});
   const restoreStatus = el("div",{class:"muted",style:"font-size:12px;min-height:18px;margin-top:4px"});
   const restoreBtn = el("button",{class:"btn inline",style:"display:none"},"Restore Maps");
   let _restoreData = null;
@@ -5321,7 +5468,7 @@ function _export(ctx, active, maps_list){
 
   restoreBtn.addEventListener("click", async()=>{
     if(!_restoreData?.length) return;
-    if(!confirm(`Restore ${_restoreData.length} map(s) into your system?`)) return;
+    if(!(await ask(ctx, { text: `Restore ${_restoreData.length} map(s) into your system?` }))) return;
     restoreBtn.disabled = true; let ok=0, fail=0; const noPic = [];
     for(let i=0;i<_restoreData.length;i++){
       const bm = _restoreData[i];
@@ -5733,7 +5880,7 @@ const BRIGHT_PRO_MANUAL = [
 // lighting half of the product, Bright or not.
 function _renderManualSection(el, sec){
   const card = el("div", {class:"card", style:"margin-bottom:14px"});
-  card.appendChild(el("div", {style:"font-weight:700;font-size:15px;color:#52b788"}, sec.heading));
+  card.appendChild(el("div", {style:"font-weight:700;font-size:15px;color:var(--ps-text-accent)"}, sec.heading));
   if (sec.intro) card.appendChild(el("div", {class:"muted", style:"margin-top:6px;margin-bottom:10px;line-height:1.55"}, sec.intro));
   for (const sub of sec.subsections){
     const subWrap = el("div", {style:"margin-top:12px"});
@@ -5745,7 +5892,7 @@ function _renderManualSection(el, sec){
     }
     if (sub.steps && sub.steps.length){
       const ol = document.createElement("ol");
-      ol.style.cssText = "margin:4px 0 8px 20px;padding:0;line-height:1.6;color:#e2e8f0;font-size:13px";
+      ol.style.cssText = "margin:4px 0 8px 20px;padding:0;line-height:1.6;color:var(--ps-text);font-size:13px";
       for (const s of sub.steps){ const li = document.createElement("li"); li.textContent = s; li.style.marginBottom = "3px"; ol.appendChild(li); }
       subWrap.appendChild(ol);
     }
@@ -5762,6 +5909,115 @@ function _renderManualSection(el, sec){
 // two conditional ones (type-override, presence/BLE) whose gating rules
 // don't fit that shared data structure and so live here as one-off checks
 // instead of extra fields every other section would have to ignore.
+// Mapping → Excluded (Projects T0389): the entities the Atlas leaves out entirely (the setting atlas_excluded_entities,
+// lights_map.js withoutExcluded), listed as the Atlas builder's hide list is: every entity that the Atlas would gather,
+// each with Include and Exclude, a filter, buttons that act on every result of the filter, and a row of filters for
+// All, Included, Excluded and Undecided. An entity is Excluded (atlas_excluded_entities), Included on purpose
+// (atlas_included_entities) or Undecided, in neither list. Undecided counts as included, and the page lets the filter
+// find the ones with no decision. Pressing the status that an entity has takes it back to Undecided. At most
+// EXCLUDED_ROWS rows are drawn, so a house of a thousand entities stays quick. The buttons for every result act on
+// all of them, drawn or not.
+const EXCLUDED_ROWS = 200;
+function _excludedTab(ctx){
+  const { el } = ctx.helpers;
+  const states = ctx.hass?.states || {};
+  const nameOf = (eid) => (states[eid]?.attributes?.friendly_name) || eid;
+  // After the registry's arrival this card alone is drawn again in place (Plan step 6: no page redraw).
+  let card = null;
+  const redraw = () => { if (card && card.isConnected) card.replaceWith(_excludedTab(ctx)); };
+  const listOf = (key) => new Set(Array.isArray(ctx.state.settings?.[key]) ? ctx.state.settings[key] : []);
+  const excludedNow = () => listOf("atlas_excluded_entities");
+  const includedNow = () => listOf("atlas_included_entities");
+  const statusOf = (eid, ex, inc) => (ex.has(eid) ? "excluded" : inc.has(eid) ? "included" : "undecided");
+  // The Atlas's own candidates (what gatherLights takes, before the exclude list), and any excluded entity that Home
+  // Assistant no longer holds, so it can be taken back.
+  if (!ctx.state._lightsRegStore) ctx.state._lightsRegStore = {};
+  const reg = ctx.state._modelLoaded
+    ? ensureLightsRegistry(ctx.state._lightsRegStore, ctx.hass, ctx.state.model?.areas || [], redraw)
+    : { areaMap: {}, platformMap: {}, loading: true };
+  const candidates = gatherLights(states, reg.areaMap, {}, { tier: ctx.state.settings?.tier, addons: ctx.state.settings?.addons_licensed },
+    reg.platformMap, {}, reg.pairMap, reg.manufacturerMap).map(l => l.entity_id);
+  const all = [...new Set([...candidates, ...excludedNow(), ...includedNow()])]
+    .sort((a, b) => String(nameOf(a)).localeCompare(String(nameOf(b))) || a.localeCompare(b));
+  const mode = () => ctx.state._excludedShow || "all";
+  // The filter is the text as typed: spaces count.
+  const query = () => String(ctx.state._excludedQuery || "").toLowerCase();
+  const matches = () => {
+    const ex = excludedNow(), inc = includedNow(), q = query(), m = mode();
+    return all.filter(eid => (m === "all" || statusOf(eid, ex, inc) === m)
+      && (!q || eid.toLowerCase().includes(q) || String(nameOf(eid)).toLowerCase().includes(q)));
+  };
+  // One save for both lists, so an entity is never in the two at once. The includes go only when they changed, so an
+  // exclude still saves while the backend is one start behind and does not know that list.
+  const save = async (ex, inc) => {
+    const was = includedNow(), msg = { atlas_excluded_entities: [...ex] };
+    if (inc.size !== was.size || [...inc].some(e => !was.has(e))) msg.atlas_included_entities = [...inc];
+    try { await ctx.actions.settingsSet(msg); }
+    catch (e) { ctx.toast(t("Could not save the excluded entities: ") + ctx.helpers.errorText(e), true); }
+    fill();
+  };
+  const setStatus = (eids, status) => {
+    const ex = excludedNow(), inc = includedNow();
+    for (const eid of eids) {
+      ex.delete(eid); inc.delete(eid);
+      if (status === "excluded") ex.add(eid);
+      else if (status === "included") inc.add(eid);
+    }
+    return save(ex, inc);
+  };
+  const words = { included: t("Included"), excluded: t("Excluded"), undecided: t("Undecided") };
+  const tgl = (tone, on, label, onclick) => {
+    const b = el("button", { class: `lv-tgl tone-${tone}${on ? " on" : ""}`, onclick }, label);
+    b.setAttribute("aria-pressed", String(on));
+    return b;
+  };
+  // The status word beside the id takes the tone of its button when it is Included or Excluded, and none when Undecided.
+  const statusWord = (status) => status === "undecided" ? words[status]
+    : el("span", { class: `lv-tgl tone-${status === "included" ? "green" : "red"} on`, style: "pointer-events:none;padding:0 6px" }, words[status]);
+  const row = (eid, status) => el("div", { class: "ps-ign-row", "data-eid": eid,
+      style: "display:flex;align-items:center;gap:10px;padding:4px 0;border-bottom:1px solid var(--ps-line, #333)" }, [
+    el("div", { style: "display:flex;gap:6px;flex:0 0 auto" }, [
+      tgl("green", status === "included", t("Include"), () => setStatus([eid], status === "included" ? "undecided" : "included")),
+      tgl("red", status === "excluded", t("Exclude"), () => setStatus([eid], status === "excluded" ? "undecided" : "excluded")),
+    ]),
+    el("div", { style: "flex:1 1 auto;min-width:0" }, [
+      el("div", { style: "font-weight:600;overflow-wrap:anywhere" }, nameOf(eid)),
+      el("div", { class: "muted", style: "font-size:12px;overflow-wrap:anywhere" }, [`${eid} · `, statusWord(status)]),
+    ]),
+  ]);
+  const filterRow = el("div", { class: "ps-ign-toggle", style: "display:flex;gap:6px;flex-wrap:wrap;margin-top:10px" });
+  const bulkRow = el("div", { class: "ps-ign-bulk", style: "display:flex;gap:6px;flex-wrap:wrap;margin-top:10px" });
+  const note = el("div", { class: "muted", style: "margin:8px 0 4px;font-size:12px" });
+  const list = el("div", { class: "ps-ign-found" });
+  // Every part that depends on the list, the filter or the status is drawn again here, never the search box, so it keeps
+  // the focus while someone types.
+  function fill(){
+    const ex = excludedNow(), inc = includedNow(), m = matches();
+    const counts = { all: all.length, included: 0, excluded: 0, undecided: 0 };
+    for (const eid of all) counts[statusOf(eid, ex, inc)]++;
+    filterRow.replaceChildren(...[["all", t("All")], ["included", words.included], ["excluded", words.excluded], ["undecided", words.undecided]]
+      .map(([id, label]) => tgl("blue", mode() === id, `${label} ${counts[id]}`, () => { ctx.state._excludedShow = id; fill(); })));
+    const toInclude = m.filter(e => statusOf(e, ex, inc) !== "included"), toExclude = m.filter(e => statusOf(e, ex, inc) !== "excluded");
+    const bi = tgl("green", false, t("Include all {n} results", { n: toInclude.length }), () => setStatus(toInclude, "included"));
+    const bx = tgl("red", false, t("Exclude all {n} results", { n: toExclude.length }), () => setStatus(toExclude, "excluded"));
+    bi.disabled = !toInclude.length; bx.disabled = !toExclude.length;
+    bulkRow.replaceChildren(bi, bx);
+    note.textContent = !m.length ? t("Nothing matches.")
+      : m.length > EXCLUDED_ROWS ? t("Showing {shown} of {n}. Filter to narrow the list.", { shown: EXCLUDED_ROWS, n: m.length }) : "";
+    list.replaceChildren(...m.slice(0, EXCLUDED_ROWS).map(eid => row(eid, statusOf(eid, ex, inc))));
+  }
+  const search = el("input", { type: "search", class: "ps-ign-search", placeholder: t("Search entities"), value: ctx.state._excludedQuery || "",
+    style: "width:100%;max-width:420px;margin-top:10px", oninput: (e) => { ctx.state._excludedQuery = e.target.value; fill(); } });
+  fill();
+  card = el("div", { class: "card ps-ign-card" }, [
+    el("div", { style: "font-weight:700;font-size:15px" }, t("Excluded entities")),
+    el("div", { class: "muted", style: "margin:4px 0 10px" },
+      t("An excluded entity is left out of the Atlas entirely: no tile, no code, no count, no row in the index and no work at each update. One that is undecided counts as included. Hiding a light only takes it off the map.")),
+    filterRow, search, bulkRow, note, list,
+  ]);
+  return card;
+}
+
 function _help(ctx){
   const { el } = ctx.helpers;
   const edition = String(ctx.state.settings?.edition || "full").toLowerCase();
@@ -5834,12 +6090,12 @@ function _sampleDemo(ctx){
   card.appendChild(el("div",{class:"muted",style:"margin-bottom:12px"},
     "This shows a fully-configured system. Switch to Live mode and upload your own floor plan to get started."));
 
-  const svgWrap = el("div",{style:"overflow:auto;border-radius:8px;background:#071008;padding:8px"});
+  const svgWrap = el("div",{style:"overflow:auto;border-radius:8px;background:var(--ps-ground);padding:8px"});
   svgWrap.innerHTML = _buildDemoSVG(fp);
   card.appendChild(svgWrap);
 
   // Legend
-  const legend = el("div",{style:"display:flex;gap:16px;flex-wrap:wrap;margin-top:12px;font-size:12px;color:#94a3b8"});
+  const legend = el("div",{style:"display:flex;gap:16px;flex-wrap:wrap;margin-top:12px;font-size:12px;color:var(--ps-muted)"});
   [
     ["#52b788", "BLE Receiver"],
     ["#52b788", "HA Entity (phone/tracker)", "circle"],
@@ -5991,7 +6247,7 @@ function _buildDemoSVG(fp){
   // Title in top-right corner
   s += `<rect x="620" y="375" width="175" height="46" fill="#0a150e" stroke="#1b3526" stroke-width="1" rx="4"/>`;
   s += `<text x="632" y="391" fill="#52b788" font-size="10" font-weight="700">Smith Residence (Demo)</text>`;
-  s += `<text x="632" y="404" fill="#94a3b8" font-size="8">3 scanners · 5 objects · 5 rooms</text>`;
+  s += `<text x="632" y="404" fill="#94a3b8" font-size="8">3 receivers · 5 objects · 5 rooms</text>`;
   s += `<text x="632" y="415" fill="#52b78870" font-size="8">PadSpan™ HA Sample Mode</text>`;
 
   s += `</svg>`;
@@ -6052,7 +6308,7 @@ function _floorHeights(ctx, w = null){
   const _num = (val, min, max, placeholder, title) => el("input",{
     type:"number", min:String(min), max:String(max), step:"0.1", placeholder, title,
     value: val != null ? String(val) : "",
-    style:"width:82px;background:#0a150e;border:1px solid #1b3526;color:#e2e8f0;padding:4px 6px;border-radius:4px",
+    style:"width:82px;background:var(--ps-bg);border:1px solid var(--ps-line);color:var(--ps-text);padding:4px 6px;border-radius:4px",
   });
 
   const rows = floors.map(f => ({
@@ -6061,20 +6317,24 @@ function _floorHeights(ctx, w = null){
     base: _num(f.base_elevation_m, -50, 500, t("derived"), t("Absolute height of this floor's walking surface. Blank = stack the floors below.")),
   }));
 
-  const table = el("table",{style:"width:100%;border-collapse:collapse;font-size:13px;margin-top:8px"});
-  const th = "text-align:left;padding:6px 8px;color:#94a3b8;font-weight:500";
-  table.appendChild(el("thead",{},el("tr",{style:"border-bottom:1px solid #1b3526"},[
-    el("th",{style:th},t("Floor")),
-    el("th",{style:th},t("Floor↕ (m)")),
-    el("th",{style:th},t("Base elevation (m)")),
-    el("th",{style:th},t("In use (m)")),
-  ])));
-  table.appendChild(el("tbody",{}, rows.map((r,i) => el("tr",{style:"border-bottom:1px solid #0f2017"},[
-    el("td",{style:"padding:6px 8px;font-weight:500"}, floors[i].name || floors[i].id),
-    el("td",{style:"padding:6px 8px"}, r.f2f),
-    el("td",{style:"padding:6px 8px"}, r.base),
-    el("td",{style:"padding:6px 8px;color:#94a3b8"}, derived[r.id] != null ? String(derived[r.id]) : "—"),
-  ]))));
+  // The shared table with no sortable column: an edit form in stack order, whose rows hold unsaved inputs.
+  const th = { style: "text-align:left;padding:6px 8px;color:var(--ps-muted);font-weight:500" };
+  const table = DT.sortableTable({
+    el, id: "maps-floor-heights", rows: rows.map((r, i) => ({ ...r, floor: floors[i] })),
+    attrs: { style: "width:100%;border-collapse:collapse;font-size:13px;margin-top:8px" },
+    columns: [
+      { key: "floor", label: t("Floor"), attrs: th },
+      { key: "f2f", label: t("Floor↕ (m)"), attrs: th },
+      { key: "base", label: t("Base elevation (m)"), attrs: th },
+      { key: "used", label: t("In use (m)"), attrs: th },
+    ],
+    row: (r) => el("tr",{style:"border-bottom:1px solid #0f2017"},[
+      el("td",{style:"padding:6px 8px;font-weight:500"}, r.floor.name || r.floor.id),
+      el("td",{style:"padding:6px 8px"}, r.f2f),
+      el("td",{style:"padding:6px 8px"}, r.base),
+      el("td",{style:"padding:6px 8px;color:var(--ps-muted)"}, derived[r.id] != null ? String(derived[r.id]) : "—"),
+    ]),
+  });
   wrap.appendChild(el("div",{class:"table-scroll",style:"overflow-x:auto"}, table));
 
   const _val = (inp) => { const v = parseFloat(inp.value); return isFinite(v) ? v : null; };
@@ -6105,8 +6365,8 @@ export function _staleReceivers(maps, isLive){
 // take one off a floor plan today; it has no button of its own and writes
 // nothing.
 export function _staleReceiversBox(el, list){
-  return el("div",{class:"stale-rx-box",style:"margin-top:8px;padding:8px 10px;border:1px solid #92400e;border-radius:6px;font-size:12px"},[
-    el("div",{style:"color:#ffd54f;margin-bottom:4px"},
+  return el("div",{class:"stale-rx-box",style:"margin-top:8px;padding:8px 10px;border:1px solid var(--ps-rust-line);border-radius:6px;font-size:12px"},[
+    el("div",{style:"color:var(--ps-text-gold);margin-bottom:4px"},
       tn(list.length, "1 receiver on your maps that Home Assistant doesn't hear right now", "{n} receivers on your maps that Home Assistant doesn't hear right now")),
     el("div",{class:"muted",style:"margin-bottom:6px"},
       t("A receiver that is offline, unplugged or renamed in Home Assistant shows here too. Nothing has been removed.")),
@@ -6247,21 +6507,9 @@ function _stack(ctx, maps, helpBtn){
   const hiddenIds = ctx.state.maps._hiddenMapIds;
 
   const tableWrap = el("div",{class:"table-scroll",style:"overflow-x:auto;margin-top:8px"});
-  const table = document.createElement("table");
-  table.style.cssText = "width:100%;border-collapse:collapse;font-size:13px";
-  const thead = document.createElement("thead");
-  thead.innerHTML = `<tr style="border-bottom:1px solid #1b3526">
-    <th style="text-align:left;padding:6px 8px;color:#94a3b8;font-weight:500">${esc(t("Map"))}</th>
-    <th style="text-align:left;padding:6px 8px;color:#94a3b8;font-weight:500">${esc(t("HA Floor"))}</th>
-    <th style="text-align:left;padding:6px 8px;color:#94a3b8;font-weight:500">${esc(t("Floor level"))}</th>
-    <th style="text-align:left;padding:6px 8px;color:#94a3b8;font-weight:500">${esc(t("Ceiling (m)"))}</th>
-    <th style="text-align:center;padding:6px 8px;color:#94a3b8;font-weight:500">${esc(t("Show"))}</th>
-    <th style="padding:6px 8px"></th>
-  </tr>`;
-  table.appendChild(thead);
-  const tbody = document.createElement("tbody");
-
-  for(const m of maps){
+  // The shared table with no sortable column: an edit form in the maps' order, whose rows hold unsaved inputs.
+  const mapTh = (align = "left") => ({ style: `text-align:${align};padding:6px 8px;color:var(--ps-muted);font-weight:500` });
+  const mapRow = (m) => {
     const stk = m.stack || {z_level:0,ceiling_height_m:2.4};
     const tr = document.createElement("tr");
     tr.style.cssText = "border-bottom:1px solid #0f2017";
@@ -6299,7 +6547,7 @@ function _stack(ctx, maps, helpBtn){
     const zLevelInput = document.createElement("input");
     zLevelInput.type = "number"; zLevelInput.min = "0"; zLevelInput.max = "20"; zLevelInput.step = "1";
     zLevelInput.value = String(stk.z_level ?? 0);
-    zLevelInput.style.cssText = "width:52px;background:#0a150e;border:1px solid #1b3526;color:#e2e8f0;padding:4px 6px;border-radius:4px;text-align:center";
+    zLevelInput.style.cssText = "width:52px;background:var(--ps-bg);border:1px solid var(--ps-line);color:var(--ps-text);padding:4px 6px;border-radius:4px;text-align:center";
     const zDn = document.createElement("button"); zDn.className = "btn inline"; zDn.textContent = "↓"; zDn.style.padding = "2px 6px";
     zDn.addEventListener("click", () => { zLevelInput.value = String(Math.max(0, parseInt(zLevelInput.value||"0",10)-1)); });
     const zUp = document.createElement("button"); zUp.className = "btn inline"; zUp.textContent = "↑"; zUp.style.padding = "2px 6px";
@@ -6320,7 +6568,7 @@ function _stack(ctx, maps, helpBtn){
     const ceilInput = document.createElement("input");
     ceilInput.type = "number"; ceilInput.min = "1.5"; ceilInput.max = "100"; ceilInput.step = "0.1";
     ceilInput.value = String(stk.ceiling_height_m || 2.4);
-    ceilInput.style.cssText = "width:70px;background:#0a150e;border:1px solid #1b3526;color:#e2e8f0;padding:4px 6px;border-radius:4px";
+    ceilInput.style.cssText = "width:70px;background:var(--ps-bg);border:1px solid var(--ps-line);color:var(--ps-text);padding:4px 6px;border-radius:4px";
     tdCeil.appendChild(ceilInput);
     tr.appendChild(tdCeil);
 
@@ -6356,10 +6604,20 @@ function _stack(ctx, maps, helpBtn){
       ctx.actions.mapsRefresh();
     }},t("Save")));
     tr.appendChild(tdSave);
-    tbody.appendChild(tr);
-  }
-  table.appendChild(tbody);
-  tableWrap.appendChild(table);
+    return tr;
+  };
+  tableWrap.appendChild(DT.sortableTable({
+    el, id: "maps-stack", rows: maps, row: mapRow,
+    attrs: { style: "width:100%;border-collapse:collapse;font-size:13px" },
+    columns: [
+      { key: "map", label: t("Map"), attrs: mapTh() },
+      { key: "floor", label: t("HA Floor"), attrs: mapTh() },
+      { key: "level", label: t("Floor level"), attrs: mapTh() },
+      { key: "ceiling", label: t("Ceiling (m)"), attrs: mapTh() },
+      { key: "show", label: t("Show"), attrs: mapTh("center") },
+      { key: "save", label: "", attrs: { style: "padding:6px 8px" } },
+    ],
+  }));
   card.appendChild(tableWrap);
 
   // ── Section 2: Alignment Overlay Editor ──────────────────────────────────
@@ -6401,7 +6659,7 @@ function _stack(ctx, maps, helpBtn){
   // map an align may not be applied to (#67). What CAN refuse is the commit,
   // and it refuses for a reason the owner can act on: it would strand the
   // calibration pins off the map.
-  const readoutDiv = el("div",{style:"margin-top:8px;font-size:12px;font-family:monospace;color:#94a3b8"});
+  const readoutDiv = el("div",{style:"margin-top:8px;font-size:12px;font-family:monospace;color:var(--ps-muted)"});
   const updateReadout = ()=>{
     const p = alignState.place;
     if(!p){ readoutDiv.textContent = t("Not placed — pick a placed Reference, then press Reset to start this map on top of it."); return; }
@@ -6416,8 +6674,8 @@ function _stack(ctx, maps, helpBtn){
   // remains visible when it overflows the reference map's bounding box.
   // stageWrap: the actual sized container. Its CSS transform:scale() is the
   // "View Zoom" — scaling the whole stage, not individual map layers.
-  const stageOuter = el("div",{style:"margin-top:10px;overflow:auto;max-width:100%;border-radius:8px;background:#071008;padding:60px"});
-  const stageWrap = el("div",{style:`position:relative;overflow:visible;border-radius:6px;background:#071008;width:100%;min-width:220px;transform:scale(${ctx.state.maps._stackViewScale||1.0});transform-origin:50% 50%`});
+  const stageOuter = el("div",{style:"margin-top:10px;overflow:auto;max-width:100%;border-radius:8px;background:var(--ps-ground);padding:60px"});
+  const stageWrap = el("div",{style:`position:relative;overflow:visible;border-radius:6px;background:var(--ps-ground);width:100%;min-width:220px;transform:scale(${ctx.state.maps._stackViewScale||1.0});transform-origin:50% 50%`});
   stageOuter.appendChild(stageWrap);
   card.appendChild(stageOuter);
 
@@ -6616,7 +6874,7 @@ function _stack(ctx, maps, helpBtn){
 
   // A Reference plan with no scale yet has nothing to line a plan up to (Reset and Point Align
   // refuse it): said in plain words under the buttons, with Measure for that plan.
-  const noScaleRef = el("div",{"data-stack":"ref-no-scale", style:"display:none;font-size:12px;color:#fde68a;margin-top:8px;line-height:1.5"});
+  const noScaleRef = el("div",{"data-stack":"ref-no-scale", style:"display:none;font-size:12px;color:var(--ps-text-sand);margin-top:8px;line-height:1.5"});
   const paintNoScaleRef = () => {
     const ref = maps.find(m=>m.id===refSel.value) || null;
     noScaleRef.innerHTML = "";
@@ -6674,8 +6932,8 @@ function _stack(ctx, maps, helpBtn){
     title:t("Lock aspect ratio: Scale +/− resizes both axes equally. Unlock to enable X-only stretch."),
   }, ctx.state.maps._stackArLocked ? t("Lock AR ✓") : t("Lock AR"));
   lockArBtn.style.cssText = ctx.state.maps._stackArLocked
-    ? "background:#52b788;color:#071008;font-weight:700"
-    : "color:#94a3b8";
+    ? "background:var(--ps-accent-fill);color:var(--ps-text-ground);font-weight:700"
+    : "color:var(--ps-muted)";
   lockArBtn.onclick = ()=>{
     ctx.state.maps._stackArLocked = !ctx.state.maps._stackArLocked;
     const lk = ctx.state.maps._stackArLocked;
@@ -6703,8 +6961,8 @@ function _stack(ctx, maps, helpBtn){
   const outsideBtn = el("button",{
     class:"btn inline",
     style: ctx.state.maps._stackOutsideMode
-      ? "background:#52b788;color:#071008;font-weight:700"
-      : "color:#94a3b8",
+      ? "background:var(--ps-accent-fill);color:var(--ps-text-ground);font-weight:700"
+      : "color:var(--ps-muted)",
     title: t("Outside map mode: coarser steps (25% per click) for large outdoor spaces"),
     onclick: ()=>{
       ctx.state.maps._stackOutsideMode = !ctx.state.maps._stackOutsideMode;
@@ -6956,7 +7214,7 @@ function _stack(ctx, maps, helpBtn){
     // ── Modal root (position:fixed covers the viewport) ──
     const overlay = document.createElement("div");
     overlay.style.cssText = "position:fixed;top:0;left:0;right:0;bottom:0;z-index:99999;" +
-      "background:#0a0f0a;display:flex;flex-direction:column;color:#e2e8f0;" +
+      "background:#0a0f0a;display:flex;flex-direction:column;color:var(--ps-text);" +
       "font-family:var(--ha-font-family,Roboto,sans-serif);font-size:13px";
 
     // Helper: get map image URL with cache-buster
@@ -6968,7 +7226,7 @@ function _stack(ctx, maps, helpBtn){
 
     // ── Toolbar (top bar) ──
     const toolbar = document.createElement("div");
-    toolbar.style.cssText = "padding:10px 16px;background:#071210;border-bottom:1px solid #1e4976;" +
+    toolbar.style.cssText = "padding:10px 16px;background:#071210;border-bottom:1px solid var(--ps-navy-line);" +
       "display:flex;align-items:center;gap:10px;flex-wrap:wrap;flex-shrink:0";
 
     // Reference aspect ratio — used for BOTH panels so coordinates share the same space.
@@ -6990,7 +7248,7 @@ function _stack(ctx, maps, helpBtn){
       const phaseColor = phase === "ref" ? "#52b788" : "#f59e0b";
 
       const title = document.createElement("span");
-      title.style.cssText = "font-weight:700;font-size:14px;color:#7dd3fc";
+      title.style.cssText = "font-weight:700;font-size:14px;color:var(--ps-text-sky)";
       title.textContent = t("Point Align");
       toolbar.appendChild(title);
 
@@ -7000,7 +7258,7 @@ function _stack(ctx, maps, helpBtn){
       toolbar.appendChild(status);
 
       const badge = document.createElement("span");
-      badge.style.cssText = "font-size:10px;padding:2px 8px;border-radius:4px;background:#1a2e1a;color:#52b788";
+      badge.style.cssText = "font-size:10px;padding:2px 8px;border-radius:4px;background:#1a2e1a;color:var(--ps-text-accent)";
       badge.textContent = pairs + " pair" + (pairs !== 1 ? "s" : "");
       toolbar.appendChild(badge);
 
@@ -7012,7 +7270,7 @@ function _stack(ctx, maps, helpBtn){
       // Undo button
       const undoBtn = document.createElement("button");
       undoBtn.className = "btn inline";
-      undoBtn.style.cssText = "font-size:11px;padding:3px 10px;color:#e2e8f0;background:#162016;border:1px solid #2d5a2d;border-radius:4px;cursor:pointer";
+      undoBtn.style.cssText = "font-size:11px;padding:3px 10px;color:var(--ps-text);background:#162016;border:1px solid #2d5a2d;border-radius:4px;cursor:pointer";
       undoBtn.textContent = t("Undo");
       undoBtn.onclick = () => {
         if (phase === "ref" && refPts.length > 0) refPts.pop();
@@ -7026,14 +7284,14 @@ function _stack(ctx, maps, helpBtn){
       // Clear button
       const clearBtn = document.createElement("button");
       clearBtn.className = "btn inline";
-      clearBtn.style.cssText = "font-size:11px;padding:3px 10px;color:#e2e8f0;background:#162016;border:1px solid #2d5a2d;border-radius:4px;cursor:pointer";
+      clearBtn.style.cssText = "font-size:11px;padding:3px 10px;color:var(--ps-text);background:#162016;border:1px solid #2d5a2d;border-radius:4px;cursor:pointer";
       clearBtn.textContent = t("Clear");
       clearBtn.onclick = () => { refPts.length = 0; tgtPts.length = 0; phase = "ref"; _rebuild(); };
       toolbar.appendChild(clearBtn);
 
       // Bake checkbox
       const bakeLabel = document.createElement("label");
-      bakeLabel.style.cssText = "display:inline-flex;align-items:center;gap:4px;font-size:11px;color:#94a3b8;cursor:pointer;user-select:none";
+      bakeLabel.style.cssText = "display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--ps-muted);cursor:pointer;user-select:none";
       const bakeCb = document.createElement("input");
       bakeCb.type = "checkbox";
       bakeCb.checked = bake;
@@ -7051,7 +7309,7 @@ function _stack(ctx, maps, helpBtn){
       // Full transform checkbox — OFF (default) = rigid (translate + rotate + scale only),
       // ON = full 6-DOF affine (allows non-uniform stretch / skew / "leaning" output)
       const ftLabel = document.createElement("label");
-      ftLabel.style.cssText = "display:inline-flex;align-items:center;gap:4px;font-size:11px;color:#94a3b8;cursor:pointer;user-select:none";
+      ftLabel.style.cssText = "display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--ps-muted);cursor:pointer;user-select:none";
       const ftCb = document.createElement("input");
       ftCb.type = "checkbox";
       ftCb.checked = fullTransform;
@@ -7065,7 +7323,7 @@ function _stack(ctx, maps, helpBtn){
       const canCompute = pairs >= 3;
       const computeBtn = document.createElement("button");
       computeBtn.style.cssText = "font-size:12px;padding:4px 16px;font-weight:600;border-radius:4px;cursor:pointer;border:1px solid " +
-        (canCompute ? "#52b788;background:#1b4a2e;color:#e2e8f0" : "#333;background:#1a1a1a;color:#555");
+        (canCompute ? "#52b788;background:#1b4a2e;color:var(--ps-text)" : "#333;background:#1a1a1a;color:#555");
       computeBtn.disabled = !canCompute;
       computeBtn.textContent = canCompute ? t("Compute ({n} pairs)", { n: pairs }) : t("Need 3+ pairs");
       computeBtn.onclick = () => {
@@ -7185,7 +7443,7 @@ function _stack(ctx, maps, helpBtn){
 
       // Cancel button
       const cancelBtn = document.createElement("button");
-      cancelBtn.style.cssText = "font-size:11px;padding:3px 10px;color:#f87171;background:#1a0808;border:1px solid #7f1d1d;border-radius:4px;cursor:pointer";
+      cancelBtn.style.cssText = "font-size:11px;padding:3px 10px;color:var(--ps-text-bad);background:#1a0808;border:1px solid var(--ps-bad-line);border-radius:4px;cursor:pointer";
       cancelBtn.textContent = t("Cancel");
       cancelBtn.onclick = _close;
       toolbar.appendChild(cancelBtn);
@@ -7196,7 +7454,7 @@ function _stack(ctx, maps, helpBtn){
       const _buildPanel = (map, label, color, pts, which) => {
         const panel = document.createElement("div");
         panel.style.cssText = "flex:1;display:flex;flex-direction:column;border:2px solid " + color +
-          ";border-radius:8px;overflow:hidden;min-width:200px;background:#071008";
+          ";border-radius:8px;overflow:hidden;min-width:200px;background:var(--ps-ground)";
 
         // Header
         const hdr = document.createElement("div");
@@ -7206,7 +7464,7 @@ function _stack(ctx, maps, helpBtn){
         lbl.textContent = label;
         hdr.appendChild(lbl);
         const nm = document.createElement("span");
-        nm.style.cssText = "font-size:11px;color:#94a3b8";
+        nm.style.cssText = "font-size:11px;color:var(--ps-muted)";
         nm.textContent = map.name || map.id;
         hdr.appendChild(nm);
         if (phase === which) {
@@ -7226,7 +7484,7 @@ function _stack(ctx, maps, helpBtn){
         // producing wrong click coordinates for edge/corner points.
         const stage = document.createElement("div");
         stage.style.cssText = "position:relative;width:auto;height:auto;max-width:100%;" +
-          "max-height:calc(100vh - 120px);aspect-ratio:" + _refAR + ";background:#071008";
+          "max-height:calc(100vh - 120px);aspect-ratio:" + _refAR + ";background:var(--ps-ground)";
 
         // Image — stretched to fill the shared-AR container
         const url = _mapUrl(map);
@@ -7287,7 +7545,7 @@ function _stack(ctx, maps, helpBtn){
 
       // Help text at the bottom of toolbar
       const help = document.createElement("div");
-      help.style.cssText = "width:100%;font-size:10px;color:#64748b;margin-top:4px";
+      help.style.cssText = "width:100%;font-size:10px;color:var(--ps-faint);margin-top:4px";
       help.textContent = t("Click the same real-world point on both maps. Auto-alternates. 3+ pairs required to Compute.");
       toolbar.appendChild(help);
     };
@@ -7329,7 +7587,7 @@ function _stack(ctx, maps, helpBtn){
 
       // -- Toolbar: result summary + Apply/Discard buttons --
       const title = document.createElement("span");
-      title.style.cssText = "font-weight:700;font-size:14px;color:#7dd3fc";
+      title.style.cssText = "font-weight:700;font-size:14px;color:var(--ps-text-sky)";
       title.textContent = t("Preview");
       toolbar.appendChild(title);
 
@@ -7360,7 +7618,7 @@ function _stack(ctx, maps, helpBtn){
         : t("For this plan: Excellent under {good}, Fair under {fair}.", { good: _limM(0.02), fair: _limM(0.05) });
 
       const stats = document.createElement("span");
-      stats.style.cssText = "font-size:11px;color:#94a3b8";
+      stats.style.cssText = "font-size:11px;color:var(--ps-muted)";
       stats.textContent = t("{n} pairs | residual {res} | scale {scale} | rot {deg}°", { n: pairs, res: resText, scale: rScale.toFixed(3), deg: rRotation.toFixed(1) }) +
         (Math.abs(rStretch - 1.0) > 0.005 ? " | " + t("stretch {pct}%", { pct: Math.round(rStretch * 100) }) : "");
       toolbar.appendChild(stats);
@@ -7380,7 +7638,7 @@ function _stack(ctx, maps, helpBtn){
 
       // Back button — go back to point placement
       const backBtn = document.createElement("button");
-      backBtn.style.cssText = "font-size:11px;padding:3px 12px;color:#e2e8f0;background:#162016;border:1px solid #2d5a2d;border-radius:4px;cursor:pointer";
+      backBtn.style.cssText = "font-size:11px;padding:3px 12px;color:var(--ps-text);background:#162016;border:1px solid #2d5a2d;border-radius:4px;cursor:pointer";
       backBtn.textContent = t("Back");
       backBtn.onclick = () => _rebuild();
       toolbar.appendChild(backBtn);
@@ -7388,7 +7646,7 @@ function _stack(ctx, maps, helpBtn){
       // Apply button — stores ONLY decomposed values (same ones used for CSS above)
       const applyBtn = document.createElement("button");
       applyBtn.style.cssText = "font-size:12px;padding:4px 16px;font-weight:600;border-radius:4px;cursor:pointer;" +
-        "border:1px solid #52b788;background:#1b4a2e;color:#e2e8f0";
+        "border:1px solid var(--ps-accent-line);background:#1b4a2e;color:var(--ps-text)";
       applyBtn.textContent = bake ? t("Bake & Apply") : t("Apply");
       applyBtn.onclick = () => {
         if (bake && tgtMap.image && tgtMap.image.filename) {
@@ -7478,7 +7736,7 @@ function _stack(ctx, maps, helpBtn){
 
       // Discard button
       const discardBtn = document.createElement("button");
-      discardBtn.style.cssText = "font-size:11px;padding:3px 10px;color:#f87171;background:#1a0808;border:1px solid #7f1d1d;border-radius:4px;cursor:pointer";
+      discardBtn.style.cssText = "font-size:11px;padding:3px 10px;color:var(--ps-text-bad);background:#1a0808;border:1px solid var(--ps-bad-line);border-radius:4px;cursor:pointer";
       discardBtn.textContent = t("Discard");
       discardBtn.onclick = _close;
       toolbar.appendChild(discardBtn);
@@ -7490,7 +7748,7 @@ function _stack(ctx, maps, helpBtn){
 
       const previewStage = document.createElement("div");
       previewStage.style.cssText = "position:relative;width:100%;max-width:500px;aspect-ratio:" + _refAR +
-        ";background:#071008;border:2px solid #1e4976;border-radius:8px;overflow:visible";
+        ";background:var(--ps-ground);border:2px solid var(--ps-navy-line);border-radius:8px;overflow:visible";
 
       // Reference map layer (bottom) — shown FLAT
       const refUrl = _mapUrl(refMap);
@@ -7501,7 +7759,7 @@ function _stack(ctx, maps, helpBtn){
         previewStage.appendChild(ri);
       }
       const refLabel = document.createElement("div");
-      refLabel.style.cssText = "position:absolute;top:4px;left:6px;font-size:10px;color:#52b788;font-weight:700;z-index:3;background:#071008aa;padding:1px 6px;border-radius:3px";
+      refLabel.style.cssText = "position:absolute;top:4px;left:6px;font-size:10px;color:var(--ps-text-accent);font-weight:700;z-index:3;background:#071008aa;padding:1px 6px;border-radius:3px";
       refLabel.textContent = t("Ref: {name}", { name: refMap.name || refMap.id });
       previewStage.appendChild(refLabel);
 
@@ -7519,7 +7777,7 @@ function _stack(ctx, maps, helpBtn){
         previewStage.appendChild(tgtLayer);
       }
       const tgtLabel = document.createElement("div");
-      tgtLabel.style.cssText = "position:absolute;top:4px;right:6px;font-size:10px;color:#f59e0b;font-weight:700;z-index:3;background:#071008aa;padding:1px 6px;border-radius:3px";
+      tgtLabel.style.cssText = "position:absolute;top:4px;right:6px;font-size:10px;color:var(--ps-text-amber);font-weight:700;z-index:3;background:#071008aa;padding:1px 6px;border-radius:3px";
       tgtLabel.textContent = t("Tgt: {name}", { name: tgtMap.name || tgtMap.id });
       previewStage.appendChild(tgtLabel);
 
@@ -7529,8 +7787,8 @@ function _stack(ctx, maps, helpBtn){
       for (const pp of (perPoint || [])) {
         // Reference point (green circle) — where the point should be
         const refDot = document.createElement("div");
-        refDot.style.cssText = "position:absolute;width:14px;height:14px;border-radius:50%;border:2px solid #52b788;" +
-          "background:#52b78844;transform:translate(-50%,-50%);font-size:8px;color:#52b788;text-align:center;line-height:10px;" +
+        refDot.style.cssText = "position:absolute;width:14px;height:14px;border-radius:50%;border:2px solid var(--ps-accent-line);" +
+          "background:#52b78844;transform:translate(-50%,-50%);font-size:8px;color:var(--ps-text-accent);text-align:center;line-height:10px;" +
           "left:" + (pp.refX * 100) + "%;top:" + (pp.refY * 100) + "%";
         refDot.textContent = String(pp.idx);
         refDot.title = "Ref " + pp.idx + " (" + pp.refX.toFixed(3) + "," + pp.refY.toFixed(3) + ")";
@@ -7541,8 +7799,8 @@ function _stack(ctx, maps, helpBtn){
           tgtPts[pp.idx - 1].x, tgtPts[pp.idx - 1].y,
           rDx, rDy, rRotation, rScale, rStretch, arHW);
         const predDot = document.createElement("div");
-        predDot.style.cssText = "position:absolute;width:14px;height:14px;border-radius:50%;border:2px solid #f59e0b;" +
-          "background:#f59e0b44;transform:translate(-50%,-50%);font-size:8px;color:#f59e0b;text-align:center;line-height:10px;" +
+        predDot.style.cssText = "position:absolute;width:14px;height:14px;border-radius:50%;border:2px solid var(--ps-amber-line);" +
+          "background:#f59e0b44;transform:translate(-50%,-50%);font-size:8px;color:var(--ps-text-amber);text-align:center;line-height:10px;" +
           "left:" + (predXd * 100) + "%;top:" + (predYd * 100) + "%";
         predDot.textContent = String(pp.idx);
         predDot.title = "Decomposed pred " + pp.idx + " (" + predXd.toFixed(3) + "," + predYd.toFixed(3) + ")";
@@ -7569,14 +7827,14 @@ function _stack(ctx, maps, helpBtn){
       // but the CSS overlay doesn't, the bug is in CSS.  If the canvas is
       // ALSO wrong, the solver math has a bug.
       const canvasTitle = document.createElement("div");
-      canvasTitle.style.cssText = "margin-top:12px;font-size:11px;color:#64748b;text-align:center";
+      canvasTitle.style.cssText = "margin-top:12px;font-size:11px;color:var(--ps-faint);text-align:center";
       canvasTitle.textContent = t("Canvas verification (no CSS transforms):");
       previewPanel.appendChild(canvasTitle);
 
       const cvs = document.createElement("canvas");
       const cvsW = 600, cvsH = Math.round(600 * arHW);
       cvs.width = cvsW; cvs.height = cvsH;
-      cvs.style.cssText = "border:1px solid #1e4976;border-radius:4px;max-width:100%";
+      cvs.style.cssText = "border:1px solid var(--ps-navy-line);border-radius:4px;max-width:100%";
       previewPanel.appendChild(cvs);
 
       // Load both images and draw
@@ -7637,7 +7895,7 @@ function _stack(ctx, maps, helpBtn){
       zoomRow.style.cssText = "margin-top:6px;display:flex;gap:6px;justify-content:center;align-items:center";
       const _pvZoomBtn = (label, fn) => {
         const b = document.createElement("button");
-        b.style.cssText = "font-size:11px;padding:2px 10px;color:#e2e8f0;background:#162016;border:1px solid #2d5a2d;border-radius:4px;cursor:pointer";
+        b.style.cssText = "font-size:11px;padding:2px 10px;color:var(--ps-text);background:#162016;border:1px solid #2d5a2d;border-radius:4px;cursor:pointer";
         b.textContent = label;
         b.onclick = fn;
         return b;
@@ -7658,7 +7916,7 @@ function _stack(ctx, maps, helpBtn){
 
       // Parameter readout below preview
       const readout = document.createElement("div");
-      readout.style.cssText = "margin-top:8px;font-size:11px;color:#64748b;text-align:center;font-family:monospace";
+      readout.style.cssText = "margin-top:8px;font-size:11px;color:var(--ps-faint);text-align:center;font-family:monospace";
       readout.textContent = "X:" + rDx.toFixed(4) + "  Y:" + rDy.toFixed(4) +
         "  Scale:" + rScale.toFixed(4) + "  Rot:" + rRotation.toFixed(1) + "\u00b0" +
         (Math.abs(rStretch - 1.0) > 0.005 ? "  Stretch:" + rStretch.toFixed(4) : "") +
@@ -7680,13 +7938,13 @@ function _stack(ctx, maps, helpBtn){
         }
         previewPanel.appendChild(ppDiv);
         const lim = document.createElement("div");
-        lim.style.cssText = "margin-top:4px;font-size:10px;color:#64748b;text-align:center";
+        lim.style.cssText = "margin-top:4px;font-size:10px;color:var(--ps-faint);text-align:center";
         lim.textContent = ptLimits;
         previewPanel.appendChild(lim);
         const worstPt = perPoint.reduce((a, b) => b.pct > a.pct ? b : a, perPoint[0]);
         if (worstPt.pct > 3) {
           const tip = document.createElement("div");
-          tip.style.cssText = "margin-top:4px;font-size:10px;color:#f59e0b;text-align:center";
+          tip.style.cssText = "margin-top:4px;font-size:10px;color:var(--ps-text-amber);text-align:center";
           tip.textContent = t("Point {n} has high error ({m} m). Consider going Back and re-placing it.", { n: worstPt.idx, m: worstPt.m.toFixed(2) });
           previewPanel.appendChild(tip);
         }
@@ -7699,7 +7957,7 @@ function _stack(ctx, maps, helpBtn){
     // What to click, said once under the toolbar: between two floors, only what runs through both is the same point.
     const guide = document.createElement("div");
     guide.setAttribute("data-point-align", "guide");
-    guide.style.cssText = "padding:6px 16px;background:#071210;border-bottom:1px solid #12301f;font-size:12px;color:#94a3b8;line-height:1.5;flex-shrink:0";
+    guide.style.cssText = "padding:6px 16px;background:#071210;border-bottom:1px solid #12301f;font-size:12px;color:var(--ps-muted);line-height:1.5;flex-shrink:0";
     guide.textContent = (refMap.floor_id || "") !== (tgtMap.floor_id || "")
       ? t("These plans are of different floors. Click what runs through both: the corners of the stairwell, an elevator or chimney, a plumbing wall, the outside corners of the house. Three or more, spread well apart, fit best; furniture and inside doors don't line up between floors.")
       : t("Click the same real spot on each plan: wall corners and door frames. Three or more, spread well apart, fit best.");
@@ -7726,7 +7984,7 @@ function _stack(ctx, maps, helpBtn){
   };
 
   // Point Align button — opens the modal overlay
-  const ptAlignBtn = el("button",{class:"btn inline",style:"background:#0a1a2a;border-color:#1e4976;color:#7dd3fc;font-size:11px;padding:3px 12px", onclick: _openPointAlignModal}, t("Point Align"));
+  const ptAlignBtn = el("button",{class:"btn inline",style:"background:#0a1a2a;border-color:var(--ps-navy-line);color:var(--ps-text-sky);font-size:11px;padding:3px 12px", onclick: _openPointAlignModal}, t("Point Align"));
   alignHdrRow.appendChild(ptAlignBtn);
   // Suggest a fit: where this plan would sit over the Reference plan's floor, worked out from the rooms traced on it
   // (padspan_ha/maps_fit_suggest). Only SHOWN here, like a Point Align: it is saved by Save, or not at all.
@@ -7806,13 +8064,13 @@ function _stack(ctx, maps, helpBtn){
     if(!tieIns2.length) return;
     const allM2 = ctx.state.maps.list||maps;
     const row2 = el("div",{style:"display:flex;gap:6px;flex-wrap:wrap;align-items:center"});
-    row2.appendChild(el("span",{style:"font-size:11px;color:#64748b;white-space:nowrap"},t("Tie-ins:")));
+    row2.appendChild(el("span",{style:"font-size:11px;color:var(--ps-faint);white-space:nowrap"},t("Tie-ins:")));
     for(const ti of tieIns2){
       const rM3 = allM2.find(m=>m.id===ti.ref_map_id);
       const rN  = rM3 ? (rM3.name||rM3.id) : (ti.ref_map_id||"?");
-      const chip = el("span",{style:"display:inline-flex;align-items:center;gap:4px;padding:2px 8px;background:#0a2a1a;border:1px solid #2d6a4f;border-radius:12px;font-size:11px;color:#52b788"});
+      const chip = el("span",{style:"display:inline-flex;align-items:center;gap:4px;padding:2px 8px;background:var(--ps-well);border:1px solid var(--ps-pine-line);border-radius:12px;font-size:11px;color:var(--ps-text-accent)"});
       chip.appendChild(document.createTextNode(t("Tied: {name}", { name: rN })));
-      const delX = el("button",{style:"background:none;border:none;color:#64748b;cursor:pointer;font-size:11px;padding:0 0 0 4px;line-height:1",
+      const delX = el("button",{style:"background:none;border:none;color:var(--ps-faint);cursor:pointer;font-size:11px;padding:0 0 0 4px;line-height:1",
         onclick: async(ev3)=>{
           ev3.stopPropagation();
           const tId3 = alignState.targetId || tgtSel.value;
@@ -7845,7 +8103,7 @@ function _stack(ctx, maps, helpBtn){
     if(!tM){ ctx.toast(t("No target map selected."), true); return; }
     if(!alignState.place){ ctx.toast(t("This map is not placed yet — press Reset to start it on the reference."), true); return; }
     const allM = ctx.state.maps.list||maps;
-    const escN = s => String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+    const escN = escHtml;
 
     const conflicts = _checkAlignConflicts(alignState.place, tM, allM);
     // Downstream: other maps that have a tie-in pointing TO this map
@@ -7872,11 +8130,11 @@ function _stack(ctx, maps, helpBtn){
       return;
     }
     const hasModerate = conflicts.some(c=>c.gapM < TIE_MAJOR_M);
-    let html = `<div style="font-weight:600;color:#f59e0b;margin-bottom:8px">${escN(t("⚠ Alignment Conflicts Detected"))}</div>`;
-    html += `<div style="color:#cbd5e1;margin-bottom:8px;font-size:11px">${escN(t("This position differs from stored tie-in relationships for {map}:", { map: tM.name||tM.id }))}</div>`;
-    html += `<ul style="margin:0 0 10px 14px;padding:0;color:#94a3b8;font-size:11px">`;
+    let html = `<div style="font-weight:600;color:var(--ps-text-amber);margin-bottom:8px">${escN(t("⚠ Alignment Conflicts Detected"))}</div>`;
+    html += `<div style="color:var(--ps-text-soft);margin-bottom:8px;font-size:11px">${escN(t("This position differs from stored tie-in relationships for {map}:", { map: tM.name||tM.id }))}</div>`;
+    html += `<ul style="margin:0 0 10px 14px;padding:0;color:var(--ps-muted);font-size:11px">`;
     for(const c of conflicts){
-      const sev = c.gapM >= TIE_MAJOR_M ? "color:#f87171" : "color:#fbbf24";
+      const sev = c.gapM >= TIE_MAJOR_M ? "color:var(--ps-text-bad)" : "color:var(--ps-text-warn)";
       html += `<li style="margin-bottom:3px">${escN(t("Tied to \"{map}\":", { map: c.refName }))} `
         + `<span style="${sev}">${escN(t("{m} m from where that tie-in puts this map", { m: c.gapM.toFixed(2) }))}</span></li>`;
     }
@@ -7885,12 +8143,12 @@ function _stack(ctx, maps, helpBtn){
       html += `<div style="margin-bottom:10px;padding:7px 10px;border-radius:6px;background:#0a1a2a;border:1px solid #2563eb;font-size:11px;color:#93c5fd">`;
       html += `<strong>${escN(t("↓ Downstream maps tied to \"{map}\":", { map: tM.name||tM.id }))}</strong> `;
       html += downstreamNames.map(n=>`<strong>${escN(n)}</strong>`).join(", ");
-      html += `<div style="color:#64748b;margin-top:3px">${escN(t("Moving this map will invalidate their tie-in constraints. Re-check and update them after saving."))}</div>`;
+      html += `<div style="color:var(--ps-faint);margin-top:3px">${escN(t("Moving this map will invalidate their tie-in constraints. Re-check and update them after saving."))}</div>`;
       html += `</div>`;
     }
     html += `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">`;
-    if(hasModerate) html += `<button id="_wAvgBtn" class="btn inline" style="background:#0a2a1a;border-color:#52b788">${escN(t("Average & Save"))}</button>`;
-    html += `<button id="_wOvrBtn" class="btn inline" style="background:#7f1d1d;border-color:#dc2626">${escN(t("Override & Save"))}</button>`;
+    if(hasModerate) html += `<button id="_wAvgBtn" class="btn inline" style="background:var(--ps-well);border-color:var(--ps-accent-line)">${escN(t("Average & Save"))}</button>`;
+    html += `<button id="_wOvrBtn" class="btn inline" style="background:var(--ps-alarm-fill);border-color:var(--ps-red-line)">${escN(t("Override & Save"))}</button>`;
     html += `<button id="_wCxlBtn" class="btn inline">${escN(t("Cancel"))}</button>`;
     html += `</div>`;
     warnDiv.innerHTML = html;
@@ -7914,7 +8172,7 @@ function _stack(ctx, maps, helpBtn){
   // particular reference, plus a date. Several of them from different
   // references make a constraint network, and a later Save that disagrees
   // with them is either averaged (within a metre) or warned about.
-  const addTieInBtn = el("button",{class:"btn inline",style:"margin-left:4px;background:#0a2a1a;border-color:#2d6a4f",
+  const addTieInBtn = el("button",{class:"btn inline",style:"margin-left:4px;background:var(--ps-well);border-color:var(--ps-pine-line)",
     onclick: async()=>{
       const tId = alignState.targetId || tgtSel.value;
       const tM  = (ctx.state.maps.list||[]).find(m=>m.id===tId) || maps.find(m=>m.id===tId);
@@ -7945,9 +8203,9 @@ function _stack(ctx, maps, helpBtn){
   renderTieIns();
 
   // ── Emergency Tie-in Recovery ──────────────────────────────────────────────
-  const recovDetailPanel = el("div",{style:"display:none;margin-top:8px;padding:12px;border-radius:8px;background:#140800;border:1px solid #7f1d1d;font-size:12px"});
+  const recovDetailPanel = el("div",{style:"display:none;margin-top:8px;padding:12px;border-radius:8px;background:#140800;border:1px solid var(--ps-bad-line);font-size:12px"});
   const recovBtn = el("button",{class:"btn inline",
-    style:"margin-top:10px;background:#1a0800;border-color:#7f1d1d;color:#fca5a5",
+    style:"margin-top:10px;background:#1a0800;border-color:var(--ps-bad-line);color:var(--ps-text-rose)",
     onclick: ()=>{
       const allM = ctx.state.maps.list||maps;
       const plans = _emergencyRecoverTieIns(allM, ctx.state.model);
@@ -7956,31 +8214,31 @@ function _stack(ctx, maps, helpBtn){
         ctx.toast(t("No inconsistent tie-ins found — network looks healthy ✔"));
         return;
       }
-      const escR = s => String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+      const escR = escHtml;
       const totalRemoved = plans.reduce((s,p)=>s+p.removedTieIns.length, 0);
-      let html = `<div style="font-weight:600;color:#f87171;margin-bottom:8px">${escR(t("🚑 Emergency Tie-in Recovery"))}</div>`;
-      html += `<div style="color:#cbd5e1;margin-bottom:10px;font-size:11px">${escR(tn(totalRemoved, "Found 1 inconsistent tie-in.", "Found {n} inconsistent tie-ins.") + " " + tn(plans.length, "Maps affected: 1.", "Maps affected: {n}.") + " " + t("Only the most consistent cluster will be kept."))}</div>`;
+      let html = `<div style="font-weight:600;color:var(--ps-text-bad);margin-bottom:8px">${escR(t("🚑 Emergency Tie-in Recovery"))}</div>`;
+      html += `<div style="color:var(--ps-text-soft);margin-bottom:10px;font-size:11px">${escR(tn(totalRemoved, "Found 1 inconsistent tie-in.", "Found {n} inconsistent tie-ins.") + " " + tn(plans.length, "Maps affected: 1.", "Maps affected: {n}.") + " " + t("Only the most consistent cluster will be kept."))}</div>`;
       html += `<div style="margin-bottom:10px">`;
       for(const p of plans){
         const mapName = escR(p.map.name||p.map.id);
         html += `<div style="padding:7px 0;border-bottom:1px solid #2a1000">`;
-        html += `<div style="color:#e2e8f0;font-weight:600">${mapName}</div>`;
-        html += `<div style="color:#94a3b8;font-size:11px;margin-top:2px">${escR(p.reason)}</div>`;
+        html += `<div style="color:var(--ps-text);font-weight:600">${mapName}</div>`;
+        html += `<div style="color:var(--ps-muted);font-size:11px;margin-top:2px">${escR(p.reason)}</div>`;
         if(p.removedTieIns.length){
           const rmN = p.removedTieIns.map(ti=>{ const rm=allM.find(x=>x.id===ti.ref_map_id); return `"${escR(rm?rm.name||rm.id:ti.ref_map_id||"?")}"`;});
-          html += `<div style="color:#f87171;font-size:11px;margin-top:2px">${escR(t("✕ Remove:"))} ${rmN.join(", ")}</div>`;
+          html += `<div style="color:var(--ps-text-bad);font-size:11px;margin-top:2px">${escR(t("✕ Remove:"))} ${rmN.join(", ")}</div>`;
         }
         if(p.keptTieIns.length){
           const kpN = p.keptTieIns.map(ti=>{ const km=allM.find(x=>x.id===ti.ref_map_id); return `"${escR(km?km.name||km.id:ti.ref_map_id||"?")}"`;});
-          html += `<div style="color:#52b788;font-size:11px;margin-top:2px">${escR(t("✔ Keep:"))} ${kpN.join(", ")}</div>`;
+          html += `<div style="color:var(--ps-text-accent);font-size:11px;margin-top:2px">${escR(t("✔ Keep:"))} ${kpN.join(", ")}</div>`;
         } else {
-          html += `<div style="color:#f59e0b;font-size:11px;margin-top:2px">${escR(t("All tie-ins removed (all conflict with saved position)"))}</div>`;
+          html += `<div style="color:var(--ps-text-amber);font-size:11px;margin-top:2px">${escR(t("All tie-ins removed (all conflict with saved position)"))}</div>`;
         }
         html += `</div>`;
       }
       html += `</div>`;
       html += `<div style="display:flex;gap:8px;align-items:center">`;
-      html += `<button id="_rConfBtn" class="btn inline" style="background:#7f1d1d;border-color:#dc2626">${escR(t("Confirm Recovery"))}</button>`;
+      html += `<button id="_rConfBtn" class="btn inline" style="background:var(--ps-alarm-fill);border-color:var(--ps-red-line)">${escR(t("Confirm Recovery"))}</button>`;
       html += `<button id="_rCxlBtn" class="btn inline">${escR(t("Cancel"))}</button>`;
       html += `</div>`;
       recovDetailPanel.innerHTML = html;
@@ -8015,7 +8273,7 @@ function _stack(ctx, maps, helpBtn){
   if(ctx.state.maps._stackFloorGap  === undefined) ctx.state.maps._stackFloorGap  = ctx.state.settings?.maps_iso_floor_gap ?? 200;
   if(ctx.state.maps._stackHorizGap  === undefined) ctx.state.maps._stackHorizGap  = ctx.state.settings?.maps_iso_horiz_gap ?? 0;
   const sortedIsoLevels = [...new Set(maps.map(m=>m.stack?.z_level||0))].sort((a,b)=>a-b);
-  const focusLbl = el("span",{style:"font-size:12px;color:#94a3b8;min-width:80px;display:inline-block"}, t("All floors"));
+  const focusLbl = el("span",{style:"font-size:12px;color:var(--ps-muted);min-width:80px;display:inline-block"}, t("All floors"));
   const focusSlider = document.createElement("input");
   focusSlider.type = "range"; focusSlider.min = "0"; focusSlider.max = String(sortedIsoLevels.length);
   focusSlider.style.cssText = "width:130px;accent-color:#52b788;vertical-align:middle;cursor:pointer";
@@ -8023,7 +8281,7 @@ function _stack(ctx, maps, helpBtn){
     : String(sortedIsoLevels.indexOf(ctx.state.maps._stackIsoFocus) + 1);
 
   // Layer spacing slider
-  const gapLbl = el("span",{style:"font-size:12px;color:#94a3b8;min-width:36px;display:inline-block;text-align:right"},
+  const gapLbl = el("span",{style:"font-size:12px;color:var(--ps-muted);min-width:36px;display:inline-block;text-align:right"},
     String(ctx.state.maps._stackFloorGap));
   const gapSlider = document.createElement("input");
   gapSlider.type = "range"; gapSlider.min = "60"; gapSlider.max = "340"; gapSlider.step = "10";
@@ -8031,14 +8289,14 @@ function _stack(ctx, maps, helpBtn){
   gapSlider.value = String(ctx.state.maps._stackFloorGap);
 
   // L/R horizontal offset slider
-  const horizLbl = el("span",{style:"font-size:12px;color:#94a3b8;min-width:36px;display:inline-block;text-align:right"},
+  const horizLbl = el("span",{style:"font-size:12px;color:var(--ps-muted);min-width:36px;display:inline-block;text-align:right"},
     String(ctx.state.maps._stackHorizGap));
   const horizSlider = document.createElement("input");
   horizSlider.type = "range"; horizSlider.min = "-120"; horizSlider.max = "120"; horizSlider.step = "10";
   horizSlider.style.cssText = "width:100px;accent-color:#52b788;vertical-align:middle;cursor:pointer";
   horizSlider.value = String(ctx.state.maps._stackHorizGap);
 
-  const isoWrap = el("div",{style:"margin-top:8px;overflow:auto;border-radius:8px;background:#071008;padding:8px"});
+  const isoWrap = el("div",{style:"margin-top:8px;overflow:auto;border-radius:8px;background:var(--ps-ground);padding:8px"});
   const rebuildIso = () => {
     isoWrap.innerHTML = _stackIsoSVG(maps, ctx, levelOptions, ctx.state.maps._stackIsoFocus, ctx.state.maps._stackFloorGap, ctx.state.maps._stackHorizGap);
   };
@@ -8068,14 +8326,14 @@ function _stack(ctx, maps, helpBtn){
   const persistentBtn = el("button",{
     class: "btn inline",
     style: ctx.state.maps._persistentPins
-      ? "background:#7f1d1d;border-color:#ef4444;color:#fca5a5;font-weight:700"
-      : "color:#94a3b8",
+      ? "background:var(--ps-alarm-fill);border-color:#ef4444;color:var(--ps-text-rose);font-weight:700"
+      : "color:var(--ps-muted)",
     title: t("Show last-seen position of away objects as red target pins on the tilted map"),
     onclick: ()=>{
       ctx.state.maps._persistentPins = !ctx.state.maps._persistentPins;
       persistentBtn.style.cssText = ctx.state.maps._persistentPins
-        ? "background:#7f1d1d;border-color:#ef4444;color:#fca5a5;font-weight:700"
-        : "color:#94a3b8";
+        ? "background:var(--ps-alarm-fill);border-color:#ef4444;color:var(--ps-text-rose);font-weight:700"
+        : "color:var(--ps-muted)";
       rebuildIso();
       rebuildPins();
     }
@@ -8166,7 +8424,7 @@ function _stack(ctx, maps, helpBtn){
   const cleanLbl = el("span",{class:"muted",style:"font-size:11px;min-width:50px"}, "");
   const staleBox = staleCount > 0 ? _staleReceiversBox(el, staleList) : null;
   if(staleBox && !ctx.state.maps._staleListOpen) staleBox.style.display = "none";
-  const cleanBtn = el("button",{class:"btn inline",style:"padding:2px 10px;font-size:12px" + (staleCount > 0 ? ";color:#ffd54f;border-color:#92400e" : ";opacity:0.5"),
+  const cleanBtn = el("button",{class:"btn inline",style:"padding:2px 10px;font-size:12px" + (staleCount > 0 ? ";color:var(--ps-text-gold);border-color:var(--ps-rust-line)" : ";opacity:0.5"),
     title: staleCount > 0 ? tn(staleCount, "1 receiver Home Assistant doesn't hear right now — click to see which", "{n} receivers Home Assistant doesn't hear right now — click to see which") : t("Home Assistant hears every receiver on your maps"),
     onclick: ()=>{
       if(!staleCount){ cleanLbl.textContent = t("All clean"); setTimeout(()=>{ cleanLbl.textContent = ""; }, 2000); return; }
@@ -8181,7 +8439,7 @@ function _stack(ctx, maps, helpBtn){
     el("span",{class:"muted",style:"font-size:12px"},t("Floor:")),
     focusSlider,
     focusLbl,
-    el("span",{class:"muted",style:"font-size:12px;margin-left:12px"},t("Spacing:")),
+    el("span",{class:"muted",style:"font-size:12px;margin-left:12px"},t("Floor spacing:")),
     gapSlider,
     gapLbl,
     el("span",{class:"muted",style:"font-size:12px;margin-left:12px"},t("L/R:")),
@@ -8211,30 +8469,27 @@ function _stack(ctx, maps, helpBtn){
         roomRows.push({ room, map: m.name||m.id, floor: floorLbl });
     }
   }
-  roomRows.sort((a,b)=>a.room.localeCompare(b.room));
   if(roomRows.length){
-    const tbl = document.createElement("table");
-    tbl.style.cssText = "width:100%;border-collapse:collapse;font-size:13px";
-    tbl.innerHTML = `<thead><tr style="border-bottom:1px solid #1b3526">
-      <th style="padding:5px 8px;color:#94a3b8;font-weight:500;text-align:left;width:24px"></th>
-      <th style="padding:5px 8px;color:#94a3b8;font-weight:500;text-align:left">${esc(t("Room"))}</th>
-      <th style="padding:5px 8px;color:#94a3b8;font-weight:500;text-align:left">${esc(t("Floor"))}</th>
-      <th style="padding:5px 8px;color:#94a3b8;font-weight:500;text-align:left">${esc(t("Map"))}</th>
-    </tr></thead>`;
-    const tbody2 = document.createElement("tbody");
+    // By room name, as Overview's room list (views/data_table.js, T0389).
+    const th = "padding:5px 8px;color:var(--ps-muted);font-weight:500;text-align:left";
     const roomColorFn = ctx.helpers.roomColor;
-    for(const rr of roomRows){
-      const color = roomColorFn(rr.room);
+    const stackRoomRow = (rr) => {
       const tr2 = document.createElement("tr");
       tr2.style.cssText = "border-bottom:1px solid #0f2017";
-      tr2.innerHTML = `<td style="padding:5px 8px"><span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:${color};vertical-align:middle"></span></td>
-        <td style="padding:5px 8px;font-weight:600;color:#e2e8f0">${esc(rr.room)}</td>
-        <td style="padding:5px 8px;color:#94a3b8">${esc(rr.floor)||"—"}</td>
-        <td style="padding:5px 8px;color:#94a3b8">${esc(rr.map)}</td>`;
-      tbody2.appendChild(tr2);
-    }
-    tbl.appendChild(tbody2);
-    roomListPanel.appendChild(tbl);
+      tr2.innerHTML = `<td style="padding:5px 8px"><span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:${roomColorFn(rr.room)};vertical-align:middle"></span></td>
+        <td style="padding:5px 8px;font-weight:600;color:var(--ps-text)">${esc(rr.room)}</td>
+        <td style="padding:5px 8px;color:var(--ps-muted)">${esc(rr.floor)||"—"}</td>
+        <td style="padding:5px 8px;color:var(--ps-muted)">${esc(rr.map)}</td>`;
+      return tr2;
+    };
+    roomListPanel.appendChild(DT.sortableTable({ el, id: "maps-stack-rooms", rows: roomRows, row: stackRoomRow,
+      attrs: { style: "width:100%;border-collapse:collapse;font-size:13px" }, defaultSort: { key: "room", dir: "asc" },
+      columns: [
+        { key: "colour", label: "", attrs: { style: th + ";width:24px" } },
+        { key: "room", label: t("Room"), get: (rr) => rr.room, attrs: { style: th } },
+        { key: "floor", label: t("Floor"), get: (rr) => rr.floor || "", attrs: { style: th } },
+        { key: "map", label: t("Map"), get: (rr) => rr.map, attrs: { style: th } },
+      ] }));
   } else {
     roomListPanel.appendChild(el("div",{class:"muted",style:"font-size:12px;padding:8px"},t("No rooms drawn yet. Go to Mapping → Edit to draw room boundaries.")));
   }
@@ -8443,7 +8698,7 @@ function _stackIsoSVG(maps, ctx, levelOptions, focusLevel=null, floorGap=200, ho
   }
 
   // slabWZ is chosen so slabWZ*FLOOR_GAP cancels to a constant ~10px on-screen
-  // slab thickness, independent of the user's Floor Gap/Spacing slider value (60-340).
+  // slab thickness, whatever value (60-340) the Floor spacing slider holds.
   const slabWZ = 10/FLOOR_GAP;
 
   for(const [z, group] of [...byLevel.entries()].sort((a,b)=>a[0]-b[0])){
@@ -8599,9 +8854,7 @@ function _stackLevelName(ctx, levelMaps, levelOptions, z){
 
 // i18n part: -
 // Escape a string for safe inclusion in SVG text content.
-function _escSVG(s){
-  return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
-}
+const _escSVG = escHtml;
 
 // ─── Export Helpers ───────────────────────────────────────────────────────────
 
@@ -9142,10 +9395,10 @@ export async function _commitDoorCircle(ctx, mapState) {
   // keeps whatever material it already had.
   let material = bar.material || "custom";
   let atten = bar.attenuation_dbm ?? 6;
-  if (material !== "metal" && confirm(
+  if (material !== "metal" && await ask(ctx, { text:
     `Set this door/window to steel (12 dB) instead of "${material}" (${atten} dB), inherited ` +
     `from the wall it's cut from? Only the door/window itself changes — the rest of the wall ` +
-    `keeps its own material.`)) {
+    `keeps its own material.` })) {
     material = "metal";
     atten = 12;
   }
@@ -9510,6 +9763,9 @@ export function _wireLightsBuild(ctx, isoDiv, o) {
   isoDiv.setAttribute("tabindex", "0");
   isoDiv.style.outline = "none";
   if (mapState._stageHovering === undefined) mapState._stageHovering = false;
+  // The newest build's host part, read by the stage's handlers when they fire: they are wired once, and a stage can
+  // outlive a rebuild (T0389 A182).
+  isoDiv._buildO = o;
   if (!isoDiv._keysWired) {
     isoDiv._keysWired = true;
     isoDiv.addEventListener("pointerdown", () => { try { isoDiv.focus({ preventScroll: true }); } catch (_) {} });
@@ -9527,10 +9783,11 @@ export function _wireLightsBuild(ctx, isoDiv, o) {
     // resolves to anyway for a mouse/trackpad (the only input that sends
     // real arrow-key events at all — a touch device with no physical
     // keyboard never fires this handler in the first place).
-    isoDiv.addEventListener("pointerenter", (ev) => { if (ev.pointerType !== "touch") mapState._stageHovering = true; });
-    isoDiv.addEventListener("pointerleave", () => { mapState._stageHovering = false; });
+    isoDiv.addEventListener("pointerenter", (ev) => { if (ev.pointerType !== "touch") (isoDiv._buildO || o).mapState._stageHovering = true; });
+    isoDiv.addEventListener("pointerleave", () => { (isoDiv._buildO || o).mapState._stageHovering = false; });
     isoDiv.addEventListener("keydown", (ev) => {
-      const ms = o.mapState;
+      const ob = isoDiv._buildO || o;
+      const ms = ob.mapState;
       if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "z") { ev.preventDefault(); if (ev.shiftKey) _lightsRedo(ctx, ms); else _lightsUndo(ctx, ms); return; }
       if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "y") { ev.preventDefault(); _lightsRedo(ctx, ms); return; }
       if (ev.key === "Escape") { (ms._selSet || new Set()).clear(); ms._selLight = null; ms._placeQueue = []; _cancelDoorCircle(ms); ctx.actions.renderRooms(); return; }
@@ -9557,7 +9814,7 @@ export function _wireLightsBuild(ctx, isoDiv, o) {
         const cur = (ms._lightsDraftM || {})[eid] || ((ctx.state.model || {}).light_positions_m || {})[eid];
         // A deliberate nudge is the same kind of hand-adjustment a drag is —
         // it graduates an approximate position to manual, same as dragging it.
-        _draftAt(ctx, o, eid, Number(cur.x_m) + d[0], Number(cur.y_m) + d[1], cur.floor_id, "manual");
+        _draftAt(ctx, ob, eid, Number(cur.x_m) + d[0], Number(cur.y_m) + d[1], cur.floor_id, "manual");
       }
       ctx.actions.renderRooms();
     });
@@ -9723,7 +9980,9 @@ export function _wireLightsBuild(ctx, isoDiv, o) {
           // builder's own tools. Selecting for edit/transform moves to the
           // harder-to-reach gesture: a real 500ms+ still hold, exactly the
           // ring/HOLD_MS this handler already tracked for the table-jump.
-          if (!hasModifier && !longPressed) {
+          // With Transform on, every gesture is a transformation (T0389): a tap selects the device for the box and
+          // handles and never switches it.
+          if (!hasModifier && !longPressed && !o.mapState._lightsTransform) {
             if (o.toggle) o.toggle(eid);
             return;
           }
@@ -9906,13 +10165,18 @@ function _wireHoverHud(ctx, isoDiv, svg, o) {
 
 function _wireLightsPicker(ctx, isoDiv, svg, o, toVB) {
   const { el } = ctx.helpers;
-  let release = null;
+  // The stage can outlive a rebuild (T0389 A182): one capture listener on it closes the newest build's picker, and
+  // an open picker's key hold is kept on the stage, so whichever build closes it releases it.
   const close = () => {
     const old = isoDiv.querySelector(".lpick");
     if (old) old.remove();
-    if (release) { const r = release; release = null; r(); }
+    if (isoDiv._pickRelease) { const r = isoDiv._pickRelease; isoDiv._pickRelease = null; r(); }
   };
-  isoDiv.addEventListener("pointerdown", (ev) => { if (ev.button !== 2) close(); }, true);
+  isoDiv._pickClose = close;
+  if (!isoDiv._pickWired) {
+    isoDiv._pickWired = true;
+    isoDiv.addEventListener("pointerdown", (ev) => { if (ev.button !== 2 && isoDiv._pickClose) isoDiv._pickClose(); }, true);
+  }
 
   svg.addEventListener("contextmenu", (ev) => {
     ev.preventDefault();
@@ -9932,11 +10196,11 @@ function _wireLightsPicker(ctx, isoDiv, svg, o, toVB) {
     hits.sort((a, b) => a.area - b.area);
 
     const menu = el("div", { class: "lpick", style:
-      "position:fixed;z-index:9999;background:#0a150e;border:1px solid #2d6a4f;"
+      "position:fixed;z-index:9999;background:var(--ps-bg);border:1px solid var(--ps-pine-line);"
       + "border-radius:10px;padding:5px;box-shadow:0 10px 30px rgba(0,0,0,0.7);"
       + "max-height:260px;overflow:auto;min-width:196px" });
     menu.appendChild(el("div", { style:
-      "font-size:10px;color:#64748b;padding:3px 8px 6px;text-transform:uppercase;"
+      "font-size:10px;color:var(--ps-faint);padding:3px 8px 6px;text-transform:uppercase;"
       + "letter-spacing:0.07em;border-bottom:1px solid #16281d;margin-bottom:3px" },
       hits.length + " here · smallest first"));
     for (const h of hits) {
@@ -9957,7 +10221,7 @@ function _wireLightsPicker(ctx, isoDiv, svg, o, toVB) {
     menu.style.top = Math.min(ev.clientY, window.innerHeight - 280) + "px";
     isoDiv.appendChild(menu);
     // Escape closes it as a press elsewhere does; the focus goes back (dialog_keys.js).
-    if (KEYS) release = KEYS.holdKeys(menu, { close });
+    if (KEYS) isoDiv._pickRelease = KEYS.holdKeys(menu, { close });
   });
 }
 
@@ -10304,11 +10568,11 @@ function _lightsTourCard(ctx, wrap, paid, place = paid){
   // Calibration and More (2026-12-18, 390 px wide).
   const card = el("div", { class: "ps-tour-card", style:
     "position:fixed;right:18px;bottom:18px;width:320px;max-width:calc(100vw - 36px);z-index:400;"
-    + "background:#0a1a12;border:1px solid #2d6a4f;border-radius:12px;padding:14px 16px;"
+    + "background:var(--ps-night);border:1px solid var(--ps-pine-line);border-radius:12px;padding:14px 16px;"
     + "box-shadow:0 8px 28px rgba(0,0,0,.5)" });
 
   const head = el("div", { style: "display:flex;justify-content:space-between;align-items:center;margin-bottom:6px" }, [
-    el("span", { style: "font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:#5eead4;font-weight:700" },
+    el("span", { style: "font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--ps-text-teal);font-weight:700" },
       `Guide · ${tour.step} of ${steps.length}`),
     (() => { const x = el("button", { class: "btn inline", style: "font-size:11px;padding:1px 8px" }, "✕");
       x.addEventListener("click", dismiss);
@@ -10447,7 +10711,7 @@ function _lightsTab(ctx, maps, active) {
     ? ctx.state.settings.light_type_overrides : {};
   const linkedNow = new Set((ctx.state.model?.rf_barriers_m || []).map(b => b.linked_entity_id).filter(Boolean));
   const placedNow = { ...((ctx.state.model || {}).light_positions_m || {}), ...(mapState._lightsDraftM || {}) };
-  const gathered = gatherLights(ctx.hass?.states || {}, reg.areaMap, shapeOverrides, { tier, addons: ctx.state.settings?.addons_licensed }, reg.platformMap, typeOverrides, reg.pairMap, reg.manufacturerMap,
+  const gathered = gatherLights(withoutExcluded(ctx.hass?.states || {}, ctx.state.settings?.atlas_excluded_entities), reg.areaMap, shapeOverrides, { tier, addons: ctx.state.settings?.addons_licensed }, reg.platformMap, typeOverrides, reg.pairMap, reg.manufacturerMap,
     undefined, false, ctx.state._motionReconnects, linkedNow);
   // The same Zigbee device twice: its duplicate copy is left out unless it is placed or linked (lights_map.js).
   const { lights, twins: zigbeeTwins } = withoutZigbeeDuplicates(gathered, ctx.state.settings, (eid) => !!placedNow[eid] || linkedNow.has(eid));
@@ -10470,7 +10734,7 @@ function _lightsTab(ctx, maps, active) {
       // map that both operates and moves devices is a mode error waiting to
       // happen, so the badge (and the drafting grid on the stage) say which
       // one you are in at every moment.
-      ...(place ? [el("span", { class: "lv-editing", style: preview ? "color:#8ee5b4;border-color:rgba(82,183,136,.55);background:rgba(82,183,136,.1)" : "" },
+      ...(place ? [el("span", { class: "lv-editing", style: preview ? "color:var(--ps-text-jade);border-color:rgba(82,183,136,.55);background:rgba(82,183,136,.1)" : "" },
         preview ? "Preview · as the sidebar" : "Editing")] : []),
       ...(hintClosed ? [] : [
         el("span", { class: "lv-hint" }, place
@@ -10501,7 +10765,7 @@ function _lightsTab(ctx, maps, active) {
       _tierAtLeast(ctx.state.settings?.tier, "pro") ? (() => {
         const away = ctx.state._laWizard && ctx.state._laWizard.away;
         if (away) {
-          const back = el("button", { class: "btn inline", style: "font-size:11px;background:#1b4332;border-color:#52b788;color:#d8f3dc;font-weight:700",
+          const back = el("button", { class: "btn inline", style: "font-size:11px;background:#1b4332;border-color:var(--ps-accent-line);color:var(--ps-text-pale);font-weight:700",
             title: "Back to the step you came from; it checks again what's done" }, "← Back to the setup wizard");
           back.addEventListener("click", () => {
             import(`./aboard_wizard.js${new URL(import.meta.url).search}`)
@@ -10556,14 +10820,14 @@ function _lightsTab(ctx, maps, active) {
         + (_lit || _addonAllowed(ctx.state.settings, "looks") ? ""
           : t("Showcase needs PadSpan Pro or the Looks pack add-on ({price}).", { price: _addonPrice("looks") }) + " ")
         + t("A key goes in Settings → Features → PadSpan licence once you have one.") + " "),
-      el("a", { href: _licBuyUrl(ctx.state.settings), target: "_blank", rel: "noopener", style: "color:#fbbf24;font-weight:700" },
+      el("a", { href: _licBuyUrl(ctx.state.settings), target: "_blank", rel: "noopener", style: "color:var(--ps-text-warn);font-weight:700" },
         "Get PadSpan Pro — " + _licAbout(_licPrice())),
       trialOfferFromCtx(ctx, "maps", { buy: false }),
     ]));
   }
   if (!place) {
     wrap.appendChild(el("div", { class: "card lv-tablecard", style: "padding:10px 12px;border:1px solid rgba(251,191,36,.45);box-shadow:0 0 18px rgba(251,191,36,.07);font-size:12px;margin-bottom:12px" }, [
-      el("span", { style: "font-weight:700;color:#fbbf24" }, "Free lighting map. "),
+      el("span", { style: "font-weight:700;color:var(--ps-text-warn)" }, "Free lighting map. "),
       el("span", { class: "muted" },
         "Placing each light where it really is, with its size and angle, needs PadSpan Pro. "
         // The light design tools are Advanced smart lighting's too, Showcase the Looks pack's (lights_map.js lightsHostForTier).
@@ -10573,7 +10837,7 @@ function _lightsTab(ctx, maps, active) {
         + (_addonAllowed(ctx.state.settings, "looks") || _addonAllowed(ctx.state.settings, "lighting") ? ""
           : "Showcase needs PadSpan Pro or the Looks pack add-on (" + _addonPrice("looks") + "). ")
         + "Already have a key? Enter it in " + _LIC_PATH + ". "),
-      el("a", { href: _licBuyUrl(ctx.state.settings), target: "_blank", rel: "noopener", style: "color:#fbbf24;font-weight:700" },
+      el("a", { href: _licBuyUrl(ctx.state.settings), target: "_blank", rel: "noopener", style: "color:var(--ps-text-warn);font-weight:700" },
         "Get PadSpan Pro \u2014 " + _licAbout(_licPrice())),
       // Want to see it on your own house first? The trial, right here. The
       // banner keeps its own Buy link above, so the card's is off. Counted
@@ -10866,7 +11130,7 @@ function _lightsTab(ctx, maps, active) {
   const dirtyEids = Object.keys(mapState._lightsDraftM || {});
   if (dirtyEids.length) {
     const bar = el("div", { class: "card lv-tablecard", style: "display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 12px;border:1px solid rgba(251,191,36,.5);box-shadow:0 0 18px rgba(251,191,36,.08);margin-bottom:12px" }, [
-      el("span", { style: "font-size:12px;color:#fbbf24;font-weight:600" },
+      el("span", { style: "font-size:12px;color:var(--ps-text-warn);font-weight:600" },
         `${dirtyEids.length} unsaved light placement${dirtyEids.length !== 1 ? "s" : ""}`),
       // lv-btn-big (2026-09-21: "the save button should be bigger")
       // — this is the one button that actually commits placed fixtures;
@@ -10950,7 +11214,7 @@ function _lightsTab(ctx, maps, active) {
   if (mapState._doorCircleEid && mapState._doorCircleM) {
     const doorL = lightsByEid[mapState._doorCircleEid];
     const doorBar = el("div", { class: "card lv-tablecard", style: "display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 12px;border:1px solid rgba(251,191,36,.5);box-shadow:0 0 18px rgba(251,191,36,.08);margin-bottom:12px" }, [
-      el("span", { style: "font-size:12px;color:#fbbf24;font-weight:600" },
+      el("span", { style: "font-size:12px;color:var(--ps-text-warn);font-weight:600" },
         `Unsaved door/window opening — ${doorL ? `${doorL.code} ${doorL.friendly_name}` : mapState._doorCircleEid}`),
       el("button", { class: "btn inline primary", onclick: async (e) => {
         const btn = e.currentTarget;
@@ -11042,6 +11306,10 @@ function _lightsTab(ctx, maps, active) {
       label: deviceName(o, ""),
       x_m: o.x_m, y_m: o.y_m,
       floor_id: o.floor_id || null,
+      // A pinned beacon stands at its pin, in the pin colour, as on Overview and Beacon Tune (T0389).
+      ...(o._pinned && typeof o.anchor_true_x_m === "number" && typeof o.anchor_true_y_m === "number"
+        ? { x_m: o.anchor_true_x_m, y_m: o.anchor_true_y_m, floor_id: o.anchor_true_floor_id || o.floor_id || null, pinned: true }
+        : {}),
       // A tag lent to a guest (o.guest, only while Guest tags are on): the
       // guest's name on its label and an amber ring (iso_lights.js).
       ...(o.guest && o.guest.name ? { label: `${o.guest.name} · Guest`, guest: true } : {}),
@@ -11852,6 +12120,9 @@ function _lightsTab(ctx, maps, active) {
     onTableSort: (next) => { mapState._tableSort = next; ctx.actions.renderRooms(); },
     tableHealthFilter: !!mapState._tableHealthFilter,
     onTableHealthFilter: (on) => { mapState._tableHealthFilter = on; ctx.actions.renderRooms(); },
+    // The index leaves a device hidden from the map out until "Show hidden" (T0389).
+    tableShowHidden: !!mapState._tableShowHidden,
+    onTableShowHidden: (on) => { mapState._tableShowHidden = on; ctx.actions.renderRooms(); },
     floodLatches: (ctx.state.settings && ctx.state.settings.flood_latches) || {},
     onFloodReset: (eid) => {
       ctx.actions.wsCall("padspan_ha/flood_reset", { entity_id: eid })
@@ -11859,6 +12130,12 @@ function _lightsTab(ctx, maps, active) {
         .catch((e) => ctx.toast("Could not reset: " + ctx.helpers.errorText(e), true));
     },
     onNotLeakSensor: ctx.hass?.user?.is_admin ? (eid) => markNotLeakSensor(ctx, eid) : null,
+    // 2D Map Mode: this tab places devices, so it draws top-down when the setting is on.
+    flat: !!(ctx.state.settings && ctx.state.settings.overview_2d_mode),
+    // The card stays across a full draw of Mapping while what it is built from stays the same, as the sidebar's does
+    // (buildLightsMapCard, host.keepCard): its devices are drawn again in place. Its wiring is safe to repeat
+    // (_wireLightsBuild, T0389 A183). An unsaved placement makes a new model object, and so a new card, as before.
+    keepCard: mapState._atlasKeepCard || (mapState._atlasKeepCard = {}),
   };
   const mapCardEl = buildLightsMapCard(host);
   // Mapping → Furnish (P2): the same card, its 3D house in the Furnish tool;
@@ -11943,7 +12220,7 @@ function _lightsTab(ctx, maps, active) {
     if (l.isWled) insp.appendChild(el("span", { class: "lv-chip violet" }, "WLED"));
     if (l.isPartition) insp.appendChild(el("span", { class: "lv-chip blue" }, "PARTITION"));
     // Provenance: an accepted room-centre guess is APPROXIMATE until moved.
-    if (entry && entry.source === "auto") insp.appendChild(el("span", { class: "lv-chip", style: "color:#fde68a;border:1px solid rgba(251,191,36,.45);background:rgba(251,191,36,.1)", title: "Placed at its room's centre by Accept room centres — drag it to where it really is" }, "APPROXIMATE"));
+    if (entry && entry.source === "auto") insp.appendChild(el("span", { class: "lv-chip", style: "color:var(--ps-text-sand);border:1px solid rgba(251,191,36,.45);background:rgba(251,191,36,.1)", title: "Placed at its room's centre by Accept room centres — drag it to where it really is" }, "APPROXIMATE"));
     // Several selected: this light's look can be copied to all of them.
     if (paid && selSet.size > 1 && entry) insp.appendChild(el("button", {
       class: "lv-act", title: "Copy this light's colour, size, rotation and margin to every selected light",
@@ -12134,7 +12411,7 @@ function _lightsTab(ctx, maps, active) {
 
   // Every placed device's height, for Live Aboard, over the light index.
   if (heightRows) {
-    const hs = mapState._heightsUi || (mapState._heightsUi = { open: false, floor: "all", onlyDefault: false, sort: "name", dir: 1, sel: [] });
+    const hs = mapState._heightsUi || (mapState._heightsUi = { open: false, floor: "all", onlyDefault: false, sel: [] });
     cols.appendChild(HT.heightsCard(el, hs, heightRows, {
       change: () => ctx.actions.renderRooms(),
       set: (eids, zOf) => _setHeights(ctx, mapState, heightRows, eids, zOf),
@@ -12160,6 +12437,52 @@ function _lightsTab(ctx, maps, active) {
 // report counted them and nobody was told which. Edit and Layout ask the server's one check (padspan_ha/rooms_overlap,
 // setup_checks.overlapping_pairs) about the outlines on screen, drafts included ({room: [[x, y], ...]}, metres, one
 // floor); asked again only when they change, the lines filled in when it answers. Empty while there is nothing to say.
+// The Layout pins that are not drawn because their only name is an address
+// (T0389): one line each, and Remove for each that the live snapshot no longer
+// lists. Remove makes the same calls that the drawn pins' Remove buttons make.
+// With no snapshot yet, nothing is offered for removal.
+function _hiddenPinsNote(ctx, rxKeys, bkKeys, scanDraft, bkDraft) {
+  const { el } = ctx.helpers;
+  const rows = [
+    ...rxKeys.map(src => ({ id: src, kind: t("Receiver"), gone: !_rxListed(ctx, src),
+      remove: () => ctx.actions.callWS({ type: "padspan_ha/fabric_scanner_remove", source: src }),
+      drop: () => { delete scanDraft[src]; } })),
+    ...bkKeys.map(key => ({ id: key, kind: t("Beacon"), gone: _pinObject(ctx, key) === null,
+      remove: () => ctx.actions.callWS({ type: "padspan_ha/fabric_beacon_remove", key }),
+      drop: () => { delete bkDraft[key]; } })),
+  ];
+  const gone = rows.filter(r => r.gone);
+  let busy = false;
+  const run = async (list) => {
+    if (busy) return;
+    busy = true;
+    try {
+      for (const r of list) { await r.remove(); r.drop(); }
+    } catch (e) { ctx.toast(t("That didn't work: {why}", { why: ctx.helpers.errorText(e) }), true); }
+    try { await ctx.actions.modelRefresh(); } finally { busy = false; }
+    ctx.actions.renderRooms();
+  };
+  const box = el("details", { "data-hidden-pins": "",
+    style: "margin-top:8px;padding:6px 10px;border-radius:6px;background:#1a1f2a;border:1px solid #475569;font-size:12px;color:var(--ps-text-soft);line-height:1.5" });
+  box.appendChild(el("summary", { style: "cursor:pointer" },
+    tn(rows.length, "{n} pin with only an address is not drawn", "{n} pins with only an address are not drawn")));
+  box.appendChild(el("div", { style: "color:var(--ps-muted);margin:4px 0" },
+    t("No name is known for these, so nobody can tell where they belong. Remove takes away the saved place of one that Home Assistant no longer lists.")));
+  for (const r of rows) {
+    box.appendChild(el("div", { style: "display:flex;align-items:center;gap:8px;flex-wrap:wrap" }, [
+      el("span", { class: "mono" }, r.id),
+      el("span", { class: "muted" }, r.kind),
+      r.gone ? el("button", { type: "button", class: "btn inline", style: "font-size:10px;padding:0 6px;color:var(--ps-text-bad);border-color:var(--ps-bad-line)",
+        onclick: (ev) => { ev.stopPropagation(); run([r]); } }, t("Remove")) : null,
+    ].filter(Boolean)));
+  }
+  if (gone.length > 1) {
+    box.appendChild(el("button", { type: "button", class: "btn inline", style: "margin-top:6px;font-size:11px;color:var(--ps-text-bad);border-color:var(--ps-bad-line)",
+      onclick: (ev) => { ev.stopPropagation(); run(gone); } }, t("Remove all {n}", { n: gone.length })));
+  }
+  return box;
+}
+
 function _overlapNote(ctx, roomsM, hint) {
   const { el } = ctx.helpers;
   const box = el("div", { "data-room-overlap": "" });
@@ -12167,9 +12490,9 @@ function _overlapNote(ctx, roomsM, hint) {
   const ms = ctx.state.maps, key = JSON.stringify(roomsM);
   const fill = (b, pairs) => {
     if (!pairs.length) return;
-    b.setAttribute("style", "margin-top:8px;padding:6px 10px;border-radius:6px;background:#2a1a0a;border:1px solid #d97706;font-size:12px;color:#fbbf24;line-height:1.5");
+    b.setAttribute("style", "margin-top:8px;padding:6px 10px;border-radius:6px;background:#2a1a0a;border:1px solid #d97706;font-size:12px;color:var(--ps-text-warn);line-height:1.5");
     for (const [a, c] of pairs) b.appendChild(el("div", {}, t("{a} and {b} overlap, so the walls between them can't be drawn.", { a, b: c })));
-    b.appendChild(el("div", { style: "color:#94a3b8" }, hint));
+    b.appendChild(el("div", { style: "color:var(--ps-muted)" }, hint));
   };
   let ask = ms._overlapAsk;
   if (!ask || ask.key !== key) {
@@ -12453,7 +12776,6 @@ function _roomsTab(ctx, maps) {
   const card = el("div", { class: "card" });
   const mapState = ctx.state.maps;
   const allGeo = ctx.state.model?.room_geometry_m || {};
-  const fabricFloors = ctx.state.model?.fabric_floors || {};
 
   card.appendChild(el("div", { class: "card-head", style: "margin-bottom:4px" }, [
     el("div", { style: "display:flex;align-items:center;gap:8px" }, [
@@ -12499,7 +12821,7 @@ function _roomsTab(ctx, maps) {
     const addRow = el("div", { style: "display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px" });
     const nameIn = el("input", {
       type: "text", placeholder: t("New room name"),
-      style: "width:150px;box-sizing:content-box;background:#0a150e;color:#e2e8f0;border:1px solid #2d5a3d;border-radius:4px;padding:3px 8px;font-size:12px",
+      style: "width:150px;box-sizing:content-box;background:var(--ps-bg);color:var(--ps-text);border:1px solid var(--ps-fern-line);border-radius:4px;padding:3px 8px;font-size:12px",
     });
     addRow.appendChild(nameIn);
     addRow.appendChild(el("button", {
@@ -12652,7 +12974,7 @@ function _roomsTab(ctx, maps) {
   {
     const whatIfBtn = el("button", {
       class: "btn inline" + (mapState._whatIfGhost ? " primary" : ""),
-    }, mapState._whatIfGhost ? t("🔮 What-if scanner: ON") : t("🔮 What-if scanner"));
+    }, mapState._whatIfGhost ? t("🔮 What-if receiver: ON") : t("🔮 What-if receiver"));
     whatIfBtn.addEventListener("click", () => {
       if (mapState._whatIfGhost) {
         mapState._whatIfGhost = null;
@@ -12669,7 +12991,7 @@ function _roomsTab(ctx, maps) {
     card.appendChild(el("div", { style: "display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px" }, [
       whatIfBtn,
       el("span", { class: "muted", style: "font-size:11px" },
-        t("Drag a hypothetical scanner to see how much it would help tell adjacent rooms apart — nothing is placed until you Add it for real.")),
+        t("Drag a hypothetical receiver to see how much it would help tell adjacent rooms apart — nothing is placed until you Add it for real.")),
     ]));
     card.appendChild(whatIfScore);
   }
@@ -12749,7 +13071,9 @@ function _roomsTab(ctx, maps) {
     const a = scanDraft[src], b = floorScanners[src];
     return a && b && (Math.abs(a.x_m - b.x_m) > 0.001 || Math.abs(a.y_m - b.y_m) > 0.001);
   };
-  const movedScanners = Object.keys(scanDraft).filter(_scanMoved);
+  // Moved, or added here with Add a receiver (_added, no saved place on this floor yet). A draft receiver that the
+  // house no longer holds has no _added mark, so it is not written back.
+  const movedScanners = Object.keys(scanDraft).filter(src => _scanMoved(src) || (scanDraft[src]._added && !floorScanners[src]));
 
   const allBeacons = ctx.state.model?.beacon_positions_m || {};
   const floorBeacons = {};
@@ -12765,6 +13089,22 @@ function _roomsTab(ctx, maps) {
     return a && b && (Math.abs(a.x_m - b.x_m) > 0.001 || Math.abs(a.y_m - b.y_m) > 0.001);
   };
   const movedBeacons = Object.keys(bkDraft).filter(_bkMoved);
+  // A pin whose only name is an address is not drawn: with no name, nobody can
+  // tell which device it is or where it belongs (T0389). _hiddenPinsNote lists
+  // each one under the readout, with Remove for each that the live snapshot no
+  // longer lists. Positioning still reads the saved place until it is removed.
+  // Before the first live snapshot no name is known yet, so nothing hides: a pin that hid then flashed out and
+  // back in after a restart (T0389).
+  const _liveRadios = Array.isArray(ctx.state.live?.snapshot?.ble?.radios);
+  const hiddenRx = new Set(!_liveRadios ? [] : Object.keys(scanDraft).filter(src =>
+    _onlyAddress(_rxName(ctx, src, ctx.state.model?.scanners?.[src]?.name), src)));
+  const hiddenBk = new Set(Object.keys(bkDraft).filter(k => {
+    const o = _pinObject(ctx, k);
+    if (o === undefined) return false;
+    return _onlyAddress(o ? pickName(o, k) : (bkDraft[k].label || bkDraft[k].kind || k), k);
+  }));
+  const shownRx = Object.keys(scanDraft).filter(src => !hiddenRx.has(src));
+  const shownBk = Object.keys(bkDraft).filter(k => !hiddenBk.has(k));
 
   const allBarriers = (ctx.state.model?.rf_barriers_m || []).filter(
     b => String(b.floor_id || "main") === String(floorId) && (b.points_m || []).length >= 2);
@@ -12883,9 +13223,6 @@ function _roomsTab(ctx, maps) {
     }
     geoms = Object.entries(union);
   }
-  const floorInfo = fabricFloors[floorId] || { committed: false, rooms: Object.keys(fabricDraft).length };
-  const committed = !!floorInfo.committed;
-
   const _geomPayload = (g) => g.type === "circle"
     ? { type: "circle", cx_m: g.cx_m, cy_m: g.cy_m, r_m: g.r_m }
     : { type: "poly", points_m: g.points_m };
@@ -12921,7 +13258,7 @@ function _roomsTab(ctx, maps) {
     }
     if (truth === "blended") {
       // Which layouts feed the average — the user decides what's credible.
-      const srcRow = el("div", { style: "display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:11px;color:#94a3b8;margin-left:8px" });
+      const srcRow = el("div", { style: "display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:11px;color:var(--ps-muted);margin-left:8px" });
       srcRow.appendChild(el("span", {}, t("averaging:")));
       const srcs = [["fabric", t("Saved layout"), Object.keys(fabricDraft).length > 0],
                     ["transforms", t("Placements"), !!candidates.transforms]];
@@ -12943,7 +13280,7 @@ function _roomsTab(ctx, maps) {
       selRow.appendChild(srcRow);
     }
     if (truthCache && truthCache.no_world_frame_reason) {
-      selRow.appendChild(el("span", { class: "muted", style: "font-size:10px;color:#f87171" },
+      selRow.appendChild(el("span", { class: "muted", style: "font-size:10px;color:var(--ps-text-bad)" },
         t("no world frame — {why}", { why: truthCache.no_world_frame_reason })));
     }
     if (!truthCache && mapState._roomsTruthLoading) {
@@ -12959,7 +13296,7 @@ function _roomsTab(ctx, maps) {
     const _recon = (truthCache && truthCache.reconcilable) || [];
     if (_recon.length) {
       const rRow = el("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0 8px;padding:8px 10px;background:rgba(245,158,11,.06);border:1px solid #f59e0b33;border-radius:8px" });
-      rRow.appendChild(el("span", { style: "font-size:11px;color:#f59e0b" },
+      rRow.appendChild(el("span", { style: "font-size:11px;color:var(--ps-text-amber)" },
         tn(_recon.length, "⚠ 1 room built from a map whose placement has since changed: {rooms}", "⚠ {n} rooms built from a map whose placement has since changed: {rooms}", { rooms: _recon.map(r => r.room).join(", ") })));
       rRow.appendChild(el("button", {
         class: "btn inline",
@@ -12994,7 +13331,7 @@ function _roomsTab(ctx, maps) {
     if (_dvg.length) {
       const dRow = el("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0 8px;padding:8px 10px;background:rgba(245,158,11,.06);border:1px solid #f59e0b33;border-radius:8px" });
       for (const d of _dvg) {
-        dRow.appendChild(el("span", { style: "font-size:11px;color:#f59e0b" },
+        dRow.appendChild(el("span", { style: "font-size:11px;color:var(--ps-text-amber)" },
           t("⚠ “{map}”: its trace and the saved rooms differ by one shared factor (×{x} across, ×{y} down) — one of the two predates a map change.", { map: d.map_name, x: d.ratio_x, y: d.ratio_y })));
       }
       dRow.appendChild(el("span", { class: "muted", style: "font-size:10px" },
@@ -13023,15 +13360,15 @@ function _roomsTab(ctx, maps) {
   const bbox = _roomGeomBBoxM([
     ...geoms,
     ...alignRects.map((r, i) => ["__align" + i, { type: "poly", points_m: r.pts }]),
-    ...Object.entries(scanDraft).map(([src, p]) => ["__rx" + src, {
-      type: "circle", cx_m: p.x_m, cy_m: p.y_m, r_m: 0.6,
+    ...shownRx.map(src => ["__rx" + src, {
+      type: "circle", cx_m: scanDraft[src].x_m, cy_m: scanDraft[src].y_m, r_m: 0.6,
     }]),
-    ...Object.entries(bkDraft).map(([k, p]) => ["__bk" + k, {
-      type: "circle", cx_m: p.x_m, cy_m: p.y_m, r_m: 0.6,
+    ...shownBk.map(k => ["__bk" + k, {
+      type: "circle", cx_m: bkDraft[k].x_m, cy_m: bkDraft[k].y_m, r_m: 0.6,
     }]),
     ...barDraft.map((b, i) => ["__bar" + i, { type: "poly", points_m: b.points_m }]),
   ]);
-  const clusters = _roomClusterCount(geoms), rxCount = Object.keys(scanDraft).length;
+  const clusters = _roomClusterCount(geoms), rxCount = shownRx.length;
   const readout = el("div", { style: "display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;font-size:12px" });
   if (previewing) {
     readout.appendChild(el("span", {
@@ -13040,26 +13377,23 @@ function _roomsTab(ctx, maps) {
       ? t("◫ Stacked comparison ({layouts}) — solid/dashed/dotted per layout", { layouts: _blendLabeledSets().map(s => s.label).join(" + ") })
       : t("👁 {layout} — editable; nothing saved until you commit", { layout: candidates[truth].label })));
   }
-  readout.appendChild(el("span", {
-    class: "pill",
-    style: committed ? "background:#14331f;color:#52b788;font-weight:700" : "background:#332714;color:#f59e0b;font-weight:700",
-  }, committed ? t("🔒 Committed") : t("Not committed")));
-  readout.appendChild(el("span", { class: "mono", style: "color:#94a3b8" },
+  readout.appendChild(el("span", { class: "mono", style: "color:var(--ps-muted)" },
     tn(geoms.length, "1 room", "{n} rooms") + " · " + tn(rxCount, "1 receiver", "{n} receivers") + " · " + t("footprint {w}m × {h}m", { w: (bbox.width).toFixed(1), h: (bbox.height).toFixed(1) })));
   const movedCount = movedScanners.length + movedBeacons.length + movedBarriers.length;
   if (movedCount) {
-    readout.appendChild(el("span", { class: "mono", style: "color:#fbbf24" },
+    readout.appendChild(el("span", { class: "mono", style: "color:var(--ps-text-warn)" },
       t("{n} moved", { n: movedCount })));
   }
   if (geoms.length) {
     readout.appendChild(el("span", {
       class: "mono",
-      style: clusters > 1 ? "color:#f87171;font-weight:700" : "color:#52b788",
+      style: clusters > 1 ? "color:var(--ps-text-bad);font-weight:700" : "color:var(--ps-text-accent)",
     }, clusters > 1 ? t("⚠ {n} disconnected clusters", { n: clusters }) : t("✓ 1 connected cluster")));
   }
   if (sel.size) readout.appendChild(el("span", { class: "mono", style: "color:#e879f9" }, t("{n} selected", { n: sel.size })));
-  if (changedRooms.length) readout.appendChild(el("span", { class: "mono", style: "color:#fbbf24" }, t("{n} unsaved", { n: changedRooms.length })));
+  if (changedRooms.length) readout.appendChild(el("span", { class: "mono", style: "color:var(--ps-text-warn)" }, t("{n} unsaved", { n: changedRooms.length })));
   card.appendChild(readout);
+  if (hiddenRx.size || hiddenBk.size) card.appendChild(_hiddenPinsNote(ctx, [...hiddenRx], [...hiddenBk], scanDraft, bkDraft));
   // Rooms of this floor drawn over each other, as they stand in the draft on screen (the report's own check).
   if (!blendStacked) {
     card.appendChild(_overlapNote(ctx, Object.fromEntries(geoms.filter(([, g]) => g && g.type === "poly" && Array.isArray(g.points_m) && g.points_m.length >= 3)
@@ -13069,7 +13403,7 @@ function _roomsTab(ctx, maps) {
   // ── Canvas ──────────────────────────────────────────────────────────────
   // Rooms OR scanners is enough to draw: a floor with radios and no floor
   // plan is a legitimate starting point, not an empty state.
-  if (geoms.length || Object.keys(scanDraft).length || Object.keys(bkDraft).length || barDraft.length) {
+  if (geoms.length || shownRx.length || shownBk.length || barDraft.length) {
     const stage = el("div", {
       class: "mapstage",
       style: "margin-top:0;height:calc(100vh - 260px);min-height:480px;display:flex;align-items:center;justify-content:center;position:relative;cursor:grab;touch-action:none",
@@ -13309,7 +13643,8 @@ function _roomsTab(ctx, maps) {
     // writes real-world coordinates straight to the fabric; the floor plan
     // photo is not consulted and does not need to exist.
     for (const [src, p] of Object.entries(scanDraft)) {
-      const label = (ctx.state.model?.scanners?.[src]?.name) || src;
+      if (hiddenRx.has(src)) continue;
+      const label = _rxName(ctx, src, ctx.state.model?.scanners?.[src]?.name);
       const moved = _scanMoved(src);
       const pin = el("div", {
         title: `${label}
@@ -13324,7 +13659,7 @@ ${p.x_m.toFixed(2)}, ${p.y_m.toFixed(2)} m — drag to place`,
       const cap = el("div", {
         style: `position:absolute;left:${((p.x_m - bbox.minX) / bbox.width * 100).toFixed(3)}%;` +
           `top:${((p.y_m - bbox.minY) / bbox.height * 100).toFixed(3)}%;` +
-          `transform:translate(-50%,10px);color:#cbd5e1;font-size:10px;pointer-events:none;` +
+          `transform:translate(-50%,10px);color:var(--ps-text-soft);font-size:10px;pointer-events:none;` +
           `white-space:nowrap;font-family:system-ui,sans-serif;z-index:4;` +
           `text-shadow:0 1px 2px rgba(0,0,0,.8)`,
       }, label);
@@ -13342,6 +13677,30 @@ ${p.x_m.toFixed(2)}, ${p.y_m.toFixed(2)} m — drag to place`,
       pin.addEventListener("touchstart", onDown, { passive: false });
       pinLayer.appendChild(pin);
       pinLayer.appendChild(cap);
+      // A receiver the live snapshot no longer lists (a scanner turned off or
+      // gone) gets a Remove button: its saved position and its metadata go
+      // (model_store.async_remove_scanner). A listed receiver gets none (T0389).
+      if (!_rxListed(ctx, src)) {
+        pin.style.opacity = "0.45";
+        const rm = el("button", {
+          type: "button", class: "btn inline",
+          title: t("Remove"),
+          style: `position:absolute;left:${((p.x_m - bbox.minX) / bbox.width * 100).toFixed(3)}%;` +
+            `top:${((p.y_m - bbox.minY) / bbox.height * 100).toFixed(3)}%;` +
+            `transform:translate(-50%,24px);font-size:10px;padding:0 6px;color:var(--ps-text-bad);border-color:var(--ps-bad-line);` +
+            `pointer-events:auto;z-index:5`,
+          onclick: async (ev) => {
+            ev.stopPropagation();
+            try {
+              await ctx.actions.callWS({ type: "padspan_ha/fabric_scanner_remove", source: src });
+              delete scanDraft[src];
+              await ctx.actions.modelRefresh();
+            } catch (e) { ctx.toast(t("That didn't work: {why}", { why: ctx.helpers.errorText(e) }), true); }
+            ctx.actions.renderRooms();
+          },
+        }, t("Remove"));
+        pinLayer.appendChild(rm);
+      }
     }
 
     // ── What-if scanner: the draggable ghost + its live score ────────────
@@ -13372,9 +13731,9 @@ ${p.x_m.toFixed(2)}, ${p.y_m.toFixed(2)} m — drag to place`,
         const color = res.delta > 0.05 ? "#52b788" : (res.delta < -0.05 ? "#f87171" : "#94a3b8");
         whatIfScore.innerHTML = "";
         whatIfScore.appendChild(el("div", {
-          style: "font-size:12px;padding:8px;background:#0a150e;border:1px solid #2d5a3d;border-radius:8px",
+          style: "font-size:12px;padding:8px;background:var(--ps-bg);border:1px solid var(--ps-fern-line);border-radius:8px",
         }, [
-          el("span", { style: "color:#94a3b8" }, t("Room-discrimination score: ")),
+          el("span", { style: "color:var(--ps-muted)" }, t("Room-discrimination score: ")),
           el("span", {}, `${res.baseline} dB → ${res.withGhost} dB `),
           el("span", { style: `color:${color};font-weight:700` }, `(${sign}${res.delta} dB)`),
           !res.pairs.length ? el("div", { class: "muted", style: "font-size:11px;margin-top:2px" },
@@ -13386,7 +13745,7 @@ ${p.x_m.toFixed(2)}, ${p.y_m.toFixed(2)} m — drag to place`,
       const gx = ((ghost.x_m - bbox.minX) / bbox.width * 100).toFixed(3);
       const gy = ((ghost.y_m - bbox.minY) / bbox.height * 100).toFixed(3);
       const ghostPin = el("div", {
-        title: t("What-if scanner") + "\n" + t("{x}, {y} m — drag to test a position", { x: ghost.x_m.toFixed(2), y: ghost.y_m.toFixed(2) }),
+        title: t("What-if receiver") + "\n" + t("{x}, {y} m — drag to test a position", { x: ghost.x_m.toFixed(2), y: ghost.y_m.toFixed(2) }),
         style: `position:absolute;left:${gx}%;top:${gy}%;transform:translate(-50%,-50%);` +
           `width:18px;height:18px;border-radius:50%;background:transparent;` +
           `border:2px dashed #c084fc;box-shadow:0 0 8px #c084fc99;` +
@@ -13447,12 +13806,12 @@ ${p.x_m.toFixed(2)}, ${p.y_m.toFixed(2)} m — drag to place`,
         title: t("Delete \"{wall}\"", { wall: bar.name || t("barrier") }),
         style: `position:absolute;left:${((p0[0] - bbox.minX) / bbox.width * 100).toFixed(3)}%;` +
           `top:${((p0[1] - bbox.minY) / bbox.height * 100).toFixed(3)}%;` +
-          `transform:translate(-50%,-18px);color:#f87171;font-size:11px;font-weight:700;` +
+          `transform:translate(-50%,-18px);color:var(--ps-text-bad);font-size:11px;font-weight:700;` +
           `pointer-events:auto;cursor:pointer;z-index:5;font-family:system-ui,sans-serif;` +
           `text-shadow:0 1px 2px rgba(0,0,0,.9)`,
         onclick: async (ev) => {
           ev.stopPropagation();
-          if (!confirm(t("Delete wall \"{wall}\"?", { wall: bar.name || t("barrier") }))) return;
+          if (!(await ask(ctx, { danger: true, yes: t("Delete"), text: t("Delete wall \"{wall}\"?", { wall: bar.name || t("barrier") }) }))) return;
           try {
             await ctx.actions.wsCall("padspan_ha/fabric_rf_barrier_remove", { barrier_id: bar.id });
             mapState._roomsBarrierDraft = null;
@@ -13465,7 +13824,10 @@ ${p.x_m.toFixed(2)}, ${p.y_m.toFixed(2)} m — drag to place`,
 
     // ── Beacon pins — draggable, in metres ───────────────────────────────
     for (const [key, p] of Object.entries(bkDraft)) {
-      const label = p.label || p.kind || key;
+      if (hiddenBk.has(key)) continue;
+      const pinObj = _pinObject(ctx, key);
+      // Its name as every screen shows it, never a bare address (T0389).
+      const label = pinObj ? pickName(pinObj, key) : nameOfKey(ctx, key, p.label);
       const moved = _bkMoved(key);
       const pin = el("div", {
         title: `${label}
@@ -13473,7 +13835,7 @@ ${p.x_m.toFixed(2)}, ${p.y_m.toFixed(2)} m — drag to pin`,
         style: `position:absolute;left:${((p.x_m - bbox.minX) / bbox.width * 100).toFixed(3)}%;` +
           `top:${((p.y_m - bbox.minY) / bbox.height * 100).toFixed(3)}%;` +
           `transform:translate(-50%,-50%) rotate(45deg);width:13px;height:13px;` +
-          `background:${moved ? "#fbbf24" : "#e879f9"};border:2px solid #0a150e;` +
+          `background:${moved ? MOVED_FILL : PIN_FILL};border:2px solid #0a150e;` +
           `pointer-events:auto;cursor:grab;z-index:4;touch-action:none`,
       });
       const cap = el("div", {
@@ -13497,6 +13859,30 @@ ${p.x_m.toFixed(2)}, ${p.y_m.toFixed(2)} m — drag to pin`,
       pin.addEventListener("touchstart", onDown, { passive: false });
       pinLayer.appendChild(pin);
       pinLayer.appendChild(cap);
+      // A pin whose device no object in the live snapshot lists gets a Remove
+      // button: the pin and its automatic calibration points go, after a
+      // backup (ws_fabric.ws_fabric_beacon_remove). A listed one gets none (T0389).
+      if (pinObj === null) {
+        pin.style.opacity = "0.45";
+        const rm = el("button", {
+          type: "button", class: "btn inline",
+          title: t("Remove"),
+          style: `position:absolute;left:${((p.x_m - bbox.minX) / bbox.width * 100).toFixed(3)}%;` +
+            `top:${((p.y_m - bbox.minY) / bbox.height * 100).toFixed(3)}%;` +
+            `transform:translate(-50%,24px);font-size:10px;padding:0 6px;color:var(--ps-text-bad);border-color:var(--ps-bad-line);` +
+            `pointer-events:auto;z-index:5`,
+          onclick: async (ev) => {
+            ev.stopPropagation();
+            try {
+              await ctx.actions.callWS({ type: "padspan_ha/fabric_beacon_remove", key });
+              delete bkDraft[key];
+              await ctx.actions.modelRefresh();
+            } catch (e) { ctx.toast(t("That didn't work: {why}", { why: ctx.helpers.errorText(e) }), true); }
+            ctx.actions.renderRooms();
+          },
+        }, t("Remove"));
+        pinLayer.appendChild(rm);
+      }
     }
 
     // Vertex / circle handles — only in single-selection (precision mode)
@@ -13547,7 +13933,7 @@ ${p.x_m.toFixed(2)}, ${p.y_m.toFixed(2)} m — drag to pin`,
           add.setAttribute("data-room-corner-add", String(i));
           add.style.cssText = `position:absolute;left:${((mx - bbox.minX) / bbox.width * 100).toFixed(3)}%;top:${((my - bbox.minY) / bbox.height * 100).toFixed(3)}%;` +
             `width:12px;height:12px;line-height:11px;text-align:center;font:700 11px system-ui,sans-serif;color:#e879f9;transform:translate(-50%,-50%);` +
-            `border-radius:3px;background:#0a150e;border:1px dashed #e879f9;cursor:copy;z-index:4;pointer-events:auto`;
+            `border-radius:3px;background:var(--ps-bg);border:1px dashed #e879f9;cursor:copy;z-index:4;pointer-events:auto`;
           add.addEventListener("mousedown", (ev) => {
             if (ev.button !== 0) return;
             ev.stopPropagation();
@@ -13565,7 +13951,7 @@ ${p.x_m.toFixed(2)}, ${p.y_m.toFixed(2)} m — drag to pin`,
     // Straighten edges (room_snap.js): every outline on this floor, in metres, square to the floor's own walls (a
     // floor placed a degree or two turned is straightened to itself, not bent level); a corner rooms share moves for all.
     if (!blendStacked) {
-      card.appendChild(el("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px;font-size:11px;color:#94a3b8" }, [
+      card.appendChild(el("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px;font-size:11px;color:var(--ps-muted)" }, [
         el("button", { class: "btn inline", "data-room-straighten": "layout", title: t("Make every edge that is less than 5 cm out of square with this floor's walls straight"), onclick: () => {
           const polys = Object.fromEntries(Object.entries(draft).filter(([, o]) => o && o.type === "poly" && Array.isArray(o.points_m) && o.points_m.length >= 3)
             .map(([rn, o]) => [rn, o.points_m]));
@@ -13586,8 +13972,8 @@ ${p.x_m.toFixed(2)}, ${p.y_m.toFixed(2)} m — drag to pin`,
     // A mis-scaled cluster (the fallback-transform disease) needs a group
     // scale to fix — per-vertex dragging can't realistically resize 5 rooms.
     if (sel.size) {
-      const tools = el("div", { style: "display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:8px 10px;background:#0a150e;border-radius:6px;margin-top:8px;font-size:12px" });
-      tools.appendChild(el("span", { style: "color:#94a3b8" }, t("Group of {n}:", { n: sel.size })));
+      const tools = el("div", { style: "display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:8px 10px;background:var(--ps-bg);border-radius:6px;margin-top:8px;font-size:12px" });
+      tools.appendChild(el("span", { style: "color:var(--ps-muted)" }, t("Group of {n}:", { n: sel.size })));
       const selCentroid = () => {
         let sx = 0, sy = 0, n = 0;
         for (const rn of sel) { const [cx, cy] = _geomCentroid(draft[rn]); sx += cx; sy += cy; n++; }
@@ -13603,16 +13989,16 @@ ${p.x_m.toFixed(2)}, ${p.y_m.toFixed(2)} m — drag to pin`,
         ctx.actions.renderRooms();
       };
       const scaleIn = el("input", { type: "number", value: "1.0", step: "0.05", min: "0.05", max: "20",
-        style: "width:64px;background:#0a150e;color:#e2e8f0;border:1px solid #2d5a3d;border-radius:4px;padding:3px 6px" });
-      tools.appendChild(el("label", { style: "display:flex;gap:6px;align-items:center;color:#94a3b8" }, [t("Scale ×"), scaleIn]));
+        style: "width:64px;background:var(--ps-bg);color:var(--ps-text);border:1px solid var(--ps-fern-line);border-radius:4px;padding:3px 6px" });
+      tools.appendChild(el("label", { style: "display:flex;gap:6px;align-items:center;color:var(--ps-muted)" }, [t("Scale ×"), scaleIn]));
       tools.appendChild(el("button", { class: "btn inline", onclick: () => {
         const k = parseFloat(scaleIn.value);
         if (!isFinite(k) || k <= 0) { ctx.toast(t("Enter a valid scale factor")); return; }
         applyXform((x, y) => [x * k, y * k], (r) => r * k);
       } }, t("Apply")));
       const rotIn = el("input", { type: "number", value: "0", step: "1", min: "-359", max: "359",
-        style: "width:64px;background:#0a150e;color:#e2e8f0;border:1px solid #2d5a3d;border-radius:4px;padding:3px 6px" });
-      tools.appendChild(el("label", { style: "display:flex;gap:6px;align-items:center;color:#94a3b8" }, [t("Rotate °"), rotIn]));
+        style: "width:64px;background:var(--ps-bg);color:var(--ps-text);border:1px solid var(--ps-fern-line);border-radius:4px;padding:3px 6px" });
+      tools.appendChild(el("label", { style: "display:flex;gap:6px;align-items:center;color:var(--ps-muted)" }, [t("Rotate °"), rotIn]));
       tools.appendChild(el("button", { class: "btn inline", onclick: () => {
         const deg = parseFloat(rotIn.value);
         if (!isFinite(deg)) { ctx.toast(t("Enter a valid angle")); return; }
@@ -13626,15 +14012,17 @@ ${p.x_m.toFixed(2)}, ${p.y_m.toFixed(2)} m — drag to pin`,
       if (sel.size >= 2 && !previewing) {
         const m = _roomsMergeable(sel, draft, _changed);
         const keepSel = el("select", { "data-rooms-merge-keep": "", title: t("The room that keeps its name"),
-          style: "background:#0a150e;color:#e2e8f0;border:1px solid #2d5a3d;border-radius:4px;padding:3px 6px" },
+          style: "background:var(--ps-bg);color:var(--ps-text);border:1px solid var(--ps-fern-line);border-radius:4px;padding:3px 6px" },
           [...sel].map(r => el("option", { value: r }, r)));
-        tools.appendChild(el("label", { style: "display:flex;gap:6px;align-items:center;color:#94a3b8" }, [t("Merge into"), keepSel]));
+        tools.appendChild(el("label", { style: "display:flex;gap:6px;align-items:center;color:var(--ps-muted)" }, [t("Merge into"), keepSel]));
         const mb = el("button", { class: "btn inline", "data-rooms-merge": "", title: m.ok ? t("One outline round them all; the others are deleted") : m.why, onclick: async (e) => {
           if (!m.ok) { ctx.toast(m.why, true); return; }
           const keep = keepSel.value, others = [...sel].filter(r => r !== keep);
-          if (!confirm(tn(others.length, "Merge {rooms} into \"{keep}\"? \"{keep}\" gets one outline round them all; the other room is deleted with its adjacency and receiver assignments. A safety backup is taken first.",
-            "Merge {rooms} into \"{keep}\"? \"{keep}\" gets one outline round them all; the others are deleted with their adjacency and receiver assignments. A safety backup is taken first.", { rooms: others.map(r => `"${r}"`).join(", "), keep }))) return;
-          const btn = e.currentTarget; btn.disabled = true;
+          // Taken before the question: an event's currentTarget is null once the handler awaits (T0389).
+          const btn = e.currentTarget;
+          if (!(await ask(ctx, { text: tn(others.length, "Merge {rooms} into \"{keep}\"? \"{keep}\" gets one outline round them all; the other room is deleted with its adjacency and receiver assignments. A safety backup is taken first.",
+            "Merge {rooms} into \"{keep}\"? \"{keep}\" gets one outline round them all; the others are deleted with their adjacency and receiver assignments. A safety backup is taken first.", { rooms: others.map(r => `"${r}"`).join(", "), keep }) }))) return;
+          btn.disabled = true;
           try {
             const res = await ctx.actions.wsCall("padspan_ha/fabric_rooms_merge", { floor_id: floorId, keep, rooms: others }) || {};
             if (res.ok === false && res.message) ctx.toast(res.message, true);
@@ -13660,8 +14048,8 @@ ${p.x_m.toFixed(2)}, ${p.y_m.toFixed(2)} m — drag to pin`,
         const curH = ctx.state.model?.room_meta?.[only]?.height_m;
         const hIn = el("input", { type: "number", min: "1.5", max: "30", step: "0.1", value: curH != null ? String(curH) : "",
           placeholder: t("floor's, {m}", { m: flH }), title: t("For a room taller than its floor (a double-height living room, a hall under a mezzanine): floor to roof for this room only. A height at or below the floor's is drawn as the floor's. Blank = the floor's height (Floor Heights)."),
-          style: "width:84px;background:#0a150e;color:#e2e8f0;border:1px solid #2d5a3d;border-radius:4px;padding:3px 6px" });
-        tools.appendChild(el("label", { style: "display:flex;gap:6px;align-items:center;color:#94a3b8" }, [t("Rises to (m)"), hIn]));
+          style: "width:84px;background:var(--ps-bg);color:var(--ps-text);border:1px solid var(--ps-fern-line);border-radius:4px;padding:3px 6px" });
+        tools.appendChild(el("label", { style: "display:flex;gap:6px;align-items:center;color:var(--ps-muted)" }, [t("Rises to (m)"), hIn]));
         tools.appendChild(el("button", { class: "btn inline", onclick: async () => {
           const raw = String(hIn.value || "").trim(), v = raw === "" ? null : parseFloat(raw);
           if (v !== null && !(isFinite(v) && v >= 1.5 && v <= 30)) { ctx.toast(t("Enter a height in metres (1.5 to 30), or leave it blank for the floor's"), true); return; }
@@ -13681,7 +14069,7 @@ ${p.x_m.toFixed(2)}, ${p.y_m.toFixed(2)} m — drag to pin`,
         const curR = ctx.state.model?.room_meta?.[only]?.floor_raise_m;
         const rIn = el("input", { type: "number", min: "-1.5", max: "3", step: "0.05", value: curR != null ? String(curR) : "", placeholder: "0",
           title: t("For a split level: how far this room's floor sits above the rest of its floor (an office up a longer flight than the bedrooms beside it), or below it with a minus (a step-down living room). Live Aboard draws the room that much higher or lower, and stairs reaching it climb that much further. Blank or 0: level with its floor."),
-          style: "width:72px;background:#0a150e;color:#e2e8f0;border:1px solid #2d5a3d;border-radius:4px;padding:3px 6px" });
+          style: "width:72px;background:var(--ps-bg);color:var(--ps-text);border:1px solid var(--ps-fern-line);border-radius:4px;padding:3px 6px" });
         const rSet = el("button", { class: "btn inline", onclick: async () => {
           const raw = String(rIn.value || "").trim(), v = raw === "" ? null : parseFloat(raw);
           if (v !== null && !(isFinite(v) && v >= -1.5 && v <= 3)) { ctx.toast(t("Enter how far up in metres (up to 3, or down to -1.5), or leave it blank"), true); return; }
@@ -13693,16 +14081,16 @@ ${p.x_m.toFixed(2)}, ${p.y_m.toFixed(2)} m — drag to pin`,
             ctx.actions.renderRooms();
           } catch (err) { ctx.toast(t("Not saved: {why}", { why: ctx.helpers.errorText(err) }), true); }
         } }, t("Set"));
-        const rRow = el("label", { style: `display:${curR ? "flex" : "none"};gap:6px;align-items:center;color:#94a3b8` }, [t("Floor up (+) or down (−), m"), rIn, rSet]);
+        const rRow = el("label", { style: `display:${curR ? "flex" : "none"};gap:6px;align-items:center;color:var(--ps-muted)` }, [t("Floor up (+) or down (−), m"), rIn, rSet]);
         const rLink = el("button", { class: "btn inline", title: t("Only for a split-level house: this room's floor higher or lower than the rest of its floor"),
-          style: `display:${curR ? "none" : ""};background:none;border:none;color:#64748b;font-size:11px;padding:2px 4px;text-decoration:underline`,
+          style: `display:${curR ? "none" : ""};background:none;border:none;color:var(--ps-faint);font-size:11px;padding:2px 4px;text-decoration:underline`,
           onclick: () => { rRow.style.display = "flex"; rLink.style.display = "none"; } }, t("Split level…"));
         tools.appendChild(rLink);
         tools.appendChild(rRow);
         tools.appendChild(el("button", {
-          class: "btn inline", style: "color:#f87171;border-color:#f8717140",
+          class: "btn inline", style: "color:var(--ps-text-bad);border-color:#f8717140",
           onclick: async () => {
-            if (!confirm(t("Delete room \"{room}\" from the layout? Its shape, adjacency and receiver assignments go with it.", { room: only }))) return;
+            if (!(await ask(ctx, { danger: true, yes: t("Delete"), text: t("Delete room \"{room}\" from the layout? Its shape, adjacency and receiver assignments go with it.", { room: only }) }))) return;
             try {
               await ctx.actions.wsCall("padspan_ha/fabric_room_remove", { room: only });
               ctx.toast(t("Deleted \"{room}\"", { room: only }));
@@ -13721,8 +14109,33 @@ ${p.x_m.toFixed(2)}, ${p.y_m.toFixed(2)} m — drag to pin`,
     }
 
     if (!previewing) {
+      // ── Add a receiver ──────────────────────────────────────────────────
+      // A receiver Home Assistant reports with no place in metres on any floor
+      // (T0389). It lands in the middle of this floor's rooms, to be dragged into
+      // place; Save corrections writes it as it writes a moved one.
+      const _ex = new Set(ctx.state.settings?.excluded_scanners || []);
+      const _unplaced = ((ctx.state.live?.snapshot?.ble?.radios) || [])
+        .map(r => String((r && r.source) || ""))
+        .filter(src => src && !allScanners[src] && !scanDraft[src] && !_ex.has(src));
+      if (_unplaced.length) {
+        const addRow = el("div", { "data-layout-add-receiver": "", style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px" });
+        const pick = el("select", { style: "font-size:12px;padding:2px 6px" });
+        const named = _unplaced.map(src => [src, _rxName(ctx, src, ctx.state.model?.scanners?.[src]?.name) || src])
+          .sort((a, b) => a[1].localeCompare(b[1], undefined, { sensitivity: "base", numeric: true }));
+        for (const [src, name] of named) pick.appendChild(el("option", { value: src }, name));
+        addRow.appendChild(el("span", { class: "muted", style: "font-size:12px" }, t("Receivers with no place yet:")));
+        addRow.appendChild(pick);
+        addRow.appendChild(el("button", { class: "btn inline", onclick: () => {
+          const src = pick.value;
+          if (!src) return;
+          const mid = _roomsMiddle(draft);
+          scanDraft[src] = { x_m: mid[0], y_m: mid[1], z_m: 2.4, floor_id: floorId, _added: true };
+          ctx.actions.renderRooms();
+        } }, t("Add a receiver")));
+        card.appendChild(addRow);
+      }
       // ── Save / discard ──────────────────────────────────────────────────
-      const saveRow = el("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px" });
+      const saveRow =el("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px" });
       const saveBtn = el("button", {
         class: "btn inline primary",
         onclick: async (e) => {
@@ -13756,6 +14169,9 @@ ${p.x_m.toFixed(2)}, ${p.y_m.toFixed(2)} m — drag to pin`,
               ok++;
             } catch (err) { fail++; console.warn("fabric_scanner_position_set failed", src, err); }
           }
+          // The server redrew each plan's pins from the new metres (ws_fabric._redraw_plan_pins): Mapping → Edit
+          // and Mapping → Library show them without a reload (T0389).
+          if (movedScanners.length) { try { await ctx.actions.mapsRefreshQuiet(); } catch (_) { /* the next load shows them */ } }
           for (const key of movedBeacons) {
             const p = bkDraft[key];
             try {
@@ -13828,10 +14244,11 @@ ${p.x_m.toFixed(2)}, ${p.y_m.toFixed(2)} m — drag to pin`,
           const rooms = Object.keys(draft);
           const fabricCount = Object.keys(fabricDraft).length;
           const edited = changedRooms.length ? " " + tn(changedRooms.length, "(incl. your 1 edit)", "(incl. your {n} edits)") : "";
-          if (!confirm(t("Commit this {layout} layout{edited} to the saved layout for \"{floor}\"?", { layout: cand.label, edited, floor: floorLabel }) + " "
-            + tn(rooms.length, "1 room will be written;", "{n} rooms will be written;") + " "
-            + (fabricCount > rooms.length ? tn(fabricCount - rooms.length, "1 layout-only room stays untouched.", "{n} layout-only rooms stay untouched.") : t("existing shapes with the same names are replaced.")))) return;
+          // Taken before the question: an event's currentTarget is null once the handler awaits (T0389).
           const btn = e.currentTarget;
+          if (!(await ask(ctx, { text: t("Commit this {layout} layout{edited} to the saved layout for \"{floor}\"?", { layout: cand.label, edited, floor: floorLabel }) + " "
+            + tn(rooms.length, "1 room will be written;", "{n} rooms will be written;") + " "
+            + (fabricCount > rooms.length ? tn(fabricCount - rooms.length, "1 layout-only room stays untouched.", "{n} layout-only rooms stay untouched.") : t("existing shapes with the same names are replaced.")) }))) return;
           btn.disabled = true; btn.textContent = t("Committing…");
           let ok = 0, fail = 0;
           for (const room of rooms) {
@@ -13892,47 +14309,6 @@ ${p.x_m.toFixed(2)}, ${p.y_m.toFixed(2)} m — drag to pin`,
         : t("Nothing on this floor yet. Receivers appear here as soon as Home Assistant sees them — drag one to place it in metres. Room shapes are optional; trace them on a photo in the Edit tab if you want them.")));
   }
 
-  // ── Finalize controls ───────────────────────────────────────────────────
-  const admin = el("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;padding-top:10px;border-top:1px solid #1b3526" });
-  const refreshAfter = async () => {
-    mapState._roomsDraftFloorId = null;
-    mapState._roomsTruthCache = null;
-    await ctx.actions.modelRefresh();
-  };
-
-  if (!committed) {
-    if (Object.keys(draft).length) {
-      admin.appendChild(el("button", {
-        class: "btn inline",
-        style: "border-color:#52b788;color:#52b788",
-        onclick: async () => {
-          if (!confirm(t("Finalize \"{floor}\"? The floor's room shapes become locked ground truth: bulk rebuilds from maps are refused (individual corrections stay possible).", { floor: floorLabel }))) return;
-          try {
-            await ctx.actions.wsCall("padspan_ha/fabric_floor_finalize", { floor_id: floorId, committed: true });
-            ctx.toast(t("🔒 Floor \"{floor}\" finalized", { floor: floorLabel }));
-            await refreshAfter();
-          } catch (err) { ctx.toast(t("Finalize failed: {why}", { why: ctx.helpers.errorText(err) }), true); }
-        },
-      }, t("🔒 Finalize floor")));
-    }
-  } else {
-    admin.appendChild(el("span", { class: "muted", style: "font-size:12px" },
-      t("Committed {date} — shapes are locked ground truth. Corrections above still work.", { date: floorInfo.committed_at ? new Date(floorInfo.committed_at).toLocaleDateString() : "" })));
-    admin.appendChild(el("button", {
-      class: "btn inline",
-      style: "font-size:11px",
-      onclick: async () => {
-        if (!confirm(t("Unlock \"{floor}\"? This re-allows bulk rebuilds from maps. Only needed if you intend to rebuild the whole floor.", { floor: floorLabel }))) return;
-        try {
-          await ctx.actions.wsCall("padspan_ha/fabric_floor_finalize", { floor_id: floorId, committed: false });
-          ctx.toast(t("Floor \"{floor}\" unlocked", { floor: floorLabel }));
-          await refreshAfter();
-        } catch (err) { ctx.toast(t("Unlock failed: {why}", { why: ctx.helpers.errorText(err) }), true); }
-      },
-    }, t("Unlock…")));
-  }
-  card.appendChild(admin);
-
   // ── Map placements ─────────────────────────────────────────────────────
   // Where each map on this floor sits, in metres. It was "system calibration
   // vs stack alignment", two columns and up to three repair buttons per row,
@@ -13943,12 +14319,12 @@ ${p.x_m.toFixed(2)}, ${p.y_m.toFixed(2)} m — drag to pin`,
   // choose and nothing to warn about.
   const placeRows = (truthCache && truthCache.placements || []).filter(a => a.system);
   if (placeRows.length) {
-    const aCard = el("div", { style: "margin-top:10px;padding:10px;background:#0a150e;border-radius:6px" });
-    aCard.appendChild(el("div", { style: "font-weight:700;font-size:12px;color:#94a3b8;text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px" },
+    const aCard = el("div", { style: "margin-top:10px;padding:10px;background:var(--ps-bg);border-radius:6px" });
+    aCard.appendChild(el("div", { style: "font-weight:700;font-size:12px;color:var(--ps-muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px" },
       t("Map placements")));
     const tbl = el("div", { style: "display:grid;grid-template-columns:1fr auto auto auto;gap:3px 12px;font-size:11px;align-items:center" });
     for (const h of [t("Map"), t("Placed at"), "", ""]) {
-      tbl.appendChild(el("div", { style: "font-weight:600;color:#64748b;font-size:10px;text-transform:uppercase" }, h));
+      tbl.appendChild(el("div", { style: "font-weight:600;color:var(--ps-faint);font-size:10px;text-transform:uppercase" }, h));
     }
     const fmt = (t) => t && t.scale_x_m != null
       ? `${Number(t.scale_x_m).toFixed(1)}×${Number(t.scale_y_m).toFixed(1)}m @ (${Number(t.origin_x_m).toFixed(1)}, ${Number(t.origin_y_m).toFixed(1)})`
@@ -13956,7 +14332,7 @@ ${p.x_m.toFixed(2)}, ${p.y_m.toFixed(2)} m — drag to pin`,
     for (const a of placeRows) {
       const showing = mapState._roomsAlignPreview === a.map_id;
       const fault = a.geometry_fault;
-      tbl.appendChild(el("div", { style: "color:#e2e8f0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" },
+      tbl.appendChild(el("div", { style: "color:var(--ps-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap" },
         a.name + (a.system && a.system.measured ? " 📏" : "")));
       tbl.appendChild(el("div", { class: "mono", style: `color:${fault ? "#f87171" : "#52b788"}` }, fmt(a.system)));
       tbl.appendChild(el("button", {
@@ -13973,11 +14349,11 @@ ${p.x_m.toFixed(2)}, ${p.y_m.toFixed(2)} m — drag to pin`,
       // "measure this map" or "this record is damaged" — so the row says what
       // is wrong and the Health tab says what to do about it.
       tbl.appendChild(fault
-        ? el("div", { style: "color:#f87171;font-size:10px" },
+        ? el("div", { style: "color:var(--ps-text-bad);font-size:10px" },
             (fault.terms || []).includes("unreadable") ? t("⚠ unreadable record")
             : (fault.terms || []).includes("unplaced") ? t("not placed")
             : "⚠ " + (fault.terms || []).join(", "))
-        : el("div", { style: "color:#52b788;font-size:10px" }, "✓"));
+        : el("div", { style: "color:var(--ps-text-accent);font-size:10px" }, "✓"));
     }
     aCard.appendChild(tbl);
     card.appendChild(aCard);

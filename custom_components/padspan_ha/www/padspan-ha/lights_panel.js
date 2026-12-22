@@ -24,6 +24,11 @@ const STAMP = ((b) => (b ? `?b=${b}` : ""))(new URL(import.meta.url).searchParam
 // Its words in the panel's language (views/i18n.js; English is the key). The same module the views import (the same
 // stamp), so the language this page loads in set hass is the one they all speak.
 const I18N = await import(`./views/i18n.js${STAMP}`);
+// The colour tokens on the document's own root, for overlays mounted on document.body (views/colour_tokens.js).
+// Not awaited: the sidebar draws without it.
+import(`./views/colour_tokens.js${STAMP}`)
+  .then(m => m.ensureDocumentTokens())
+  .catch(err => console.warn("PadSpan: colour_tokens module failed to load", err));
 const { t, tn } = I18N;
 // The groups this page and what it shows speak (scripts/i18n_coverage.py says which files each holds).
 const I18N_GROUPS = ["panel", "atlas1", "atlasmap", "atlasmap2", "aboard", "aboard2", "tips", "robot", "robot2", "server"];
@@ -32,7 +37,7 @@ const { hasControlCard, hasFixedGlyph, isControllable } =
 // THE shared lights view — data pipeline, map card and index table, also used
 // verbatim by the Mapping → Lights tab (the builder for this display), so the
 // two tools always show the identical map. All lights-view edits go in there.
-const { ensureLightsRegistry, gatherLights, buildLightsMapCard, buildLightsTable, lightIsTouched,
+const { ensureLightsRegistry, gatherLights, withoutExcluded, buildLightsMapCard, buildLightsTable, lightIsTouched,
         sunAmbient, toggleEntity, atlasLookFromSettings,
         wireUseSurface, tapSwitches, openControlCard, controlApiFor, openRoomSheet, openFloorSheet, openLightsSheet, openActivityCalendar, setManyStates, doorInvertOf,
         wireHoverHud, screenHeight, captureWholeHouse, applyWholeHouse, ensureExactDevices,
@@ -143,6 +148,21 @@ function el(tag, attrs={}, children=[]){
 // Structure → Wall screens.
 const { staleBuildAction, wallScreen, untouchedFor, screenKind, reloadOutcome, createWallMode } =
   await import(`./views/wall_mode.js${STAMP}`);
+// The frontend files' digest this page loaded with: the "b" of its own URL (panel.py: b=ASSET_ID). A fork commit
+// keeps the release id and moves only this, so the build check compares it too (T0389).
+const PAGE_ASSET = (() => {
+  try { return new URL(import.meta.url).searchParams.get("b") || ""; } catch(_) { return ""; }
+})();
+// A push of motion_reconnects changed the entry of a sensor that is placed on
+// the map (light_positions_m). Placements not known yet: true, as before.
+function reconnectsTouchPlaced(prev, next, placed){
+  if(!placed || typeof placed !== "object") return true;
+  const a = prev || {}, b = next || {};
+  for(const eid of new Set([...Object.keys(a), ...Object.keys(b)])){
+    if(placed[eid] && JSON.stringify(a[eid]) !== JSON.stringify(b[eid])) return true;
+  }
+  return false;
+}
 // Read once per page load: this panel's self-reload, if it just made one.
 const _PAGE_START = Date.now();
 let _reloadNote = null, _screenReported = false;
@@ -249,7 +269,14 @@ class PadSpanLightsApp extends HTMLElement {
       if(this._reconnectsStop) this._reconnectsStop();
       this._reconnectsConn = hass.connection;
       this._reconnectsStop = keepSubscribed(hass.connection, { type:"padspan_ha/motion_reconnects" },
-        m => { this.state._motionReconnects = m || {}; if(this._settingsTs) this._poll(); });
+        m => {
+          const next = m || {}, prev = this.state._motionReconnects || {};
+          this.state._motionReconnects = next;
+          // Only a placed sensor's return redraws at once. Another one waits for
+          // the next poll (T0389 A235: kiosk sensors that blip every 25s each
+          // drew the whole page about once a second).
+          if(this._settingsTs && reconnectsTouchPlaced(prev, next, this.state.model?.light_positions_m)) this._poll();
+        });
     }
     this._screenSync();
   }
@@ -348,11 +375,12 @@ class PadSpanLightsApp extends HTMLElement {
         let kiosk = false;
         try { kiosk = new URLSearchParams(location.search).get("kiosk") === "1"; } catch(_) {}
         const wall = kiosk || (wallScreen(false) && untouchedFor(120000));
-        const act = staleBuildAction(BUILD_ID, be, wall, reloadedFor);
+        const beAsset = (vi && typeof vi.asset_id === "string") ? vi.asset_id : "";
+        const act = staleBuildAction(BUILD_ID, be, wall, reloadedFor, PAGE_ASSET !== BUILD_ID ? PAGE_ASSET : "", beAsset);
         if(act && act.reload){
           let remembered = false;
           try {
-            sessionStorage.setItem("padspan_reloaded_for", be); remembered = true;
+            sessionStorage.setItem("padspan_reloaded_for", act.files ? beAsset : be); remembered = true;
             sessionStorage.setItem("padspan_reload_how", "atlas:" + (kiosk ? "kiosk" : "fullscreen"));
           } catch(_) {}
           if(remembered) location.reload();   // can't remember it: don't risk a loop
@@ -582,6 +610,8 @@ class PadSpanLightsApp extends HTMLElement {
       // one: unhiding the last light in the Mapping → Lights tab writes []
       // here, and skipping it would resurrect this device's stale
       // localStorage copy and hide a light the tab shows.
+      // Mapping → Excluded: left out of the Atlas's work entirely (views/lights_map.js withoutExcluded).
+      this.state._excludedEntities = Array.isArray(s.atlas_excluded_entities) ? s.atlas_excluded_entities : [];
       if(Array.isArray(s.lights_hidden)){
         this.state._hidden = new Set(s.lights_hidden);
         try{ localStorage.setItem(LS_HIDDEN, JSON.stringify(s.lights_hidden)); }catch(_){}
@@ -831,7 +861,7 @@ class PadSpanLightsApp extends HTMLElement {
       + `align-items:${desktop ? "center" : "flex-end"}`;
     const sheet = el("div",{style:"width:100%;max-width:520px;max-height:78vh;overflow:auto;padding:14px 16px 18px;"
       + "box-sizing:border-box;background:linear-gradient(180deg,#1f1010,#140b0b);border:1px solid rgba(220,38,38,.45);"
-      + `border-radius:${desktop ? "16px" : "18px 18px 0 0"};color:#e2e8f0;font-family:Inter,system-ui,sans-serif;`
+      + `border-radius:${desktop ? "16px" : "18px 18px 0 0"};color:var(--ps-text);font-family:Inter,system-ui,sans-serif;`
       + "box-shadow:0 -12px 50px rgba(0,0,0,.6)"});
     overlay.appendChild(sheet);
     // The house's alarm, on top. Alarm & security arms and disarms it; without it one sees
@@ -909,7 +939,7 @@ class PadSpanLightsApp extends HTMLElement {
       const dim = busy ? ";opacity:.55;cursor:progress" : "";
       sheet.appendChild(el("div",{style:"display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px",
         "aria-busy": busy ? "true" : null},[
-        el("button",{style: act + (active ? ";background:#7f1d1d;border-color:#dc2626;color:#fff" : "") + dim,
+        el("button",{style: act + (active ? ";background:var(--ps-alarm-fill);border-color:var(--ps-red-line);color:#fff" : "") + dim,
           onclick:()=>this._emergencyToggle()}, active ? t("End test") : t("Start test")),
         ...(active ? [el("button",{style: act + (armed ? ";background:#dc2626;border-color:#fecaca;color:#fff" : "") + dim,
           title: armed ? t("Tap again to turn off every emergency light")
@@ -925,14 +955,14 @@ class PadSpanLightsApp extends HTMLElement {
         const on = st === "on";
         const dead = st === "unavailable" || st === "missing" || st === undefined;
         const tags = [];
-        if(active && (test.kept_on || []).includes(m.entity_id)) tags.push(chip(t("was on"), "color:#fde68a;border:1px solid rgba(251,191,36,.45)"));
+        if(active && (test.kept_on || []).includes(m.entity_id)) tags.push(chip(t("was on"), "color:var(--ps-text-sand);border:1px solid rgba(251,191,36,.45)"));
         if(active && (test.manual || []).includes(m.entity_id)) tags.push(chip(t("set here"), "color:#bfdbfe;border:1px solid rgba(96,165,250,.45)"));
         const row = el("div",{style:"display:flex;align-items:center;gap:8px;padding:8px 2px;border-bottom:1px solid rgba(252,165,165,.1)"},[
           el("span",{style:"flex:1;font-size:13px;min-width:0;overflow:hidden;text-overflow:ellipsis"}, m.name || m.entity_id),
           ...tags,
           chip(dead ? t("Unavailable") : on ? t("On") : t("Off"),
             dead ? "color:rgba(226,240,232,.4);border:1px dashed rgba(226,240,232,.25)"
-              : on ? "color:#111827;background:#fbbf24;border:1px solid #fbbf24"
+              : on ? "color:#111827;background:#fbbf24;border:1px solid var(--ps-warn-line)"
               : "color:rgba(226,240,232,.55);border:1px solid rgba(226,240,232,.2)"),
           // Fixed widths, and a blank where a row has no "⋯", so the state
           // chips and buttons line up down the list.
@@ -1223,10 +1253,7 @@ class PadSpanLightsApp extends HTMLElement {
     const go = !wall ? (t)=>{
       if (t.atlas === "emergency") { this._openEmergencyCard(); return; }
       if (!panel) return;
-      const q = new URLSearchParams({ view: String(t.view) });
-      if (t.tab) q.set("tab", String(t.tab));
-      if (t.part) q.set("part", String(t.part));
-      try { window.location.assign(`/padspan-ha?${q.toString()}`); } catch (_) { /* stays here */ }
+      this._goPanel(t);
     } : null;
     return {
       settings: s, admin, basic, kiosk: wall, live: s.data_mode !== "sample",
@@ -1281,9 +1308,21 @@ class PadSpanLightsApp extends HTMLElement {
   // Deep-link into the builder: the panel reads ?view= (existing), ?tab= and
   // ?light= (panel.js) and lands on Mapping → Lights with the light selected.
   _gotoBuilder(eid){
-    const q=new URLSearchParams({view:"maps", tab:"lights"});
-    if(eid) q.set("light", eid);
-    try{ window.location.assign(`/padspan-ha?${q.toString()}`); }catch(_){}
+    this._goPanel({ view: "maps", tab: "lights", light: eid || "" });
+  }
+
+  // A PadSpan panel page, { view, tab, part, light }, with no page load (T0389). Inside the PadSpan panel
+  // (Overview), the panel opens it (_panelGo, panel.js _openPage). From the sidebar, Home Assistant's own route
+  // change, as openHa does, which panel.js reads at its start or in _urlLinks.
+  _goPanel(t){
+    if (this._embedded && typeof this._panelGo === "function" && this._panelGo(t)) return;
+    const q = new URLSearchParams({ view: String(t.view) });
+    if (t.tab) q.set("tab", String(t.tab));
+    if (t.part) q.set("part", String(t.part));
+    if (t.light) q.set("light", String(t.light));
+    const path = `/padspan-ha?${q.toString()}`;
+    try { history.pushState(null, "", path); window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } })); }
+    catch (_) { try { window.location.assign(path); } catch (__) { /* stays here */ } }
   }
 
   // The api the shared use surface and sheets act through — the sidebar's
@@ -1466,7 +1505,7 @@ class PadSpanLightsApp extends HTMLElement {
     ensureExactDevices(this._hass, ()=>this._render());
     const linkedNow = new Set((this.state.model?.rf_barriers_m || []).map(b => b.linked_entity_id).filter(Boolean));
     const placedNow = this.state.model?.light_positions_m || {};
-    const gathered = gatherLights(this._hass?.states||{}, reg.areaMap, this.state._shapeOverrides, { tier: this.state._tier, addons: this.state._addons }, reg.platformMap, this.state._typeOverrides, reg.pairMap, reg.manufacturerMap, undefined, false, this.state._motionReconnects,
+    const gathered = gatherLights(withoutExcluded(this._hass?.states||{}, this.state._excludedEntities), reg.areaMap, this.state._shapeOverrides, { tier: this.state._tier, addons: this.state._addons }, reg.platformMap, this.state._typeOverrides, reg.pairMap, reg.manufacturerMap, undefined, false, this.state._motionReconnects,
       linkedNow);
     // A Zigbee device's duplicate copy stays off the map unless it is placed or linked (lights_map.js).
     const { lights, twins: zigbeeTwins } = withoutZigbeeDuplicates(gathered, { zigbee_twins: this.state._zigbeeTwins }, (eid) => !!placedNow[eid] || linkedNow.has(eid));
@@ -1774,11 +1813,8 @@ class PadSpanLightsApp extends HTMLElement {
         // the PadSpan panel on that tab, its card scrolled to (panel.js reads
         // ?view=, ?tab= and ?part=). Not in Basic, where those are expert
         // screens, and never on a wall (kiosk), which would be left there.
-        goTo: this._basicMode() || kiosk ? null : (t)=>{
-          const q = new URLSearchParams({ view: String(t.view), tab: String(t.tab) });
-          if (t.part) q.set("part", String(t.part));
-          try { window.location.assign(`/padspan-ha?${q.toString()}`); } catch (_) { /* stays here */ }
-        },
+        // _goPanel opens it with no page load (T0389).
+        goTo: this._basicMode() || kiosk ? null : (t)=>this._goPanel(t),
         kiosk,
         // Furniture that is a device (P5): renames followed through the
         // registry already read above, and the emergency lights while a
@@ -1950,6 +1986,9 @@ class PadSpanLightsApp extends HTMLElement {
       onTableSort: (next)=>{ this.state._tableSort=next; this._render(); },
       tableHealthFilter: !!this.state._tableHealthFilter,
       onTableHealthFilter: (on)=>{ this.state._tableHealthFilter=on; this._render(); },
+      // The index leaves a device hidden from the map out until "Show hidden" (T0389).
+      tableShowHidden: !!this.state._tableShowHidden,
+      onTableShowHidden: (on)=>{ this.state._tableShowHidden=on; this._render(); },
       zigbeeTwins,
       floodLatches: this.state._floodLatches || {},
       onFloodReset: (eid)=>{
@@ -2038,7 +2077,7 @@ class PadSpanLightsApp extends HTMLElement {
     t.style.cssText=`position:fixed;bottom:24px;left:50%;transform:translateX(-50%);`+
       // Above the emergency card's overlay (10000) — phone sheet and desktop
       // card alike — and click-through, so it never covers a button.
-      `padding:10px 18px;border-radius:12px;font-size:13px;color:#e2e8f0;z-index:10001;pointer-events:none;`+
+      `padding:10px 18px;border-radius:12px;font-size:13px;color:var(--ps-text);z-index:10001;pointer-events:none;`+
       `background:${isError?"rgba(127,29,29,.92)":"rgba(16,40,26,.92)"};`+
       `border:1px solid ${isError?"#dc2626":"rgba(82,183,136,.6)"};`+
       `backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);`+
@@ -2113,7 +2152,7 @@ class PadSpanLightsApp extends HTMLElement {
     this.shadowRoot.innerHTML=`
       <link rel="stylesheet" href="/padspan_ha_static/padspan-ha/styles.css?v=${APP_VERSION}&b=${BUILD_ID}">
       <style>
-        :host{display:block;min-height:100vh;background:#0a150e;color:#e2e8f0;accent-color:#52b788;
+        :host{display:block;min-height:100vh;background:var(--ps-bg);color:var(--ps-text);accent-color:#52b788;
               font-family:Inter,system-ui,Arial,sans-serif;box-sizing:border-box}
         #content{padding:16px}
         /* A phone: the map card runs edge to edge, the rest keeps its margin

@@ -10,7 +10,7 @@
 //           on (they lie over the drawing, never in it), Live Aboard on with
 //           a file that sets no kind and Show furniture off — on a realistic
 //           house, and on a real one when its export is on this PC
-//   off     with Show people, Show tags & scanners and Live Aboard off (or
+//   off     with Show people, Show tags & receivers and Live Aboard off (or
 //           below Pro): atlas_aboard.js is never fetched and nothing is read
 //   alone   the map alone on the flat map: zoomed in past the whole house the
 //           bars step aside (the stage covers the panel), ☰ / Escape / zooming
@@ -380,7 +380,8 @@ await tryCase("alone: the sidebar card goes alone from its own Zoom +, keeps it 
   view.zoom = 1; card({ view }).c._all().find(n => n.localName === "button" && n.getAttribute("title") === "Reset zoom").click();
   SCREEN.dropFlatScreen("atlas");
   check("alone: the sidebar card goes alone from its own Zoom +, keeps it on the next card, and Mapping's never does",
-    first.cls && first.zoom === 1.3 && first.anchorNext === "lv-alone-anchor" && second && !mapping.cls && mapping.anchors === 0, { first, second, mapping });
+    // Each Zoom + multiplies by views/pan_zoom.js ZOOM_STEP, 1.2 (T0389): three presses are 1.73.
+    first.cls && first.zoom === 1.73 && first.anchorNext === "lv-alone-anchor" && second && !mapping.cls && mapping.anchors === 0, { first, second, mapping });
 });
 
 await tryCase("alone: a zoom not by hand never hides the bars: the saved zoom after the first card, a preset, a floor's", async () => {
@@ -596,6 +597,27 @@ await tryCase("live: on the sidebar, one read serves both views at Overview's in
   const offReads = reads, offLayer = AB.liveLayer("atlas").state().length;
   check("live: on the sidebar, one read serves both views at Overview's interval, through the same reader; none while off",
     one === 1 && shared === 1 && next === 2 && offReads === 0 && offLayer === 0 && !!off.svg, { one, shared, next, offReads, offLayer });
+});
+await tryCase("live: a linked robot vacuum is read with people and tags off, below Pro, wherever the add-on reaches; never without it", async () => {
+  // The owner, 2026-11-24: the hold must always be possible. Robot Vacuum Import on: the snapshot is read for the robot
+  // alone; people and tags keep their Pro switches (test_robovac_card.py, T0389).
+  const ROBOT = { atlas_3d_people: false, atlas_3d_tags: false, vacuum_import_enabled: true };
+  const readsFor = async (h, tier, more = {}) => {
+    reads = 0; SCREEN.dropReads();
+    const now = Date.now, later = now() + 60000;
+    Date.now = () => later;                                       // past the last case's shared read
+    card({ house3d: h, tier, more }); await settle(); await sleep(5);
+    Date.now = now;
+    return reads;
+  };
+  const free = await readsFor(H3(false, ROBOT), "free");
+  const sale = await readsFor(H3(false, ROBOT), "free", { addonsOnSale: ["vacuum"] });   // the add-on on sale, not bought
+  const unlinked = await readsFor(H3(false, { ...ROBOT, vacuum_import_enabled: false }), "free");
+  // Below Pro with Show people and Show tags ticked: the robot's read draws neither.
+  const asked = await readsFor(H3(false, { ...ROBOT, atlas_3d_people: true, atlas_3d_tags: true }), "free");
+  const drawn = AB.liveLayer("atlas").state().map(i => i.key).filter(k => k !== "vacuum");
+  check("live: a linked robot vacuum is read with people and tags off, below Pro, wherever the add-on reaches; never without it",
+    free === 1 && sale === 0 && unlinked === 0 && asked === 1 && drawn.length === 0, { free, sale, unlinked, asked, drawn });
 });
 await tryCase("live: device codes hidden or zoomed out, a tag keeps its name drawn; hidden, the scanners' squares go too", async () => {
   SCREEN.dropReads();

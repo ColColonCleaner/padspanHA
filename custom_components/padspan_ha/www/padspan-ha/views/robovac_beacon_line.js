@@ -86,7 +86,7 @@ export function statusLine(kit, b, o){
   const wall = !!(o && o.wall);
   const box = kit.mk("div", "margin:2px 0 4px");
   box.setAttribute("data-robovac", r ? "beacon-reading" : "beacon-stuck");
-  box.appendChild(kit.mk("div", r ? "font-size:13px;font-weight:600;color:#5eead4" : kit.C.warn, r ? left(r.left_s, r.room) : stuckWords(k)));
+  box.appendChild(kit.mk("div", r ? "font-size:13px;font-weight:600;color:var(--ps-text-teal)" : kit.C.warn, r ? left(r.left_s, r.room) : stuckWords(k)));
   if (!wall) {
     const row = kit.mk("div", kit.C.row);
     const b1 = kit.button(r ? t("Skip this reading") : t("Resume"),

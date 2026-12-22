@@ -343,6 +343,8 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "ai_photos_enabled": True,            # Settings → AI: furniture (tags, receivers, people's figures) from a photo; on as it always was
     "atlas_3d_library": False,            # the shared furniture library
     "atlas_3d_weather": True,             # rain and snow in Live Aboard: follows Outdoor weather (atlas_weather_*), which must be on too
+    "atlas_3d_sun_follow": True,          # Live Aboard's light follows the real sun; off: a fixed sun at atlas_3d_sun_angle
+    "atlas_3d_sun_angle": 90,             # 0-90: the fixed sun's height above the horizon in degrees, 90 the zenith
     "atlas_3d_showcase": False,           # older switch (old backups, Bright): kept valid, decides nothing once atlas_3d_look is there
     "atlas_3d_look": "atlas",             # Live Aboard's look: "atlas" = the same as the Atlas (its Showcase theme, or the plain Atlas) | "own" | "studio" (its own colours, soft light and sky)
     "atlas_3d_contrast": False,           # stronger contrast in the 3D house's plain colours (views/view_tone.js CLASSIC_ROLLOFF); off = as it always was
@@ -387,6 +389,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     # "chosen" somebody pressed the switch | "" settings from before this, not looked at yet.
     "beacon_auto_by": "start",
     "beacon_auto_told": False,           # Calibration's one card about those points was answered: it never comes back
+    "receiver_beacons": False,           # each placed receiver's own iBeacon as a pin (receiver_beacons.py)
     "overview_persistent_pins": False,   # show away beacons at last known position on overview map
     # 3D isometric view layout (Maps tab)
     "maps_iso_floor_gap":    200,   # px spacing between floors
@@ -750,6 +753,19 @@ def auto_points_restored(live: dict, data: dict) -> dict:
     return data
 
 
+def excluded_entities_stamp(data: dict) -> bool:
+    """The Atlas's list of entities that it leaves out was stored as atlas_ignored_entities until 2026-12-18 (T0389
+    A253); the screen calls it Excluded, so the key is atlas_excluded_entities now. A saved list moves to the new key
+    (never over one that is already there), and the old key goes. Called from async_load and from a restore (ws_backup).
+    Returns whether it changed anything."""
+    if "atlas_ignored_entities" not in data:
+        return False
+    old = data.pop("atlas_ignored_entities")
+    if not data.get("atlas_excluded_entities") and isinstance(old, list):
+        data["atlas_excluded_entities"] = old
+    return True
+
+
 def ai_plans_stamp(data: dict, loaded: Any) -> bool:
     """The AI map-building switch (ai_plans_enabled, 2026-11) on an upgrade:
     a home that had turned the stair finder on comes up with the master
@@ -855,6 +871,7 @@ class SettingsStore:
         # Points from pinned beacons: a house from before keeps its switch until its points are seen; a new one is off.
         if not (loaded is None and first_run):
             auto_points_before(self.data, loaded)
+        excluded_entities_stamp(self.data)
         # Vacation Mode spans are recorded from this code on. An install
         # that ran Vacation Mode before has unrecorded ones in the recorder
         # until now (vacation_mode.py learned_pattern, round 6).

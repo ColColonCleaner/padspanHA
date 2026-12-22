@@ -302,9 +302,12 @@ export function shownAt(type, shown){
   if (shown !== "ajar") return 1;
   return ["overhead", "rollup", "tiltup"].includes(type) ? LIFT_AJAR : ["sliding", "barn", "pocket", "bifold"].includes(type) ? 0.5 : 1;
 }
-/** A panel's colour, by what it is. */
+/** A panel's colour, by what it is, or the door's own colour (its `color`, #rrggbb, Projects T0389 A223) on
+ *  each panel but glass. */
 export const PANEL_COLOURS = { leaf: "#8b6a4f", fold: "#a07e60", panel: "#8b6a4f", fixed: "#8b6a4f", glass: "#bcd9ea",
                                section: "#c3c9d0", curtain: "#b4bcc4", drum: "#8f969d", gate: "#6d5a48" };
-export const panelColour = (p) => (p.glass ? PANEL_COLOURS.glass : PANEL_COLOURS[p.kind] || PANEL_COLOURS.panel);
+export const DOOR_COLOUR = /^#[0-9a-fA-F]{6}$/;
+export const panelColour = (p, own = null) => (p.glass ? PANEL_COLOURS.glass
+  : typeof own === "string" && DOOR_COLOUR.test(own) ? own.toLowerCase() : PANEL_COLOURS[p.kind] || PANEL_COLOURS.panel);
 /** Doors that lift or roll take longer to move than one that swings (ms). */
 export const moveMs = (type) => (["overhead", "rollup", "tiltup"].includes(type) ? 2500 : ["sliding", "barn", "pocket", "bifold"].includes(type) ? 1000 : 650);

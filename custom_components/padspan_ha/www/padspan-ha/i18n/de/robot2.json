@@ -179,7 +179,6 @@
 "Count it less": "Weniger zählen",
 "Delete it": "Löschen",
 "Cleanup": "Aufräumen",
-"Points in your older calibration that the robovac's readings keep contradicting, and receivers whose place on the map is worth a look. Nothing changes unless you choose it.": "Punkte deiner älteren Kalibrierung, denen die Messungen des Saugroboters immer wieder widersprechen, und Empfänger, deren Platz auf der Karte einen Blick wert ist. Nichts ändert sich, solange du es nicht wählst.",
 "Review suspected bad points": "Verdächtige Punkte prüfen",
 "The list could not be worked out. Try again.": "Die Liste ließ sich nicht erstellen. Versuch es noch einmal.",
 "Working out the list…": "Liste wird erstellt…",
@@ -207,6 +206,7 @@
 "Fingerprints: of the robovac's {n} readings near it, {b} are matched within 1.5 m now, and {a} with this change.": "Fingerabdrücke: Von den {n} Messungen des Saugroboters in der Nähe werden jetzt {b} auf 1,5 m genau zugeordnet, mit dieser Änderung {a}.",
 "These {n} points are deleted from calibration.": {"one": "Dieser Punkt wird aus der Kalibrierung gelöscht.", "other": "Diese {n} Punkte werden aus der Kalibrierung gelöscht."},
 "{n} points from this spot": {"one": "1 Punkt von dieser Stelle", "other": "{n} Punkte von dieser Stelle"},
+"Go ahead": "Fortfahren",
 "It needs the robovac's live position: Mapping → Layout → Import from a robovac.": "Es braucht die Live-Position des Saugroboters: Karten → Aufteilung → Import from a robovac.",
 "It needs the tag on the robovac named, below.": "Es braucht den Tag auf dem Saugroboter, unten angegeben.",
 "The robovac's map shows no dock: import its map again while it sits on its dock.": "Die Karte des Saugroboters zeigt keine Station: importiere seine Karte erneut, während er in seiner Station steht.",
@@ -334,5 +334,7 @@
 "{n} held back by an earlier version": {"one": "1 von einer früheren Version zurückgehalten", "other": "{n} von einer früheren Version zurückgehalten"},
 "Nothing more from that clean can be added now.": "Von dieser Reinigung lässt sich jetzt nichts mehr hinzufügen.",
 "Add them": "Hinzufügen",
-"{n} from a clean you said had lost its tag": {"one": "1 aus einer Reinigung, bei der du sagtest, der Tag sei abgefallen", "other": "{n} aus einer Reinigung, bei der du sagtest, der Tag sei abgefallen"}
+"{n} from a clean you said had lost its tag": {"one": "1 aus einer Reinigung, bei der du sagtest, der Tag sei abgefallen", "other": "{n} aus einer Reinigung, bei der du sagtest, der Tag sei abgefallen"},
+"Points in your older calibration that your robovac's readings keep contradicting, and receivers whose place on the map is worth a look. Nothing changes unless you choose it.": "Punkte deiner älteren Kalibrierung, denen die Messungen des Saugroboters immer wieder widersprechen, und Empfänger, deren Platz auf der Karte einen Blick wert ist. Nichts ändert sich, solange du es nicht wählst.",
+"Nothing can be checked yet: the check compares your calibration with a robovac's readings, and PadSpan has none.": "Noch nichts zu prüfen: Die Prüfung vergleicht deine Kalibrierung mit den Messungen eines Saugroboters, und PadSpan hat keine."
 }

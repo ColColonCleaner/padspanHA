@@ -760,7 +760,7 @@ VIEWS: frozenset[str] = frozenset({
 })
 SUBTABS: dict[str, frozenset[str]] = {
     "bluetooth": frozenset({"visualization", "monitor", "scanners", "irk_panel", "esphome_configs"}),
-    "maps": frozenset({"library", "upload", "edit", "stack", "rooms", "lights", "export", "help"}),
+    "maps": frozenset({"library", "upload", "edit", "stack", "rooms", "lights", "excluded", "export", "help"}),
 }
 TAB_EVENTS: frozenset[str] = frozenset(
     {f"tab:{v}" for v in VIEWS} | {f"tab:{v}/{s}" for v, subs in SUBTABS.items() for s in subs}
@@ -794,6 +794,15 @@ UI_ERROR_HELPERS: frozenset[str] = frozenset({
     "aged_points",                                  # calibration points taken with other receivers (2026-12-14)
     "switched_off",                                 # the reminder that a receiver switched off in PadSpan still works
     "marker_groups",                                # markers that would touch drawn as one group (the maps, 2026-12-14)
+    "ask",                                          # the panel's own yes/no and text questions (T0389)
+    "cal_points",                                   # the rows of Calibration's points list (T0389)
+    "map_marks",                                    # the pin colours that every map shares (T0389)
+    "tx_strength_ui",                               # each device's and type's strength at 1m (T0389)
+    "pin_height_ui",                                # a pinned beacon's height above its floor (T0389)
+    "colour_tokens",                                # the colour tokens on the document's root (T0389)
+    "parts",                                        # a page as parts, each drawn again on its own (T0389)
+    "readings",                                     # a collection's receivers, strongest first (T0389)
+    "geom",                                         # the plan geometry, one inPoly and one clamp (T0389)
     "cleanup_card",                                 # the Cleanup card, on the robot's card and in Calibration (2026-12-11)
     "screens_card", "screens_client",               # Open screens (screens.py): Settings' card, and the page as a screen
     "pdf_plan",                                     # a PDF floor plan drawn as a picture for Mapping → Upload (vendor/pdfjs)
@@ -807,6 +816,7 @@ UI_ERROR_HELPERS: frozenset[str] = frozenset({
     "scan_rooms",                                   # the scanned rooms a plan's correction learns from, their ticks and disagreement
     "room_snap",                                    # drawing rooms in Edit and Layout: corners that land, Straighten edges
     "person_home", "room_spot",                     # one rule for "is this person home"; where a room-only device stands
+    "obj_model", "live_aboard_models",              # Sweet Home 3D library models in Live Aboard (T0389 A225)
     "plan_measure", "scale_nudge",                  # the hand measurement (the helper's and the upload's "Set this plan's scale now")
     "atlas_weather", "fabric_compass", "live_aboard", "live_aboard_draft", "live_aboard_edit", "live_aboard_furniture",
     "live_aboard_house", "live_aboard_library", "live_aboard_use",
@@ -819,6 +829,9 @@ UI_ERROR_HELPERS: frozenset[str] = frozenset({
     "calibration_walk",                             # Calibration's Walk a room tab (calibration_room_walk)
     "power_teams",                                  # Settings → Atlas → Power teams (power_team.py)
     "lights_follow",                                # Settings → Tracking → Lights follow people (lights_follow.py)
+    "phone_card",                                   # Settings → Phone Tracking: the Companion app phones (T0389)
+    "live_time", "data_table",                      # one age format with live ages, and one sortable table (T0389)
+    "util_html",                                    # the one HTML escape (T0389)
     "power_team_card",                              # a power team on the map: its card (the dimmer and its bulbs as one)
     "calibration_results",                          # Calibration's Results tab (the one it opens on)
     "live_aboard_pieces", "live_aboard_furnish",   # Live Aboard P2 Furnish
@@ -875,6 +888,7 @@ UI_ERROR_HELPERS: frozenset[str] = frozenset({
     "door_types",                                   # doors: which way one swings, its type, its panels (the flat Atlas and Live Aboard)
     "outdoor_space",                                # outdoor rooms by name, and an outdoor room's surface (every look)
     "atlas_heights",                                # Mapping's Height row and Heights list (Live Aboard's heights)
+    "unsaved",                                      # the browser's question before a reload throws a draft away
     "wall_scale", "wall_card",                      # wall screens: the scale, and Settings' Wall screens card
     "wall_mode",                                    # wall screens: what counts as one, the build check, wall mode itself
     "busy_times", "calibration_matrix", "editions", "evidence_diagram", "house_activity",
@@ -885,6 +899,8 @@ UI_ERROR_HELPERS: frozenset[str] = frozenset({
     "wled_tab_leds", "wled_tab_look", "wled_tab_presets", "wled_tab_settings",
     "wled_tab_sync", "wled_ui", "trial_offer", "release_notes", "pro_invite",
     "aboard_wizard",                                # the Live Aboard setup wizard (Settings, Mapping → Atlas builder)
+    "flat_projection",                              # 2D Map Mode: the Calibration maps drawn top-down
+    "side_by_side",                                 # a map beside its list on a wide panel (Calibration)
     "i18n",                                         # the panel's translations helper (t / tn)
     "status_dot",                                   # the top bar's status dot (what is wrong, from the live poll)
     "dialog_keys",                                  # Escape, Tab and the focus for the panel's cards, sheets and dialogs
@@ -1866,8 +1882,9 @@ ROBOT_CLEANUP_WORDS: tuple[str, ...] = ("point_kept", "point_less", "point_moved
 ROBOT_CLEANUP_EVENTS: frozenset[str] = frozenset(f"robot_cleanup:{w}" for w in ROBOT_CLEANUP_WORDS)
 # The radio model (fabric_refresh.py, 2026-12-11): which kind the house's own test chose when it was made again, at most
 # once a day each: none (the settings' numbers), a line per receiver as before, the visits' (radio_model.py) without or
-# with the robot's, or too few spots to test. Never a score, a place, a receiver or a beacon.
-RADIO_MODEL_WORDS: tuple[str, ...] = ("default", "lines", "visits", "visits_robot", "too_few")
+# with the robot's, each device's strength solved beside its place (tx_scale.py), the pinned beacons' (pin_tune.py,
+# adaptive learning on), or too few spots to test. Never a score, a place, a receiver or a beacon.
+RADIO_MODEL_WORDS: tuple[str, ...] = ("default", "lines", "visits", "visits_robot", "scale", "pins", "too_few")
 RADIO_MODEL_EVENTS: frozenset[str] = frozenset(f"radio_model:{w}" for w in RADIO_MODEL_WORDS)
 # The floor by more than the loudest receivers (floor_choice.py, 2026-12-14), only while it is on: what the house's own
 # test said of it, at most once a day each: clearly better, not, or too few spots to test. Never a score or a floor.

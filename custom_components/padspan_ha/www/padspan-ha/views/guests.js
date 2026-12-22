@@ -17,6 +17,7 @@
 const FOCUS = await import(`./focus.js${new URL(import.meta.url).search}`);
 // The panel's words in its language (views/i18n.js; English is the key): the whole page and the lend dialog.
 const { t, tn } = await import(`./i18n.js${new URL(import.meta.url).search}`);
+const { ask } = await import(`./ask.js${new URL(import.meta.url).search}`);
 const REFRESH_MS = 10000;
 const AMBER = "#fbbf24";
 
@@ -46,14 +47,14 @@ export function render(ctx) {
       el("div", { style: `font-weight:700;font-size:16px;color:${AMBER}` }, t("Guests")),
       ctx.helpers.helpBtn ? ctx.helpers.helpBtn("guest_tags") : null,
     ].filter(Boolean)),
-    el("div", { style: "font-size:12px;color:#94a3b8;margin-top:2px" },
+    el("div", { style: "font-size:12px;color:var(--ps-muted);margin-top:2px" },
       t("Lend a tag to a guest: see where they are, when they came and went, and be told when they go somewhere they shouldn't.")),
   ]));
   const content = el("div", {});
   root.appendChild(content);
   const gs = ctx.state._guests || (ctx.state._guests = { data: null, ts: 0 });
   if (gs.data) _draw(ctx, el, content, gs.data);
-  else content.appendChild(el("div", { style: "text-align:center;color:#94a3b8;padding:20px" }, t("Loading…")));
+  else content.appendChild(el("div", { style: "text-align:center;color:var(--ps-muted);padding:20px" }, t("Loading…")));
   if (!gs.data || Date.now() - gs.ts > REFRESH_MS) _load(ctx);
   return root;
 }
@@ -89,7 +90,7 @@ async function _call(ctx, msg, okText) {
 }
 
 const _card = (el, title, kids, color) => el("div", { class: "card", style: "margin-bottom:12px" + (color ? `;border-color:${color}55` : "") }, [
-  el("div", { style: "font-weight:700;font-size:13px;color:#94a3b8;text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px" }, title),
+  el("div", { style: "font-weight:700;font-size:13px;color:var(--ps-muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px" }, title),
   ...kids,
 ]);
 const _chip = (el, text, color) => el("span", { style: `display:inline-block;font-size:11px;padding:1px 8px;border-radius:999px;border:1px solid ${color}88;color:${color};background:${color}14;margin-left:6px` }, text);
@@ -104,7 +105,7 @@ function _draw(ctx, el, content, data) {
     ]));
     return;
   }
-  if (data.error) content.appendChild(el("div", { style: "color:#f87171;font-size:12px;margin-bottom:8px" }, t("Could not load: {why}", { why: data.error })));
+  if (data.error) content.appendChild(el("div", { style: "color:var(--ps-text-bad);font-size:12px;margin-bottom:8px" }, t("Could not load: {why}", { why: data.error })));
   const isAdmin = !!(ctx.hass && ctx.hass.user && ctx.hass.user.is_admin);
   const running = (data.sessions || []).filter(s => !s.ended);
   const done = (data.sessions || []).filter(s => s.ended);
@@ -117,16 +118,16 @@ function _draw(ctx, el, content, data) {
   // ── The tags ──────────────────────────────────────────────────────────
   const tagRows = (data.tags || []).map(g => {
     const lent = !!g.session;
-    return el("div", { style: "display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 0;border-top:1px solid #1b3526" }, [
+    return el("div", { style: "display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--ps-line)" }, [
       el("div", { style: "flex:1;min-width:180px" }, [
-        el("span", { style: "font-weight:600;color:#e2e8f0" }, g.label),
+        el("span", { style: "font-weight:600;color:var(--ps-text)" }, g.label),
         lent ? _chip(el, t("with {name}", { name: g.guest }), AMBER) : _chip(el, t("in the drawer"), "#94a3b8"),
         el("div", { class: "muted", style: "font-size:11px;margin-top:2px" },
           (g.present ? (g.room ? t("Heard now · {room}", { room: g.room }) : t("Heard now")) : t("Not heard now")) + ` · ${g.kind}`),
       ]),
       isAdmin && !lent ? el("button", { class: "btn inline primary", onclick: () => _lendModal(ctx, el, g) }, t("Lend to a guest")) : null,
       isAdmin && !lent ? el("button", { class: "btn inline", onclick: async () => {
-        if (confirm(t("Stop using {tag} as a guest tag? Its name and history stay; finished stays' reports are kept.", { tag: g.label }))) await _call(ctx, { type: "padspan_ha/guest_tag_unmark", pid: g.pid }, t("Removed from guest tags"));
+        if (await ask(ctx, { yes: t("Not a guest tag"), text: t("Stop using {tag} as a guest tag? Its name and history stay; finished stays' reports are kept.", { tag: g.label }) })) await _call(ctx, { type: "padspan_ha/guest_tag_unmark", pid: g.pid }, t("Removed from guest tags"));
       } }, t("Not a guest tag")) : null,
     ]);
   });
@@ -137,7 +138,7 @@ function _draw(ctx, el, content, data) {
       const sel = el("select", { class: "select", style: "width:auto;min-width:200px" });
       for (const c of cands) sel.appendChild(el("option", { value: c.key }, `${c.label}${c.room ? " (" + c.room + ")" : ""}`));
       addRow.push(el("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px" }, [
-        el("span", { style: "font-size:12px;color:#94a3b8" }, t("Use as a guest tag:")), sel,
+        el("span", { style: "font-size:12px;color:var(--ps-muted)" }, t("Use as a guest tag:")), sel,
         el("button", { class: "btn inline", onclick: () => _call(ctx, { type: "padspan_ha/guest_tag_mark", key: sel.value }, t("Added to guest tags")) }, t("Add")),
       ]));
     }
@@ -162,9 +163,9 @@ function _draw(ctx, el, content, data) {
 function _runningRow(ctx, el, s, isAdmin) {
   const sum = s.summary || {};
   const off = (s.opts && s.opts.off_limits) || [];
-  return el("div", { style: "padding:8px 0;border-top:1px solid #1b3526" }, [
+  return el("div", { style: "padding:8px 0;border-top:1px solid var(--ps-line)" }, [
     el("div", { style: "display:flex;align-items:center;gap:8px;flex-wrap:wrap" }, [
-      el("span", { style: "font-weight:700;color:#e2e8f0;font-size:14px" }, s.name),
+      el("span", { style: "font-weight:700;color:var(--ps-text);font-size:14px" }, s.name),
       _chip(el, s.tag || t("tag"), AMBER),
       s.present ? _chip(el, s.room ? t("in the {room}", { room: s.room }) : t("here"), "#52b788") : _chip(el, t("not heard now"), "#94a3b8"),
       s.room && off.includes(s.room) ? _chip(el, t("off-limits room"), "#f87171") : null,
@@ -176,7 +177,7 @@ function _runningRow(ctx, el, s, isAdmin) {
     _roomsLine(el, sum),
     el("div", { style: "display:flex;gap:8px;flex-wrap:wrap;margin-top:6px" }, [
       isAdmin ? el("button", { class: "btn inline primary", onclick: async () => {
-        if (confirm(t("{name}'s tag is back? This ends the stay and keeps its report.", { name: s.name }))) await _call(ctx, { type: "padspan_ha/guest_session_end", session: s.id }, t("Stay ended — tag back in the drawer"));
+        if (await ask(ctx, { yes: t("Tag returned"), text: t("{name}'s tag is back? This ends the stay and keeps its report.", { name: s.name }) })) await _call(ctx, { type: "padspan_ha/guest_session_end", session: s.id }, t("Stay ended — tag back in the drawer"));
       } }, t("Tag returned")) : null,
       isAdmin ? el("button", { class: "btn inline", onclick: () => _lendModal(ctx, el, { pid: s.pid, label: s.tag }, s) }, t("Change")) : null,
       el("button", { class: "btn inline", onclick: () => _toTraceback(ctx, s) }, t("Traceback")),
@@ -195,8 +196,8 @@ function _report(ctx, el, s, isAdmin) {
   const sum = s.summary || {};
   const how = { manual: t("tag returned"), scheduled: t("ended at its planned time"), stale: t("ended after a week unheard") }[s.end_how] || t("ended");
   const offs = sum.off_limits || [];
-  return el("details", { style: "padding:6px 0;border-top:1px solid #1b3526" }, [
-    el("summary", { style: "cursor:pointer;font-size:13px;color:#e2e8f0" }, [
+  return el("details", { style: "padding:6px 0;border-top:1px solid var(--ps-line)" }, [
+    el("summary", { style: "cursor:pointer;font-size:13px;color:var(--ps-text)" }, [
       el("span", { style: "font-weight:600" }, s.name), " ", el("span", { class: "muted", style: "font-size:12px" },
         `· ${s.tag || t("tag")} · ${_when(s.start)} – ${_when(s.ended)} · ${_dur(sum.length_s)}`),
     ]),
@@ -204,12 +205,12 @@ function _report(ctx, el, s, isAdmin) {
       el("div", {}, [t("First in {when}", { when: _when(sum.first_in) }), t("last out {when}", { when: _when(sum.last_out) }),
         tn(sum.arrivals || 0, "{n} return", "{n} returns"), tn(sum.departures || 0, "{n} time out", "{n} times out"), how].join(" · ")),
       _roomsLine(el, sum),
-      offs.length ? el("div", { style: "color:#fca5a5" }, t("Off-limits visits:") + " " + offs.map(([ts, r]) => `${r} (${_when(ts)})`).join(", ")) : null,
+      offs.length ? el("div", { style: "color:var(--ps-text-rose)" }, t("Off-limits visits:") + " " + offs.map(([ts, r]) => `${r} (${_when(ts)})`).join(", ")) : null,
       el("div", { class: "muted" }, tn(sum.notices || 0, "{n} notice sent", "{n} notices sent")),
       el("div", { style: "display:flex;gap:8px;margin-top:6px" }, [
         el("button", { class: "btn inline", onclick: () => _toTraceback(ctx, s) }, t("Traceback")),
         isAdmin ? el("button", { class: "btn inline", onclick: async () => {
-          if (confirm(t("Delete {name}'s stay now, name and report?", { name: s.name }))) await _call(ctx, { type: "padspan_ha/guest_session_forget", session: s.id }, t("Stay deleted"));
+          if (await ask(ctx, { danger: true, yes: t("Forget"), text: t("Delete {name}'s stay now, name and report?", { name: s.name }) })) await _call(ctx, { type: "padspan_ha/guest_session_forget", session: s.id }, t("Stay deleted"));
         } }, t("Forget")) : null,
       ]),
     ]),
@@ -228,7 +229,7 @@ function _toTraceback(ctx, s) {
 function _lendModal(ctx, el, tag, existing) {
   const o = (existing && existing.opts) || { notify_arrive: true, notify_leave: true };
   const body = el("div", { style: "display:flex;flex-direction:column;gap:12px;min-width:min(90vw,460px)" });
-  const lbl = (s) => el("div", { style: "font-size:12px;color:#94a3b8;margin-bottom:4px" }, s);
+  const lbl = (s) => el("div", { style: "font-size:12px;color:var(--ps-muted);margin-bottom:4px" }, s);
   const input = (type, val, ph) => { const i = document.createElement("input"); i.type = type; i.className = "select"; i.style.cssText = "width:100%;box-sizing:border-box"; if (val) i.value = val; if (ph) i.placeholder = ph; return i; };
   const name = input("text", existing ? existing.name : "", t("Guest's name"));
   name.maxLength = 60;
@@ -247,12 +248,12 @@ function _lendModal(ctx, el, tag, existing) {
   for (const a of areas) {
     const c = document.createElement("input"); c.type = "checkbox"; c.checked = offSet.has(a); c.value = a;
     offChecks.push(c);
-    offBox.appendChild(el("label", { style: "font-size:12px;color:#e2e8f0;display:flex;gap:4px;align-items:center" }, [c, a]));
+    offBox.appendChild(el("label", { style: "font-size:12px;color:var(--ps-text);display:flex;gap:4px;align-items:center" }, [c, a]));
   }
   body.appendChild(el("div", {}, [lbl(t("Rooms they shouldn't go into (you're told if they're there for half a minute)")),
     areas.length ? offBox : el("div", { class: "muted", style: "font-size:12px" }, t("No rooms in Home Assistant yet."))]));
 
-  const check = (on, text) => { const c = document.createElement("input"); c.type = "checkbox"; c.checked = !!on; return [c, el("label", { style: "font-size:13px;color:#e2e8f0;display:flex;gap:6px;align-items:center" }, [c, text])]; };
+  const check = (on, text) => { const c = document.createElement("input"); c.type = "checkbox"; c.checked = !!on; return [c, el("label", { style: "font-size:13px;color:var(--ps-text);display:flex;gap:6px;align-items:center" }, [c, text])]; };
   const [arr, arrL] = check(o.notify_arrive, t("Tell me when they arrive"));
   const [lv, lvL] = check(o.notify_leave, t("Tell me when they leave"));
   const [home, homeL] = check(o.counts_home, t("Staying here (a house-sitter): counts as someone home for Vacation Mode"));
@@ -282,7 +283,7 @@ function _lendModal(ctx, el, tag, existing) {
   body.appendChild(el("div", {}, [lbl(t("Quiet hours (no arrive/leave notices then; off-limits ones still come)")),
     el("div", { style: "display:flex;gap:8px;align-items:center" }, [qFrom, el("span", { class: "muted" }, t("to")), qTo])]));
 
-  const status = el("div", { style: "font-size:12px;color:#f87171;min-height:16px" }, "");
+  const status = el("div", { style: "font-size:12px;color:var(--ps-text-bad);min-height:16px" }, "");
   const go = el("button", { class: "btn primary", onclick: async () => {
     const nm = name.value.trim();
     if (!nm) { status.textContent = t("A name is needed."); return; }

@@ -27,23 +27,42 @@ import hashlib
 import logging
 import math
 import os
+import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any
 
+import numpy as np
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.storage import Store
 
 from .const import CALIBRATION_STORE_KEY, DATA_SETTINGS, DOMAIN
 from .safe_store import async_load_readable, wrap_store
 from .random_forest import MISSING_RSSI, RandomForestLocator
+from .rf_process import TrainingFailed, train_in_process
 from .quiet_errors import note as _quiet_error
+from .solve_geometry import room_from_geometry
+from .receiver_beacons import own_receivers
 
 _LOGGER = logging.getLogger(__name__)
+
+
+async def train_in_executor(hass, points, excluded) -> RandomForestLocator:
+    """The forest trained in Home Assistant's executor. The store trains in a child process (rf_process.py), because
+    a pure-Python training in an executor thread stopped Home Assistant for minutes (T0389, T0395). Tests of the
+    training's scheduling use this one, so that each training runs at once and can be counted."""
+    rf = RandomForestLocator()
+    await hass.async_add_executor_job(rf.train, points, excluded)
+    return rf
 
 GRID_N = 10           # 10×10 coverage grid per floor map
 SIGMA_CELLS = 1.8     # Gaussian sigma in grid-cell units (~20% of map width)
 KNN_K = 3             # k for k-NN fingerprint matching
+# A neighbour's weight falls with this power of its RMS distance in dB (knn_weight), so a spot that matches clearly
+# best holds the place. On two capture sessions of the owner's house (Projects T0389 A195), 92% to 94% of the pinned
+# devices' 60 s medians fell under 1 m with 8, and 43% to 46% with the earlier power of 1. With each device's own
+# points left out, the share stayed at 20% to 24% for every power.
+KNN_WEIGHT_POWER = 8.0
 MIN_SCANNER_SAMPLES = 3   # scanner readings below this are dropped from a stored point
 HIGH_STD_DBM = 8.0        # per-scanner std above this is flagged (not rejected)
 BEACON_TUNE_SOURCE = "beacon_tune"  # source on points Beacon Tune saved (hard relocation replaces only these)
@@ -55,31 +74,140 @@ BEACON_TUNE_SOURCE = "beacon_tune"  # source on points Beacon Tune saved (hard r
 MISSING_SCANNER_PENALTY_DB = 12.0
 _LOO_CACHE_MAX = 8        # leave-one-out answers kept (the house's, each plan's)
 
-# Who made a point, from its label (the owner, 2026-11-24: robot points are
-# automatic, not hand-placed). A pinned beacon's automatic points read
-# "[auto] …" (presence_coordinator); a robot vacuum run's "[robot] <run> …"
-# (vacuum_run.py). Both are PadSpan's, not the owner's own. Only the beacon's
-# are housekeeping's to cap, prune or replace: a run's points leave through
-# that run's Undo and nothing else.
-AUTO_LABEL = "[auto]"
-ROBOT_LABEL = "[robot]"
+# Who made a point, from its label: point_labels.py, which the radio model's remake reads in its own process without
+# Home Assistant (Projects T0389). Handed on here under the same names.
+from .point_labels import AUTO_LABEL, ROBOT_LABEL, is_beacon_auto_point, is_owner_point, is_robot_point  # noqa: E402,F401
 ROBOT_SHARE_MIN = 1e-3      # the least a robot visit in a spot group weighs (vacuum_use.SHARE_MIN)
 
 
-def is_owner_point(label: Any) -> bool:
-    """A point the owner collected: neither a pinned beacon's [auto] nor a robot run's [robot]."""
-    s = str(label or "")
-    return not (s.startswith(AUTO_LABEL) or s.startswith(ROBOT_LABEL))
+@dataclass(frozen=True)
+class FingerprintMatrix:
+    """The points' fingerprints as one matrix, for the match in numpy (T0389).
+    index: receiver -> column. values[i, c]: point i's RSSI at receiver c. heard[i, c]: point i has that receiver.
+    counts[i]: how many receivers point i has. own: (row, receiver) for each row that is a receiver's own beacon,
+    which that receiver never hears, so it is never missing there (T0389 A228)."""
+    index: dict[str, int]
+    values: np.ndarray
+    heard: np.ndarray
+    counts: np.ndarray
+    own: tuple = ()
 
 
-def is_robot_point(label: Any) -> bool:
-    """A robot vacuum run's point: an exact spot, the robot's own (vacuum_findings.py reads only these)."""
-    return str(label or "").startswith(ROBOT_LABEL)
+def fingerprint_matrix(fps: list[dict[str, float]], keys: list[Any] | None = None) -> FingerprintMatrix:
+    """The matrix of these fingerprints ({receiver: RSSI} each). keys: each row's device key, where known, so that a
+    receiver's own beacon row knows its receiver (receiver_beacons.own_receivers)."""
+    index = {s: c for c, s in enumerate(sorted({s for fp in fps for s in fp}))}
+    values = np.zeros((len(fps), len(index)))
+    heard = np.zeros((len(fps), len(index)), dtype=bool)
+    for r, fp in enumerate(fps):
+        for s, v in fp.items():
+            values[r, index[s]] = v
+            heard[r, index[s]] = True
+    own = tuple((r, s) for r, s in enumerate(own_receivers(keys, index)) if s) if keys else ()
+    return FingerprintMatrix(index, values, heard, heard.sum(axis=1), own)
 
 
-def is_beacon_auto_point(label: Any) -> bool:
-    """A pinned beacon's own automatic point: the only kind its caps and prunes may remove."""
-    return str(label or "").startswith(AUTO_LABEL)
+def knn_weight(dist_sq: float, point_weight: float = 1.0) -> float:
+    """A neighbour's weight in the match's floor vote and centroid: its point weight over its RMS distance in dB to the
+    power KNN_WEIGHT_POWER. dist_sq is fp_distances' mean squared difference in dB."""
+    return point_weight / (max(float(dist_sq), 0.0) ** (KNN_WEIGHT_POWER / 2.0) + 1e-3)
+
+
+def mapped_floor_bases(store: Any) -> dict[str, float] | None:
+    """{floor id: base elevation in metres} for each floor that has a map (a fabric floor with rooms), or None when
+    the store has no house model or no floor has a map yet. The match works in this frame (Projects T0389 A199)."""
+    model = getattr(store, "_model", None)
+    if model is None:
+        return None
+    try:
+        bases = model.floor_base_elevations_m() or {}
+        fabric = getattr(model, "fabric", None)
+        status = fabric.floors_status() if fabric is not None else {}
+    except Exception:  # noqa: BLE001 - a model mid-load: the match then works with no floor frame
+        _quiet_error("calibration_store:mapped_floor_bases")
+        return None
+    mapped = {str(f) for f, st in (status or {}).items() if isinstance(st, dict) and st.get("rooms")}
+    if not mapped:
+        return None
+    return {f: float(bases.get(f, 0.0) or 0.0) for f in mapped}
+
+
+def mapped_floor_rooms(store: Any, floors: Any) -> dict[str, list[dict[str, Any]]]:
+    """{floor id: [room geometry, ...]} for the given floors, from the house model's rooms; empty with no model."""
+    model = getattr(store, "_model", None)
+    if model is None or not hasattr(model, "room_geometry_m"):
+        return {}
+    try:
+        geometry = model.room_geometry_m() or {}
+    except Exception:  # noqa: BLE001 - a model mid-load: the floor then comes from the height alone
+        _quiet_error("calibration_store:mapped_floor_rooms")
+        return {}
+    out: dict[str, list[dict[str, Any]]] = {}
+    for geo in geometry.values():
+        if isinstance(geo, dict) and str(geo.get("floor_id") or "") in floors:
+            out.setdefault(str(geo["floor_id"]), []).append(geo)
+    return out
+
+
+def place_floor(bases: dict[str, float], weights: dict[str, float], abs_z: float, x: float, y: float,
+                rooms: dict[str, list[dict[str, Any]]]) -> tuple[str, float]:
+    """The floor of a 3D place, and that floor's base (Projects T0389 A205).
+
+    The floors whose rooms hold the place's x and y come first: a place beyond the house's walls is on the floor that
+    the yard's rooms are on, whatever its height, since a lot's base can lie only a few cm under an indoor floor's.
+    Among those floors, or among every floor when no room holds the place, the height decides: the highest base at or
+    below it, else the lowest base. Among floors at one base, the one with the most neighbour weight."""
+    held =[f for f in bases if f in rooms and room_from_geometry(
+        {str(i): g for i, g in enumerate(rooms[f])}, x, y, f)]
+    pool = held or list(bases)
+    below = [bases[f] for f in pool if bases[f] <= abs_z + 1e-9]
+    base = max(below) if below else min(bases[f] for f in pool)
+    storey = [f for f in pool if bases[f] == base]
+    return max(storey, key=lambda f: (weights.get(f, 0.0), f)), base
+
+
+def carry_height_m(store: Any) -> float:
+    """The assumed device height above its floor (setting assumed_device_height_m), for a point that holds none."""
+    try:
+        st = store.hass.data.get(DOMAIN, {}).get(DATA_SETTINGS)
+        if st:
+            return max(0.0, min(3.0, float(st.data.get("assumed_device_height_m", 1.0))))
+    except Exception:  # noqa: BLE001 - a stand-in store with no hass: the default height
+        _quiet_error("calibration_store:carry_height")
+    return 1.0
+
+
+def fp_distances(fpm: FingerprintMatrix, query: dict[str, float],
+                 symmetric: bool = True) -> tuple[np.ndarray, np.ndarray]:
+    """Each point's distance from the query, and the receivers they share; inf where they share none.
+
+    The match's metric: both vectors mean-centred over the receivers they share (TX-invariance: a tag whose TX power
+    differs from the calibration device is offset by a near-constant on every receiver, and centring removes it), the
+    mean squared difference of what is left, and an absolute MISSING_SCANNER_PENALTY_DB for each receiver only one
+    side has, all over the receivers of either side. symmetric: the point's own extra receivers count too, as the live
+    match counts them (else only the query's, as the leave-one-out did)."""
+    n = fpm.values.shape[0]
+    q = np.zeros(len(fpm.index))
+    qh = np.zeros(len(fpm.index), dtype=bool)
+    for s, v in query.items():
+        c = fpm.index.get(s)
+        if c is not None:
+            q[c] = v
+            qh[c] = True
+    shared = fpm.heard & qh
+    n_shared = shared.sum(axis=1)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        q_mean = (shared * q).sum(axis=1) / n_shared
+        p_mean = (shared * fpm.values).sum(axis=1) / n_shared
+        resid = (q[None, :] - q_mean[:, None]) - (fpm.values - p_mean[:, None])
+        sq_sum = (np.where(shared, resid, 0.0) ** 2).sum(axis=1)
+        missing = (len(query) - n_shared) + ((fpm.counts - n_shared) if symmetric else 0)
+        if fpm.own:
+            # A receiver's own beacon is never heard by that receiver: the query hearing it is no gap on that row.
+            missing = missing - np.bincount(np.array([r for r, s in fpm.own if s in query], dtype=np.int64), minlength=n)
+        dist = (sq_sum + missing * MISSING_SCANNER_PENALTY_DB ** 2) / (n_shared + missing)
+    dist = np.where(n_shared > 0, dist, np.inf) if n else dist
+    return dist, n_shared
 
 
 def _loo_cache_key(pts: list[dict[str, Any]], fps: list[dict[str, float]]) -> bytes:
@@ -223,6 +351,15 @@ class CalibrationStore:
     _rf_changes = 0
     _rf_trained_at = -1     # never trained: out of date until it is
     _rf_task = None         # asyncio.Task | None
+    # The background trainings start at least this far apart (T0389). The automatic points of 26 pinned beacons came
+    # about every 23 s, and each made the forest out of date, so it trained without a pause: pure Python, holding
+    # the interpreter's lock, and Home Assistant's watchdog restarted it 6 times in 2 hours. The forest learns the
+    # newest points within this gap. The retrain button and the first training after a start are not held.
+    _rf_gap_s = 600.0
+    # How the forest trains: in a child process (rf_process.py), so that it holds no lock in Home Assistant.
+    _rf_trainer = staticmethod(train_in_process)
+    _rf_last_start = float("-inf")   # time.monotonic() of the last background training's start
+    _rf_running = 0         # trainings in progress now (the retrain button can overlap a background one)
 
     def __init__(self, hass: HomeAssistant) -> None:
         self.hass = hass
@@ -1075,10 +1212,10 @@ class CalibrationStore:
         radio = self.data.get("radio")
         if not isinstance(radio, dict) or radio.get("why") == "too_few" and not radio.get("rx"):
             return None
-        if radio.get("kind") == "default":
+        if radio.get("kind") in ("default", "scale"):   # "scale": the settings' numbers, each device's strength solved
             return {}
         rx, house = radio.get("rx"), radio.get("house")
-        if radio.get("kind") not in ("visits", "visits_robot") or not isinstance(rx, dict) or not isinstance(house, (int, float)):
+        if radio.get("kind") not in ("visits", "visits_robot", "pins") or not isinstance(rx, dict) or not isinstance(house, (int, float)):
             return None
         return {src: {"rssi_1m": round(house + v[0], 1), "n": float(v[1]), "points": int(v[2]), "r_squared": float(v[3])}
                 for src, v in rx.items() if isinstance(v, (list, tuple)) and len(v) >= 4}
@@ -1244,6 +1381,22 @@ class CalibrationStore:
         missing = max(0, len(query_rssi) - len(shared)) + max(0, len(fp) - len(shared))
         return (sq_sum + missing * MISSING_SCANNER_PENALTY_DB ** 2) / (len(shared) + missing), len(shared)
 
+    def _fp_matrix(self, pts: list[dict[str, Any]], excluded: frozenset[str],
+                   source: list[dict[str, Any]] | None = None) -> FingerprintMatrix:
+        """These points' fingerprint matrix. source: the stored match view they were taken from, when they were; the
+        matrix is then kept until that view object or the masked receivers change (match_points makes a new list when
+        the points change). Called through the class (CalibrationStore._fp_matrix(self, ...)), so a stand-in store
+        such as heldout._HeldIn takes it too."""
+        keys = [p.get("device_id") for p in pts]
+        if source is None:
+            return fingerprint_matrix([self._readings_to_map(p, excluded) for p in pts], keys)
+        key = (id(source), len(source), excluded)
+        held = getattr(self, "_fpm_kept", None)
+        if held is None or held[0] != key or held[1] is not source:
+            held = self._fpm_kept = (key, source,
+                                     fingerprint_matrix([self._readings_to_map(p, excluded) for p in pts], keys))
+        return held[2]
+
     def knn_locate(
         self,
         query_rssi: dict[str, float],
@@ -1269,6 +1422,9 @@ class CalibrationStore:
         # Metres only, and therefore map-independent: every point lives in
         # one coordinate space, so there is nothing to filter by photo.
         work_pts = [p for p in pts if p.get("x_m") is not None]
+        # One 3D frame (T0389 A199): only the floors that have a map take part, each at its base elevation. With no
+        # house model or no map yet, every floor sits at 0 and every point takes part.
+        _bases = mapped_floor_bases(self)
 
         if not work_pts or not query_rssi:
             return None
@@ -1281,46 +1437,61 @@ class CalibrationStore:
             if not query_rssi:
                 return None
 
-        scored: list[tuple[float, int, dict[str, Any]]] = []
-        for pt in work_pts:
-            near = CalibrationStore.match_distance(query_rssi, self._readings_to_map(pt, _excluded))
-            if near is not None:
-                scored.append((near[0], near[1], pt))
-
-        if not scored:
+        # Every point's distance at once, in numpy (T0389): the same metric, fp_distances below. The fingerprint
+        # matrix is kept until the points or the masked scanners change.
+        fpm = CalibrationStore._fp_matrix(self, work_pts, _excluded, source=pts if points is None else None)
+        dist, n_shared = fp_distances(fpm, query_rssi)
+        if _bases is not None:
+            # A point on a floor with no map takes no part. The kept matrix still holds it, so its distance goes.
+            unmapped = np.array([str(p.get("floor_id") or "") not in _bases for p in work_pts], dtype=bool)
+            if unmapped.any():
+                dist = np.where(unmapped, np.inf, dist)
+        # The stable sort puts every non-finite distance after the finite ones, so the first k of the finite ones are
+        # its first k entries: the same order as filtering every point in Python, which took most of a match's time
+        # at the hundreds of matches of each presence poll (T0389 A188).
+        n_finite = int(np.isfinite(dist).sum())
+        order = [int(i) for i in np.argsort(dist, kind="stable")[: min(n_finite, max(k, 1))]]
+        if not order:
             return None
-
-        scored.sort(key=lambda t: t[0])
+        scored: list[tuple[float, int, dict[str, Any]]] = [
+            (float(dist[i]), int(n_shared[i]), work_pts[i]) for i in order[: max(k, 1)]]
         top_k = scored[: k]
 
         if True:
-            # ── Metre-space centroid ──────────────────────────────────────
-            # All points share one coordinate space; group by floor_id.
+            # ── One 3D place (T0389 A199) ─────────────────────────────────
+            # The k nearest points from the whole house, with no floor vote: their weighted mean x, y and absolute
+            # height. A point's height is its floor's base plus its own device height, or the carry height. The
+            # place's floor comes from place_floor: the floors whose rooms hold its x and y, then the height (T0389
+            # A205). z_m is the height above that floor, never below 0.
+            carry = carry_height_m(self)
             floor_weights: dict[str, float] = {}
-            for dist_sq, _n_shared, pt in top_k:
-                pw = float(pt.get("weight") or 1.0)
-                w = pw / (math.sqrt(dist_sq) + 1e-3)
-                fl = pt.get("floor_id", "")
-                if fl:
-                    floor_weights[fl] = floor_weights.get(fl, 0.0) + w
-            best_floor = max(floor_weights, key=lambda f: floor_weights[f]) if floor_weights else ""
-
             total_w = 0.0
-            wx_m, wy_m = 0.0, 0.0
+            wx_m, wy_m, wz_m = 0.0, 0.0, 0.0
             for dist_sq, _n_shared, pt in top_k:
-                if best_floor and pt.get("floor_id", "") != best_floor:
-                    continue
-                pw = float(pt.get("weight") or 1.0)
-                w = pw / (math.sqrt(dist_sq) + 1e-3)
+                w = knn_weight(dist_sq, float(pt.get("weight") or 1.0))
+                fl = str(pt.get("floor_id") or "")
+                h = pt.get("device_height_m")
+                h = float(h) if isinstance(h, (int, float)) and not isinstance(h, bool) else carry
                 wx_m += w * float(pt["x_m"])
                 wy_m += w * float(pt["y_m"])
+                wz_m += w * (float((_bases or {}).get(fl, 0.0)) + h)
                 total_w += w
+                if fl:
+                    floor_weights[fl] = floor_weights.get(fl, 0.0) + w
 
             if total_w < 1e-10:
                 return None
-
+            abs_z = wz_m / total_w
             rx_m = wx_m / total_w
             ry_m = wy_m / total_w
+            if _bases:
+                best_floor, base = place_floor(_bases, floor_weights, abs_z, rx_m, ry_m,
+                                               mapped_floor_rooms(self, _bases))
+            else:
+                base = 0.0
+                best_floor = max(floor_weights, key=lambda f: floor_weights[f]) if floor_weights else ""
+            # A place never stands under its floor: outdoor neighbours pulled toward indoor heights read as the floor.
+            rz_m = max(0.0, abs_z - base)
 
         # Confidence — computed from RSSI space.
         # scored[0][0] is already the per-scanner mean squared error; coverage
@@ -1371,6 +1542,7 @@ class CalibrationStore:
         return {
             "x_m": round(rx_m, 3),
             "y_m": round(ry_m, 3),
+            "z_m": round(rz_m, 3),          # the height above floor_id's base
             "floor_id": best_floor,
             "confidence": confidence,
             "nearest_room": nearest_room,
@@ -1413,9 +1585,16 @@ class CalibrationStore:
         # not something to regress a position from.
         metre_pts = [p for p in pts if p.get("x_m") is not None] if len(pts) >= 4 else []
         if len(metre_pts) >= 4:
-            await self.hass.async_add_executor_job(
-                rf.train, metre_pts, self.excluded_sources()
-            )
+            self._rf_running += 1
+            try:
+                rf = await self._rf_trainer(self.hass, metre_pts, self.excluded_sources())
+            except (TrainingFailed, asyncio.TimeoutError) as err:
+                # The previous forest stays, out of date, and positioning matches calibration points until one trains.
+                # No training in Home Assistant's own process in its place: that one stopped it for minutes.
+                _LOGGER.warning("PadSpan: the random forest did not train: %s", err or "it ran out of time")
+                return
+            finally:
+                self._rf_running -= 1
         # Two trainings can overlap (the retrain button during a background
         # one): an older one finishing last does not replace a newer one.
         if seen >= self._rf_trained_at:
@@ -1433,6 +1612,12 @@ class CalibrationStore:
 
     @property
     def rf_training(self) -> bool:
+        """A training runs now. A background task that waits out _rf_gap_s trains nothing, so it does not count:
+        the panel said "training" for up to 10 minutes while the task only waited (T0389, tests_ha)."""
+        return self._rf_running > 0
+
+    def _rf_task_alive(self) -> bool:
+        """The background task runs or waits: a change then needs no second task (_async_rf_background's loop)."""
         return self._rf_task is not None and not self._rf_task.done()
 
     @property
@@ -1458,13 +1643,14 @@ class CalibrationStore:
         background if the setting uses the forest and it is out of date. The
         coordinator matches calibration points (k-NN) until it is trained."""
         if self._active_algorithm() == "rf" and self.rf_stale:
+            self._rf_last_start = float("-inf")   # asked for now: no gap held (_rf_gap_s)
             self._rf_train_soon()
 
     def _rf_train_soon(self) -> None:
         # One training at a time: one already running sees the change when it
         # finishes and trains once more (_async_rf_background's loop), so
         # however many points arrive meanwhile there is at most one queued.
-        if not self.rf_training:
+        if not self._rf_task_alive():
             self._rf_task = self.hass.async_create_background_task(
                 self._async_rf_background(), "padspan_ha forest training")
 
@@ -1474,17 +1660,27 @@ class CalibrationStore:
             # the auto points right after it adds one.
             await asyncio.sleep(0)
             while self.rf_stale and self._active_algorithm() == "rf":
+                wait = self._rf_last_start + self._rf_gap_s - time.monotonic()
+                if wait > 0:
+                    await asyncio.sleep(wait)
+                    continue   # the setting or the points may have changed meanwhile
+                self._rf_last_start = time.monotonic()
                 await self._async_train_rf()
         except Exception as err:  # noqa: BLE001 - logged; positioning keeps k-NN
             _quiet_error("calibration_store:rf_background")
             _LOGGER.debug("Random Forest training failed: %s", err)
 
     async def async_rf_settled(self) -> None:
-        """With the "rf" setting: wait for the background training, and the
-        one queued after it. Shielded: whoever waits being cancelled does not
-        stop the training."""
-        if self.rf_training and self._active_algorithm() == "rf":
-            await asyncio.shield(self._rf_task)
+        """With the "rf" setting: the forest holds the latest points when this returns. It waits for a training
+        that runs, and trains the newest points itself when the background task only waits out its gap."""
+        if self._active_algorithm() != "rf":
+            return
+        # Waiting for the background task would also wait out its gap, up to _rf_gap_s (T0389): wait only for a
+        # training that runs, then train at once if points came since, as the retrain button does.
+        while self.rf_training:
+            await asyncio.sleep(0.05)
+        if self.rf_stale:
+            await self._async_train_rf()
 
     # ── Leave-one-out accuracy estimate ───────────────────────────────────────
 
@@ -1540,10 +1736,17 @@ class CalibrationStore:
     async def async_prepare_model(self) -> None:
         """Work out, in the executor, the leave-one-out answers compute_model
         asks for (each plan's and the whole house's), so that compute_model,
-        run on the event loop next, finds them kept."""
+        run on the event loop next, finds them kept. With the forest in use, its
+        out-of-bag answers, unless the forest is out of date (compute_model then
+        reports none)."""
+        pts = self.data.get("points", [])
+        if self._active_algorithm() == "rf":
+            if not self.rf_stale:
+                for mid in list({p["map_id"] for p in pts if p.get("map_id")}) + [None]:
+                    await self._async_rf_oob(mid)
+            return
         if self._active_algorithm() != "knn":
             return
-        pts = self.data.get("points", [])
         for mid in list({p["map_id"] for p in pts if p.get("map_id")}) + [None]:
             await self.async_loo_accuracy(mid)
 
@@ -1578,9 +1781,37 @@ class CalibrationStore:
         # most of the work (P² dicts and sets for P points).
         fps = [self._readings_to_map(p, _loo_excluded) for p in pts]
         keysets = [set(fp.keys()) for fp in fps]
-        rows = [(p["x_m"], p["y_m"], p.get("room"), p.get("weight")) for p in pts]
+        # Its floor and, for a pinned beacon's [auto] copy, its beacon: the test leaves out the spot, not one copy
+        # of it (_loo_knn, heldout.held_in).
+        rows = [(p["x_m"], p["y_m"], p.get("room"), p.get("weight"), str(p.get("floor_id") or ""),
+                 str(p.get("device_id") or "") if is_beacon_auto_point(p.get("label")) else "") for p in pts]
         return _loo_cache_key(pts, fps), rows, fps, keysets
     def _rf_oob_accuracy(self, map_id: str | None = None) -> dict[str, Any] | None:
+        """_rf_oob_compute for the forest in use, kept for that forest object: a training puts a new object in
+        self._rf and never changes the old one, so an answer kept for the object in use is current. async_prepare_model
+        works the answers out in the executor; on the event loop it took over a second at the house's 1,500 points
+        (Projects T0389)."""
+        rf = self._rf
+        kept = self.__dict__.setdefault("_rf_oob_kept", {})
+        entry = kept.get(map_id)
+        if entry is not None and entry[0] is rf:
+            return copy.deepcopy(entry[1])
+        result = CalibrationStore._rf_oob_compute(rf, map_id)
+        kept[map_id] = (rf, copy.deepcopy(result))
+        return result
+
+    async def _async_rf_oob(self, map_id: str | None) -> None:
+        """_rf_oob_accuracy's answer for map_id, worked out in the executor and kept for the forest in use."""
+        rf = self._rf
+        kept = self.__dict__.setdefault("_rf_oob_kept", {})
+        entry = kept.get(map_id)
+        if entry is not None and entry[0] is rf:
+            return
+        result = await self.hass.async_add_executor_job(CalibrationStore._rf_oob_compute, rf, map_id)
+        kept[map_id] = (rf, copy.deepcopy(result))
+
+    @staticmethod
+    def _rf_oob_compute(rf: Any, map_id: str | None = None) -> dict[str, Any] | None:
         """Out-of-bag validation accuracy for the trained Random Forest.
 
         True LOO would retrain the whole forest once per held-out point —
@@ -1592,7 +1823,6 @@ class CalibrationStore:
         Returns the same shape as the knn path (algorithm="rf",
         validation="oob").
         """
-        rf = self._rf
         if not rf.is_trained or not rf._points:
             return None
         src_idx = {s: i for i, s in enumerate(rf._sources)}
@@ -1928,48 +2158,45 @@ class CalibrationStore:
 
 
 def _loo_knn(rows: list[tuple], fps: list[dict[str, float]], keysets: list[set[str]]) -> dict[str, Any] | None:
-    """The k-NN leave-one-out over what CalibrationStore._loo_inputs copied:
-    rows[i] = (x_m, y_m, room, weight) as stored, fps[i] its fingerprint,
-    keysets[i] its scanners. Reads nothing else, so it can run in the executor."""
+    """The k-NN leave-one-spot-out over what CalibrationStore._loo_inputs copied:
+    rows[i] = (x_m, y_m, room, weight, floor_id, the pinned beacon of an [auto] copy or "") as stored, fps[i] its
+    fingerprint, keysets[i] its scanners. Reads nothing else, so it can run in the executor.
+
+    Each point is answered without its spot (T0389), by heldout.held_in's rule: none of its own beacon's [auto]
+    copies, and no point within HELDOUT_RADIUS_M of it on its floor. Leaving out the one point only, a pinned
+    beacon's other copies of the same spot answered for it at almost no error: the house's 1398 points read
+    ~0.19 m and 93-99 % right rooms, where the spots held out read about 2 m and 64 %."""
+    from .heldout import HELDOUT_RADIUS_M  # noqa: PLC0415
     errors_m: list[float] = []
     room_pairs: list[tuple[str, str]] = []
+    # The match's own metric in numpy (fp_distances), with the receivers missing on either side counted as the live
+    # match counts them, so the check measures the deployed match (T0389). Before, only the query's missing
+    # receivers counted here.
+    fpm = fingerprint_matrix(fps, [r[5] for r in rows])
+    xs = np.array([float(r[0]) for r in rows])
+    ys = np.array([float(r[1]) for r in rows])
+    fls = np.array([str(r[4]) for r in rows], dtype=object)
+    devs = np.array([str(r[5]) for r in rows], dtype=object)
     for i, pt in enumerate(rows):
         query: dict[str, float] = fps[i]
         if not query:
             continue
-        qkeys = keysets[i]
-
-        scored: list[tuple[float, int]] = []
-        for j in range(len(rows)):
-            if j == i:
-                continue
-            fp = fps[j]
-            shared = qkeys & keysets[j]
-            if not shared:
-                continue
-            # Same metric as knn_locate: per-point mean-centered
-            # (TX-invariant) MSE + absolute missing-scanner penalty,
-            # so validation measures the deployed estimator. (Lists, not
-            # generators, inside sum(): the same additions in the same
-            # order, so the same numbers, faster.)
-            q_mean = sum([query[s] for s in shared]) / len(shared)
-            p_mean = sum([fp[s] for s in shared]) / len(shared)
-            sq_sum = sum([
-                ((query[s] - q_mean) - (fp[s] - p_mean)) ** 2 for s in shared
-            ])
-            missing = max(0, len(query) - len(shared))
-            dist_sq = (sq_sum + missing * MISSING_SCANNER_PENALTY_DB ** 2) / (
-                len(shared) + missing
-            )
-            scored.append((dist_sq, j))
-
-        if not scored:
+        ix, iy, ifl, idev = float(pt[0]), float(pt[1]), pt[4], pt[5]
+        dist, _n = fp_distances(fpm, query)
+        # Out: the point, its own pinned beacon's copies, and every point of its spot on its floor.
+        out = np.hypot(xs - ix, ys - iy) <= HELDOUT_RADIUS_M
+        out &= fls == ifl
+        if idev:
+            out |= devs == idev
+        out[i] = True
+        dist = np.where(out, np.inf, dist)
+        order = [int(j) for j in np.argsort(dist, kind="stable")[:KNN_K] if np.isfinite(dist[j])]
+        if not order:
             continue
-        scored.sort(key=lambda t: t[0])
-        top_k = scored[: KNN_K]
+        top_k = [(float(dist[j]), j) for j in order]
         total_w_m, wx_m, wy_m = 0.0, 0.0, 0.0
         for dist_sq, j in top_k:
-            w = 1.0 / (math.sqrt(dist_sq) + 1e-3)
+            w = knn_weight(dist_sq)
             wx_m += w * float(rows[j][0])
             wy_m += w * float(rows[j][1])
             total_w_m += w

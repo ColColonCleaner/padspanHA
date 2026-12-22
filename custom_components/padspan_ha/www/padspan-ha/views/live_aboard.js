@@ -41,6 +41,8 @@ const { t, tn } = await import(`./i18n.js${new URL(import.meta.url).search}`);
 // Part C: the 3D file's rules (doors and windows drawn in 3D, a barrier's
 // hinge, swing, sill and head, device heights), read through the host.
 const DRAFT = await import(`./live_aboard_draft.js${new URL(import.meta.url).search}`);
+// The browser's question before a reload throws the editor's draft away (T0389). Missing, nothing asks, as before.
+const UNSAVED = await import(`./unsaved.js${new URL(import.meta.url).search}`).catch(() => ({ watchUnsaved: () => {} }));
 // The 3D editor (Door, Window, Heights), for those who may place lights.
 const EDIT = await import(`./live_aboard_edit.js${new URL(import.meta.url).search}`);
 const HEIGHTS = await import(`./atlas_heights.js${new URL(import.meta.url).search}`);
@@ -49,6 +51,9 @@ const HEIGHTS = await import(`./atlas_heights.js${new URL(import.meta.url).searc
 const PIECES = await import(`./live_aboard_pieces.js${new URL(import.meta.url).search}`);
 const FURNISH = await import(`./live_aboard_furnish.js${new URL(import.meta.url).search}`);
 const FURN = await import(`./live_aboard_furniture.js${new URL(import.meta.url).search}`).catch(() => null);
+// The Sweet Home 3D library models that pieces of kind model show (house3d_get's models; Projects T0389 A225).
+const MODELS = await import(`./live_aboard_models.js${new URL(import.meta.url).search}`).catch(() => null);
+if (FURN && MODELS && typeof FURN.setModelSource === "function") FURN.setModelSource(MODELS);
 // The Strip tool: where a strip or a string of lights really goes (its runs),
 // and the tool itself in the editor.
 const RUNS = await import(`./live_aboard_runs.js${new URL(import.meta.url).search}`);
@@ -174,9 +179,13 @@ const BG = "#0c110f";
 const MIN_PHI = 0.0015, MAX_PHI = 84 * D2R, MIN_R = 1.5, MAX_R = 260;
 const SLAB_SIDE = "#c8b18c", EARTH_SIDE = "#4a3f33", TILE_MIX = "#d9d2c3";
 const LAMP_I = 7;                          // a real lamp's intensity at full brightness
-// The frame-time check: up to 22 frames, or 1.5 s once there are enough to
-// judge; a screen that cannot draw six frames in 4 s is slow, full stop.
-const MEASURE_FRAMES = 22, MEASURE_MS = 1500, MEASURE_MIN = 6, MEASURE_GIVE_UP_MS = 4000;
+// The frame-time check: up to 40 frames, or 3 s once there are enough to
+// judge; a screen that cannot draw twenty frames in 10 s is slow. The timed
+// frames start once the 3D file and its models are in (SETTLE_MAX_MS at the
+// most), because reading them inside the timed frames stretches them, and a
+// slow result is timed once more before the flat Atlas shows (T0389: a 9900K
+// with a 3090 was called too slow in its first seconds).
+const MEASURE_FRAMES = 40, MEASURE_MS = 3000, MEASURE_MIN = 20, MEASURE_GIVE_UP_MS = 10000, SETTLE_MAX_MS = 20000;
 // A lit bulb's glow round it (m across), by the fixture's size. Wider and softer since 2026-12-12 (the owner: "even the
 // room lighting could be better"): a lit bulb used to read as a flat bright disc; now it has a hot middle and a bloom.
 const HALO = { s: 0.42, m: 0.8, l: 1.3 };
@@ -270,6 +279,8 @@ const SEEN_R = 0.13, SEEN_MAX = 3, OFF_OP = 0.9;
 const MAGNET_R = 60;                       // with nothing under the finger, the nearest light this near takes the press, px
 const seenK = (b, n) => (b.mat || b.prim === "box" || (b.prim === "sphere" && n > 2) ? 1 : Math.min(SEEN_MAX, Math.max(1, SEEN_R / Math.max(b.sx, b.sz))));
 const NAME_PX = [12, 17];                  // a room's name on screen (px), never under / over
+// A name's canvas: its font size, the sum of its side margins and the step from one line to the next (px).
+const NAME_FONT_PX = 44, NAME_PAD = 28, NAME_LINE_PX = 48;
 // A split level's floor's walls this close to the level's own rooms stand round them (sizeNames).
 const OWN_WALL_M = 0.5;
 // On a wall (?kiosk=1, lights_panel.js _wallOn) the names and the controls
@@ -320,9 +331,9 @@ const CSS = `
 .la3d-bar > *{pointer-events:auto}
 .la3d .lv-zoomseg{background:rgba(6,14,9,.86);box-shadow:0 4px 14px rgba(0,0,0,.35)}
 .la3d .lv-zoomseg button{padding:7px 12px;font-size:12px}
-.la3d .lv-zoomseg button[aria-pressed="true"]{background:rgba(82,183,136,.32);color:#e2e8f0}
+.la3d .lv-zoomseg button[aria-pressed="true"]{background:rgba(82,183,136,.32);color:var(--ps-text)}
 .la3d-lbl{align-self:center;padding:0 6px 0 10px;font-size:11px;font-weight:600;letter-spacing:.06em;
-  text-transform:uppercase;color:#94a3b8}
+  text-transform:uppercase;color:var(--ps-muted)}
 .la3d-compass{position:absolute;left:10px;top:10px;z-index:2;width:52px;height:52px;padding:0;border-radius:50%;
   border:1px solid rgba(120,190,155,.26);background:rgba(6,14,9,.86);box-shadow:0 4px 14px rgba(0,0,0,.35);cursor:pointer;
   touch-action:none}
@@ -331,9 +342,9 @@ const CSS = `
 .la3d .la3d-north.on{display:inline-flex}
 .la3d-toast{position:absolute;left:50%;bottom:64px;z-index:3;transform:translateX(-50%);display:flex;align-items:center;gap:10px;
   padding:6px 7px 6px 14px;border-radius:12px;background:rgba(6,14,9,.95);border:1px solid rgba(120,190,155,.26);
-  color:#e2e8f0;font-size:13px;white-space:nowrap;box-shadow:0 12px 32px rgba(0,0,0,.5);animation:la3d-toast 6s ease forwards;pointer-events:none}
+  color:var(--ps-text);font-size:13px;white-space:nowrap;box-shadow:0 12px 32px rgba(0,0,0,.5);animation:la3d-toast 6s ease forwards;pointer-events:none}
 .la3d-toast button{all:unset;box-sizing:border-box;cursor:pointer;padding:5px 11px;border-radius:8px;font-weight:700;pointer-events:auto;
-  color:#f59e0b;background:rgba(245,158,11,.12)}
+  color:var(--ps-text-amber);background:rgba(245,158,11,.12)}
 @keyframes la3d-toast{0%{opacity:0;visibility:visible}5%{opacity:1}85%{opacity:1;visibility:visible}100%{opacity:0;visibility:hidden}}
 .la3d-ov{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;overflow:visible;z-index:1}
 .la3d-pressname{fill:#fff;font:800 15px Inter,system-ui,sans-serif;text-anchor:middle;paint-order:stroke;stroke:rgba(4,10,6,.92);stroke-width:5px;stroke-linejoin:round}
@@ -351,7 +362,7 @@ const CSS = `
 .la3d-hud .lv-hoverhud{position:static}
 .la3d-side{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}
 .la3d-side:last-child{justify-content:flex-end;margin-left:auto}
-.la3d .la3d-floor .la3d-fname{min-width:64px;text-align:center;color:#e2e8f0}
+.la3d .la3d-floor .la3d-fname{min-width:64px;text-align:center;color:var(--ps-text)}
 .la3d .lv-zoomseg button[disabled]{opacity:.35;cursor:default}
 .la3d .lv-zoomseg svg{display:block;width:14px;height:14px}
 .la3d.la3d-narrow .la3d-w,.la3d:not(.la3d-narrow) .la3d-n{display:none}
@@ -365,11 +376,11 @@ const CSS = `
 .la3d .lv-dot{display:inline-block;flex:none;box-sizing:border-box}
 .la3d-menu .lv-dot{margin-left:7px;vertical-align:1px}
 .la3d .la3d-fb,.la3d-menu .la3d-fb{display:inline-flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;
-  min-width:18px;height:18px;padding:0 4px;border-radius:9px;font:700 11px/1 system-ui,"Segoe UI",Roboto,sans-serif;color:#071008}
+  min-width:18px;height:18px;padding:0 4px;border-radius:9px;font:700 11px/1 system-ui,"Segoe UI",Roboto,sans-serif;color:var(--ps-text-ground)}
 .la3d-menu .la3d-fb{margin-right:7px;vertical-align:1px}
 .la3d.la3d-narrow .la3d-floor .la3d-fname:has(.la3d-fb) .la3d-fn{display:none}
 .la3d-corner{all:unset;box-sizing:border-box;position:absolute;left:12px;bottom:12px;z-index:4;display:inline-flex;align-items:center;gap:6px;
-  padding:5px 12px;border-radius:999px;background:rgba(6,14,9,.6);color:#e2e8f0;font-size:13px;font-weight:600;cursor:pointer;
+  padding:5px 12px;border-radius:999px;background:rgba(6,14,9,.6);color:var(--ps-text);font-size:13px;font-weight:600;cursor:pointer;
   opacity:0;visibility:hidden;pointer-events:none}
 .la3d.la3d-bare .la3d-corner.on{pointer-events:auto;animation:la3d-corner 2s ease forwards}
 @keyframes la3d-corner{0%{opacity:0;visibility:visible}12%{opacity:.7}70%{opacity:.7;visibility:visible}100%{opacity:0;visibility:hidden}}
@@ -377,15 +388,15 @@ const CSS = `
 .la3d-menu{position:absolute;z-index:5;min-width:170px;max-width:min(280px,calc(100% - 20px));padding:5px;border-radius:12px;
   background:rgba(6,14,9,.95);border:1px solid rgba(120,190,155,.26);box-shadow:0 12px 32px rgba(0,0,0,.5);display:flex;flex-direction:column;gap:2px}
 .la3d-menu .la3d-mrow{display:flex;align-items:center;gap:2px}
-.la3d-menu button{all:unset;box-sizing:border-box;cursor:pointer;flex:1;padding:8px 11px;border-radius:8px;font-size:13px;color:#e2e8f0;
+.la3d-menu button{all:unset;box-sizing:border-box;cursor:pointer;flex:1;padding:8px 11px;border-radius:8px;font-size:13px;color:var(--ps-text);
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .la3d-menu button:hover,.la3d-menu button:focus-visible{background:rgba(82,183,136,.18)}
-.la3d-menu button[aria-checked="true"]{color:#a7f3d0;font-weight:700}
-.la3d-menu button.la3d-mx{flex:none;padding:8px 10px;color:#94a3b8}
+.la3d-menu button[aria-checked="true"]{color:var(--ps-text-mint);font-weight:700}
+.la3d-menu button.la3d-mx{flex:none;padding:8px 10px;color:var(--ps-muted)}
 .la3d-menu hr{border:none;border-top:1px solid rgba(120,190,155,.18);margin:3px 4px}
 .la3d-menu{max-height:calc(100% - 76px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
 .la3d-menu .la3d-mhead{flex:none;padding:8px 11px 2px;font-size:10.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:#7fb79a}
-.la3d-menu .la3d-mnote{flex:none;padding:6px 11px 8px;font-size:12px;line-height:1.35;color:#94a3b8;white-space:normal}
+.la3d-menu .la3d-mnote{flex:none;padding:6px 11px 8px;font-size:12px;line-height:1.35;color:var(--ps-muted);white-space:normal}
 .la3d-menu .la3d-mseg{flex:none;display:flex;gap:4px;padding:3px}
 .la3d-menu .la3d-mseg button{text-align:center;border:1px solid rgba(120,190,155,.26)}
 .la3d-menu .la3d-mseg button[aria-pressed="true"]{background:rgba(82,183,136,.32);color:#fff;font-weight:700}
@@ -394,16 +405,16 @@ const CSS = `
 .la3d-menu .la3d-mrow{flex:none}
 .la3d-menu button[role="menuitemcheckbox"]::before{content:"";display:inline-block;width:12px;height:12px;margin-right:8px;vertical-align:-1px;
   border:2px solid #64748b;border-radius:4px}
-.la3d-menu button[role="menuitemcheckbox"][aria-checked="true"]::before{background:#52b788;border-color:#52b788}
+.la3d-menu button[role="menuitemcheckbox"][aria-checked="true"]::before{background:var(--ps-accent-fill);border-color:var(--ps-accent-line)}
 .la3d-tip{position:absolute;left:50%;top:12px;z-index:2;transform:translateX(-50%);max-width:calc(100% - 340px);padding:4px 12px;
-  border-radius:999px;background:rgba(6,14,9,.6);color:#94a3b8;font-size:12px;white-space:nowrap;overflow:hidden;
+  border-radius:999px;background:rgba(6,14,9,.6);color:var(--ps-muted);font-size:12px;white-space:nowrap;overflow:hidden;
   text-overflow:ellipsis;pointer-events:none}
 .la3d.la3d-narrow .la3d-tip{display:none}
 .la3d-bar,.la3d-compass,.la3d-tip{transition:opacity .25s ease,visibility .25s}
 .la3d.la3d-bare .la3d-bar,.la3d.la3d-bare .la3d-compass,.la3d.la3d-bare .la3d-tip,.la3d.la3d-bare .la3d-north,
 .la3d.la3d-bare .la3d-menu{opacity:0;visibility:hidden;pointer-events:none}
 .la3d-solo{all:unset;box-sizing:border-box;position:absolute;right:12px;top:12px;z-index:4;width:40px;height:40px;border-radius:50%;
-  display:none;align-items:center;justify-content:center;cursor:pointer;font-size:18px;color:#e2e8f0;background:rgba(6,14,9,.6);
+  display:none;align-items:center;justify-content:center;cursor:pointer;font-size:18px;color:var(--ps-text);background:rgba(6,14,9,.6);
   border:1px solid rgba(120,190,155,.26);box-shadow:0 4px 14px rgba(0,0,0,.35);opacity:.72}
 .la3d-solo:hover,.la3d-solo:focus-visible{opacity:1}
 .la3d.la3d-bare .la3d-solo{display:flex}
@@ -414,17 +425,17 @@ const CSS = `
   border-radius:1em;cursor:pointer;white-space:nowrap;background:rgba(6,14,9,.84);border:1px solid rgba(120,190,155,.34);
   box-shadow:0 4px 14px rgba(0,0,0,.35);color:#a7c4b5;font:600 12px/1.25 system-ui,"Segoe UI",Roboto,sans-serif}
 .la3d-ftag b{font-size:1.2em;font-weight:800;color:#f3f6f4}
-.la3d-ftag:hover,.la3d-ftag:focus-visible{border-color:#52b788;background:rgba(20,48,34,.92)}
+.la3d-ftag:hover,.la3d-ftag:focus-visible{border-color:var(--ps-accent-line);background:rgba(20,48,34,.92)}
 .la3d:fullscreen{border-radius:0;border:none}
 .la3d-card{position:absolute;left:50%;top:50%;z-index:6;transform:translate(-50%,-50%);width:min(360px,calc(100% - 32px));box-sizing:border-box;
   padding:16px 18px 14px;border-radius:14px;background:rgba(6,14,9,.95);border:1px solid rgba(120,190,155,.26);
-  box-shadow:0 12px 32px rgba(0,0,0,.5);color:#e2e8f0;font-size:13px;line-height:1.45}
+  box-shadow:0 12px 32px rgba(0,0,0,.5);color:var(--ps-text);font-size:13px;line-height:1.45}
 .la3d-card b{display:block;font-size:15px;margin-bottom:8px}
 .la3d-card ul{margin:0 0 12px;padding-left:18px}
-.la3d-card a.la3d-guide{display:block;margin:-4px 0 12px;color:#a7f3d0;font-size:13px;text-decoration:underline}
+.la3d-card a.la3d-guide{display:block;margin:-4px 0 12px;color:var(--ps-text-mint);font-size:13px;text-decoration:underline}
 .la3d-card li{margin:3px 0}
 .la3d-card button{all:unset;box-sizing:border-box;cursor:pointer;padding:7px 16px;border-radius:9px;font-weight:700;
-  background:#2d6a4f;border:1px solid #52b788;color:#e2e8f0;float:right}
+  background:var(--ps-pine);border:1px solid var(--ps-accent-line);color:var(--ps-text);float:right}
 @media (prefers-reduced-motion:reduce){.la3d.la3d-cover,.la3d-bar,.la3d-compass,.la3d-tip{transition:none}}
 /* Wall mode (?kiosk=1 on the sidebar Atlas; styles.css .lv-wall): the view
    takes what the legend leaves beside the scaled rail, its controls grow with
@@ -637,7 +648,8 @@ function createSlot(slotKey){
   let topElev = null, wallMode = "cut";
   // This screen's Glass walls line (the ⋯ list) as last followed: null until the first draw reads it.
   let glassPick = null;
-  const quality = { setting: "auto", profile: null, measuring: null, measured: {}, intervals: [], t0: 0, last: 0 };
+  const quality = { setting: "auto", profile: null, measuring: null, measured: {}, intervals: [], t0: 0, last: 0,
+                    waited: 0, compiled: false, retried: false };
   // The camera fits the house until someone moves it (the first card may be
   // drawn before the map has arrived).
   const cam = { target: new THREE.Vector3(), theta: Math.PI / 4, phi: 0.98, radius: 30, needsFit: true, moved: false };
@@ -676,6 +688,9 @@ function createSlot(slotKey){
   // first shows, and again after the screen went back to Map; null until
   // read. lastP: the card's newest data, to draw again from.
   let file = null, fileLoad = null, lastP = null;
+  let fileSettled = true;                  // false while the 3D file is on its way (loadFile): the frame-time check waits
+  // Stops the library models' redraw for this view (set where requestRender is made).
+  let offModels = () => {};
   // The file as the host last handed it (house3d_get's or house3d_edit's
   // "data"), and heights just saved to placement records that the map's own
   // read may not have yet ({entity id: {z, was}}: see recordsNow). fileZ:
@@ -838,6 +853,7 @@ function createSlot(slotKey){
   }
   function teardown(){
     rawP = null;                                             // the Plans tool closing with the view has nothing to draw again
+    offModels();                                             // a model that comes in later draws nothing here
     try { endSpin(false); hidePill(); dropPointers(); endScreen(); } catch (_) { /* nothing to undo */ }
     try { if (use) use.dispose(); } catch (_) { /* gone with the view */ }
     use = null;
@@ -1520,7 +1536,9 @@ function createSlot(slotKey){
   /** The Showcase themes the host hands in (only for a tier with Showcase), or null. */
   const themesOf = (p) => (p && p.showcaseThemes && typeof p.showcaseThemes === "object" ? p.showcaseThemes : null);
   /** After sunset, by the card's sun (sun.sun's state, else the sun the view works out). */
-  const nightNow = (p) => LOOKPICK.afterSunset(p && p.states, () => HOUSE.readSun(p && p.states, p && p.config, Date.now()).elevation);
+  // A fixed sun (sunFollow false) never sets: the day's look shows.
+  const nightNow = (p) => !(p && p.sunFollow === false)
+    && LOOKPICK.afterSunset(p && p.states, () => HOUSE.readSun(p && p.states, p && p.config, Date.now()).elevation);
   /** The pick that shows on this screen now. */
   function lookPickNow(p){ const L = lookHere(); return LOOKPICK.pickNow(L, L.night !== null && nightNow(p)); }
   /** The Look line in Views ▾: the pick, and the one after sunset. */
@@ -1828,12 +1846,16 @@ function createSlot(slotKey){
     // presses handed over by wirePointer while it is open.
     editor = EDIT.createEditor({
       THREE, HOUSE, DRAFT, root, canvas, bar, guard,
+      watchUnsaved: (key, check) => UNSAVED.watchUnsaved(key, check),
       camera: () => camera, scene: () => scene, floors: () => floorsUi, shellGen: () => shellGen,
       pick: (x, y) => pickAt(x, y), blocked: (v, own) => blocked(v, own), device: (eid) => deviceInfo(eid),
       // Heights' "Move it": the room floor under a point of the screen, and the host's write of a device's new spot
       // (its placement record: maps.js _laMovePut), where the host has one.
       floorAt: (x, y) => roomAtScreen(x, y), canMove: () => !!(lastP && typeof lastP.moves === "function"),
-      move: (eid, x, y) => lastP.moves(eid, x, y), spotsOf: (l, kind, top) => HEIGHTS.spotsOf(l, kind, top), doorClass: (eid) => classOf(eid),
+      move: (eid, x, y, patch) => lastP.moves(eid, x, y, patch),
+      // A placed device's saved record (x_m, y_m, rotation, width_cm, height_cm): the number boxes' values.
+      placement: (eid) => { const r = lastP && typeof lastP.records === "function" ? lastP.records() : null; return (r && r[eid]) || null; },
+      spotsOf: (l, kind, top) => HEIGHTS.spotsOf(l, kind, top), doorClass: (eid) => classOf(eid),
       // The file with the records' heights over it (what the draft edits).
       file: () => (file ? shownFile() : null), reload: () => reloadFile(), problem: () => fileErr, newer: () => setFileErr("house3d_newer"),
       // A scanned plan's furniture (house3d_get's scan_pieces), for Furnish's "Size to the scan".
@@ -2084,50 +2106,50 @@ function createSlot(slotKey){
   // room is too small on screen to hold it, or under a floor showing above.
   function labelSprite(text, ext, col){
     if (atlas) return atlasLabel(text, ext, col);
-    const px = 44, c = document.createElement("canvas"), g = c.getContext("2d");
-    const font = `650 ${px}px system-ui, "Segoe UI", Roboto, sans-serif`;
-    g.font = font;
-    c.width = Math.ceil(g.measureText(text).width) + 28; c.height = px + 24;
-    g.font = font;
-    g.textAlign = "center"; g.textBaseline = "middle"; g.lineJoin = "round";
-    g.lineWidth = 10; g.strokeStyle = "rgba(8,12,10,0.86)"; g.strokeText(text, c.width / 2, c.height / 2 + 2);
-    g.fillStyle = "#ffffff"; g.fillText(text, c.width / 2, c.height / 2 + 2);
-    return labelOf(c, px, ext, 1);
+    return nameCanvas(String(text), ext, 0, "rgba(8,12,10,0.86)", "#ffffff", 1);
   }
   /** A room's name as the Atlas writes it: in the room's colour with the
    *  Atlas's dark edge, UPPERCASE and spaced where the theme says. */
   function atlasLabel(text, ext, col){
-    const A = atlas, px = 44, c = document.createElement("canvas"), g = c.getContext("2d");
-    const word = A.upper ? String(text).toUpperCase() : String(text), sp = A.spacing * px, chars = [...word];
-    const font = `650 ${px}px system-ui, "Segoe UI", Roboto, sans-serif`;
-    g.font = font;
-    const ws = chars.map(ch => g.measureText(ch).width), tw = sp ? ws.reduce((a, w) => a + w, 0) + sp * (chars.length - 1) : g.measureText(word).width;
-    c.width = Math.ceil(tw) + 28; c.height = px + 24;
-    g.font = font;
-    g.textBaseline = "middle"; g.lineJoin = "round";
-    const fill = "#" + colorOf(col).getHexString();
-    g.lineWidth = 10; g.strokeStyle = A.nameEdge; g.fillStyle = fill;
-    const y = c.height / 2 + 2;
-    if (!sp) { g.textAlign = "center"; g.strokeText(word, c.width / 2, y); g.fillText(word, c.width / 2, y); }
-    else {
-      g.textAlign = "left";
-      for (const pass of ["stroke", "fill"]) {
-        let x = (c.width - tw) / 2;
-        chars.forEach((ch, i) => { if (pass === "stroke") g.strokeText(ch, x, y); else g.fillText(ch, x, y); x += ws[i] + sp; });
-      }
-    }
-    const sprite = labelOf(c, px, ext, A.nameOp);
+    const A = atlas, word = A.upper ? String(text).toUpperCase() : String(text), fill = "#" + colorOf(col).getHexString();
+    const sprite = nameCanvas(word, ext, A.spacing * NAME_FONT_PX, A.nameEdge, fill, A.nameOp);
     sprite.userData.text = word; sprite.userData.color = fill;
     return sprite;
   }
-  function labelOf(c, px, ext, op){
+  /** A name's sprite: its lines (HOUSE.nameLines: two or more words on two lines) one under the other, each centred,
+   *  edged and filled, each letter `sp` px apart beyond its own width. */
+  function nameCanvas(word, ext, sp, edge, fill, op){
+    const px = NAME_FONT_PX, c = document.createElement("canvas"), g = c.getContext("2d");
+    const font = `650 ${px}px system-ui, "Segoe UI", Roboto, sans-serif`;
+    g.font = font;
+    const lineW = (s) => { const chars = [...s]; return sp ? chars.reduce((a, ch) => a + g.measureText(ch).width, 0) + sp * (chars.length - 1) : g.measureText(s).width; };
+    const lines = HOUSE.nameLines(word, lineW), widths = lines.map(lineW);
+    c.width = Math.ceil(Math.max(...widths)) + NAME_PAD; c.height = px + 24 + (lines.length - 1) * NAME_LINE_PX;
+    g.font = font;
+    g.textBaseline = "middle"; g.lineJoin = "round";
+    g.lineWidth = 10; g.strokeStyle = edge; g.fillStyle = fill;
+    lines.forEach((ln, li) => {
+      const y = c.height / 2 + 2 + (li - (lines.length - 1) / 2) * NAME_LINE_PX;
+      if (!sp) { g.textAlign = "center"; g.strokeText(ln, c.width / 2, y); g.fillText(ln, c.width / 2, y); return; }
+      g.textAlign = "left";
+      const chars = [...ln];
+      for (const pass of ["stroke", "fill"]) {
+        let x = (c.width - widths[li]) / 2;
+        chars.forEach((ch) => { if (pass === "stroke") g.strokeText(ch, x, y); else g.fillText(ch, x, y); x += g.measureText(ch).width + sp; });
+      }
+    });
+    return labelOf(c, px, ext, op, lines.length);
+  }
+  function labelOf(c, px, ext, op, lines = 1){
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
     const m = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, sizeAttenuation: false, opacity: op });
     shellRes.push(tex, m);
     const sp = new THREE.Sprite(m);
     sp.renderOrder = 31;                                     // over the chips too (an outdoor one may sit near a name)
-    sp.userData = { aspect: c.width / c.height, letters: px / c.height, ext, covered: false, behind: false, px: 0, op };
+    // letters: one letter's height, words: the lines' block, pad: the side margins' sum, each over the canvas height.
+    sp.userData = { aspect: c.width / c.height, letters: px / c.height, words: (c.height - 24) / c.height, pad: NAME_PAD / c.height,
+                    lines, ext, covered: false, behind: false, px: 0, op };
     return sp;
   }
   function lit(geo, spec, cast = true, recv = true){
@@ -2533,7 +2555,7 @@ function createSlot(slotKey){
   // phase of the day changed, or north moved. The light's intensity changes,
   // never whether it is there (no shader rebuilds).
   function applySun(p){
-    sunRead = HOUSE.readSun(p.states, p.config, Date.now());
+    sunRead = p.sunFollow === false ? HOUSE.fixedSun(p.sunAngle) : HOUSE.readSun(p.states, p.config, Date.now());
     storedBearing = HOUSE.normBearing(p.bearing);
     if (northHold && (storedBearing === northHold.b || Date.now() > northHold.until)) northHold = null;
     if (wakeK > 0 && performance.now() >= wakeUntil) requestRender();   // lit up by a touch, its time up: the frame that fades it back
@@ -2926,7 +2948,8 @@ function createSlot(slotKey){
     const o = P.open, im = F.panels;
     if (!im || !o.slots) return;
     const list = panelsOf(F, P, 0);
-    for (let i = 0; i < o.slots[1]; i++) im.setColorAt(o.slots[0] + i, _c.set(none ? NO_READING : STOREY.panelColour(list[i] || {})));
+    const own = P.pc.override ? P.pc.override.color : null;                     // the door's own colour (T0389 A223)
+    for (let i = 0; i < o.slots[1]; i++) im.setColorAt(o.slots[0] + i, _c.set(none ? NO_READING : STOREY.panelColour(list[i] || {}, own)));
     if (im.instanceColor) im.instanceColor.needsUpdate = true;
   }
   // The leaf at o.at (0 shut, 1 open), eased: about its hinge, or up into
@@ -3807,7 +3830,7 @@ function createSlot(slotKey){
             if (!underRoof(F, _v2) && !behind(_v2, occ, F)) { lbl.position.copy(_v2); u.behind = false; break; }
           }
         }
-        lbl.visible = !quiet && level !== "house" && shownHere("room_names") && !u.covered && !(persp && u.behind) && wPx - 28 * hPx / 68 <= roomPx * 1.15;   // the plan: no wall stands in front
+        lbl.visible = !quiet && level !== "house" && shownHere("room_names") && !u.covered && !(persp && u.behind) && wPx - u.pad * hPx <= roomPx * 1.15;   // the plan: no wall stands in front
         // A room open: the other rooms' names fade with their floors.
         const op = (u.op ?? 1) * (level === "room" && !isOpen(F, li) ? ROOM_FADE : 1);
         if (lbl.material.opacity !== op) lbl.material.opacity = op;
@@ -3904,7 +3927,7 @@ function createSlot(slotKey){
     return out;
   }
   /** How much of a name's or a chip's sprite its words fill. */
-  const nameWord = (l) => ({ sprite: l, tw: 1 - 28 / (l.userData.aspect * 68), th: l.userData.letters });
+  const nameWord = (l) => ({ sprite: l, tw: 1 - l.userData.pad / l.userData.aspect, th: l.userData.words });
   const chipWord = (C) => ({ sprite: C.sprite, tw: C.pillW, th: (READ_C - 8) / READ_C });
   /** The rooms' names, each with the chip under it, then each chip with no
    *  name showing over it: on each other, they move apart on screen
@@ -4281,9 +4304,12 @@ function createSlot(slotKey){
     const step = HOUSE.qualityStep(quality.setting, true, quality.measured);
     // Too slow with the trees: the trees go, and it is timed again without them.
     if (step.fallback && forest) { dropForest(true); quality.measured = {}; decideQuality(); return; }
+    // Too slow once: timed once more, from the start, before the flat Atlas shows (a hitch in the first try).
+    if (step.fallback === "slow_gpu" && !quality.retried) { quality.retried = true; quality.measured = {}; decideQuality(); return; }
     if (step.fallback) { fail(step.fallback); return; }
     if (step.measure) {
       quality.measuring = step.measure; quality.intervals = []; quality.t0 = 0; quality.last = 0;
+      quality.waited = 0; quality.compiled = false;
       applyProfile(step.measure);
       // Shaders compile now, not inside the timed frames.
       try { renderer.compile(scene, camera); } catch (_) { /* compiled on first draw instead */ }
@@ -4541,6 +4567,7 @@ function createSlot(slotKey){
     canvas.addEventListener("wheel", guard((e) => {
       e.preventDefault();
       if (walking()) return;                                 // walking: the wheel does nothing
+      if (editor && editor.active && editor.wheel && editor.wheel(e)) return;   // over the picked device: turn it, Ctrl scales it
       const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;
       const f = Math.exp(Math.max(-200, Math.min(200, dy)) * 0.0015);
       if (planHere(e.clientX, e.clientY)) planZoomAt(e.clientX, e.clientY, f); else { cam.fly = null; zoomAt(e.clientX, e.clientY, f); afterZoom(f < 1); }
@@ -5486,6 +5513,8 @@ function createSlot(slotKey){
     return !!(renderer && root && root.isConnected !== false && visible
       && !(typeof document !== "undefined" && document.visibilityState === "hidden"));
   }
+  // A library model or its picture came in: draw the frame again (live_aboard_models.js onReady).
+  offModels = MODELS ? MODELS.onReady(() => requestRender()) : () => {};
   function requestRender(){
     dirty = true;
     if (pending || failed || !renderer) return;
@@ -5551,7 +5580,14 @@ function createSlot(slotKey){
       if (editor) editor.layout();
       frames++;
       dirty = false;
-      if (quality.measuring) {
+      // The house still settling (its file or a model on the way): nothing is timed yet, for SETTLE_MAX_MS at the most.
+      if (quality.measuring && (!fileSettled || (MODELS && typeof MODELS.busy === "function" && MODELS.busy()))
+          && t - (quality.waited || (quality.waited = t)) < SETTLE_MAX_MS) {
+        quality.intervals = []; quality.t0 = 0; quality.last = 0;
+        requestRender();
+      } else if (quality.measuring) {
+        // Settled: the shaders of what came in meanwhile compile now, not inside the timed frames.
+        if (!quality.compiled) { quality.compiled = true; try { renderer.compile(scene, camera); } catch (_) { /* compiled on first draw instead */ } }
         if (quality.last) quality.intervals.push(t - quality.last);
         quality.last = t;
         if (!quality.t0) quality.t0 = t;
@@ -5833,13 +5869,16 @@ function createSlot(slotKey){
   // the screen comes back to 3D. Drawn as soon as it arrives.
   function loadFile(p){
     if (fileLoad || typeof p.load !== "function") return;
+    fileSettled = false;
     const mine = fileLoad = Promise.resolve().then(() => p.load()).then((r) => {
       if (fileLoad !== mine) return false;
+      fileSettled = true;
       fileRaw = (r && r.data) || null;
       file = DRAFT.ownedOf(r && r.data);
       scanPieces = r && r.scan_pieces && typeof r.scan_pieces === "object" ? r.scan_pieces : null;
       robotPieces = r && r.robot_pieces && typeof r.robot_pieces === "object" ? r.robot_pieces : null;
       robotMap = r && r.robot_map && typeof r.robot_map === "object" ? r.robot_map : null;
+      if (MODELS) MODELS.setCatalog(r && r.models);              // before the redraw below builds the pieces
       // Sample mode's house is read-only for its own reason (sample_house.js), not a newer file.
       setFileErr(DRAFT.writable(r && r.data, r && r.writable) ? null : (r && r.sample ? "house3d_sample" : "house3d_newer"));
       if (editor) editor.fileChanged();                   // an open draft follows what was removed elsewhere
@@ -5847,6 +5886,7 @@ function createSlot(slotKey){
       return true;
     }, (err) => {
       // There but unreadable: the house draws from the map, and Edit says why.
+      if (fileLoad === mine) fileSettled = true;
       if (fileLoad === mine && err && err.code === "read_failed") setFileErr("read_failed");
       return false;
     });
@@ -6755,7 +6795,7 @@ function createSlot(slotKey){
   }
   /** In the Views menu just opened, the people or tags switch stands out. */
   function markSwitch(which){
-    const words = which === "people" ? t("Show people") : t("Show tags & scanners");
+    const words = which === "people" ? t("Show people") : t("Show tags & receivers");
     const b = menuEl ? [...menuEl.querySelectorAll("button")].find(x => x.textContent.startsWith(words)) : null;
     if (!b) return;
     b.style.outline = "2px solid #fbbf24"; b.style.background = "rgba(251,191,36,.14)";
@@ -6941,7 +6981,7 @@ function createSlot(slotKey){
     applySun(p);
     syncForest();
     if (setting !== quality.setting || (!quality.profile && !quality.measuring)) {
-      quality.setting = setting; quality.measured = {}; quality.profile = null; wallMoves = wallCapped = false;
+      quality.setting = setting; quality.measured = {}; quality.profile = null; quality.retried = false; wallMoves = wallCapped = false;
       decideQuality();
     }
     // The rooms by name: the chips as the house is drawn, a room's panel as the house is now, a chip's room once its floor shows.

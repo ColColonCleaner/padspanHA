@@ -88,9 +88,9 @@ const CSS = `
   transition:opacity .25s ease,visibility .25s}
 .la3d-rchips::-webkit-scrollbar{display:none}
 .la3d-rchips button{all:unset;box-sizing:border-box;flex:none;cursor:pointer;padding:6px 12px;border-radius:999px;font:600 12.5px/1.2 system-ui,"Segoe UI",Roboto,sans-serif;
-  color:#e2e8f0;background:rgba(6,14,9,.86);border:1px solid rgba(120,190,155,.26);box-shadow:0 2px 8px rgba(0,0,0,.3)}
-.la3d-rchips button:hover,.la3d-rchips button:focus-visible{border-color:#52b788;background:rgba(20,48,34,.92)}
-.la3d-rchips button[aria-pressed="true"]{border-color:#52b788;background:rgba(45,106,79,.92);color:#fff}
+  color:var(--ps-text);background:rgba(6,14,9,.86);border:1px solid rgba(120,190,155,.26);box-shadow:0 2px 8px rgba(0,0,0,.3)}
+.la3d-rchips button:hover,.la3d-rchips button:focus-visible{border-color:var(--ps-accent-line);background:rgba(20,48,34,.92)}
+.la3d-rchips button[aria-pressed="true"]{border-color:var(--ps-accent-line);background:rgba(45,106,79,.92);color:#fff}
 .la3d-rchips .la3d-rfl{flex:none;margin-left:6px;padding:5px 8px;border-radius:999px;background:rgba(6,14,9,.62);
   font:700 10px/1 system-ui,"Segoe UI",Roboto,sans-serif;letter-spacing:.07em;text-transform:uppercase;color:#a7c4b5}
 .la3d-rchips .la3d-rfl:first-child{margin-left:0}
@@ -108,7 +108,7 @@ const CSS = `
 :host([data-wall]) .la3d-rchips{zoom:var(--wall-ctl,var(--wall-ui,1))}
 .la3d-room{position:absolute;right:10px;top:var(--la3d-roomt,10px);z-index:4;box-sizing:border-box;width:min(360px,calc(100% - 20px));max-height:var(--la3d-roomh,calc(100% - 78px));
   overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;border-radius:14px;background:linear-gradient(180deg,rgba(16,31,21,.97),rgba(11,23,16,.97));
-  border:1px solid rgba(120,190,155,.3);box-shadow:0 12px 36px rgba(0,0,0,.55);color:#e2e8f0}
+  border:1px solid rgba(120,190,155,.3);box-shadow:0 12px 36px rgba(0,0,0,.55);color:var(--ps-text)}
 .la3d.la3d-bare .la3d-room{top:var(--la3d-roomt,62px);max-height:var(--la3d-roomh,calc(100% - 72px))}
 .la3d.la3d-narrow .la3d-room{left:0;right:0;top:auto;bottom:0;width:auto;max-height:52%;border-radius:16px 16px 0 0;border-bottom:none;
   box-shadow:0 -10px 36px rgba(0,0,0,.55)}
@@ -116,14 +116,14 @@ const CSS = `
 :host([data-wall]) .la3d-room{zoom:var(--wall-ctl,var(--wall-ui,1))}
 .la3d-rmore{padding:0 14px 12px}
 .la3d-rmore > button{all:unset;box-sizing:border-box;display:block;width:100%;margin-top:8px;padding:9px 12px;border-radius:10px;cursor:pointer;
-  font:600 12.5px/1.3 Inter,system-ui,sans-serif;color:#7dd3fc;background:rgba(125,211,252,.07);border:1px solid rgba(125,211,252,.22)}
+  font:600 12.5px/1.3 Inter,system-ui,sans-serif;color:var(--ps-text-sky);background:rgba(125,211,252,.07);border:1px solid rgba(125,211,252,.22)}
 .la3d-rmore > button:hover,.la3d-rmore > button:focus-visible{background:rgba(125,211,252,.13)}
 .la3d-rmore ul{list-style:none;margin:6px 0 0;padding:0}
 .la3d-rmore li button{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:10px;width:100%;padding:8px 4px;cursor:pointer;
-  border-bottom:1px solid rgba(120,190,155,.08);font:13px/1.3 Inter,system-ui,sans-serif;color:#e2e8f0}
+  border-bottom:1px solid rgba(120,190,155,.08);font:13px/1.3 Inter,system-ui,sans-serif;color:var(--ps-text)}
 .la3d-rmore li button:hover,.la3d-rmore li button:focus-visible{background:rgba(82,183,136,.08)}
 .la3d-rmore li span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.la3d-rmore li i{flex:none;font-style:normal;font-size:11px;font-weight:700;letter-spacing:.04em;color:#94a3b8}`;
+.la3d-rmore li i{flex:none;font-style:normal;font-size:11px;font-weight:700;letter-spacing:.04em;color:var(--ps-muted)}`;
 
 const stop = (e) => { if (e && e.stopPropagation) e.stopPropagation(); };
 function styleOnce(root){

@@ -217,6 +217,40 @@ await tryCase("floors: Other floors, faded ticked here: one floor chosen, the ot
   click(tickOf(k, "other_floors"));
   check("floors: Other floors, faded ticked here: one floor chosen, the others drawn faded at once", alone === 0 && faded > 0 && ghosts() === 0, { alone, faded, back: ghosts() });
 });
+await tryCase("header tip: a tick of Tap a light to switch it tells the host, as it is pressed", async () => {
+  // T0389: the Atlas page's header tip reads the tap line, so the card tells the host at each tick (onShowLine), and
+  // the map is not drawn again for it.
+  kept.clear();
+  const told = [];
+  const k = card(newView(), { slot: "flat-g", onShowLine: (key) => told.push(key) });
+  await openList(k);
+  click(tickOf(k, "light_taps"));
+  click(tickOf(k, "light_taps"));
+  check("header tip: a tick of Tap a light to switch it tells the host, as it is pressed",
+    JSON.stringify(told) === JSON.stringify(["light_taps", "light_taps"]), told);
+});
+await tryCase("floor chips: choosing a floor leaves the page where it is", async () => {
+  // T0389: the floor chips change the floor shown and scroll nothing on the page; each floor keeps its own camera.
+  kept.clear();
+  const view = newView();
+  const k = card(view, { slot: "flat-f" });
+  const proto = Object.getPrototypeOf(document.createElement("div"));
+  const scroll0 = proto.scrollIntoView;
+  let scrolled = 0;
+  proto.scrollIntoView = function () { scrolled++; };
+  const chips = k.c._all().filter((n) => n.localName === "button" && String(n.className || "").includes("lv-chipbtn floor"));
+  const chip = (idx) => chips.find((b) => b._floorIdx === idx);
+  try {
+    if (chip(1)) chip(1).click();
+    const first = [view.focusIdx, scrolled];
+    if (chip(0)) chip(0).click();
+    check("floor chips: choosing a floor leaves the page where it is",
+      chips.length >= 2 && JSON.stringify(first) === JSON.stringify([1, 0]) && view.focusIdx === 0 && scrolled === 0
+      && !!(view.cameras && view.cameras[1]), { chips: chips.length, first, now: view.focusIdx, scrolled, cameras: view.cameras });
+  } finally {
+    proto.scrollIntoView = scroll0;
+  }
+});
 await tryCase("shared: the 3D look's tick is the flat Map's, and the flat Map's is the 3D look's (one pref per screen)", async () => {
   kept.clear();
   // As Live Aboard's own list writes it (live_aboard.js toggleShow: SHOW.withTick into SHOW.prefKey(slot)).
@@ -327,6 +361,35 @@ await tryCase("under: the hover box's Under pick asks the line as a tap does (ta
   const off = LM.tapSwitches(stage, "light.hall", l), lock = LM.tapSwitches(stage, "lock.back", { entity_id: "lock.back" });
   stage._psLightTaps = () => true;
   check("under: the hover box's Under pick asks the line as a tap does (tapSwitches)", before && !off && lock && LM.tapSwitches(stage, "light.hall", l));
+});
+// Puzzle pieces (the owner, 2026-12-07: "Add a layout mode called puzzle pieces, off by default"): ticked in this
+// screen's ⋯ list, the whole house is worked out in slices and kept by the screen; one floor alone, or not ticked,
+// nothing is worked out (test_atlas_fit.py, T0389).
+await tryCase("puzzle: ticked, the whole house is worked out and kept; one floor or not ticked, nothing", async () => {
+  const KEY = "padspan_puzzle_v2";
+  const step = async () => { for (const q of timerQueue.splice(0)) if (q) q.fn(); await later(); };
+  // The kept layouts end their key with the stage's size: each run draws at its own width, so each run's entry is its
+  // own however late its slices finish (a loaded machine runs them slowly).
+  const keptFor = (w) => { try { return (JSON.parse(kept.get(KEY) || "[]") || []).some(e => e && e.fit && String(e.key).endsWith(`|${w}x900`)); } catch (_) { return false; } };
+  kept.delete(KEY);
+  const runs = [["flat-p1", { puzzle: true }, newView(), 1600], ["flat-p2", { puzzle: true }, { ...newView(), focusIdx: 1 }, 1700],
+                ["flat-p3", null, newView(), 1800]];
+  for (const [slot, show, view, w] of runs) {
+    globalThis.innerWidth = w; globalThis.innerHeight = 900;
+    if (show) kept.set(`padspan_la3d_show_${slot}`, JSON.stringify(show));
+    const k = card(view, { slot });
+    k.stage.isConnected = true;
+    await step();
+  }
+  // Until the ticked whole house's layout is kept, then as long again, so a layout the other two wrongly start would
+  // be kept by then too.
+  let n = 0;
+  while (!keptFor(1600) && n < 600) { await step(); n++; }
+  for (let i = 0; i < Math.max(40, n); i++) await step();
+  const got = { on: keptFor(1600), oneFloor: keptFor(1700), off: keptFor(1800) };
+  check("puzzle: ticked, the whole house is worked out and kept; one floor or not ticked, nothing",
+    got.on && !got.oneFloor && !got.off, got);
+  timerQueue.length = 0;
 });
 
 process.stdout.write(JSON.stringify({ cases, failures }) + "\n", () => process.exit(failures.length ? 1 : 0));   // exit only once the result is written (a pipe holds 64 KiB)

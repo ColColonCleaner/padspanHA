@@ -26,6 +26,7 @@
 const _q = new URL(import.meta.url).search;
 const M = await import(`./wled_model.js${_q}`);
 const { C, S, h, numberBox, textBox, check, select, field, errText, reportCfg } = await import(`./wled_ui.js${_q}`);
+const { ask } = await import(`./ask.js${_q}`);   // a box over the page: the workbench has no panel dialog
 
 const getP = (o, path) => path.reduce((a, k) => (a && typeof a === "object" ? a[k] : undefined), o);
 function setP(o, path, v) {
@@ -163,7 +164,7 @@ export function settingsView(ctx) {
       h("div", { style: `font-size:12px;color:${C.dim};margin-bottom:6px` },
         "Restarts the controller. It comes back with its start-up settings — lights may switch on."),
       h("button", { style: S.btn + `;color:${C.amber}`, onclick: async () => {
-        if (confirm(`Restart ${ctx.info.name || "this device"} now?`)) await ctx.write({ rb: true }, "restart the device");
+        if (await ask(ctx, { danger: true, yes: "Restart now", text: `Restart ${ctx.info.name || "this device"} now?` })) await ctx.write({ rb: true }, "restart the device");
       } }, "Restart now"),
     ]));
   })();

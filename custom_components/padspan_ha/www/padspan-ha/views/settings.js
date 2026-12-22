@@ -33,6 +33,8 @@ const FOCUS = await import(`./focus.js${new URL(import.meta.url).search}`);
 // A saved key's name and whose it is (Phone Tracking's Add IRK and Auto-detect): the one way every save does it.
 const { personPicker, keyFields, linkKey, linkFailedText } = await import(`./iphone_irk.js${new URL(import.meta.url).search}`)
   .catch(() => ({ personPicker: () => document.createElement("select"), keyFields: null, linkKey: async () => [], linkFailedText: () => "" }));
+// Each device type's strength at 1m (views/tx_strength_ui.js, T0389).
+const TXS = await import(`./tx_strength_ui.js${new URL(import.meta.url).search}`).catch(() => null);
 // The first-run question's answers, changed later here (views/first_question.js). Optional like the cards above.
 const FQ = await import(`./first_question.js${new URL(import.meta.url).search}`).catch(() => null);
 // Optional: why Build from plans isn't offered, in the rooms helper's words (Settings → AI).
@@ -78,6 +80,11 @@ const TIPS = await import(`./tips.js${new URL(import.meta.url).search}`)
 const { t, tn, currentLanguage } = await import(`./i18n.js${new URL(import.meta.url).search}`);
 // A Pro price with about what it is in euros and US dollars after it, in the panel's language (editions.js withAbout).
 const aboutPrice = (price) => withAbout(price, currentLanguage());
+// The Companion app phones with Track this phone, on the Phone Tracking card (T0389).
+const { phoneTrackingList } = await import(`./phone_card.js${new URL(import.meta.url).search}`);
+// The panel's own questions and messages (T0389), in place of the browser's confirm(), prompt() and alert().
+const { ask, tell, askText } = await import(`./ask.js${new URL(import.meta.url).search}`);
+const DT = await import(`./data_table.js${new URL(import.meta.url).search}`);
 
 export function render(ctx){
   const { el, esc, roomColor, helpBtn } = ctx.helpers;
@@ -122,6 +129,7 @@ export function render(ctx){
     root.appendChild(_settingsAppearance(ctx, el, helpBtn, draft, haFloors, haAreas, roomColor, true));
     root.appendChild(el("div",{class:"card",style:"display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px"},[
       el("span",{class:"muted"},t("The usage report and guest tags have their own settings.")),
+      el("button",{class:"btn inline","data-settings-open":"phone_tracking",onclick:()=>FOCUS.openPhoneTracking(ctx)},t("Phone Tracking →")),
       el("button",{class:"btn inline","data-settings-open":"usage_report",onclick:()=>FOCUS.openFocus(ctx, PART.usageReport)},t("Usage report →")),
       el("button",{class:"btn inline","data-settings-open":"guest_tags",onclick:()=>FOCUS.openFocus(ctx, PART.guestTags)},t("Guest tags →")),
     ]));
@@ -138,8 +146,8 @@ export function render(ctx){
   const _tabDefs = [
     ["appearance", t("Appearance"),
       t("How PadSpan looks: room colours that carry across the Overview map, the Follow tracker and every other drawing, Panel Style (Classic or 2025), Theme (with Follow the sun) and whether the Overview map is the Tilted map or the Flat map. Floors and rooms come from Home Assistant (HA Settings → Areas, labels & zones).")],
-    ["scannermap", t("Scanner Map"),
-      t("Shows where PadSpan thinks each of your Bluetooth scanners is physically located on the floor plan. The numbered dots are estimated positions based on your calibration data — when you collected fingerprints at known spots, each scanner recorded signal strength. Louder signal = scanner is closer to that spot. PadSpan combines all these readings to triangulate where the scanner must be sitting. The percentage is confidence (more calibration points = more accurate). If a dot is in the wrong place, collect more calibration points near that scanner to fix it. This tab also has Replace Scanner (swap calibration data when hardware is replaced) and Relearn Radio (adjust readings after antenna upgrade/downgrade).")],
+    ["scannermap", t("Receiver Map"),
+      t("Shows where PadSpan thinks each of your Bluetooth receivers is physically located on the floor plan. The numbered dots are estimated positions based on your calibration data — when you collected fingerprints at known spots, each receiver recorded signal strength. Louder signal = receiver is closer to that spot. PadSpan combines all these readings to triangulate where the receiver must be sitting. The percentage is confidence (more calibration points = more accurate). If a dot is in the wrong place, collect more calibration points near that receiver to fix it. This tab also has Replace Receiver (swap calibration data when hardware is replaced) and Relearn Receiver (adjust readings after antenna upgrade/downgrade).")],
     ["presence", t("Tracking"),
       t("How PadSpan decides which room a device is in and when it's away, in eight sections: rooms and timing, phones and guest tags, what the panel shows, positioning and calibration, receivers, performance, Home Assistant and integrations, and privacy. Each section's heading has a ? that explains it.")],
     ["features", t("Features"),
@@ -161,8 +169,8 @@ export function render(ctx){
     }, label));
     // Help ? button
     const helpDot = el("button",{style:
-      "width:16px;height:16px;border-radius:50%;border:1px solid #2d4a38;background:transparent;" +
-      "color:#64748b;font-size:10px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;" +
+      "width:16px;height:16px;border-radius:50%;border:1px solid var(--ps-sage-line);background:transparent;" +
+      "color:var(--ps-faint);font-size:10px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;" +
       "justify-content:center;margin-left:2px;transition:color .15s,border-color .15s;flex-shrink:0"}, "?");
     helpDot.title = helpText;
     helpDot.addEventListener("mouseenter",()=>{helpDot.style.color="#52b788";helpDot.style.borderColor="#52b788";});
@@ -171,8 +179,8 @@ export function render(ctx){
       e.stopPropagation();
       // Show as a modal for full readability
       const body = el("div",{style:"max-width:460px"},[
-        el("div",{style:"font-weight:700;font-size:14px;color:#52b788;margin-bottom:8px"}, label),
-        el("div",{style:"font-size:13px;color:#cbd5e1;line-height:1.6"}, helpText),
+        el("div",{style:"font-weight:700;font-size:14px;color:var(--ps-text-accent);margin-bottom:8px"}, label),
+        el("div",{style:"font-size:13px;color:var(--ps-text-soft);line-height:1.6"}, helpText),
       ]);
       ctx.actions.openModal(t("Settings: {label}", { label }), body, t("Help"));
     });
@@ -271,7 +279,7 @@ function _settingsAppearance(ctx, el, helpBtn, draft, haFloors, haAreas, roomCol
     // leave the name about 66px. The dot sits in a box one text line tall and
     // does not wrap away from the name, so it stays beside the name's first
     // line when the name runs to a second.
-    const row = el("div",{style:"display:grid;grid-template-columns:1fr min(140px,30%) min(90px,20%);gap:10px;align-items:center;border:1px solid #1b3526;border-radius:12px;padding:10px;background:#0a150e"});
+    const row = el("div",{style:"display:grid;grid-template-columns:1fr min(140px,30%) min(90px,20%);gap:10px;align-items:center;border:1px solid var(--ps-line);border-radius:12px;padding:10px;background:var(--ps-bg)"});
     row.appendChild(el("div",{style:"display:flex;align-items:flex-start;gap:10px"},[
       el("span",{style:"display:flex;align-items:center;flex:none"},[
         "\u200b",   // a zero-width space: gives the box the height of one line of text
@@ -281,7 +289,7 @@ function _settingsAppearance(ctx, el, helpBtn, draft, haFloors, haAreas, roomCol
     ]));
     row.appendChild(el("div",{style:"display:flex;flex-direction:column;gap:2px"},[
       el("div",{class:"muted", style:"font-size:10px"}, t("Floor (HA)")),
-      el("div",{style:"font-size:12px;font-weight:600;color:#94a3b8"}, floorLabel),
+      el("div",{style:"font-size:12px;font-weight:600;color:var(--ps-muted)"}, floorLabel),
     ]));
     const col = document.createElement("input");
     col.type = "color";
@@ -296,7 +304,7 @@ function _settingsAppearance(ctx, el, helpBtn, draft, haFloors, haAreas, roomCol
   const saveCard = el("div",{class:"card", style:"margin-top:12px"});
   const saveBtn = el("button",{class:"btn primary", onclick:async()=>{
     await ctx.actions.modelUpdate({floors: draft.floors || [], room_meta: draft.room_meta || {}});
-    alert(t("Saved ✔"));
+    await tell(ctx, { text: t("Saved ✔") });
   }}, t("Save floors & room settings"));
   saveCard.appendChild(el("div",{class:"muted"},t("These settings are stored locally in Home Assistant storage.")));
   saveCard.appendChild(el("div",{style:"margin-top:10px"}, saveBtn));
@@ -318,7 +326,7 @@ function _settingsAppearance(ctx, el, helpBtn, draft, haFloors, haAreas, roomCol
       return b;
     };
     wrap.appendChild(el("div",{class:"card",style:"border-color:" + (skinNow === "2025" ? "#52b788" : "#2d4a38")},[
-      el("div",{class:"h2",style:"margin:0 0 4px;color:#52b788"}, t("Panel Style")),
+      el("div",{class:"h2",style:"margin:0 0 4px;color:var(--ps-text-accent)"}, t("Panel Style")),
       el("div",{class:"muted",style:"font-size:12px;margin-bottom:10px"},
         t("Classic is the original panel, unchanged. 2025 restyles the chrome only — grouped sidebar with icons, a 60px collapsed rail, underlined sub-tabs, flatter buttons and cards. It takes effect immediately and alters nothing but appearance, so switching back is this same control.")),
       el("div",{class:"row"},[ mkSkin("classic",t("Classic")), mkSkin("2025","2025") ]),
@@ -368,7 +376,7 @@ function _settingsAppearance(ctx, el, helpBtn, draft, haFloors, haAreas, roomCol
     const hasSun = !!(ctx.hass && ctx.hass.states && ctx.hass.states["sun.sun"]);
     if (!proOk && !hideLocked) addonOfferSeen(_addonTel(ctx), "themes", "looks");   // the Looks pack offered below
     wrap.appendChild(el("div",{class:"card",style:"margin-top:12px;border-color:" + (now !== "night" ? "#52b788" : "#2d4a38")},[
-      el("div",{class:"h2",style:"margin:0 0 4px;color:#52b788"}, t("Theme")),
+      el("div",{class:"h2",style:"margin:0 0 4px;color:var(--ps-text-accent)"}, t("Theme")),
       el("div",{class:"muted",style:"font-size:12px;margin-bottom:10px"},
         t("Night is PadSpan's dark forest green. Graphite, Ocean and Dusk are Night in charcoal, navy or plum. High contrast is black with white text and solid edges, for eyes that need it. Light inverts every colour in the panel (white becomes black, black becomes white) for anyone who can't use a dark screen; photos and map images are turned back so they still look normal. Day is the panel redrawn in light colours. Every one keeps the green accent and the colours that mean something (alarms, warnings, tracking), and maps, charts, the 3D house and Live Tracker keep their night colours. It takes effect immediately, in every browser. The sidebar Atlas page is the exception: it stays dark with every theme, and Light doesn't change it either, so Light won't help there if you can't use a dark screen.")),
       el("div",{class:"row",style:"flex-wrap:wrap"},[ mkTheme("night",t("Night")), mkTheme("graphite",t("Graphite")), mkTheme("ocean",t("Ocean")),
@@ -377,7 +385,7 @@ function _settingsAppearance(ctx, el, helpBtn, draft, haFloors, haAreas, roomCol
         t("Graphite, Ocean, Dusk and Day come with {what} ({path}). Night, Light and High contrast are in every edition.", { what: proOrAddon("looks"), path: t("Settings → Features → PadSpan licence") }))]),
       el("div",{style:"display:flex;align-items:center;gap:8px;margin-top:12px"},[
         sunToggle,
-        el("label",{for:"themeFollowSunToggle",style:"font-size:13px;color:#e2e8f0;cursor:pointer;font-weight:600"}, t("Follow the sun")),
+        el("label",{for:"themeFollowSunToggle",style:"font-size:13px;color:var(--ps-text);cursor:pointer;font-weight:600"}, t("Follow the sun")),
       ]),
       el("div",{class:"muted",style:"font-size:12px;margin-top:4px"},
         (proOk ? t("Day from sunrise to sunset, then the theme picked above (Night if that is Day or Light). Goes by Home Assistant's Sun (sun.sun).")
@@ -398,10 +406,10 @@ function _settingsAppearance(ctx, el, helpBtn, draft, haFloors, haAreas, roomCol
       } catch(e){ ctx.toast(t("Failed to save"), true); }
     });
     wrap.appendChild(el("div",{class:"card",style:"margin-top:12px","data-units-feet":"card"},[
-      el("div",{class:"h2",style:"margin:0 0 4px;color:#52b788"}, t("Units")),
+      el("div",{class:"h2",style:"margin:0 0 4px;color:var(--ps-text-accent)"}, t("Units")),
       el("div",{style:"display:flex;align-items:center;gap:8px"},[
         feetToggle,
-        el("label",{for:"unitsFeetToggle",style:"font-size:13px;color:#e2e8f0;cursor:pointer;font-weight:600"}, t("Show lengths in feet and inches")),
+        el("label",{for:"unitsFeetToggle",style:"font-size:13px;color:var(--ps-text);cursor:pointer;font-weight:600"}, t("Show lengths in feet and inches")),
       ]),
       el("div",{class:"muted",style:"font-size:12px;margin-top:4px"},
         t("Changes what is shown where you measure or check a floor plan in Mapping and in the room helper: lengths in feet and inches, room sizes in square feet, and a number typed without a unit is read as feet. Everything is still stored in metres, and other screens stay in metres.")),
@@ -423,16 +431,16 @@ function _settingsAppearance(ctx, el, helpBtn, draft, haFloors, haAreas, roomCol
     });
     wrap.appendChild(el("div",{class:"card",style:"margin-top:12px;border-color:" + (mode2dOn ? "#f59e0b" : "#2d4a38")},[
       el("div",{style:"display:flex;align-items:center;gap:8px;margin-bottom:4px"},[
-        el("div",{class:"h2",style:"margin:0;color:#f59e0b"}, t("Overview map")),
-        el("span",{style:"font-size:10px;padding:1px 6px;border-radius:4px;background:#422006;color:#fbbf24;border:1px solid #92400e;font-weight:700"}, t("EXPERIMENTAL")),
+        el("div",{class:"h2",style:"margin:0;color:var(--ps-text-amber)"}, t("Overview map")),
+        el("span",{style:"font-size:10px;padding:1px 6px;border-radius:4px;background:#422006;color:var(--ps-text-warn);border:1px solid var(--ps-rust-line);font-weight:700"}, t("EXPERIMENTAL")),
       ]),
       el("div",{style:"display:flex;align-items:center;gap:8px;margin-bottom:10px"},[
         mode2dToggle,
-        el("label",{for:"mode2dToggle",style:"font-size:13px;color:#e2e8f0;cursor:pointer;font-weight:600"},
+        el("label",{for:"mode2dToggle",style:"font-size:13px;color:var(--ps-text);cursor:pointer;font-weight:600"},
           t("Show the Flat map instead of the Tilted map")),
       ]),
       el("div",{class:"muted",style:"font-size:12px"},
-        t("Shows your floor plan image as a flat map with zoom/pan (mouse wheel + drag). Includes toggle filters for scanners, tagged objects, unknown devices, and room boundaries. The map fills more screen space and hides multi-floor controls when only one map is uploaded. This is experimental — the Tilted map comes back when you toggle this off.")),
+        t("Shows your floor plan image as a flat map with zoom/pan (Ctrl + mouse wheel, drag). Includes toggle filters for receivers, tagged objects, unknown devices, and room boundaries. The map fills more screen space and hides multi-floor controls when only one map is uploaded. This is experimental — the Tilted map comes back when you toggle this off.")),
     ]));
   }
 
@@ -471,15 +479,15 @@ function _scannerMap(ctx, el, haFloors){
   const radios  = snap?.ble?.radios || [];
 
   // Intro card
-  wrap.appendChild(el("div",{class:"card",style:"border-color:#52b788;padding:10px"},[
-    el("div",{style:"font-weight:700;font-size:13px;margin-bottom:4px;color:#52b788"},t("Where PadSpan Thinks Your Scanners Are")),
-    el("div",{style:"font-size:11px;color:#94a3b8;line-height:1.6"},
-      t("Each numbered dot shows where PadSpan estimates a Bluetooth scanner is physically located on your floor plan. These positions are calculated from your calibration data — when you collected fingerprints at known locations, each scanner recorded how strong the signal was. Scanners that heard a calibration point loudly are estimated to be closer to it; scanners that heard it faintly are estimated to be further away. The percentage next to each scanner is the confidence in that estimate (more calibration points = higher confidence). If a scanner appears in the wrong place, it means the calibration data is giving conflicting signals — collecting more calibration points near that scanner will improve accuracy.")),
+  wrap.appendChild(el("div",{class:"card",style:"border-color:var(--ps-accent-line);padding:10px"},[
+    el("div",{style:"font-weight:700;font-size:13px;margin-bottom:4px;color:var(--ps-text-accent)"},t("Where PadSpan Thinks Your Receivers Are")),
+    el("div",{style:"font-size:11px;color:var(--ps-muted);line-height:1.6"},
+      t("Each numbered dot shows where PadSpan estimates a Bluetooth receiver is physically located on your floor plan. These positions are calculated from your calibration data — when you collected fingerprints at known locations, each receiver recorded how strong the signal was. Receivers that heard a calibration point loudly are estimated to be closer to it; receivers that heard it faintly are estimated to be further away. The percentage next to each receiver is the confidence in that estimate (more calibration points = higher confidence). If a receiver appears in the wrong place, it means the calibration data is giving conflicting signals — collecting more calibration points near that receiver will improve accuracy.")),
   ]));
 
   if(!calData.points || calData.points.length === 0){
     wrap.appendChild(el("div",{class:"card"},[
-      el("div",{style:"font-weight:700;font-size:13px;color:#f59e0b;margin-bottom:4px"},t("⚠ No calibration data")),
+      el("div",{style:"font-weight:700;font-size:13px;color:var(--ps-text-amber);margin-bottom:4px"},t("⚠ No calibration data")),
       el("div",{class:"muted",style:"font-size:11px"},t("Collect calibration fingerprints in the PadSpan™ Calib panel first.")),
     ]));
     return wrap;
@@ -519,7 +527,7 @@ function _scannerMap(ctx, el, haFloors){
       el("div",{style:"font-weight:700;font-size:13px"}, mapData?.name || mapId),
       floorName ? el("span",{class:"badge",style:"font-size:10px"},floorName) : null,
       el("span",{class:"badge",style:"margin-left:auto;font-size:10px"},
-        tn(nScan, "{n} scanner", "{n} scanners")),
+        tn(nScan, "{n} receiver", "{n} receivers")),
     ].filter(Boolean)));
 
     // SVG map with markers
@@ -553,7 +561,7 @@ function _scannerMap(ctx, el, haFloors){
         markersSvg += `<text x="${labelX}" y="${labelY}" text-anchor="middle" font-size="1.5" fill="${col}" font-weight="600" paint-order="stroke" stroke="#071008" stroke-width="0.5">${esc(shortName)} ${confPct}%</text>`;
       });
 
-      const mapDiv = el("div",{style:"border-radius:6px;overflow:hidden;border:1px solid #1b3526;margin-bottom:8px"});
+      const mapDiv = el("div",{style:"border-radius:6px;overflow:hidden;border:1px solid var(--ps-line);margin-bottom:8px"});
       mapDiv.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 ${vbH}"
         preserveAspectRatio="none" style="width:100%;display:block">
         <image href="${imgUrl}" x="0" y="0" width="100" height="${vbH}" preserveAspectRatio="none"/>
@@ -569,12 +577,12 @@ function _scannerMap(ctx, el, haFloors){
       const confPct = Math.round(r.confidence * 100);
       const confColor = confPct >= 80 ? "#52b788" : confPct >= 40 ? "#f59e0b" : "#dc2626";
       legendDiv.appendChild(el("div",{
-        style:"display:grid;grid-template-columns:16px 1fr auto auto;gap:5px;align-items:center;padding:3px 6px;background:#0a150e;border-radius:5px"
+        style:"display:grid;grid-template-columns:16px 1fr auto auto;gap:5px;align-items:center;padding:3px 6px;background:var(--ps-bg);border-radius:5px"
       },[
         // Number badge
-        el("div",{style:`width:14px;height:14px;border-radius:50%;background:${col};display:flex;align-items:center;justify-content:center;font-size:8px;font-weight:700;color:#071008;flex-shrink:0`}, i+1),
+        el("div",{style:`width:14px;height:14px;border-radius:50%;background:${col};display:flex;align-items:center;justify-content:center;font-size:8px;font-weight:700;color:var(--ps-text-ground);flex-shrink:0`}, i+1),
         // Name
-        el("div",{style:"font-size:10px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#e2e8f0"}, r.name),
+        el("div",{style:"font-size:10px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ps-text)"}, r.name),
         // Source tail
         el("div",{style:"font-size:10px;color:#4a6670;font-family:monospace;white-space:nowrap"}, r.source.slice(-8)),
         // Confidence + point count
@@ -586,23 +594,23 @@ function _scannerMap(ctx, el, haFloors){
 
     // Clear calibration data for this map
     const pointCount = (calData.points || []).filter(p => p.map_id === mapId).length;
-    const clearRow = el("div",{style:"display:flex;align-items:center;gap:8px;margin-top:8px;padding-top:8px;border-top:1px solid #1b3526"});
+    const clearRow = el("div",{style:"display:flex;align-items:center;gap:8px;margin-top:8px;padding-top:8px;border-top:1px solid var(--ps-line)"});
     const clearStatusEl = el("span",{class:"muted",style:"font-size:10px;min-width:60px"},"");
     const clearBtnWrap = document.createElement("span");
     clearBtnWrap.style.cssText = "display:inline-flex;gap:4px;align-items:center";
     const makeClearBtn = () => {
       clearBtnWrap.innerHTML = "";
-      const cb = el("button",{class:"btn inline",style:"font-size:10px;padding:2px 8px;color:#f87171;border-color:#f8717140",
+      const cb = el("button",{class:"btn inline",style:"font-size:10px;padding:2px 8px;color:var(--ps-text-bad);border-color:#f8717140",
         title:tn(pointCount, "Remove the {n} calibration point collected on this map", "Remove all {n} calibration points collected on this map"),
         onclick: (ev) => {
           ev.stopPropagation();
           clearBtnWrap.innerHTML = "";
-          clearBtnWrap.appendChild(el("span",{style:"font-size:10px;color:#fca5a5"},tn(pointCount, "Clear {n} point?", "Clear {n} points?") + " "));
-          clearBtnWrap.appendChild(el("button",{class:"btn inline",style:"font-size:10px;padding:2px 8px;background:#7f1d1d;border-color:#dc2626;color:#fca5a5",
+          clearBtnWrap.appendChild(el("span",{style:"font-size:10px;color:var(--ps-text-rose)"},tn(pointCount, "Clear {n} point?", "Clear {n} points?") + " "));
+          clearBtnWrap.appendChild(el("button",{class:"btn inline",style:"font-size:10px;padding:2px 8px;background:var(--ps-alarm-fill);border-color:var(--ps-red-line);color:var(--ps-text-rose)",
             onclick: async (ev2) => {
               ev2.stopPropagation();
               clearBtnWrap.innerHTML = "";
-              clearBtnWrap.appendChild(el("span",{style:"font-size:10px;color:#94a3b8"},t("Clearing…")));
+              clearBtnWrap.appendChild(el("span",{style:"font-size:10px;color:var(--ps-muted)"},t("Clearing…")));
               try {
                 const res = await ctx.actions.calibrationClearMap(mapId);
                 const n = res?.deleted ?? 0;
@@ -615,7 +623,7 @@ function _scannerMap(ctx, el, haFloors){
               }
             }
           },t("Yes")));
-          clearBtnWrap.appendChild(el("button",{class:"btn inline",style:"font-size:10px;padding:2px 8px;color:#94a3b8;border-color:#94a3b840",
+          clearBtnWrap.appendChild(el("button",{class:"btn inline",style:"font-size:10px;padding:2px 8px;color:var(--ps-muted);border-color:#94a3b840",
             onclick: (ev2) => { ev2.stopPropagation(); makeClearBtn(); }
           },t("No")));
         }
@@ -633,15 +641,15 @@ function _scannerMap(ctx, el, haFloors){
 
   // Unplaced radios — active but no calibration data anywhere
   if(unplacedRadios.length){
-    const unplacedCard = el("div",{class:"card",style:"border-color:#f59e0b;padding:10px"});
+    const unplacedCard = el("div",{class:"card",style:"border-color:var(--ps-amber-line);padding:10px"});
     unplacedCard.appendChild(el("div",{style:"display:flex;align-items:center;gap:6px;margin-bottom:6px"},[
-      el("div",{style:"font-weight:700;font-size:12px;color:#f59e0b"},t("⚠ Not yet in calibration data")),
+      el("div",{style:"font-weight:700;font-size:12px;color:var(--ps-text-amber)"},t("⚠ Not yet in calibration data")),
       el("span",{class:"badge warn",style:"font-size:10px;margin-left:auto"},unplacedRadios.length),
     ]));
     for(const r of unplacedRadios){
       const name = r.display_name || r.area_name || r.area || r.name || r.source || "?";
       unplacedCard.appendChild(el("div",{
-        style:"display:grid;grid-template-columns:1fr auto auto;gap:5px;align-items:center;padding:3px 6px;background:#0a150e;border-radius:5px;margin-bottom:2px"
+        style:"display:grid;grid-template-columns:1fr auto auto;gap:5px;align-items:center;padding:3px 6px;background:var(--ps-bg);border-radius:5px;margin-bottom:2px"
       },[
         el("div",{style:"font-size:10px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"}, (ctx.helpers.radioShortId ? ctx.helpers.radioShortId(r.source||"")+" " : "") + name),
         el("div",{style:"font-size:10px;color:#4a6670;font-family:monospace;white-space:nowrap"}, r.source.slice(-8)),
@@ -661,9 +669,9 @@ function _scannerMap(ctx, el, haFloors){
 
   if(calSources.size >= 2){
     const swapCard = el("div",{class:"card",style:"padding:10px"});
-    swapCard.appendChild(el("div",{style:"font-weight:700;font-size:12px;margin-bottom:4px"},t("Replace Scanner")));
-    swapCard.appendChild(el("div",{style:"font-size:10px;color:#78909c;margin-bottom:8px;line-height:1.5"},
-      t("Reassign all calibration data from one scanner to another — useful when a physical device is swapped out.")));
+    swapCard.appendChild(el("div",{style:"font-weight:700;font-size:12px;margin-bottom:4px"},t("Replace Receiver")));
+    swapCard.appendChild(el("div",{style:"font-size:10px;color:var(--ps-text-slate);margin-bottom:8px;line-height:1.5"},
+      t("Reassign all calibration data from one receiver to another — useful when a physical device is swapped out.")));
 
     // Helper: build an option element
     const mkOpt = (val, label) => {
@@ -680,14 +688,14 @@ function _scannerMap(ctx, el, haFloors){
 
     const oldSel = document.createElement("select");
     oldSel.style.cssText = "font-size:11px;width:100%";
-    oldSel.appendChild(mkOpt("",t("— old radio —")));
+    oldSel.appendChild(mkOpt("",t("— old receiver —")));
     for(const src of sortedSources) oldSel.appendChild(mkOpt(src, radioName(src)));
 
-    const arrowEl = el("div",{style:"font-size:14px;color:#78909c;text-align:center"},"→");
+    const arrowEl = el("div",{style:"font-size:14px;color:var(--ps-text-slate);text-align:center"},"→");
 
     const newSel = document.createElement("select");
     newSel.style.cssText = "font-size:11px;width:100%";
-    newSel.appendChild(mkOpt("",t("— new radio —")));
+    newSel.appendChild(mkOpt("",t("— new receiver —")));
     for(const src of sortedSources) newSel.appendChild(mkOpt(src, radioName(src)));
 
     rowEl.appendChild(oldSel);
@@ -696,7 +704,7 @@ function _scannerMap(ctx, el, haFloors){
     swapCard.appendChild(rowEl);
 
     // Summary line (updates when selects change)
-    const summaryEl = el("div",{style:"font-size:10px;color:#78909c;margin-bottom:8px;min-height:14px"});
+    const summaryEl = el("div",{style:"font-size:10px;color:var(--ps-text-slate);margin-bottom:8px;min-height:14px"});
     const updateSummary = () => {
       if(!oldSel.value || !newSel.value || oldSel.value === newSel.value){
         summaryEl.textContent = "";
@@ -719,8 +727,8 @@ function _scannerMap(ctx, el, haFloors){
       btn.addEventListener("click", async () => {
         const old_source = oldSel.value;
         const new_source = newSel.value;
-        if(!old_source || !new_source){ ctx.toast(t("Select both radios first."), true); return; }
-        if(old_source === new_source){ ctx.toast(t("Old and new radio must be different."), true); return; }
+        if(!old_source || !new_source){ ctx.toast(t("Select both receivers first."), true); return; }
+        if(old_source === new_source){ ctx.toast(t("Old and new receiver must be different."), true); return; }
         btn.disabled = true; btn.textContent = t("Swapping…");
         try {
           const res = await ctx.actions.calibrationSwapRadio(old_source, new_source);
@@ -747,9 +755,9 @@ function _scannerMap(ctx, el, haFloors){
   // RSSI readings for a scanner by a user-provided dB gain.
   if(calSources.size >= 1){
     const relearnCard = el("div",{class:"card",style:"padding:10px"});
-    relearnCard.appendChild(el("div",{style:"font-weight:700;font-size:12px;margin-bottom:4px"},t("Relearn Radio")));
-    relearnCard.appendChild(el("div",{style:"font-size:10px;color:#78909c;margin-bottom:8px;line-height:1.5"},
-      t("Adjust calibration after an antenna upgrade or downgrade. Shifts all stored RSSI readings for the selected scanner by the dB gain you specify.")));
+    relearnCard.appendChild(el("div",{style:"font-weight:700;font-size:12px;margin-bottom:4px"},t("Relearn Receiver")));
+    relearnCard.appendChild(el("div",{style:"font-size:10px;color:var(--ps-text-slate);margin-bottom:8px;line-height:1.5"},
+      t("Adjust calibration after an antenna upgrade or downgrade. Shifts all stored RSSI readings for the selected receiver by the dB gain you specify.")));
 
     const radioName = (src) => {
       const r = radios.find(r=>r.source===src);
@@ -760,7 +768,7 @@ function _scannerMap(ctx, el, haFloors){
     const rlRow = el("div",{style:"display:grid;grid-template-columns:1fr auto;gap:6px;align-items:center;margin-bottom:8px"});
     const rlSel = document.createElement("select");
     rlSel.style.cssText = "font-size:11px;width:100%";
-    rlSel.appendChild((() => { const o = document.createElement("option"); o.value=""; o.textContent=t("— select scanner —"); return o; })());
+    rlSel.appendChild((() => { const o = document.createElement("option"); o.value=""; o.textContent=t("— select receiver —"); return o; })());
     for(const src of rlSorted){
       const o = document.createElement("option"); o.value=src; o.textContent=radioName(src); rlSel.appendChild(o);
     }
@@ -768,20 +776,20 @@ function _scannerMap(ctx, el, haFloors){
     const rlGainWrap = el("div",{style:"display:flex;align-items:center;gap:4px"});
     const rlGainInput = document.createElement("input");
     rlGainInput.type = "number"; rlGainInput.min = "-30"; rlGainInput.max = "30"; rlGainInput.step = "1"; rlGainInput.value = "3";
-    rlGainInput.style.cssText = "width:48px;text-align:center;background:#0a150e;border:1px solid #2d5a3d;border-radius:4px;color:#e2e8f0;padding:2px 4px;font-size:11px";
+    rlGainInput.style.cssText = "width:48px;text-align:center;background:var(--ps-bg);border:1px solid var(--ps-fern-line);border-radius:4px;color:var(--ps-text);padding:2px 4px;font-size:11px";
     rlGainInput.title = t("Positive = antenna upgrade (stronger signal); Negative = downgrade (weaker)");
     rlGainWrap.appendChild(rlGainInput);
-    rlGainWrap.appendChild(el("span",{style:"font-size:10px;color:#78909c"},"dB"));
+    rlGainWrap.appendChild(el("span",{style:"font-size:10px;color:var(--ps-text-slate)"},"dB"));
 
     rlRow.appendChild(rlSel);
     rlRow.appendChild(rlGainWrap);
     relearnCard.appendChild(rlRow);
 
-    const rlHint = el("div",{style:"font-size:10px;color:#94a3b8;margin-bottom:8px"},
+    const rlHint = el("div",{style:"font-size:10px;color:var(--ps-muted);margin-bottom:8px"},
       t("Positive = upgrade (e.g. +3 dB for better antenna). Negative = downgrade."));
 
     // Summary line
-    const rlSummary = el("div",{style:"font-size:10px;color:#78909c;margin-bottom:8px;min-height:14px"});
+    const rlSummary = el("div",{style:"font-size:10px;color:var(--ps-text-slate);margin-bottom:8px;min-height:14px"});
     const updateRlSummary = () => {
       if(!rlSel.value){ rlSummary.textContent = ""; return; }
       const pts = (calData.points||[]).filter(pt =>
@@ -790,7 +798,7 @@ function _scannerMap(ctx, el, haFloors){
       const g = parseFloat(rlGainInput.value) || 0;
       rlSummary.textContent = pts > 0
         ? tn(pts, "Will shift {n} calibration point by {db} dB. Model will be recomputed.", "Will shift {n} calibration points by {db} dB. Model will be recomputed.", { db: (g > 0 ? "+" : "") + g })
-        : t("No calibration data found for this scanner.");
+        : t("No calibration data found for this receiver.");
       rlSummary.style.color = pts > 0 ? "#38bdf8" : "#78909c";
     };
     rlSel.addEventListener("change", updateRlSummary);
@@ -805,7 +813,7 @@ function _scannerMap(ctx, el, haFloors){
       btn.addEventListener("click", async () => {
         const source = rlSel.value;
         const gain = Math.max(-30, Math.min(30, parseFloat(rlGainInput.value) || 0));
-        if(!source){ ctx.toast(t("Select a scanner first."), true); return; }
+        if(!source){ ctx.toast(t("Select a receiver first."), true); return; }
         if(gain === 0){ ctx.toast(t("Gain must be non-zero."), true); return; }
         btn.disabled = true; btn.textContent = t("Relearning…");
         try {
@@ -932,15 +940,15 @@ function _presenceSections(ctx, el, bins){
     if (!cards.length) continue;
     if (reveal === key) _foldSave(key, true);
     const open = !_foldClosed(key);
-    const chev = el("span", { style: "display:inline-block;width:14px;color:#52b788;font-size:16px;line-height:1" }, open ? "▾" : "▸");
+    const chev = el("span", { style: "display:inline-block;width:14px;color:var(--ps-text-accent);font-size:16px;line-height:1" }, open ? "▾" : "▸");
     // The section's own help (help_content.js settings_tracking_<key>). A
     // click on it opens the help and must not fold the section as well.
     const help = ctx.helpers.helpBtn ? ctx.helpers.helpBtn("settings_tracking_" + key) : null;
     if (help) help.addEventListener("click", (e) => e.preventDefault());
     const det = el("details", { "data-presence-section": key }, [
-      el("summary", { style: "cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;padding:6px 2px;border-bottom:1px solid #1b3526;user-select:none" }, [
+      el("summary", { style: "cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;padding:6px 2px;border-bottom:1px solid var(--ps-line);user-select:none" }, [
         chev,
-        el("span", { style: "font-weight:700;font-size:14px;color:#52b788" }, title()),
+        el("span", { style: "font-weight:700;font-size:14px;color:var(--ps-text-accent)" }, title()),
         help,
       ]),
       el("div", { style: "display:flex;flex-direction:column;gap:12px;margin-top:12px" }, cards),
@@ -955,14 +963,14 @@ function _presenceSections(ctx, el, bins){
 function _settingsPresence(ctx, el){
   const helpBtn = ctx.helpers.helpBtn;
   const settings = ctx.state.settings || {};
-  const inpStyle = "width:72px;text-align:center;background:#0a150e;border:1px solid #2d5a3d;border-radius:6px;color:#e2e8f0;padding:4px 8px;font-size:13px";
+  const inpStyle = "width:72px;text-align:center;background:var(--ps-bg);border:1px solid var(--ps-fern-line);border-radius:6px;color:var(--ps-text);padding:4px 8px;font-size:13px";
   const rowStyle = "display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px";
   const wrap = el("div",{style:"display:flex;flex-direction:column;gap:12px"});
   // Each card goes into one section (PRESENCE_SECTIONS); they are drawn at the end.
   const bins = {};
   const put = (key, node) => { (bins[key] = bins[key] || []).push(node); };
   wrap.appendChild(el("div",{style:"display:flex;align-items:center;gap:8px"},[
-    el("div",{style:"font-weight:700;font-size:15px;color:#52b788"},t("Tracking Settings")),
+    el("div",{style:"font-weight:700;font-size:15px;color:var(--ps-text-accent)"},t("Tracking Settings")),
     helpBtn("settings_presence"),
   ]));
 
@@ -983,10 +991,10 @@ function _settingsPresence(ctx, el){
     });
     put("shown", el("div",{class:"card",style:"border-color:" + (quietOn ? "#52b788" : "#2d4a38")},[
       el("div",{style:"display:flex;align-items:center;gap:8px;margin-bottom:4px"},[
-        el("div",{class:"h2",style:"margin:0;color:#52b788"}, t("Quiet Mode")),
+        el("div",{class:"h2",style:"margin:0;color:var(--ps-text-accent)"}, t("Quiet Mode")),
       ]),
       el("div",{style:"display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap"},[
-        el("span",{style:"font-size:13px;color:#e2e8f0;font-weight:600"},
+        el("span",{style:"font-size:13px;color:var(--ps-text);font-weight:600"},
           quietOn ? t("On: only identified & followed objects are shown.") : t("Off: all objects are shown.")),
         el("span",{class:"muted",style:"font-size:12px"}, t("Switch it with the Quiet tick at the top of the Overview.")),
         quietGo,
@@ -1002,7 +1010,7 @@ function _settingsPresence(ctx, el){
     const gToggle = el("input",{type:"checkbox",style:"width:16px;height:16px;accent-color:#fbbf24;cursor:pointer"});
     gToggle.checked = gOn;
     gToggle.addEventListener("change", async()=>{
-      if (gToggle.checked && !confirm(t("Turn on guest tags?\n\nA tag you lend to a guest (a house-sitter, a visitor, a cleaner) is followed room by room while they have it, and you can be told when they arrive, leave or go into a room you choose.\n\nTell your guests the tag is tracked."))) { gToggle.checked = false; return; }
+      if (gToggle.checked && !(await ask(ctx, { text: t("Turn on guest tags?\n\nA tag you lend to a guest (a house-sitter, a visitor, a cleaner) is followed room by room while they have it, and you can be told when they arrive, leave or go into a room you choose.\n\nTell your guests the tag is tracked.") }))) { gToggle.checked = false; return; }
       try {
         await ctx.actions.settingsSet({ guest_tags_enabled: gToggle.checked });
         ctx.toast(gToggle.checked ? t("Guest tags on — see the Guests tab") : t("Guest tags off"));
@@ -1018,13 +1026,13 @@ function _settingsPresence(ctx, el){
     });
     put("phones", el("div",{class:"card","data-focus-part":"guest_tags",style:"border-color:" + (gOn ? "#fbbf24" : "#2d4a38")},[
       el("div",{style:"display:flex;align-items:center;gap:8px;margin-bottom:4px"},[
-        el("div",{class:"h2",style:"margin:0;color:#fbbf24"}, t("Guest tags")),
+        el("div",{class:"h2",style:"margin:0;color:var(--ps-text-warn)"}, t("Guest tags")),
         helpBtn("guest_tags"),
       ]),
-      el("div",{style:rowStyle},[ gToggle, el("span",{style:"font-size:13px;color:#e2e8f0"}, t("Use tags as guest tags")) ]),
+      el("div",{style:rowStyle},[ gToggle, el("span",{style:"font-size:13px;color:var(--ps-text)"}, t("Use tags as guest tags")) ]),
       el("div",{class:"muted",style:"font-size:12px;margin:4px 0 8px;line-height:1.5"},
         t("Lend a tag PadSpan already knows (a beacon with a fixed address, a spare phone) to a guest. While they have it, the Guests tab shows where they are, when they arrived and left, and how long they spent in each room, and you can be told when they arrive, leave, or go into a room you set as off-limits. A house-sitter can count as someone home for Vacation Mode. Off: nothing is tracked or kept, and the Guests tab is hidden.")),
-      el("div",{style:rowStyle},[ el("span",{style:"font-size:12px;color:#94a3b8"},t("Keep a finished stay's report (name, times, rooms) for")), keep ]),
+      el("div",{style:rowStyle},[ el("span",{style:"font-size:12px;color:var(--ps-muted)"},t("Keep a finished stay's report (name, times, rooms) for")), keep ]),
       el("div",{class:"muted",style:"font-size:11px"},
         t("Guests' names stay in this Home Assistant: never in the usage report, never in a backup. Only an administrator can lend a tag or end a stay.")),
     ]));
@@ -1075,16 +1083,16 @@ function _settingsPresence(ctx, el){
       c.addEventListener("change", ()=>save({ yesterday_home_lines: [...lineBoxes.filter(b => b.checked).map(b => b.value),
         ...(!energyLine.length && have.has("energy") ? ["energy"] : [])] }));
       lineBoxes.push(c);
-      lineRow.appendChild(el("label",{style:"font-size:13px;color:#e2e8f0;display:flex;gap:6px;align-items:center"},[c, label]));
+      lineRow.appendChild(el("label",{style:"font-size:13px;color:var(--ps-text);display:flex;gap:6px;align-items:center"},[c, label]));
     }
     put("phones", el("div",{class:"card","data-focus-part":"yesterday_home",style:"border-color:" + (yOn ? "#52b788" : "#2d4a38")},[
-      el("div",{class:"h2",style:"margin:0 0 4px;color:#52b788"}, t("Yesterday at home")),
-      el("div",{style:rowStyle},[ yToggle, el("span",{style:"font-size:13px;color:#e2e8f0"}, t("Send a morning message about the day before")) ]),
+      el("div",{class:"h2",style:"margin:0 0 4px;color:var(--ps-text-accent)"}, t("Yesterday at home")),
+      el("div",{style:rowStyle},[ yToggle, el("span",{style:"font-size:13px;color:var(--ps-text)"}, t("Send a morning message about the day before")) ]),
       el("div",{class:"muted",style:"font-size:12px;margin:4px 0 8px;line-height:1.5"},
         t("One short message a day through Home Assistant: who came and went and when, guest tags that arrived or left, the rooms empty longest, and lights left on in rooms where nobody was. The figures are Traceback's for that day, and the message links to it. A day with none of these says \"Nothing to report\".")),
-      el("div",{style:rowStyle},[ el("span",{style:"font-size:12px;color:#94a3b8"},t("Send it at")), yTime ]),
-      el("div",{style:rowStyle},[ el("span",{style:"font-size:12px;color:#94a3b8"},t("Send it to")), yTarget ]),
-      el("div",{style:"font-size:12px;color:#94a3b8"}, t("What it tells")),
+      el("div",{style:rowStyle},[ el("span",{style:"font-size:12px;color:var(--ps-muted)"},t("Send it at")), yTime ]),
+      el("div",{style:rowStyle},[ el("span",{style:"font-size:12px;color:var(--ps-muted)"},t("Send it to")), yTarget ]),
+      el("div",{style:"font-size:12px;color:var(--ps-muted)"}, t("What it tells")),
       lineRow,
       el("div",{class:"muted",style:"font-size:11px"},
         t("Only an administrator can change this. Turned on after today's time, the first message comes tomorrow.")),
@@ -1125,14 +1133,14 @@ function _settingsPresence(ctx, el){
     const saveQuiet = ()=>{ if (!tFrom.value === !tTo.value) save({ tell_quiet: tFrom.value ? `${tFrom.value}-${tTo.value}` : "" }); };
     tFrom.addEventListener("change", saveQuiet); tTo.addEventListener("change", saveQuiet);
     put("phones", el("div",{class:"card","data-focus-part":"tell",style:"border-color:" + (tOn && tMay ? "#52b788" : "#2d4a38")},[
-      el("div",{class:"h2",style:"margin:0 0 4px;color:#52b788"}, t("Tell a person")),
+      el("div",{class:"h2",style:"margin:0 0 4px;color:var(--ps-text-accent)"}, t("Tell a person")),
       el("div",{style:rowStyle},[ tToggle, el("span",{style:"font-size:13px;color:" + (tMay ? "#e2e8f0" : "#64748b")}, t("Send a message to someone, where they are")) ]),
-      tMay ? null : el("div",{style:"font-size:11px;color:#94a3b8;margin:0 0 6px 26px"},
+      tMay ? null : el("div",{style:"font-size:11px;color:var(--ps-muted);margin:0 0 6px 26px"},
         settings.tell_ha_old === true ? t("Needs Home Assistant 2024.10 or later.") : t("PadSpan Pro (Settings \u2192 PadSpan licence).")),
       el("div",{class:"muted",style:"font-size:12px;margin:4px 0 8px;line-height:1.5"},
         t("Tap someone on the Atlas and type a message. It is said only on a speaker in the room they are in: a Sonos, Music Assistant or Squeezebox player matched to that room in Audio that Home Assistant says can play an announcement, or an Assist satellite in it. These give the music back afterwards. With no such speaker it goes to their phone, through the Home Assistant app; if they are out, it waits until they are home, 12 hours at most. Off: nothing is said, kept or asked.")),
-      el("div",{style:rowStyle},[ el("span",{style:"font-size:12px;color:#94a3b8"},t("Speak with")), tVoice ]),
-      el("div",{style:rowStyle},[ el("span",{style:"font-size:12px;color:#94a3b8"},t("Quiet hours (the phone instead)")), tFrom, el("span",{style:"font-size:12px;color:#94a3b8"},"–"), tTo ]),
+      el("div",{style:rowStyle},[ el("span",{style:"font-size:12px;color:var(--ps-muted)"},t("Speak with")), tVoice ]),
+      el("div",{style:rowStyle},[ el("span",{style:"font-size:12px;color:var(--ps-muted)"},t("Quiet hours (the phone instead)")), tFrom, el("span",{style:"font-size:12px;color:var(--ps-muted)"},"–"), tTo ]),
       el("div",{class:"muted",style:"font-size:11px"},
         t("Only an administrator can change this; anyone signed in can send. PadSpan keeps a message's words only while it waits: in Home Assistant's .storage, and so in Home Assistant's backups meanwhile, until it is delivered or cancelled, 12 hours pass or this is turned off. PadSpan never puts them in the log, the usage report or a PadSpan backup. Home Assistant itself records the call that says or sends a message, words included, as it does for any automation that speaks or notifies, for as long as its recorder keeps events (10 days unless you changed that), and its backups hold that record.")),
     ]));
@@ -1144,7 +1152,7 @@ function _settingsPresence(ctx, el){
   {
     const cur = (ctx.state.model && ctx.state.model.fabric_sync_mode) || "auto";
     const sel = el("select", {
-      style: "width:220px;background:#0a150e;color:#e2e8f0;border:1px solid #2d5a3d;border-radius:6px;padding:4px 8px;font-size:13px",
+      style: "width:220px;background:var(--ps-bg);color:var(--ps-text);border:1px solid var(--ps-fern-line);border-radius:6px;padding:4px 8px;font-size:13px",
     });
     for (const [v, label] of [["auto", t("Follow Home Assistant areas")],
                               ["manual", t("Standalone — use the saved layout")]]) {
@@ -1156,13 +1164,13 @@ function _settingsPresence(ctx, el){
       try {
         await ctx.actions.callWS({ type: "padspan_ha/fabric_sync_mode_set", mode: sel.value });
         ctx.toast(sel.value === "manual"
-          ? t("Standalone — rooms and scanners come from the saved layout only")
+          ? t("Standalone — rooms and receivers come from the saved layout only")
           : t("Following Home Assistant areas"));
         await ctx.actions.modelRefresh();
       } catch(e) { ctx.toast(t("Failed to save"), true); }
     });
     put("integrations", el("div", { class: "card" }, [
-      el("div", { class: "h2", style: "color:#52b788" }, t("Room and receiver layout source")),
+      el("div", { class: "h2", style: "color:var(--ps-text-accent)" }, t("Room and receiver layout source")),
       el("div", { style: "display:flex;align-items:center;gap:10px;margin-bottom:8px" }, [sel]),
       el("div", { class: "muted", style: "font-size:12px" },
         t("Standalone lets PadSpan run with rooms you created here and no Home Assistant areas at all.")),
@@ -1179,7 +1187,7 @@ function _settingsPresence(ctx, el){
     const rfUnused = cs.rf_state === "not_used";
     const rfTraining = cs.rf_state === "training";
     const algoSel = el("select", {
-      style: "width:180px;background:#0a150e;color:#e2e8f0;border:1px solid #2d5a3d;border-radius:6px;padding:4px 8px;font-size:13px",
+      style: "width:180px;background:var(--ps-bg);color:var(--ps-text);border:1px solid var(--ps-fern-line);border-radius:6px;padding:4px 8px;font-size:13px",
     });
     const optKnn = el("option", { value: "knn", title: t("k-NN (k-nearest neighbours)") }, t("Matched to calibration points (default)"));
     const optRf = el("option", { value: "rf", title: "Random Forest" }, (rfReady || rfUnused ? t("Learned model (experimental)") : t("Learned model (experimental) — not trained")));
@@ -1195,7 +1203,7 @@ function _settingsPresence(ctx, el){
       } catch(e) { ctx.toast(t("Failed to save"), true); }
     });
     put("positioning", el("div", { class: "card" }, [
-      el("div", { class: "h2", style: "color:#52b788" }, t("Positioning Algorithm")),
+      el("div", { class: "h2", style: "color:var(--ps-text-accent)" }, t("Positioning Algorithm")),
       el("div", { style: "display:flex;align-items:center;gap:10px;margin-bottom:8px" }, [
         algoSel,
         el("span", { class: "muted", style: "font-size:12px" },
@@ -1203,7 +1211,7 @@ function _settingsPresence(ctx, el){
             : t("Falling back to matching calibration points")) : ""),
       ]),
       el("div", { class: "muted", style: "font-size:12px;line-height:1.6" },
-        t("Matched to calibration points compares live signals to the nearest calibration points — works well even with sparse scanner coverage. The learned model (experimental) trains a decision-tree model — needs dense multi-scanner overlap per object to do better than matching. Both use the same calibration dataset — switching is instant and safe.")),
+        t("Matched to calibration points compares live signals to the nearest calibration points — works well even with sparse receiver coverage. The learned model (experimental) trains a decision-tree model — needs dense multi-receiver overlap per object to do better than matching. Both use the same calibration dataset — switching is instant and safe.")),
     ]));
   }
 
@@ -1225,10 +1233,10 @@ function _settingsPresence(ctx, el){
   put("rooms", el("div", { class: "card" }, [
     el("div", { class: "h2" }, t("Room Change Delay")),
     el("div", { class: "muted", style: "font-size:12px;margin-bottom:14px" },
-      t("How long a scanner must consistently dominate before PadSpan switches a device to a new room. Higher values prevent flickering when a device sits on the boundary between two scanners. A clear move into a next-door room (its scanner well ahead) needs half of it, at least two polls.")
+      t("How long a receiver must consistently dominate before PadSpan switches a device to a new room. Higher values prevent flickering when a device sits on the boundary between two receivers. A clear move into a next-door room (its receiver well ahead) needs half of it, at least two polls.")
     ),
     el("div", { style: rowStyle }, [
-      el("div", { style: "font-size:13px;color:#a7f3d0;min-width:130px" }, t("Room change delay")),
+      el("div", { style: "font-size:13px;color:var(--ps-text-mint);min-width:130px" }, t("Room change delay")),
       delayInp,
       el("div", { class: "muted", style: "font-size:12px" }, t("seconds")),
       delaySaveBtn,
@@ -1258,7 +1266,7 @@ function _settingsPresence(ctx, el){
       t("When a device goes quiet for a minute and comes back, PadSpan forgets its room until the room vote agrees again, so it can show no room for a few polls. With this on, the panel keeps showing the room it was in before the gap, for up to this many seconds. Display only: how rooms are decided does not change.")
     ),
     el("div", { style: rowStyle }, [
-      el("div", { style: "font-size:13px;color:#a7f3d0;min-width:130px" }, t("Hold last room")),
+      el("div", { style: "font-size:13px;color:var(--ps-text-mint);min-width:130px" }, t("Hold last room")),
       holdInp,
       el("div", { class: "muted", style: "font-size:12px" }, t("seconds")),
       holdSaveBtn,
@@ -1283,7 +1291,7 @@ function _settingsPresence(ctx, el){
       el("div",{class:"h2"}, t("Why This Room (Sensor Attribute)")),
       el("div",{style:"display:flex;align-items:center;gap:8px;margin-bottom:10px"},[
         reasonToggle,
-        el("label",{for:"roomReasonToggle",style:"font-size:13px;color:#e2e8f0;cursor:pointer;font-weight:600"},
+        el("label",{for:"roomReasonToggle",style:"font-size:13px;color:var(--ps-text);cursor:pointer;font-weight:600"},
           t("Add a room_reason attribute to each area sensor")),
       ]),
       el("div",{class:"muted",style:"font-size:12px"},
@@ -1295,11 +1303,11 @@ function _settingsPresence(ctx, el){
   {
     const rows = [
       ["positioning_pick_better", t("Pick the better method for this house"),
-       t("PadSpan places devices two ways: from the radios' positions (spatial) and from your calibration points (fingerprints). With this on, it uses whichever one did better on calibration spots it had not seen (Calibration → Model shows both). It only switches on a clear win, so it does not flip back and forth. Needs calibration points.")],
+       t("PadSpan places devices two ways: from the receivers' positions (spatial) and from your calibration points (fingerprints). With this on, it uses whichever one did better on calibration spots it had not seen (Calibration → Model shows both). It only switches on a clear win, so it does not flip back and forth. Needs calibration points.")],
       ["positioning_unsure", t("Mark a room as unsure when the signal is thin"),
-       t("When fewer than 3 scanners hear a device, or no calibration point matches it well, the device keeps the room it had and is marked unsure (a room_unsure attribute) instead of being moved on weak evidence.")],
+       t("When fewer than 3 receivers hear a device, or no calibration point matches it well, the device keeps the room it had and is marked unsure (a room_unsure attribute) instead of being moved on weak evidence.")],
       ["positioning_sensor_fusion", t("Use motion sensors and usual moves to break ties"),
-       t("When two rooms read almost the same, a motion, occupancy or presence sensor in one of them, and the room-to-room moves PadSpan has learned, decide between them. It never picks a room no scanner hears. In a busy house a motion sensor may be someone else, so this is off by default.")],
+       t("When two rooms read almost the same, a motion, occupancy or presence sensor in one of them, and the room-to-room moves PadSpan has learned, decide between them. It never picks a room no receiver hears. In a busy house a motion sensor may be someone else, so this is off by default.")],
       ["positioning_room_floor", t("Decide the room's floor on its own"),
        t("Next to an open stairwell, receivers on the floor above can hear a room below louder than that room's own floor does, and the device is shown upstairs. With this on, PadSpan works out the position as before, but names the room, and so the floor shown, by each floor's loudest receiver, and moves it to another floor only on a clear lead held for two readings. It changes how every device is placed, so it is off by default. The robovac's card has it too.")],
       ["positioning_stay_put", t("Still things stay where they are"),
@@ -1322,7 +1330,7 @@ function _settingsPresence(ctx, el){
       });
       card.appendChild(el("div", { style: "display:flex;align-items:center;gap:8px;margin:10px 0 4px" }, [
         tg,
-        el("label", { for: id, style: "font-size:13px;color:#e2e8f0;cursor:pointer;font-weight:600" }, label),
+        el("label", { for: id, style: "font-size:13px;color:var(--ps-text);cursor:pointer;font-weight:600" }, label),
       ]));
       card.appendChild(el("div", { class: "muted", style: "font-size:12px" }, help));
     }
@@ -1346,7 +1354,7 @@ function _settingsPresence(ctx, el){
       el("div", { class: "h2" }, t("Walk a Room (Calibration)")),
       el("div", { style: "display:flex;align-items:center;gap:8px;margin-bottom:10px" }, [
         tg,
-        el("label", { for: id, style: "font-size:13px;color:#e2e8f0;cursor:pointer;font-weight:600" },
+        el("label", { for: id, style: "font-size:13px;color:var(--ps-text);cursor:pointer;font-weight:600" },
           t("Add a \"Walk a room\" tab to Calibration")),
       ]),
       el("div", { class: "muted", style: "font-size:12px" },
@@ -1373,7 +1381,7 @@ function _settingsPresence(ctx, el){
       t("How often the smoothing pipeline runs to update room assignments. Lower values give faster room transitions but use more CPU. Higher values reduce load on low-end hardware.")
     ),
     el("div", { style: rowStyle }, [
-      el("div", { style: "font-size:13px;color:#a7f3d0;min-width:130px" }, t("Poll interval")),
+      el("div", { style: "font-size:13px;color:var(--ps-text-mint);min-width:130px" }, t("Poll interval")),
       pollInp,
       el("div", { class: "muted", style: "font-size:12px" }, t("seconds")),
       pollSaveBtn,
@@ -1383,7 +1391,7 @@ function _settingsPresence(ctx, el){
     ),
     // Installs from before 0.21 kept the old 10 s default (it was never
     // changed for them: 10 s may also be someone's choice). Say so, once.
-    currentPoll === 10 ? el("div", { class: "muted", style: "font-size:11px;margin-top:6px;color:#fbbf24" },
+    currentPoll === 10 ? el("div", { class: "muted", style: "font-size:11px;margin-top:6px;color:var(--ps-text-warn)" },
       t("10 s was the default before PadSpan 0.21. At 5 s a room change needs half the wait for the same Room Change Delay. Keep 10 s if you chose it for a slow machine.")) : null,
   ]));
 
@@ -1391,7 +1399,7 @@ function _settingsPresence(ctx, el){
   const cpuMode = (settings.cpu_mode || "shared").toLowerCase();
   const pinOk = !!ctx.state.cpuPinningSupported;
   const cpuSel = el("select", { style:
-    "font-size:13px;background:#071008;color:#e2e8f0;border:1px solid #2d4a38;border-radius:4px;padding:5px 8px" });
+    "font-size:13px;background:var(--ps-ground);color:var(--ps-text);border:1px solid var(--ps-sage-line);border-radius:4px;padding:5px 8px" });
   const cpuOpts = [
     ["shared", t("Shared — fastest updates, competes with HA")],
     ["single", t("Single core — capped at one core, HA stays responsive")],
@@ -1415,7 +1423,7 @@ function _settingsPresence(ctx, el){
       (pinOk ? " " + t("Dedicated core additionally pins that worker to its own CPU core.") : "")
     ),
     el("div", { style: rowStyle }, [
-      el("div", { style: "font-size:13px;color:#a7f3d0;min-width:130px" }, t("CPU mode")),
+      el("div", { style: "font-size:13px;color:var(--ps-text-mint);min-width:130px" }, t("CPU mode")),
       cpuSel,
     ]),
     el("div", { class: "muted", style: "font-size:11px;margin-top:8px" },
@@ -1431,10 +1439,10 @@ function _settingsPresence(ctx, el){
   const lowMemLimits =
     t("• Passing Bluetooth devices nobody has identified are kept for 15 minutes on the air (not up to 4 hours) and at most 2,000 of them.\n• The device list keeps at most 2,000 unidentified devices, for 1 day at most.\n• The Monitor's advertisement list shows at most 2,000.\nYour tagged, labelled and followed devices, positioning, the Atlas and Live Aboard are not affected.");
   const lowMemBtn = el("button", { class: "btn inline", style: lowMemOn
-    ? "background:#0a2a1a;border-color:#52b788;color:#52b788;font-weight:700"
-    : "color:#94a3b8" }, lowMemOn ? t("On") : t("Off"));
+    ? "background:var(--ps-well);border-color:var(--ps-accent-line);color:var(--ps-text-accent);font-weight:700"
+    : "color:var(--ps-muted)" }, lowMemOn ? t("On") : t("Off"));
   lowMemBtn.addEventListener("click", async () => {
-    if (!lowMemOn && !confirm(t("Turn on low-memory mode?") + "\n\n" + lowMemLimits)) return;
+    if (!lowMemOn && !(await ask(ctx, { text: t("Turn on low-memory mode?") + "\n\n" + lowMemLimits }))) return;
     try {
       await ctx.actions.settingsSet({ low_memory_mode: !lowMemOn });
       ctx.toast(!lowMemOn ? t("Low-memory mode on") : t("Low-memory mode off"));
@@ -1450,7 +1458,7 @@ function _settingsPresence(ctx, el){
       "border:1px solid #b45309;border-radius:6px;background:rgba(180,83,9,.12);color:#fcd34d" },
       t("What it turns off:") + "\n" + lowMemLimits),
     el("div", { style: rowStyle }, [
-      el("div", { style: "font-size:13px;color:#a7f3d0;min-width:130px" }, t("Low-memory mode")),
+      el("div", { style: "font-size:13px;color:var(--ps-text-mint);min-width:130px" }, t("Low-memory mode")),
       lowMemBtn,
     ]),
     el("div", { class: "muted", style: "font-size:11px;margin-top:8px" },
@@ -1465,8 +1473,8 @@ function _settingsPresence(ctx, el){
   const scaleWhat =
     t("• The Overview and the Atlas's 3D people ask for a slim update: the people, tags and devices it can draw, with the counts, instead of every passing Bluetooth device (about 2 MB a screen every 5 seconds in a busy house).\n• Screens polling close together share one update (within 4.5 s instead of 2 s), so Home Assistant builds it about once per poll however many screens are on.\n• A screen whose page is hidden (display off, tab in the background) asks for nothing until it is shown again.\nMonitor, Devices, Bluetooth and every other view still get everything. On the Overview, the list behind the objects count shows only what the slim update carries.");
   const scaleBtn = el("button", { class: "btn inline", style: scaleOn
-    ? "background:#0a2a1a;border-color:#52b788;color:#52b788;font-weight:700"
-    : "color:#94a3b8" }, scaleOn ? t("On") : t("Off"));
+    ? "background:var(--ps-well);border-color:var(--ps-accent-line);color:var(--ps-text-accent);font-weight:700"
+    : "color:var(--ps-muted)" }, scaleOn ? t("On") : t("Off"));
   scaleBtn.addEventListener("click", async () => {
     try {
       await ctx.actions.settingsSet({ optimize_for_scale: !scaleOn });
@@ -1480,10 +1488,10 @@ function _settingsPresence(ctx, el){
       t("For houses with several wall screens or tablets showing PadSpan at once. It cuts what each screen asks Home Assistant for, which matters most in a busy house or on a small machine (a Raspberry Pi).")
     ),
     el("div", { style: "font-size:12px;white-space:pre-line;margin-bottom:12px;padding:8px 10px;" +
-      "border:1px solid #2d4a38;border-radius:6px;background:rgba(82,183,136,.06);color:#b0c4b1" },
+      "border:1px solid var(--ps-sage-line);border-radius:6px;background:rgba(82,183,136,.06);color:#b0c4b1" },
       t("What it does:") + "\n" + scaleWhat),
     el("div", { style: rowStyle }, [
-      el("div", { style: "font-size:13px;color:#a7f3d0;min-width:130px" }, t("Optimize for scale")),
+      el("div", { style: "font-size:13px;color:var(--ps-text-mint);min-width:130px" }, t("Optimize for scale")),
       scaleBtn,
     ]),
     el("div", { class: "muted", style: "font-size:11px;margin-top:8px" },
@@ -1494,8 +1502,8 @@ function _settingsPresence(ctx, el){
   // ── Update Check ───────────────────────────────────────────────────────────
   const updChkOn = settings.update_check_enabled !== false;
   const updChkBtn = el("button", { class: "btn inline", style: updChkOn
-    ? "background:#0a2a1a;border-color:#52b788;color:#52b788;font-weight:700"
-    : "color:#94a3b8" }, updChkOn ? t("Enabled") : t("Disabled"));
+    ? "background:var(--ps-well);border-color:var(--ps-accent-line);color:var(--ps-text-accent);font-weight:700"
+    : "color:var(--ps-muted)" }, updChkOn ? t("Enabled") : t("Disabled"));
   updChkBtn.addEventListener("click", async () => {
     try {
       await ctx.actions.settingsSet({ update_check_enabled: !updChkOn });
@@ -1509,7 +1517,7 @@ function _settingsPresence(ctx, el){
       t("Once a day PadSpan asks padspan.traks.ca whether a newer version exists and notifies you when one is available. The request contains only your installed version number; the server sees your IP address (as any web request does) and stores nothing else about you. Turning it off stops this check. If you've entered a licence key, it is still checked with traks.ca once a day, so a refunded key stops working.")
     ),
     el("div", { style: rowStyle }, [
-      el("div", { style: "font-size:13px;color:#a7f3d0;min-width:130px" }, t("Update check")),
+      el("div", { style: "font-size:13px;color:var(--ps-text-mint);min-width:130px" }, t("Update check")),
       updChkBtn,
     ]),
   ]));
@@ -1531,8 +1539,8 @@ function _settingsPresence(ctx, el){
   const secOn = settings.enhanced_security === true;
   const secAdmin = !!(ctx.hass && ctx.hass.user && ctx.hass.user.is_admin);
   const secBtn = el("button", { class: "btn inline", style: secOn
-    ? "background:#0a2a1a;border-color:#52b788;color:#52b788;font-weight:700"
-    : "color:#94a3b8" }, secOn ? t("On") : t("Off"));
+    ? "background:var(--ps-well);border-color:var(--ps-accent-line);color:var(--ps-text-accent);font-weight:700"
+    : "color:var(--ps-muted)" }, secOn ? t("On") : t("Off"));
   if (!secAdmin) { secBtn.disabled = true; secBtn.title = t("Only an administrator can change this"); }
   secBtn.addEventListener("click", async () => {
     try {
@@ -1544,8 +1552,8 @@ function _settingsPresence(ctx, el){
   const secCovers = [
     t("Devices: merging, deleting, renaming and labelling them"),
     t("Calibration points and the calibration model"),
-    t("The house layout: rooms, scanners, lights, beacons, walls, floor heights and map details"),
-    t("Scanner offsets and turning radios off or marking them lost"),
+    t("The house layout: rooms, receivers, lights, beacons, walls, floor heights and map details"),
+    t("Receiver offsets and turning receivers off or marking them lost"),
     t("Follow alerts, phones added for tracking, and Find My links"),
     t("Clearing history, forgetting lost items and suspending learning"),
     t("Live Aboard edits, sharing to its library and its photo reader"),
@@ -1555,13 +1563,13 @@ function _settingsPresence(ctx, el){
   put("privacy", el("div", { class: "card" }, [
     el("div", { class: "h2" }, t("Enhanced security")),
     el("div", { class: "muted", style: "font-size:12px;margin-bottom:8px;line-height:1.55" },
-      t("When this is on, only a Home Assistant administrator can change how PadSpan is set up for this home. Everyone else in the household can still view and use PadSpan: the maps, Follow, lights, the emergency lighting test, the theme, the choices kept in their own browser (Map or 3D, what the Atlas shows, how much of the menu they see), and assigning a Bluetooth radio to a room. Display settings that change every screen in the home (Quiet mode, the Atlas as Overview, the Atlas layout and its showcase theme) need an admin while it is on. If they try to change something else, PadSpan tells them it needs an admin. More protections will be added here over time.")
+      t("When this is on, only a Home Assistant administrator can change how PadSpan is set up for this home. Everyone else in the household can still view and use PadSpan: the maps, Follow, lights, the emergency lighting test, the theme, the choices kept in their own browser (Map or 3D, what the Atlas shows, how much of the menu they see), and assigning a Bluetooth receiver to a room. Display settings that change every screen in the home (Quiet mode, the Atlas as Overview, the Atlas layout and its showcase theme) need an admin while it is on. If they try to change something else, PadSpan tells them it needs an admin. More protections will be added here over time.")
     ),
-    el("div", { style: "font-size:12px;color:#cbd5e1;margin-bottom:4px" }, t("What it covers now:")),
-    el("ul", { style: "font-size:12px;color:#94a3b8;margin:0 0 12px 18px;padding:0;line-height:1.55" },
+    el("div", { style: "font-size:12px;color:var(--ps-text-soft);margin-bottom:4px" }, t("What it covers now:")),
+    el("ul", { style: "font-size:12px;color:var(--ps-muted);margin:0 0 12px 18px;padding:0;line-height:1.55" },
       secCovers.map(c => el("li", {}, c))),
     el("div", { style: rowStyle }, [
-      el("div", { style: "font-size:13px;color:#a7f3d0;min-width:130px" }, t("Enhanced security")),
+      el("div", { style: "font-size:13px;color:var(--ps-text-mint);min-width:130px" }, t("Enhanced security")),
       secBtn,
     ]),
     el("div", { class: "muted", style: "font-size:11px;margin-top:8px" },
@@ -1612,14 +1620,14 @@ function _settingsPresence(ctx, el){
   // refuses too). The panel only sees whether that lock is set.
   const telLocked = telOn && !!settings.report_locked;
   const telBtn = el("button", { class: "btn inline", style: telOn
-    ? "background:#0a2a1a;border-color:#52b788;color:#52b788;font-weight:700"
-    : "color:#94a3b8", title: telLocked ? t("On for your free trial") : "" }, telOn ? t("Opted in") : t("Not sharing"));
+    ? "background:var(--ps-well);border-color:var(--ps-accent-line);color:var(--ps-text-accent);font-weight:700"
+    : "color:var(--ps-muted)", title: telLocked ? t("On for your free trial") : "" }, telOn ? t("Opted in") : t("Not sharing"));
   if (telLocked) telBtn.disabled = true;
   telBtn.addEventListener("click", async () => {
     if (telLocked) return;
     // Off, on a key used on more than two homes: what that means, first.
     const offWarn = telOn ? reportOffConfirmText(settings) : "";
-    if (offWarn && !confirm(offWarn)) return;
+    if (offWarn && !(await ask(ctx, { text: offWarn }))) return;
     try {
       await ctx.actions.settingsSet({ telemetry_enabled: !telOn });
       ctx.toast(!telOn ? t("Thank you — usage report on. Preview shows exactly what goes.") : t("Usage report off"));
@@ -1700,19 +1708,19 @@ function _settingsPresence(ctx, el){
   put("privacy", el("div", { class: "card", "data-focus-part": "usage_report" }, [
     el("div", { class: "h2" }, t("Help improve PadSpan")),
     el("div", { class: "muted", style: "font-size:12px;margin-bottom:8px;line-height:1.55" },
-      t("Opt in to send the developer an anonymous usage report at most once a day: which version and Home Assistant; the country and language set in Home Assistant (never looked up from your address); where you heard about PadSpan, if you chose to say; what you want PadSpan for, or that you skipped the question; which store keeps PadSpan up to date (the Marketplace, HACS or neither); how many automations and scripts use it (two counts, never which); with a licence used on more than two homes, a short code made from the key (never the key) that is the same in each of that licence's homes, so they're seen together; how many scanners, floors, rooms, placed lights, walls, maps, calibration points, IRKs, irk-capture ESP32s and objects you have and which related integrations are installed; how your power teams are set up and how many colour bulbs of each brand you have, such as Hue or IKEA (words from a fixed list, never a name); the licence it runs on and the add-ons a key carries (roughly how long each has left), which add-ons got used, and what the house has that an add-on is for (counts such as alarm panels or audio players and speakers by system, never which); which feature switches are on; which screen the Overview shows and any Overview settings changed from their defaults (as words, never numbers or names), and with two screens or more, a few words per screen (first five); how many minutes the busiest single screen showed PadSpan, all day and from 7 am to 11 pm (never which screen); with quiet mode on, roughly what share of objects it hides; which tabs and tools got used (and whether IRKs are resolving anything); a few health flags; how hard the machine works (load, Home Assistant's CPU and memory, sampled once a minute) and what class of machine it is (CPU count, RAM size, board); and how many warnings each part of the code logged. Counts, versions and flags only — never addresses, keys, device or room names, coordinates or timestamps. Preview is the complete list. PadSpan is developed against one house; this is how features that only exist in yours (an iPhone with an IRK, a Bermuda install, twelve floors) get seen at all. If you delete PadSpan while this is on, one last report says it was removed, and nothing else.")
+      t("Opt in to send the developer an anonymous usage report at most once a day: which version and Home Assistant; the country and language set in Home Assistant (never looked up from your address); where you heard about PadSpan, if you chose to say; what you want PadSpan for, or that you skipped the question; which store keeps PadSpan up to date (the Marketplace, HACS or neither); how many automations and scripts use it (two counts, never which); with a licence used on more than two homes, a short code made from the key (never the key) that is the same in each of that licence's homes, so they're seen together; how many receivers, floors, rooms, placed lights, walls, maps, calibration points, IRKs, irk-capture ESP32s and objects you have and which related integrations are installed; how your power teams are set up and how many colour bulbs of each brand you have, such as Hue or IKEA (words from a fixed list, never a name); the licence it runs on and the add-ons a key carries (roughly how long each has left), which add-ons got used, and what the house has that an add-on is for (counts such as alarm panels or audio players and speakers by system, never which); which feature switches are on; which screen the Overview shows and any Overview settings changed from their defaults (as words, never numbers or names), and with two screens or more, a few words per screen (first five); how many minutes the busiest single screen showed PadSpan, all day and from 7 am to 11 pm (never which screen); with quiet mode on, roughly what share of objects it hides; which tabs and tools got used (and whether IRKs are resolving anything); a few health flags; how hard the machine works (load, Home Assistant's CPU and memory, sampled once a minute) and what class of machine it is (CPU count, RAM size, board); and how many warnings each part of the code logged. Counts, versions and flags only — never addresses, keys, device or room names, coordinates or timestamps. Preview is the complete list. PadSpan is developed against one house; this is how features that only exist in yours (an iPhone with an IRK, a Bermuda install, twelve floors) get seen at all. If you delete PadSpan while this is on, one last report says it was removed, and nothing else.")
     ),
     el("div", { class: "muted", style: "font-size:11px;margin-bottom:12px" },
       t("The report carries a random ID so installs can be counted rather than pings; you can replace it any time. Preview shows the exact JSON — what you see is what goes, and anything identifier-shaped is refused before it leaves. The developer may invite an install that reports to something, like a free year of Pro: the invite comes back with the report's reply and shows on Overview and under PadSpan licence. Nothing about you is sent unless you accept it.")),
     el("div", { style: rowStyle }, [
-      el("div", { style: "font-size:13px;color:#a7f3d0;min-width:130px" }, t("Usage report")),
+      el("div", { style: "font-size:13px;color:var(--ps-text-mint);min-width:130px" }, t("Usage report")),
       telBtn,
       telStatus,
     ]),
     telLocked ? el("div", { class: "muted", style: "font-size:11px;margin:-2px 0 6px" },
       t("On while you use a free licence: it can't be turned off until it ends{until}, or with a bought key.", { until: settings.report_locked ? " (" + String(settings.report_locked).slice(0, 10) + ")" : "" })) : null,
     telOn ? el("div", { style: rowStyle }, [
-      el("div", { style: "font-size:13px;color:#a7f3d0;min-width:130px" }, t("Where you heard of PadSpan")),
+      el("div", { style: "font-size:13px;color:var(--ps-text-mint);min-width:130px" }, t("Where you heard of PadSpan")),
       heardSel,
       el("span", { class: "muted", style: "font-size:11px" }, t("Optional. Your own answer, sent as one word.")),
     ]) : null,
@@ -1736,12 +1744,12 @@ function _settingsPresence(ctx, el){
   });
   const aggressiveReseedRow = el("div", { "data-setting": "aggressive_ble_reseed", style: "margin-top:10px" }, [
     el("label",{style:"display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px"},[
-      aggressiveChk, el("span",{},t("Refresh every 5 s for passive proxy scanners")),
+      aggressiveChk, el("span",{},t("Refresh every 5 s for passive proxy receivers")),
     ]),
-    el("div",{style:"font-size:12px;color:#94a3b8;line-height:1.5;margin-top:4px"},
-      t("Enable this if Shelly BLE proxies or other passive Bluetooth relay scanners aren't showing RSSI values during calibration. This keeps the refresh at 5 seconds or faster even if the interval below is set longer, working around a deduplication change in HA 2026.4.")),
+    el("div",{style:"font-size:12px;color:var(--ps-muted);line-height:1.5;margin-top:4px"},
+      t("Enable this if Shelly BLE proxies or other passive Bluetooth relay receivers aren't showing RSSI values during calibration. This keeps the refresh at 5 seconds or faster even if the interval below is set longer, working around a deduplication change in HA 2026.4.")),
     settings.aggressive_ble_reseed ? el("div",{style:"font-size:11px;color:#26c6da;margin-top:6px"},
-      t("Active — reseeding from HA Bluetooth discovery every 5 seconds. This uses slightly more CPU but ensures Shelly and passive scanner data stays fresh.")) : null,
+      t("Active — reseeding from HA Bluetooth discovery every 5 seconds. This uses slightly more CPU but ensures Shelly and passive receiver data stays fresh.")) : null,
   ]);
   const currentReseed = (settings.ble_reseed_interval_s != null ? Number(settings.ble_reseed_interval_s) : 5);
   const reseedInp = el("input", {
@@ -1758,16 +1766,16 @@ function _settingsPresence(ctx, el){
   put("receivers", el("div", { class: "card" }, [
     el("div", { class: "h2" }, t("Bluetooth refresh interval")),
     el("div", { class: "muted", style: "font-size:12px;margin-bottom:14px" },
-      t("How often PadSpan re-fetches BLE data from HA's scanner infrastructure. Essential for passive proxy scanners (Shelly, ESPHome BLE proxy) whose advertisements don't arrive via callbacks. Lower values improve freshness on fast hardware.")
+      t("How often PadSpan re-fetches BLE data from HA's receiver infrastructure. Essential for passive proxy receivers (Shelly, ESPHome BLE proxy) whose advertisements don't arrive via callbacks. Lower values improve freshness on fast hardware.")
     ),
     el("div", { style: rowStyle }, [
-      el("div", { style: "font-size:13px;color:#a7f3d0;min-width:130px" }, t("Refresh interval")),
+      el("div", { style: "font-size:13px;color:var(--ps-text-mint);min-width:130px" }, t("Refresh interval")),
       reseedInp,
       el("div", { class: "muted", style: "font-size:12px" }, t("seconds")),
       reseedSaveBtn,
     ]),
     el("div", { class: "muted", style: "font-size:11px;margin-top:8px" },
-      t("Current: {seconds}s. Default: 5s (every scanner's view at most one update old). Range: 1–60s.", { seconds: currentReseed })
+      t("Current: {seconds}s. Default: 5s (every receiver's view at most one update old). Range: 1–60s.", { seconds: currentReseed })
     ),
     // "Aggressive BLE reseed" lived in Manage → HA Entities → BLE Proxy
     // Compatibility until 2026-10-30; it caps this interval at 5 s
@@ -1782,7 +1790,7 @@ function _settingsPresence(ctx, el){
     ? Number(settings.object_history_days) : 1);
   const _unidentifiedNow = (((ctx.state.live && ctx.state.live.snapshot || {}).objects || {}).summary || {}).unidentified;
   const histSel = el("select", {
-    style: "width:180px;background:#0a150e;color:#e2e8f0;border:1px solid #2d5a3d;border-radius:6px;padding:4px 8px;font-size:13px",
+    style: "width:180px;background:var(--ps-bg);color:var(--ps-text);border:1px solid var(--ps-fern-line);border-radius:6px;padding:4px 8px;font-size:13px",
   });
   for (const d of HISTORY_DAY_CHOICES) {
     const o = el("option", { value: String(d) }, d === 1 ? t("1 day (default)") : tn(d, "{n} day", "{n} days"));
@@ -1804,7 +1812,7 @@ function _settingsPresence(ctx, el){
       t("How long a device that you never labelled is kept in history. Labelled and tagged devices are never removed, whatever this is set to. Every rotating-MAC device that passes by becomes a new entry. Up to 2,000 of these, the whole history is sent to this panel on every 5 s refresh. Past that, a refresh sends only the ones heard in the last 15 minutes, with every device of yours; a screen listing the older ones loads them when it opens (Objects and the Overview's list with the History slider past 15 minutes). Longer windows still take more memory, and more time on a slow server. Raise it only if you need to go back and label something you saw days ago.")
     ),
     el("div", { style: rowStyle }, [
-      el("div", { style: "font-size:13px;color:#a7f3d0;min-width:130px" }, t("Keep unlabelled for")),
+      el("div", { style: "font-size:13px;color:var(--ps-text-mint);min-width:130px" }, t("Keep unlabelled for")),
       histSel,
       histSaveBtn,
     ]),
@@ -1849,7 +1857,7 @@ function _settingsPresence(ctx, el){
       t("If a device hasn't been detected for this long, it is marked as not_home in HA. The device_tracker and area sensor both switch to not_home. Set higher if devices drop off briefly during normal use.")
     ),
     el("div", { style: rowStyle }, [
-      el("div", { style: "font-size:13px;color:#a7f3d0;min-width:130px" }, t("Away timeout")),
+      el("div", { style: "font-size:13px;color:var(--ps-text-mint);min-width:130px" }, t("Away timeout")),
       awayInp,
       el("div", { class: "muted", style: "font-size:12px" }, t("minutes")),
       awaySaveBtn,
@@ -1861,7 +1869,7 @@ function _settingsPresence(ctx, el){
       t("Optional, and off to start with. For keys in a drawer, a tag on a bag and other things nobody carries: set a number of hours and they stay in the room they were last seen in for that long, then switch to not_home. What a person carries still goes away after the away timeout above. A device counts as carried when it is added to a person in Home Assistant (Settings → People → Track devices), is picked for them in Live Aboard (Furnish → People & devices), or has the person's name. Every other named device counts as a thing. So before you turn this on, add each phone and watch to its person, or it reads as home in its last room for these hours after it has left. A car's tag does the same: it stays in the garage for these hours after the car has gone. 0 = off: everything goes away after the away timeout.")
     ),
     el("div", { style: rowStyle, "data-thing-away": "" }, [
-      el("div", { style: "font-size:13px;color:#a7f3d0;min-width:130px" }, t("Things keep their room")),
+      el("div", { style: "font-size:13px;color:var(--ps-text-mint);min-width:130px" }, t("Things keep their room")),
       thingInp,
       el("div", { class: "muted", style: "font-size:12px" }, t("hours")),
       thingSaveBtn,
@@ -1897,7 +1905,7 @@ function _settingsPresence(ctx, el){
       t("How long to keep a BLE device visible after its last advertisement. Higher values show more devices (especially slow-broadcasting ones). Lower values keep the list cleaner but may drop intermittent devices.")
     ),
     el("div", { style: rowStyle }, [
-      el("div", { style: "font-size:13px;color:#a7f3d0;min-width:130px" }, t("Max age")),
+      el("div", { style: "font-size:13px;color:var(--ps-text-mint);min-width:130px" }, t("Max age")),
       bleAgeInp,
       el("div", { class: "muted", style: "font-size:12px" }, t("seconds")),
       bleAgeSaveBtn,
@@ -1908,11 +1916,18 @@ function _settingsPresence(ctx, el){
     ),
   ]));
 
-  // ── Private BLE / IRK Management ─────────────────────────────────────────
+  // ── Phone Tracking: the Companion app phones, then Private BLE / IRK Management ──
+  // The phone list moved here from the Overview, a Live page, in T0389 (views/phone_card.js).
   {
-    const irkCard = el("div", { class: "card" });
+    const irkCard = el("div", { class: "card", "data-focus-part": "phone_tracking" });
     irkCard.appendChild(el("div", { style: "display:flex;align-items:center;gap:8px;margin-bottom:4px" }, [
-      el("div", { class: "h2", style: "margin:0" }, t("Phone Tracking (Private BLE)")),
+      el("div", { class: "h2", style: "margin:0" }, t("Phone Tracking")),
+      helpBtn("phone_tracking"),
+    ]));
+    irkCard.appendChild(el("div", { style: "font-weight:600;font-size:13px;color:var(--ps-text-blue);margin:6px 0 6px" }, t("Phones with the HA Companion App")));
+    irkCard.appendChild(phoneTrackingList(ctx));
+    irkCard.appendChild(el("div", { style: "display:flex;align-items:center;gap:8px;margin:16px 0 4px;padding-top:12px;border-top:1px solid var(--ps-line)" }, [
+      el("div", { style: "font-weight:600;font-size:13px;color:var(--ps-text-mint)" }, t("Private BLE keys (IRK)")),
       helpBtn("private_ble"),
     ]));
     irkCard.appendChild(el("div", { class: "muted", style: "font-size:12px;margin-bottom:14px" },
@@ -1922,7 +1937,7 @@ function _settingsPresence(ctx, el){
     // ── Auto-Detect section ──────────────────────────────────────────────
     const autoDetectRow = el("div", { style: "margin-bottom:14px" });
     const autoBtn = el("button", { class: "btn", style: "margin-right:8px" }, t("Auto-Detect IRKs"));
-    const autoMsg = el("span", { style: "font-size:12px;color:#94a3b8" });
+    const autoMsg = el("span", { style: "font-size:12px;color:var(--ps-muted)" });
     autoDetectRow.appendChild(autoBtn);
     autoDetectRow.appendChild(autoMsg);
     const autoResults = el("div", { style: "margin-top:8px" });
@@ -1948,13 +1963,13 @@ function _settingsPresence(ctx, el){
           autoMsg.textContent = tn(newOnes.length, "{n} new IRK found!", "{n} new IRKs found!") + " " + (res.rpa_count > 0 ? t("Verifying against live BLE...") : "");
           // Show each found IRK with an "Add" button
           for (const item of newOnes) {
-            const row = el("div", { style: "display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid #1b3526" });
+            const row = el("div", { style: "display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid var(--ps-line)" });
             const badge = el("span", { style: "font-size:10px;padding:1px 6px;border-radius:3px;font-weight:600;" +
-              (item.verified ? "background:#052e16;color:#52b788;border:1px solid #2d6a4f" : "background:#1a0d00;color:#fbbf24;border:1px solid #92400e") },
+              (item.verified ? "background:#052e16;color:var(--ps-text-accent);border:1px solid var(--ps-pine-line)" : "background:#1a0d00;color:var(--ps-text-warn);border:1px solid var(--ps-rust-line)") },
               item.verified ? t("Verified") : t("Unverified"));
-            const nameLbl = el("span", { style: "font-weight:600;color:#e2e8f0;font-size:13px" }, item.name || item.device_mac || t("Unknown"));
-            const srcLbl = el("span", { style: "font-size:11px;color:#64748b" }, item.source === "bluetooth_bond" ? t("System BT bond") : item.source);
-            const matchLbl = el("span", { style: "font-size:11px;color:#94a3b8" },
+            const nameLbl = el("span", { style: "font-weight:600;color:var(--ps-text);font-size:13px" }, item.name || item.device_mac || t("Unknown"));
+            const srcLbl = el("span", { style: "font-size:11px;color:var(--ps-faint)" }, item.source === "bluetooth_bond" ? t("System BT bond") : item.source);
+            const matchLbl = el("span", { style: "font-size:11px;color:var(--ps-muted)" },
               item.matched_count > 0 ? tn(item.matched_count, "{n} RPA match", "{n} RPA matches") : "");
             // Saved under the name typed (a key reader's is left for them to type: it is named after the board), and given
             // to the person picked, if one is. Left blank, it is saved under the name it always was.
@@ -2007,20 +2022,17 @@ function _settingsPresence(ctx, el){
         const rpas = st.rpa_count || 0;
         if (devices.length) {
           irkStatus.innerHTML = "";
-          const tbl = el("table", { class: "table", style: "font-size:12px;margin-bottom:8px" });
-          const thead = el("thead", {}, el("tr", {}, [el("th",{},t("Name")), el("th",{},t("Canonical ID")), el("th",{},t("Source")), el("th",{},"")]));
-          tbl.appendChild(thead);
-          const tbody = el("tbody", {});
-          for (const d of devices) {
+          // One row for each key, by name (views/data_table.js, T0389).
+          const keyRow = (d) => {
             const shortId = (d.canonical_id || "").replace(/^irk:/, "").substring(0, 12) + "...";
             const delBtn = el("button", {
               class: "btn inline",
-              style: "font-size:10px;padding:1px 6px;color:#f87171;border-color:#5c2020;background:none",
+              style: "font-size:10px;padding:1px 6px;color:var(--ps-text-bad);border-color:#5c2020;background:none",
             }, t("Delete from HA"));
             if (d.entry_id) {
               delBtn.addEventListener("click", async () => {
-                if (!confirm(t("Delete \"{name}\" from Home Assistant? This removes the Private BLE Device integration entry itself — the device disappears from HA, not just from PadSpan.", { name: d.name || t("device") }))) return;
-                if (!confirm(t("Are you sure? \"{name}\" will be deleted from Home Assistant. You would need its IRK to re-add it.", { name: d.name || t("device") }))) return;
+                if (!(await ask(ctx, { danger: true, yes: t("Delete from HA"), text: t("Delete \"{name}\" from Home Assistant? This removes the Private BLE Device integration entry itself — the device disappears from HA, not just from PadSpan.", { name: d.name || t("device") }) }))) return;
+                if (!(await ask(ctx, { danger: true, yes: t("Delete from HA"), text: t("Are you sure? \"{name}\" will be deleted from Home Assistant. You would need its IRK to re-add it.", { name: d.name || t("device") }) }))) return;
                 delBtn.disabled = true;
                 delBtn.textContent = "...";
                 try {
@@ -2028,27 +2040,34 @@ function _settingsPresence(ctx, el){
                   await _refreshIrkStatus();
                 } catch(e) {
                   delBtn.textContent = t("Error");
-                  setTimeout(() => { delBtn.textContent = t("Delete"); delBtn.disabled = false; }, 2000);
+                  setTimeout(() => { delBtn.textContent = t("Delete from HA"); delBtn.disabled = false; }, 2000);
                 }
               });
             } else {
               delBtn.disabled = true;
               delBtn.title = t("Managed by HA — delete from Settings → Devices & Services");
             }
-            tbody.appendChild(el("tr", {}, [
+            return el("tr", {}, [
               el("td", {}, d.name || "—"),
               el("td", { class: "muted", style: "font-family:monospace;font-size:11px" }, shortId),
               el("td", { class: "muted" }, d.source || "private_ble_device"),
               el("td", {}, delBtn),
-            ]));
-          }
-          tbl.appendChild(tbody);
-          irkStatus.appendChild(tbl);
+            ]);
+          };
+          irkStatus.appendChild(el("div", { class: "table-scroll" }, DT.sortableTable({ el, id: "settings-irk-keys",
+            rows: devices, row: keyRow, attrs: { class: "table", style: "font-size:12px;margin-bottom:8px" },
+            defaultSort: { key: "name", dir: "asc" },
+            columns: [
+              { key: "name", label: t("Name"), get: (d) => d.name || "" },
+              { key: "id", label: t("Canonical ID"), get: (d) => d.canonical_id || "" },
+              { key: "source", label: t("Source"), get: (d) => d.source || "private_ble_device" },
+              { key: "act", label: "" },
+            ] })));
           irkStatus.appendChild(el("div", { class: "muted", style: "font-size:11px" },
             tn(devices.length, "{n} IRK registered", "{n} IRKs registered") + (rpas > 0 ? " · " + tn(rpas, "{n} rotating address detected", "{n} rotating addresses detected") : "")));
         } else {
           irkStatus.innerHTML = "";
-          irkStatus.appendChild(el("div", { style: "color:#fbbf24;font-size:12px;margin-bottom:4px" },
+          irkStatus.appendChild(el("div", { style: "color:var(--ps-text-warn);font-size:12px;margin-bottom:4px" },
             rpas > 0
               ? tn(rpas, "No IRKs registered yet — {n} rotating MAC address detected. Add IRKs below to track phones.", "No IRKs registered yet — {n} rotating MAC addresses detected. Add IRKs below to track phones.")
               : t("No IRKs registered and no rotating addresses detected.")
@@ -2064,11 +2083,11 @@ function _settingsPresence(ctx, el){
     // Add IRK form
     const irkInp = el("input", {
       type: "text", placeholder: t("Paste IRK (hex or base64)"),
-      style: "flex:1;min-width:200px;background:#0a150e;border:1px solid #2d5a3d;border-radius:6px;color:#e2e8f0;padding:4px 8px;font-size:13px;font-family:monospace",
+      style: "flex:1;min-width:200px;background:var(--ps-bg);border:1px solid var(--ps-fern-line);border-radius:6px;color:var(--ps-text);padding:4px 8px;font-size:13px;font-family:monospace",
     });
     const nameInp = el("input", {
       type: "text", placeholder: t("Device name (e.g., Alice's iPhone)"),
-      style: "flex:1;min-width:160px;background:#0a150e;border:1px solid #2d5a3d;border-radius:6px;color:#e2e8f0;padding:4px 8px;font-size:13px",
+      style: "flex:1;min-width:160px;background:var(--ps-bg);border:1px solid var(--ps-fern-line);border-radius:6px;color:var(--ps-text);padding:4px 8px;font-size:13px",
     });
     const addBtn = el("button", { class: "btn" }, t("Add IRK"));
     // Whose it is: the key goes to that person's things (iphone_irk.js linkKey), as every save does.
@@ -2124,15 +2143,15 @@ function _settingsPresence(ctx, el){
       const POLL_INTERVAL_S = 5;
       irkProgress.style.display = "block";
       irkProgress.innerHTML = "";
-      const progressLabel = el("div", { style: "font-size:11px;color:#94a3b8;margin-bottom:3px" }, t("Scanning for device..."));
-      const barOuter = el("div", { style: "height:6px;border-radius:3px;background:#1a2a1a;overflow:hidden;position:relative" });
-      const barInner = el("div", { style: "height:100%;width:0%;background:#52b788;border-radius:3px;transition:width 0.4s ease" });
+      const progressLabel = el("div", { style: "font-size:11px;color:var(--ps-muted);margin-bottom:3px" }, t("Scanning for device..."));
+      const barOuter = el("div", { style: "height:6px;border-radius:3px;background:var(--ps-bark);overflow:hidden;position:relative" });
+      const barInner = el("div", { style: "height:100%;width:0%;background:var(--ps-accent-fill);border-radius:3px;transition:width 0.4s ease" });
       barOuter.appendChild(barInner);
       irkProgress.appendChild(progressLabel);
       irkProgress.appendChild(barOuter);
 
       // Cancel button inside progress area
-      const cancelBtn = el("button", { class: "btn inline", style: "font-size:10px;margin-top:4px;padding:2px 10px;color:#f87171;border-color:#7f1d1d" }, t("Cancel"));
+      const cancelBtn = el("button", { class: "btn inline", style: "font-size:10px;margin-top:4px;padding:2px 10px;color:var(--ps-text-bad);border-color:var(--ps-bad-line)" }, t("Cancel"));
       cancelBtn.addEventListener("click", () => { _validationAborted = true; });
       irkProgress.appendChild(cancelBtn);
 
@@ -2201,14 +2220,14 @@ function _settingsPresence(ctx, el){
         irkMsg.style.color = "#fbbf24";
         irkMsg.textContent = rpas > 0
           ? t("No match found after {seconds}s ({count} rotating addresses scanned). The device may be off, out of range, or the key may be incorrect.", { seconds: VALIDATE_DURATION_S, count: rpas })
-          : t("No rotating addresses detected. Make sure BLE scanners are online and the device is nearby.");
+          : t("No rotating addresses detected. Make sure BLE receivers are online and the device is nearby.");
 
         // Show override buttons
         irkOverrideRow.style.display = "flex";
         irkOverrideRow.innerHTML = "";
-        const saveAnywayBtn = el("button", { class: "btn", style: "font-size:11px;background:#1a0d00;border-color:#d97706;color:#fbbf24" }, t("Save Anyway"));
+        const saveAnywayBtn = el("button", { class: "btn", style: "font-size:11px;background:#1a0d00;border-color:#d97706;color:var(--ps-text-warn)" }, t("Save Anyway"));
         const retryBtn = el("button", { class: "btn inline", style: "font-size:11px" }, t("Retry"));
-        const cancelBtn2 = el("button", { class: "btn inline", style: "font-size:11px;color:#94a3b8" }, t("Cancel"));
+        const cancelBtn2 = el("button", { class: "btn inline", style: "font-size:11px;color:var(--ps-muted)" }, t("Cancel"));
 
         saveAnywayBtn.addEventListener("click", async () => {
           irkOverrideRow.style.display = "none";
@@ -2249,12 +2268,12 @@ function _settingsPresence(ctx, el){
 
     // Brief help
     irkCard.appendChild(el("div", { class: "muted", style: "font-size:11px;margin-top:12px;line-height:1.6" },
-      t("Paste your device's IRK above and PadSpan handles the rest. Important: the device must be actively broadcasting (awake, Bluetooth on) and in range of a scanner when adding its IRK. Click below for step-by-step instructions for every device type.") + " " + t("Only add the phones of people who've agreed.")
+      t("Paste your device's IRK above and PadSpan handles the rest. Important: the device must be actively broadcasting (awake, Bluetooth on) and in range of a receiver when adding its IRK. Click below for step-by-step instructions for every device type.") + " " + t("Only add the phones of people who've agreed.")
     ));
 
     // Detailed guide toggle
-    const guideBtn = el("button", { class: "btn inline", style: "margin-top:8px;font-size:12px;color:#60a5fa;border-color:#1e4976" }, t("Detailed Setup Guide"));
-    const guidePanel = el("div", { style: "display:none;margin-top:12px;border:1px solid #1e3a2a;border-radius:8px;padding:14px;background:#060d08;line-height:1.7;font-size:12px;color:#cbd5e1" });
+    const guideBtn = el("button", { class: "btn inline", style: "margin-top:8px;font-size:12px;color:var(--ps-text-blue);border-color:var(--ps-navy-line)" }, t("Detailed Setup Guide"));
+    const guidePanel = el("div", { style: "display:none;margin-top:12px;border:1px solid var(--ps-deep-line);border-radius:8px;padding:14px;background:#060d08;line-height:1.7;font-size:12px;color:var(--ps-text-soft)" });
     guideBtn.addEventListener("click", () => {
       const open = guidePanel.style.display !== "none";
       guidePanel.style.display = open ? "none" : "block";
@@ -2266,9 +2285,9 @@ function _settingsPresence(ctx, el){
     // i18n part: tracking2
     const md = (s) => s.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");   // the guide's bold, kept out of the words
     guidePanel.innerHTML = `
-<div style="font-size:14px;font-weight:700;color:#e2e8f0;margin-bottom:10px">${t("What is an IRK and why do you need it?")}</div>
+<div style="font-size:14px;font-weight:700;color:var(--ps-text);margin-bottom:10px">${t("What is an IRK and why do you need it?")}</div>
 <p style="margin:0 0 10px">
-  ${md(t("Modern phones, watches, and tablets use **BLE Privacy** — they constantly rotate their Bluetooth MAC address (called a **Random Private Address** or **RPA**) every ~15 minutes to prevent tracking. This means a single phone looks like dozens of different devices to your BLE scanners."))}
+  ${md(t("Modern phones, watches, and tablets use **BLE Privacy** — they constantly rotate their Bluetooth MAC address (called a **Random Private Address** or **RPA**) every ~15 minutes to prevent tracking. This means a single phone looks like dozens of different devices to your BLE receivers."))}
 </p>
 <p style="margin:0 0 10px">
   ${md(t("The **IRK (Identity Resolving Key)** is a secret 128-bit key stored on the device. Anyone who knows the IRK can mathematically verify that a rotating MAC belongs to that specific device. By giving PadSpan your device's IRK, it can resolve all those rotating addresses back to one identity — enabling reliable room-level tracking."))}
@@ -2277,38 +2296,38 @@ function _settingsPresence(ctx, el){
   ${md(t("A key added on this card becomes a Home Assistant **Private BLE Device** entry, made for you: no manual HA configuration needed. PadSpan resolves every key itself, these and the ones kept in its own list (Bluetooth → IRK Manager)."))}
 </p>
 
-<div style="font-size:14px;font-weight:700;color:#e2e8f0;margin-bottom:8px;border-top:1px solid #1e3a2a;padding-top:12px">
+<div style="font-size:14px;font-weight:700;color:var(--ps-text);margin-bottom:8px;border-top:1px solid var(--ps-deep-line);padding-top:12px">
   ${t("Getting the IRK: By Device Type")}
 </div>
 
 <!-- ── iPhone / iPad ── -->
 <div style="margin-bottom:16px">
-  <div style="font-weight:700;color:#60a5fa;font-size:13px;margin-bottom:4px">Apple iPhone / iPad / Apple Watch</div>
+  <div style="font-weight:700;color:var(--ps-text-blue);font-size:13px;margin-bottom:4px">Apple iPhone / iPad / Apple Watch</div>
   <p style="margin:0 0 6px">${md(t("Apple does NOT expose the IRK in iOS settings. You need a **Mac** signed into the **same iCloud account**."))}</p>
-  <div style="font-weight:600;color:#a7f3d0;margin-bottom:4px">${t("Method 1: Mac Keychain Access (recommended)")}</div>
+  <div style="font-weight:600;color:var(--ps-text-mint);margin-bottom:4px">${t("Method 1: Mac Keychain Access (recommended)")}</div>
   <ol style="margin:0 0 8px;padding-left:20px">
     <li>${md(t("On your Mac, open **Keychain Access** (search in Spotlight)."))}</li>
     <li>${md(t("In the top menu, select **Keychain Access → Preferences → Show Keychain Status in Menu Bar** (if needed)."))}</li>
     <li>${md(t("Ensure you're viewing the **iCloud** or **login** keychain (sidebar)."))}</li>
     <li>${md(t("In the search bar, type **BluetoothLE** or **GattServer**."))}</li>
-    <li>${t("Look for entries like {c1} or similar.", { c1: "<code style=\"background:#1a2a1a;padding:1px 4px;border-radius:3px\">com.apple.bluetooth.\u2026LTK</code>" })}</li>
+    <li>${t("Look for entries like {c1} or similar.", { c1: "<code style=\"background:var(--ps-bark);padding:1px 4px;border-radius:3px\">com.apple.bluetooth.\u2026LTK</code>" })}</li>
     <li>${md(t("Double-click each entry → click **Show password** (enter your Mac password)."))}</li>
     <li>${md(t("The data contains a **plist** or binary blob. Look for a 16-byte (32 hex character) value labeled **IRK** or **IdentityResolvingKey**."))}</li>
     <li>${t("Copy the 32-character hex string and paste it above.")}</li>
   </ol>
 
-  <div style="font-weight:600;color:#a7f3d0;margin-bottom:4px">${t("Method 2: macOS Terminal (faster if you know your way around)")}</div>
+  <div style="font-weight:600;color:var(--ps-text-mint);margin-bottom:4px">${t("Method 2: macOS Terminal (faster if you know your way around)")}</div>
   <ol style="margin:0 0 8px;padding-left:20px">
     <li>${md(t("Open **Terminal** on your Mac."))}</li>
-    <li>${t("Run:")} <code style="background:#1a2a1a;padding:2px 6px;border-radius:3px;display:inline-block;margin:2px 0">
+    <li>${t("Run:")} <code style="background:var(--ps-bark);padding:2px 6px;border-radius:3px;display:inline-block;margin:2px 0">
       sudo defaults read /private/var/root/Library/Preferences/com.apple.bluetoothd.plist</code></li>
     <li>${t("Enter your admin password.")}</li>
     <li>${md(t("Search the output for your iPhone/iPad/Watch name. Under its entry, find the **IRK** field."))}</li>
-    <li>${md(t("The IRK will be shown as a **base64** string (e.g., {c1}) or as hex data inside angle brackets ({c2}).", { c1: "<code style=\"background:#1a2a1a;padding:1px 4px;border-radius:3px\">aBcDeFgHiJkLmNoPqRsTuA==</code>", c2: "<code style=\"background:#1a2a1a;padding:1px 4px;border-radius:3px\">&lt;a1b2c3d4 e5f6a7b8\u2026&gt;</code>" }))}</li>
+    <li>${md(t("The IRK will be shown as a **base64** string (e.g., {c1}) or as hex data inside angle brackets ({c2}).", { c1: "<code style=\"background:var(--ps-bark);padding:1px 4px;border-radius:3px\">aBcDeFgHiJkLmNoPqRsTuA==</code>", c2: "<code style=\"background:var(--ps-bark);padding:1px 4px;border-radius:3px\">&lt;a1b2c3d4 e5f6a7b8\u2026&gt;</code>" }))}</li>
     <li>${t("Paste either format — PadSpan accepts both hex and base64.")}</li>
   </ol>
 
-  <div style="font-weight:600;color:#a7f3d0;margin-bottom:4px">${t("Method 3: an ESP32 key reader (irk-capture)")}</div>
+  <div style="font-weight:600;color:var(--ps-text-mint);margin-bottom:4px">${t("Method 3: an ESP32 key reader (irk-capture)")}</div>
   <ol style="margin:0 0 8px;padding-left:20px">
     <li>${t("Without a Mac, use an ESP32 running irk-capture (github.com/DerekSeaman/irk-capture). Bluetooth → ESPHome Configs has a ready-made config for it.")}</li>
     <li>${md(t("Add it to Home Assistant (Settings → Devices & services → ESPHome) and set its **BLE Profile** to **Heart Sensor**."))}</li>
@@ -2317,8 +2336,8 @@ function _settingsPresence(ctx, el){
     <li>${t("Copy the 32-hex-character IRK and paste it above.")}</li>
   </ol>
 
-  <div style="background:#1a1a0a;border:1px solid #92400e;border-radius:6px;padding:8px 10px;margin-top:4px">
-    <div style="font-weight:600;color:#fbbf24;font-size:11px;margin-bottom:2px">${t("Apple Watch Note")}</div>
+  <div style="background:#1a1a0a;border:1px solid var(--ps-rust-line);border-radius:6px;padding:8px 10px;margin-top:4px">
+    <div style="font-weight:600;color:var(--ps-text-warn);font-size:11px;margin-bottom:2px">${t("Apple Watch Note")}</div>
     <div style="font-size:11px;color:#d4d4aa">
       ${t("Apple Watch has its own separate IRK (different from the paired iPhone). You need to find and add it separately. Look for the Watch's Bluetooth name in the Keychain/plist data. Each Watch will appear as a separate device.")}
     </div>
@@ -2330,13 +2349,13 @@ function _settingsPresence(ctx, el){
   <div style="font-weight:700;color:#4ade80;font-size:13px;margin-bottom:4px">${t("Android Phones / Tablets")}</div>
 
   <div style="background:#0a1a2a;border:1px solid #2563eb;border-radius:6px;padding:8px 10px;margin-bottom:10px">
-    <div style="font-weight:600;color:#60a5fa;font-size:11px;margin-bottom:2px">${t("Do you need an IRK for Android?")}</div>
+    <div style="font-weight:600;color:var(--ps-text-blue);font-size:11px;margin-bottom:2px">${t("Do you need an IRK for Android?")}</div>
     <div style="font-size:11px;color:#a5c8d4">
-      ${md(t("If the HA Companion App's **BLE Transmitter** sensor is enabled, your phone already broadcasts an **iBeacon signal** that PadSpan tracks automatically — no IRK needed. Check the **Overview → Track Your Phone** section: if your phone shows as \"visible\" or \"BLE active\", it's already being tracked. IRK adds enhanced tracking when iBeacon is not broadcasting (screen off for extended periods, app killed, etc.)."))}
+      ${md(t("If the HA Companion App's **BLE Transmitter** sensor is enabled, your phone already broadcasts an **iBeacon signal** that PadSpan tracks automatically — no IRK needed. Check the phone list at the top: if your phone shows as \"visible\" or \"BLE active\", it's already being tracked. IRK adds enhanced tracking when iBeacon is not broadcasting (screen off for extended periods, app killed, etc.)."))}
     </div>
   </div>
 
-  <div style="font-weight:600;color:#a7f3d0;margin-bottom:4px">${t("Method 1: HA Private BLE Device Integration (recommended)")}</div>
+  <div style="font-weight:600;color:var(--ps-text-mint);margin-bottom:4px">${t("Method 1: HA Private BLE Device Integration (recommended)")}</div>
   <ol style="margin:0 0 8px;padding-left:20px">
     <li>${md(t("In Home Assistant, go to **Settings → Devices & Services → Add Integration**."))}</li>
     <li>${md(t("Search for **\"Private BLE Device\"** and add it."))}</li>
@@ -2351,27 +2370,27 @@ function _settingsPresence(ctx, el){
     </div>
   </div>
 
-  <div style="font-weight:600;color:#a7f3d0;margin-bottom:4px">${t("Method 2: ADB / Root Access (advanced)")}</div>
+  <div style="font-weight:600;color:var(--ps-text-mint);margin-bottom:4px">${t("Method 2: ADB / Root Access (advanced)")}</div>
   <ol style="margin:0 0 8px;padding-left:20px">
-    <li>${t("On a rooted Android device (or via ADB with root):")} <code style="background:#1a2a1a;padding:2px 6px;border-radius:3px;display:inline-block;margin:2px 0">
+    <li>${t("On a rooted Android device (or via ADB with root):")} <code style="background:var(--ps-bark);padding:2px 6px;border-radius:3px;display:inline-block;margin:2px 0">
       adb shell su -c "cat /data/misc/bluedroid/bt_config.conf"</code></li>
     <li>${md(t("Find the **[Local]** section → look for **LE_LOCAL_KEY_IRK**."))}</li>
     <li>${t("The value is your IRK in hex. Copy and paste above.")}</li>
   </ol>
 
-  <div style="font-weight:600;color:#a7f3d0;margin-bottom:4px">${t("Method 3: ESP32 Pairing (same as iPhone method)")}</div>
+  <div style="font-weight:600;color:var(--ps-text-mint);margin-bottom:4px">${t("Method 3: ESP32 Pairing (same as iPhone method)")}</div>
   <p style="margin:0 0 8px;padding-left:20px">${t("Pair the Android phone with an ESP32 running irk-capture (its Keyboard profile). The key is exchanged during pairing and shows in Home Assistant as the ESP32's IRK sensor.")}</p>
 </div>
 
 <!-- ── Wear OS / Samsung Galaxy Watch ── -->
 <div style="margin-bottom:16px">
-  <div style="font-weight:700;color:#c4b5fd;font-size:13px;margin-bottom:4px">Wear OS / Samsung Galaxy Watch</div>
+  <div style="font-weight:700;color:var(--ps-text-violet);font-size:13px;margin-bottom:4px">Wear OS / Samsung Galaxy Watch</div>
   <p style="margin:0 0 6px">${t("Smart watches have their own BLE identity, separate from the phone they're paired with.")}</p>
   <ol style="margin:0 0 8px;padding-left:20px">
     <li>${md(t("If the watch runs **Wear OS** and has the **HA Companion App** installed, use the same BLE Transmitter method as Android above."))}</li>
     <li>${md(t("For **Samsung Galaxy Watch** without HA app: Use the ESP32 pairing method. Put the watch in pairing mode and pair with the ESP32."))}</li>
     <li>${t("Alternatively, on the paired phone, the watch's IRK may be stored in the Bluetooth bond data:")}
-      <code style="background:#1a2a1a;padding:2px 6px;border-radius:3px;display:inline-block;margin:2px 0">
+      <code style="background:var(--ps-bark);padding:2px 6px;border-radius:3px;display:inline-block;margin:2px 0">
       adb shell su -c "cat /data/misc/bluedroid/bt_config.conf"</code>
       ${md(t("— look for the watch's MAC under **[Bonded Devices]** section."))}</li>
   </ol>
@@ -2381,35 +2400,35 @@ function _settingsPresence(ctx, el){
 <div style="margin-bottom:16px">
   <div style="font-weight:700;color:#fb923c;font-size:13px;margin-bottom:4px">${t("BLE Tags & Trackers (Tile, AirTag, SmartTag, Chipolo, etc.)")}</div>
 
-  <div style="background:#1a1a0a;border:1px solid #92400e;border-radius:6px;padding:8px 10px;margin-bottom:8px">
-    <div style="font-weight:600;color:#fbbf24;font-size:11px;margin-bottom:2px">${t("Do you actually need an IRK for tags?")}</div>
+  <div style="background:#1a1a0a;border:1px solid var(--ps-rust-line);border-radius:6px;padding:8px 10px;margin-bottom:8px">
+    <div style="font-weight:600;color:var(--ps-text-warn);font-size:11px;margin-bottom:2px">${t("Do you actually need an IRK for tags?")}</div>
     <div style="font-size:11px;color:#d4d4aa">
       ${md(t("Many BLE tags use **iBeacon** or fixed MAC addresses — PadSpan already tracks these natively without needing an IRK. Check the **Devices** screen: if your tag shows up as an \"iBeacon\" or \"BLE\" object with a consistent address, you're already set. IRKs are only needed for tags that use **rotating random MACs**."))}
     </div>
   </div>
 
-  <div style="font-weight:600;color:#a7f3d0;margin-bottom:4px">${t("Apple AirTag and other Find My tags")}</div>
+  <div style="font-weight:600;color:var(--ps-text-mint);margin-bottom:4px">${t("Apple AirTag and other Find My tags")}</div>
   <ul style="margin:0 0 8px;padding-left:20px">
     <li>${md(t("AirTags and tags sold as \"works with Apple Find My\" change their Bluetooth address every 15 minutes near their owner's iPhone, and once a day (at about 4 am) when away from it. Nothing else in what they send stays the same, and they have **no IRK** — so neither an IRK nor iBeacon grouping can follow them."))}</li>
-    <li>${md(t("PadSpan recognises them (the **Find My** badge) and, with **Settings → Features → MAC Rotation Bridging** on, carries a tag you've named or followed onto its next address when it's clear which one it is: the same kind of tag, the old address has stopped, and your scanners hear the new one in the same place. Its name, room and Follow carry on."))}</li>
+    <li>${md(t("PadSpan recognises them (the **Find My** badge) and, with **Settings → Features → MAC Rotation Bridging** on, carries a tag you've named or followed onto its next address when it's clear which one it is: the same kind of tag, the old address has stopped, and your receivers hear the new one in the same place. Its name, room and Follow carry on."))}</li>
     <li>${t("It won't guess. Two tags lying together that change at the same moment stay unlinked — give the new one its name again. A tag that was out of range when it changed is a new object too.")}</li>
     <li>${t("For a tag that never changes, use an iBeacon tag or the Home Assistant Companion app's iBeacon.")}</li>
   </ul>
 
-  <div style="font-weight:600;color:#a7f3d0;margin-bottom:4px">Samsung SmartTag / SmartTag2</div>
+  <div style="font-weight:600;color:var(--ps-text-mint);margin-bottom:4px">Samsung SmartTag / SmartTag2</div>
   <ul style="margin:0 0 8px;padding-left:20px">
     <li>${t("SmartTags use Samsung's SmartThings Find network and rotate MACs.")}</li>
     <li>${md(t("They often broadcast a fixed **service UUID** that PadSpan can group via dedup."))}</li>
     <li>${t("For IRK extraction: pair the SmartTag with an ESP32, or extract from the SmartThings app data on a rooted phone.")}</li>
   </ul>
 
-  <div style="font-weight:600;color:#a7f3d0;margin-bottom:4px">${t("Tile Trackers")}</div>
+  <div style="font-weight:600;color:var(--ps-text-mint);margin-bottom:4px">${t("Tile Trackers")}</div>
   <ul style="margin:0 0 8px;padding-left:20px">
     <li>${md(t("Tile trackers typically use a **fixed public MAC** — PadSpan tracks them directly without an IRK."))}</li>
     <li>${t("If your Tile uses a rotating MAC (newer models), the IRK can be extracted via ESP32 pairing.")}</li>
   </ul>
 
-  <div style="font-weight:600;color:#a7f3d0;margin-bottom:4px">${t("Chipolo, Nutfind, and Other Tags")}</div>
+  <div style="font-weight:600;color:var(--ps-text-mint);margin-bottom:4px">${t("Chipolo, Nutfind, and Other Tags")}</div>
   <ul style="margin:0 0 8px;padding-left:20px">
     <li>${t("Most use fixed MACs or iBeacon — check Devices → By Room first.")}</li>
     <li>${t("If rotating: pair with ESP32 to extract IRK.")}</li>
@@ -2428,51 +2447,51 @@ function _settingsPresence(ctx, el){
 </div>
 
 <!-- ── IRK Format ── -->
-<div style="margin-bottom:16px;border-top:1px solid #1e3a2a;padding-top:12px">
-  <div style="font-weight:700;color:#e2e8f0;font-size:13px;margin-bottom:6px">${t("IRK Format")}</div>
+<div style="margin-bottom:16px;border-top:1px solid var(--ps-deep-line);padding-top:12px">
+  <div style="font-weight:700;color:var(--ps-text);font-size:13px;margin-bottom:6px">${t("IRK Format")}</div>
   <p style="margin:0 0 6px">${t("PadSpan accepts IRKs in two formats — paste either one:")}</p>
   <ul style="margin:0 0 8px;padding-left:20px">
-    <li>${md(t("**Hex**: 32 hexadecimal characters (e.g., {c1})", { c1: "<code style=\"background:#1a2a1a;padding:1px 4px;border-radius:3px\">a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6</code>" }))}</li>
-    <li>${md(t("**Base64**: 24 characters ending in {c1} or {c2} (e.g., {c3})", { c1: "<code style=\"background:#1a2a1a;padding:1px 4px;border-radius:3px\">=</code>", c2: "<code style=\"background:#1a2a1a;padding:1px 4px;border-radius:3px\">==</code>", c3: "<code style=\"background:#1a2a1a;padding:1px 4px;border-radius:3px\">obLD1OX2p7jJ0OHyo7TF1g==</code>" }))}</li>
+    <li>${md(t("**Hex**: 32 hexadecimal characters (e.g., {c1})", { c1: "<code style=\"background:var(--ps-bark);padding:1px 4px;border-radius:3px\">a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6</code>" }))}</li>
+    <li>${md(t("**Base64**: 24 characters ending in {c1} or {c2} (e.g., {c3})", { c1: "<code style=\"background:var(--ps-bark);padding:1px 4px;border-radius:3px\">=</code>", c2: "<code style=\"background:var(--ps-bark);padding:1px 4px;border-radius:3px\">==</code>", c3: "<code style=\"background:var(--ps-bark);padding:1px 4px;border-radius:3px\">obLD1OX2p7jJ0OHyo7TF1g==</code>" }))}</li>
   </ul>
   <p style="margin:0 0 6px">${t("Both represent the same 16-byte (128-bit) key. Hex is more common from Android; base64 from macOS.")}</p>
   <p style="margin:0">
-    ${md(t("**Spaces, colons, and dashes are stripped automatically** — so formats like {c1} or {c2} also work.", { c1: "<code style=\"background:#1a2a1a;padding:1px 4px;border-radius:3px\">a1:b2:c3:d4:\u2026</code>", c2: "<code style=\"background:#1a2a1a;padding:1px 4px;border-radius:3px\">a1 b2 c3 d4 \u2026</code>" }))}
+    ${md(t("**Spaces, colons, and dashes are stripped automatically** — so formats like {c1} or {c2} also work.", { c1: "<code style=\"background:var(--ps-bark);padding:1px 4px;border-radius:3px\">a1:b2:c3:d4:\u2026</code>", c2: "<code style=\"background:var(--ps-bark);padding:1px 4px;border-radius:3px\">a1 b2 c3 d4 \u2026</code>" }))}
   </p>
 </div>
 
 <!-- ── Troubleshooting ── -->
-<div style="margin-bottom:8px;border-top:1px solid #1e3a2a;padding-top:12px">
-  <div style="font-weight:700;color:#e2e8f0;font-size:13px;margin-bottom:6px">${t("Troubleshooting")}</div>
+<div style="margin-bottom:8px;border-top:1px solid var(--ps-deep-line);padding-top:12px">
+  <div style="font-weight:700;color:var(--ps-text);font-size:13px;margin-bottom:6px">${t("Troubleshooting")}</div>
   <div style="margin-bottom:8px">
-    <div style="font-weight:600;color:#f87171;font-size:12px">${t("\"IRK added but device not showing up\"")}</div>
+    <div style="font-weight:600;color:var(--ps-text-bad);font-size:12px">${t("\"IRK added but device not showing up\"")}</div>
     <ul style="margin:4px 0 0;padding-left:20px;font-size:11px">
       <li>${md(t("Make sure the device is **within BLE range** of at least one ESPHome proxy / HA Bluetooth adapter."))}</li>
       <li>${md(t("The device must be **actively advertising** BLE — phones in airplane mode or with Bluetooth off won't appear."))}</li>
       <li>${t("Wait 1-2 minutes after adding the IRK. The Private BLE Device integration needs time to match rotating addresses.")}</li>
       <li>${md(t("On Android, ensure **BLE Transmitter is enabled** in the HA Companion App."))}</li>
-      <li>${md(t("Check **Developer Tools → States** in HA — search for {c1} entities.", { c1: "<code style=\"background:#1a2a1a;padding:1px 4px;border-radius:3px\">device_tracker.private_ble_</code>" }))}</li>
+      <li>${md(t("Check **Developer Tools → States** in HA — search for {c1} entities.", { c1: "<code style=\"background:var(--ps-bark);padding:1px 4px;border-radius:3px\">device_tracker.private_ble_</code>" }))}</li>
     </ul>
   </div>
   <div style="margin-bottom:8px">
-    <div style="font-weight:600;color:#f87171;font-size:12px">${t("\"IRK invalid\" error")}</div>
+    <div style="font-weight:600;color:var(--ps-text-bad);font-size:12px">${t("\"IRK invalid\" error")}</div>
     <ul style="margin:4px 0 0;padding-left:20px;font-size:11px">
       <li>${md(t("Ensure the IRK is exactly **32 hex characters** or a valid **base64 string** (24 chars with padding)."))}</li>
       <li>${t("Remove any surrounding quotes, brackets, or whitespace.")}</li>
-      <li>${t("If you copied from macOS plist data inside angle brackets like {c1}, remove the angle brackets.", { c1: "<code style=\"background:#1a2a1a;padding:1px 4px;border-radius:3px\">&lt;a1b2c3d4\u2026&gt;</code>" })}</li>
+      <li>${t("If you copied from macOS plist data inside angle brackets like {c1}, remove the angle brackets.", { c1: "<code style=\"background:var(--ps-bark);padding:1px 4px;border-radius:3px\">&lt;a1b2c3d4\u2026&gt;</code>" })}</li>
     </ul>
   </div>
   <div style="margin-bottom:8px">
-    <div style="font-weight:600;color:#f87171;font-size:12px">${t("\"Device shows in wrong room / jumps between rooms\"")}</div>
+    <div style="font-weight:600;color:var(--ps-text-bad);font-size:12px">${t("\"Device shows in wrong room / jumps between rooms\"")}</div>
     <ul style="margin:4px 0 0;padding-left:20px;font-size:11px">
-      <li>${md(t("This is a **signal strength issue**, not an IRK issue. The IRK only resolves identity — room assignment uses RSSI from your scanners."))}</li>
+      <li>${md(t("This is a **signal strength issue**, not an IRK issue. The IRK only resolves identity — room assignment uses RSSI from your receivers."))}</li>
       <li>${md(t("Add more **ESPHome BLE proxies** to improve coverage. Ideally one per room you want to track."))}</li>
       <li>${md(t("Use the **Calibration** tab to create reference points — this dramatically improves room accuracy."))}</li>
       <li>${md(t("Adjust **Distance Calibration** settings (below) if distance estimates are way off."))}</li>
     </ul>
   </div>
   <div>
-    <div style="font-weight:600;color:#f87171;font-size:12px">${t("\"Multiple entries for the same phone\"")}</div>
+    <div style="font-weight:600;color:var(--ps-text-bad);font-size:12px">${t("\"Multiple entries for the same phone\"")}</div>
     <ul style="margin:4px 0 0;padding-left:20px;font-size:11px">
       <li>${t("If you see both a Private BLE entry AND regular BLE entries for the same phone, PadSpan's dedup engine should merge them automatically.")}</li>
       <li>${md(t("Check the **Devices** screen — look for objects with a \"N MACs merged\" badge."))}</li>
@@ -2508,15 +2527,15 @@ function _settingsPresence(ctx, el){
   put("positioning", el("div", { class: "card" }, [
     el("div", { class: "h2" }, t("Distance Calibration")),
     el("div", { class: "muted", style: "font-size:12px;margin-bottom:14px" },
-      t("Parameters for the log-distance path-loss formula used by the sensor.{device}_distance HA entity. Distance (m) = 10 ^ ((ref_power − RSSI) / (10 × n)). Measure ref_power by holding a phone 1 m from a scanner and reading its RSSI. Increase n for cluttered environments (walls, furniture); lower it for open spaces.")
+      t("Parameters for the log-distance path-loss formula used by the sensor.{device}_distance HA entity. Distance (m) = 10 ^ ((ref_power − RSSI) / (10 × n)). Measure ref_power by holding a phone 1 m from a receiver and reading its RSSI. Increase n for cluttered environments (walls, furniture); lower it for open spaces.")
     ),
     el("div", { style: rowStyle }, [
-      el("div", { style: "font-size:13px;color:#a7f3d0;min-width:130px" }, t("Reference power")),
+      el("div", { style: "font-size:13px;color:var(--ps-text-mint);min-width:130px" }, t("Reference power")),
       refInp,
       el("div", { class: "muted", style: "font-size:12px" }, t("dBm at 1 m (default −59)")),
     ]),
     el("div", { style: rowStyle }, [
-      el("div", { style: "font-size:13px;color:#a7f3d0;min-width:130px" }, t("Path-loss exponent")),
+      el("div", { style: "font-size:13px;color:var(--ps-text-mint);min-width:130px" }, t("Path-loss exponent")),
       plInp,
       el("div", { class: "muted", style: "font-size:12px" }, t("n  (default 2.5, range 1–4)")),
     ]),
@@ -2547,15 +2566,15 @@ function _settingsPresence(ctx, el){
   put("positioning", el("div", { class: "card" }, [
     el("div", { class: "h2" }, t("Signal smoothing")),
     el("div", { class: "muted", style: "font-size:12px;margin-bottom:14px" },
-      t("Kalman filter parameters for per-scanner RSSI smoothing. Q (process noise) controls how quickly the filter responds to real movement — lower = more smoothing, slower response. R (measurement noise) controls how much individual RSSI readings are trusted — higher = more smoothing. Defaults: Q=3, R=8 (Q is per update, every 5 s; ESPresense's 0.125 is per advert, many a second).")
+      t("Kalman filter parameters for per-receiver RSSI smoothing. Q (process noise) controls how quickly the filter responds to real movement — lower = more smoothing, slower response. R (measurement noise) controls how much individual RSSI readings are trusted — higher = more smoothing. Defaults: Q=3, R=8 (Q is per update, every 5 s; ESPresense's 0.125 is per advert, many a second).")
     ),
     el("div", { style: rowStyle }, [
-      el("div", { style: "font-size:13px;color:#a7f3d0;min-width:130px" }, t("Process noise Q")),
+      el("div", { style: "font-size:13px;color:var(--ps-text-mint);min-width:130px" }, t("Process noise Q")),
       kqInp,
       el("div", { class: "muted", style: "font-size:12px" }, "0.01–10 (default 3)"),
     ]),
     el("div", { style: rowStyle }, [
-      el("div", { style: "font-size:13px;color:#a7f3d0;min-width:130px" }, t("Measurement noise R")),
+      el("div", { style: "font-size:13px;color:var(--ps-text-mint);min-width:130px" }, t("Measurement noise R")),
       krInp,
       el("div", { class: "muted", style: "font-size:12px" }, "0.5–50 (default 8.0)"),
     ]),
@@ -2583,10 +2602,10 @@ function _settingsPresence(ctx, el){
   put("positioning", el("div", { class: "card" }, [
     el("div", { class: "h2" }, t("3D Positioning — Device Height")),
     el("div", { class: "muted", style: "font-size:12px;margin-bottom:14px" },
-      t("RSSI measures the straight-line (slant) distance to a scanner, but positioning solves on the floor plane. PadSpan deducts the vertical offset between each scanner's mounted height and the device's assumed carry height above the floor. 1.0 m suits a pocketed phone or a wrist; lower it for floor-level tags (robovac, pet collar). Scanner heights come from the saved layout (default: the map's ceiling height); floor stacking from the per-floor heights.")
+      t("RSSI measures the straight-line (slant) distance to a receiver, but positioning solves on the floor plane. PadSpan deducts the vertical offset between each receiver's mounted height and the device's assumed carry height above the floor. 1.0 m suits a pocketed phone or a wrist; lower it for floor-level tags (robovac, pet collar). Receiver heights come from the saved layout (default: the map's ceiling height); floor stacking from the per-floor heights.")
     ),
     el("div", { style: rowStyle }, [
-      el("div", { style: "font-size:13px;color:#a7f3d0;min-width:130px" }, t("Device height (m)")),
+      el("div", { style: "font-size:13px;color:var(--ps-text-mint);min-width:130px" }, t("Device height (m)")),
       devHInp,
       el("div", { class: "muted", style: "font-size:12px" }, "0–3 m (default 1.0)"),
     ]),
@@ -2639,15 +2658,15 @@ function _settingsPresence(ctx, el){
       t("Anchor the saved layout to a real-world location so tracked objects' device_tracker entities report a real latitude/longitude and plot on Home Assistant's built-in map — in addition to, not instead of, their room-name state. Leave latitude/longitude blank to disable (no GPS is reported, never a guess at (0, 0)). Bearing is the compass direction, clockwise from true north, that the layout's own +Y axis points toward. +Y runs down your floorplan as it is drawn, so a plan drawn north-up is 180.")
     ),
     el("div", { style: rowStyle }, [
-      el("div", { style: "font-size:13px;color:#a7f3d0;min-width:130px" }, t("Origin latitude")),
+      el("div", { style: "font-size:13px;color:var(--ps-text-mint);min-width:130px" }, t("Origin latitude")),
       gpsLatInp,
     ]),
     el("div", { style: rowStyle }, [
-      el("div", { style: "font-size:13px;color:#a7f3d0;min-width:130px" }, t("Origin longitude")),
+      el("div", { style: "font-size:13px;color:var(--ps-text-mint);min-width:130px" }, t("Origin longitude")),
       gpsLonInp,
     ]),
     el("div", { style: rowStyle }, [
-      el("div", { style: "font-size:13px;color:#a7f3d0;min-width:130px" }, t("Bearing (°)")),
+      el("div", { style: "font-size:13px;color:var(--ps-text-mint);min-width:130px" }, t("Bearing (°)")),
       gpsBearingInp,
       el("div", { class: "muted", style: "font-size:12px" }, "0–359, clockwise from true north"),
     ]),
@@ -2718,15 +2737,15 @@ function _settingsPresence(ctx, el){
 
       const autoLabel = autoOff !== 0
         ? el("span",{style:`font-size:10px;color:${autoOff > 0 ? "#52b788" : "#f59e0b"}`, title:t("Not applied. Type it into the box and Save to use it.")}, t("suggested: {db}", { db: `${autoOff > 0?"+":""}${autoOff.toFixed(1)}` }))
-        : el("span",{style:"font-size:10px;color:#64748b"}, t("suggested: {db}", { db: 0 }));
+        : el("span",{style:"font-size:10px;color:var(--ps-faint)"}, t("suggested: {db}", { db: 0 }));
       const medLabel = scanMed != null
-        ? el("span",{style:"font-size:10px;color:#64748b"}, t("med: {dbm}dBm", { dbm: scanMed }))
+        ? el("span",{style:"font-size:10px;color:var(--ps-faint)"}, t("med: {dbm}dBm", { dbm: scanMed }))
         : null;
 
       offsetRows.appendChild(el("div",{style:rowStyle},[
         el("div",{style:"min-width:160px;overflow:hidden;text-overflow:ellipsis"},[
-          friendlyName ? el("div",{style:"font-size:12px;color:#a7f3d0;font-weight:600"},friendlyName) : null,
-          el("div",{style:"font-size:10px;color:#94a3b8;font-family:monospace"},src.substring(0,30)),
+          friendlyName ? el("div",{style:"font-size:12px;color:var(--ps-text-mint);font-weight:600"},friendlyName) : null,
+          el("div",{style:"font-size:10px;color:var(--ps-muted);font-family:monospace"},src.substring(0,30)),
         ].filter(Boolean)),
         offInp,
         el("div",{class:"muted",style:"font-size:11px"},"dB"),
@@ -2741,7 +2760,7 @@ function _settingsPresence(ctx, el){
         ctx.actions.openReceivers && (!ctx.actions.canOpen || ctx.actions.canOpen("receivers")) ? el("button",{class:"btn inline","data-all-receivers":"settings",style:"font-size:11px;padding:2px 10px;margin:0",onclick:()=>ctx.actions.openReceivers()},t("All receivers")) : null,
       ].filter(Boolean)),
       el("div",{class:"muted",style:"font-size:12px;margin-bottom:10px"},
-        t("Only the manual offset you save is applied. The suggestion beside it is half the gap between this scanner's median signal and the fleet median, from live data — a starting point for hardware differences; type it in and Save to use it. A remote scanner reads weaker because of distance, not hardware, so don't copy its suggestion blindly.")
+        t("Only the manual offset you save is applied. The suggestion beside it is half the gap between this receiver's median signal and the fleet median, from live data — a starting point for hardware differences; type it in and Save to use it. A remote receiver reads weaker because of distance, not hardware, so don't copy its suggestion blindly.")
       ),
       offsetRows,
       el("div",{class:"muted",style:"font-size:11px;margin-top:8px"},
@@ -2782,8 +2801,8 @@ function _settingsPresence(ctx, el){
     // Scanner summary table — name, short ID, points, mean RSSI
     const scanners = r.scanner_summary || [];
     if(scanners.length){
-      rows.push(el("div",{style:"font-size:11px;font-weight:600;color:#e2e8f0;margin:8px 0 4px"},
-        t("Scanners in calibration data ({count}):", { count: scanners.length })));
+      rows.push(el("div",{style:"font-size:11px;font-weight:600;color:var(--ps-text);margin:8px 0 4px"},
+        t("Receivers in calibration data ({count}):", { count: scanners.length })));
       const tbl = el("div",{style:"display:flex;flex-direction:column;gap:2px;margin-bottom:8px"});
       for(const sc of scanners){
         const sid = _sid(sc.source);
@@ -2791,15 +2810,15 @@ function _settingsPresence(ctx, el){
         const rssiColor = sc.mean_rssi > -65 ? "#52b788" : sc.mean_rssi > -78 ? "#fbbf24" : "#f87171";
         // Check if this scanner has an anomaly
         const anomaly = (r.scanner_anomalies||[]).find(a => a.scanner === sc.source);
-        const rowBorder = anomaly ? "border-left:2px solid #fbbf24;" : "border-left:2px solid #1e3a2a;";
-        const row = el("div",{style:`display:grid;grid-template-columns:28px 1fr auto auto;gap:6px;align-items:center;padding:3px 6px;background:#0a150e;border-radius:4px;${rowBorder}`},[
-          el("span",{style:"font-family:monospace;font-size:10px;font-weight:700;color:#52b788;letter-spacing:.04em"}, sid),
-          el("span",{style:"font-size:11px;color:#e2e8f0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"}, name),
-          el("span",{style:"font-size:10px;color:#94a3b8;white-space:nowrap"}, `${sc.point_count} pt`),
+        const rowBorder = anomaly ? "border-left:2px solid var(--ps-warn-line);" : "border-left:2px solid var(--ps-deep-line);";
+        const row = el("div",{style:`display:grid;grid-template-columns:28px 1fr auto auto;gap:6px;align-items:center;padding:3px 6px;background:var(--ps-bg);border-radius:4px;${rowBorder}`},[
+          el("span",{style:"font-family:monospace;font-size:10px;font-weight:700;color:var(--ps-text-accent);letter-spacing:.04em"}, sid),
+          el("span",{style:"font-size:11px;color:var(--ps-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap"}, name),
+          el("span",{style:"font-size:10px;color:var(--ps-muted);white-space:nowrap"}, `${sc.point_count} pt`),
           el("span",{style:`font-size:10px;color:${rssiColor};font-family:monospace;white-space:nowrap`}, `${sc.mean_rssi} dBm`),
         ]);
         if(anomaly){
-          const tipDiv = el("div",{style:"grid-column:1/-1;font-size:10px;color:#fbbf24;padding:2px 0 0 34px"},
+          const tipDiv = el("div",{style:"grid-column:1/-1;font-size:10px;color:var(--ps-text-warn);padding:2px 0 0 34px"},
             anomaly.deviation_db > 0
               ? t("⚠ {db} dBm above fleet avg — consider RSSI offset or re-calibration", { db: Math.abs(anomaly.deviation_db) })
               : t("⚠ {db} dBm below fleet avg — consider RSSI offset or re-calibration", { db: Math.abs(anomaly.deviation_db) }));
@@ -2818,17 +2837,17 @@ function _settingsPresence(ctx, el){
         if(!spotsByMap.has(key)) spotsByMap.set(key, { name: spot.map_name || spot.map_id.slice(0,8), spots: [] });
         spotsByMap.get(key).spots.push(spot);
       }
-      rows.push(el("div",{style:"font-size:11px;font-weight:600;color:#e2e8f0;margin:8px 0 4px"},
+      rows.push(el("div",{style:"font-size:11px;font-weight:600;color:var(--ps-text);margin:8px 0 4px"},
         tn(spotsByMap.size, "Coverage gaps ({n} map)", "Coverage gaps ({n} maps)")));
       const spotsWrap = el("div",{style:"display:flex;flex-direction:column;gap:6px;margin-bottom:6px"});
       for(const [, mapGroup] of spotsByMap){
-        const mapDiv = el("div",{style:"background:#0a150e;border-radius:4px;padding:6px 8px;border-left:2px solid #f59e0b"});
-        mapDiv.appendChild(el("div",{style:"font-size:11px;font-weight:600;color:#e2e8f0;margin-bottom:3px"}, mapGroup.name));
+        const mapDiv = el("div",{style:"background:var(--ps-bg);border-radius:4px;padding:6px 8px;border-left:2px solid var(--ps-amber-line)"});
+        mapDiv.appendChild(el("div",{style:"font-size:11px;font-weight:600;color:var(--ps-text);margin-bottom:3px"}, mapGroup.name));
         for(const spot of mapGroup.spots){
           const pct = x=>Math.round(x*100);
           const scoreLabel = spot.coverage_score<0.2 ? t("uncovered") : spot.coverage_score<0.5 ? t("sparse") : t("partial");
           const scoreColor = spot.coverage_score<0.2 ? "#f87171" : spot.coverage_score<0.5 ? "#fbbf24" : "#94a3b8";
-          mapDiv.appendChild(el("div",{style:"font-size:10px;color:#94a3b8;margin-bottom:1px;display:flex;gap:6px"},[
+          mapDiv.appendChild(el("div",{style:"font-size:10px;color:var(--ps-muted);margin-bottom:1px;display:flex;gap:6px"},[
             el("span",{}, `(${pct(spot.x_frac)}%, ${pct(spot.y_frac)}%)`),
             el("span",{style:`color:${scoreColor}`}, scoreLabel),
           ]));
@@ -2840,7 +2859,7 @@ function _settingsPresence(ctx, el){
         t("Stand at each position with your beacon for 60 s. Open Calibration → Pin & Listen to collect.")));
     }
     if(!r.has_issues && r.point_count > 0){
-      rows.push(el("div",{style:"font-size:12px;color:#52b788"},t("✓ Calibration data looks good — no issues detected.")));
+      rows.push(el("div",{style:"font-size:12px;color:var(--ps-text-accent)"},t("✓ Calibration data looks good — no issues detected.")));
     }
     for(const row of rows) reminderResultDiv.appendChild(row);
   };
@@ -2874,11 +2893,11 @@ function _settingsPresence(ctx, el){
     el("div",{class:"h2"},t("Calibration Accuracy Reminders")),
     el("div",{style:"display:flex;align-items:center;gap:8px;margin-bottom:10px"},[
       reminderToggle,
-      el("label",{for:"healthReminderToggle",style:"font-size:13px;color:#e2e8f0;cursor:pointer"},
+      el("label",{for:"healthReminderToggle",style:"font-size:13px;color:var(--ps-text);cursor:pointer"},
         t("Remind me to update calibration when needed for accuracy")),
     ]),
     el("div",{class:"muted",style:"font-size:12px;margin-bottom:10px"},
-      t("Checks whether calibration data has gaps, stale readings, or scanner anomalies. When issues are found, suggests a few specific spots to stand with your beacon for 60 s each. Off by default.")),
+      t("Checks whether calibration data has gaps, stale readings, or receiver anomalies. When issues are found, suggests a few specific spots to stand with your beacon for 60 s each. Off by default.")),
     el("div",{style:"display:flex;align-items:center;gap:12px;flex-wrap:wrap"},[
       checkNowBtn,
       el("span",{class:"muted",style:"font-size:12px"}, lastCheckedTxt),
@@ -2909,18 +2928,18 @@ function _settingsPresence(ctx, el){
     const barColor = matPct < 25 ? "#fbbf24" : matPct < 75 ? "#38bdf8" : "#52b788";
     const rows = [
       el("div",{style:"font-size:12px;margin-bottom:6px"},[
-        el("span",{style:"font-weight:600;color:#e2e8f0"},t("Maturity:") + " "),
+        el("span",{style:"font-weight:600;color:var(--ps-text)"},t("Maturity:") + " "),
         el("span",{style:`color:${barColor};font-weight:600`}, `${matPct}%`),
         el("span",{class:"muted"}, ` — ${matPct < 25 ? t("collecting baseline") : matPct < 75 ? t("building model") : t("model active")}`),
       ]),
-      el("div",{style:"background:#1b3526;border-radius:4px;height:6px;margin-bottom:8px;overflow:hidden"},[
+      el("div",{style:"background:var(--ps-rail);border-radius:4px;height:6px;margin-bottom:8px;overflow:hidden"},[
         el("div",{style:`width:${Math.min(100,matPct)}%;height:100%;background:${barColor};border-radius:4px;transition:width 0.3s`}),
       ]),
       el("div",{style:"display:grid;grid-template-columns:1fr 1fr;gap:4px 16px;font-size:12px"},[
         el("span",{class:"muted"},t("Observations: {count}", { count: (s.total_observations||0).toLocaleString() })),
         el("span",{class:"muted"},t("Days active: {count}", { count: s.days_active||0 })),
         el("span",{class:"muted"},t("Rooms learned: {count}", { count: s.rooms_learned||0 })),
-        el("span",{class:"muted"},t("Scanners: {count}", { count: s.scanners_learned||0 })),
+        el("span",{class:"muted"},t("Receivers: {count}", { count: s.scanners_learned||0 })),
         el("span",{class:"muted"},t("Transitions: {count}", { count: (s.transitions_total||0).toLocaleString() })),
         el("span",{class:"muted"},t("Floor pairs: {count}", { count: s.floor_pairs_learned||0 })),
       ]),
@@ -2967,7 +2986,7 @@ function _settingsPresence(ctx, el){
 
   const resetAdaptiveBtn = el("button",{class:"btn",style:"margin-top:8px;background:#991b1b;border-color:#991b1b"},t("Reset Learned Data"));
   resetAdaptiveBtn.addEventListener("click", async()=>{
-    if(!confirm(t("Clear all adaptive learning data? This cannot be undone."))) return;
+    if(!(await ask(ctx, { danger: true, yes: t("Reset Learned Data"), text: t("Clear all adaptive learning data? This cannot be undone.") }))) return;
     resetAdaptiveBtn.disabled=true; resetAdaptiveBtn.textContent=t("Resetting…");
     try {
       await ctx.actions.wsCall("padspan_ha/adaptive_reset");
@@ -2977,25 +2996,33 @@ function _settingsPresence(ctx, el){
     finally{ resetAdaptiveBtn.disabled=false; resetAdaptiveBtn.textContent=t("Reset Learned Data"); }
   });
 
+  // Each device type's strength at 1m against the house's (tx_strength.py, ESPresense's types), T0389.
+  if (TXS) put("positioning", el("div",{class:"card","data-focus-part":"tx_strength_types"},[
+    el("div",{class:"h2",style:"margin:0 0 4px"},t("Strength at 1m by device type")),
+    el("div",{class:"muted",style:"font-size:12px;margin-bottom:8px"},
+      t("Tags send at different strengths. Each type below reads this many dB louder or quieter than the house's strength at 1m. A device's own value, set in Calibration → Beacon Tune, and an iBeacon's own advertised value come first.")),
+    TXS.typeTable(ctx),
+  ]));
+
   put("positioning", el("div",{class:"card","data-focus-part":"adaptive_learning"},[
     el("div",{style:"display:flex;align-items:center;gap:8px;margin-bottom:4px"},[
       el("div",{class:"h2",style:"margin:0"},t("Adaptive Learning")),
-      el("span",{style:"font-size:10px;font-weight:600;color:#fbbf24;background:#422006;padding:2px 6px;border-radius:4px"},t("EXPERIMENTAL")),
+      el("span",{style:"font-size:10px;font-weight:600;color:var(--ps-text-warn);background:#422006;padding:2px 6px;border-radius:4px"},t("EXPERIMENTAL")),
     ]),
     el("div",{style:"display:flex;align-items:center;gap:8px;margin-bottom:10px"},[
       adaptiveToggle,
-      el("label",{for:"adaptiveLearningToggle",style:"font-size:13px;color:#e2e8f0;cursor:pointer"},
+      el("label",{for:"adaptiveLearningToggle",style:"font-size:13px;color:var(--ps-text);cursor:pointer"},
         t("Enable adaptive learning")),
     ]),
     el("div",{class:"muted",style:"font-size:12px;margin-bottom:10px"},
       t("When enabled, PadSpan passively learns room RSSI fingerprints from high-confidence room assignments. Over days, this tightens radio propagation models for more accurate room detection without manual calibration walks. The system also learns room transition patterns to reduce false room changes.")),
     el("div",{style:"display:flex;align-items:center;gap:8px;margin-bottom:10px"},[
       floorToggle,
-      el("label",{for:"adaptiveFloorToggle",style:"font-size:13px;color:#e2e8f0;cursor:pointer"},
+      el("label",{for:"adaptiveFloorToggle",style:"font-size:13px;color:var(--ps-text);cursor:pointer"},
         t("Enhance floor-to-floor detection")),
     ]),
     el("div",{class:"muted",style:"font-size:12px;margin-bottom:10px"},
-      t("Learns cross-floor signal attenuation patterns to better distinguish between rooms on different floors. Requires scanners assigned to rooms on multiple floors in Home Assistant.")),
+      t("Learns cross-floor signal attenuation patterns to better distinguish between rooms on different floors. Requires receivers assigned to rooms on multiple floors in Home Assistant.")),
     adaptiveStatusDiv,
     resetAdaptiveBtn,
   ]));
@@ -3050,31 +3077,31 @@ function _settingsPresence(ctx, el){
       const actionLbl = r.action === "turn_on" ? t("ON") : r.action === "turn_off" ? t("OFF") : r.action;
       const entShort = (r.entity_id || "").split(".").pop() || "?";
       const opacity = r.enabled ? "1" : "0.4";
-      const row = el("div",{style:`display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #1b3526;opacity:${opacity}`},[
-        el("span",{style:"font-size:11px;min-width:50px;color:#94a3b8"}, r.trigger === "arrive" ? t("ARRIVE") : t("DEPART")),
-        el("span",{style:"font-size:12px;color:#e2e8f0;flex:1"}, `${lbl} ${arrow} ${actionLbl} ${entShort}`),
-        el("button",{style:"background:none;border:none;color:#60a5fa;cursor:pointer;font-size:11px",title:t("Toggle")}, r.enabled ? t("ON") : t("OFF")),
-        el("button",{style:"background:none;border:none;color:#f87171;cursor:pointer;font-size:11px",title:t("Delete")}, "\u2715"),
+      const row = el("div",{style:`display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--ps-line);opacity:${opacity}`},[
+        el("span",{style:"font-size:11px;min-width:50px;color:var(--ps-muted)"}, r.trigger === "arrive" ? t("ARRIVE") : t("DEPART")),
+        el("span",{style:"font-size:12px;color:var(--ps-text);flex:1"}, `${lbl} ${arrow} ${actionLbl} ${entShort}`),
+        el("button",{style:"background:none;border:none;color:var(--ps-text-blue);cursor:pointer;font-size:11px",title:t("Toggle")}, r.enabled ? t("ON") : t("OFF")),
+        el("button",{style:"background:none;border:none;color:var(--ps-text-bad);cursor:pointer;font-size:11px",title:t("Delete")}, "\u2715"),
       ]);
       row.children[2].addEventListener("click", () => _toggleRule(idx));
-      row.children[3].addEventListener("click", () => { if(confirm(t("Delete this automation?"))) _deleteRule(idx); });
+      row.children[3].addEventListener("click", async () => { if(await ask(ctx, { danger: true, yes: t("Delete"), text: t("Delete this automation?") })) _deleteRule(idx); });
       return row;
     });
 
     // Add new rule form
-    const triggerSel = el("select",{style:"font-size:12px;background:#071008;color:#e2e8f0;border:1px solid #2d4a38;border-radius:4px;padding:4px"},[
+    const triggerSel = el("select",{style:"font-size:12px;background:var(--ps-ground);color:var(--ps-text);border:1px solid var(--ps-sage-line);border-radius:4px;padding:4px"},[
       el("option",{value:"depart"},t("When device DEPARTS")),
       el("option",{value:"arrive"},t("When device ARRIVES")),
     ]);
-    const deviceSel = el("select",{style:"font-size:12px;background:#071008;color:#e2e8f0;border:1px solid #2d4a38;border-radius:4px;padding:4px"},[
+    const deviceSel = el("select",{style:"font-size:12px;background:var(--ps-ground);color:var(--ps-text);border:1px solid var(--ps-sage-line);border-radius:4px;padding:4px"},[
       el("option",{value:""},t("— Select device —")),
       ...deviceOpts.map(d => el("option",{value:d.label}, d.label)),
     ]);
-    const actionSel = el("select",{style:"font-size:12px;background:#071008;color:#e2e8f0;border:1px solid #2d4a38;border-radius:4px;padding:4px"},[
+    const actionSel = el("select",{style:"font-size:12px;background:var(--ps-ground);color:var(--ps-text);border:1px solid var(--ps-sage-line);border-radius:4px;padding:4px"},[
       el("option",{value:"turn_off"},t("Turn OFF")),
       el("option",{value:"turn_on"},t("Turn ON")),
     ]);
-    const entitySel = el("select",{style:"font-size:12px;background:#071008;color:#e2e8f0;border:1px solid #2d4a38;border-radius:4px;padding:4px;max-width:200px"},[
+    const entitySel = el("select",{style:"font-size:12px;background:var(--ps-ground);color:var(--ps-text);border:1px solid var(--ps-sage-line);border-radius:4px;padding:4px;max-width:200px"},[
       el("option",{value:""},t("— Select entity —")),
       ..._entities.map(e => el("option",{value:e}, e.split(".").pop())),
     ]);
@@ -3133,7 +3160,7 @@ function _settingsPresence(ctx, el){
     const cardChildren = [
       el("div",{class:"h2",style:"margin-bottom:4px"},t("Positioning Test Mode")),
       el("div",{class:"muted",style:"font-size:12px;margin-bottom:10px"},
-        t("Temporarily suspend all learned databases (Kalman state, vote windows, scanner reliability, k-NN cache, adaptive learning) and use only raw radio RSSI with spatial weighted-centroid positioning. Useful for diagnosing whether accumulated state is causing incorrect room assignments. Calibration data and settings are preserved — only in-memory smoothing state is cleared.")),
+        t("Temporarily suspend all learned databases (Kalman state, vote windows, receiver reliability, k-NN cache, adaptive learning) and use only raw radio RSSI with spatial weighted-centroid positioning. Useful for diagnosing whether accumulated state is causing incorrect room assignments. Calibration data and settings are preserved — only in-memory smoothing state is cleared.")),
     ];
 
     if (_isActive) {
@@ -3144,8 +3171,8 @@ function _settingsPresence(ctx, el){
       },[
         el("span",{style:"font-size:18px"}, "\u26a0\ufe0f"),
         el("div",{style:"flex:1"},[
-          el("div",{style:"color:#fbbf24;font-weight:700;font-size:13px"}, t("SUSPENDED — Raw Radio Mode Active")),
-          el("div",{style:"color:#fde68a;font-size:12px;margin-top:2px"},
+          el("div",{style:"color:var(--ps-text-warn);font-weight:700;font-size:13px"}, t("SUSPENDED — Raw Radio Mode Active")),
+          el("div",{style:"color:var(--ps-text-sand);font-size:12px;margin-top:2px"},
             _countdownStr
               ? t("All learned databases bypassed · {left}", { left: _countdownStr })
               : t("All learned databases bypassed \u00b7 ending soon")),
@@ -3171,7 +3198,7 @@ function _settingsPresence(ctx, el){
       // ── Inactive: show activate button ──
       const suspendBtn = el("button",{class:"btn",style:"background:#0369a1;border-color:#0369a1"},t("Suspend All Databases (60 min)"));
       suspendBtn.addEventListener("click", async()=>{
-        if(!confirm(t("Suspend all learned databases for 60 minutes?\n\nThis clears Kalman filters, vote windows, scanner reliability, and cached positions.\nOnly raw radio RSSI + spatial centroid positioning will be used.\n\nCalibration data and settings are NOT deleted."))) return;
+        if(!(await ask(ctx, { text: t("Suspend all learned databases for 60 minutes?\n\nThis clears Kalman filters, vote windows, receiver reliability, and cached positions.\nOnly raw radio RSSI + spatial centroid positioning will be used.\n\nCalibration data and settings are NOT deleted.") }))) return;
         suspendBtn.disabled=true; suspendBtn.textContent=t("Suspending\u2026");
         try {
           const r = await ctx.actions.wsCall("padspan_ha/suspend_databases",{minutes:60});
@@ -3227,20 +3254,20 @@ function _settingsPresence(ctx, el){
         const res = await ctx.actions.wsCall("padspan_ha/tags_status", {});
         if (!res.tag_available) {
           mappingsDiv.style.display = "";
-          mappingsDiv.appendChild(el("div",{style:"font-size:12px;color:#fbbf24;padding:6px 10px;background:#422006;border-radius:4px"},
+          mappingsDiv.appendChild(el("div",{style:"font-size:12px;color:var(--ps-text-warn);padding:6px 10px;background:#422006;border-radius:4px"},
             t("HA Tags component not loaded. Add a Tag in HA Settings \u2192 Tags to enable it.")));
           return;
         }
         const maps = res.followed_tag_mappings || [];
         if (maps.length && tagsRoomEvt) {
           mappingsDiv.style.display = "";
-          mappingsDiv.appendChild(el("div",{style:"font-size:12px;font-weight:600;color:#94a3b8;margin-bottom:4px"},
+          mappingsDiv.appendChild(el("div",{style:"font-size:12px;font-weight:600;color:var(--ps-muted);margin-bottom:4px"},
             tn(maps.length, "Tag ID for {n} followed object:", "Tag IDs for {n} followed objects:")));
           for (const m of maps.slice(0, 10)) {
-            mappingsDiv.appendChild(el("div",{style:"font-size:11px;color:#64748b;padding:2px 0"},
+            mappingsDiv.appendChild(el("div",{style:"font-size:11px;color:var(--ps-faint);padding:2px 0"},
               `${m.label} \u2192 tag_id: "${m.tag_id}"`));
           }
-          mappingsDiv.appendChild(el("div",{style:"font-size:11px;color:#64748b;margin-top:4px"},
+          mappingsDiv.appendChild(el("div",{style:"font-size:11px;color:var(--ps-faint);margin-top:4px"},
             t("Use these tag_ids in HA Automations to trigger actions on room changes.")));
         }
       } catch(e) {}
@@ -3248,36 +3275,36 @@ function _settingsPresence(ctx, el){
 
     put("integrations", el("div",{class:"card"},[
       el("div",{style:"display:flex;align-items:center;gap:8px;margin-bottom:8px"},[
-        el("div",{class:"h2",style:"margin:0;color:#60a5fa"}, t("HA Tags Integration")),
+        el("div",{class:"h2",style:"margin:0;color:var(--ps-text-blue)"}, t("HA Tags Integration")),
       ]),
       el("div",{class:"muted",style:"font-size:12px;margin-bottom:12px"},
         t("Connect PadSpan to Home Assistant's Tags system for automations and easy object setup.")),
       el("div",{style:"display:flex;flex-direction:column;gap:10px"},[
-        el("div",{style:"padding:10px;background:#071008;border-radius:6px"},[
+        el("div",{style:"padding:10px;background:var(--ps-ground);border-radius:6px"},[
           el("div",{style:"display:flex;align-items:center;gap:8px;margin-bottom:4px"},[
             roomEvtToggle,
-            el("label",{for:"tagsRoomEvtToggle",style:"font-size:13px;color:#e2e8f0;cursor:pointer;font-weight:600"},
+            el("label",{for:"tagsRoomEvtToggle",style:"font-size:13px;color:var(--ps-text);cursor:pointer;font-weight:600"},
               t("Room-change tag events")),
           ]),
-          el("div",{style:"font-size:11px;color:#64748b"},
+          el("div",{style:"font-size:11px;color:var(--ps-faint)"},
             t("Fires a tag_scanned event when a followed object changes rooms. Build HA automations that trigger on room transitions (e.g. turn on lights when you enter a room).")),
         ]),
-        el("div",{style:"padding:10px;background:#071008;border-radius:6px"},[
+        el("div",{style:"padding:10px;background:var(--ps-ground);border-radius:6px"},[
           el("div",{style:"display:flex;align-items:center;gap:8px;margin-bottom:4px"},[
             nfcToggle,
-            el("label",{for:"tagsNfcToggle",style:"font-size:13px;color:#e2e8f0;cursor:pointer;font-weight:600"},
+            el("label",{for:"tagsNfcToggle",style:"font-size:13px;color:var(--ps-text);cursor:pointer;font-weight:600"},
               t("NFC tap-to-identify")),
           ]),
-          el("div",{style:"font-size:11px;color:#64748b"},
+          el("div",{style:"font-size:11px;color:var(--ps-faint)"},
             t("Scan an NFC tag near an unidentified BLE object to auto-label and follow it. PadSpan matches the scanning phone's room to the nearest unidentified BLE signal.")),
         ]),
-        el("div",{style:"padding:10px;background:#071008;border-radius:6px"},[
+        el("div",{style:"padding:10px;background:var(--ps-ground);border-radius:6px"},[
           el("div",{style:"display:flex;align-items:center;gap:8px;margin-bottom:4px"},[
             autolinkToggle,
-            el("label",{for:"tagsAutolinkToggle",style:"font-size:13px;color:#e2e8f0;cursor:pointer;font-weight:600"},
+            el("label",{for:"tagsAutolinkToggle",style:"font-size:13px;color:var(--ps-text);cursor:pointer;font-weight:600"},
               t("Phone auto-link on NFC scan")),
           ]),
-          el("div",{style:"font-size:11px;color:#64748b"},
+          el("div",{style:"font-size:11px;color:var(--ps-faint)"},
             t("When a phone scans any NFC tag, PadSpan auto-discovers and follows that phone's BLE Transmitter. A quick way to onboard new phones without visiting the Overview page.")),
         ]),
       ]),
@@ -3291,7 +3318,7 @@ function _settingsPresence(ctx, el){
   const bermudaToggle = el("input",{type:"checkbox",id:"bermudaIgnoreToggle",style:"width:16px;height:16px;accent-color:#52b788;cursor:pointer"});
   bermudaToggle.checked = bermudaIgnore;
 
-  const bermudaStatusEl = el("span",{style:"font-size:11px;color:#94a3b8"});
+  const bermudaStatusEl = el("span",{style:"font-size:11px;color:var(--ps-muted)"});
   bermudaToggle.addEventListener("change", async()=>{
     try {
       await ctx.actions.settingsSet({ bermuda_ignore: bermudaToggle.checked });
@@ -3319,11 +3346,11 @@ function _settingsPresence(ctx, el){
   put("integrations", el("div",{class:"card"},[
     el("div",{style:"display:flex;align-items:center;gap:8px;margin-bottom:4px"},[
       el("div",{class:"h2",style:"margin:0"},t("Ignore Bermuda")),
-      el("span",{style:"font-size:10px;font-weight:600;color:#fbbf24;background:#422006;padding:2px 6px;border-radius:4px"},t("EXPERIMENTAL")),
+      el("span",{style:"font-size:10px;font-weight:600;color:var(--ps-text-warn);background:#422006;padding:2px 6px;border-radius:4px"},t("EXPERIMENTAL")),
     ]),
     el("div",{style:"display:flex;align-items:center;gap:8px;margin-bottom:10px"},[
       bermudaToggle,
-      el("label",{for:"bermudaIgnoreToggle",style:"font-size:13px;color:#e2e8f0;cursor:pointer"},
+      el("label",{for:"bermudaIgnoreToggle",style:"font-size:13px;color:var(--ps-text);cursor:pointer"},
         t("Ignore all Bermuda integration data")),
     ]),
     el("div",{class:"muted",style:"font-size:12px;margin-bottom:10px"},
@@ -3359,13 +3386,13 @@ export function _rippleCard(ctx, el, settings){
     el("div",{class:"h2"},t("Ripple")),
     el("div",{style:"display:flex;align-items:center;gap:8px;margin-bottom:4px"},[
       toggle,
-      el("label",{for:"rippleToggle",style:"font-size:13px;color:#e2e8f0;cursor:pointer"},
+      el("label",{for:"rippleToggle",style:"font-size:13px;color:var(--ps-text);cursor:pointer"},
         t("Read Ripple's rooms, switches and links")),
     ]),
     el("div",{class:"muted",style:"font-size:12px"},
       t("Each Ripple room in a Home Assistant area counts as that room's motion. Ripple's switch and link sensors stay out of the room they hang in, as they can be someone in the next room, so one movement counts once. Off: they are read as motion sensors like any other.")),
   ];
-  if (!allowed) kids.push(el("div",{style:"font-size:12px;color:#fbbf24;margin-top:6px"},
+  if (!allowed) kids.push(el("div",{style:"font-size:12px;color:var(--ps-text-warn);margin-top:6px"},
     t("Needs {what}. Enter a key in Settings → Features → PadSpan licence.", { what: proOrAddon(addon) })));
   return el("div",{class:"card"},kids);
 }
@@ -3399,9 +3426,9 @@ function _voiceQuestionsCard(ctx, el) {
   const who = named ? named.user_label.trim() : "Alice";
   const asks = [`Which room is ${who} in?`, `What room is ${who} in?`, `Where in the house is ${who}?`];
   const answers = [`${who} is in the Kitchen.`, `${who} is probably in the Kitchen.`, `${who} is away.`];
-  const list = (items) => el("ul", { style: "margin:4px 0 8px 18px;padding:0;font-size:13px;color:#e2e8f0" },
+  const list = (items) => el("ul", { style: "margin:4px 0 8px 18px;padding:0;font-size:13px;color:var(--ps-text)" },
     items.map(x => el("li", {}, x)));
-  const yaml = el("pre", { class: "mono", "data-voice-yaml": "", style: "margin:6px 0;padding:8px;background:#0a150e;border:1px solid #2d5a3d;border-radius:6px;font-size:11px;white-space:pre;overflow:auto" }, VOICE_SENTENCES_YAML);
+  const yaml = el("pre", { class: "mono", "data-voice-yaml": "", style: "margin:6px 0;padding:8px;background:var(--ps-bg);border:1px solid var(--ps-fern-line);border-radius:6px;font-size:11px;white-space:pre;overflow:auto" }, VOICE_SENTENCES_YAML);
   const copy = el("button", { class: "btn inline", "data-voice-copy": "" }, t("Copy the sentences"));
   copy.addEventListener("click", async () => {
     ctx.toast(await copyText(VOICE_SENTENCES_YAML)
@@ -3409,7 +3436,7 @@ function _voiceQuestionsCard(ctx, el) {
       : t("Copy was blocked: select the lines and copy them yourself."), false);
   });
   return el("div", { class: "card", "data-voice-questions": "" }, [
-    el("div", { class: "h2", style: "color:#52b788" }, t("Ask Assist which room someone is in")),
+    el("div", { class: "h2", style: "color:var(--ps-text-accent)" }, t("Ask Assist which room someone is in")),
     el("div", { class: "muted", style: "font-size:12px" },
       t("Home Assistant's voice assistant, Assist, can tell you which room a person or thing is in. Ask with the name the device has in PadSpan, for example:")),
     list(asks),
@@ -3477,12 +3504,12 @@ function _tiersWizardFree(ctx, w, isBright){
       ? (fb ? t("This install is PadSpan Bright — a lighter download for a household that only wants lighting from a map, not presence tracking. Every light placed exactly where it hangs on a map and switched on or off from here is free, no key, and so are the plain wall screen and the 3D house. Each light's shape, size and looks need a key — see below.")
             : t("This install is PadSpan Bright — a lighter download for a household that only wants lighting from a map, not presence tracking. Every light shown room-by-room on a map and switched on or off from here is free, no key. Placing each one exactly where it hangs needs a key — see below."))
       : t("This install is PadSpan HA. Presence tracking, Overview, Follow, Live Tracker, Occupancy, Calibration and mapping are free, with no key.")));
-  wrap.appendChild(el("div",{style:"padding:10px 12px;background:#0a1a12;border:1px solid #1a4228;border-radius:8px;font-size:13px;color:#94a3b8;line-height:1.6"},
+  wrap.appendChild(el("div",{style:"padding:10px 12px;background:var(--ps-night);border:1px solid var(--ps-moss-line);border-radius:8px;font-size:13px;color:var(--ps-muted);line-height:1.6"},
     (isBright
       ? (fb ? t("A PadSpan Pro key adds the paid features: the lights' looks (fixture shapes and sizes, WLED, Showcase, Fit room), the 3D editor and Furnish, the wall screen's night dimming and burn-in protection, and more.")
             : t("A PadSpan Pro key adds the paid features: light placement (fixture shapes and sizes, WLED, Showcase, Fit room), the 3D house (Live Aboard), the wall screen and more."))
-      : (fb ? t("A PadSpan Pro key adds the paid features: the lights' looks (fixture shapes and sizes, WLED, Showcase, Fit room), Forensics (which Bluetooth devices were near a scanner in any time window, with dwell time and CSV export), the 3D editor, Furnish and people in 3D, the wall screen's night dimming and burn-in protection, Locate, Busy Times and more.")
-            : t("A PadSpan Pro key adds the paid features: light placement (fixture shapes and sizes, WLED, Showcase, Fit room), Forensics (which Bluetooth devices were near a scanner in any time window, with dwell time and CSV export), the 3D house (Live Aboard), the wall screen, Locate, Busy Times and more.")))
+      : (fb ? t("A PadSpan Pro key adds the paid features: the lights' looks (fixture shapes and sizes, WLED, Showcase, Fit room), Forensics (which Bluetooth devices were near a receiver in any time window, with dwell time and CSV export), the 3D editor, Furnish and people in 3D, the wall screen's night dimming and burn-in protection, Locate, Busy Times and more.")
+            : t("A PadSpan Pro key adds the paid features: light placement (fixture shapes and sizes, WLED, Showcase, Fit room), Forensics (which Bluetooth devices were near a receiver in any time window, with dwell time and CSV export), the 3D house (Live Aboard), the wall screen, Locate, Busy Times and more.")))
     + " " + FREE_LINE()
     // The trial is named only where it is offered (once per home, not to a Pro key: trial_offer.js trialOfferable).
     + (trialOfferable(ctx.state.settings) ? " " + t("To try PadSpan Pro on your own house first, a one-time 90-day free trial is available below, no card. When it ends, nothing you set up is deleted, and it all comes back as you left it when you buy.") : "")));
@@ -3493,12 +3520,12 @@ function _tiersWizardFree(ctx, w, isBright){
 function _tiersWizardLadder(ctx, w, isBright){
   const { el } = ctx.helpers;
   const wrap = el("div",{});
-  const row = (name, price, desc) => el("div",{style:"padding:10px 12px;margin-bottom:8px;background:#0a1a12;border:1px solid #1a4228;border-radius:8px"}, [
+  const row = (name, price, desc) => el("div",{style:"padding:10px 12px;margin-bottom:8px;background:var(--ps-night);border:1px solid var(--ps-moss-line);border-radius:8px"}, [
     el("div",{style:"display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"}, [
-      el("span",{style:"font-weight:700;font-size:13px;color:#52b788"}, name),
-      price ? el("span",{style:"font-size:11px;color:#94a3b8"}, price) : null,
+      el("span",{style:"font-weight:700;font-size:13px;color:var(--ps-text-accent)"}, name),
+      price ? el("span",{style:"font-size:11px;color:var(--ps-muted)"}, price) : null,
     ].filter(Boolean)),
-    el("div",{style:"font-size:12px;color:#94a3b8;margin-top:4px;line-height:1.5"}, desc),
+    el("div",{style:"font-size:12px;color:var(--ps-muted);margin-top:4px;line-height:1.5"}, desc),
   ]);
   const fb = freeBasics(ctx.state.settings);   // placement, the plain wall and the 3D house free (editions.js)
   if (isBright) {
@@ -3530,7 +3557,7 @@ function _tiersWizardUpgrade(ctx, w){
     t("A licence key is entered once, right on this install, at {path} — the same card shows this install's edition and tier, and how long a key has left.", { path: t("Settings → Features → PadSpan licence") })));
   const row = el("div",{style:"display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px"});
   row.appendChild(el("a",{class:"btn inline", href: buyUrl(ctx.state.settings), target:"_blank", rel:"noopener",
-    style:"border-color:#52b788;color:#a7f3d0;text-decoration:none"},
+    style:"border-color:var(--ps-accent-line);color:var(--ps-text-mint);text-decoration:none"},
     t("Buy PadSpan Pro — {price}", { price: aboutPrice(proPrice()) })));
   wrap.appendChild(row);
   wrap.appendChild(_tiersWizardFooter(ctx, w, { nextLabel: t("Done"), onNext: () => {
@@ -3559,10 +3586,10 @@ function _tiersWizard(ctx){
   }
 
   const root = el("div",{});
-  const head = el("div",{class:"card", style:"margin-bottom:12px;border:1px solid #2d5a3d;background:#0f1a12"});
+  const head = el("div",{class:"card", style:"margin-bottom:12px;border:1px solid var(--ps-fern-line);background:#0f1a12"});
   const hrow = el("div",{style:"display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px"});
   const titleRow = el("div",{style:"display:flex;align-items:center;gap:8px"},
-    [el("div",{style:"font-weight:700;font-size:15px;color:#52b788"}, t("Free, Bright, Bright Pro, Pro"))]);
+    [el("div",{style:"font-weight:700;font-size:15px;color:var(--ps-text-accent)"}, t("Free, Bright, Bright Pro, Pro"))]);
   if (ctx.helpers.helpBtn) titleRow.appendChild(ctx.helpers.helpBtn("settings_tiers"));
   hrow.appendChild(titleRow);
   const closeBtn = el("button",{class:"btn inline", style:"font-size:12px"}, t("Exit"));
@@ -3654,7 +3681,7 @@ function _copyHomeFix(ctx, el, s, stopped){
     : HOME_REFUSED.needs_report() + (status === "needs_all_reports" && labels ? " " + _offOnText(labels) : "")
       + (stopped ? " " + LICENCE_LINES.back() : "");
   const button = status === "needs_report" || (status === "needs_all_reports" && s.telemetry_enabled === false);
-  return el("div", { "data-copy-home": status, style: "font-size:12px;color:#cbd5e1;line-height:1.5;margin:-4px 0 10px" }, [
+  return el("div", { "data-copy-home": status, style: "font-size:12px;color:var(--ps-text-soft);line-height:1.5;margin:-4px 0 10px" }, [
     el("div", {}, text),
     button ? el("button", { class: "btn inline", type: "button", "data-licence": "usage_report", style: "font-size:12px;margin-top:6px",
       onclick: () => FOCUS.openUsageReport(ctx) }, LICENCE_LINES.turnOn()) : null,
@@ -3754,10 +3781,10 @@ export function specialtyPart(el, s, now = Date.now(), send = null){
   const rows = [];
   for (const a of ADDONS.filter(x => x.category === "specialty")) {
     if (addonAllowed(s, a.name)) {
-      rows.push(el("div", { "data-specialty": a.name, style: "color:#a7f3d0" }, addonWords(a)));
+      rows.push(el("div", { "data-specialty": a.name, style: "color:var(--ps-text-mint)" }, addonWords(a)));
     } else if (addonOnSale(a.name, now)) {
       const link = el("a", { href: a.url, target: "_blank", rel: "noopener", "data-specialty": a.name,
-        style: "color:#a7f3d0;text-decoration:underline" }, addonWords(a) + " " + t("{price}, once", { price: a.price }));
+        style: "color:var(--ps-text-mint);text-decoration:underline" }, addonWords(a) + " " + t("{price}, once", { price: a.price }));
       link.addEventListener("click", () => { if (send) send("addon_buy:licence_card:" + a.name); });
       addonOfferSeen(send, "licence_card", a.name);
       rows.push(link);
@@ -3765,22 +3792,22 @@ export function specialtyPart(el, s, now = Date.now(), send = null){
   }
   if (!rows.length) return null;
   return el("div", { class: "addon-specialty", style: "font-size:12px;margin-top:8px;line-height:1.6" },
-    [el("div", { style: "color:#cbd5e1;font-weight:700" }, t("Specialty")), ...rows]);
+    [el("div", { style: "color:var(--ps-text-soft);font-weight:700" }, t("Specialty")), ...rows]);
 }
 // `fixShown`: a home the key doesn't count was told what to do under the card's first line (_copyHomeFix), not again here.
 function _licenceHomes(ctx, el, s, fixShown){
   const box = el("div", { style: "margin-top:12px;padding-top:10px;border-top:1px solid #1f3a2a" });
-  box.appendChild(el("div", { style: "font-weight:700;font-size:13px;color:#cbd5e1;margin-bottom:4px" }, t("Homes")));
-  box.appendChild(el("div", { style: "font-size:12px;color:#94a3b8;line-height:1.5;margin-bottom:8px" }, addonKey(s)
+  box.appendChild(el("div", { style: "font-weight:700;font-size:13px;color:var(--ps-text-soft);margin-bottom:4px" }, t("Homes")));
+  box.appendChild(el("div", { style: "font-size:12px;color:var(--ps-muted);line-height:1.5;margin-bottom:8px" }, addonKey(s)
     ? t("Add-ons cover up to three homes (three Home Assistants). A reinstalled or replaced Home Assistant takes the place of a home that hasn't checked in for 14 days, and one silent for 45 days frees its place by itself.")
     : t("One licence covers up to five homes (five Home Assistants). The first two always count. With more than two, every home must keep its usage report on (Settings → Tracking → Help improve PadSpan), which is how one licence's homes are seen together; if one turns it off, the key drops back to its first two homes after 14 days. A reinstalled or replaced Home Assistant takes the place of a home that hasn't checked in for 14 days, and one silent for 45 days frees its place by itself.")));
   if (HOME_REFUSED[s.license_home_status] && !fixShown) {
-    box.appendChild(el("div", { style: "font-size:12px;color:#fbbf24;line-height:1.5;margin-bottom:8px" }, "\u26A0 " + HOME_REFUSED[s.license_home_status]()));
+    box.appendChild(el("div", { style: "font-size:12px;color:var(--ps-text-warn);line-height:1.5;margin-bottom:8px" }, "\u26A0 " + HOME_REFUSED[s.license_home_status]()));
   }
   // A home past two homes with a report off elsewhere had it said under the card's first line (fixShown).
   const homesWarn = fixShown && s.license_home_status === "needs_all_reports" ? "" : homesWarningText(s);
   const warnBox = homesWarn
-    ? box.appendChild(el("div", { class: "homes-reports-warning", style: "font-size:12px;color:#fbbf24;line-height:1.5;margin-bottom:8px" }, "\u26A0 " + homesWarn))
+    ? box.appendChild(el("div", { class: "homes-reports-warning", style: "font-size:12px;color:var(--ps-text-warn);line-height:1.5;margin-bottom:8px" }, "\u26A0 " + homesWarn))
     : null;
   const list = el("div", {});
   const load = async (op, extra) => {
@@ -3795,7 +3822,7 @@ function _licenceHomes(ctx, el, s, fixShown){
     const padspanHomes = r.homes.filter(h => h.client !== "c4local").length;
     // Down to the first two homes (one just removed): the reports warning no longer applies.
     if (warnBox && padspanHomes <= (L.homes_free || 2)) warnBox.remove();
-    list.appendChild(el("div", { style: "font-size:12px;color:#cbd5e1;margin-bottom:6px;line-height:1.5" },
+    list.appendChild(el("div", { style: "font-size:12px;color:var(--ps-text-soft);margin-bottom:6px;line-height:1.5" },
       t("One licence{key}{owner}: {used} of {max} homes", { key: L.key_end ? " " + t("(key ending {end})", { end: L.key_end }) : "",
         owner: L.owner ? " " + t("for {owner}", { owner: L.owner }) : "", used: r.homes.length, max: r.homes_max }) +
       (r.frozen ? " \u00B7 " + t("paused for new homes") : "")));
@@ -3804,23 +3831,23 @@ function _licenceHomes(ctx, el, s, fixShown){
       const c4 = h.client === "c4local";
       const name = h.label || (c4 ? C4LOCAL_HOME : h.this ? t("This home") : t("A home"));
       const line = el("div", { style: "display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:5px 0;border-top:1px solid #16271d;font-size:12px" });
-      line.appendChild(el("span", { style: "color:#e2e8f0;font-weight:600;min-width:120px" }, name + (h.this ? " " + t("(this one)") : "")));
-      line.appendChild(el("span", { style: "color:#94a3b8" },
+      line.appendChild(el("span", { style: "color:var(--ps-text);font-weight:600;min-width:120px" }, name + (h.this ? " " + t("(this one)") : "")));
+      line.appendChild(el("span", { style: "color:var(--ps-muted)" },
         t("Home {place}", { place: h._place }) + " \u00B7 " + (h.last_seen ? t("last check {when}", { when: h.last_seen }) : t("not checked in yet")) +
         (h.version ? " \u00B7 " + h.version : "") +
         (c4 ? " \u00B7 " + C4LOCAL_HOME
           : padspanHomes > (L.homes_free || 2) ? " \u00B7 " + (h.reporting ? t("usage report on") : t("usage report off")) : "")));
       if (h.this) {
-        line.appendChild(el("button", { class: "btn inline", type: "button", style: "font-size:11px", onclick: () => {
-          const v = prompt(t("A name for this home (your other homes show it):"), h.label || "");
-          if (v !== null) load("label", { label: v.trim().slice(0, 60) });
+        line.appendChild(el("button", { class: "btn inline", type: "button", style: "font-size:11px", onclick: async () => {
+          const v = await askText(ctx, { title: t("Rename"), text: t("A name for this home (your other homes show it):"), value: h.label || "" });
+          if (v !== null) load("label", { label: v.slice(0, 60) });
         } }, t("Rename")));
       }
-      line.appendChild(el("button", { class: "btn inline", type: "button", style: "font-size:11px;margin-left:auto", onclick: () => {
+      line.appendChild(el("button", { class: "btn inline", type: "button", style: "font-size:11px;margin-left:auto", onclick: async () => {
         const what = h.this
           ? t("Remove this home? It stops being counted, and comes back at its next daily check if a place is free.")
           : t("Remove \"{name}\"? It stops being counted at its next check unless a place is free.", { name });
-        if (confirm(what)) load("remove", { home_id: h.id });
+        if (await ask(ctx, { danger: true, yes: t("Remove"), text: what })) load("remove", { home_id: h.id });
       } }, t("Remove")));
       list.appendChild(line);
     }
@@ -3848,10 +3875,10 @@ function _settingsLicence(ctx, el){
   // From the free basics (editions.js freeBasics): placement, the plain wall and the 3D house are no longer what a key adds.
   const fb = freeBasics(s);
 
-  const card = el("div", { class: "card", style: "margin-bottom:14px;border:1px solid #2d5a3d;background:#0f1a12" });
+  const card = el("div", { class: "card", style: "margin-bottom:14px;border:1px solid var(--ps-fern-line);background:#0f1a12" });
   card.appendChild(el("div", { style: "display:flex;align-items:center;gap:8px;flex-wrap:wrap" }, [
-    el("div", { style: "font-weight:700;font-size:14px;color:#52b788" }, t("PadSpan licence")),
-    el("span", { style: "font-size:10px;padding:1px 7px;border-radius:999px;background:rgba(82,183,136,.14);color:#a7f3d0;font-weight:700;text-transform:uppercase" },
+    el("div", { style: "font-weight:700;font-size:14px;color:var(--ps-text-accent)" }, t("PadSpan licence")),
+    el("span", { style: "font-size:10px;padding:1px 7px;border-radius:999px;background:rgba(82,183,136,.14);color:var(--ps-text-mint);font-weight:700;text-transform:uppercase" },
       edition + " \u00B7 " + (tier === "free" ? t("free") : tier)),
   ]));
 
@@ -3965,7 +3992,7 @@ function _settingsLicence(ctx, el){
 
   const enterBtn = el("button", { class: "btn inline", style: "font-size:12px",
     onclick: async () => {
-      const key = prompt(t("Enter your PadSpan licence key (PSPAN-XXXX-XXXX-XXXX-XXXX):"));
+      const key = await askText(ctx, { text: t("Enter your PadSpan licence key (PSPAN-XXXX-XXXX-XXXX-XXXX):"), placeholder: "PSPAN-XXXX-XXXX-XXXX-XXXX" });
       if (!key || !key.trim()) return;
       enterBtn.disabled = true;
       try {
@@ -3993,7 +4020,7 @@ function _settingsLicence(ctx, el){
   const lang = currentLanguage();
   if (canBuy) {
     row.appendChild(el("a", { class: "btn inline", href: buyLink(s, PRO_ITEMS.year, lang), target: "_blank", rel: "noopener",
-      style: "font-size:12px;border-color:#52b788;color:#a7f3d0;text-decoration:none" },
+      style: "font-size:12px;border-color:var(--ps-accent-line);color:var(--ps-text-mint);text-decoration:none" },
       (lapsed && !isAddons ? t("Renew PadSpan Pro — {price}", { price: aboutPrice(proPrice()) }) : t("Buy PadSpan Pro — {price}", { price: aboutPrice(proPrice()) }))));
   }
 
@@ -4002,7 +4029,7 @@ function _settingsLicence(ctx, el){
       onclick: async () => {
         try {
           const r = await ctx.actions.wsCall("padspan_ha/forensics_license_reveal", {});
-          revealBtn.replaceWith(el("div", { style: "font-size:11px;font-family:monospace;color:#a7f3d0" }, (r && r.key) || t("(none)")));
+          revealBtn.replaceWith(el("div", { style: "font-size:11px;font-family:monospace;color:var(--ps-text-mint)" }, (r && r.key) || t("(none)")));
         } catch (e) { ctx.toast(t("Only a Home Assistant admin can reveal the licence key"), true); }
       } }, t("Show licence key"));
     row.appendChild(revealBtn);
@@ -4022,7 +4049,7 @@ function _settingsLicence(ctx, el){
   if (canBuy) {
     card.appendChild(el("div", { style: "font-size:12px;margin-top:8px" },
       el("a", { href: buyLink(s, proLifetimeOpen() && !boxingDayOpen() ? PRO_ITEMS.lifetime : PRO_ITEMS.pass, lang), target: "_blank", rel: "noopener",
-        style: "color:#a7f3d0;text-decoration:underline" },
+        style: "color:var(--ps-text-mint);text-decoration:underline" },
         proLifetimeOpen() && !boxingDayOpen() ? (proLifetimeLaunch()
           ? t("Or PadSpan Pro for life — {price}, once, until November 30 (then {full} until December 15).", { price: PRO_LIFETIME_LAUNCH_PRICE, full: PRO_LIFETIME_FULL_PRICE.replace(/ CAD$/, "") })
           : t("Or PadSpan Pro for life — {price}, once, until December 15.", { price: aboutPrice(PRO_LIFETIME_FULL_PRICE) }))
@@ -4044,12 +4071,12 @@ function _settingsLicence(ctx, el){
   const addonOffer = currentTier(s) === "pro" || homeStop ? [] : ADDONS.filter(a => addonOnSale(a.name) && a.category !== "specialty" && !addonAllowed(s, a.name));
   if (addonOffer.length) {
     const offer = el("div", { class: "addon-offer", style: "font-size:12px;margin-top:8px;line-height:1.6" });
-    offer.appendChild(el("div", { style: "color:#cbd5e1" },
+    offer.appendChild(el("div", { style: "color:var(--ps-text-soft)" },
       t("Add-ons, each paid once and covering 2 years. PadSpan Pro includes them all:")));
     const list = el("div", { style: "display:flex;flex-wrap:wrap;gap:2px 14px" });
     for (const a of addonOffer) {
       const link = el("a", { href: addonBuyUrl(s, a.name, lang), target: "_blank", rel: "noopener", "data-addon": a.name,
-        style: "color:#a7f3d0;text-decoration:underline" }, addonWords(a) + " " + addonPriceSaid(a.name, s));
+        style: "color:var(--ps-text-mint);text-decoration:underline" }, addonWords(a) + " " + addonPriceSaid(a.name, s));
       link.addEventListener("click", () => _addonTel(ctx)("addon_buy:licence_card:" + a.name));
       list.appendChild(link);
       addonOfferSeen(_addonTel(ctx), "licence_card", a.name);
@@ -4057,7 +4084,7 @@ function _settingsLicence(ctx, el){
     offer.appendChild(list);
     // The 30% is the licence server's to check: it takes it from the email whose key holds the other add-on.
     if (addonOffer.some(a => (addonPriceFor(s, a.name) || {}).cross)) {
-      offer.appendChild(el("div", { "data-addon-cross": "note", style: "color:#94a3b8" },
+      offer.appendChild(el("div", { "data-addon-cross": "note", style: "color:var(--ps-muted)" },
         t("Pay with the email your key was sent to: the 30% off is for the key that holds the other add-on.")));
     }
     card.appendChild(offer);
@@ -4089,12 +4116,12 @@ function _settingsLicence(ctx, el){
         // sign-up is (views/focus.js), its back the licence card.
         FOCUS.openFocus(ctx, PART.usageReport);
       });
-      card.appendChild(el("div", { style: "font-size:12px;color:#cbd5e1;margin-top:8px;line-height:1.55" },
+      card.appendChild(el("div", { style: "font-size:12px;color:var(--ps-text-soft);margin-top:8px;line-height:1.55" },
         [PRO.testerCardBodyShort(), go]));
     }
   }
 
-  card.appendChild(el("div", { style: "font-size:11px;color:#94a3b8;margin-top:10px;line-height:1.5" },
+  card.appendChild(el("div", { style: "font-size:11px;color:var(--ps-muted);margin-top:10px;line-height:1.5" },
     fb ? (edition === "PadSpan Bright"
       ? t("A PadSpan Pro key unlocks the paid features, among them the lights' looks (fixture shapes and sizes, WLED, Showcase, Fit room), the 3D editor, Furnish and the wall screen's night dimming. A PadSpan Bright Pro key unlocks the lights' looks only. Light placement, the plain wall screen and the 3D house are free. A lapsed licence never deletes anything: what you set up comes back as you left it when you renew.")
       : t("A PadSpan Pro key unlocks the paid features, among them the lights' looks (fixture shapes and sizes, WLED, Showcase, Fit room), Forensics, the 3D editor, Furnish, people in 3D, the wall screen's night dimming, Locate and Busy Times. A PadSpan Bright Pro key unlocks the lights' looks only. Light placement, the plain wall screen and the 3D house are free. A lapsed licence never deletes anything: what you set up comes back as you left it when you renew."))
@@ -4112,12 +4139,12 @@ function _settingsFeatures(ctx, el){
   wrap.appendChild(_settingsLicence(ctx, el));
 
   const helpBtn = ctx.helpers.helpBtn;
-  const headerCard = el("div",{class:"card",style:"border:1px solid #1a4228;background:#0f1a12;margin-bottom:14px"});
+  const headerCard = el("div",{class:"card",style:"border:1px solid var(--ps-moss-line);background:#0f1a12;margin-bottom:14px"});
   headerCard.appendChild(el("div",{style:"display:flex;align-items:center;gap:8px"},[
-    el("div",{style:"font-weight:700;font-size:14px;color:#52b788;margin-bottom:6px"}, t("Experimental Features")),
+    el("div",{style:"font-weight:700;font-size:14px;color:var(--ps-text-accent);margin-bottom:6px"}, t("Experimental Features")),
     helpBtn("settings_features"),
   ]));
-  headerCard.appendChild(el("div",{style:"font-size:12px;color:#94a3b8;line-height:1.5"},
+  headerCard.appendChild(el("div",{style:"font-size:12px;color:var(--ps-muted);line-height:1.5"},
     t("These features are under active development. Enable them to preview and help test. They may change or be removed in future releases. Feedback welcome.")));
   wrap.appendChild(headerCard);
 
@@ -4169,7 +4196,7 @@ function _settingsFeatures(ctx, el){
     {
       key: "mac_rotation_bridging",
       label: t("MAC Rotation Bridging"),
-      desc: t("When a device's Bluetooth address rotates, links the old and new addresses. Apple Find My tags (AirTags and \"works with Find My\" tags) you've named or followed are linked only when it's clear: the same kind of tag, the old address has stopped, and the scanners hear the new one in the same place. Other rotating devices are matched by what they advertise (company, services, Apple message type) — probabilistic, and may occasionally link the wrong device."),
+      desc: t("When a device's Bluetooth address rotates, links the old and new addresses. Apple Find My tags (AirTags and \"works with Find My\" tags) you've named or followed are linked only when it's clear: the same kind of tag, the old address has stopped, and the receivers hear the new one in the same place. Other rotating devices are matched by what they advertise (company, services, Apple message type) — probabilistic, and may occasionally link the wrong device."),
     },
     {
       key: "apple_auto_classify",
@@ -4179,7 +4206,7 @@ function _settingsFeatures(ctx, el){
     {
       key: "rssi_capture_enabled",
       label: t("RSSI Vector Capture"),
-      desc: t("Record the signal strength every scanner heard for every tracked device, poll by poll, alongside the room PadSpan chose — then export it and replay the same walk offline against changed settings. Adds a Record button to Health → Quick actions. Nothing is recorded until you start a session, and a session stops itself at 60 minutes or 25 MB."),
+      desc: t("Record the signal strength every receiver heard for every tracked device, poll by poll, alongside the room PadSpan chose — then export it and replay the same walk offline against changed settings. Adds a Record button to Health → Quick actions. Nothing is recorded until you start a session, and a session stops itself at 60 minutes or 25 MB."),
     },
   ];
 
@@ -4190,10 +4217,10 @@ function _settingsFeatures(ctx, el){
     const left = el("div",{style:"flex:1"});
     left.appendChild(el("div",{style:"display:flex;align-items:center;gap:8px"}, [
       el("span",{style:"font-weight:700;font-size:13px"}, f.label),
-      el("span",{style:"font-size:10px;padding:1px 6px;border-radius:3px;background:rgba(245,158,11,.15);color:#f59e0b;font-weight:600;text-transform:uppercase"}, t("experimental")),
+      el("span",{style:"font-size:10px;padding:1px 6px;border-radius:3px;background:rgba(245,158,11,.15);color:var(--ps-text-amber);font-weight:600;text-transform:uppercase"}, t("experimental")),
     ]));
-    left.appendChild(el("div",{style:"font-size:11px;color:#94a3b8;margin-top:4px;line-height:1.4"}, f.desc));
-    if (f.needs) left.appendChild(el("div",{"data-feature-needs":f.key,style:"font-size:11px;color:#fbbf24;margin-top:4px;line-height:1.4"},
+    left.appendChild(el("div",{style:"font-size:11px;color:var(--ps-muted);margin-top:4px;line-height:1.4"}, f.desc));
+    if (f.needs) left.appendChild(el("div",{"data-feature-needs":f.key,style:"font-size:11px;color:var(--ps-text-warn);margin-top:4px;line-height:1.4"},
       t("Needs {what}. Enter a key in Settings → Features → PadSpan licence.", { what: f.needs })));
     if (f.needs && f.addon) addonOfferSeen(_addonTel(ctx), "features", f.addon);   // the usage report's add-on funnel
     const toggle = el("input",{type:"checkbox",style:"width:18px;height:18px;accent-color:#52b788;cursor:pointer;flex-shrink:0"});
@@ -4216,12 +4243,12 @@ function _settingsFeatures(ctx, el){
     const card = el("div",{class:"card","data-focus-part":"forensics",style:"margin-top:14px;border-color:" + (forensicsOn ? "#b91c1c" : "#2d4a38")});
 
     card.appendChild(el("div",{style:"display:flex;align-items:center;gap:8px;margin-bottom:6px"},[
-      el("div",{class:"h2",style:"margin:0;color:#f87171"},t("Forensics")),
-      el("span",{style:"font-size:10px;padding:1px 6px;border-radius:3px;background:rgba(248,113,113,.15);color:#f87171;font-weight:600;text-transform:uppercase"}, t("privacy-sensitive")),
+      el("div",{class:"h2",style:"margin:0;color:var(--ps-text-bad)"},t("Forensics")),
+      el("span",{style:"font-size:10px;padding:1px 6px;border-radius:3px;background:rgba(248,113,113,.15);color:var(--ps-text-bad);font-weight:600;text-transform:uppercase"}, t("privacy-sensitive")),
       helpBtn("forensics"),
     ]));
     card.appendChild(el("div",{class:"muted",style:"font-size:12px;margin-bottom:10px"},
-      t("Records presence sessions for every Bluetooth device your scanners hear, so you can later ask \"which devices were near my home between X and Y?\" — e.g. after a break-in, or to spot an unknown tracker that keeps returning. Adds a Forensics tab while enabled. Samples every 60 seconds in Live mode.")));
+      t("Records presence sessions for every Bluetooth device your receivers hear, so you can later ask \"which devices were near my home between X and Y?\" — e.g. after a break-in, or to spot an unknown tracker that keeps returning. Adds a Forensics tab while enabled. Samples every 60 seconds in Live mode.")));
 
     // Always-visible privacy warning
     card.appendChild(el("div",{style:
@@ -4230,9 +4257,9 @@ function _settingsFeatures(ctx, el){
     },[
       el("span",{style:"font-size:18px"}, "⚠️"),
       el("div",{style:"flex:1"},[
-        el("div",{style:"color:#fca5a5;font-weight:700;font-size:13px"},t("Privacy notice")),
-        el("div",{style:"color:#fecaca;font-size:12px;margin-top:2px;line-height:1.5"},
-          t("This continuously records which Bluetooth devices are near your scanners — including devices belonging to neighbours, visitors, and passers-by. Recordings stay on this Home Assistant instance and are never uploaded. Laws on collecting wireless identifiers vary by jurisdiction; you are responsible for using this lawfully. Results are investigative leads, not proof — a Bluetooth address is not a person, and most phones rotate their addresses.")),
+        el("div",{style:"color:var(--ps-text-rose);font-weight:700;font-size:13px"},t("Privacy notice")),
+        el("div",{style:"color:var(--ps-text-blush);font-size:12px;margin-top:2px;line-height:1.5"},
+          t("This continuously records which Bluetooth devices are near your receivers — including devices belonging to neighbours, visitors, and passers-by. Recordings stay on this Home Assistant instance and are never uploaded. Laws on collecting wireless identifiers vary by jurisdiction; you are responsible for using this lawfully. Results are investigative leads, not proof — a Bluetooth address is not a person, and most phones rotate their addresses.")),
       ]),
     ]));
 
@@ -4246,13 +4273,13 @@ function _settingsFeatures(ctx, el){
       if(toggle.checked){
         let msg = t("Enable Forensics recording?\n\nPadSpan will continuously record the presence of ALL nearby Bluetooth devices — including neighbours' and passers-by's — on this Home Assistant instance.\n\nYou are responsible for using this lawfully in your jurisdiction.");
         if(!live) msg += "\n\n" + t("Note: data mode is currently Sample — nothing will be recorded until you switch data mode to Live.");
-        if(!confirm(msg)){
+        if(!(await ask(ctx, { text: msg }))){
           toggle.checked = false;
           return;
         }
         if(!hasKey){
           // Forensics needs PadSpan Pro or its add-on — ask for the licence key.
-          const key = prompt(t("Forensics needs {what}.\n\nEnter your licence key (PSPAN-XXXX-XXXX-XXXX-XXXX):", { what: proOrAddon("insights") }));
+          const key = await askText(ctx, { text: t("Forensics needs {what}.\n\nEnter your licence key (PSPAN-XXXX-XXXX-XXXX-XXXX):", { what: proOrAddon("insights") }), placeholder: "PSPAN-XXXX-XXXX-XXXX-XXXX" });
           if(!key || !key.trim()){
             toggle.checked = false;
             ctx.toast(t("Forensics needs {what}.", { what: proOrAddon("insights") }), true);
@@ -4299,9 +4326,9 @@ function _settingsFeatures(ctx, el){
     });
     card.appendChild(el("div",{style:"display:flex;align-items:center;gap:8px;margin-bottom:10px"},[
       toggle,
-      el("label",{for:"forensicsToggle",style:"font-size:13px;color:#e2e8f0;cursor:pointer;font-weight:600"},
+      el("label",{for:"forensicsToggle",style:"font-size:13px;color:var(--ps-text);cursor:pointer;font-weight:600"},
         t("Enable presence-session recording")),
-      el("span",{style:"font-size:10px;padding:1px 6px;border-radius:3px;background:rgba(168,85,247,.15);color:#c4b5fd;font-weight:600;text-transform:uppercase"}, "pro"),
+      el("span",{style:"font-size:10px;padding:1px 6px;border-radius:3px;background:rgba(168,85,247,.15);color:var(--ps-text-violet);font-weight:600;text-transform:uppercase"}, "pro"),
     ]));
 
     // Licence status line (key set via the enable flow's activation prompt)
@@ -4336,7 +4363,7 @@ function _settingsFeatures(ctx, el){
             try{
               const r = await ctx.actions.wsCall("padspan_ha/forensics_license_reveal", {});
               revealBtn.replaceWith(el("div",{class:"muted",
-                style:"font-size:11px;margin-bottom:10px;font-family:monospace;color:#a7f3d0"}, r?.key || t("(none)")));
+                style:"font-size:11px;margin-bottom:10px;font-family:monospace;color:var(--ps-text-mint)"}, r?.key || t("(none)")));
             }catch(e){ ctx.toast(t("Only a Home Assistant admin can reveal the licence key"), true); }
           }}, t("Show licence key"));
         card.appendChild(revealBtn);
@@ -4351,7 +4378,7 @@ function _settingsFeatures(ctx, el){
     const RETENTION_CHOICES = [7, 14, 30, 60, 90];
     const curRet = RETENTION_CHOICES.includes(Number(settings.forensics_retention_days))
       ? Number(settings.forensics_retention_days) : 14;
-    const retSel = el("select",{style:"width:160px;background:#0a150e;color:#e2e8f0;border:1px solid #2d5a3d;border-radius:6px;padding:4px 8px;font-size:13px"});
+    const retSel = el("select",{style:"width:160px;background:var(--ps-bg);color:var(--ps-text);border:1px solid var(--ps-fern-line);border-radius:6px;padding:4px 8px;font-size:13px"});
     for(const d of RETENTION_CHOICES){
       const o = el("option",{value:String(d)}, d === 14 ? t("14 days (default)") : tn(d, "{n} day", "{n} days"));
       if(d === curRet) o.selected = true;
@@ -4366,7 +4393,7 @@ function _settingsFeatures(ctx, el){
       } catch(e){ ctx.toast(t("Failed to save"), true); }
     });
     card.appendChild(el("div",{style:"display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px"},[
-      el("div",{style:"font-size:13px;color:#a7f3d0;min-width:130px"},t("Keep sessions for")),
+      el("div",{style:"font-size:13px;color:var(--ps-text-mint);min-width:130px"},t("Keep sessions for")),
       retSel,
     ]));
 
@@ -4385,8 +4412,8 @@ function _settingsFeatures(ctx, el){
 
     const delBtn = el("button",{class:"btn",style:"background:#991b1b;border-color:#991b1b"},t("Delete all recorded data"));
     delBtn.addEventListener("click", async()=>{
-      if(!confirm(t("Delete ALL recorded forensics sessions? This cannot be undone.\n\nNote: the 'Possible' tier in the Forensics tab comes from the device first/last-seen history (Devices → By Room) and is not affected by this delete."))) return;
-      if(!confirm(t("Are you sure? Every recorded presence session will be permanently deleted."))) return;
+      if(!(await ask(ctx, { danger: true, yes: t("Delete all recorded data"), text: t("Delete ALL recorded forensics sessions? This cannot be undone.\n\nNote: the 'Possible' tier in the Forensics tab comes from the device first/last-seen history (Devices → By Room) and is not affected by this delete.") }))) return;
+      if(!(await ask(ctx, { danger: true, yes: t("Delete all recorded data"), text: t("Are you sure? Every recorded presence session will be permanently deleted.") }))) return;
       delBtn.disabled = true; delBtn.textContent = t("Deleting…");
       try {
         const r = await ctx.actions.wsCall("padspan_ha/forensics_clear");
@@ -4412,11 +4439,11 @@ function _settingsFeatures(ctx, el){
 // the Atlas picks it up at its next settings refresh.
 // i18n part: atlas
 function _atlasWeatherSection(ctx, el, settings){
-  const box = el("div",{"data-focus-part":"atlas_weather",style:"margin-top:14px;padding-top:12px;border-top:1px solid #1e3a2a"});
-  box.appendChild(el("div",{style:"font-weight:600;font-size:14px;color:#e2e8f0;margin-bottom:4px"},t("🌧️ Outdoor weather")));
-  box.appendChild(el("div",{style:"font-size:11px;color:#94a3b8;line-height:1.5;margin-bottom:8px"},
+  const box = el("div",{"data-focus-part":"atlas_weather",style:"margin-top:14px;padding-top:12px;border-top:1px solid var(--ps-deep-line)"});
+  box.appendChild(el("div",{style:"font-weight:600;font-size:14px;color:var(--ps-text);margin-bottom:4px"},t("🌧️ Outdoor weather")));
+  box.appendChild(el("div",{style:"font-size:11px;color:var(--ps-muted);line-height:1.5;margin-bottom:8px"},
     t("Rain or snow drawn around the house on the Atlas, never over a room or between floors, only while it is actually raining or snowing. A rain sensor alone shows light rain, and none while the weather entity says the sky is clear (dew wets a rain sensor too); heavy rain needs a rainfall warning or the weather entity saying “pouring”, heavy snow a snowfall warning. PadSpan Pro animates it; the free map shows it still.")));
-  const note = el("div",{style:"font-size:11px;color:#94a3b8;margin:6px 0 0"}, t("Saves as soon as you change it. No restart needed."));
+  const note = el("div",{style:"font-size:11px;color:var(--ps-muted);margin:6px 0 0"}, t("Saves as soon as you change it. No restart needed."));
   const save = async (key, value, undo) => {
     try {
       const r = await ctx.actions.wsCall("padspan_ha/settings_set", { [key]: value });
@@ -4432,7 +4459,7 @@ function _atlasWeatherSection(ctx, el, settings){
   const onCb = el("input",{type:"checkbox"});
   onCb.checked = settings.atlas_weather_enabled !== false;
   onRow.appendChild(onCb);
-  onRow.appendChild(el("span",{style:"color:#e2e8f0;font-size:14px"}, t("Show rain and snow on the Atlas")));
+  onRow.appendChild(el("span",{style:"color:var(--ps-text);font-size:14px"}, t("Show rain and snow on the Atlas")));
   onCb.addEventListener("change", ()=>{ const want = onCb.checked; save("atlas_weather_enabled", want, ()=>{ onCb.checked = !want; }); });
   box.appendChild(onRow);
 
@@ -4452,7 +4479,7 @@ function _atlasWeatherSection(ctx, el, settings){
     sel.value = cur;
     sel.addEventListener("change", ()=>{ const want = sel.value; save(key, want, ()=>{ sel.value = cur; }); });
     box.appendChild(el("div",{style:"display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:8px"},[
-      el("span",{style:"color:#cbd5e1;font-size:13px;min-width:130px"}, label), sel,
+      el("span",{style:"color:var(--ps-text-soft);font-size:13px;min-width:130px"}, label), sel,
     ]));
     const hid = TW && TW.hiddenNoteEl(hidden, via);
     if (hid) box.appendChild(hid);
@@ -4476,13 +4503,13 @@ function _atlasWeatherSection(ctx, el, settings){
   // One that has stopped reporting counts as no reading (atlas_weather.js).
   const rainSince = WX ? WX.rainSensorStaleSince(String(settings.atlas_weather_rain_entity || ""), states, entities, Date.now()) : null;
   if (rainSince !== null) {
-    box.appendChild(el("div",{style:"font-size:11px;color:#fbbf24;line-height:1.5;margin-top:4px"},
+    box.appendChild(el("div",{style:"font-size:11px;color:var(--ps-text-warn);line-height:1.5;margin-top:4px"},
       t("This sensor hasn't reported since {date}. Using the weather forecast instead.", { date: new Date(rainSince).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" }) })));
   }
   // One that has said wet for hours under a dry forecast is stuck (atlas_weather.js).
   const stuck = WX && rainSince === null ? WX.rainSensorStuckSince(WX.weatherSettingsFrom(settings), states, entities, Date.now()) : null;
   if (stuck !== null) {
-    box.appendChild(el("div",{style:"font-size:11px;color:#fbbf24;line-height:1.5;margin-top:4px"},
+    box.appendChild(el("div",{style:"font-size:11px;color:var(--ps-text-warn);line-height:1.5;margin-top:4px"},
       t("The rain sensor has said wet for over {hours} hours while the forecast says dry, so it is ignored until it dries. It may need cleaning.", { hours: WX.STUCK_H })));
   }
   picker(t("Weather entity"), "atlas_weather_condition_entity",
@@ -4493,7 +4520,7 @@ function _atlasWeatherSection(ctx, el, settings){
   // ignores it and finds warnings itself (atlas_weather.js chosenWarning).
   const curWarn = String(settings.atlas_weather_warning_entity || "");
   if (WX && curWarn && WX.isHouseAlarm(curWarn, states)) {
-    box.appendChild(el("div",{style:"font-size:11px;color:#fbbf24;line-height:1.5;margin-top:4px"},
+    box.appendChild(el("div",{style:"font-size:11px;color:var(--ps-text-warn);line-height:1.5;margin-top:4px"},
       t("{name} is an alarm (a leak, smoke, gas or CO detector), not a weather warning, so the Atlas ignores it and finds warnings on its own. Pick a warning above, or Automatic.", { name: nameOf(curWarn) })));
   }
 
@@ -4501,11 +4528,11 @@ function _atlasWeatherSection(ctx, el, settings){
   const start = Number.isFinite(k) ? Math.max(0.5, Math.min(1.5, k)) : 1;
   const range = el("input",{type:"range", min:"0.5", max:"1.5", step:"0.1"});
   range.value = String(start);
-  const val = el("span",{style:"color:#e2e8f0;font-size:13px;font-variant-numeric:tabular-nums"}, `${start.toFixed(1)}×`);
+  const val = el("span",{style:"color:var(--ps-text);font-size:13px;font-variant-numeric:tabular-nums"}, `${start.toFixed(1)}×`);
   range.addEventListener("input", ()=>{ val.textContent = `${Number(range.value).toFixed(1)}×`; });
   range.addEventListener("change", ()=>{ save("atlas_weather_strength", Number(range.value), ()=>{ range.value = String(start); val.textContent = `${start.toFixed(1)}×`; }); });
   box.appendChild(el("div",{style:"display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:8px"},[
-    el("span",{style:"color:#cbd5e1;font-size:13px;min-width:130px"}, t("Strength")), range, val,
+    el("span",{style:"color:var(--ps-text-soft);font-size:13px;min-width:130px"}, t("Strength")), range, val,
   ]));
   box.appendChild(note);
   return box;
@@ -4549,12 +4576,12 @@ function _atlas3dDirector(ctx, el, settings, save, row){
   const keep = (next) => { const was = list; list = next; paint(); save("atlas_3d_director", next, ()=>{ list = was; paint(); }); };
   function paint(){
     while (rows.firstChild) rows.removeChild(rows.firstChild);
-    if (!list.length) rows.appendChild(el("div",{style:"font-size:12px;color:#94a3b8;margin-top:6px"}, t("Off: nothing picked.")));
+    if (!list.length) rows.appendChild(el("div",{style:"font-size:12px;color:var(--ps-muted);margin-top:6px"}, t("Off: nothing picked.")));
     for (const trig of list) {
       const x = el("button",{class:"btn inline",title:t("Remove")}, "✕");
       x.disabled = !admin;
       x.addEventListener("click", ()=> keep(list.filter(o => o.entity !== trig.entity)));
-      rows.appendChild(el("div",{style:"display:flex;align-items:center;gap:8px;margin-top:6px;font-size:12px;color:#e2e8f0"},
+      rows.appendChild(el("div",{style:"display:flex;align-items:center;gap:8px;margin-top:6px;font-size:12px;color:var(--ps-text)"},
         [el("span",{}, nameOf(trig.entity) + (trig.camera ? ` → 📷 ${nameOf(trig.camera)}` : "")), x]));
     }
     add.disabled = !admin || list.length >= _DIRECTOR_MAX;
@@ -4568,7 +4595,7 @@ function _atlas3dDirector(ctx, el, settings, save, row){
   paint();
   wrap.appendChild(row(t("Fly to when it goes off"), [pickT, pickC, add]));
   wrap.appendChild(rows);
-  wrap.appendChild(el("div",{style:"font-size:11px;color:#94a3b8;margin:4px 0 0 140px;line-height:1.5"},
+  wrap.appendChild(el("div",{style:"font-size:11px;color:var(--ps-muted);margin:4px 0 0 140px;line-height:1.5"},
     t("On the sidebar, Live Aboard flies to a doorbell that rings, a door that opens, a sensor that goes off or an alarm that is triggered, shows a card (with the camera's snapshot if you picked one), then goes back to its home view after 20 s. If someone touched the screen in the last 20 s, or a card, Edit or Furnish is open, only the card shows.")));
   // People and tags (settings.atlas_3d_director_people): who, and the rooms
   // that count ([] = any room, or a person arriving home).
@@ -4596,12 +4623,12 @@ function _atlas3dDirector(ctx, el, settings, save, row){
   const keepP = (next) => { const was = people; people = next; paintP(); save("atlas_3d_director_people", next, ()=>{ people = was; paintP(); }); };
   function paintP(){
     while (prows.firstChild) prows.removeChild(prows.firstChild);
-    if (!people.length) prows.appendChild(el("div",{style:"font-size:12px;color:#94a3b8;margin-top:6px"}, t("Off: nobody picked.")));
+    if (!people.length) prows.appendChild(el("div",{style:"font-size:12px;color:var(--ps-muted);margin-top:6px"}, t("Off: nobody picked.")));
     for (const w of people) {
       const x = el("button",{class:"btn inline",title:t("Remove")}, "✕");
       x.disabled = !admin;
       x.addEventListener("click", ()=> keepP(people.filter(o => o.key !== w.key)));
-      prows.appendChild(el("div",{style:"display:flex;align-items:center;gap:8px;margin-top:6px;font-size:12px;color:#e2e8f0"},
+      prows.appendChild(el("div",{style:"display:flex;align-items:center;gap:8px;margin-top:6px;font-size:12px;color:var(--ps-text)"},
         [el("span",{}, `${whoOf(w.key)} → ${w.rooms.length ? w.rooms.join(", ") : t("any room, or arriving home")}`), x]));
     }
     addP.disabled = !admin || (people.length >= _DIRECTOR_MAX && !people.some(o => o.key === pickP.value));
@@ -4619,8 +4646,8 @@ function _atlas3dDirector(ctx, el, settings, save, row){
   paintP();
   wrap.appendChild(row(t("Fly to when they arrive"), [pickP, pickR, addP]));
   wrap.appendChild(prows);
-  wrap.appendChild(el("div",{style:"font-size:11px;color:#94a3b8;margin:4px 0 0 140px;line-height:1.5"},
-    t("It can also fly to a person or tag you pick when they go into a room you pick (or, with no room picked, any room, or a person arriving home), with the same card and the same rules, at most once every 2 minutes each. Only people and tags Live Aboard shows (Views → Show people, Show tags & scanners) are flown to. Nobody picked: off.")));
+  wrap.appendChild(el("div",{style:"font-size:11px;color:var(--ps-muted);margin:4px 0 0 140px;line-height:1.5"},
+    t("It can also fly to a person or tag you pick when they go into a room you pick (or, with no room picked, any room, or a person arriving home), with the same card and the same rules, at most once every 2 minutes each. Only people and tags Live Aboard shows (Views → Show people, Show tags & receivers) are flown to. Nobody picked: off.")));
   return wrap;
 }
 /** Settings → AI (2026-10-27: "group AI power features into a section
@@ -4631,7 +4658,7 @@ function _atlas3dDirector(ctx, el, settings, save, row){
 function _settingsAI(ctx, el){
   const settings = ctx.state.settings || {};
   const wrap = el("div",{});
-  const note = el("div",{style:"font-size:11px;color:#94a3b8;margin:8px 0 0"}, t("Saves as soon as you change it."));
+  const note = el("div",{style:"font-size:11px;color:var(--ps-muted);margin:8px 0 0"}, t("Saves as soon as you change it."));
   const save = async (key, value, undo) => {
     try {
       const r = await ctx.actions.wsCall("padspan_ha/settings_set", { [key]: value });
@@ -4644,12 +4671,12 @@ function _settingsAI(ctx, el){
       return false;
     }
   };
-  const head = el("div",{class:"card",style:"border:1px solid #1a4228;background:#0f1a12;margin-bottom:14px"});
+  const head = el("div",{class:"card",style:"border:1px solid var(--ps-moss-line);background:#0f1a12;margin-bottom:14px"});
   head.appendChild(el("div",{style:"display:flex;align-items:center;gap:8px"},[
-    el("div",{style:"font-weight:700;font-size:14px;color:#52b788;margin-bottom:6px"}, t("AI power features")),
+    el("div",{style:"font-weight:700;font-size:14px;color:var(--ps-text-accent);margin-bottom:6px"}, t("AI power features")),
     ctx.helpers.helpBtn ? ctx.helpers.helpBtn("settings_ai") : null,
   ]));
-  head.appendChild(el("div",{style:"font-size:12px;color:#94a3b8;line-height:1.5"},
+  head.appendChild(el("div",{style:"font-size:12px;color:var(--ps-muted);line-height:1.5"},
     t("PadSpan can use an AI you have set up in Home Assistant (an AI Task) to fill things in for you. It only reads what you give it, when you ask, and keeps nothing. A cloud AI (OpenAI, Google, Anthropic, Home Assistant Cloud) sends it out of the house; a local one (like Ollama) keeps it home.")));
   wrap.appendChild(head);
 
@@ -4673,8 +4700,8 @@ function _settingsAI(ctx, el){
   let pbRefresh = null;            // Build from plans: the row asks the server again when the AI Task changes
   aiSel.addEventListener("change", ()=>{ const want = aiSel.value; save("atlas_3d_ai_task_entity", want, ()=>{ aiSel.value = aiLast; }).then(ok=>{ if (ok) { aiLast = want; syncBackup(); if (pbRefresh) pbRefresh(); } }); });
   card.appendChild(el("div",{style:"display:flex;align-items:center;gap:10px;flex-wrap:wrap"},
-    [el("span",{style:"font-size:13px;color:#a7f3d0;min-width:130px"}, t("AI Task")), aiSel]));
-  card.appendChild(el("div",{style:"font-size:11px;color:#94a3b8;line-height:1.5;margin-top:6px"}, aiIds.length
+    [el("span",{style:"font-size:13px;color:var(--ps-text-mint);min-width:130px"}, t("AI Task")), aiSel]));
+  card.appendChild(el("div",{style:"font-size:11px;color:var(--ps-muted);line-height:1.5;margin-top:6px"}, aiIds.length
     ? t("Pick one whose model can read pictures (a vision model). Needs Home Assistant 2025.8 or newer.")
     : t("No AI Task in Home Assistant yet. Add an AI integration with a vision model (like Ollama, or a cloud one), then pick its AI Task here. Needs Home Assistant 2025.8 or newer.")));
   // The backup AI Task (ws_house3d_photo.ask_ai): the same list, the main one hidden; none until chosen.
@@ -4696,8 +4723,8 @@ function _settingsAI(ctx, el){
   bkSel.addEventListener("change", ()=>{ const want = bkSel.value; save("atlas_3d_ai_task_backup_entity", want, ()=>{ bkSel.value = bkLast; }).then(ok=>{ if (ok) bkLast = want; }); });
   syncBackup();
   card.appendChild(el("div",{style:"display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px"},
-    [el("span",{style:"font-size:13px;color:#a7f3d0;min-width:130px"}, t("Backup AI task")), bkSel]));
-  card.appendChild(el("div",{style:"font-size:11px;color:#94a3b8;line-height:1.5;margin-top:6px"},
+    [el("span",{style:"font-size:13px;color:var(--ps-text-mint);min-width:130px"}, t("Backup AI task")), bkSel]));
+  card.appendChild(el("div",{style:"font-size:11px;color:var(--ps-muted);line-height:1.5;margin-top:6px"},
     t("Used when the main one can't be reached, e.g. a computer that's away.")));
   // This month's AI reads (ai_usage.py, experimental): asked only by an administrator, as the command is.
   if (ctx.hass && ctx.hass.user && ctx.hass.user.is_admin) card.appendChild(_aiUsageRow(ctx, el, save));
@@ -4707,28 +4734,28 @@ function _settingsAI(ctx, el){
   const feats = el("div",{class:"card",style:"margin-bottom:14px"});
   feats.appendChild(el("div",{class:"h2"}, t("What it does for you")));
   const sw = (key, label, desc, on, soon) => {
-    const r = el("label",{style:`display:flex;align-items:flex-start;gap:10px;padding:8px 0;border-top:1px solid #1e3a2a;cursor:${soon ? "default" : "pointer"}`});
+    const r = el("label",{style:`display:flex;align-items:flex-start;gap:10px;padding:8px 0;border-top:1px solid var(--ps-deep-line);cursor:${soon ? "default" : "pointer"}`});
     const cb = el("input",{type:"checkbox", style:"margin-top:3px"});
     cb.checked = !!on; cb.disabled = !!soon;
     if (!soon) cb.addEventListener("change", ()=>{ const want = cb.checked; save(key, want, ()=>{ cb.checked = !want; }); });
     r.appendChild(cb);
     r.appendChild(el("div",{},[
-      el("div",{style:"font-size:13px;color:#e2e8f0;font-weight:600"}, [label,
-        soon ? el("span",{style:"margin-left:8px;font-size:10px;font-weight:700;letter-spacing:.06em;color:#fbbf24;border:1px solid rgba(251,191,36,.45);border-radius:999px;padding:0 7px"}, t("COMING SOON")) : null]),
-      el("div",{style:"font-size:11px;color:#94a3b8;line-height:1.5;margin-top:2px"}, desc),
+      el("div",{style:"font-size:13px;color:var(--ps-text);font-weight:600"}, [label,
+        soon ? el("span",{style:"margin-left:8px;font-size:10px;font-weight:700;letter-spacing:.06em;color:var(--ps-text-warn);border:1px solid rgba(251,191,36,.45);border-radius:999px;padding:0 7px"}, t("COMING SOON")) : null]),
+      el("div",{style:"font-size:11px;color:var(--ps-muted);line-height:1.5;margin-top:2px"}, desc),
     ]));
     return r;
   };
   // The master switch over every AI map-building feature (2026-11, experimental, off by default): today's
   // stair finder and the Plans tool in Live Aboard's Edit bar. Off hides them all; its two rows show only while on.
-  const chip = el("span",{style:"margin-left:8px;font-size:10px;font-weight:700;letter-spacing:.06em;color:#fbbf24;border:1px solid rgba(251,191,36,.45);border-radius:999px;padding:0 7px"}, t("EXPERIMENTAL"));
-  const master = el("label",{"data-ai-plans":"","data-focus-part":"ai_plans",style:"display:flex;align-items:flex-start;gap:10px;padding:8px 0;border-top:1px solid #1e3a2a;cursor:pointer"});
+  const chip = el("span",{style:"margin-left:8px;font-size:10px;font-weight:700;letter-spacing:.06em;color:var(--ps-text-warn);border:1px solid rgba(251,191,36,.45);border-radius:999px;padding:0 7px"}, t("EXPERIMENTAL"));
+  const master = el("label",{"data-ai-plans":"","data-focus-part":"ai_plans",style:"display:flex;align-items:flex-start;gap:10px;padding:8px 0;border-top:1px solid var(--ps-deep-line);cursor:pointer"});
   const masterCb = el("input",{type:"checkbox", style:"margin-top:3px"});
   masterCb.checked = settings.ai_plans_enabled === true;
   master.appendChild(masterCb);
   master.appendChild(el("div",{},[
-    el("div",{style:"font-size:13px;color:#e2e8f0;font-weight:600"}, [t("AI map-building research (experimental)"), chip]),
-    el("div",{style:"font-size:11px;color:#94a3b8;line-height:1.5;margin-top:2px"},
+    el("div",{style:"font-size:13px;color:var(--ps-text);font-weight:600"}, [t("AI map-building research (experimental)"), chip]),
+    el("div",{style:"font-size:11px;color:var(--ps-muted);line-height:1.5;margin-top:2px"},
       t("Research feature. The AI suggests; you check every item, and nothing is saved until you accept it. It never changes your calibration or signal walls. What it can save, each with a backup first and an undo: Line up plans moves a plan's picture; Rooms from plans saves rooms. Turning it off hides it; it does not undo what you kept. Let Claude draw your rooms doesn't need it.")),
   ]));
   feats.appendChild(master);
@@ -4738,9 +4765,9 @@ function _settingsAI(ctx, el){
   under.appendChild(sw("ai_stairs_enabled", t("Stairs from your floor plans"),
     t("Adds Read stairs off the plans (AI) to Live Aboard's Furnish → Build ▾ → House. Your AI looks for the stairs on each floor plan you placed and puts what it finds in as a first guess: check where each one stands and which way is up, then drag, turn or delete it. A small AI on your own computer finds most staircases but often gets their shape and which way is up wrong; a cloud AI reads plans better. The plans are sent to your AI only when you press it. Off until you turn it on."),
     settings.ai_stairs_enabled === true, false));
-  under.appendChild(el("div",{style:"padding:8px 0;border-top:1px solid #1e3a2a"},[
-    el("div",{style:"font-size:13px;color:#e2e8f0;font-weight:600"}, t("Add data via plans")),
-    el("div",{style:"font-size:11px;color:#94a3b8;line-height:1.5;margin-top:2px"},
+  under.appendChild(el("div",{style:"padding:8px 0;border-top:1px solid var(--ps-deep-line)"},[
+    el("div",{style:"font-size:13px;color:var(--ps-text);font-weight:600"}, t("Add data via plans")),
+    el("div",{style:"font-size:11px;color:var(--ps-muted);line-height:1.5;margin-top:2px"},
       t("In Live Aboard's Edit bar, the Plans tool: your AI reads the floor plans you placed for staircases and railings and lists what it finds for you to check, item by item. What you keep goes into your 3D house when you press Save, and one undo takes a whole session back.")),
   ]));
   // Build from plans (experimental; replaces "Rooms and walls… coming soon"): drawn only when the server says
@@ -4766,28 +4793,28 @@ function _settingsAI(ctx, el){
 
 // i18n part: atlas
 function _atlas3dSection(ctx, el, settings){
-  const box = el("div",{"data-focus-part":"la3d",style:"margin-top:14px;padding-top:12px;border-top:1px solid #1e3a2a"});
-  box.appendChild(el("div",{style:"font-weight:600;font-size:14px;color:#e2e8f0;margin-bottom:4px"},"🏠 Live Aboard"));
+  const box = el("div",{"data-focus-part":"la3d",style:"margin-top:14px;padding-top:12px;border-top:1px solid var(--ps-deep-line)"});
+  box.appendChild(el("div",{style:"font-weight:600;font-size:14px;color:var(--ps-text);margin-bottom:4px"},"🏠 Live Aboard"));
   // Its basics on the free rung (editions.js house3dTier): no longer experimental, and only what is
   // Pro's at any tier is left out below Pro (the wizard, the director, furniture, people and tags).
   const basics = house3dTier(settings) === "free";
   const pro = tierAtLeast(currentTier(settings), "pro");
   // Experimental for now (2026-10-05: label it so in the stable release).
-  if (!basics) box.appendChild(el("div",{"data-la3d-experimental":"",style:"display:inline-block;font-size:11px;font-weight:700;letter-spacing:.06em;color:#fbbf24;border:1px solid rgba(251,191,36,.45);border-radius:999px;padding:1px 8px;margin:0 0 6px"},
+  if (!basics) box.appendChild(el("div",{"data-la3d-experimental":"",style:"display:inline-block;font-size:11px;font-weight:700;letter-spacing:.06em;color:var(--ps-text-warn);border:1px solid rgba(251,191,36,.45);border-radius:999px;padding:1px 8px;margin:0 0 6px"},
     t("EXPERIMENTAL — still changing; tell us what you find")));
-  box.appendChild(el("div",{style:"font-size:11px;color:#94a3b8;line-height:1.5;margin-bottom:8px"},
+  box.appendChild(el("div",{style:"font-size:11px;color:var(--ps-muted);line-height:1.5;margin-bottom:8px"},
     basics ? t("Adds a Map / Live Aboard switch to the Atlas: turn, pan and zoom around your floors, rooms, walls and lights, built from the map you already drew. Each screen opens on the flat map until 3D is picked there, and a screen too slow for 3D keeps the flat map.")
       : t("Adds a Map / Live Aboard switch to the Atlas: turn, pan and zoom around your floors, rooms, walls, lights and furniture, built from the map you already drew. Off by default.")));
   // The setup wizard (views/aboard_wizard.js): every step from scratch,
   // with the optional extras below exposed along the way.
-  const wizBtn = el("button",{class:"btn inline",style:"margin:0 0 8px;background:#1b4332;border-color:#52b788;color:#d8f3dc;font-weight:700"},t("✨ Set it up step by step"));
+  const wizBtn = el("button",{class:"btn inline",style:"margin:0 0 8px;background:#1b4332;border-color:var(--ps-accent-line);color:var(--ps-text-pale);font-weight:700"},t("✨ Set it up step by step"));
   wizBtn.addEventListener("click", ()=>{
     import(`./aboard_wizard.js${new URL(import.meta.url).search}`)
       .then(m => m.openLiveAboardWizard(ctx))
       .catch(e => ctx.toast(t("Could not open the wizard: {why}", { why: ctx.helpers.errorText(e) }), true));
   });
   if (pro) box.appendChild(wizBtn);
-  const note = el("div",{style:"font-size:11px;color:#94a3b8;margin:6px 0 0"}, t("Saves as soon as you change it. No restart needed."));
+  const note = el("div",{style:"font-size:11px;color:var(--ps-muted);margin:6px 0 0"}, t("Saves as soon as you change it. No restart needed."));
   const save = async (key, value, undo) => {
     try {
       const r = await ctx.actions.wsCall("padspan_ha/settings_set", { [key]: value });
@@ -4805,13 +4832,13 @@ function _atlas3dSection(ctx, el, settings){
   const onCb = el("input",{type:"checkbox"});
   onCb.checked = settings.atlas_3d_enabled === true;
   onRow.appendChild(onCb);
-  onRow.appendChild(el("span",{style:"color:#e2e8f0;font-size:14px"}, t("Show Live Aboard on the Atlas")));
+  onRow.appendChild(el("span",{style:"color:var(--ps-text);font-size:14px"}, t("Show Live Aboard on the Atlas")));
   box.appendChild(onRow);
   // What shows once the switch is on.
   const more = el("div",{"data-la3d-more":""});
   more.style.display = onCb.checked ? "block" : "none";
   const row = (label, kids) => el("div",{style:"display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:8px"},[
-    el("span",{style:"color:#cbd5e1;font-size:13px;min-width:130px"}, label), ...kids,
+    el("span",{style:"color:var(--ps-text-soft);font-size:13px;min-width:130px"}, label), ...kids,
   ]);
 
   // Quality.
@@ -4852,7 +4879,7 @@ function _atlas3dSection(ctx, el, settings){
   let idleLast = idleCur;
   idleSel.addEventListener("change", ()=>{ const want = Number(idleSel.value); save("atlas_3d_home_idle_s", want, ()=>{ idleSel.value = String(idleLast); }).then(ok=>{ if (ok) idleLast = want; }); });
   more.appendChild(row(t("Back to home view"), [idleSel]));
-  more.appendChild(el("div",{style:"font-size:11px;color:#94a3b8;margin:4px 0 0 140px;line-height:1.5"},
+  more.appendChild(el("div",{style:"font-size:11px;color:var(--ps-muted);margin:4px 0 0 140px;line-height:1.5"},
     t("On the sidebar, Live Aboard flies back to its home view when nobody has touched it for this long. Set the home view in Views ▾ → Set as home. It waits while Edit or Furnish is open, a card is open, or you made it full screen.")));
 
   // The frame-rate readout (live_aboard_fps.js): this browser only, kept
@@ -4866,9 +4893,9 @@ function _atlas3dSection(ctx, el, settings){
     note.textContent = t("Saved for this browser — Live Aboard shows it at its next refresh.");
   });
   fpsRow.appendChild(fpsCb);
-  fpsRow.appendChild(el("span",{style:"color:#e2e8f0;font-size:13px"}, t("Show the frame rate (this browser only)")));
+  fpsRow.appendChild(el("span",{style:"color:var(--ps-text);font-size:13px"}, t("Show the frame rate (this browser only)")));
   more.appendChild(fpsRow);
-  more.appendChild(el("div",{style:"font-size:11px;color:#94a3b8;margin:4px 0 0 26px;line-height:1.5"},
+  more.appendChild(el("div",{style:"font-size:11px;color:var(--ps-muted);margin:4px 0 0 26px;line-height:1.5"},
     t("A small readout in the corner of Live Aboard: how many times a second the house is drawn, and \"0 fps at rest\" when nothing is moving. A wall screen shows it only if it is turned on there.")));
 
   // The director (live_aboard_director.js): what the sidebar's Live Aboard
@@ -4877,7 +4904,7 @@ function _atlas3dSection(ctx, el, settings){
   if (pro) more.appendChild(_atlas3dDirector(ctx, el, settings, save, row));
 
   // The AI Task that reads photos lives in Settings → AI (with its switches).
-  if (pro) more.appendChild(el("div",{style:"font-size:11px;color:#94a3b8;line-height:1.5;margin-top:8px"},
+  if (pro) more.appendChild(el("div",{style:"font-size:11px;color:var(--ps-muted);line-height:1.5;margin-top:8px"},
     t("Furniture from a photo, and the AI Task that reads it, are in Settings → AI.")));
 
   // North: the GPS Bridge's own bearing (settings.fabric_bearing_deg), kept
@@ -4889,7 +4916,7 @@ function _atlas3dSection(ctx, el, settings){
   const norm = (v) => { const n = parseFloat(v); return isFinite(n) ? ((n % 360) + 360) % 360 : null; };
   let bearing = norm(settings.fabric_bearing_deg) ?? 0;
   const nInp = el("input",{type:"number", step:"1", min:"0", max:"359", value:String(bearing),
-    style:"width:84px;padding:6px 8px;border-radius:8px;border:1px solid #2d4a37;background:#0a150e;color:#e2e8f0"});
+    style:"width:84px;padding:6px 8px;border-radius:8px;border:1px solid #2d4a37;background:var(--ps-bg);color:var(--ps-text)"});
   nInp.value = String(bearing);
   const NS = "http://www.w3.org/2000/svg", W = 132, H = 88, PAD = 7;
   const svgEl = (tag, attrs) => {
@@ -4947,16 +4974,41 @@ function _atlas3dSection(ctx, el, settings){
     nInp.value = String(b); turn(b); bearing = b;
     save("fabric_bearing_deg", b, ()=>{ bearing = was; nInp.value = String(was); turn(was); });
   });
-  more.appendChild(row(t("North"), [nInp, el("span",{style:"color:#94a3b8;font-size:12px"},"°"), preview]));
-  more.appendChild(el("div",{style:"font-size:11px;color:#94a3b8;margin:4px 0 0 140px;line-height:1.5"},
+  more.appendChild(row(t("North"), [nInp, el("span",{style:"color:var(--ps-muted);font-size:12px"},"°"), preview]));
+  more.appendChild(el("div",{style:"font-size:11px;color:var(--ps-muted);margin:4px 0 0 140px;line-height:1.5"},
     t("The same bearing the GPS Bridge uses. The arrow shows where it puts north on your plan.")));
+  // The sun: Live Aboard's light follows the real sun (the default), or stands at a fixed height, for the time that
+  // the house is set up (settings atlas_3d_sun_follow and atlas_3d_sun_angle; live_aboard_house.js fixedSun).
+  const sunOn = settings.atlas_3d_sun_follow !== false;
+  const sunCb = el("input",{type:"checkbox"});
+  sunCb.checked = sunOn;
+  let sunAngle = isFinite(parseFloat(settings.atlas_3d_sun_angle)) ? Math.max(0, Math.min(90, parseFloat(settings.atlas_3d_sun_angle))) : 90;
+  const aInp = el("input",{type:"number", step:"1", min:"0", max:"90", value:String(sunAngle), "data-la3d-sun-angle":"",
+    style:"width:84px;padding:6px 8px;border-radius:8px;border:1px solid var(--ps-fern-line);background:var(--ps-bg);color:var(--ps-text)"});
+  aInp.value = String(sunAngle);
+  aInp.disabled = sunOn;
+  sunCb.addEventListener("change", ()=>{
+    const want = sunCb.checked;
+    aInp.disabled = want;
+    save("atlas_3d_sun_follow", want, ()=>{ sunCb.checked = !want; aInp.disabled = !want; });
+  });
+  aInp.addEventListener("change", ()=>{
+    const n = parseFloat(aInp.value), was = sunAngle;
+    if (!isFinite(n) || n < 0 || n > 90) { aInp.value = String(was); ctx.toast(t("Enter a height from 0 to 90"), true); return; }
+    aInp.value = String(n); sunAngle = n;
+    save("atlas_3d_sun_angle", n, ()=>{ sunAngle = was; aInp.value = String(was); });
+  });
+  more.appendChild(row(t("Follow the real sun"), [sunCb]));
+  more.appendChild(row(t("Fixed sun height"), [aInp, el("span",{style:"color:var(--ps-muted);font-size:12px"},"°")]));
+  more.appendChild(el("div",{style:"font-size:11px;color:var(--ps-muted);margin:4px 0 0 140px;line-height:1.5"},
+    t("On: the light follows the sun outside. Off: the sun stands due south at this height above the horizon, at any hour. 90 is straight overhead.")));
   // Rain and snow, people, tags: each its own switch, saved alone.
   // Show people and Show tags & scanners are switched in ONE place
   // (2026-10-30): Live Aboard's Views ▾ while Live Aboard is on, where they
   // are seen; here, with the state and a way there. With Live Aboard off
   // that menu doesn't exist, and both still draw on the flat map, so the
   // switch is here then (the only place it can be reached).
-  const _LA_SWITCHED = { atlas_3d_people: "Show people", atlas_3d_tags: "Show tags & scanners" };
+  const _LA_SWITCHED = { atlas_3d_people: "Show people", atlas_3d_tags: "Show tags & receivers" };
   const laOn = settings.atlas_3d_enabled === true;
   const tick = (key, label, checked, hint, into = more) => {
     if (laOn && _LA_SWITCHED[key]) {
@@ -4968,12 +5020,12 @@ function _atlas3dSection(ctx, el, settings){
         if (ctx.actions.setMapsTab) ctx.actions.setMapsTab("lights"); else { ctx.state.mapsTab = "lights"; ctx.actions.renderRooms(); }
       });
       into.appendChild(el("div",{"data-la3d-state":key,style:"display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px"},[
-        el("span",{style:"color:#e2e8f0;font-size:13px"}, `${label}: ${checked ? "On" : "Off"}`),
-        el("span",{style:"color:#94a3b8;font-size:12px"}, t("Switch it in Live Aboard: Views ▾ → {name}.", { name: _LA_SWITCHED[key] })),
+        el("span",{style:"color:var(--ps-text);font-size:13px"}, `${label}: ${checked ? "On" : "Off"}`),
+        el("span",{style:"color:var(--ps-muted);font-size:12px"}, t("Switch it in Live Aboard: Views ▾ → {name}.", { name: _LA_SWITCHED[key] })),
         // Mapping → Atlas builder is an expert screen: not from Basic.
         FOCUS.expertLinks(ctx.state) ? go : null,
       ]));
-      into.appendChild(el("div",{style:"font-size:11px;color:#94a3b8;margin:2px 0 0 0;line-height:1.5"}, hint));
+      into.appendChild(el("div",{style:"font-size:11px;color:var(--ps-muted);margin:2px 0 0 0;line-height:1.5"}, hint));
       return;
     }
     const r = el("label",{style:"display:flex;align-items:center;gap:8px;cursor:pointer;margin-top:10px"});
@@ -4982,14 +5034,14 @@ function _atlas3dSection(ctx, el, settings){
     cb.setAttribute("data-la3d-key", key);
     cb.addEventListener("change", ()=>{ const want = cb.checked; save(key, want, ()=>{ cb.checked = !want; }); });
     r.appendChild(cb);
-    r.appendChild(el("span",{style:"color:#e2e8f0;font-size:13px"}, label));
+    r.appendChild(el("span",{style:"color:var(--ps-text);font-size:13px"}, label));
     into.appendChild(r);
-    into.appendChild(el("div",{style:"font-size:11px;color:#94a3b8;margin:2px 0 0 26px;line-height:1.5"}, hint));
+    into.appendChild(el("div",{style:"font-size:11px;color:var(--ps-muted);margin:2px 0 0 26px;line-height:1.5"}, hint));
   };
   // People and tags show on the Atlas's flat map too, with Live Aboard on or
   // off: their two switches stand outside the Live Aboard rows, always shown.
-  const both = el("div",{"data-la3d-both":"", style:"margin-top:12px;padding-top:8px;border-top:1px dashed #1e3a2a"});
-  both.appendChild(el("div",{style:"font-size:12px;color:#cbd5e1;font-weight:600"}, t("On the Atlas's map and in Live Aboard")));
+  const both = el("div",{"data-la3d-both":"", style:"margin-top:12px;padding-top:8px;border-top:1px dashed var(--ps-deep-line)"});
+  both.appendChild(el("div",{style:"font-size:12px;color:var(--ps-text-soft);font-weight:600"}, t("On the Atlas's map and in Live Aboard")));
   // The owner's pick of 2026-12-13, each house's own to turn on since 2026-12-14 (live_aboard.js syncRollOff).
   tick("atlas_3d_contrast", t("Stronger contrast"), settings.atlas_3d_contrast === true,
     t("Deeper shadows and softer highlights in the 3D house. It changes nothing with the Studio look or while Showcase is on."));
@@ -5000,8 +5052,8 @@ function _atlas3dSection(ctx, el, settings){
   // Who shows in the house is an administrator's (ws_settings holds the same
   // rule; Live Aboard's Views menu shows these on or off to anyone else).
   const whoShows = !!(ctx.hass && ctx.hass.user && ctx.hass.user.is_admin);
-  tick("atlas_3d_tags", t("Show tags & scanners"), settings.atlas_3d_tags === true,
-    t("Every tag the Atlas can place, with its name, and every scanner (in Live Aboard, every scanner at its height). The faint ring under a tag is wider the less sure its spot is. Tap a tag for its room, when it was last seen and which scanners hear it. Uses the same live positions as Overview."), both);
+  tick("atlas_3d_tags", t("Show tags & receivers"), settings.atlas_3d_tags === true,
+    t("Every tag the Atlas can place, with its name, and every receiver (in Live Aboard, every receiver at its height). The faint ring under a tag is wider the less sure its spot is. Tap a tag for its room, when it was last seen and which receivers hear it. Uses the same live positions as Overview."), both);
   if (!whoShows) {
     for (const cb of both.querySelectorAll("input[data-la3d-key]")) {
       if (cb.getAttribute("data-la3d-key") === "atlas_3d_people" || cb.getAttribute("data-la3d-key") === "atlas_3d_tags") {
@@ -5016,12 +5068,12 @@ function _atlas3dSection(ctx, el, settings){
     const rmWrap = el("span",{"data-la3d-rmfur":"", style:"display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center"});
     const rmBtn = () => {
       rmWrap.innerHTML = "";
-      rmWrap.appendChild(el("button",{class:"btn inline", style:"color:#f87171;border-color:#f8717140", onclick: ()=>{
+      rmWrap.appendChild(el("button",{class:"btn inline", style:"color:var(--ps-text-bad);border-color:#f8717140", onclick: ()=>{
         rmWrap.innerHTML = "";
-        rmWrap.appendChild(el("span",{style:"font-size:12px;color:#fca5a5"}, t("Remove every piece of furniture? A backup is taken first.")));
-        rmWrap.appendChild(el("button",{class:"btn inline", style:"background:#7f1d1d;border-color:#dc2626;color:#fca5a5", onclick: async ()=>{
+        rmWrap.appendChild(el("span",{style:"font-size:12px;color:var(--ps-text-rose)"}, t("Remove every piece of furniture? A backup is taken first.")));
+        rmWrap.appendChild(el("button",{class:"btn inline", style:"background:var(--ps-alarm-fill);border-color:var(--ps-red-line);color:var(--ps-text-rose)", onclick: async ()=>{
           rmWrap.innerHTML = "";
-          rmWrap.appendChild(el("span",{style:"font-size:12px;color:#94a3b8"}, t("Removing…")));
+          rmWrap.appendChild(el("span",{style:"font-size:12px;color:var(--ps-muted)"}, t("Removing…")));
           try {
             const r = await ctx.actions.wsCall("padspan_ha/house3d_clear", { only: "pieces" });
             ctx.toast(r && r.backup_id ? t("All furniture removed. To bring it back, restore the backup taken just now (Backup & Restore).")
@@ -5033,7 +5085,7 @@ function _atlas3dSection(ctx, el, settings){
           }
           rmBtn();
         }}, t("Remove all")));
-        rmWrap.appendChild(el("button",{class:"btn inline", style:"color:#94a3b8;border-color:#94a3b840", onclick: rmBtn}, t("Cancel")));
+        rmWrap.appendChild(el("button",{class:"btn inline", style:"color:var(--ps-muted);border-color:#94a3b840", onclick: rmBtn}, t("Cancel")));
       }}, t("Remove all furniture…")));
     };
     rmBtn();
@@ -5071,11 +5123,11 @@ function _atlas3dSection(ctx, el, settings){
 // i18n part: ai
 function _aiUsageRow(ctx, el, save){
   const settings = ctx.state.settings || {};
-  const box = el("div",{"data-ai-usage":"",style:"display:none;margin-top:10px;padding:8px 10px;border:1px solid #1e3a2a;border-radius:8px"});
-  const chip = el("span",{style:"margin-left:8px;font-size:10px;font-weight:700;letter-spacing:.06em;color:#fbbf24;border:1px solid rgba(251,191,36,.45);border-radius:999px;padding:0 7px"}, t("EXPERIMENTAL"));
-  const line = el("div",{style:"font-size:13px;color:#e2e8f0;font-weight:600"});
-  const stops = el("div",{"data-ai-usage-stops":"",style:"display:none;font-size:12px;color:#fca5a5;margin-top:4px"});
-  const how = el("div",{style:"font-size:11px;color:#94a3b8;line-height:1.5;margin-top:4px"});
+  const box = el("div",{"data-ai-usage":"",style:"display:none;margin-top:10px;padding:8px 10px;border:1px solid var(--ps-deep-line);border-radius:8px"});
+  const chip = el("span",{style:"margin-left:8px;font-size:10px;font-weight:700;letter-spacing:.06em;color:var(--ps-text-warn);border:1px solid rgba(251,191,36,.45);border-radius:999px;padding:0 7px"}, t("EXPERIMENTAL"));
+  const line = el("div",{style:"font-size:13px;color:var(--ps-text);font-weight:600"});
+  const stops = el("div",{"data-ai-usage-stops":"",style:"display:none;font-size:12px;color:var(--ps-text-rose);margin-top:4px"});
+  const how = el("div",{style:"font-size:11px;color:var(--ps-muted);line-height:1.5;margin-top:4px"});
   const controls = el("div",{style:"display:none;flex-wrap:wrap;gap:10px;align-items:center;margin-top:8px"});
   const money = (v) => `$${Number(v).toFixed(2)}`;
   let credit = Number(settings.ai_credit_month_usd) > 0 ? Number(settings.ai_credit_month_usd) : 0;
@@ -5090,8 +5142,8 @@ function _aiUsageRow(ctx, el, save){
   warn.value = String([50, 75, 90].includes(Number(settings.ai_credit_warn_pct)) ? Number(settings.ai_credit_warn_pct) : 0);
   let warnLast = warn.value;
   warn.addEventListener("change", ()=>{ const want = warn.value; save("ai_credit_warn_pct", Number(want), ()=>{ warn.value = warnLast; }).then(ok=>{ if (ok) warnLast = want; }); });
-  controls.appendChild(el("label",{style:"display:flex;align-items:center;gap:6px;font-size:12px;color:#a7f3d0;white-space:nowrap"}, [t("Your monthly credit, US$"), inp]));
-  controls.appendChild(el("label",{style:"display:flex;align-items:center;gap:6px;font-size:12px;color:#a7f3d0;white-space:nowrap"}, [t("Warn me"), warn]));
+  controls.appendChild(el("label",{style:"display:flex;align-items:center;gap:6px;font-size:12px;color:var(--ps-text-mint);white-space:nowrap"}, [t("Your monthly credit, US$"), inp]));
+  controls.appendChild(el("label",{style:"display:flex;align-items:center;gap:6px;font-size:12px;color:var(--ps-text-mint);white-space:nowrap"}, [t("Warn me"), warn]));
   box.appendChild(line);
   box.appendChild(stops);
   box.appendChild(how);
@@ -5121,7 +5173,7 @@ function _aiUsageRow(ctx, el, save){
     how.innerHTML = "";
     if (claude) {
       how.appendChild(document.createTextNode(t("An estimate from each picture's size and each question's length: Home Assistant doesn't pass on what Claude counted. Exact numbers: ")));
-      how.appendChild(el("a",{href:"https://platform.claude.com/usage", target:"_blank", rel:"noopener noreferrer", style:"color:#52b788"}, "Anthropic Console → Usage"));
+      how.appendChild(el("a",{href:"https://platform.claude.com/usage", target:"_blank", rel:"noopener noreferrer", style:"color:var(--ps-text-accent)"}, "Anthropic Console → Usage"));
       how.appendChild(document.createTextNode(" " + t("(filter by the key Home Assistant uses).") + (u.warned ? " " + t("This month's warning has been shown.") : "")));
     } else {
       how.textContent = t("Every read PadSpan sent to your AI this month. A cost is estimated for Claude only.");
@@ -5138,12 +5190,12 @@ function _aiUsageRow(ctx, el, save){
  *  only when the server's unlock rule passes (plan_ai.unlock: Claude Opus 5.5 or newer through Home Assistant's
  *  Anthropic integration) and the master switch is on; asked again after the AI Task changes (`_refresh`). */
 function _planBuildRow(ctx, el, save, settings){
-  const box = el("div",{"data-ai-plan-build":"", style:"display:none;padding:8px 0;border-top:1px solid #1e3a2a"});
+  const box = el("div",{"data-ai-plan-build":"", style:"display:none;padding:8px 0;border-top:1px solid var(--ps-deep-line)"});
   // Let Claude draw your rooms' own row (its later undo), placed by the caller outside the research switch.
-  const hbox = el("div",{"data-ai-helper":"", style:"display:none;padding:8px 0;border-top:1px solid #1e3a2a"});
+  const hbox = el("div",{"data-ai-helper":"", style:"display:none;padding:8px 0;border-top:1px solid var(--ps-deep-line)"});
   box._helper = hbox;
   let on = settings.ai_plan_build_enabled === true;
-  const chip = () => el("span",{style:"margin-left:8px;font-size:10px;font-weight:700;letter-spacing:.06em;color:#fbbf24;border:1px solid rgba(251,191,36,.45);border-radius:999px;padding:0 7px"}, t("EXPERIMENTAL"));
+  const chip = () => el("span",{style:"margin-left:8px;font-size:10px;font-weight:700;letter-spacing:.06em;color:var(--ps-text-warn);border:1px solid rgba(251,191,36,.45);border-radius:999px;padding:0 7px"}, t("EXPERIMENTAL"));
   const show = (info) => {
     box.innerHTML = "";
     hbox.innerHTML = "";
@@ -5155,8 +5207,8 @@ function _planBuildRow(ctx, el, save, settings){
     const hundo = ru && ru.helper ? ru : null;                     // the helper's, under its own name, whatever the switches
     hbox.style.display = hundo ? "" : "none";
     if (hundo) {
-      hbox.appendChild(el("div",{style:"font-size:13px;color:#e2e8f0;font-weight:600"}, ["Let Claude draw your rooms", chip()]));
-      hbox.appendChild(el("div",{style:"font-size:11px;color:#94a3b8;line-height:1.5;margin:2px 0 6px"},
+      hbox.appendChild(el("div",{style:"font-size:13px;color:var(--ps-text);font-weight:600"}, ["Let Claude draw your rooms", chip()]));
+      hbox.appendChild(el("div",{style:"font-size:11px;color:var(--ps-muted);line-height:1.5;margin:2px 0 6px"},
         t("Claude reads a floor plan and draws its rooms for you to check; it is offered in Setup's Draw the rooms step. It needs none of the switches above.")));
       hbox.appendChild(undoRow(hundo, true, true));
     }
@@ -5167,10 +5219,10 @@ function _planBuildRow(ctx, el, save, settings){
     box.style.display = ok || undo || rundo || why ? "" : "none";
     if (!ok) {
       if (why) {
-        const line = el("div",{"data-ai-plan-build-why":"", style:"font-size:11px;color:#94a3b8;line-height:1.5;margin:0 0 6px 0"},
+        const line = el("div",{"data-ai-plan-build-why":"", style:"font-size:11px;color:var(--ps-muted);line-height:1.5;margin:0 0 6px 0"},
           t("Build from plans (experimental) isn't offered here.") + " " + why + " " + (cs.why === "available_unchosen" ? t("Choose it as your AI Task above.")
             : t("It needs {model} through Home Assistant's Anthropic integration.", { model: AIWO.MODEL_WORDS })) + " ");
-        if (newTabOk(ctx.state.kioskMode)) line.appendChild(el("a",{href:AIWO.GUIDE_URL, target:"_blank", rel:"noopener", style:"color:#8ee5b4"}, t("How to connect Claude ↗")));
+        if (newTabOk(ctx.state.kioskMode)) line.appendChild(el("a",{href:AIWO.GUIDE_URL, target:"_blank", rel:"noopener", style:"color:var(--ps-text-jade)"}, t("How to connect Claude ↗")));
         box.appendChild(line);
       }
       if (undo) box.appendChild(undoRow(undo, false)); if (rundo) box.appendChild(undoRow(rundo, false, true)); return;
@@ -5181,16 +5233,16 @@ function _planBuildRow(ctx, el, save, settings){
     cb.addEventListener("change", ()=>{ const want = cb.checked; save("ai_plan_build_enabled", want, ()=>{ cb.checked = !want; }).then(ok2=>{ if (ok2) on = want; }); });
     label.appendChild(cb);
     label.appendChild(el("div",{},[
-      el("div",{style:"font-size:13px;color:#e2e8f0;font-weight:600"}, [t("Build from plans: advanced plan alignment (Claude, experimental)"), chip()]),
-      el("div",{style:"font-size:11px;color:#94a3b8;line-height:1.5;margin-top:2px"},
+      el("div",{style:"font-size:13px;color:var(--ps-text);font-weight:600"}, [t("Build from plans: advanced plan alignment (Claude, experimental)"), chip()]),
+      el("div",{style:"font-size:11px;color:var(--ps-muted);line-height:1.5;margin-top:2px"},
         t("Claude reads your floor plans and lines them up to each other and to your house. You check every change on a map before anything is saved; a backup is taken before each save and one undo takes a session back. Lining plans up never changes calibration or anything placed in metres. Needs Claude Opus 5.5 or newer as your AI Task. In Live Aboard: Edit → Plans → Line up plans; then, on a lined-up floor, Rooms from plans reads its rooms, doors, windows and stairs, saved together with one backup and one undo.")),
-      el("div",{style:"font-size:11px;color:#a7f3d0;margin-top:2px"}, t("Reads with {model}. The plans leave the house for Anthropic.", { model: info.unlock.display || "Claude" })),
+      el("div",{style:"font-size:11px;color:var(--ps-text-mint);margin-top:2px"}, t("Reads with {model}. The plans leave the house for Anthropic.", { model: info.unlock.display || "Claude" })),
     ]));
     box.appendChild(label);
     // The stall watch (design 14): this house's own stops, said here, not only in the usage report.
     const month = (info.stall && info.stall.month) || {}, words = (info.stall && info.stall.words) || {};
     const keys = Object.keys(month).filter(k => month[k] > 0).sort((a, b) => month[b] - month[a]);
-    if (keys.length) box.appendChild(el("div",{"data-ai-plan-build-stops":"", style:"font-size:11px;color:#94a3b8;line-height:1.5;margin:4px 0 0 24px"},
+    if (keys.length) box.appendChild(el("div",{"data-ai-plan-build-stops":"", style:"font-size:11px;color:var(--ps-muted);line-height:1.5;margin:4px 0 0 24px"},
       t("Line-up stops this month (experimental): {list}", { list: keys.slice(0, 4).map(k => `${String(words[k] || k).replace(/\.$/, "")} (×${month[k]})`).join(" · ") })));
     if (undo) { const r = undoRow(undo, true); r.style.margin = "6px 0 0 24px"; box.appendChild(r); }
     if (rundo) { const r = undoRow(rundo, true, true); r.style.margin = "6px 0 0 24px"; box.appendChild(r); }
@@ -5222,17 +5274,17 @@ function _planBuildRow(ctx, el, save, settings){
   const asking = { lineup: false, rooms: false, helper: false }, said = { lineup: "", rooms: "", helper: "" };
   function undoRow(u, unlocked, rooms = false){
     const kind = rooms ? (u.helper ? "helper" : "rooms") : "lineup", K = UNDO_OF[kind];
-    const row = el("div",{[rooms ? "data-ai-plan-build-rooms-undo" : "data-ai-plan-build-undo"]:"", style:"font-size:11px;color:#94a3b8;line-height:1.5;margin:0 0 6px 0"});
+    const row = el("div",{[rooms ? "data-ai-plan-build-rooms-undo" : "data-ai-plan-build-undo"]:"", style:"font-size:11px;color:var(--ps-muted);line-height:1.5;margin:0 0 6px 0"});
     const when = u.at ? ` (${new Date(u.at * 1000).toLocaleDateString()})` : "";
-    row.appendChild(el("div",{style:"font-size:12px;color:#e2e8f0;font-weight:600"}, [K.title, chip()]));
+    row.appendChild(el("div",{style:"font-size:12px;color:var(--ps-text);font-weight:600"}, [K.title, chip()]));
     row.appendChild(el("div",{}, K.what({ ...u, when }) + (unlocked ? "" : " " + t("{tool} is hidden while your AI Task isn't Claude Opus 5.5 or newer; this undo stays here.", { tool: K.tool }))));
-    const bs = { style:"margin:4px 6px 0 0;padding:4px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#e2e8f0;font-size:11px;cursor:pointer" };
+    const bs = { style:"margin:4px 6px 0 0;padding:4px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:var(--ps-text);font-size:11px;cursor:pointer" };
     if (!asking[kind]) {
       const b = el("button",{...bs, type:"button", "data-ai-plan-build-undo-ask":""}, K.title);
       b.addEventListener("click", ()=>{ asking[kind] = true; said[kind] = ""; ask(); });
       row.appendChild(b);
     } else {
-      const yes = el("button",{...bs, type:"button", "data-ai-plan-build-undo-go":"", style: bs.style + ";background:#1b4332;border-color:#52b788;color:#d8f3dc;font-weight:700"}, t("Undo it (experimental)"));
+      const yes = el("button",{...bs, type:"button", "data-ai-plan-build-undo-go":"", style: bs.style + ";background:#1b4332;border-color:var(--ps-accent-line);color:var(--ps-text-pale);font-weight:700"}, t("Undo it (experimental)"));
       const no = el("button",{...bs, type:"button"}, t("Cancel"));
       yes.addEventListener("click", ()=>{
         yes.disabled = true;
@@ -5249,10 +5301,10 @@ function _planBuildRow(ctx, el, save, settings){
         }).catch((e)=>{ asking[kind] = false; said[kind] = K.prefix + String((e && e.message) || e).replace(K.prefix, ""); ask(); });
       });
       no.addEventListener("click", ()=>{ asking[kind] = false; ask(); });
-      row.appendChild(el("div",{style:"color:#fde68a;margin-top:2px"}, typeof K.sure === "function" ? K.sure(u) : K.sure));
+      row.appendChild(el("div",{style:"color:var(--ps-text-sand);margin-top:2px"}, typeof K.sure === "function" ? K.sure(u) : K.sure));
       row.appendChild(yes); row.appendChild(no);
     }
-    if (said[kind]) row.appendChild(el("div",{role:"alert", style:"color:#fca5a5;margin-top:2px"}, said[kind]));
+    if (said[kind]) row.appendChild(el("div",{role:"alert", style:"color:var(--ps-text-rose);margin-top:2px"}, said[kind]));
     return row;
   }
   const ask = () => ctx.actions.wsCall("padspan_ha/plan_build_info").then(show).catch(() => show(null));
@@ -5261,7 +5313,7 @@ function _planBuildRow(ctx, el, save, settings){
   return box;
 }
 function _planAiLastRow(ctx, el){
-  const box = el("div",{"data-ai-plans-last":"", style:"display:none;padding:8px 0;border-top:1px solid #1e3a2a"});
+  const box = el("div",{"data-ai-plans-last":"", style:"display:none;padding:8px 0;border-top:1px solid var(--ps-deep-line)"});
   const show = (u) => {
     box.innerHTML = "";
     box.style.display = u ? "" : "none";
@@ -5270,16 +5322,16 @@ function _planAiLastRow(ctx, el){
     const day = when ? `${when.getFullYear()}-${String(when.getMonth() + 1).padStart(2, "0")}-${String(when.getDate()).padStart(2, "0")}` : "";
     const n = u.items || 0;
     const back = u.puts_back === true;
-    box.appendChild(el("div",{style:"font-size:13px;color:#e2e8f0;font-weight:600"}, back ? tn(n, "The last undo: {n} item, {day}", "The last undo: {n} items, {day}", { day }) : tn(n, "Last plan session: {n} item kept, {day}", "Last plan session: {n} items kept, {day}", { day })));
+    box.appendChild(el("div",{style:"font-size:13px;color:var(--ps-text);font-weight:600"}, back ? tn(n, "The last undo: {n} item, {day}", "The last undo: {n} items, {day}", { day }) : tn(n, "Last plan session: {n} item kept, {day}", "Last plan session: {n} items kept, {day}", { day })));
     const acts = el("span",{style:"display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:4px"});
     const ask = () => {
       acts.innerHTML = "";
       acts.appendChild(el("button",{class:"btn inline", type:"button", "data-ai-plans-undo":"", onclick: ()=>{
         acts.innerHTML = "";
-        acts.appendChild(el("span",{style:"font-size:12px;color:#fca5a5"}, back ? t("Put those items back in your 3D house?") : t("Take what this session kept out of your 3D house? Anything you changed since is left as it is.")));
-        acts.appendChild(el("button",{class:"btn inline", type:"button", "data-ai-plans-undo-yes":"", style:"background:#7f1d1d;border-color:#dc2626;color:#fca5a5", onclick: async ()=>{
+        acts.appendChild(el("span",{style:"font-size:12px;color:var(--ps-text-rose)"}, back ? t("Put those items back in your 3D house?") : t("Take what this session kept out of your 3D house? Anything you changed since is left as it is.")));
+        acts.appendChild(el("button",{class:"btn inline", type:"button", "data-ai-plans-undo-yes":"", style:"background:var(--ps-alarm-fill);border-color:var(--ps-red-line);color:var(--ps-text-rose)", onclick: async ()=>{
           acts.innerHTML = "";
-          acts.appendChild(el("span",{style:"font-size:12px;color:#94a3b8"}, t("Working…")));
+          acts.appendChild(el("span",{style:"font-size:12px;color:var(--ps-muted)"}, t("Working…")));
           try {
             const r = await ctx.actions.wsCall("padspan_ha/plan_ai_undo", { batch_id: u.id });
             const left = (r && r.skipped ? r.skipped.length : 0);
@@ -5293,7 +5345,7 @@ function _planAiLastRow(ctx, el){
             ask();
           }
         }}, back ? t("Put back") : t("Undo")));
-        acts.appendChild(el("button",{class:"btn inline", type:"button", style:"color:#94a3b8;border-color:#94a3b840", onclick: ask}, t("Cancel")));
+        acts.appendChild(el("button",{class:"btn inline", type:"button", style:"color:var(--ps-muted);border-color:#94a3b840", onclick: ask}, t("Cancel")));
       }}, back ? t("Put back…") : t("Undo this session…")));
     };
     ask();
@@ -5314,13 +5366,13 @@ function _atlas3dLibraryRowsShown(ctx, el, settings, more, row, save){
   const cb = el("input",{type:"checkbox"});
   cb.checked = settings.atlas_3d_library === true;
   more.appendChild(row(t("Shared library"), [el("label",{style:"display:flex;align-items:center;gap:8px;cursor:pointer"},
-    [cb, el("span",{style:"color:#e2e8f0;font-size:13px"},t("Use the shared furniture library"))])]));
-  more.appendChild(el("div",{style:"font-size:11px;color:#94a3b8;margin:4px 0 0 140px;line-height:1.5"},
+    [cb, el("span",{style:"color:var(--ps-text);font-size:13px"},t("Use the shared furniture library"))])]));
+  more.appendChild(el("div",{style:"font-size:11px;color:var(--ps-muted);margin:4px 0 0 140px;line-height:1.5"},
     t("Find furniture other PadSpan houses made, and share yours once you accept the library's terms. Only a piece's shape, sizes, colours and details are shared. Off: Live Aboard never contacts the library.")));
   const wd = el("button",{class:"btn", type:"button", "data-la3d-withdraw":""},t("Withdraw my shared furniture"));
   const yes = el("button",{class:"btn", type:"button", "data-la3d-withdraw-yes":""},t("Withdraw them"));
   const no = el("button",{class:"btn", type:"button"},t("Cancel"));
-  const ask = el("div",{style:"margin-top:6px;padding:8px 10px;border-radius:8px;background:#1f1a0a;border:1px solid #5c4a14;color:#fde68a;font-size:12px;line-height:1.5"},[
+  const ask = el("div",{style:"margin-top:6px;padding:8px 10px;border-radius:8px;background:#1f1a0a;border:1px solid #5c4a14;color:var(--ps-text-sand);font-size:12px;line-height:1.5"},[
     el("div",{},t("Take every piece this house shared out of the library? Copies already placed in other houses stay there.")),
     el("div",{style:"display:flex;gap:8px;margin-top:6px"},[yes, no])]);
   ask.style.display = "none";
@@ -5362,8 +5414,8 @@ function _settingsUI(ctx, el){
   const settings = ctx.state.settings || {};
   const extras = settings.advanced_extra_tabs || [];
 
-  wrap.appendChild(el("h3",{style:"color:#52b788;margin-bottom:8px"},t("UI Structure")));
-  wrap.appendChild(el("p",{style:"color:#94a3b8;font-size:13px;margin-bottom:16px"},
+  wrap.appendChild(el("h3",{style:"color:var(--ps-text-accent);margin-bottom:8px"},t("UI Structure")));
+  wrap.appendChild(el("p",{style:"color:var(--ps-muted);font-size:13px;margin-bottom:16px"},
     t("Every tab is in the menu in every mode; the ones not in the main list are under More tools. Tick a tab to list it in the main menu in Advanced and Development mode. Basic keeps its short list.")));
 
   const card = el("div",{class:"card",style:"padding:16px"});
@@ -5377,13 +5429,13 @@ function _settingsUI(ctx, el){
     cb.dataset.tab = tabId;
     checks.push(cb);
     row.appendChild(cb);
-    row.appendChild(el("span",{style:"color:#e2e8f0;font-size:14px"}, label));
+    row.appendChild(el("span",{style:"color:var(--ps-text);font-size:14px"}, label));
     card.appendChild(row);
   }
   wrap.appendChild(card);
 
   const saveBtn = el("button",{class:"btn",style:"margin-top:12px"},t("Save"));
-  const status = el("span",{style:"margin-left:10px;color:#94a3b8;font-size:13px"});
+  const status = el("span",{style:"margin-left:10px;color:var(--ps-muted);font-size:13px"});
   saveBtn.addEventListener("click", async ()=>{
     const selected = checks.filter(c => c.checked).map(c => c.dataset.tab);
     await ctx.actions.settingsSet({ advanced_extra_tabs: selected });
@@ -5398,7 +5450,7 @@ function _settingsUI(ctx, el){
   const atlasGo = el("button",{class:"btn inline","data-goto":"settings-atlas"},t("Open Settings \u2192 Atlas"));
   atlasGo.addEventListener("click", ()=>{ ctx.state._settingsTab = "atlas"; ctx.actions.renderRooms(); });
   wrap.appendChild(el("div",{class:"card","data-atlas-moved":"",style:"padding:12px 16px;margin-top:20px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"},[
-    el("span",{style:"color:#94a3b8;font-size:13px"}, t("The Atlas, Live Aboard, wall screens and the Atlas as Overview are on the Atlas tab.")),
+    el("span",{style:"color:var(--ps-muted);font-size:13px"}, t("The Atlas, Live Aboard, wall screens and the Atlas as Overview are on the Atlas tab.")),
     atlasGo,
   ]));
 
@@ -5411,10 +5463,10 @@ function _settingsUI(ctx, el){
   const edCard = el("div",{class:"card",style:"padding:16px;margin-top:20px"});
   const _ed = String(settings.edition || "full"), _tier = String(settings.tier || "free");
   edCard.appendChild(el("div",{style:"display:flex;align-items:center;gap:8px"},[
-    el("div",{style:"font-weight:700;font-size:14px;color:#a7f3d0;margin-bottom:6px"},t("Edition & tier")),
+    el("div",{style:"font-weight:700;font-size:14px;color:var(--ps-text-mint);margin-bottom:6px"},t("Edition & tier")),
     ctx.helpers.helpBtn ? ctx.helpers.helpBtn("settings_ui") : null,
   ]));
-  edCard.appendChild(el("div",{style:"font-size:12px;color:#94a3b8;margin-bottom:10px;line-height:1.5"},
+  edCard.appendChild(el("div",{style:"font-size:12px;color:var(--ps-muted);margin-bottom:10px;line-height:1.5"},
     t("This build: {edition} · running at tier \"{tier}\"", { edition: _ed === "bright" ? "PadSpan Bright" : "PadSpan HA", tier: _tier }) +
     (settings.license_tier_override ? " " + t("(override: {tier})", { tier: settings.license_tier_override }) : "") + "."));
   if(_ed === "bright"){
@@ -5426,12 +5478,12 @@ function _settingsUI(ctx, el){
       ctx.actions.renderNav();
     });
     revRow.appendChild(revCb);
-    revRow.appendChild(el("span",{style:"color:#e2e8f0;font-size:14px"}, t("Show the presence tabs too (Overview, Follow, Calibration, …)")));
+    revRow.appendChild(el("span",{style:"color:var(--ps-text);font-size:14px"}, t("Show the presence tabs too (Overview, Follow, Calibration, …)")));
     edCard.appendChild(revRow);
   }
   if(ctx.state.complexity === "development"){
     const ovRow = el("div",{style:"display:flex;align-items:center;gap:8px;flex-wrap:wrap"});
-    ovRow.appendChild(el("span",{style:"color:#e2e8f0;font-size:13px"}, t("Look at this install as tier:")));
+    ovRow.appendChild(el("span",{style:"color:var(--ps-text);font-size:13px"}, t("Look at this install as tier:")));
     const ovSel = document.createElement("select"); ovSel.className = "select";
     for(const [v,l] of [["",t("(no override)")],["free",t("free")],["bright","bright"],["pro","pro"]]){
       const o = document.createElement("option"); o.value = v; o.textContent = l; ovSel.appendChild(o);
@@ -5457,12 +5509,12 @@ function _settingsUI(ctx, el){
 // i18n part: atlas
 function _atlasScenesLine(ctx, el){
   const admin = !!(ctx.hass && ctx.hass.user && ctx.hass.user.is_admin);
-  const box = el("div",{"data-focus-part":"scenes",style:"margin-top:14px;padding-top:12px;border-top:1px solid #1e3a2a"});
-  box.appendChild(el("div",{style:"color:#e2e8f0;font-size:14px"},t("Scenes")));
-  box.appendChild(el("div",{style:"font-size:11px;color:#94a3b8;margin:2px 0 8px;line-height:1.5"},
+  const box = el("div",{"data-focus-part":"scenes",style:"margin-top:14px;padding-top:12px;border-top:1px solid var(--ps-deep-line)"});
+  box.appendChild(el("div",{style:"color:var(--ps-text);font-size:14px"},t("Scenes")));
+  box.appendChild(el("div",{style:"font-size:11px;color:var(--ps-muted);margin:2px 0 8px;line-height:1.5"},
     t("The row of small maps under the Atlas (and in Live Aboard) shows Home Assistant's scenes that set a placed light, and the Whole house presets that light one floor. Tap one to run it, tap it again to turn its lights off. A screen can hide the row in Live Aboard's \u22ef list.")));
   if (!admin) {
-    box.appendChild(el("div",{style:"font-size:12px;color:#94a3b8"},t("An administrator makes scenes in Home Assistant.")));
+    box.appendChild(el("div",{style:"font-size:12px;color:var(--ps-muted)"},t("An administrator makes scenes in Home Assistant.")));
     return box;
   }
   // Home Assistant's own page, as the panel opens one (rooms.js): its router, else a plain load.
@@ -5486,10 +5538,10 @@ function _settingsAtlas(ctx, el){
   const wrap = el("div",{});
   const settings = ctx.state.settings || {};
   wrap.appendChild(el("div",{style:"display:flex;align-items:center;gap:8px"},[
-    el("h3",{style:"color:#52b788;margin-bottom:8px"},t("Atlas")),
+    el("h3",{style:"color:var(--ps-text-accent);margin-bottom:8px"},t("Atlas")),
     ctx.helpers.helpBtn ? ctx.helpers.helpBtn("settings_atlas") : null,
   ]));
-  wrap.appendChild(el("p",{style:"color:#94a3b8;font-size:13px;margin-bottom:0"},
+  wrap.appendChild(el("p",{style:"color:var(--ps-muted);font-size:13px;margin-bottom:0"},
     t("The Atlas (the house map for everyday light control) and Live Aboard, its 3D view.")));
   // A feature tip, where the Atlas is adjusted (views/tips.js adjustLine): one a day at most, never on a wall.
   if (TIPS) {
@@ -5503,19 +5555,19 @@ function _settingsAtlas(ctx, el){
   // setup (panel.py) and takes a restart after Save; the emergency button is
   // read by the Atlas on its next refresh, so it saves the moment it changes.
   const lightsCard = el("div",{class:"card",style:"padding:16px;margin-top:20px"});
-  lightsCard.appendChild(el("div",{style:"font-weight:700;font-size:14px;color:#fbbf24;margin-bottom:6px"},t("\uD83D\uDCA1 Atlas \u2014 Mapped Light Control")));
-  lightsCard.appendChild(el("div",{style:"font-size:12px;color:#94a3b8;margin-bottom:10px;line-height:1.5"},
+  lightsCard.appendChild(el("div",{style:"font-weight:700;font-size:14px;color:var(--ps-text-warn);margin-bottom:6px"},t("\uD83D\uDCA1 Atlas \u2014 Mapped Light Control")));
+  lightsCard.appendChild(el("div",{style:"font-size:12px;color:var(--ps-muted);margin-bottom:10px;line-height:1.5"},
     t("The house map for everyday light control, as its own entry in the Home Assistant sidebar. On by default.")));
   const lightsRow = el("label",{style:"display:flex;align-items:center;gap:8px;cursor:pointer;min-height:36px"});
   const lightsCb = el("input",{type:"checkbox"});
   lightsCb.checked = !!(settings.lights_panel_enabled);
   lightsRow.appendChild(lightsCb);
-  lightsRow.appendChild(el("span",{style:"color:#e2e8f0;font-size:14px"}, t("Show the Atlas in the Home Assistant sidebar")));
+  lightsRow.appendChild(el("span",{style:"color:var(--ps-text);font-size:14px"}, t("Show the Atlas in the Home Assistant sidebar")));
   lightsCard.appendChild(lightsRow);
-  lightsCard.appendChild(el("div",{style:"font-size:11px;color:#94a3b8;margin:2px 0 0 24px"},
+  lightsCard.appendChild(el("div",{style:"font-size:11px;color:var(--ps-muted);margin:2px 0 0 24px"},
     t("Save, then restart Home Assistant for this one to take effect.")));
   const lightsSaveBtn = el("button",{class:"btn inline",style:"margin-top:10px"},t("Save"));
-  const lightsStatus = el("span",{style:"margin-left:10px;color:#94a3b8;font-size:13px"});
+  const lightsStatus = el("span",{style:"margin-left:10px;color:var(--ps-muted);font-size:13px"});
   lightsSaveBtn.addEventListener("click", async ()=>{
     await ctx.actions.settingsSet({ lights_panel_enabled: lightsCb.checked });
     lightsStatus.textContent = lightsCb.checked
@@ -5527,13 +5579,13 @@ function _settingsAtlas(ctx, el){
   // The Atlas's red "Test emergency lighting" button — shown only when the
   // house has emergency lights; this hides it even then (never while a test
   // runs). Saved on its own the moment it changes.
-  const emergRow = el("label",{"data-focus-part":"emergency_button",style:"display:flex;align-items:center;gap:8px;cursor:pointer;min-height:36px;margin-top:14px;padding-top:12px;border-top:1px solid #1e3a2a"});
+  const emergRow = el("label",{"data-focus-part":"emergency_button",style:"display:flex;align-items:center;gap:8px;cursor:pointer;min-height:36px;margin-top:14px;padding-top:12px;border-top:1px solid var(--ps-deep-line)"});
   const emergCb = el("input",{type:"checkbox"});
   emergCb.checked = settings.atlas_emergency_button !== false;
   emergRow.appendChild(emergCb);
-  emergRow.appendChild(el("span",{style:"color:#e2e8f0;font-size:14px"}, t("Show the Test emergency lighting button on the Atlas")));
+  emergRow.appendChild(el("span",{style:"color:var(--ps-text);font-size:14px"}, t("Show the Test emergency lighting button on the Atlas")));
   lightsCard.appendChild(emergRow);
-  const emergNote = el("div",{style:"font-size:11px;color:#94a3b8;margin:2px 0 0 24px"},
+  const emergNote = el("div",{style:"font-size:11px;color:var(--ps-muted);margin:2px 0 0 24px"},
     t("Saves as soon as you tick or untick it. No restart needed."));
   lightsCard.appendChild(emergNote);
   emergCb.addEventListener("change", async ()=>{
@@ -5557,9 +5609,9 @@ function _settingsAtlas(ctx, el){
   const colCb = el("input",{type:"checkbox"});
   colCb.checked = settings.atlas_live_colours === true;
   colRow.appendChild(colCb);
-  colRow.appendChild(el("span",{style:"color:#e2e8f0;font-size:14px"}, t("Draw lit lights in their own colour on the Atlas (a colour bulb's colour, a white bulb's warm or cool)")));
+  colRow.appendChild(el("span",{style:"color:var(--ps-text);font-size:14px"}, t("Draw lit lights in their own colour on the Atlas (a colour bulb's colour, a white bulb's warm or cool)")));
   lightsCard.appendChild(colRow);
-  const colNote = el("div",{style:"font-size:11px;color:#94a3b8;margin:2px 0 0 24px"}, t("Off: lit lights are amber, as always. Showcase always uses their colours."));
+  const colNote = el("div",{style:"font-size:11px;color:var(--ps-muted);margin:2px 0 0 24px"}, t("Off: lit lights are amber, as always. Showcase always uses their colours."));
   lightsCard.appendChild(colNote);
   colCb.addEventListener("change", async ()=>{
     const want = colCb.checked;
@@ -5576,13 +5628,13 @@ function _settingsAtlas(ctx, el){
   // than 6 hours, or a window or cover open in the rain or snow, rings its room
   // in amber (lights_map.js safetyAlerts; a leak, smoke, gas or CO alarm
   // already rings red), and a wall screen names the worst one across its top.
-  const pulseRow = el("label",{"data-focus-part":"alert_pulse",style:"display:flex;align-items:center;gap:8px;cursor:pointer;min-height:36px;margin-top:14px;padding-top:12px;border-top:1px solid #1e3a2a"});
+  const pulseRow = el("label",{"data-focus-part":"alert_pulse",style:"display:flex;align-items:center;gap:8px;cursor:pointer;min-height:36px;margin-top:14px;padding-top:12px;border-top:1px solid var(--ps-deep-line)"});
   const pulseCb = el("input",{type:"checkbox"});
   pulseCb.checked = settings.atlas_alert_pulse === true;
   pulseRow.appendChild(pulseCb);
-  pulseRow.appendChild(el("span",{style:"color:#e2e8f0;font-size:14px"}, t("Alert pulse")));
+  pulseRow.appendChild(el("span",{style:"color:var(--ps-text);font-size:14px"}, t("Alert pulse")));
   lightsCard.appendChild(pulseRow);
-  const pulseNote = el("div",{style:"font-size:11px;color:#94a3b8;margin:2px 0 0 24px"},
+  const pulseNote = el("div",{style:"font-size:11px;color:var(--ps-muted);margin:2px 0 0 24px"},
     t("A door, window, gate or cover left open for more than 6 hours, or a window or cover open while it rains or snows, rings its room in amber. On a wall screen (?kiosk=1) a banner across the top names the worst alert and where it is (“Leak · Laundry”) until it clears. Saves as soon as you tick or untick it."));
   lightsCard.appendChild(pulseNote);
   pulseCb.addEventListener("change", async ()=>{
@@ -5605,9 +5657,9 @@ function _settingsAtlas(ctx, el){
   const alarmCb = el("input",{type:"checkbox"});
   alarmCb.checked = settings.emergency_notify === true;
   alarmRow.appendChild(alarmCb);
-  alarmRow.appendChild(el("span",{style:"color:#e2e8f0;font-size:14px"}, t("Notify when a leak, smoke, gas or CO alarm goes off")));
+  alarmRow.appendChild(el("span",{style:"color:var(--ps-text);font-size:14px"}, t("Notify when a leak, smoke, gas or CO alarm goes off")));
   lightsCard.appendChild(alarmRow);
-  const alarmNote = el("div",{style:"font-size:11px;color:#94a3b8;margin:2px 0 0 24px"},
+  const alarmNote = el("div",{style:"font-size:11px;color:var(--ps-muted);margin:2px 0 0 24px"},
     t("One notification when the alarm goes off and one when it clears (reset in the Atlas, or after 2 days once the sensor reads dry again), never more while it stays on, but one if it is still on after 2 days. It goes where your Follow alerts go. With none set, it goes to the first notification service Home Assistant has, a mail one first; with none in Home Assistant, nothing is sent."));
   lightsCard.appendChild(alarmNote);
   alarmCb.addEventListener("change", async ()=>{
@@ -5645,8 +5697,8 @@ function _settingsAtlas(ctx, el){
     const box = el("div",{style:"margin-top:10px","data-settings":"leak-not-sensors"});
     const row = (eid, why, label, choice) => {
       const r = el("div",{style:"display:flex;align-items:center;gap:8px;min-height:36px","data-leak-sensor":eid,"data-leak-why":why});
-      r.appendChild(el("span",{style:"color:#cbd5e1;font-size:13px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis"}, leakName(eid)));
-      r.appendChild(el("span",{style:"color:#94a3b8;font-size:11px"}, (WHY[why] || (() => t("Counted as a leak sensor by choice")))()));
+      r.appendChild(el("span",{style:"color:var(--ps-text-soft);font-size:13px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis"}, leakName(eid)));
+      r.appendChild(el("span",{style:"color:var(--ps-muted);font-size:11px"}, (WHY[why] || (() => t("Counted as a leak sensor by choice")))()));
       if (admin) {
         const b = el("button",{class:"btn inline"}, label);
         b.addEventListener("click", async ()=>{
@@ -5665,14 +5717,14 @@ function _settingsAtlas(ctx, el){
       return r;
     };
     if (leftOut.length) {
-      box.appendChild(el("div",{style:"color:#e2e8f0;font-size:14px"}, t("Not counted as leak sensors")));
-      box.appendChild(el("div",{style:"font-size:11px;color:#94a3b8;margin:2px 0 4px 0"},
+      box.appendChild(el("div",{style:"color:var(--ps-text);font-size:14px"}, t("Not counted as leak sensors")));
+      box.appendChild(el("div",{style:"font-size:11px;color:var(--ps-muted);margin:2px 0 4px 0"},
         t("When one of these reads wet, the Atlas shows no alarm and no notification goes. An alarm already on stays until it ends or is reset.")));
       for (const [eid, why] of leftOut)
         box.appendChild(why === "not_sensor" ? row(eid, why, t("Count it again"), "auto") : row(eid, why, t("Count it as a leak sensor"), "count"));
     }
     if (anyway.length) {
-      box.appendChild(el("div",{style:"color:#e2e8f0;font-size:14px;margin-top:8px"}, t("Counted as leak sensors by choice")));
+      box.appendChild(el("div",{style:"color:var(--ps-text);font-size:14px;margin-top:8px"}, t("Counted as leak sensors by choice")));
       for (const eid of anyway) box.appendChild(row(eid, "count", t("Back to automatic"), "auto"));
     }
     lightsCard.appendChild(box);
@@ -5686,9 +5738,9 @@ function _settingsAtlas(ctx, el){
   const heatCb = el("input",{type:"checkbox"});
   heatCb.checked = settings.atlas_heatmap_enabled === true;
   heatRow.appendChild(heatCb);
-  heatRow.appendChild(el("span",{style:"color:#e2e8f0;font-size:14px"}, t("Heatmap chip on the Atlas (temperature, humidity, CO\u2082)")));
+  heatRow.appendChild(el("span",{style:"color:var(--ps-text);font-size:14px"}, t("Heatmap chip on the Atlas (temperature, humidity, CO\u2082)")));
   lightsCard.appendChild(heatRow);
-  const heatNote = el("div",{style:"font-size:11px;color:#94a3b8;margin:2px 0 0 24px"},
+  const heatNote = el("div",{style:"font-size:11px;color:var(--ps-muted);margin:2px 0 0 24px"},
     t("Adds a \u2668 chip to the Atlas's layer bar; each room takes its colour from its own sensors only. Off: no chip."));
   lightsCard.appendChild(heatNote);
   heatCb.addEventListener("change", async ()=>{
@@ -5709,8 +5761,8 @@ function _settingsAtlas(ctx, el){
   // and Windows"); Thermostats: the Climate map add-on's (Pro includes it; "Thermostats in climate and air quality");
   // Energy on the map: Energy's, once Energy is on (energy.py). Without its licence a part has no row at all, and
   // whatever is stored is kept for when a key comes back.
-  const partsHead = el("div",{style:"font-size:12px;font-weight:700;color:#e2e8f0;margin-top:14px","data-settings":"atlas-card-parts"}, t("In the room's card"));
-  const partsNote = el("div",{style:"font-size:11px;color:#94a3b8;margin:2px 0 2px"},
+  const partsHead = el("div",{style:"font-size:12px;font-weight:700;color:var(--ps-text);margin-top:14px","data-settings":"atlas-card-parts"}, t("In the room's card"));
+  const partsNote = el("div",{style:"font-size:11px;color:var(--ps-muted);margin:2px 0 2px"},
     t("For the whole house on the classic layout; on the new layout (\u25A6 New layout) and on a wall screen, each screen ticks these in its \u22EF list instead. Off: none."));
   let partsShown = false;
   // adminOnly: an administrator's (ws_settings refuses anyone else): drawn for everyone, greyed with its note for them.
@@ -5726,7 +5778,7 @@ function _settingsAtlas(ctx, el){
     row.appendChild(cb);
     row.appendChild(el("span",{style:"color:" + (locked ? "#64748b" : "#e2e8f0") + ";font-size:14px"}, words));
     lightsCard.appendChild(row);
-    const noteEl = el("div",{style:"font-size:11px;color:#94a3b8;margin:0 0 0 26px"}, locked ? note + " " + t("Only an administrator can change this") : note);
+    const noteEl = el("div",{style:"font-size:11px;color:var(--ps-muted);margin:0 0 0 26px"}, locked ? note + " " + t("Only an administrator can change this") : note);
     lightsCard.appendChild(noteEl);
     cb.addEventListener("change", async ()=>{
       const want = cb.checked;
@@ -5789,8 +5841,8 @@ function _settingsAtlas(ctx, el){
   const ovShown = surfacesForEdition(["overview"], settings).length > 0;
   const ovPro = tierAtLeast(settings.tier, "pro");
   const ovCard = el("div",{class:"card","data-focus-part":"atlas_overview",style:"padding:16px;margin-top:20px"});
-  ovCard.appendChild(el("div",{style:"font-weight:700;font-size:14px;color:#52b788;margin-bottom:6px"},t("\uD83D\uDDFA\uFE0F Overview \u2014 the Atlas as your main map")));
-  ovCard.appendChild(el("div",{style:"font-size:12px;color:#94a3b8;margin-bottom:10px;line-height:1.5"},
+  ovCard.appendChild(el("div",{style:"font-weight:700;font-size:14px;color:var(--ps-text-accent);margin-bottom:6px"},t("\uD83D\uDDFA\uFE0F Overview \u2014 the Atlas as your main map")));
+  ovCard.appendChild(el("div",{style:"font-size:12px;color:var(--ps-muted);margin-bottom:10px;line-height:1.5"},
     t("Overview, the first tab, shows the Atlas (your lights, devices and rooms, and Live Aboard if it's on) instead of the classic map. The classic Overview moves under Live Tracker, which gets a switch between the two.")));
   const ovRow = el("label",{style:"display:flex;align-items:center;gap:8px;cursor:" + (ovPro ? "pointer" : "not-allowed")});
   const ovCb = el("input",{type:"checkbox"});
@@ -5799,7 +5851,7 @@ function _settingsAtlas(ctx, el){
   ovRow.appendChild(ovCb);
   ovRow.appendChild(el("span",{style:"color:" + (ovPro ? "#e2e8f0" : "#64748b") + ";font-size:14px"}, t("Show the Atlas as Overview")));
   ovCard.appendChild(ovRow);
-  const ovNote = el("div",{style:"font-size:11px;color:#94a3b8;margin:2px 0 0 24px"},
+  const ovNote = el("div",{style:"font-size:11px;color:var(--ps-muted);margin:2px 0 0 24px"},
     ovPro ? t("Saves right away.") : t("PadSpan Pro (Settings \u2192 PadSpan licence)."));
   ovCard.appendChild(ovNote);
   ovCb.addEventListener("change", async ()=>{
@@ -5828,8 +5880,8 @@ function _settingsAtlas(ctx, el){
 // changes. The always-on list is in the Energy view, beside the devices it lists.
 function _atlasEnergySection(ctx, el, settings){
   const card = el("div",{class:"card","data-focus-part":"energy",style:"padding:16px;margin-top:20px"});
-  card.appendChild(el("div",{style:"font-weight:700;font-size:14px;color:#fbbf24;margin-bottom:6px"},t("⚡ Energy")));
-  card.appendChild(el("div",{style:"font-size:12px;color:#94a3b8;margin-bottom:10px;line-height:1.5"},
+  card.appendChild(el("div",{style:"font-weight:700;font-size:14px;color:var(--ps-text-warn);margin-bottom:6px"},t("⚡ Energy")));
+  card.appendChild(el("div",{style:"font-size:12px;color:var(--ps-muted);margin-bottom:10px;line-height:1.5"},
     t("Each room's power on the Atlas and in its card, the watts in rooms nobody is in, and standby while everyone is out, from Home Assistant's own Energy setup. It works without Bluetooth receivers. Off by default.")));
   const admin = !!(ctx.hass && ctx.hass.user && ctx.hass.user.is_admin);
   const save = async (key, want, cb, noteEl) => {
@@ -5852,7 +5904,7 @@ function _atlasEnergySection(ctx, el, settings){
     r.appendChild(cb);
     r.appendChild(el("span",{style:"color:" + (admin ? "#e2e8f0" : "#64748b") + ";font-size:14px"}, words));
     card.appendChild(r);
-    const noteEl = el("div",{style:"font-size:11px;color:#94a3b8;margin:2px 0 0 24px"}, admin ? note : note + " " + t("Only an administrator can change this"));
+    const noteEl = el("div",{style:"font-size:11px;color:var(--ps-muted);margin:2px 0 0 24px"}, admin ? note : note + " " + t("Only an administrator can change this"));
     card.appendChild(noteEl);
     cb.addEventListener("change", ()=>save(key, cb.checked, cb, noteEl));
   };
@@ -5880,7 +5932,7 @@ function _atlasEnergySection(ctx, el, settings){
   const go = el("button",{class:"btn inline",style:"margin-top:12px","data-goto":"energy"}, t("Open the Energy view"));
   go.addEventListener("click", ()=>{ if (ctx.actions.showView) ctx.actions.showView("energy"); });
   card.appendChild(go);
-  card.appendChild(el("div",{style:"font-size:11px;color:#94a3b8;margin-top:6px"},
+  card.appendChild(el("div",{style:"font-size:11px;color:var(--ps-muted);margin-top:6px"},
     t("The devices you expect to run all the time are picked in the Energy view.")));
   return card;
 }

@@ -125,8 +125,8 @@ def test_the_two_floor_run_takes_the_paths_it_is_there_for(runs) -> None:
     assert any_obj(lambda k, r, s: (s.get("_spatial_position") or {}).get("_held_polls", 0) > 0)
     assert any_obj(lambda k, r, s: (s.get("_last_candidate") or {}).get("source") == "rssi")
     assert any_obj(lambda k, r, s: "x_frac" in (s.get("_spatial_position") or {}))
-    # A tag's own reference power, a clear move, a short gap that keeps the room.
-    assert any_obj(lambda k, r, s: r.get("tx_power") == -62)
+    # A tag's own transmit power (TX Power Level, tx_strength.py), a clear move, a short gap that keeps the room.
+    assert any_obj(lambda k, r, s: r.get("tx_power") == -9)
     assert any_obj(lambda k, r, s: "_clear_run" in s)
     assert any_obj(lambda k, r, s: "_room_before_gap" in s)
     # Nobody's device listed as it is; one kept through the grace and marked

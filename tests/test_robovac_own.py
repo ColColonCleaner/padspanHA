@@ -56,7 +56,7 @@ def test_the_parts_are_optional_and_come_right_after_the_robot_s_controls():
     i = card.index('if (has("home")) row.append(button(t("Dock")')
     j = card.index("const pr = presetsToStart();")
     k = card.index(hook)
-    w = card.index("if (wall) return;\n    sheet.appendChild(mk(\"div\", `${C.h};font-size:15px;color:#5eead4;margin-top:20px`, t(\"Setup and results\")));")
+    w = card.index("if (wall) return;\n    sheet.appendChild(mk(\"div\", `${C.h};font-size:15px;color:var(--ps-text-teal);margin-top:20px`, t(\"Setup and results\")));")
     assert i < j < k < w
     assert card.count("if (wall) return;") == 1
     assert "if (rooms) st.floorMap = (s && s.floor_map) || null;" in card

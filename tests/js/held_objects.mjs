@@ -72,7 +72,9 @@ function makeCtx(model, extra = {}, answer = ANSWER) {
   };
   const helpers = new Proxy({ el, esc, helpBtn: () => el("button", {}, "?"), radioShortId: () => "", isScanner: () => false,
     roomColor: () => "#fff", pill: (t) => el("span", {}, String(t ?? "")), HELP: {},
-    awayTimeoutS: () => 300, isAway: (o, s) => typeof o.age_s === "number" && o.age_s > s },
+    awayTimeoutS: () => 300, isAway: (o, s) => typeof o.age_s === "number" && o.age_s > s,
+    // The panel's one name for a device (panel.js helpers.nameOf): a label that is not the key, else the key.
+    nameOf: (k, lab = "") => (lab && String(lab).toUpperCase() !== String(k).toUpperCase() ? lab : k) },
     { get: (t, k) => k in t ? t[k] : recorder() });
   const actions = new Proxy({
     followedHas: () => false, renderRooms: () => { log.renders++; }, settingsSet: async () => ({}),

@@ -75,14 +75,14 @@ check("lapsed beats tier: a lapsed pro key is not treated as pro",
 {
   const LAPSED = { tier: "free", pro_has_key: true, pro_active: false };
   const BEFORE = {
-    free: "What a licence adds, in case you have never hit it: light placement, which puts every light exactly where it hangs instead of clustered in the middle of its room; the 3D house (Live Aboard); the wall screen; and Forensics, which answers which Bluetooth devices were near a scanner in any time window. ",
-    bright: "Your key covers the lighting half. PadSpan Pro adds the 3D house (Live Aboard), the wall screen and Forensics — which Bluetooth devices were near a given scanner in any time window, with dwell time and CSV export. ",
+    free: "What a licence adds, in case you have never hit it: light placement, which puts every light exactly where it hangs instead of clustered in the middle of its room; the 3D house (Live Aboard); the wall screen; and Forensics, which answers which Bluetooth devices were near a receiver in any time window. ",
+    bright: "Your key covers the lighting half. PadSpan Pro adds the 3D house (Live Aboard), the wall screen and Forensics — which Bluetooth devices were near a given receiver in any time window, with dwell time and CSV export. ",
     lapsed: "Your licence has lapsed, so light placement is read-only, Forensics has stopped recording (what it recorded stays searchable for its retention period), and the 3D house, the wall screen, Locate and Busy Times are off. Everything you set up is still here and comes back as you left it when you renew. ",
     lapsedBright: "Your licence has lapsed, so light placement is read-only and the 3D house and the wall screen are off. Everything you set up is still here and comes back as you left it when you renew. ",
   };
   const FROM = {
-    free: "What a licence adds, in case you have never hit it: each light's shape, size and Showcase look (placing it is free); the 3D editor, Furnish and people in the 3D house; the wall screen's night dimming; and Forensics, which answers which Bluetooth devices were near a scanner in any time window. ",
-    bright: "Your key covers the lights' looks. PadSpan Pro adds the 3D editor, Furnish and people in the 3D house, the wall screen's night dimming and burn-in protection, and Forensics — which Bluetooth devices were near a given scanner in any time window, with dwell time and CSV export. ",
+    free: "What a licence adds, in case you have never hit it: each light's shape, size and Showcase look (placing it is free); the 3D editor, Furnish and people in the 3D house; the wall screen's night dimming; and Forensics, which answers which Bluetooth devices were near a receiver in any time window. ",
+    bright: "Your key covers the lights' looks. PadSpan Pro adds the 3D editor, Furnish and people in the 3D house, the wall screen's night dimming and burn-in protection, and Forensics — which Bluetooth devices were near a given receiver in any time window, with dwell time and CSV export. ",
     lapsed: "Your licence has lapsed, so fixture shapes, Showcase, the 3D editor, Furnish, people in 3D, the wall's night dimming, Locate and Busy Times are off, and Forensics has stopped recording (what it recorded stays searchable for its retention period). Everything you set up is still here and comes back as you left it when you renew. ",
     lapsedBright: "Your licence has lapsed, so fixture shapes, Showcase, the 3D editor, Furnish and the wall's night dimming are off; lights stay where you placed them. Everything you set up is still here and comes back as you left it when you renew. ",
   };

@@ -45,16 +45,11 @@ export const GROUND_FLOOR_M = 0.6;   // a floor this near the ground stands on i
 // The usage report's words are live_aboard_house.js WALK_WAYS (house3d_walk:<way>).
 
 const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
-const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+// The shared plan geometry (views/geom.js, T0389 Plan step 4).
+const GEOM = await import(`./geom.js${new URL(import.meta.url).search}`);
+const clamp = GEOM.clamp;
 
-export function inPoly(x, y, P){
-  let c = false;
-  for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
-    const a = P[i], b = P[j];
-    if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c;
-  }
-  return c;
-}
+export const inPoly = GEOM.inPoly;
 /** [distance from (x, y) to the segment a-b, where along it (0..1)]. */
 export function segDist(x, y, ax, ay, bx, by){
   const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy;
@@ -308,11 +303,11 @@ export const WALK_CSS = `.la3d.la3d-walking > :not(canvas):not(style):not(.la3d-
 .la3d.la3d-walking .la3d-walkui{display:block}
 .la3d-walkui button{pointer-events:auto}
 .la3d-walkstop{all:unset;box-sizing:border-box;position:absolute;right:12px;top:12px;padding:9px 16px;border-radius:999px;cursor:pointer;
-  font:700 14px/1.2 system-ui,"Segoe UI",Roboto,sans-serif;color:#e2e8f0;background:rgba(6,14,9,.86);border:1px solid rgba(120,190,155,.4);
+  font:700 14px/1.2 system-ui,"Segoe UI",Roboto,sans-serif;color:var(--ps-text);background:rgba(6,14,9,.86);border:1px solid rgba(120,190,155,.4);
   box-shadow:0 4px 14px rgba(0,0,0,.35);min-height:44px}
-.la3d-walkstop:hover,.la3d-walkstop:focus-visible{border-color:#52b788;background:rgba(20,48,34,.92)}
+.la3d-walkstop:hover,.la3d-walkstop:focus-visible{border-color:var(--ps-accent-line);background:rgba(20,48,34,.92)}
 .la3d-walktip{position:absolute;left:50%;top:12px;transform:translateX(-50%);max-width:calc(100% - 220px);padding:5px 12px;border-radius:999px;
-  background:rgba(6,14,9,.6);color:#cbd5e1;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  background:rgba(6,14,9,.6);color:var(--ps-text-soft);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .la3d.la3d-narrow .la3d-walktip{left:12px;transform:none;max-width:calc(100% - 190px)}
 .la3d-walkstick{position:absolute;left:24px;bottom:24px;width:132px;height:132px;border-radius:50%;box-sizing:border-box;pointer-events:auto;
   touch-action:none;background:rgba(6,14,9,.42);border:2px solid rgba(203,213,225,.45);display:none}

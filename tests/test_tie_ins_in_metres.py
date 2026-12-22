@@ -160,7 +160,7 @@ async def test_the_step_runs_before_the_conversion_deletes_the_frame() -> None:
 
 
 @pytest.mark.asyncio
-async def test_the_panel_measures_a_conflict_in_metres() -> None:
+async def test_the_panel_measures_a_conflict_in_metres(tmp_path) -> None:
     """The comparison, in the panel, on the converted tie-in.
 
     The old blend could not see a mirror or a lean at all — neither is in any
@@ -194,7 +194,7 @@ async def test_the_panel_measures_a_conflict_in_metres() -> None:
         ("nudged 0.4 m", {**square, "origin_x_m": 0.4}, 0.4),
     ]
     script = (
-        "import { mapFracToMetres } from './stack_transform.js';\n"
+        "import { mapFracToMetres } from " + json.dumps((views / "stack_transform.js").as_uri()) + ";\n"
         + body
         + "\nconst out = [];\n"
         + "for (const [name, b, want] of " + json.dumps(
@@ -202,13 +202,12 @@ async def test_the_panel_measures_a_conflict_in_metres() -> None:
         + "  out.push([name, _placementGapM(" + json.dumps(square) + ", b), want]);\n"
         + "}\nconsole.log(JSON.stringify(out));\n"
     )
-    tmp = views / "_tiein_gap_probe.mjs"
+    # The probe goes to the test's own folder and imports stack_transform.js by its file URL. Written into views/,
+    # it showed in test_bright_build's check that the working tree is untouched, under parallel workers (T0389).
+    tmp = tmp_path / "_tiein_gap_probe.mjs"
     tmp.write_text(script, encoding="utf-8")
-    try:
-        res = subprocess.run([node, str(tmp)], capture_output=True, text=True,
-                             encoding="utf-8", timeout=60)
-    finally:
-        tmp.unlink(missing_ok=True)
+    res = subprocess.run([node, str(tmp)], capture_output=True, text=True,
+                         encoding="utf-8", timeout=60)
     assert res.returncode == 0, res.stderr[-2000:]
     got = json.loads(res.stdout.strip().splitlines()[-1])
 

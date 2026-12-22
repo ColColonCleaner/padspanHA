@@ -26,6 +26,8 @@ import { install } from "./dom_shim.mjs";
 const WWW = process.argv[2];
 if (!WWW) { console.error("usage: robovac_card.mjs <www/padspan-ha dir>"); process.exit(2); }
 install(globalThis);
+// A host with no ask: the card asks in the box over the page (views/ask.js), answered as the confirm stubs say (T0389).
+(await import("./overlay_answers.mjs")).answerOverlayAsks();
 globalThis.CustomEvent = class { constructor(type, o) { this.type = type; Object.assign(this, o || {}); } };
 
 const failures = [];
@@ -1182,7 +1184,7 @@ const replay = (first, next) => { let n = 0; return () => (n++ === 0 ? first : n
   await tick(); await tick();
   await press(btn("Den"));
   check("presets-start", btn("Full house").style.getPropertyValue("border") === "2px solid #52b788"
-    && btn("Full house").style.getPropertyValue("background") !== "#2d6a4f" && btn("✓ Den").style.getPropertyValue("background") === "#2d6a4f",
+    && btn("Full house").style.getPropertyValue("background") !== "var(--ps-pine)" && btn("✓ Den").style.getPropertyValue("background") === "var(--ps-pine)",
     [btn("Full house").style.cssText, btn("✓ Den").style.cssText]);
   RC.closeRobovacCard();
   // A start on its way: every start button greyed, so a draw meanwhile (a room tapped) never brings back a live Go or

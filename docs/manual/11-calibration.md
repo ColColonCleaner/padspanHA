@@ -132,7 +132,7 @@ button at the top of any other Calibration tab, or from Setup's Calibrate step.
 ### Picking the spots yourself: Pin & Listen
 
 On the **Pin & Listen** tab, tap the plan where you are standing, choose **Start Collecting**, and
-stand still until the time is up. Then **Save Point** keeps it, or **Discard**. **Stop & Discard**
+stand still until the time is up. Then **Save Point** keeps it, or **Discard changes**. **Stop & discard changes**
 cancels a collection. **Roam** is the same collecting with PadSpan picking the spot, as in guided
 step 3.
 
@@ -240,11 +240,11 @@ calibration point is ever changed by it.
   is a distance, not a percentage, and it reads better than real life.
 - **Per-Room Accuracy**, with the room each is most often **Confused With**.
 - **Receiver Coverage**: how strongly each receiver hears your points.
-- Every calibration point, each with its own Delete. Points marked **taken with other receivers** are
+- Every calibration point, each with its own **Erase point**. Points marked **taken with other receivers** are
   from a time when a good part of the receivers were different ones. It is only said: PadSpan uses
   them as before.
 - **Export JSON** saves all your points to a file. **Import** reads one back, skipping points you
-  already have. **Clear All** deletes every point in the house after one more confirmation. It can't
+  already have. **Erase all points** erases every point in the house after one more confirmation. It can't
   be undone: export first.
 
 ## Accuracy by spot
@@ -278,7 +278,7 @@ Once you have calibration points, Setup's **Place receivers and set their height
 > best are there.
 
 - **Use Dining Room** gives the receiver's device that area in Home Assistant, as the Overview's
-  **View radios list → Assign** does.
+  **View receivers list → Assign** does.
 - **Keep Kitchen** leaves it, and the suggestion isn't shown again until the page is loaded again.
 
 PadSpan suggests this only when it is fairly sure: the receiver heard at least 3 points, at least

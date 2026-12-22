@@ -51,7 +51,9 @@ const SCREEN_ON = "#9cc2ff", SCREEN_IDLE = "#3b5878", WARM = "#ff5a1f", CHARGE =
 const BADGE = { w: 0.46, h: 0.15, up: 0.16 };     // the "Unlinked" badge (m) and its height over the piece
 
 const word = (v) => String(v === undefined || v === null ? "" : v).trim().toLowerCase().replace(/[\s-]+/g, "_");
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+// The shared plan geometry (views/geom.js, T0389 Plan step 4).
+const GEOM = await import(`./geom.js${new URL(import.meta.url).search}`);
+const clamp = GEOM.clamp;
 const fin = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
 // What a state's word means, kind by kind.

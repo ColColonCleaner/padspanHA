@@ -205,13 +205,16 @@ Assistant room.</li>
 <p>Use <b>Add</b> in this list. The step's own text says you can double-click the map, and <b>Add Receiver</b>
 does the same, but those make a blank "Receiver N" tied to no real receiver, and <b>Put it on the
 map</b> leaves it out.</p>
+<p><b>Once a receiver is on the map of your house</b>, its pin on a plan is locked. Move it in
+<b>Mapping → Layout</b>, or in Calibration's first step, <b>Check receiver positions</b>. The pin on each
+plan follows.</p>
 <p><b>Or let PadSpan do it.</b> <b>Put my receivers in their rooms</b> puts each receiver whose room has an
 outline in the middle of that room, on the map of your house. It says what it placed, what it
 couldn't, and why. <b>Undo the … placed last</b> takes them back. Drag each one to where it is mounted
 later, in Calibration's first step, <b>Check receiver positions</b>.</p>
 <p><b>A receiver with no room.</b> Where a receiver has no Home Assistant area, this step lists it with a
 room list and <b>Set room</b>, the room its name points to already chosen. That gives the receiver's
-device the area in Home Assistant, as the Overview's <b>View radios list → Assign</b> does.</p>
+device the area in Home Assistant, as the Overview's <b>View receivers list → Assign</b> does.</p>
 <p><b>A receiver in the wrong room.</b> Once you have calibration points, this step can say <b>Signals say
 Kitchen Proxy is in Dining Room, not Kitchen: 4 of the 5 calibration points it hears best are
 there.</b> Choose <b>Use Dining Room</b> to change its area, or <b>Keep Kitchen</b> to leave it. See
@@ -252,8 +255,8 @@ Companion-app phone you pressed Track for.</p>
 <ul>
 <li><b>I have an Android phone</b>: in the Companion app, open
 <b>Settings → Companion app → Manage sensors → BLE Transmitter</b>, switch it on, set <b>Transmit power</b> to <b>High</b> and <b>Advertise mode</b> to
-<b>Low latency</b>. Then <b>Track it on the Overview →</b> opens the <b>Track Your Phone</b> card: choose
-<b>Track this phone</b> (in Basic, <b>Track</b>).</li>
+<b>Low latency</b>. Then the <b>Track it in Settings</b> button opens the <b>Phone Tracking</b> card:
+choose <b>Track this phone</b>.</li>
 <li><b>I have an iPhone</b>: the steps to get its IRK, add it to Home Assistant's Private BLE Device, and
 check it: paste it and choose <b>Check</b>, and PadSpan says how many of the rotating addresses it
 hears now are this iPhone.</li>
@@ -264,7 +267,7 @@ open, whatever the switches say, from <b>Setup</b> on the iPhone's row on the Ov
 <b>Track Your Phone</b> card.</li>
 </ul>
 <p>On an older install with both phone switches off (<b>Phone Setup Wizard</b> and <b>iPhone Setup Path</b>,
-in <b>Settings → Features</b>), the step opens the Overview's <b>Track Your Phone</b> card instead.
+in <b>Settings → Features</b>), the step opens <b>Settings → Phone Tracking</b> instead.
 <a href="/guides/phone-room-presence/">Which room is my phone in?</a> has every step,
 with pictures.</p>
 <h2 id="step-7-calibrate">Step 7. Calibrate</h2>

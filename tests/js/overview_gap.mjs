@@ -176,7 +176,8 @@ try {
     ["basement", "main", "upper"].every(f => near(again.floors[f][0], off.floors[f][0]) && near(again.floors[f][1], off.floors[f][1])),
     { again, off });
 
-  // The 2026-12-13 cleanup: the counts' own row, Positioning Diagnostics beside People in building, the Mode line on
+  // The 2026-12-13 cleanup: the counts' own row, Positioning Diagnostics beside People in building (Track Your Phone left
+  // the Overview for Settings, views/phone_card.js), the Mode line on
   // the title row, and Fit to screen setting Gap and L/R to what atlas_fit.bestLayout picks for the map's width and
   // the screen's height under the map's top.
   const m2 = await mount();
@@ -185,8 +186,8 @@ try {
   check("cleanup: the counts are their own row of ov-kpi cards, no .kpi", !!stats && m2.made.filter(n => n.className === "ov-kpi").length >= 3
     && !m2.made.some(n => n.className === "kpi"), stats && stats.className);
   const side = m2.made.find(n => attr(n, "data-ov-side"));
-  check("cleanup: Positioning Diagnostics over Track Your Phone, beside People in building",
-    !!side && /Positioning Diagnostics/.test(side.textContent) && /Track Your Phone/.test(side.textContent)
+  check("cleanup: Positioning Diagnostics beside People in building",
+    !!side && /Positioning Diagnostics/.test(side.textContent)
     && /People in building/.test(side.parentNode.textContent) && side.parentNode.className === "grid-2", side && side.textContent.slice(0, 120));
   const mode = m2.made.find(n => attr(n, "data-ov-mode"));
   check("cleanup: the Mode line on the title row at 11 px", !!mode && /font-size:11px/.test(mode.getAttribute("style"))

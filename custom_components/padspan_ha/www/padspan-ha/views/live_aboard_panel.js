@@ -64,14 +64,9 @@ export function idleMsOf(v){
   return Number.isFinite(n) && n > 0 ? Math.round(n * 1000) : 0;
 }
 
-const inPoly = (x, y, P) => {
-  let c = false;
-  for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
-    const a = P[i], b = P[j];
-    if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c;
-  }
-  return c;
-};
+// The shared plan geometry (views/geom.js, T0389 Plan step 4).
+const GEOM = await import(`./geom.js${new URL(import.meta.url).search}`);
+const inPoly = GEOM.inPoly;
 const middle = (P) => [P.reduce((a, p) => a + p[0], 0) / P.length, P.reduce((a, p) => a + p[1], 0) / P.length];
 
 /**
@@ -141,7 +136,7 @@ const CSS = `
   border:1px solid rgba(120,190,155,.26);box-shadow:0 4px 14px rgba(0,0,0,.35);color:rgba(226,240,232,.75);
   font:600 13px/1.2 system-ui,"Segoe UI",Roboto,sans-serif;white-space:nowrap}
 .la3d-pchip[hidden]{display:none}
-.la3d-pchip button{all:unset;box-sizing:border-box;cursor:pointer;padding:4px 7px;border-radius:999px;font-weight:800;color:#7dd3fc}
+.la3d-pchip button{all:unset;box-sizing:border-box;cursor:pointer;padding:4px 7px;border-radius:999px;font-weight:800;color:var(--ps-text-sky)}
 .la3d-pchip button:hover,.la3d-pchip button:focus-visible{background:rgba(255,255,255,.1)}
 .la3d-pchip .la3d-pstop{color:rgba(226,240,232,.75);font-weight:700}
 .la3d.la3d-narrow .la3d-pchip{padding:2px 2px 2px 9px;font-size:12px}
@@ -149,7 +144,7 @@ const CSS = `
 .la3d-menu button:disabled{cursor:default;opacity:.6}
 .la3d-tagcard .la3d-cbtns{display:flex;gap:6px;margin-top:7px}
 .la3d-tagcard .la3d-cbtns button{all:unset;box-sizing:border-box;cursor:pointer;padding:5px 12px;border-radius:8px;font-weight:700;
-  background:rgba(82,183,136,.2);border:1px solid rgba(82,183,136,.45);color:#e2e8f0}
+  background:rgba(82,183,136,.2);border:1px solid rgba(82,183,136,.45);color:var(--ps-text)}
 .la3d-tagcard .la3d-cbtns button:hover,.la3d-tagcard .la3d-cbtns button:focus-visible{background:rgba(82,183,136,.32)}`;
 
 /**
@@ -400,10 +395,10 @@ export function createPanel(v){
     if (!s) return out;
     const h = host(), may = h.admin === true && typeof h.saveSetting === "function";
     out.push(null);
-    for (const [key, words] of [["atlas_3d_people", t("Show people")], ["atlas_3d_tags", t("Show tags & scanners")]]) {
+    for (const [key, words] of [["atlas_3d_people", t("Show people")], ["atlas_3d_tags", t("Show tags & receivers")]]) {
       const on = s[key] === true;
       out.push({ text: `${words}: ${on ? t("On") : t("Off")}`, on, disabled: !may,
-                 title: may ? (key === "atlas_3d_people" ? (on ? t("Turn show people off (Settings \u2192 Atlas shows it; this is its switch while Live Aboard is on)") : t("Turn show people on (Settings \u2192 Atlas shows it; this is its switch while Live Aboard is on)")) : (on ? t("Turn show tags & scanners off (Settings \u2192 Atlas shows it; this is its switch while Live Aboard is on)") : t("Turn show tags & scanners on (Settings \u2192 Atlas shows it; this is its switch while Live Aboard is on)"))) : t("Only an administrator can change this"),
+                 title: may ? (key === "atlas_3d_people" ? (on ? t("Turn show people off (Settings \u2192 Atlas shows it; this is its switch while Live Aboard is on)") : t("Turn show people on (Settings \u2192 Atlas shows it; this is its switch while Live Aboard is on)")) : (on ? t("Turn show tags & receivers off (Settings \u2192 Atlas shows it; this is its switch while Live Aboard is on)") : t("Turn show tags & receivers on (Settings \u2192 Atlas shows it; this is its switch while Live Aboard is on)"))) : t("Only an administrator can change this"),
                  act: () => { if (may) Promise.resolve().then(() => h.saveSetting(key, !on)).catch(e => v.toast(t("Could not save: {why}", { why: errorText(e) }))); } });
     }
     return out;

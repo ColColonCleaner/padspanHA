@@ -260,6 +260,17 @@ async def ws_fabric_light_remove(hass: HomeAssistant, connection, msg) -> None:
     connection.send_result(msg["id"], {"ok": True, "entity_id": eid})
 
 
+_RECEIVER_LOCKED = "This beacon is a receiver's own, pinned at its receiver. Move the receiver instead. Nothing was changed."
+
+
+def _receiver_locked(mdl, keys) -> str | None:
+    """The first of these keys whose stored pin PadSpan keeps at a receiver (receiver_beacons.is_receiver_pin), or
+    None. Such a pin follows its receiver alone (model_store.async_sync_receiver_beacon_pins), so no edit reaches it."""
+    from .receiver_beacons import is_receiver_pin  # noqa: PLC0415
+    stored = mdl.beacon_positions_m() or {}
+    return next((str(k) for k in keys if is_receiver_pin(stored.get(str(k)))), None)
+
+
 @websocket_api.websocket_command(
     {
         "type": "padspan_ha/fabric_beacon_position_set",
@@ -288,6 +299,10 @@ async def ws_fabric_beacon_position_set(hass: HomeAssistant, connection, msg) ->
         return
     if not _height_ok(msg.get("z_m")):
         connection.send_error(msg["id"], "invalid", _HEIGHT_MSG)
+        return
+    from .receiver_beacons import RECEIVER_PIN_KIND  # noqa: PLC0415
+    if _receiver_locked(mdl, [key]) or (msg.get("kind") or "").strip() == RECEIVER_PIN_KIND:
+        connection.send_error(msg["id"], "locked", _RECEIVER_LOCKED)
         return
     fl = (msg.get("floor_id") or "").strip() or DEFAULT_FLOOR_ID
     x_m, y_m = float(msg["x_m"]), float(msg["y_m"])
@@ -321,6 +336,9 @@ async def ws_fabric_beacon_height_set(hass: HomeAssistant, connection, msg) -> N
     mdl = hass.data.get(DOMAIN, {}).get(DATA_MODEL)
     if not mdl:
         connection.send_error(msg["id"], "no_model", NOT_LOADED_MESSAGE)
+        return
+    if _receiver_locked(mdl, heights):
+        connection.send_error(msg["id"], "locked", _RECEIVER_LOCKED)
         return
     missing = await mdl.async_set_beacon_heights(heights)
     if missing:
@@ -360,6 +378,9 @@ async def ws_fabric_beacon_remove(hass: HomeAssistant, connection, msg) -> None:
     key = (msg.get("key") or "").strip()
     if not key:
         connection.send_error(msg["id"], "invalid", "Pick a beacon first.")
+        return
+    if _receiver_locked(mdl, [key]):
+        connection.send_error(msg["id"], "locked", _RECEIVER_LOCKED)
         return
     was_pinned = key in (mdl.beacon_positions_m() or {})
     await mdl.async_remove_beacon_position_m(key)
@@ -524,7 +545,31 @@ async def ws_fabric_scanner_position_set(hass: HomeAssistant, connection, msg) -
         float(msg.get("z_m", 2.4)),
         (msg.get("floor_id") or "").strip() or DEFAULT_FLOOR_ID,
     )
+    await _redraw_plan_pins(hass, mdl)
     connection.send_result(msg["id"], {"ok": True, "source": source})
+
+
+async def _redraw_plan_pins(hass: HomeAssistant, mdl: Any) -> None:
+    """Redraw each placed plan's pins from the metres, after a receiver's metres change (T0389).
+
+    A plan keeps its own pins in padspan_ha.maps: Calibration → Tune starts its draft from them, and Put it on the
+    map, the setup counts and the AI plan tools read them. model_store.async_rederive_map_fracs redrew them only when
+    a plan's placement changed, so a move in Mapping → Layout left them behind, and a later Tune save could write
+    the old place back. Display only, as that function is: nothing here writes the metres or a room outline.
+    """
+    ms = hass.data.get(DOMAIN, {}).get(DATA_MAPS)
+    if ms is None or mdl is None:
+        return
+    try:
+        changed = 0
+        for m in ms.data.get("maps", []):
+            if isinstance(m, dict) and m.get("id") and mdl.map_transform(m["id"]):
+                changed += await mdl.async_rederive_map_fracs(m["id"], m)
+        if changed:
+            await ms.store.async_save(ms.data)
+    except Exception as err:
+        _quiet_error("ws_fabric:redraw_plan_pins")
+        _LOGGER.debug("Plan pins not redrawn from metres: %s", err)
 
 
 def plan_rooms_m(maps_list: list[dict], mdl: Any) -> tuple[dict[str, dict], dict[str, str], dict[str, dict[str, dict]]]:
@@ -658,6 +703,7 @@ async def ws_receivers_to_rooms(hass: HomeAssistant, connection, msg) -> None:
             connection.send_error(msg["id"], "backup_failed", "The safety backup couldn't be made, so no receiver was moved.")
             return
         await fab.async_spatial_update(set_scanners=pos, op="receivers_to_rooms")
+        await _redraw_plan_pins(hass, mdl)
         _invalidate_snapshot_cache(hass)
         await async_mark(hass, "receivers_placed", placed={s: [p["x_m"], p["y_m"], p["z_m"], p["floor_id"]] for s, p in pos.items()})
     _bump(hass, "setup_receivers_rooms:pressed")
@@ -987,27 +1033,6 @@ async def ws_fabric_rooms_reconcile(hass: HomeAssistant, connection, msg) -> Non
         "floor_id": fl, "fixed": fixed, "failed": failed,
         "eligible": [r["room"] for r in eligible],
     })
-
-
-@websocket_api.websocket_command(
-    {
-        "type": "padspan_ha/fabric_floor_finalize",
-        "floor_id": id_text,
-        "committed": bool,
-    }
-)
-@websocket_api.require_admin
-@websocket_api.async_response
-async def ws_fabric_floor_finalize(hass: HomeAssistant, connection, msg) -> None:
-    """Finalize (lock) or unlock a floor's fabric. Flips only the flag."""
-    fab = hass.data.get(DOMAIN, {}).get(DATA_FABRIC)
-    if not fab:
-        connection.send_error(msg["id"], "no_fabric", NOT_LOADED_MESSAGE)
-        return
-    res = await fab.async_set_floor_committed(
-        msg.get("floor_id") or DEFAULT_FLOOR_ID, bool(msg.get("committed"))
-    )
-    connection.send_result(msg["id"], res)
 
 
 @websocket_api.websocket_command(
@@ -1448,7 +1473,7 @@ async def ws_fabric_health(hass: HomeAssistant, connection, msg) -> None:
                     _by_floor.setdefault(str(_geo.get("floor_id", "?")), []).append(_bb)
         for _fl, _bbs in _by_floor.items():
             _clusters = _cluster_count(_bbs)
-            _entry = fabric_floors.setdefault(_fl, {"committed": False, "committed_at": None, "rooms": len(_bbs)})
+            _entry = fabric_floors.setdefault(_fl, {"rooms": len(_bbs)})
             _entry["clusters"] = _clusters
             _entry["bbox_w_m"] = round(max(b[2] for b in _bbs) - min(b[0] for b in _bbs), 1)
             _entry["bbox_h_m"] = round(max(b[3] for b in _bbs) - min(b[1] for b in _bbs), 1)

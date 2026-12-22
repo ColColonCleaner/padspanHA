@@ -7,7 +7,10 @@
 binary_sensor.padspan_<sub-zone>_occupied, one per sub-zone (subzones.py):
 none unless sub-zones are switched on and one has been added.
 binary_sensor.padspan_vacation_mode: on while Vacation Mode runs, for
-automations (an alarm armed with it, a notice of your own)."""
+automations (an alarm armed with it, a notice of your own).
+binary_sensor.padspan_capture_recording: on while an RSSI capture records.
+Vacation Mode, Guest home and Capture recording sit on the PadSpan device
+(instance.py)."""
 from __future__ import annotations
 
 from homeassistant.components.binary_sensor import BinarySensorDeviceClass, BinarySensorEntity
@@ -16,6 +19,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
+from .instance import capture_recording, instance_device_info
 from .subzones import SubzoneEntityMixin, async_setup_entities
 from .quiet_errors import note as _quiet_error
 
@@ -27,7 +31,7 @@ async def async_setup_entry(
 ) -> None:
     """Set up PadSpan binary sensors. Entities are added dynamically by the presence coordinator."""
     await async_setup_entities(hass, entry, async_add_entities, PadSpanSubzoneOccupied)
-    async_add_entities([PadSpanVacationMode(hass, entry)])
+    async_add_entities([PadSpanVacationMode(hass, entry), PadSpanCaptureRecording(hass, entry)])
     # binary_sensor.padspan_guest_home: added the first time guest tags are on
     # (a house that never turns them on never gets the entity).
     added: list[bool] = []
@@ -81,6 +85,7 @@ class PadSpanVacationMode(BinarySensorEntity):
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
         self.hass = hass
         self._attr_unique_id = f"{entry.entry_id}_vacation_mode"
+        self._attr_device_info = instance_device_info(entry)
 
     async def async_added_to_hass(self) -> None:
         from homeassistant.helpers.dispatcher import async_dispatcher_connect  # noqa: PLC0415
@@ -102,6 +107,25 @@ class PadSpanVacationMode(BinarySensorEntity):
         return status_attributes(self.hass, self._data())
 
 
+class PadSpanCaptureRecording(BinarySensorEntity):
+    """On while an RSSI capture records, on the PadSpan device. The capture store sends no signal at a start or a
+    stop, so Home Assistant polls the in-memory flag at the platform's interval (30 s)."""
+
+    _attr_has_entity_name = True
+    _attr_should_poll = True
+    _attr_icon = "mdi:record-rec"
+    _attr_name = "Capture recording"
+
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
+        self.hass = hass
+        self._attr_unique_id = f"{entry.entry_id}_capture_recording"
+        self._attr_device_info = instance_device_info(entry)
+
+    @property
+    def is_on(self) -> bool:
+        return capture_recording(self.hass)
+
+
 class PadSpanGuestHome(BinarySensorEntity):
     """On while a guest's tag is heard in the house (guest_tags.py); who and
     where in the attributes."""
@@ -113,6 +137,7 @@ class PadSpanGuestHome(BinarySensorEntity):
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
         self.hass = hass
         self._attr_unique_id = f"{entry.entry_id}_guest_home"
+        self._attr_device_info = instance_device_info(entry)
 
     async def async_added_to_hass(self) -> None:
         from homeassistant.helpers.dispatcher import async_dispatcher_connect  # noqa: PLC0415

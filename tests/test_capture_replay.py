@@ -305,3 +305,22 @@ async def test_a_real_capture_scores_metre_error_against_a_position_mark(tmp_pat
     assert scored["position_scored_count"] > 0
     assert scored["mean_error_m"] == pytest.approx(expected, abs=0.01)
     assert scored["max_error_m"] == pytest.approx(expected, abs=0.01)
+
+
+def test_a_room_centre_keeps_its_floor_in_the_header_and_the_replay() -> None:
+    """_smooth_room reads a room centre as (x, y, floor) when it weighs a move to a room far away. The header kept
+    only x and y, so a replay of a real house stopped at the first such move (Projects T0389 A198)."""
+    from custom_components.padspan_ha.capture_replay import build_coordinator
+    from custom_components.padspan_ha.capture_store import build_header
+
+    from types import SimpleNamespace
+
+    hass = MagicMock()
+    hass.data = {DOMAIN: {}}
+    coord = SimpleNamespace(_room_centroids={"Office": (1.0, 2.0, "main"), "Den": (5.0, 6.0, "upper")})
+    hdr = build_header(hass, coord)
+    assert hdr["cent"] == {"Office": [1.0, 2.0, "main"], "Den": [5.0, 6.0, "upper"]}
+    assert build_coordinator(hdr)._room_centroids == {"Office": (1.0, 2.0, "main"), "Den": (5.0, 6.0, "upper")}
+    # A capture recorded before the floor was kept: each centre takes an empty floor, so it still replays.
+    old = dict(_header(), cent={"Office": [1.0, 2.0], "Den": [5.0, 6.0]})
+    assert build_coordinator(old)._room_centroids == {"Office": (1.0, 2.0, ""), "Den": (5.0, 6.0, "")}

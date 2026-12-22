@@ -20,7 +20,6 @@ import pytest
 
 _ROOT = Path(__file__).resolve().parents[1]
 _VIEWS = _ROOT / "custom_components" / "padspan_ha" / "www" / "padspan-ha" / "views"
-_CAL = _VIEWS / "calibration.js"
 _NODE = shutil.which("node")
 
 _DRIVER = r"""
@@ -107,11 +106,16 @@ class TestBeaconTuneFromFabric:
 
 
 def test_beacon_tune_seeds_and_resets_through_the_fabric():
-    src = _CAL.read_text(encoding="utf-8")
-    sync = src[src.index("function _syncFabricPins()"):]
-    sync = sync[:sync.index("\n  }\n")]
-    assert "tuneBeaconFromFabric(maps_list, bs.draftBeacons, bs.editBaseline," in sync
-    assert "ctx.state.model?.beacon_positions_m" in sync
-    # seed, then on every render the fabric changed, and the Reset button
-    assert src.count("bs._fabStamp = null;") == 2
-    assert src.count("_syncFabricPins();") == 2
+    """tests/js/beacon_tune_lists.mjs draws Beacon Tune on the dom shim: the fabric pin places a beacon at the
+    first draw and again when it moves, a beacon moved by hand keeps its spot, and Discard changes puts it back on
+    its pin."""
+    if _NODE is None:
+        pytest.skip("node is not installed")
+    root = Path(__file__).resolve().parents[1]
+    res = subprocess.run([_NODE, str(root / "tests" / "js" / "beacon_tune_lists.mjs"), str(root).replace("\\", "/")],
+                         capture_output=True, text=True, encoding="utf-8", timeout=120)
+    lines = [ln for ln in res.stdout.strip().splitlines() if ln.startswith("{")]
+    assert lines, res.stderr[-3000:]
+    cases = json.loads(lines[-1])["cases"]
+    pins = {k: v for k, v in cases.items() if "pin" in k and "Pin here" not in k}
+    assert len(pins) == 4 and all(v == "ok" for v in pins.values()), pins

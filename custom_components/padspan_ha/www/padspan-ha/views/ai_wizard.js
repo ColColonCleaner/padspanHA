@@ -951,8 +951,8 @@ function leave(ctx, S) {
 function ext(ctx, url, label, word) {
   const { el } = ctx.helpers;
   const tabOk = TRIAL && TRIAL.newTabOk ? TRIAL.newTabOk(!!ctx.state.kioskMode) : !ctx.state.kioskMode;
-  if (!tabOk) return el("span", { "data-aiw": "link-" + word, style: "font-size:12px;color:#94a3b8" }, `${label.replace(/ ↗$/, "")}: ${url.replace(/^https:\/\//, "").replace(/\/$/, "")}`);
-  const a = el("a", { href: url, target: "_blank", rel: "noopener", "data-aiw": "link-" + word, style: "font-size:12px;color:#52b788" }, label);
+  if (!tabOk) return el("span", { "data-aiw": "link-" + word, style: "font-size:12px;color:var(--ps-muted)" }, `${label.replace(/ ↗$/, "")}: ${url.replace(/^https:\/\//, "").replace(/\/$/, "")}`);
+  const a = el("a", { href: url, target: "_blank", rel: "noopener", "data-aiw": "link-" + word, style: "font-size:12px;color:var(--ps-text-accent)" }, label);
   a.addEventListener("click", () => tel(ctx, "ai_wizard_link:" + word));
   return a;
 }
@@ -968,7 +968,7 @@ function haLink(ctx, path, label, word) {
 function failBlock(ctx, S, word, redrawn = false) {
   const { el } = ctx.helpers, f = redrawn && word === "changed_since" ? REDRAWN_FAIL : FAILS[word];
   if (!f) return null;
-  const box = el("div", { "data-aiw": "fail-" + word, style: "border:1px solid #f59e0b;border-radius:8px;padding:8px 12px;margin:8px 0" });
+  const box = el("div", { "data-aiw": "fail-" + word, style: "border:1px solid var(--ps-amber-line);border-radius:8px;padding:8px 12px;margin:8px 0" });
   box.appendChild(P(ctx, f.text, "margin:0"));
   const one = (a) => a === "console" ? ext(ctx, CONSOLE_URL, ACT_LABEL.console, "console")
     : a === "guide" ? ext(ctx, GUIDE_URL, ACT_LABEL.guide, "guide")
@@ -991,14 +991,14 @@ function introScreen(ctx, S, box) {
     const f = ((st.model && st.model.floors) || []).find(x => x && (x.floor_id || x.id) === m.floor_id), nm = m.name || "Plan";
     return !f || !f.name || nm.trim().toLowerCase() === String(f.name).trim().toLowerCase() ? nm : `${nm} (${f.name})`;
   };
-  const doneLine = () => el("div", { "data-aiw": "plans-done", style: "font-size:12px;color:#94a3b8;line-height:1.5;margin:6px 0" },
+  const doneLine = () => el("div", { "data-aiw": "plans-done", style: "font-size:12px;color:var(--ps-muted);line-height:1.5;margin:6px 0" },
     `Already has rooms, so not read again here: ${done.map(label).join(", ")}. ` + (st.complexity === "basic"
       // Basic has no screen that reshapes the rooms Claude drew (they are on the map of the house; Setup's Draw the rooms
       // step edits a plan's own outlines): said plainly (review 2026-11-13, break 7).
       ? "Rooms you drew yourself are changed in Setup's Draw the rooms step; rooms Claude drew can be reshaped in Advanced mode (Mapping → Layout), or taken back with that step's Undo and drawn again."
       : "Change those rooms in Mapping."));
   // The plan a stored step pointed at was deleted: said first, in words for the plans that are left.
-  if (S.gone) box.appendChild(el("div", { "data-aiw": "plan-gone", style: "font-size:13px;color:#f59e0b;line-height:1.5;margin:6px 0" },
+  if (S.gone) box.appendChild(el("div", { "data-aiw": "plan-gone", style: "font-size:13px;color:var(--ps-text-amber);line-height:1.5;margin:6px 0" },
     "The plan you were working on isn't there any more." + (open.length === 1 ? " Claude will read the plan that is left instead." : open.length ? " Choose a plan to go on." : "")));
   if (plans.length && !open.length) {
     box.appendChild(P(ctx, "Every floor with a plan already has rooms."));
@@ -1007,7 +1007,7 @@ function introScreen(ctx, S, box) {
   }
   const measure = needsScale(st, S.plan);
   box.appendChild(P(ctx, measure ? "Three steps, a few minutes:" : "Two steps, a few minutes:"));
-  box.appendChild(el("ol", { "data-aiw": "steps", style: "font-size:13px;color:#cbd5e1;line-height:1.55;margin:4px 0 4px 18px;padding:0" }, [
+  box.appendChild(el("ol", { "data-aiw": "steps", style: "font-size:13px;color:var(--ps-text-soft);line-height:1.55;margin:4px 0 4px 18px;padding:0" }, [
     ...(measure ? [el("li", {}, "You measure one length on your plan (a wall, a doorway or the whole house), so the map is to scale.")] : []),
     el("li", {}, "Claude finds the rooms on your plan and their names. Rooms that match your Home Assistant rooms get their names."),
     el("li", {}, "You check the rooms and press Save."),
@@ -1018,14 +1018,14 @@ function introScreen(ctx, S, box) {
     return;
   }
   if (done.length) box.appendChild(doneLine());
-  if (open.length === 1) box.appendChild(el("div", { "data-aiw": "plan-one", style: "font-size:13px;color:#e2e8f0;margin:6px 0" }, `Claude will read ${label(open[0])}.`));
+  if (open.length === 1) box.appendChild(el("div", { "data-aiw": "plan-one", style: "font-size:13px;color:var(--ps-text);margin:6px 0" }, `Claude will read ${label(open[0])}.`));
   if (open.length > 1) {
     box.appendChild(P(ctx, "Which plan shall we start with?"));
     for (const m of open) {
       const r = el("input", { type: "radio", name: "aiw-plan", "data-aiw": "plan-" + m.id });
       r.checked = !!(S.plan && S.plan.id === m.id);
       r.addEventListener("change", () => { S.plan = m; rerender(ctx); });
-      box.appendChild(el("label", { style: "display:flex;gap:6px;align-items:center;font-size:13px;color:#e2e8f0;margin:2px 0" }, [r, label(m)]));
+      box.appendChild(el("label", { style: "display:flex;gap:6px;align-items:center;font-size:13px;color:var(--ps-text);margin:2px 0" }, [r, label(m)]));
     }
   }
   const block = introBlock(S.info, S.build);
@@ -1051,7 +1051,7 @@ function introScreen(ctx, S, box) {
   const c = claudeState(S.build);
   if (c.why === "available_unchosen") {               // chosen by Start, said here (no tick)
     const old = !!Object.keys(chooseClaude(st.settings, c.eid)).includes("atlas_3d_ai_task_backup_entity");
-    box.appendChild(el("div", { "data-aiw": "choose", style: "font-size:12px;color:#cbd5e1;line-height:1.5;margin:6px 0" },
+    box.appendChild(el("div", { "data-aiw": "choose", style: "font-size:12px;color:var(--ps-text-soft);line-height:1.5;margin:6px 0" },
       `PadSpan will use ${c.display || "Claude"} from Home Assistant as its AI${old ? "; your earlier AI Task stays as the backup" : ""}. ` +
       "Photo and stair reading will use it too."));
   }
@@ -1107,7 +1107,7 @@ function connectScreen(ctx, S, box) {
   const aiTask = li([el("b", {}, "Give the integration an AI Task: "), `open its AI Task (or add one), choose ${MODEL_WORDS} by its full name, and save. `,
     ...(have ? [haLink(ctx, HA_ANTHROPIC_PATH, "Open the Anthropic integration", "ha_anthropic")] : [])]);
   const back = li(["Come back here: this screen checks again by itself (or press ", el("b", {}, "Check again"), ")."]);
-  box.appendChild(el("ol", { "data-aiw": "connect-steps", style: "font-size:13px;color:#cbd5e1;line-height:1.55;margin:4px 0 4px 18px;padding:0" }, have ? [aiTask, back] : [
+  box.appendChild(el("ol", { "data-aiw": "connect-steps", style: "font-size:13px;color:var(--ps-text-soft);line-height:1.55;margin:4px 0 4px 18px;padding:0" }, have ? [aiTask, back] : [
     li([el("b", {}, "Sign up or sign in "), "at the Anthropic Console. ", ext(ctx, CONSOLE_URL, "Open the Anthropic Console ↗", "console")]),
     li([el("b", {}, "Add credit "), "under Billing, or link your Claude plan's monthly API credit there. A Claude subscription on its own doesn't pay for these reads."]),
     li([el("b", {}, "Create an API key "), "under API keys and copy it: it is shown only once."]),
@@ -1188,7 +1188,7 @@ function measurePicture(ctx, S) {
 
 /** A refusal the server says before anything is saved (the plan has a scale by now, calibration spots on it…): its words, the way on. */
 function scaleStopped(ctx, S, box, pv) {
-  box.appendChild(P(ctx, pv.stop_message || codeWords(pv.stop), "color:#f59e0b"));
+  box.appendChild(P(ctx, pv.stop_message || codeWords(pv.stop), "color:var(--ps-text-amber)"));
   if (pv.stop === "already_placed" && !rechecking(S)) box.appendChild(row(ctx, [btn(ctx, "Find the rooms →", () => startRead(ctx, S, S.plan), { primary: true, attrs: { "data-aiw": "scale-skip" } }),
     MUTED(ctx, READ_TWICE)]));
   else box.appendChild(row(ctx, [btn(ctx, "Draw them myself", () => act(ctx, S, "by_hand"), { attrs: { "data-aiw": "scale-by-hand" } }), ...recheckBack(ctx, S)]));
@@ -1213,7 +1213,7 @@ function scaleFooter(ctx, S, side, box) {
   const save = btn(ctx, S.busy ? "Saving…" : rechecking(S) ? "Save the new scale →" : "Save and find the rooms →", () => { if (scaleReady(S)) scaleSave(ctx, S); },
     { primary: true, attrs: { "data-aiw": "scale-save" } });
   box.appendChild(el("div", { "data-aiw": "scale-bar", style: STICKY_BAR }, [row(ctx, [save, ...recheckBack(ctx, S)], "margin:0"),
-    el("div", { style: "font-size:11px;color:#94a3b8;line-height:1.4" }, S.rescale ? SCALE_SAVE_RESCALE : SCALE_SAVE_SAYS)]));
+    el("div", { style: "font-size:11px;color:var(--ps-muted);line-height:1.4" }, S.rescale ? SCALE_SAVE_RESCALE : SCALE_SAVE_SAYS)]));
   return { sized, save };
 }
 
@@ -1259,7 +1259,7 @@ function textInset(ctx, S, ax) {
       `background-position:-${px(x0)} -${px(y0)}` });
   const long = cw * z > 320 || ch * z > 240;                      // more than its window shows: say it scrolls
   const win = el("div", { "data-aiw": "scale-inset", role: "img", "aria-label": "Where the measurement is printed on your plan",
-    style: "max-width:100%;width:max-content;max-height:min(33vh, 240px);overflow:auto;border:2px solid #f59e0b;border-radius:6px;margin:4px 0 8px" }, [pic]);
+    style: "max-width:100%;width:max-content;max-height:min(33vh, 240px);overflow:auto;border:2px solid var(--ps-amber-line);border-radius:6px;margin:4px 0 8px" }, [pic]);
   // Where the person scrolled it stays through every redraw (the 5 s poll's too); the first time, a long line's middle.
   const sc = scaleDraft(S), key = (b || []).join();
   win.addEventListener("scroll", () => { sc.inset = { key, at: [Number(win.scrollLeft) || 0, Number(win.scrollTop) || 0] }; });
@@ -1269,7 +1269,7 @@ function textInset(ctx, S, ax) {
       win.scrollTop = Math.max(0, (Number(win.scrollHeight) - Number(win.clientHeight)) / 2) || 0; };
     if (typeof queueMicrotask === "function") queueMicrotask(mid); else setTimeout(mid, 0);
   }
-  return long ? el("div", {}, [win, el("div", { "data-aiw": "scale-inset-more", style: "font-size:11px;color:#94a3b8;margin:-4px 0 6px" },
+  return long ? el("div", {}, [win, el("div", { "data-aiw": "scale-inset-more", style: "font-size:11px;color:var(--ps-muted);margin:-4px 0 6px" },
     "Scroll the close-up to see the whole measurement.")]) : win;
 }
 
@@ -1292,7 +1292,7 @@ function scaleScreen(ctx, S, box) {
       `(${PM.feetOn(ctx) ? PM.feetText(main.metres) : `${Number(main.metres).toFixed(2)} m`}), and the other way agrees.`], "margin:0"),
       btn(ctx, "Use it", () => useReading(ctx, S), { disabled: S.busy, attrs: { "data-aiw": "scale-use" } })], "margin:4px 0"));
   } else if (sc.why) {
-    box.appendChild(P(ctx, sc.why, "margin:4px 0;color:#94a3b8"));
+    box.appendChild(P(ctx, sc.why, "margin:4px 0;color:var(--ps-muted)"));
   } else if (sc.heldAsked && !S.scaleSid) {
     box.appendChild(row(ctx, [MUTED(ctx, SCALE_ASK), btn(ctx, "Ask Claude to look", () => scaleRead(ctx, S, S.plan),
       { disabled: S.busy, attrs: { "data-aiw": "scale-ask" } })], "margin:4px 0"));
@@ -1330,7 +1330,7 @@ function scaleSaid(ctx, S, said, sized, save) {
     lines.push(...PM.sizeLines(ctx, pv));
     const r = sc.read;
     if (r && r.across_m && !scaleUsed(sc) && Math.abs(pv.across_m / r.across_m - 1) * 100 > SCALE_DIFFERS_PCT) {
-      lines.push(el("div", { "data-aiw": "scale-differs", style: "font-size:12px;color:#f59e0b;line-height:1.5;margin:4px 0" },
+      lines.push(el("div", { "data-aiw": "scale-differs", style: "font-size:12px;color:var(--ps-text-amber);line-height:1.5;margin:4px 0" },
         `Claude's reading makes the picture ${PM.lengthText(r.across_m, PM.feetOn(ctx))} across; your line makes it ${PM.lengthText(pv.across_m, PM.feetOn(ctx))}. Check the two ends and the length.`));
     }
   }
@@ -1435,10 +1435,10 @@ function scaleNotice(ctx, S, sc) {
   if (!sc || !mid || (S.scaleOkFor || []).includes(mid)) return null;
   telOnce(ctx, "ai_wizard_scale_notice:shown");
   for (const s of sc.signs || []) telOnce(ctx, "ai_wizard_scale_sign:" + s);
-  const box = el("div", { "data-aiw": "scale-notice", style: "border:1px solid #f59e0b;border-radius:8px;padding:8px 12px;margin:8px 0" });
+  const box = el("div", { "data-aiw": "scale-notice", style: "border:1px solid var(--ps-amber-line);border-radius:8px;padding:8px 12px;margin:8px 0" });
   box.appendChild(P(ctx, scaleNoticeWords(sc, PM.feetOn(ctx)), "margin:0"));
   if (S.scaleElsewhere) {
-    box.appendChild(P(ctx, SCALE_ELSEWHERE[S.scaleElsewhere], "margin:6px 0 0;color:#f59e0b"));
+    box.appendChild(P(ctx, SCALE_ELSEWHERE[S.scaleElsewhere], "margin:6px 0 0;color:var(--ps-text-amber)"));
     box.appendChild(row(ctx, [btn(ctx, "Measure it in Mapping →", () => {
       // Recorded first: back here after measuring, these rooms are drawn again at the new scale (status, no read).
       ws(ctx, { type: "padspan_ha/ai_wizard_mark", what: "rescale", map_id: mid, rooms_session: S.sid }).catch(() => {});
@@ -1483,7 +1483,7 @@ function checkScreen(ctx, S, box) {
       btn(ctx, "Read it again", () => act(ctx, S, "again"), { disabled: S.busy, attrs: { "data-aiw": "none-again" } })]));
     return;
   }
-  if (S.redrawn) box.appendChild(el("div", { "data-aiw": "redrawn", style: "font-size:12px;color:#a7f3d0;line-height:1.5;margin:4px 0" },
+  if (S.redrawn) box.appendChild(el("div", { "data-aiw": "redrawn", style: "font-size:12px;color:var(--ps-text-mint);line-height:1.5;margin:4px 0" },
     "Drawn again where the plan is now, from the same reading. " + (S.redrawn.reset ? "Names and ticks are Claude's again: check them before you save." : "Your names and ticks are kept.")));
   if (S.heldFor && S.plan && S.heldFor === S.plan.id) box.appendChild(row(ctx, [MUTED(ctx, "Claude already read this plan's rooms, so they aren't read again."),
     btn(ctx, "Read it again", () => act(ctx, S, "again"), { disabled: S.busy, attrs: { "data-aiw": "held-again" } }),
@@ -1505,7 +1505,7 @@ function checkScreen(ctx, S, box) {
     tick.checked = S.ticks.has(r.id);
     tick.addEventListener("change", () => { if (tick.checked) S.ticks.add(r.id); else S.ticks.delete(r.id); keepTicks(ctx, S); rerender(ctx); });
     const name = el("input", { type: "text", list: "aiw-areas", maxlength: "40", "data-aiw": "name-" + r.id,
-      style: "flex:0 1 200px;min-width:110px;background:#0a150e;border:1px solid #2d5a3d;border-radius:6px;color:#e2e8f0;padding:3px 6px;font-size:13px" });
+      style: "flex:0 1 200px;min-width:110px;background:var(--ps-bg);border:1px solid var(--ps-fern-line);border-radius:6px;color:var(--ps-text);padding:3px 6px;font-size:13px" });
     name.value = typeof S.names[r.id] === "string" ? S.names[r.id] : r.name;
     if (r.his || S.busy) name.disabled = true;
     // Typing stays here (S.names): no answer or redraw takes it away. Left (change), the name is kept on the session
@@ -1523,7 +1523,7 @@ function checkScreen(ctx, S, box) {
     const typed = nameOf(S, r), matched = typed === r.name ? r.matched : isArea(typed);
     const chipText = r.his ? "your room" : !r.sure ? "Claude saw this one differently twice: look at its shape"
       : matched ? "matches your Home Assistant room" : "new room, only in PadSpan";
-    const size = Number(r.m2) > 0 ? el("span", { "data-aiw": "m2-" + r.id, style: "font-size:12px;color:#cbd5e1;white-space:nowrap" }, PM.feetOn(ctx) ? PM.sqftText(r.m2) : `${Math.round(r.m2 * 10) / 10} m²`) : "";
+    const size = Number(r.m2) > 0 ? el("span", { "data-aiw": "m2-" + r.id, style: "font-size:12px;color:var(--ps-text-soft);white-space:nowrap" }, PM.feetOn(ctx) ? PM.sqftText(r.m2) : `${Math.round(r.m2 * 10) / 10} m²`) : "";
     // Its secondary controls behind the row's own ⋯ (the Home Assistant area, a look again): kept in the row, hidden.
     const more = el("div", { "data-aiw": "more-" + r.id, style: `display:${(S.open || new Set()).has(r.id) ? "block" : "none"};margin:4px 0 0 22px` });
     if (r.his && r.flagged) more.appendChild(row(ctx, [btn(ctx, "Ask Claude to look again", async () => {
@@ -1535,7 +1535,7 @@ function checkScreen(ctx, S, box) {
       const ha = el("input", { type: "checkbox", "data-aiw": "ha-" + r.id });
       ha.checked = S.ha.has(r.id);
       ha.addEventListener("change", () => { if (ha.checked) S.ha.add(r.id); else S.ha.delete(r.id); keepTicks(ctx, S); rerender(ctx); });
-      more.appendChild(el("label", { style: "display:flex;gap:6px;align-items:center;font-size:12px;color:#94a3b8" }, [ha,
+      more.appendChild(el("label", { style: "display:flex;gap:6px;align-items:center;font-size:12px;color:var(--ps-muted)" }, [ha,
         el("span", {}, "Also make it a Home Assistant area (for its area pages and motion sensors)")]));
       anyHa = true;
     }
@@ -1546,9 +1546,9 @@ function checkScreen(ctx, S, box) {
     }, { attrs: { "data-aiw": "toggle-" + r.id, "aria-label": "More for this room" } }) : "";
     const line = el("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap" }, [tick, name, size,
       el("span", { "data-aiw": "chip-" + r.id, style: `font-size:11px;color:${r.sure ? "#94a3b8" : "#f59e0b"}` }, chipText),
-      S.ha.has(r.id) ? el("span", { style: "font-size:11px;color:#a7f3d0" }, "+ area") : "", toggle]);
-    const item = el("div", { style: "padding:6px 8px;border:1px solid #1b3526;border-radius:6px" }, [line, more]);
-    if (r.renamed && typed === r.name) item.appendChild(el("div", { "data-aiw": "renamed-" + r.id, style: "font-size:12px;color:#94a3b8;margin:4px 0 0 22px" },
+      S.ha.has(r.id) ? el("span", { style: "font-size:11px;color:var(--ps-text-mint)" }, "+ area") : "", toggle]);
+    const item = el("div", { style: "padding:6px 8px;border:1px solid var(--ps-line);border-radius:6px" }, [line, more]);
+    if (r.renamed && typed === r.name) item.appendChild(el("div", { "data-aiw": "renamed-" + r.id, style: "font-size:12px;color:var(--ps-muted);margin:4px 0 0 22px" },
       `Another room is already called "${r.renamed}", so this one is "${r.name}". Change it if you like.`));
     // The row's room lights up on the plan while the pointer is on it.
     item.addEventListener("mouseenter", () => { const g = cols.querySelector(`polygon[data-id="${r.id}"]`); if (g) { g.setAttribute("stroke", "#ffffff"); g.setAttribute("stroke-width", "6"); } });
@@ -1559,12 +1559,12 @@ function checkScreen(ctx, S, box) {
   const unsure = shown.filter(r => !r.sure || r.flagged), sure = shown.filter(r => !unsure.includes(r));
   for (const r of sure) list.appendChild(rowItem(r));
   if (unsure.length) {
-    list.appendChild(el("div", { "data-aiw": "unsure-head", style: "font-size:13px;font-weight:600;color:#f59e0b;margin:8px 0 0" },
+    list.appendChild(el("div", { "data-aiw": "unsure-head", style: "font-size:13px;font-weight:600;color:var(--ps-text-amber);margin:8px 0 0" },
       `Look at ${unsure.length === 1 ? "this one" : `these ${unsure.length}`}: Claude saw ${unsure.length === 1 ? "it" : "them"} differently on its two reads`));
     for (const r of unsure) list.appendChild(rowItem(r));
   }
   side.appendChild(list);
-  if (anyHa) side.appendChild(el("div", { "data-aiw": "ha-note", style: "font-size:12px;color:#94a3b8;line-height:1.5;margin:2px 0 8px" }, [
+  if (anyHa) side.appendChild(el("div", { "data-aiw": "ha-note", style: "font-size:12px;color:var(--ps-muted);line-height:1.5;margin:2px 0 8px" }, [
     "A room's ⋯ can also make it a Home Assistant area of that name, so Home Assistant's own pages and motion sensors can use the room. ",
     "Undo here takes the room out of PadSpan but leaves the area in Home Assistant; remove it there on the ", haLink(ctx, HA_AREAS_PATH, "Areas page", "ha_areas"), "."]));
   const small = rows.filter(r => r.small);
@@ -1584,7 +1584,7 @@ function checkScreen(ctx, S, box) {
   box.appendChild(el("div", { "data-aiw": "save-bar", style: STICKY_BAR }, [...(refused ? [refused] : []),
     el("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:nowrap" }, [
       btn(ctx, S.busy ? "Saving…" : `Save ${n} room${n === 1 ? "" : "s"}`, () => save(ctx, S), { primary: true, disabled: !n || S.busy, attrs: { "data-aiw": "save", style: "font-size:12px;flex:none" } }),
-      el("span", { style: "flex:1 1 auto;min-width:0;font-size:11px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" },
+      el("span", { style: "flex:1 1 auto;min-width:0;font-size:11px;color:var(--ps-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis" },
         "Experimental. A backup is taken first; one Undo takes it all back.")])]));
 }
 
@@ -1603,7 +1603,7 @@ function savedScreen(ctx, S, box) {
     box.appendChild(P(ctx, `${S.undone.n} room${S.undone.n === 1 ? "" : "s"} taken back.` +
       (S.undone.skipped ? ` ${S.undone.skipped} ${S.undone.skipped === 1 ? "was" : "were"} left, because ${S.undone.skipped === 1 ? "it" : "they"} changed since or a receiver was put in.` : "")));
     if (S.undone.scale === "back") box.appendChild(MUTED(ctx, "The scale set here is taken back too: the plan has no scale again."));
-    else if (S.undone.scale) box.appendChild(el("div", { "data-aiw": "scale-kept", style: "font-size:12px;color:#f59e0b;line-height:1.5;margin:6px 0" }, S.undone.scale));
+    else if (S.undone.scale) box.appendChild(el("div", { "data-aiw": "scale-kept", style: "font-size:12px;color:var(--ps-text-amber);line-height:1.5;margin:6px 0" }, S.undone.scale));
     if (Object.values((S.done && S.done.areas) || {}).includes("created")) box.appendChild(row(ctx, [
       MUTED(ctx, "The areas added to Home Assistant are still there. Remove them on Home Assistant's"), haLink(ctx, HA_AREAS_PATH, "Areas page", "ha_areas")]));
     // What next (2026-11-12; it was Back only): try again on this plan, or draw the rooms by hand.
@@ -1614,7 +1614,7 @@ function savedScreen(ctx, S, box) {
     return;
   }
   const n = S.done ? S.done.saved : Object.keys((sess && sess.saved) || {}).length;
-  box.appendChild(P(ctx, `✓ ${n} room${n === 1 ? "" : "s"} saved on ${floorName(st, fid)}.`, "font-weight:600;color:#a7f3d0"));
+  box.appendChild(P(ctx, `✓ ${n} room${n === 1 ? "" : "s"} saved on ${floorName(st, fid)}.`, "font-weight:600;color:var(--ps-text-mint)"));
   const res = (S.done && S.done.areas) || {}, names = (S.done && S.done.names) || {};
   const made = Object.keys(res).filter(k => res[k] === "created").map(k => names[k]);
   const failed = Object.keys(res).filter(k => res[k] === "failed").map(k => names[k]);
@@ -1653,7 +1653,7 @@ export function render(ctx) {
   const choose = S.screen && !["intro", "connect"].includes(S.screen) && plansOf(st).length > 1
     ? btn(ctx, "Choose another plan", () => toChooser(ctx, S), { attrs: { "data-aiw": "choose-plan" } }) : "";
   card.appendChild(el("div", { style: "display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px" }, [back,
-    el("div", { style: "font-weight:700;font-size:16px;color:#52b788" }, ["Let Claude draw your rooms", OFFER.chip(el)]),
+    el("div", { style: "font-weight:700;font-size:16px;color:var(--ps-text-accent)" }, ["Let Claude draw your rooms", OFFER.chip(el)]),
     ctx.helpers.helpBtn ? ctx.helpers.helpBtn("ai_wizard") : "", choose]));
   root.appendChild(card);
   if (st.dataMode !== "live") {
@@ -1677,7 +1677,7 @@ export function render(ctx) {
   else if (S.screen === "rooms_check" && S.ans && S.ans.session && S.ans.session.proposal) checkScreen(ctx, S, card);
   else if (S.screen === "saved") savedScreen(ctx, S, card);
   else if (S.screen === "fail") { const b = failBlock(ctx, S, S.fail || "bad_answer"); if (b) card.appendChild(b); }
-  if (S.msg) card.appendChild(el("div", { "data-aiw": "msg", style: "font-size:12px;color:#f59e0b;margin-top:6px" }, S.msg));
+  if (S.msg) card.appendChild(el("div", { "data-aiw": "msg", style: "font-size:12px;color:var(--ps-text-amber);margin-top:6px" }, S.msg));
   markStep(ctx, S);
   return root;
 }

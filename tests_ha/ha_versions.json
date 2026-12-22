@@ -1,5 +1,6 @@
 [
-  {"ha": "2026.11.2", "python": "3.14", "harness": "pytest-homeassistant==2026.11.2", "every_push": true},
+  {"ha": "2026.12.2", "python": "3.14", "harness": "pytest-homeassistant==2026.12.2", "every_push": true},
+  {"ha": "2026.11.2", "python": "3.14", "harness": "pytest-homeassistant==2026.11.2"},
   {"ha": "2026.10.4", "python": "3.14", "harness": "pytest-homeassistant-custom-component==0.13.375"},
   {"ha": "2026.9.4", "python": "3.14", "harness": "pytest-homeassistant-custom-component==0.13.367"},
   {"ha": "2026.7.4", "python": "3.14", "harness": "pytest-homeassistant-custom-component==0.13.348"},

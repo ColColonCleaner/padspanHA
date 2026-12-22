@@ -3,7 +3,7 @@
 // Licensed under the GNU General Public License v3.0
 //
 // An iPhone tracked without outside help (2026-12-13), run for real on the shipped views:
-//   row:      an iPhone's row on the Overview (Basic and Advanced) never gets the Android steps, its Setup opens the
+//   row:      an iPhone's row in the phone list (Settings → Phone Tracking, at the Basic and the Advanced tier) never gets the Android steps, its Setup opens the
 //             key reader's steps already named and given to its person, and a linked key shows it done with its room
 //   save:     a key saved from a row, or from the IRK Manager's Add & validate, is named and given to its person
 //   manager:  the IRK Manager draws the key reader's steps for an iPhone row, whatever its switches say
@@ -19,7 +19,8 @@ const { install } = await import(pathToFileURL(ROOT + "/tests/js/dom_shim.mjs").
 install(globalThis);
 const VIEWS = ROOT + "/custom_components/padspan_ha/www/padspan-ha/views/";
 const IP = await import(pathToFileURL(VIEWS + "iphone_irk.js").href);
-const OV = await import(pathToFileURL(VIEWS + "overview.js").href);
+// The phone list left the Overview for Settings → Phone Tracking (T0389): one copy, in views/phone_card.js.
+const PC = await import(pathToFileURL(VIEWS + "phone_card.js").href);
 const BT = await import(pathToFileURL(VIEWS + "bluetooth.js").href);
 const RP = await import(pathToFileURL(VIEWS + "rough_plan.js").href);
 
@@ -80,10 +81,10 @@ function makeCtx(over = {}) {
   return { ctx: { hass: { states: PEOPLE, user: { is_admin: true } }, state, helpers, actions, toast: () => {} }, calls, events };
 }
 
-// ── row: the Overview's iPhone rows, both cards, with the iPhone setting off ──────────────────────────────────────
+// ── row: the phone list's iPhone rows, at both tiers, with the iPhone setting off ──────────────────────────────────────
 for (const mode of ["basic", "advanced"]) {
   const { ctx, calls, events } = makeCtx({ complexity: mode });
-  const root = OV.render(ctx);
+  const root = PC.phoneTrackingList(ctx);
   for (let i = 0; i < 12; i++) await wait();
   const rowOf = (name) => { const n = find(root, x => x.children && x.children[0] && x.children[0].children && x.children[0].children[0] && x.children[0].children[0].textContent === name); return n; };
   const sam = rowOf("Sam's iPhone"), alex = rowOf("Alex's iPhone"), pixel = rowOf("Pixel"), mac = rowOf("Sam's Mac");
@@ -147,7 +148,7 @@ for (const mode of ["basic", "advanced"]) {
 // ── save: a panel newer than its backend (before Home Assistant restarted) still saves the key, untied ────────────
 {
   const { ctx, calls } = makeCtx({ complexity: "advanced", _oldBackend: true });
-  const root = OV.render(ctx);
+  const root = PC.phoneTrackingList(ctx);
   for (let i = 0; i < 12; i++) await wait();
   const sam = find(root, x => x.children && x.children[0] && x.children[0].children && x.children[0].children[0] && x.children[0].children[0].textContent === "Sam's iPhone");
   const inp = all(sam, n => n.localName === "input" && /Paste IRK/.test(n.placeholder || attr(n, "placeholder") || ""))[0];
@@ -356,7 +357,7 @@ for (const open of [true, false]) {
     }
     return base(type, msg);
   };
-  const root = OV.render(ctx);
+  const root = PC.phoneTrackingList(ctx);
   for (let i = 0; i < 12; i++) await wait();
   const sam = find(root, x => x.children && x.children[0] && x.children[0].children && x.children[0].children[0] && x.children[0].children[0].textContent === "Sam's iPhone");
   const input = sam && all(sam, n => n.localName === "input" && /Paste IRK/.test(n.placeholder || attr(n, "placeholder") || ""))[0];
@@ -417,7 +418,7 @@ for (const open of [true, false]) {
     }
     return base(type, msg);
   };
-  const root = OV.render(ctx);
+  const root = PC.phoneTrackingList(ctx);
   for (let i = 0; i < 12; i++) await wait();
   const sam = find(root, x => x.children && x.children[0] && x.children[0].children && x.children[0].children[0] && x.children[0].children[0].textContent === "Sam's iPhone");
   const input = all(sam, n => n.localName === "input" && /Paste IRK/.test(n.placeholder || attr(n, "placeholder") || ""))[0];

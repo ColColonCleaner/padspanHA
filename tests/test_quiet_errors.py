@@ -318,17 +318,22 @@ def test_the_error_text_is_for_administrators_and_the_command_is_registered():
 
 
 def test_the_panel_draws_them_for_an_administrator_and_keeps_them_out_of_the_support_report():
-    js = (_CC / "www" / "padspan-ha" / "views" / "diagnostics.js").read_text(encoding="utf-8")
-    assert js.count('"Errors PadSpan handled quietly"') == 1
-    card = js[js.index("// ── Errors PadSpan handled quietly"):]
-    assert "if (ctx.hass && ctx.hass.user && ctx.hass.user.is_admin) {" in card
-    assert js.count('"padspan_ha/quiet_errors"') == 1 and 'ctx.actions.callWS({ type: "padspan_ha/quiet_errors" })' in card
-    # The report to send is built before the card and never from it.
-    assert js.index("const text = hideIrks(JSON.stringify(payload, null, 2));") < js.index("// ── Errors PadSpan handled quietly")
-    assert "quiet" not in js[js.index("const payload = {"):js.index("const text = hideIrks(")].lower()
-    # The real house's errors are not asked for while the sample house shows.
-    assert 'if (ctx.state.dataMode === "sample" && !(ctx.hass && ctx.hass.padspan_demo === true)) {' in card
-    assert card.index('ctx.state.dataMode === "sample"') < card.index('"padspan_ha/quiet_errors"')
+    """RUN (tests/js/quiet_errors_card.mjs): an administrator's card only, asked for once and drawn with each site's
+    last error; the report to send holds none of it; not asked for in Sample mode, except on the website demo. A
+    mutant without the admin gate, the sample gate or the demo exception, or with the errors in the report, fails a
+    case (T0389)."""
+    import shutil
+    import subprocess
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    root = Path(__file__).resolve().parents[1]
+    r = subprocess.run([node, str(root / "tests" / "js" / "quiet_errors_card.mjs"), str(root).replace("\\", "/")],
+                       capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert r.returncode == 0, r.stdout + r.stderr
+    out = json.loads(r.stdout.strip().splitlines()[-1])
+    assert not out["failures"], json.dumps(out["failures"], indent=1)[:4000]
+    assert out["cases"] == {"admin-only": True, "shown": True, "not-in-report": True, "sample": True, "demo": True}, out["cases"]
 
 
 def test_the_usage_report_carries_the_site_counts_and_never_the_text(monkeypatch):

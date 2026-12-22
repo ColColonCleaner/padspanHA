@@ -60,6 +60,7 @@ GATED = {
     "ws_objects": "object_label_set object_label_delete findmy_unlink label_link_answer label_link_undo label_link_hint_off objects_clear_history",
     "ws_occupancy": "occupancy_train",
     "ws_radios": "scanner_offset_set radio_lost_set radio_disabled_set",
+    "ws_tx_strength": "tx_strength_device_set tx_strength_type_set",   # each device's and type's strength at 1m
     "zigbee_twins": "zigbee_twin_use",   # moves a duplicate copy's placements, links and settings to the kept one
 }
 # settings_set is gated per key (every key but _EVERYONE_KEYS), tested below.
@@ -68,12 +69,13 @@ PER_KEY = {"settings_set"}
 READ = set("""
 status version model_get movement_history_get lost_and_found_get traceback_get traceback_objects insights_get
 vacation_log_get vacation_preview vacation_lights tags_status wled_exact_list wled_look_get adaptive_status_get adaptive_fingerprints_get
+tx_strength_get tx_strength_from_pin
 bright_import_status calibration_health_check calibration_get calibration_beacon_profiles companion_discover my_apple_devices
 calibration_room_walk_preview device_how_known
 device_registry_list auto_diagnostics positioning_diag propagation_health system_critics ha_entities_audit
 fabric_truth_candidates fabric_health room_tags follow_alert_get forensics_stats house3d_get
-house3d_import_preview house3d_library_search house3d_library_get private_ble_status
-maps_list maps_image_urls notify_services_list object_label_list occupancy_estimate
+house3d_import_preview house3d_library_search house3d_library_get house3d_models private_ble_status
+maps_list maps_image_urls notify_services_list object_label_list object_names occupancy_estimate
 radio_audit settings_get subzones_list telemetry_preview live_snapshot objects_held adverts_held motion_reconnects emergency_status
 wled_devices wled_get wled_state wled_backups wled_teams_get power_teams_get
 setup_tips rooms_overlap setup_phones lights_follow_get energy_get robot_vacuum_atlas robot_fleet tell_status
@@ -289,22 +291,35 @@ def test_the_switch_is_reported_only_when_on():
 _WWW = _CC / "www" / "padspan-ha"
 
 
+def _node_cases(name: str, arg: Path) -> dict:
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    res = subprocess.run([node, str(Path(__file__).parent / "js" / name), str(arg)],
+                         capture_output=True, text=True, encoding="utf-8", timeout=120)
+    lines = [ln for ln in res.stdout.strip().splitlines() if ln.startswith("{")]
+    assert lines, res.stderr[-3000:]
+    return json.loads(lines[-1])["cases"]
+
+
 def test_the_panel_shows_the_refusal_politely_and_keeps_it_up():
-    src = (_WWW / "panel.js").read_text(encoding="utf-8")
-    body = src[src.index("  async _callWS(payload){"):src.index("  // Fetch settings and store quietly")]
-    assert 'err.code === "admin_only"' in body and "throw err;" in body, "the error must still reach the view"
-    assert "this._adminOnlyToastUntil" in src[src.index("  _toast(msg, isErr=false){"):]
+    """tests/js/admin_refusal.mjs lifts panel.js's _callWS and _toast (T0389): an admin_only refusal shows the server's
+    sentence as a plain message, the error still reaches the view, the view's own error toast within 4.5 s does not
+    cover it, and any other error toasts as ever. Without the hold, or with the error kept from the view, it fails."""
+    cases = _node_cases("admin_refusal.mjs", _WWW)
+    assert len(cases) == 4 and all(v == "ok" for v in cases.values()), cases
 
 
 def test_the_settings_card_is_there_and_only_an_admin_can_press_it():
-    src = (_WWW / "views" / "settings.js").read_text(encoding="utf-8")
-    card = src[src.index("// ── Enhanced security"):src.index("// ── Help improve PadSpan")]
-    assert 'el("div", { class: "h2" }, t("Enhanced security"))' in card
-    assert "settings.enhanced_security === true" in card, "off unless it is really on"
-    assert "if (!secAdmin) { secBtn.disabled = true;" in card
-    assert "settingsSet({ enhanced_security: !secOn })" in card
-    assert "More protections will be added here over time." in card
-    assert "can still view and use PadSpan" in card
+    """tests/js/ripple_card.mjs draws Settings → Presence (T0389): the Enhanced security card is off unless the setting
+    is really true, only an administrator can press its switch, a press saves the other state, and it says what it
+    covers. Taking a truthy value as on, or dropping the administrator check, fails it."""
+    cases = _node_cases("ripple_card.mjs", _WWW / "views")
+    sec = {k: v for k, v in cases.items() if k.startswith("security:")}
+    assert len(sec) == 1 and all(sec.values()), sec
 
 
 # ── the sidebar Atlas page (lights_panel.js) ─────────────────────────────────

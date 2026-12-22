@@ -255,7 +255,7 @@ function _renderQuiet(ctx, card, sites, failed) {
   } else {
     const tbl = el("div",{style:"display:grid;grid-template-columns:auto auto 1fr auto;gap:4px 10px;font-size:11px;align-items:start;margin-top:8px"});
     for (const h of [t("Where"),t("Count"),t("Last error"),t("When")]) {
-      tbl.appendChild(el("div",{style:"font-weight:600;color:#94a3b8;font-size:10px;text-transform:uppercase"}, h));
+      tbl.appendChild(el("div",{style:"font-weight:600;color:var(--ps-muted);font-size:10px;text-transform:uppercase"}, h));
     }
     for (const s of sites) {
       tbl.appendChild(el("div",{style:"font-family:monospace"}, String(s.site)));

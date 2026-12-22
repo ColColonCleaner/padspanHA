@@ -59,6 +59,7 @@ function panel(lastInteraction) {
     _setupInMenu: () => false, _setupMenuShown: false,
     _wifiProbe: () => {},   // 2026-11-22: whether UniFi Utopia's Wi-Fi survey is there; not this test's business
     _mergeHeldAds: () => {},   // 2026-12-18: a big crowd's held adverts (#91); not this test's business
+    _syncAddress: () => {}, // T0389: the address follows the page (tests/test_panel_address.py); not this test's business
   };
 }
 
@@ -83,6 +84,65 @@ else fail.push(`idle focus: expected skip without stamp, got stamp=${p._lastGood
 p = panel(0);
 if (poll(p) === "skipped" && p._lastGoodRender === 0) ok.push("never used: no stamp");
 else fail.push(`never used: expected no stamp, got stamp=${p._lastGoodRender}`);
+
+// T0389: a field marked data-keep-focus (a search box) takes its focus back after the redraw, so a poll redraws past
+// it once nobody has typed for 3 s; within 3 s the redraw waits; a plain input still holds every poll back. Past the
+// guard, the redraw notes the scroll of each list it keeps, the Bluetooth lists (.bt-list, .bt-panel) among them.
+{
+  const asked = [];
+  const doc0 = globalThis.document;
+  globalThis.document = { createDocumentFragment() { throw new Error("rendered"); } };
+  globalThis.VIEWS = {};   // panel.js's module map of views, which the lifted method reads as a global
+  const field = (keep) => ({ tagName: "INPUT", hasAttribute: (a) => keep && a === "data-keep-focus" });
+  const typed = (keep, lastInteraction) => ({
+    state: { view: "bluetooth" }, _lastGoodRender: 0, _lastUserInteraction: lastInteraction,
+    $content: { isConnected: true, scrollTop: 0, querySelectorAll: (sel) => { asked.push(sel); return []; } },
+    shadowRoot: { querySelector: (q) => (q === ":focus" ? field(keep) : null) },
+    _setupInMenu: () => false, _setupMenuShown: false, _wifiProbe: () => {}, _syncAddress: () => {}, _mergeHeldAds: () => {},
+  });
+  if (poll(typed(true, now - 10_000)) === "rendered" && asked.includes(".bt-list") && asked.includes(".bt-panel"))
+    ok.push("search box: the poll redraws past it and keeps the Bluetooth lists' scroll");
+  else fail.push(`search box: expected a redraw that notes .bt-list and .bt-panel, asked ${JSON.stringify(asked)}`);
+  if (poll(typed(true, now - 1_000)) === "skipped") ok.push("search box: within 3 s of typing the redraw waits");
+  else fail.push("search box: expected a skip within 3 s of typing");
+  if (poll(typed(false, now - 10_000)) === "skipped") ok.push("plain input: the poll still waits");
+  else fail.push("plain input: expected a skip");
+  globalThis.document = doc0;
+  delete globalThis.VIEWS;
+}
+
+// T0389: the address follows the page. Each render writes the address once, after it (a view sets its own tab while
+// it draws), and two renders in one turn write it once. connectedCallback's Back and Forward listener is added once
+// however often the panel is attached again, and Back runs the panel's _addressPop.
+{
+  let syncs = 0;
+  const p = panel(0);
+  p._syncAddress = () => { syncs++; };
+  const draw = () => { try { render.call(p, false); } catch (e) { if (e.message !== "rendered") throw e; } };
+  draw(); draw();
+  const before = syncs;
+  await Promise.resolve();
+  const once = syncs;
+  draw();
+  await Promise.resolve();
+  if (before === 0 && once === 1 && syncs === 2) ok.push("address: written once after each render turn, not during it");
+  else fail.push(`address: expected 0, 1, 2 writes, got ${before}, ${once}, ${syncs}`);
+
+  const from = src.indexOf("    // Back and Forward between PadSpan pages");
+  const to = src.indexOf("    // ── Interaction recovery", from);
+  if (from < 0 || to < 0) fail.push("address: the Back listener's block was not found in panel.js");
+  else {
+    const added = [];
+    const attach = new Function("window", `return function(){${src.slice(from, to)}}`)({ addEventListener: (type, fn) => added.push([type, fn]) });
+    let pops = 0;
+    const host = { _addressPop: () => { pops++; } };
+    attach.call(host); attach.call(host);
+    const pop = added.filter(([type]) => type === "popstate");
+    if (pop.length) pop[0][1]();
+    if (pop.length === 1 && pops === 1) ok.push("address: one Back listener however often attached, and Back runs _addressPop");
+    else fail.push(`address: expected one popstate listener that runs _addressPop, got ${pop.length} and ${pops}`);
+  }
+}
 
 // Review 2026-11-11 (B4): a deep link straight to a view not loaded yet (?view=maps&tab=lights, the Atlas's "✎ Edit
 // map") drew its placeholder for good; the placeholder now loads the view and draws it when it lands, once.

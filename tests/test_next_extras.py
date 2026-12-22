@@ -122,7 +122,7 @@ _FREE = ("The free version needs no key and doesn't run out. Some features need 
 def _licence_parts() -> str:
     s = _read("views/settings.js")
     wizard = s[s.index("function _tiersWizardFree("):s.index("function _tiersWizardLadder(")]
-    card = s[s.index('el("div", { style: "font-weight:700;font-size:14px;color:#52b788" }, t("PadSpan licence"))'):]
+    card = s[s.index('el("div", { style: "font-weight:700;font-size:14px;color:var(--ps-text-accent)" }, t("PadSpan licence"))'):]
     card = card[:card.index("} else if (isAddons) {")]
     return wizard + card
 

@@ -23,7 +23,9 @@
   "documentation": "https://padspan.traks.ca/manual/",
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/gbroeckling/padspanHA/issues",
-  "requirements": [],
+  "requirements": [
+    "numpy>=1.26.0"
+  ],
   "single_config_entry": true,
   "version": "0.38.364"
 }

@@ -50,14 +50,14 @@ export function render(ctx) {
       el("div", { style: `font-size:24px;color:${AMBER}` }, BOLT),
       el("div", { style: `font-weight:700;font-size:16px;color:${HEAD}` }, t("Energy")),
     ]),
-    el("div", { style: "font-size:12px;color:#94a3b8;margin-top:2px" },
+    el("div", { style: "font-size:12px;color:var(--ps-muted);margin-top:2px" },
       t("Your house's power from Home Assistant's Energy setup, room by room, and what it uses while rooms are empty or everyone is out.")),
   ]));
   const content = el("div", {});
   root.appendChild(content);
   const es = ctx.state._energy || (ctx.state._energy = { data: null, ts: 0 });
   if (es.data) draw(ctx, el, content, es.data);
-  else content.appendChild(el("div", { style: "text-align:center;color:#94a3b8;padding:20px" }, es.error ? es.error : t("Loading…")));
+  else content.appendChild(el("div", { style: "text-align:center;color:var(--ps-muted);padding:20px" }, es.error ? es.error : t("Loading…")));
   // Asked at most every REFRESH_MS, with or without an answer yet: a first call that fails is not asked again on every
   // redraw (es.ts is stamped as each call starts).
   if (Date.now() - es.ts > REFRESH_MS) load(ctx);
@@ -94,7 +94,7 @@ const card = (el, title, kids, attr) => el("div", { class: "card", style: "paddi
 const line = (el, left, right, attrs = {}) => el("div", { style: "display:flex;flex-wrap:wrap;justify-content:space-between;column-gap:12px;row-gap:2px;padding:4px 0;font-size:13px;border-bottom:1px solid rgba(120,190,155,.08)", ...attrs },
   [el("span", { style: "flex:1 1 9em;min-width:0;overflow-wrap:normal;word-break:normal" }, left),
    el("span", { style: "flex:0 1 auto;margin-left:auto;text-align:right;font-variant-numeric:tabular-nums" }, right)]);
-const note = (el, text) => el("div", { style: "font-size:12px;color:#94a3b8;margin-top:6px;line-height:1.5" }, text);
+const note = (el, text) => el("div", { style: "font-size:12px;color:var(--ps-muted);margin-top:6px;line-height:1.5" }, text);
 
 export function draw(ctx, el, content, d) {
   if (!d || d.on !== true) {
@@ -149,9 +149,9 @@ export function draw(ctx, el, content, d) {
   const tday = d.today || {};
   content.appendChild(card(el, t("Today"), [
     ...(used(tday.kwh) ? [line(el, el("b", {}, t("All metered devices")), kwhMoney(tday.kwh, tday.cost), { "data-energy-today": "" })] : []),
-    el("div", { style: "font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#94a3b8;margin:2px 0" }, t("Rooms")),
+    el("div", { style: "font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--ps-muted);margin:2px 0" }, t("Rooms")),
     ...(rooms.length ? rooms.map(r => line(el, r.room, kwhMoney(r.kwh, r.cost), { "data-energy-room": r.room })) : [note(el, t("No room has used anything yet today."))]),
-    el("div", { style: "font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#94a3b8;margin:10px 0 2px" }, t("Devices")),
+    el("div", { style: "font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--ps-muted);margin:10px 0 2px" }, t("Devices")),
     ...(devs.length ? devs.map(x => line(el, x.name, kwhMoney(x.own_kwh, x.cost), { "data-energy-device": x.id })) : [note(el, t("No device has used anything yet today."))]),
     ...(priced ? [] : [note(el, t("No price: add the grid's price in Home Assistant's Energy settings to see what it costs."))]),
   ], "today"));
@@ -163,9 +163,9 @@ export function draw(ctx, el, content, d) {
   const nameOf = (eid) => names.get(eid) || ((ctx.hass && ctx.hass.states && ctx.hass.states[eid] && ctx.hass.states[eid].attributes) || {}).friendly_name || eid || "";
   content.appendChild(card(el, t("Sensor health"), issues.length ? issues.map(i => el("div", { style: "padding:4px 0;font-size:13px", "data-energy-issue": i.kind }, [
     // The id once: under the name, or alone where it has no other name.
-    ...(nameOf(i.entity) !== (i.entity || "") ? [el("div", { style: "color:#e2e8f0" }, nameOf(i.entity))] : []),
-    el("div", { style: "font-family:ui-monospace,monospace;font-size:" + (nameOf(i.entity) !== (i.entity || "") ? "10px;color:#64748b" : "12px;color:#cbd5e1") }, i.entity || ""),
-    el("div", { style: "color:#94a3b8;font-size:12px" }, ISSUE_WORDS[i.kind] ? ISSUE_WORDS[i.kind]() : i.kind),
+    ...(nameOf(i.entity) !== (i.entity || "") ? [el("div", { style: "color:var(--ps-text)" }, nameOf(i.entity))] : []),
+    el("div", { style: "font-family:ui-monospace,monospace;font-size:" + (nameOf(i.entity) !== (i.entity || "") ? "10px;color:var(--ps-faint)" : "12px;color:var(--ps-text-soft)") }, i.entity || ""),
+    el("div", { style: "color:var(--ps-muted);font-size:12px" }, ISSUE_WORDS[i.kind] ? ISSUE_WORDS[i.kind]() : i.kind),
   ])) : [note(el, t("Every sensor looks right."))], "health"));
   const admin = !!(ctx.hass && ctx.hass.user && ctx.hass.user.is_admin);
   if (admin) content.appendChild(alwaysOnCard(ctx, el, d));
@@ -211,8 +211,8 @@ function spikesCard(ctx, el, d) {
       const who = (s.who || []).map(p => p.rooms && p.rooms.length ? t("{name}: {rooms}", { name: p.name, rooms: p.rooms.join(", ") }) : p.name).join("; ");
       body.appendChild(el("div", { style: "padding:6px 0;border-bottom:1px solid rgba(120,190,155,.08);font-size:13px", "data-energy-spike": String(s.ts) }, [
         el("div", { style: "display:flex;justify-content:space-between;gap:10px" }, [el("span", {}, _when(s.ts)), el("span", { style: `font-weight:800;color:${AMBER}` }, fmtW(s.w))]),
-        el("div", { style: "font-size:12px;color:#94a3b8" }, who || t("Nobody PadSpan tracks was home")),
-        el("a", { href: s.link, target: "_top", style: "font-size:12px;color:#a7f3d0" }, t("Open Traceback then")),
+        el("div", { style: "font-size:12px;color:var(--ps-muted)" }, who || t("Nobody PadSpan tracks was home")),
+        el("a", { href: s.link, target: "_top", style: "font-size:12px;color:var(--ps-text-mint)" }, t("Open Traceback then")),
       ]));
     }
   };

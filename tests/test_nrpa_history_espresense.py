@@ -109,7 +109,11 @@ def _house(monkeypatch: pytest.MonkeyPatch, history: dict | None = None, followe
     try:
         with gs._pinned(h.clock, sim.FakeManager([]), [], bl_box, [gs.PrivateBLEResolver(h.hass)]):
             bl_box[0] = _bl.BluetoothLive(h.hass)
-            h.build = lambda: loop.run_until_complete(SB._build_live_snapshot(h.hass))
+            def _build():
+                snap = loop.run_until_complete(SB._build_live_snapshot(h.hass))
+                SB.ensure_ads_enriched(h.hass, snap)    # the build as a screen gets it (T0389 A188)
+                return snap
+            h.build = _build
             yield h
     finally:
         loop.close()

@@ -30,13 +30,18 @@ def compute_drift_m(
     solved_y_m: float | None,
     true_x_m: float | None,
     true_y_m: float | None,
+    solved_z_m: float | None = None,
+    true_z_m: float | None = None,
 ) -> float | None:
     """Distance between where the solver placed a pinned beacon and where
     it is declared to actually be. None when either position is unknown —
-    never a fabricated zero."""
+    never a fabricated zero. With both absolute heights (a floor's base plus
+    the height above it), the distance is in 3D, as the trained model's place
+    is (Projects T0389 A199). Otherwise it stays on the plan."""
     if solved_x_m is None or solved_y_m is None or true_x_m is None or true_y_m is None:
         return None
-    return round(math.hypot(solved_x_m - true_x_m, solved_y_m - true_y_m), 2)
+    dz = (solved_z_m - true_z_m) if solved_z_m is not None and true_z_m is not None else 0.0
+    return round(math.hypot(solved_x_m - true_x_m, solved_y_m - true_y_m, dz), 2)
 
 
 def drift_severity(drift_m: float | None) -> str:

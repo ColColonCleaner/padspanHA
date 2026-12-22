@@ -1448,7 +1448,15 @@ def test_the_quiet_lines_in_node() -> None:
 
 
 def test_the_panel_keeps_the_lines_off_walls_and_basic_lists() -> None:
-    src = (_WWW / "panel.js").read_text(encoding="utf-8")
-    body = src.split("_labelLines(obj, where, after){")[1].split("_showObjectDetail(obj){")[0]
-    assert "this.state.kioskMode || (wallScreen(false) && untouchedFor(120000))" in body
-    assert 'where === "list" && this.state.complexity === "basic"' in body
+    """tests/js/panel_label_lines.mjs lifts panel.js's _labelLines with its wallScreen (T0389): never on a ?kiosk=1
+    wall or a full-screen window left untouched two minutes, never in a Basic list, shown everywhere else. Each gate
+    removed fails its case."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    res = subprocess.run([node, str(_ROOT / "tests" / "js" / "panel_label_lines.mjs"), str(_WWW)],
+                         capture_output=True, text=True, encoding="utf-8", timeout=60)
+    lines = [ln for ln in res.stdout.strip().splitlines() if ln.startswith("{")]
+    assert lines, res.stderr[-3000:]
+    out = json.loads(lines[-1])
+    assert len(out["cases"]) == 6 and not out["failures"], out

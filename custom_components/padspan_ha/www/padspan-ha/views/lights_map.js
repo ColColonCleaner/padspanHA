@@ -49,6 +49,19 @@ const FIT = await import(`./atlas_fit.js${new URL(import.meta.url).search}`)
 // Escape, Tab and the focus for the cards and sheets below (dialog_keys.js):
 // Escape does what ✕ does, Tab stays in the card, and the focus goes back to
 // what opened it. Optional: missing, they close with ✕ or a tap outside, as before.
+// The one dialog of a view with no panel dialog (views/ask.js overlayAsk): confirmAsk below opens it. Where it cannot
+// load, each question answers no, so nothing unlocks, arms or changes.
+const ASK = await import(`./ask.js${new URL(import.meta.url).search}`)
+  .catch(err => { console.warn("PadSpan: ask failed to load", err); return { overlayAsk: async () => false }; });
+// The shared table (views/data_table.js, T0389): the Lights index. Missing, the rows in a plain table, unsorted.
+const DT = await import(`./data_table.js${new URL(import.meta.url).search}`)
+  .catch(err => {
+    console.warn("PadSpan: data_table failed to load", err);
+    return { sortableTable: ({ el: mk, rows, row, attrs }) => mk("table", attrs || {}, [mk("tbody", {}, (rows || []).map(row))]) };
+  });
+// The zoom limit and step of every 2D map (views/pan_zoom.js, T0389). Optional: missing, the same numbers.
+const PZ = await import(`./pan_zoom.js${new URL(import.meta.url).search}`)
+  .catch(() => ({ MAX_SCALE: 20, ZOOM_STEP: 1.2 }));
 const KEYS = await import(`./dialog_keys.js${new URL(import.meta.url).search}`)
   .catch(err => { console.warn("PadSpan: dialog_keys failed to load", err); return null; });
 const _holdKeys = (box, o) => (KEYS ? KEYS.holdKeys(box, o) : () => {});
@@ -444,67 +457,10 @@ export function confirmUnlock(name){
 // (alarm_panel.js) asks here too, with a field for the panel's code when it
 // wants one (code: "number" or "text"): then it resolves the code typed, and
 // its button does nothing until there is one. The code is never kept.
+// The box is views/ask.js overlayAsk, the one dialog of every view with no panel dialog (T0389).
 export function confirmAsk(question, yesLabel, { code = null } = {}){
-  return new Promise((resolve) => {
-    const el = _mkEl;
-    const overlay = document.createElement("div");
-    overlay.style.cssText = "position:fixed;inset:0;background:rgba(3,8,5,.62);z-index:10002;"
-      + "display:flex;align-items:center;justify-content:center;"
-      + "backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)";
-    let done = false, release = () => {}, field = null;
-    const onKey = (e) => { if (e && e.key === "Escape") finish(false); };
-    const finish = (ok) => {
-      if (done) return;
-      done = true;
-      document.removeEventListener("keydown", onKey, true);
-      overlay.remove();
-      release();
-      if (field) field.value = "";
-      resolve(ok);
-    };
-    const yes = () => {
-      if (!field) { finish(true); return; }
-      const typed = String(field.value || "");
-      if (!typed) { try { field.focus(); } catch (_) { /* no focus to give */ } return; }
-      finish(typed);
-    };
-    overlay.addEventListener("click", e => { if (e.target === overlay) finish(false); });
-    const box = el("div", { role: "alertdialog", "aria-label": question, style:
-      "background:linear-gradient(180deg,#101f15,#0b1710);border:1px solid rgba(120,190,155,.26);"
-      + "border-radius:16px;padding:20px;width:300px;max-width:90vw;"
-      + "color:#e2e8f0;font-family:Inter,system-ui,sans-serif;"
-      + "box-shadow:0 20px 60px rgba(0,0,0,.65)" });
-    box.appendChild(el("div", { style: "font-weight:700;font-size:15px;margin-bottom:14px" }, question));
-    if (code) {
-      field = el("input", { type: "password", autocomplete: "off", "aria-label": t("Code"), placeholder: t("Code"),
-        inputmode: code === "number" ? "numeric" : "text",
-        style: "box-sizing:border-box;width:100%;margin-bottom:12px;padding:9px 10px;font-size:15px;border-radius:10px;"
-          + "background:#0a140e;color:#e2e8f0;border:1px solid rgba(120,190,155,.3)",
-        onkeydown: (e) => { if (e && e.key === "Enter") { e.preventDefault(); yes(); } } });
-      box.appendChild(field);
-    }
-    const no = el("button", {
-      style: "padding:9px 14px;font-size:13px;border-radius:10px;cursor:pointer;"
-        + "background:rgba(255,255,255,.04);border:1px solid rgba(120,190,155,.18);color:#94a3b8",
-      onclick: (e) => { e.stopPropagation(); finish(false); },
-    }, t("Cancel"));
-    box.appendChild(el("div", { style: "display:flex;gap:8px" }, [
-      el("button", {
-        style: "flex:1;padding:9px;font-weight:700;font-size:13px;border-radius:10px;cursor:pointer;"
-          + "background:#2d6a4f;color:#e2e8f0;border:1px solid #52b788",
-        onclick: (e) => { e.stopPropagation(); yes(); },
-      }, yesLabel),
-      no,
-    ]));
-    overlay.appendChild(box);
-    document.body.appendChild(overlay);
-    // Escape is Cancel (dialog_keys.js; without it, the listener here).
-    if (KEYS) release = _holdKeys(box, { close: () => finish(false), modal: true, focus: field || no });
-    else document.addEventListener("keydown", onKey, true);
-    // Enter on a keyboard must not say yes by itself: Cancel has the focus,
-    // or the code field, where Enter says yes only once a code is typed.
-    try { (field || no).focus(); } catch (_) { /* no focus to give */ }
-  });
+  return ASK.overlayAsk({ title: question, yes: yesLabel,
+    field: code ? { type: "password", inputmode: code === "number" ? "numeric" : "text", placeholder: t("Code"), label: t("Code"), need: true } : null });
 }
 
 // Home Assistant's own more-info dialog for an entity. Home Assistant listens
@@ -1153,7 +1109,7 @@ export function codesVisibleAtZoom(zoom){ return !(Number(zoom) < 0.999); }
 
 // Pinch-zoom math: the zoom that keeps the point under the fingers' midpoint
 // where it is. Pure so the gesture wiring below stays thin.
-export function pinchZoom(zoom, prevDist, dist, min = 0.4, max = 2.5){
+export function pinchZoom(zoom, prevDist, dist, min = 0.4, max = PZ.MAX_SCALE){
   if (!(prevDist > 0) || !(dist > 0)) return zoom;
   return Math.max(min, Math.min(max, Math.round(zoom * (dist / prevDist) * 100) / 100));
 }
@@ -1617,28 +1573,28 @@ const _S = {
     + "-webkit-backdrop-filter:blur(6px);display:flex;justify-content:center;align-items:flex-end",
   sheet: "width:100%;max-width:520px;max-height:78vh;overflow:auto;padding:14px 16px 18px;box-sizing:border-box;"
     + "background:linear-gradient(180deg,#101f15,#0b1710);border:1px solid rgba(120,190,155,.26);"
-    + "border-radius:18px 18px 0 0;color:#e2e8f0;font-family:Inter,system-ui,sans-serif;box-shadow:0 -12px 50px rgba(0,0,0,.6)",
+    + "border-radius:18px 18px 0 0;color:var(--ps-text);font-family:Inter,system-ui,sans-serif;box-shadow:0 -12px 50px rgba(0,0,0,.6)",
   // In Live Aboard's room panel (openAggregateSheet's o.into): the panel is the card round it.
-  inPanel: "padding:12px 14px 6px;box-sizing:border-box;color:#e2e8f0;font-family:Inter,system-ui,sans-serif",
+  inPanel: "padding:12px 14px 6px;box-sizing:border-box;color:var(--ps-text);font-family:Inter,system-ui,sans-serif",
   // The lights' heading beside room controls' parts (room_controls.js S.head).
-  listHead: "font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#94a3b8;margin:2px 0 2px;padding:6px 2px 0",
+  listHead: "font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--ps-muted);margin:2px 0 2px;padding:6px 2px 0",
   head: "display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:10px",
   title: "font-weight:800;font-size:16px;letter-spacing:-.01em",
-  sub: "font-size:12px;color:#94a3b8;margin-top:2px",
+  sub: "font-size:12px;color:var(--ps-muted);margin-top:2px",
   act: "font-size:12px;font-weight:600;padding:6px 14px;border-radius:8px;cursor:pointer;min-height:36px;"
     + "background:rgba(255,255,255,.03);border:1px solid rgba(120,190,155,.18);color:rgba(226,240,232,.75)",
   actPrimary: "font-size:12px;font-weight:600;padding:6px 14px;border-radius:8px;cursor:pointer;min-height:36px;"
-    + "color:#e2e8f0;background:#2d6a4f;border:1px solid #52b788",
+    + "color:var(--ps-text);background:var(--ps-pine);border:1px solid var(--ps-accent-line)",
   actions: "display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px",
   row: "display:flex;align-items:center;gap:10px;padding:8px 2px;border-bottom:1px solid rgba(120,190,155,.08)",
   code: "font-family:ui-monospace,monospace;font-weight:700;font-size:12px;min-width:34px",
   name: "flex:1;font-size:13px",
   onoff: (on) => "min-width:54px;min-height:32px;font-size:11px;font-weight:700;letter-spacing:.04em;padding:4px 13px;border-radius:999px;cursor:pointer;"
     + (on ? "background:linear-gradient(135deg,#f59e0b,#fbbf24);color:#111827;border:1px solid rgba(255,255,255,.25);box-shadow:0 0 14px rgba(251,191,36,.3)"
-          : "background:rgba(255,255,255,.05);color:#fbbf24;border:1px solid rgba(251,191,36,.35)"),
+          : "background:rgba(255,255,255,.05);color:var(--ps-text-warn);border:1px solid rgba(251,191,36,.35)"),
   state: (on) => "display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:999px;font-size:10px;font-weight:700;letter-spacing:.06em;"
     + (on ? "color:#3b82f6;background:rgba(59,130,246,.14);border:1px solid rgba(59,130,246,.5)"
-          : "color:#94a3b8;background:rgba(255,255,255,.03);border:1px solid rgba(120,190,155,.18)"),
+          : "color:var(--ps-muted);background:rgba(255,255,255,.03);border:1px solid rgba(120,190,155,.18)"),
 };
 // The sheet is drawn from the lights it is handed, and drawn again from newer
 // ones through the handle it returns (update(api, spec) → false once it was
@@ -1730,7 +1686,7 @@ export function openAggregateSheet(api, spec, o = {}){
             b.addEventListener("click", (e) => {
               e.stopPropagation();
               wrap.innerHTML = "";
-              const yes = mk("button", _S.act + ";padding:3px 10px;min-height:26px;font-size:10px;background:#7f1d1d;border-color:#dc2626;color:#fecaca", t("Yes, clear it"));
+              const yes = mk("button", _S.act + ";padding:3px 10px;min-height:26px;font-size:10px;background:var(--ps-alarm-fill);border-color:var(--ps-red-line);color:var(--ps-text-blush)", t("Yes, clear it"));
               const no = mk("button", _S.act + ";padding:3px 10px;min-height:26px;font-size:10px", t("No"));
               yes.addEventListener("click", (e2) => { e2.stopPropagation(); wrap.innerHTML = ""; api.onFloodReset(l.entity_id); });
               no.addEventListener("click", (e2) => { e2.stopPropagation(); wrap.innerHTML = ""; wrap.appendChild(makeResetBtn()); });
@@ -2052,7 +2008,7 @@ export function motionWeeklyGrid(history, endMs, days = 7) {
 
 const _CAL_S = {
   wrap: "display:grid;grid-template-columns:26px repeat(7,1fr);gap:2px;margin-top:6px",
-  hourLbl: "font-size:10px;color:#94a3b8;text-align:right;padding-right:4px;line-height:14px",
+  hourLbl: "font-size:10px;color:var(--ps-muted);text-align:right;padding-right:4px;line-height:14px",
   dayLbl: "font-size:10px;color:rgba(226,240,232,.65);text-align:center;font-weight:700;padding-bottom:3px",
   cellOff: "width:100%;aspect-ratio:1;border-radius:3px;background:rgba(255,255,255,.04)",
   cellOn: "width:100%;aspect-ratio:1;border-radius:3px;background:#3b82f6;box-shadow:0 0 5px rgba(59,130,246,.6)",
@@ -2084,7 +2040,7 @@ export async function openActivityCalendar(hass, eid) {
   head.appendChild(hl);
   const x = mk("button", _S.act, "✕"); x.addEventListener("click", close); head.appendChild(x);
   sheet.appendChild(head);
-  const body = mk("div", "font-size:12px;color:#94a3b8", t("Loading…"));
+  const body = mk("div", "font-size:12px;color:var(--ps-muted)", t("Loading…"));
   sheet.appendChild(body);
   overlay.appendChild(sheet);
   document.body.appendChild(overlay);
@@ -2102,7 +2058,7 @@ export async function openActivityCalendar(hass, eid) {
 
     body.textContent = "";
     const totalOnHours = grid.reduce((a, row) => a + row.filter(Boolean).length, 0);
-    body.appendChild(mk("div", "font-size:12px;color:#94a3b8;margin-bottom:6px",
+    body.appendChild(mk("div", "font-size:12px;color:var(--ps-muted);margin-bottom:6px",
       totalOnHours ? tn(totalOnHours, "Tripped in {n} hour this week.", "Tripped in {n} hours this week.") : t("No activity in the last 7 days.")));
 
     const gridEl = mk("div", _CAL_S.wrap);
@@ -2442,11 +2398,11 @@ export function openControlCard(hass, eid, api){
     "background:linear-gradient(180deg,#101f15,#0b1710);border:1px solid rgba(120,190,155,.26);"
     + "border-radius:16px;padding:20px;width:300px;max-width:90vw;"
     + (isTeam ? "max-height:88vh;overflow:auto;box-sizing:border-box;" : "")
-    + "color:#e2e8f0;font-family:Inter,system-ui,sans-serif;"
+    + "color:var(--ps-text);font-family:Inter,system-ui,sans-serif;"
     + "box-shadow:0 20px 60px rgba(0,0,0,.65),0 0 30px rgba(82,183,136,.08),inset 0 1px 0 rgba(255,255,255,.05)" });
 
   const smallBtn = "background:rgba(255,255,255,.04);border:1px solid rgba(120,190,155,.18);border-radius:8px;"
-    + "color:#94a3b8;font-size:13px;cursor:pointer;padding:3px 8px;line-height:1;flex-shrink:0";
+    + "color:var(--ps-muted);font-size:13px;cursor:pointer;padding:3px 8px;line-height:1;flex-shrink:0";
   box.appendChild(el("div", { style: "display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;gap:10px" }, [
     el("div", { style: "font-weight:700;font-size:15px;letter-spacing:-.01em" }, attrs.friendly_name || eid),
     // Admin only: the pencil jumps to Mapping → Lights with THIS light
@@ -2475,7 +2431,7 @@ export function openControlCard(hass, eid, api){
     style: "width:100%;margin-bottom:14px;padding:10px;font-weight:700;font-size:13px;border-radius:10px;cursor:pointer;"
       + "letter-spacing:.02em;transition:filter .15s ease;"
       + (on ? "background:linear-gradient(135deg,#f59e0b,#fbbf24);color:#111827;border:1px solid rgba(255,255,255,.25);box-shadow:0 0 18px rgba(251,191,36,.35);"
-            : "background:rgba(255,255,255,.05);color:#fbbf24;border:1px solid rgba(251,191,36,.35);")
+            : "background:rgba(255,255,255,.05);color:var(--ps-text-warn);border:1px solid rgba(251,191,36,.35);")
       + (na ? "opacity:.45;cursor:default;" : ""),
     onclick: async () => {
       // Unlock asks first (confirmUnlock); Cancel leaves the card open.
@@ -2508,20 +2464,20 @@ export function openControlCard(hass, eid, api){
   // scene_row.js keeps it, and the dialog's settings lead off it.
   const details = () => (api && api.kiosk ? null : el("button", {
     style: "display:block;margin:12px auto 0;padding:4px 8px;background:none;border:none;cursor:pointer;"
-      + "font-size:12px;color:#8ee5b4;text-decoration:underline;font-family:inherit",
+      + "font-size:12px;color:var(--ps-text-jade);text-decoration:underline;font-family:inherit",
     onclick: () => { close(); openMoreInfo(eid); },
   }, t("Details")));
   if (isLockDomain && st.state === "jammed") {
-    box.appendChild(el("div", { style: "font-size:12px;color:#f87171;margin:-8px 0 12px" }, t("⚠ Lock is jammed")));
+    box.appendChild(el("div", { style: "font-size:12px;color:var(--ps-text-bad);margin:-8px 0 12px" }, t("⚠ Lock is jammed")));
   }
 
   // ── Fan card ─────────────────────────────────────────────────────────
   if (domain === "fan") {
-    const lblStyle = "font-size:12px;color:#94a3b8;margin-bottom:4px";
-    const selStyle = "width:100%;background:#1a2e1e;color:#52b788;border:1px solid #2d4a36;border-radius:8px;padding:6px";
+    const lblStyle = "font-size:12px;color:var(--ps-muted);margin-bottom:4px";
+    const selStyle = "width:100%;background:var(--ps-fern);color:var(--ps-text-accent);border:1px solid var(--ps-sage2-line);border-radius:8px;padding:6px";
     const pillStyle = (active) => "flex:1;padding:8px;border-radius:8px;cursor:pointer;font-weight:700;font-size:12px;"
       + (active ? "background:rgba(52,211,153,.18);color:#6ee7b7;border:1px solid rgba(52,211,153,.45);"
-                : "background:rgba(255,255,255,.04);color:#94a3b8;border:1px solid rgba(120,190,155,.18);");
+                : "background:rgba(255,255,255,.04);color:var(--ps-muted);border:1px solid rgba(120,190,155,.18);");
     const call = async (svc, data) => {
       try { await hass.callService("fan", svc, { entity_id: eid, ...data }); }
       catch (e) { toast(t("Could not set fan {what}", { what: svc }), true); }
@@ -2585,7 +2541,7 @@ export function openControlCard(hass, eid, api){
   const dimmable = modes.some(m => m !== "onoff" && m !== "unknown")
     || typeof attrs.brightness === "number"
     || effectList.length > 0;
-  const capLbl = "font-size:11px;color:#94a3b8;margin-bottom:5px;text-transform:uppercase;letter-spacing:.06em";
+  const capLbl = "font-size:11px;color:var(--ps-muted);margin-bottom:5px;text-transform:uppercase;letter-spacing:.06em";
   if (dimmable) {
     const pct = (v) => Math.round((v / 255) * 100);
     const cur = ex ? (_exactBrightness(hass.states, ex) ?? ex.lookBri ?? 255)
@@ -2638,7 +2594,7 @@ export function openControlCard(hass, eid, api){
       const chip = (label, k) => {
         const b = el("button", {
           style: "flex:1;padding:7px;border-radius:8px;cursor:pointer;font-weight:700;font-size:12px;"
-            + "background:rgba(255,255,255,.04);color:#e2e8f0;border:1px solid rgba(120,190,155,.18)",
+            + "background:rgba(255,255,255,.04);color:var(--ps-text);border:1px solid rgba(120,190,155,.18)",
           onclick: () => { ct.value = String(k); ctLbl.textContent = ctText(k); sendK(k); },
         }, label);
         b.disabled = na;
@@ -2685,14 +2641,14 @@ export function openControlCard(hass, eid, api){
     const sharer = !isTeam && TEAM && TEAM.colourTeamOf ? TEAM.colourTeamOf(hass.states, eid) : null;
     if (sharer) {
       const tn = ((hass.states[sharer] || {}).attributes || {}).friendly_name || sharer;
-      box.appendChild(el("div", { "data-colour-team": sharer, style: "font-size:11px;color:#94a3b8;margin:-6px 0 12px;line-height:1.45" },
+      box.appendChild(el("div", { "data-colour-team": sharer, style: "font-size:11px;color:var(--ps-muted);margin:-6px 0 12px;line-height:1.45" },
         t("Shares its colour with {team}. On and off are its own.", { team: tn })));
     }
   }
 
   if (effectList.length && !isTeam) {
     const effSel = document.createElement("select");
-    effSel.style.cssText = "width:100%;background:rgba(15,26,18,.9);color:#8ee5b4;border:1px solid rgba(120,190,155,.26);"
+    effSel.style.cssText = "width:100%;background:rgba(15,26,18,.9);color:var(--ps-text-jade);border:1px solid rgba(120,190,155,.26);"
       + "border-radius:8px;padding:7px;font-size:12px;cursor:pointer";
     effSel.disabled = na;
     for (const eff of effectList) {
@@ -2712,11 +2668,11 @@ export function openControlCard(hass, eid, api){
     // ("when drilling into the wled controls") — a plain light has no
     // per-device web UI worth surfacing.
     if (api && api.ip) {
-      box.appendChild(el("div", { style: "font-size:11px;color:#64748b;margin-top:8px;text-align:center" }, [
+      box.appendChild(el("div", { style: "font-size:11px;color:var(--ps-faint);margin-top:8px;text-align:center" }, [
         "IP: ",
         el("a", {
           href: `http://${api.ip}`, target: "_blank", rel: "noopener noreferrer",
-          style: "color:#8ee5b4;text-decoration:underline;cursor:pointer",
+          style: "color:var(--ps-text-jade);text-decoration:underline;cursor:pointer",
           onclick: (e) => e.stopPropagation(),
         }, api.ip),
       ]));
@@ -2735,7 +2691,7 @@ export function openControlCard(hass, eid, api){
     const advanced = el("div", { style: "display:none" });
     const tabBtn = (active) => "flex:1;padding:6px;border-radius:8px;cursor:pointer;font-size:12px;font-weight:700;"
       + (active ? "background:rgba(192,132,252,.16);color:#c084fc;border:1px solid #c084fc"
-                : "background:rgba(255,255,255,.04);color:#94a3b8;border:1px solid rgba(120,190,155,.18)");
+                : "background:rgba(255,255,255,.04);color:var(--ps-muted);border:1px solid rgba(120,190,155,.18)");
     const tControls = el("button", { style: tabBtn(true) }, t("Controls"));
     const tAdvanced = el("button", { style: tabBtn(false) }, t("Advanced"));
     let mounted = false;
@@ -2781,11 +2737,11 @@ export function openControlCard(hass, eid, api){
         // (wled_exact_set refuses in_team) and the Team card is in the
         // Advanced tab, so without this there was no way back. Switching a
         // team back to WLED sync never needs the licence (wled_team_mode).
-        slot.appendChild(el("div", { style: "font-size:12px;color:#fbbf24;margin-top:10px" },
+        slot.appendChild(el("div", { style: "font-size:12px;color:var(--ps-text-warn);margin-top:10px" },
           t("PadSpan runs this light's team, with WLED's own sync switched off on every member. The licence for that has lapsed.")));
         slot.appendChild(el("button", {
           style: "width:100%;margin-top:8px;padding:8px;font-size:12px;font-weight:700;border-radius:10px;cursor:pointer;"
-            + "background:rgba(255,255,255,.05);color:#e2e8f0;border:1px solid rgba(120,190,155,.45)",
+            + "background:rgba(255,255,255,.05);color:var(--ps-text);border:1px solid rgba(120,190,155,.45)",
           onclick: async () => {
             try {
               await hass.callWS({ type: "padspan_ha/wled_team_mode", team_id: x.team_id, mode: "mirror" });
@@ -2797,11 +2753,11 @@ export function openControlCard(hass, eid, api){
         }, t("Give the whole team back to WLED sync")));
         return;
       }
-      slot.appendChild(el("div", { style: "font-size:12px;color:#fbbf24;margin-top:10px" },
+      slot.appendChild(el("div", { style: "font-size:12px;color:var(--ps-text-warn);margin-top:10px" },
         t("PadSpan gives this light its instructions, with WLED's own sync switched off. The licence for that has lapsed.")));
       slot.appendChild(el("button", {
         style: "width:100%;margin-top:8px;padding:8px;font-size:12px;font-weight:700;border-radius:10px;cursor:pointer;"
-          + "background:rgba(255,255,255,.05);color:#e2e8f0;border:1px solid rgba(120,190,155,.45)",
+          + "background:rgba(255,255,255,.05);color:var(--ps-text);border:1px solid rgba(120,190,155,.45)",
         onclick: async () => {
           try {
             await hass.callWS({ type: "padspan_ha/wled_exact_set", entity_id: eid, exact: false });
@@ -2846,7 +2802,7 @@ function _lockControlBlock(el, hass, lockEid, lockSt, { toast, rerender, close }
     style: "width:100%;margin-bottom:6px;padding:10px;font-weight:700;font-size:13px;border-radius:10px;cursor:pointer;"
       + "letter-spacing:.02em;"
       + (on ? "background:linear-gradient(135deg,#f59e0b,#fbbf24);color:#111827;border:1px solid rgba(255,255,255,.25);box-shadow:0 0 18px rgba(251,191,36,.35);"
-            : "background:rgba(255,255,255,.05);color:#fbbf24;border:1px solid rgba(251,191,36,.35);"),
+            : "background:rgba(255,255,255,.05);color:var(--ps-text-warn);border:1px solid rgba(251,191,36,.35);"),
     onclick: async () => {
       // Unlock asks first (confirmUnlock); Cancel leaves the card open.
       if (on && !await confirmUnlock(lockSt.attributes?.friendly_name || lockEid)) return;
@@ -2858,7 +2814,7 @@ function _lockControlBlock(el, hass, lockEid, lockSt, { toast, rerender, close }
     },
   }, on ? t("Unlock") : t("Lock")));
   if (lockSt.state === "jammed") {
-    nodes.push(el("div", { style: "font-size:12px;color:#f87171;margin-bottom:6px" }, t("⚠ Lock is jammed")));
+    nodes.push(el("div", { style: "font-size:12px;color:var(--ps-text-bad);margin-bottom:6px" }, t("⚠ Lock is jammed")));
   }
   return nodes;
 }
@@ -2878,15 +2834,15 @@ function _pickEntityOverlay(title, candidates, onPick){
   const box = el("div", { style:
     "background:linear-gradient(180deg,#101f15,#0b1710);border:1px solid rgba(120,190,155,.26);"
     + "border-radius:16px;padding:20px;width:300px;max-width:90vw;"
-    + "color:#e2e8f0;font-family:Inter,system-ui,sans-serif;"
+    + "color:var(--ps-text);font-family:Inter,system-ui,sans-serif;"
     + "box-shadow:0 20px 60px rgba(0,0,0,.65)" });
   box.appendChild(el("div", { style: "font-weight:700;font-size:15px;margin-bottom:12px" }, title));
   if (!candidates.length) {
-    box.appendChild(el("div", { style: "font-size:12px;color:#94a3b8;margin-bottom:12px" },
+    box.appendChild(el("div", { style: "font-size:12px;color:var(--ps-muted);margin-bottom:12px" },
       t("Nothing available to link yet.")));
   }
   const sel = document.createElement("select");
-  sel.style.cssText = "width:100%;background:#1a2e1e;color:#e2e8f0;border:1px solid #2d4a36;"
+  sel.style.cssText = "width:100%;background:var(--ps-fern);color:var(--ps-text);border:1px solid var(--ps-sage2-line);"
     + "border-radius:8px;padding:7px;font-size:13px;margin-bottom:12px";
   const none = document.createElement("option"); none.value = ""; none.textContent = t("— choose —");
   sel.appendChild(none);
@@ -2899,12 +2855,12 @@ function _pickEntityOverlay(title, candidates, onPick){
   box.appendChild(el("div", { style: "display:flex;gap:8px" }, [
     el("button", {
       style: "flex:1;padding:9px;font-weight:700;font-size:13px;border-radius:10px;cursor:pointer;"
-        + "background:#2d6a4f;color:#e2e8f0;border:1px solid #52b788",
+        + "background:var(--ps-pine);color:var(--ps-text);border:1px solid var(--ps-accent-line)",
       onclick: () => { if (!sel.value) return; onPick(sel.value); close(); },
     }, t("Link")),
     el("button", {
       style: "padding:9px 14px;font-size:13px;border-radius:10px;cursor:pointer;"
-        + "background:rgba(255,255,255,.04);border:1px solid rgba(120,190,155,.18);color:#94a3b8",
+        + "background:rgba(255,255,255,.04);border:1px solid rgba(120,190,155,.18);color:var(--ps-muted)",
       onclick: close,
     }, t("Cancel")),
   ]));
@@ -2991,11 +2947,11 @@ export function openBarrierCard(hass, bar, api){
   const box = el("div", { style:
     "background:linear-gradient(180deg,#101f15,#0b1710);border:1px solid rgba(120,190,155,.26);"
     + "border-radius:16px;padding:20px;width:300px;max-width:90vw;"
-    + "color:#e2e8f0;font-family:Inter,system-ui,sans-serif;"
+    + "color:var(--ps-text);font-family:Inter,system-ui,sans-serif;"
     + "box-shadow:0 20px 60px rgba(0,0,0,.65),0 0 30px rgba(82,183,136,.08),inset 0 1px 0 rgba(255,255,255,.05)" });
 
   const smallBtn = "background:rgba(255,255,255,.04);border:1px solid rgba(120,190,155,.18);border-radius:8px;"
-    + "color:#94a3b8;font-size:13px;cursor:pointer;padding:3px 8px;line-height:1;flex-shrink:0";
+    + "color:var(--ps-muted);font-size:13px;cursor:pointer;padding:3px 8px;line-height:1;flex-shrink:0";
   const displayName = bar.name || (sensorSt||openerSt||lockSt).attributes?.friendly_name || sensorEid || openerEid || lockEid;
   box.appendChild(el("div", { style: "display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;gap:10px" }, [
     el("div", { style: "font-weight:700;font-size:15px;letter-spacing:-.01em" }, displayName),
@@ -3020,8 +2976,8 @@ export function openBarrierCard(hass, bar, api){
     style: "display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;"
       + "font-size:12px;font-weight:700;letter-spacing:.04em;margin-bottom:14px;"
       + (isAlert
-        ? "color:#fca5a5;background:rgba(248,113,113,.14);border:1px solid rgba(248,113,113,.5)"
-        : "color:#a7f3d0;background:rgba(52,211,153,.12);border:1px solid rgba(52,211,153,.4)"),
+        ? "color:var(--ps-text-rose);background:rgba(248,113,113,.14);border:1px solid rgba(248,113,113,.5)"
+        : "color:var(--ps-text-mint);background:rgba(52,211,153,.12);border:1px solid rgba(52,211,153,.4)"),
   }, stateLabel));
 
   const lockCtx = { toast, rerender, close };
@@ -3035,7 +2991,7 @@ export function openBarrierCard(hass, bar, api){
       style: "width:100%;margin-bottom:6px;padding:10px;font-weight:700;font-size:13px;border-radius:10px;"
         + "letter-spacing:.02em;" + (busy ? "opacity:.5;cursor:default;" : "cursor:pointer;")
         + (openerIsOpen ? "background:linear-gradient(135deg,#f59e0b,#fbbf24);color:#111827;border:1px solid rgba(255,255,255,.25);box-shadow:0 0 18px rgba(251,191,36,.35);"
-                        : "background:rgba(255,255,255,.05);color:#fbbf24;border:1px solid rgba(251,191,36,.35);"),
+                        : "background:rgba(255,255,255,.05);color:var(--ps-text-warn);border:1px solid rgba(251,191,36,.35);"),
       onclick: async () => {
         if (busy) return;
         const svc = openerIsOpen ? "close_cover" : "open_cover";
@@ -3061,7 +3017,7 @@ export function openBarrierCard(hass, bar, api){
     box.appendChild(el("button", {
       style: "width:100%;margin-bottom:4px;padding:10px;font-weight:700;font-size:13px;border-radius:10px;"
         + "letter-spacing:.02em;" + (running ? "opacity:.5;cursor:default;" : "cursor:pointer;")
-        + "background:rgba(255,255,255,.05);color:#fbbf24;border:1px solid rgba(251,191,36,.35);",
+        + "background:rgba(255,255,255,.05);color:var(--ps-text-warn);border:1px solid rgba(251,191,36,.35);",
       onclick: async () => {
         if (running) return;
         try { await hass.callService(openerDomain, svc, { entity_id: openerEid }); }
@@ -3073,16 +3029,16 @@ export function openBarrierCard(hass, bar, api){
     const openWord = isOpen === true ? t("open") : isOpen === false ? t("closed") : t("unknown");
     const doneBy = openerDomain === "script" ? t("runs the same script this install's own automations use")
       : t("presses the same relay as the wall button");
-    box.appendChild(el("div", { style: "font-size:11px;color:#94a3b8;line-height:1.4;margin-bottom:10px" },
+    box.appendChild(el("div", { style: "font-size:11px;color:var(--ps-muted);line-height:1.4;margin-bottom:10px" },
       t("Currently {state} — this {how}, so it may open OR close depending on the door's current position.", { state: openWord, how: doneBy })));
   } else if (sensorSt && sensorDomain !== "lock" && !openerEid) {
-    box.appendChild(el("div", { style: "font-size:12px;color:#94a3b8;line-height:1.5;margin-bottom: 4px" },
+    box.appendChild(el("div", { style: "font-size:12px;color:var(--ps-muted);line-height:1.5;margin-bottom: 4px" },
       t("This is a plain contact sensor — it reports state only, there's no way to open or close it remotely.")));
   }
 
   // ── Lock ────────────────────────────────────────────────────────────────
   if (lockSt) {
-    box.appendChild(el("div", { style: "font-size:11px;color:#64748b;text-transform:uppercase;letter-spacing:.06em;margin-bottom:5px" }, t("Lock")));
+    box.appendChild(el("div", { style: "font-size:11px;color:var(--ps-faint);text-transform:uppercase;letter-spacing:.06em;margin-bottom:5px" }, t("Lock")));
     for (const n of _lockControlBlock(el, hass, lockEid, lockSt, lockCtx)) box.appendChild(n);
   }
 
@@ -3531,6 +3487,23 @@ export function withoutZigbeeDuplicates(lights, settings, inUse){
   for (const eid of used) { const w = TW.duplicateWarning(eid, settings, byEid); if (w) rows[eid] = w; }
   return { lights: lights.filter(l => ok.has(l.entity_id)), twins: { hidden: r.hidden, note: TW.hiddenNote(r.hidden, r.via), rows } };
 }
+/** The states without each entity that the Atlas excludes entirely (the setting atlas_excluded_entities, Mapping →
+ *  Excluded): it gets no tile, code, count or row, and no work at each poll, where a hidden one (lights_hidden) only
+ *  leaves the map. The same object when the list is empty; one copy per states object and list (Projects T0389). */
+const _excludedCache = new WeakMap();
+export function withoutExcluded(states, excluded){
+  const src = states || {};
+  const list = Array.isArray(excluded) ? excluded.filter(e => typeof e === "string" && e) : [];
+  if (!list.length) return src;
+  const key = list.join("\n");
+  const hit = _excludedCache.get(src);
+  if (hit && hit.key === key) return hit.out;
+  const drop = new Set(list), out = {};
+  for (const eid of Object.keys(src)) if (!drop.has(eid)) out[eid] = src[eid];
+  _excludedCache.set(src, { key, out });
+  return out;
+}
+
 export function gatherLights(states, areaMap, shapeOverrides, tier, platformMap, typeOverrides, pairMap, manufacturerMap, nowMs, historical = false, reconnects = null, linkedCovers = null){
   // tier: the tier, or {tier, addons} (the install's add-ons): the W- and P-series strips and the fixture shapes are
   // the light design tools (designUnlocked: Bright, Pro or Advanced smart lighting).
@@ -4128,7 +4101,8 @@ const _sceneCounted = new Set();
 // (the rain, the people, Live Aboard, the double-tap and the touch wiring)
 // kept as it is. Anything else the card is built from (_cardSig: a setting,
 // the tier, the layout, the floor, the spacing, an alert, the legend, another
-// map) builds a new card, as before. The Mapping tab hands no keepCard.
+// map) builds a new card, as before. Mapping's Atlas builder hands one too, with no patchSvg: each rebuild draws a
+// new drawing into the kept stage, and its wiring is safe to repeat (maps.js _wireLightsBuild, T0389 A183).
 const _CARD_DATA = new Set(["lightsByEid", "byRoom", "hiddenEids", "hiddenEidsMap", "ambient", "states", "entities", "config",
   "regIds", "emergency", "floodLatches", "model", "floors", "view", "lightsLoading", "shownAt", "keepTable", "keepFocused", "keepCard",
   "scenes"]);
@@ -4287,8 +4261,8 @@ export function buildLightsMapCard(hostIn){
     view.turn = turn; view.place = place; view.roomPlates = !!fit;
     return !same;
   };
-  const frameOfView = () => fabricFrame(host.model, floors, view.floorGap, view.horizGap, view.turn || 0, view.place || null);
-  const placeKey = () => `${view.floorGap}|${view.horizGap}|${view.turn || 0}|${JSON.stringify(view.place || null)}`;
+  const frameOfView = () => fabricFrame(host.model, floors, view.floorGap, view.horizGap, view.turn || 0, view.place || null, !!host.flat);
+  const placeKey = () => `${view.floorGap}|${view.horizGap}|${view.turn || 0}|${JSON.stringify(view.place || null)}|${!!host.flat}`;
   let _frame = frameOfView();                   // the view as the last card left it; each drawing works it out again
   const sortedLevels = _frame.levels;
 
@@ -4551,6 +4525,13 @@ export function buildLightsMapCard(hostIn){
   // Mapping → Furnish (P2) is the 3D view, whatever this screen last picked.
   const la3dWant = () => !!h3 && (h3.furnish === true || _la3dPicked(h3.slot));
   const la3dOn = () => la3dWant() && !la3dWhyNot();
+  // Live Aboard is on screen in place of the flat stage: wanted, able, loaded,
+  // and its view in the page. Still loading or failed, the flat map shows.
+  const la3dCovers = () => {
+    if (!la3dOn() || !_LA) return false;
+    const s = la3dSlot();
+    return !!(s && !s.failed && s.element && s.element.isConnected);
+  };
   // The robot vacuum's card (robovac_atlas.js through host.robotCard, handed only where the house has Robot Vacuum
   // Import on and the Robot vacuum add-on): at the map's lower right, flat and in 3D, on a display screen (the Atlas
   // tab, the sidebar, a wall) whose ⋯ list has "Robot vacuum" ticked; per screen, off unless ticked there (the owner,
@@ -4654,6 +4635,8 @@ export function buildLightsMapCard(hostIn){
           // The sun (sun.sun, else hass.config) and true north (the GPS
           // Bridge's bearing), from what the host already holds.
           states: h3.states, config: h3.config, bearing: h3.settings.fabric_bearing_deg,
+          // Settings → Live Aboard: the real sun (default), or a fixed one at this height (live_aboard_house.js fixedSun).
+          sunFollow: h3.settings.atlas_3d_sun_follow !== false, sunAngle: h3.settings.atlas_3d_sun_angle,
           // The director reads the states as they are now, between draws.
           liveStates: typeof h3.liveStates === "function" ? h3.liveStates : null,
           saveNorth: typeof h3.saveNorth === "function" ? h3.saveNorth : null,
@@ -4809,9 +4792,14 @@ export function buildLightsMapCard(hostIn){
     if (!on) {
       const s = la3dSlot();
       if (s) s.detach();
-      // The flat map comes back where it was left.
+      // The flat map comes back where it was left, drawn afresh if a poll
+      // skipped it (rebuildISO ends in mount3d).
+      const stale = flatStale;
+      if (stale) rebuildISO();
       if (view.scrollLeft !== undefined) isoDiv.scrollLeft = view.scrollLeft;
       if (view.scrollTop !== undefined) isoDiv.scrollTop = view.scrollTop;
+      if (!stale) mount3d();
+      return;
     }
     mount3d();
   };
@@ -5177,7 +5165,12 @@ export function buildLightsMapCard(hostIn){
   }
 
   let drawnWhole = false;   // the last rebuildISO drew a new <svg> (not patched)
+  // A poll skipped the flat drawing while Live Aboard covered it (refresh): drawn
+  // again when the flat map shows (pick3d). (T0389 A235: the hidden drawing took
+  // about 45ms of each 5s poll.)
+  let flatStale = false;
   const rebuildISO = () => {
+    flatStale = false;
     if (puzzleView(isoDiv)) _frame = frameOfView();     // Puzzle pieces ticked, unticked, or a stage of another size
     // The map may hide MORE than the index does — "Hide untouched" is a view
     // filter on the drawing, not the persisted hidden set, so the table still
@@ -5189,6 +5182,8 @@ export function buildLightsMapCard(hostIn){
     const abDrawn = abData ? _AB.drawnWith(host.lightsByEid, host.byRoom, _AB.kindShapes(abData, host.lightsByEid, h3.settings.light_shapes)) : null;
     const isoOpts =
       { showcase: !!host.showcase, showcaseTheme: host.showcaseTheme || "classic",
+        // host.flat: 2D Map Mode, top-down (fabricFrame flatMode). frameOfView reads the same flag.
+        flat: !!host.flat,
         // Puzzle pieces (puzzleView): the house turned, every floor a piece the shape of its rooms, set where it fits.
         ...(view.place ? { turn: view.turn || 0, place: view.place, roomPlates: true } : {}),
         ...(forestOn() ? { outsideBehind: true } : {}),
@@ -5579,7 +5574,7 @@ export function buildLightsMapCard(hostIn){
   // Reset needs to put the focus control back too — see resetFocusCtl below.
   let resetFocusCtl = () => {};
 
-  // Floor / Spacing / L-R are the other slider set — where the storeys sit,
+  // Floor / Floor spacing / L-R are the other slider set — where the storeys sit,
   // not what's drawn on them — grouped in their own shaded pill for the
   // same reason Automorph's own three are (2026-09-09: "put sliders
   // in sets with a slight shading change to differentiate").
@@ -5622,7 +5617,7 @@ export function buildLightsMapCard(hostIn){
     gapLbl.textContent = String(view.floorGap);
     rebuildISO();
   });
-  const gapName = el("span", { class: "lv-lbl" }, t("Spacing"));
+  const gapName = el("span", { class: "lv-lbl" }, t("Floor spacing"));
   layoutGroup.appendChild(gapName);
   layoutGroup.appendChild(gapSlider);
   layoutGroup.appendChild(gapLbl);
@@ -5719,13 +5714,13 @@ export function buildLightsMapCard(hostIn){
   ctrlRow.appendChild(el("span", { class: "lv-zoomseg" }, [
     el("button", { title: t("Zoom out"), onclick: () => {
       if (la3dDo(s => s.zoom("out"))) return;
-      view.zoom = Math.max(0.4, Math.round((view.zoom - 0.1) * 10) / 10);
+      view.zoom = Math.max(0.4, Math.round((view.zoom / PZ.ZOOM_STEP) * 100) / 100);
       applyZoom(true);
     } }, "−"),
     zoomMid,
     el("button", { title: t("Zoom in"), onclick: () => {
       if (la3dDo(s => s.zoom("in"))) return;
-      view.zoom = Math.min(2.5, Math.round((view.zoom + 0.1) * 10) / 10);
+      view.zoom = Math.min(PZ.MAX_SCALE, Math.round((view.zoom * PZ.ZOOM_STEP) * 100) / 100);
       applyZoom(true);
     } }, "+"),
   ]));
@@ -5754,7 +5749,7 @@ export function buildLightsMapCard(hostIn){
     // Its own help (Mapping only: the sidebar never sets host.helpBtn).
     if (host.helpBtn) ctrlRow.appendChild(host.helpBtn("aboard_3d", t("Help: Live Aboard")));
     la3dPaints.push(() => {
-      const on = la3dOn(), why = la3dWhyNot(), lit = "background:rgba(82,183,136,.24);color:#e2e8f0";
+      const on = la3dOn(), why = la3dWhyNot(), lit = "background:rgba(82,183,136,.24);color:var(--ps-text)";
       mapB.setAttribute("aria-pressed", String(!on)); mapB.style.cssText = h3.furnish === true ? "display:none" : on ? "" : lit;
       mapB.setAttribute("title", t("The flat map"));
       d3B.setAttribute("aria-pressed", String(on)); d3B.style.cssText = on ? lit : "";
@@ -5771,7 +5766,7 @@ export function buildLightsMapCard(hostIn){
   if (abFile) {
     const fb = el("button", { "data-lv-furniture": "", title: t("Show the furniture, doors and windows placed in Live Aboard on this map"),
       onclick: () => { try { localStorage.setItem(abFurnKey, abFurn() ? "0" : "1"); } catch (_) { /* kept for this card only */ } paintFb(); rebuildISO(); } }, t("Show furniture"));
-    const paintFb = () => { const on = abFurn(); fb.setAttribute("aria-pressed", String(on)); fb.style.cssText = on ? "background:rgba(82,183,136,.24);color:#e2e8f0" : ""; };
+    const paintFb = () => { const on = abFurn(); fb.setAttribute("aria-pressed", String(on)); fb.style.cssText = on ? "background:rgba(82,183,136,.24);color:var(--ps-text)" : ""; };
     paintFb();
     ctrlRow.appendChild(el("span", { class: "lv-zoomseg" }, [fb]));
   }
@@ -5814,7 +5809,7 @@ export function buildLightsMapCard(hostIn){
 
     const presetSel = document.createElement("select");
     presetSel.className = "lv-select";
-    presetSel.title = t("A saved combination of Theme, Automorph, the other Showcase controls, and the Floor / Spacing / L-R layout");
+    presetSel.title = t("A saved combination of Theme, Automorph, the other Showcase controls, and the Floor / Floor spacing / L-R layout");
     // "▾" in the option text, because this select and the name box beside it
     // are styled as the same dark pill (lv-select / lv-preset-name) and read
     // as two typing fields — 2026-09-16: "you are asking for typing in
@@ -5829,7 +5824,7 @@ export function buildLightsMapCard(hostIn){
 
     presetBar.appendChild(el("button", {
       class: "lv-act primary",
-      title: t("Apply this preset's Theme, Automorph, other Showcase settings and layout (Floor / Spacing / L-R)"),
+      title: t("Apply this preset's Theme, Automorph, other Showcase settings and layout (Floor / Floor spacing / L-R)"),
       onclick: async () => {
         const p = presets.find((x) => x.name === presetSel.value);
         if (!p) { flashPreset(t("Pick a preset first")); return; }
@@ -5848,7 +5843,7 @@ export function buildLightsMapCard(hostIn){
 
       presetBar.appendChild(el("button", {
         class: "lv-act",
-        title: t("Save the current Theme, Automorph, other Showcase settings and layout (Floor / Spacing / L-R) under this name — overwrites a saved look with the same name"),
+        title: t("Save the current Theme, Automorph, other Showcase settings and layout (Floor / Floor spacing / L-R) under this name — overwrites a saved look with the same name"),
         onclick: async () => {
           const name = nameInput.value.trim();
           if (!name) { flashPreset(t("Type a name first")); return; }
@@ -6326,6 +6321,9 @@ export function buildLightsMapCard(hostIn){
       if (scr) scr.paint();
       if (sceneRow) sceneRow.update(scenesFlat(host));
       cornersMount();
+      // Live Aboard covers the flat stage (place hides it): the poll updates
+      // the 3D view alone, and the flat map is drawn when it shows again.
+      if (la3dCovers()) { flatStale = true; mount3d(); return true; }
       // A new drawing (the zoom or the codes changed it whole) empties the
       // stage for a moment, and the browser takes the pan back to 0,0: put
       // it back where it was, as a new card does (view.scrollLeft below).
@@ -6409,8 +6407,8 @@ export const TABLE_HOST_KEYS = ["afterAssign", "callWS", "classFilter", "doorCir
   "floodLatches", "focusRowEid", "hiddenEids", "keepFocused", "keepTable", "lightsLoading", "lockCandidates", "model",
   "onBuildFromRelays", "onConfigureDoor", "onFloodReset", "onLinkDoorLock", "onLinkDoorOpener", "onNotLeakSensor", "onPlaceRow",
   "onRevertUntouched", "onRowClick", "onRowLongPress", "onRowMore", "onSelectForPlacement", "onTableClassFilter",
-  "onTableHealthFilter", "onTableSort", "onToggleDoorInvert", "onToggleDoorSteel", "onToggleHidden", "onTypeOverride",
-  "onUnlinkDoor", "onUseTwin", "placeQueue", "selectedEids", "tableClassFilter", "tableHealthFilter", "tableSort", "toast", "typeOverrides",
+  "onTableHealthFilter", "onTableShowHidden", "onTableSort", "onToggleDoorInvert", "onToggleDoorSteel", "onToggleHidden", "onTypeOverride",
+  "onUnlinkDoor", "onUseTwin", "placeQueue", "selectedEids", "tableClassFilter", "tableHealthFilter", "tableShowHidden", "tableSort", "toast", "typeOverrides",
   "zigbeeTwins"];
 const _TABLE_SIG_SKIP = new Set(["keepFocused", "keepTable", "model"]);
 // What the card is built from, besides the devices: a function as "fn" (only
@@ -6472,13 +6470,22 @@ export function buildLightsTable(hostIn, lights){
   }
   const tableFilter = host.tableClassFilter || "all";
   const healthFilter = !!host.tableHealthFilter;
-  const byClass = tableFilter === "all" ? lights : lights.filter(l => lightClassOf(l) === tableFilter);
+  // The list leaves a device hidden from the map out, unless the host's "Show hidden" is on: no row is built for
+  // it and no state word is read for it (T0389). A host with no switch for it lists them, as before.
+  const showHidden = !!host.tableShowHidden || typeof host.onTableShowHidden !== "function";
+  const listed = showHidden ? lights : lights.filter(l => !hidden.has(l.entity_id));
+  const byClass = tableFilter === "all" ? listed : listed.filter(l => lightClassOf(l) === tableFilter);
   const filtered = healthFilter ? byClass.filter(l => !l.healthy) : byClass;
-  const unhealthyCount = lights.filter(l => !l.healthy).length;
+  const unhealthyCount = listed.filter(l => !l.healthy).length;
   top.push(el("div", { class: "lv-tbl-head" }, [
     el("span", { class: "lv-tbl-title" }, t("Light Index")),
-    el("span", { class: "lv-count" }, (tableFilter === "all" && !healthFilter) ? String(lights.length) : `${filtered.length} / ${lights.length}`),
-    hiddenCount ? el("span", { class: "lv-hint" }, t("{n} hidden from map", { n: hiddenCount })) : null,
+    el("span", { class: "lv-count" }, filtered.length === lights.length ? String(lights.length) : `${filtered.length} / ${lights.length}`),
+    hiddenCount && typeof host.onTableShowHidden === "function"
+      ? el("button", { class: "lv-act" + (showHidden ? " primary" : ""),
+          title: t("{n} hidden from map", { n: hiddenCount }),
+          onclick: () => host.onTableShowHidden(!showHidden) },
+          showHidden ? t("Showing hidden ✕") : t("Show hidden ({n})", { n: hiddenCount }))
+      : hiddenCount ? el("span", { class: "lv-hint" }, t("{n} hidden from map", { n: hiddenCount })) : null,
     host.zigbeeTwins && host.zigbeeTwins.hidden ? el("span", { class: "lv-hint", "data-zigbee-hidden": String(host.zigbeeTwins.hidden) }, host.zigbeeTwins.note) : null,
     ...(host.onTableHealthFilter ? [(() => {
       const btn = el("button", {
@@ -6531,7 +6538,7 @@ export function buildLightsTable(hostIn, lights){
   // preview) so it's absent from the sidebar Atlas panel, which has no
   // Devices section of its own to land in.
   if (host.onBuildFromRelays && !reuse) {
-    root.appendChild(el("div", { style: "padding:0 12px 10px;border-bottom:1px solid #1b3526" },
+    root.appendChild(el("div", { style: "padding:0 12px 10px;border-bottom:1px solid var(--ps-line)" },
       el("button", { class: "lv-act", onclick: host.onBuildFromRelays },
         t("+ Build an opener, lock, or light from relays"))));
   }
@@ -6557,63 +6564,36 @@ export function buildLightsTable(hostIn, lights){
     // this exact sort key until fixed by hand, separately, the same day).
     ["state", t("State"), (l) => { const sw = stateWordOf(l, host.floodLatches, host.doorInvertByEid); return sw ? sw.sortValue : (l.state === "on" ? 1 : 0); }],
   ];
+  // The shared table (views/data_table.js): the hosts hold the order (host.tableSort, host.onTableSort as a plain
+  // setter), and the table asks for it in three states. Kept (host.keepTable), a row is drawn again only when what it
+  // is built from changed: its device, field for field, and its state word, which reads the clock. A row holding the
+  // focused control stays only on the poll's update (host.keepFocused).
   // cls: lv-narrow / lv-slim / lv-phone, a column that steps aside when the index is
   // narrower than 480px (lv-narrow) / 360px (lv-slim, lv-phone) (styles.css .lv-index).
-  const th = (key, label, extraStyle, cls) => {
-    if (!key || !host.onTableSort) return el("th", { class: cls || "", style: extraStyle || "" }, label);
-    const active = sortState && sortState.column === key;
-    const arrow = active ? (sortState.dir === "asc" ? " ▲" : " ▼") : "";
-    return el("th", {
-      class: cls || "",
-      style: `cursor:pointer;user-select:none;${extraStyle || ""}`,
-      title: t("Sort by {column}", { column: label }),
-      onclick: () => {
-        const next = !active ? { column: key, dir: "asc" }
-          : sortState.dir === "asc" ? { column: key, dir: "desc" }
-          : null;
-        host.onTableSort(next);
-      },
-    }, label + arrow);
+  const sortable = typeof host.onTableSort === "function";
+  const col = (key, label, style, cls) => {
+    const c = COLUMNS.find(([k]) => k === key);
+    const attrs = { ...(cls ? { class: cls } : {}), ...(style ? { style } : {}), ...(sortable ? { title: t("Sort by {column}", { column: label }) } : {}) };
+    return { key, label, first: "asc", ...(sortable ? { get: c[2] } : {}), attrs };
   };
   // An empty Type column (no override control: below Pro) steps aside with
   // Health and Brand; the Pro pulldown only on a phone, so it stays in the
   // desktop builder's 440px column.
   const typeNarrow = host.onTypeOverride ? "lv-phone" : "lv-narrow";
-  const tbl = reuse ? null : el("table", { class: "table lv-table", style: "width:100%" });
-  if (tbl) tbl.appendChild(el("thead", {}, el("tr", {}, [
-    th("code", t("Code")),
-    th("name", "Light"),
-    th("room", t("Room")),
-    th("health", "Health", "text-align:center", "lv-slim"),
-    th("brand", t("Brand"), "", "lv-narrow"),
-    th("state", t("State")),
-    th(null, t("Type"), "text-align:center", typeNarrow),
-    th(null, t("Map"), "width:60px;text-align:center"),
-  ])));
-  const tbody = reuse ? keep.tbody : el("tbody");
+  const columns = [
+    col("code", t("Code")),
+    col("name", "Light"),
+    col("room", t("Room")),
+    col("health", "Health", "text-align:center", "lv-slim"),
+    col("brand", t("Brand"), "", "lv-narrow"),
+    col("state", t("State")),
+    { key: "type", label: t("Type"), attrs: { class: typeNarrow, style: "text-align:center" } },
+    { key: "map", label: t("Map"), attrs: { style: "width:60px;text-align:center" } },
+  ];
   const placements = (host.model && host.model.light_positions_m) || {};
-  if (sortState) {
-    const key = COLUMNS.find(([k]) => k === sortState.column)[2];
-    const dir = sortState.dir === "asc" ? 1 : -1;
-    lights = [...filtered].sort((a, b) => {
-      const av = key(a), bv = key(b);
-      return av < bv ? -dir : av > bv ? dir : 0;
-    });
-  } else {
-    lights = filtered;
-  }
   const selected = host.selectedEids || null;
   const queued = host.placeQueue || null;
-  // Kept: each row with what it was built from (its device, field for field,
-  // and its state word, which reads the clock).
-  const rowsNow = keep ? new Map() : null, rowsOut = [];
-  for (const l of lights) {
-    let rowSig = null;
-    if (keep) {
-      rowSig = JSON.stringify([l, stateWordOf(l, host.floodLatches, host.doorInvertByEid) || null]);
-      const old = reuse && !rowsNow.has(l.entity_id) ? keep.rows.get(l.entity_id) : null;
-      if (old && (old.sig === rowSig || holds(old.row))) { rowsNow.set(l.entity_id, old); rowsOut.push(old.row); continue; }
-    }
+  const buildRow = (l) => {
     const on = l.isLock ? l.state === "locked" : l.state === "on";
     const isHidden = hidden.has(l.entity_id);
     // A row filtered out by the layer chips dims like its marker does; a
@@ -6660,7 +6640,7 @@ export function buildLightsTable(hostIn, lights){
         // A duplicate copy still placed or linked (withoutZigbeeDuplicates): which one PadSpan uses, and in the
         // builder the button that moves it there.
         const w = host.zigbeeTwins && host.zigbeeTwins.rows && host.zigbeeTwins.rows[l.entity_id];
-        return w ? [l.friendly_name, el("div", { class: "lv-hint", "data-zigbee-twin": l.entity_id, style: "color:#fbbf24;white-space:normal" }, [
+        return w ? [l.friendly_name, el("div", { class: "lv-hint", "data-zigbee-twin": l.entity_id, style: "color:var(--ps-text-warn);white-space:normal" }, [
           w.text, w.twin && host.onUseTwin ? el("button", { class: "lv-act", style: "margin-left:6px",
             onclick: (e) => { e.stopPropagation(); host.onUseTwin(l, w.twin); } }, w.button) : null,
         ])] : l.friendly_name;
@@ -6718,7 +6698,7 @@ export function buildLightsTable(hostIn, lights){
             b.addEventListener("click", (e) => {
               e.stopPropagation();
               wrap.innerHTML = "";
-              const yes = el("button", { class: "btn tiny", style: "font-size:10px;padding:2px 8px;background:#7f1d1d;border-color:#dc2626;color:#fecaca" }, t("Yes, clear it"));
+              const yes = el("button", { class: "btn tiny", style: "font-size:10px;padding:2px 8px;background:var(--ps-alarm-fill);border-color:var(--ps-red-line);color:var(--ps-text-blush)" }, t("Yes, clear it"));
               const no = el("button", { class: "btn tiny", style: "font-size:10px;padding:2px 8px" }, t("No"));
               yes.addEventListener("click", (e2) => { e2.stopPropagation(); wrap.innerHTML = ""; host.onFloodReset(l.entity_id); });
               no.addEventListener("click", (e2) => { e2.stopPropagation(); wrap.innerHTML = ""; wrap.appendChild(makeResetBtn()); });
@@ -6998,18 +6978,23 @@ export function buildLightsTable(hostIn, lights){
       row.addEventListener("pointercancel", lpCancel);
       row.addEventListener("contextmenu", (e) => e.preventDefault());
     }
-    if (keep && !rowsNow.has(l.entity_id)) rowsNow.set(l.entity_id, { sig: rowSig, row });
-    if (reuse) rowsOut.push(row); else tbody.appendChild(row);
-  }
-  if (reuse) layChildren(tbody, rowsOut);
-  else {
-    tbl.appendChild(tbody);
-    // A row still too wide for a narrow card (the builder's buttons) scrolls
-    // here, inside the card, never the page (styles.css .lv-index).
-    root.appendChild(el("div", { class: "lv-tblwrap" }, tbl));
-  }
+    return row;
+  };
+  // A new card takes a new table; a kept card fills its own table again.
+  if (keep && !reuse) keep.table = {};
+  const tbl = DT.sortableTable({ el, id: "lights-index", columns, rows: filtered, row: buildRow,
+    attrs: { class: "table lv-table", style: "width:100%" },
+    key: (l) => l.entity_id,
+    sig: keep ? (l) => JSON.stringify([l, stateWordOf(l, host.floodLatches, host.doorInvertByEid) || null]) : null,
+    keep: keep ? keep.table : null, keepFocus: !!(reuse && hostIn.keepFocused),
+    sorted: sortState ? { key: sortState.column, dir: sortState.dir } : null,
+    onSort: sortable ? (next) => host.onTableSort(next ? { column: next.key, dir: next.dir } : null) : null });
+  const tbody = tbl.querySelector("tbody");
+  // A row still too wide for a narrow card (the builder's buttons) scrolls
+  // here, inside the card, never the page (styles.css .lv-index).
+  if (!reuse) root.appendChild(el("div", { class: "lv-tblwrap" }, tbl));
   if (keep) {
-    Object.assign(keep, { root, sig, model: hostIn.model, tbody, rows: rowsNow });
+    Object.assign(keep, { root, sig, model: hostIn.model, rows: keep.table.rows });
     if (!reuse) Object.assign(keep, { top, headSig });
   }
   // Map → index: selecting a marker brings its row into view (the builder

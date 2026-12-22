@@ -19,7 +19,7 @@
 //             floor, they are there at once
 //   reads     read through the host no more often than it says (and never
 //             under 5 s); switched off, what was drawn goes
-//   tags      Show tags & scanners alone: every tag the flat Atlas shows,
+//   tags      Show tags & receivers alone: every tag the flat Atlas shows,
 //             with no look needed, its name over it and a ring on its floor
 //             as wide as its spot is unsure (its look when it has one), every
 //             scanner at its own height (a plain box with no look); a tapped
@@ -233,8 +233,8 @@ await tryCase("tags: every tag the Atlas shows, no look needed, named, its ring 
     && keys.ground === 0.02 && watch.ground === 0.02
     // scanners: a look where it has one, a plain box at its own height, the map's default with none
     && s1 && !s1.plain && s2 && s2.plain && Math.abs(s2.at[1] - 1.97) < 1e-6 && s3 && s3.plain && Math.abs(s3.at[1] - 2.17) < 1e-6
-    && s2.card.title === "Kitchen scanner (EE:02)" && s2.card.lines.join("|") === "In Kitchen|2.00 m above the floor"
-    && s3.card.title === "Scanner AA:BB:CC:DD:EE:03" && s3.card.lines[1] === "2.20 m above the floor"
+    && s2.card.title === "Kitchen receiver (EE:02)" && s2.card.lines.join("|") === "In Kitchen|2.00 m above the floor"
+    && s3.card.title === "Receiver AA:BB:CC:DD:EE:03" && s3.card.lines[1] === "2.20 m above the floor"
     && !s.tracked.some(x => x.kind === "person") && s.liveMs === 0,
     { tracked: s.tracked });
 });
@@ -246,14 +246,27 @@ await tryCase("tags: a tag on its stem moves clear of a word, its ring on the fl
     && moved.length > 0 && moved.every(m => { const b = beacons.find(x => x.key === m.id); return b && b.ground === 0.02 && b.at.join() === b.to.join(); })
     && s.liveMs === 0, { ids, moved, beacons });
 });
+await tryCase("tags: a pinned tag is pink, as on every other map; unpinned, it is teal again", async () => {
+  // views/map_marks.js PIN_FILL (T0389): the ring and a plain tag's dot.
+  MODEL.beacon_positions_m = { "ble:watch": { x_m: 6, y_m: 3, floor_id: "main" } };
+  poll(); await settle();
+  const pinned = item("beacon:ble:watch"), other = item("beacon:ble:found");
+  delete MODEL.beacon_positions_m;
+  poll(); await settle();
+  const back = item("beacon:ble:watch");
+  check("tags: a pinned tag is pink, as on every other map; unpinned, it is teal again",
+    pinned && pinned.pinned && pinned.tint === "#e879f9" && pinned.dot === "#e879f9"
+    && other && !other.pinned && other.tint === "#5eead4" && other.dot === "#5eead4"
+    && back && !back.pinned && back.tint === "#5eead4" && back.dot === "#5eead4", { pinned, other, back });
+});
 
 await tryCase("tags: a tapped tag says its room, when it was seen and which scanners hear it, strongest first", async () => {
   const keys = item("beacon:ble:keys"), watch = item("beacon:ble:watch"), found = item("beacon:ble:found");
   const at = slot._where({ tracked: "beacon:ble:keys" }), hit = at ? slot._pick(at[0], at[1]) : null;
   check("tags: a tapped tag says its room, when it was seen and which scanners hear it, strongest first",
-    keys.card.title === "Keys" && keys.card.lines.join("|") === "In Kitchen|Seen just now|Heard by: Living (EE:01), Kitchen (EE:02), Scanner 11:22:33:44:55:66"
-    && watch.card.lines.join("|") === "In Living|Seen 6 min ago|No scanner hears it right now"
-    && found.card.lines.join("|") === "Room not known|No scanner hears it right now"
+    keys.card.title === "Keys" && keys.card.lines.join("|") === "In Kitchen|Seen just now|Heard by: Living (EE:01), Kitchen (EE:02), Receiver 11:22:33:44:55:66"
+    && watch.card.lines.join("|") === "In Living|Seen 6 min ago|No receiver hears it right now"
+    && found.card.lines.join("|") === "Room not known|No receiver hears it right now"
     && TR.seenText(45) === "Seen 45 s ago" && TR.seenText(7200) === "Seen 2 h ago" && TR.seenText(null) === ""
     && hit && hit.hit === "beacon:ble:keys",
     { keys: keys.card, watch: watch.card, found: found.card, at, hit });

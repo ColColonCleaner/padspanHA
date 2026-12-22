@@ -214,7 +214,8 @@ export function miniMap(rooms, lights, { w = 140, h = 80, pad = 6, turn = false 
   return out;
 }
 
-const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+// The one HTML escape (views/util_html.js).
+const { esc } = await import(`./util_html.js${new URL(import.meta.url).search}`);
 const LIT = "#fbbf24";                       // a lit light's colour when its own isn't known (the Atlas's amber)
 /** The mini map as SVG: the floor's outline round its rooms, the rooms, every
  *  other light faint, the scene's own lit (a glow round those on now). */
@@ -308,7 +309,7 @@ export function openHaPage(path, win = (typeof window !== "undefined" ? window :
 
 // ── the row ──────────────────────────────────────────────────────────────────
 const CSS = `
-.psc-row{box-sizing:border-box;position:relative;font:13px/1.3 system-ui,"Segoe UI",Roboto,sans-serif;color:#e2e8f0;
+.psc-row{box-sizing:border-box;position:relative;font:13px/1.3 system-ui,"Segoe UI",Roboto,sans-serif;color:var(--ps-text);
   -webkit-user-select:none;user-select:none}
 .psc-row[hidden]{display:none}
 .psc-scroll{overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin;
@@ -316,12 +317,12 @@ const CSS = `
 .psc-track{display:flex;gap:8px;width:max-content;margin:0 auto;padding:2px}
 .psc-tile{position:relative;flex:none;width:156px;box-sizing:border-box;border-radius:12px;background:rgba(6,14,9,.9);
   border:2px solid rgba(120,190,155,.22);box-shadow:0 4px 14px rgba(0,0,0,.35);scroll-snap-align:start}
-.psc-tile[data-state="on"]{border-color:#52b788;background:rgba(10,32,20,.94)}
+.psc-tile[data-state="on"]{border-color:var(--ps-accent-line);background:rgba(10,32,20,.94)}
 .psc-tile[data-state="mixed"]{border-color:rgba(251,191,36,.75)}
 :where(.psc-tile) button{all:unset;box-sizing:border-box;cursor:pointer}
 .psc-go{display:flex;flex-direction:column;width:100%;padding:6px 6px 5px;border-radius:10px}
 .psc-go:hover{background:rgba(82,183,136,.10)}
-.psc-go:focus-visible,.psc-edit:focus-visible,.psc-new:focus-visible{outline:2px solid #52b788;outline-offset:1px}
+.psc-go:focus-visible,.psc-edit:focus-visible,.psc-new:focus-visible{outline:2px solid var(--ps-accent-line);outline-offset:1px}
 .psc-map{display:block;height:80px;border-radius:7px;background:#0a1510;overflow:hidden}
 .psc-map svg{display:block;width:100%;height:100%}
 /* The name has the line's width less its dot; the state word sits beside it
@@ -329,34 +330,34 @@ const CSS = `
    so only a name longer than the tile is cut (the tooltip names it in full). */
 .psc-line{display:flex;flex-wrap:wrap;align-items:center;gap:1px 6px;margin-top:5px;min-width:0}
 .psc-dot{flex:none;width:10px;height:10px;border-radius:50%;box-sizing:border-box;border:2px solid #64748b}
-.psc-tile[data-state="on"] .psc-dot{background:#52b788;border-color:#52b788}
-.psc-tile[data-state="mixed"] .psc-dot{border-color:#fbbf24;background:linear-gradient(90deg,#fbbf24 50%,transparent 50%)}
+.psc-tile[data-state="on"] .psc-dot{background:var(--ps-accent-fill);border-color:var(--ps-accent-line)}
+.psc-tile[data-state="mixed"] .psc-dot{border-color:var(--ps-warn-line);background:linear-gradient(90deg,#fbbf24 50%,transparent 50%)}
 .psc-name{flex:0 1 auto;min-width:0;max-width:calc(100% - 16px);font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.psc-word{flex:none;margin-left:auto;font-size:11px;font-weight:600;color:#94a3b8}
-.psc-tile[data-state="on"] .psc-word{color:#a7f3d0}
-.psc-tile[data-state="mixed"] .psc-word{color:#fde68a}
+.psc-word{flex:none;margin-left:auto;font-size:11px;font-weight:600;color:var(--ps-muted)}
+.psc-tile[data-state="on"] .psc-word{color:var(--ps-text-mint)}
+.psc-tile[data-state="mixed"] .psc-word{color:var(--ps-text-sand)}
 .psc-floor{position:absolute;left:11px;top:67px;max-width:122px;padding:1px 6px;border-radius:6px;background:rgba(6,14,9,.82);
-  font-size:10.5px;font-weight:600;color:#cbd5e1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+  font-size:10.5px;font-weight:600;color:var(--ps-text-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
 .psc-mark{position:absolute;left:11px;top:11px;padding:1px 6px;border-radius:6px;background:#7c3aed;color:#f5f3ff;
   font-size:10px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;pointer-events:none}
 .psc-edit{position:absolute;right:4px;top:4px;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;
-  font-size:14px;color:#e2e8f0;background:rgba(6,14,9,.88);border:1px solid rgba(120,190,155,.35)}
+  font-size:14px;color:var(--ps-text);background:rgba(6,14,9,.88);border:1px solid rgba(120,190,155,.35)}
 .psc-edit:hover{background:rgba(45,106,79,.95)}
 .psc-busy .psc-go{animation:psc-busy 1s ease-in-out infinite}
 @keyframes psc-busy{50%{opacity:.55}}
 .psc-new{flex:none;width:120px;box-sizing:border-box;border-radius:12px;border:2px dashed rgba(120,190,155,.45);background:rgba(6,14,9,.78);
-  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:8px;text-align:center;color:#a7f3d0;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:8px;text-align:center;color:var(--ps-text-mint);
   font:12px/1.3 system-ui,"Segoe UI",Roboto,sans-serif;scroll-snap-align:start}
-.psc-new b{font-size:14px;color:#e2e8f0}
+.psc-new b{font-size:14px;color:var(--ps-text)}
 button.psc-new{-webkit-appearance:none;appearance:none;margin:0;cursor:pointer}
-button.psc-new:hover{background:rgba(45,106,79,.5);border-color:#52b788}
-.psc-new.psc-say{width:180px;color:#cbd5e1;font-size:11.5px;cursor:default}
+button.psc-new:hover{background:rgba(45,106,79,.5);border-color:var(--ps-accent-line)}
+.psc-new.psc-say{width:180px;color:var(--ps-text-soft);font-size:11.5px;cursor:default}
 .psc-note{display:flex;align-items:center;gap:8px;margin:0 auto 6px;width:max-content;max-width:100%;box-sizing:border-box;padding:5px 6px 5px 11px;
-  border-radius:10px;background:rgba(6,14,9,.95);border:1px solid rgba(251,191,36,.4);color:#fde68a;font-size:12px}
+  border-radius:10px;background:rgba(6,14,9,.95);border:1px solid rgba(251,191,36,.4);color:var(--ps-text-sand);font-size:12px}
 .psc-note span{flex:1;min-width:0}
 .psc-note button{all:unset;box-sizing:border-box;cursor:pointer;flex:none;padding:5px 10px;border-radius:8px;font-weight:700;white-space:nowrap}
-.psc-note .psc-ok{color:#071008;background:#fbbf24}
-.psc-note .psc-x{color:#94a3b8}
+.psc-note .psc-ok{color:var(--ps-text-ground);background:#fbbf24}
+.psc-note .psc-x{color:var(--ps-muted)}
 /* Under the flat Atlas: beside the sidebar's rail, as the map is. A map
    taller than the screen: the row waits at the bottom of the screen (pinned,
    clear of ⛶ in the corner) until its own place scrolls into view, and a

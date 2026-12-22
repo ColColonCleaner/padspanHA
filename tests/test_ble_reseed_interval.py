@@ -8,7 +8,8 @@ The reseed read ble_reseed_interval_s first and the checkbox only when that
 was missing, but DEFAULT_SETTINGS (30) is merged into every load, so it never
 was: the panel said "reseeding every 5 seconds" while it stayed at 30.
 """
-from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import MagicMock
 
 from custom_components.padspan_ha.bluetooth_live import reseed_interval_s
 from custom_components.padspan_ha.settings_store import DEFAULT_SETTINGS
@@ -36,6 +37,30 @@ def test_out_of_range_and_bad_values_are_safe():
     assert reseed_interval_s({"ble_reseed_interval_s": "x"}) == 5
 
 
-def test_the_reseed_uses_it():
-    src = (Path(__file__).resolve().parents[1] / "custom_components" / "padspan_ha" / "bluetooth_live.py").read_text(encoding="utf-8")
-    assert "_RESEED_INTERVAL_S = reseed_interval_s(_st.data)" in src
+def test_the_reseed_uses_it(monkeypatch):
+    """A snapshot reseeds from HA's discovered devices only once the set interval has passed."""
+    import datetime as dt
+    import sys
+    import types
+
+    bt = types.ModuleType("homeassistant.components.bluetooth")
+    bt.async_current_scanners = lambda hass: []
+    monkeypatch.setitem(sys.modules, "homeassistant.components.bluetooth", bt)
+    import homeassistant.components as hc
+    monkeypatch.setattr(hc, "bluetooth", bt, raising=False)
+    from custom_components.padspan_ha import bluetooth_live as bl
+    from custom_components.padspan_ha.const import DATA_SETTINGS, DOMAIN
+
+    hass = MagicMock()
+    hass.data = {DOMAIN: {DATA_SETTINGS: SimpleNamespace(data={**DEFAULT_SETTINGS, "ble_reseed_interval_s": 20})}}
+    b = bl.BluetoothLive(hass)
+    seeds: list = []
+    b._seed_from_discovered = lambda: seeds.append(1)
+    b._seen_by_source["11:22:33:44:55:66"] = {"AA:BB:CC:DD:EE:01": bl._Adv(
+        record={"address": "11:22:33:44:55:66", "source": "AA:BB:CC:DD:EE:01", "rssi": -60}, seen=bl._now())}
+    b._last_reseed = bl._now() - dt.timedelta(seconds=10)
+    diag = b.get_snapshot(max_age_s=900)["diag"]
+    assert seeds == [] and diag["reseed_interval_s"] == 20
+    b._last_reseed = bl._now() - dt.timedelta(seconds=25)
+    b.get_snapshot(max_age_s=900)
+    assert seeds == [1]

@@ -165,9 +165,23 @@ def digest(rows: list[Any]) -> str:
 # longer carry the weakening of receivers that had done nothing wrong), and once
 # more on 2026-12-11 when a pinned beacon's copies of one spot became one
 # fingerprint: every room and solver position of the walk is what it was; only the
-# fingerprint's own position moved, in 9 of 120 rows. With the three settings off,
-# the pipeline must give exactly this.
-GOLDEN_0_38_164 = "f398742bf700f3c5bc3fed87212094f1b1cd553b850c41b13fa11864392bb030"
+# fingerprint's own position moved, in 9 of 120 rows, and once more on 2026-12-17
+# (Projects T0389 A190) when the trained model's place became the one the map draws,
+# kept at any confidence: every room, confidence, solver position and candidate of the
+# walk is what it was (compared row by row), and the fingerprint's position is now kept
+# below the room threshold too, and once more on 2026-12-17 (Projects T0389 A195) when
+# a fingerprint neighbour's weight fell with the 8th power of its RMS distance
+# (calibration_store.knn_weight): every room, confidence, solver position and candidate
+# of the walk is what it was (compared row by row), and only the fingerprint's position
+# moved, in all 120 rows, and once more when the model's query took each receiver whose
+# grace still holds its last real reading (presence_coordinator._KNN_QUERY_HELD, Projects
+# T0389 A198): every room, confidence, solver position and candidate is what it was, and
+# the fingerprint's position moved in 56 of 120 rows, with the same median error against
+# the walk's true places, and once more when the model's place became one 3D place
+# (calibration_store.knn_locate, Projects T0389 A200): with z_m taken out of each model place,
+# the walk gives the earlier digest, so only z_m (the carry height, 1.0) joined each of the 120
+# rows. With the three settings off, the pipeline must give exactly this.
+GOLDEN_0_38_164 = "3d020354084880cda8a8c41b3a4c5e9f84d60bc6d71903445c94be90cad59010"
 
 
 def test_settings_off_give_exactly_what_0_38_164_gave():
@@ -180,17 +194,41 @@ def test_settings_explicitly_off_are_the_same_as_absent():
     assert digest(walk(make_coord(off))) == GOLDEN_0_38_164
 
 
-def test_a_preferred_method_chosen_while_the_setting_is_off_changes_nothing():
+def test_a_preferred_method_chosen_while_the_setting_is_off_changes_no_room():
     # The hourly held-out run also feeds the opt-in report, so it can pick a
     # method in a house that never turned Pick the better method on.
     c = make_coord()
     c._preferred_method = "knn"
     assert digest(walk(c)) == GOLDEN_0_38_164
+
+
+def test_the_trained_model_draws_the_dot_and_the_solve_only_where_it_has_none():
+    """The owner, 2026-12-17 (Projects T0389 A190): one place per device, the trained model's. With enough calibration
+    points the map draws the fingerprint place, whatever Pick the better method says; the spatial solve draws only a
+    device the model has no place for, or a house with too few points for the model."""
+    c = make_coord()
+    c._knn_position = {"walker": {"x_m": 2.0, "y_m": 2.0, "floor_id": "main", "source": "knn"}}
+    c._spatial_position = {"walker": {"x_m": 6.0, "y_m": 2.0, "floor_id": "main", "source": "spatial"},
+                           "sitter": {"x_m": 6.5, "y_m": 1.5, "floor_id": "main", "source": "spatial"}}
+    assert c._prefer_knn_now() is True
+    assert c._drawn_position("walker") is c._knn_position["walker"]
+    assert c._drawn_position("sitter") is c._spatial_position["sitter"]
+    walked = make_coord()
+    rows = walk(walked)
+    # The model's place is kept at any confidence, so the walker has one at every poll after its first match.
+    assert sum(1 for r in rows if r[0] == "walker" and r[4]) >= 55
+    c.hass.data[DOMAIN][DATA_CALIBRATION].data["points"] = c.hass.data[DOMAIN][DATA_CALIBRATION].data["points"][:4]
     assert c._prefer_knn_now() is False
+    assert c._drawn_position("walker") is c._spatial_position["walker"]
 
 
-def test_each_setting_on_does_something():
-    assert digest(walk(make_coord({"positioning_unsure": True}))) != GOLDEN_0_38_164
+def test_pick_better_on_changes_the_walk_and_unsure_on_leaves_it():
+    # Unsure leaves this walk as it is. Its few_scanners rule counts the receivers whose grace holds a reading
+    # (_live_fresh), and every poll of the walk keeps three or more. Its far_fingerprint rule moved the walk's
+    # two-receiver polls until the model's query took held readings too (Projects T0389 A198): those polls no
+    # longer look like a poor match. test_unsure_keeps_the_room_and_says_why and
+    # test_unsure_lets_go_when_the_same_new_room_keeps_coming run the setting on cases that trigger it.
+    assert digest(walk(make_coord({"positioning_unsure": True}))) == GOLDEN_0_38_164
     c = make_coord({"positioning_pick_better": True})
     c._preferred_method = "knn"
     rows = walk(c)
@@ -245,14 +283,15 @@ def _site() -> H.SpatialSite:
                          abs_z={s: 2.3 for s in SCANNERS}, floor_bases={"main": 0.0})
 
 
-def test_held_out_reads_worse_than_leave_one_out_on_duplicate_heavy_data():
+def test_leave_one_out_leaves_the_spot_out_on_duplicate_heavy_data():
+    # Leave-one-out used to leave out one point only, so a pinned beacon's near-copy answered for each of its points
+    # left out: under 0.1 m here, and ~0.19 m on the owner's house, where the spots held out read about 2 m (T0389).
+    # It now leaves out the spot, by held_in's rule, so it reads as the held-out test does, not 30 times better.
     pts = calibration_points()
     loo = make_store(pts).loo_accuracy()
     ho = H.evaluate(pts, room_at=room_at, site=_site(), source_area=S2A)
-    # Leave-one-out: a near-copy answers for every beacon point left out.
-    assert loo["median_error_m"] < 0.1
-    assert ho["knn"]["median_error_m"] > loo["median_error_m"] + 1.0
-    assert ho["knn"]["rooms_right_pc"] / 100 < loo["room_confusion"]["overall_accuracy"]
+    assert loo["median_error_m"] > 1.0, loo
+    assert loo["median_error_m"] > ho["knn"]["median_error_m"] / 3, (loo, ho["knn"])
 
 
 def test_the_beacon_pile_is_one_test_spot_and_is_held_out_whole():

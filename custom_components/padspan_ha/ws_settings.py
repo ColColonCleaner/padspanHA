@@ -766,6 +766,11 @@ async def ws_settings_get(hass: HomeAssistant, connection, msg) -> None:
         vol.Optional("overview_iso_focus"): vol.Any(int, None),
         vol.Optional("overview_iso_zoom"): vol.Coerce(float),
         vol.Optional("lights_hidden"): _LIST,
+        # Entities the Atlas leaves out of its work entirely: no tile, code, count or row (Projects T0389).
+        vol.Optional("atlas_excluded_entities"): _LIST,
+        # Entities marked as included on purpose (Mapping → Excluded): one in neither list is undecided and counts as
+        # included, so this list changes no drawing, only what the page can filter by.
+        vol.Optional("atlas_included_entities"): _LIST,
         vol.Optional("atlas_emergency_button"): bool,
         vol.Optional("atlas_live_colours"): bool,
         vol.Optional("overview_atlas"): bool,
@@ -811,6 +816,8 @@ async def ws_settings_get(hass: HomeAssistant, connection, msg) -> None:
         vol.Optional("ai_map_wizard"): vol.Any(dict, None),
         vol.Optional("atlas_3d_library"): bool,
         vol.Optional("atlas_3d_weather"): bool,
+        vol.Optional("atlas_3d_sun_follow"): bool,
+        vol.Optional("atlas_3d_sun_angle"): vol.Coerce(float),
         vol.Optional("atlas_3d_showcase"): bool,
         vol.Optional("atlas_3d_look"): vol.Any(str, None),
         vol.Optional("atlas_3d_home_idle_s"): vol.Any(int, float, str, None),
@@ -883,6 +890,7 @@ async def ws_settings_get(hass: HomeAssistant, connection, msg) -> None:
         vol.Optional("door_composites"): _LIST,
         vol.Optional("beacon_auto_calibrate"): bool,
         vol.Optional("beacon_auto_told"): bool,
+        vol.Optional("receiver_beacons"): bool,
         vol.Optional("overview_persistent_pins"): bool,
         vol.Optional("overview_show_walls"): bool,
         vol.Optional("overview_show_outdoor"): bool,
@@ -1302,10 +1310,16 @@ async def ws_settings_set(hass: HomeAssistant, connection, msg) -> None:
         if "overview_iso_focus" in msg:
             v = msg["overview_iso_focus"]
             payload["overview_iso_focus"] = int(v) if v is not None else None
+        if "atlas_3d_sun_angle" in msg:
+            payload["atlas_3d_sun_angle"] = max(0.0, min(90.0, float(msg["atlas_3d_sun_angle"])))
         if "overview_iso_zoom" in msg:
             payload["overview_iso_zoom"] = max(0.4, min(2.5, float(msg["overview_iso_zoom"])))
         if "lights_hidden" in msg:
             payload["lights_hidden"] = _texts(msg["lights_hidden"])
+        if "atlas_excluded_entities" in msg:
+            payload["atlas_excluded_entities"] = _texts(msg["atlas_excluded_entities"])
+        if "atlas_included_entities" in msg:
+            payload["atlas_included_entities"] = _texts(msg["atlas_included_entities"])
         if "emergency_entities" in msg:
             ids = msg["emergency_entities"]
             payload["emergency_entities"] = list(dict.fromkeys(
@@ -1815,10 +1829,10 @@ async def ws_settings_set(hass: HomeAssistant, connection, msg) -> None:
                     "overview_atlas", "lights_panel_enabled", "panels_admin_only", "atlas_emergency_button", "atlas_live_colours", "bermuda_ignore", "bright_reveal_presence",
                     "atlas_weather_enabled", "atlas_alert_pulse", "emergency_notify", "atlas_heatmap_enabled", "atlas_audio_enabled", "atlas_shades_enabled", "atlas_thermostats_enabled",
                     "atlas_3d_enabled", "atlas_3d_people", "atlas_3d_tags", "atlas_3d_library",
-                    "atlas_3d_weather", "atlas_3d_showcase", "atlas_3d_contrast", "ai_photos_enabled", "ai_stairs_enabled", "ai_plans_enabled", "ai_plan_build_enabled",
+                    "atlas_3d_weather", "atlas_3d_sun_follow", "atlas_3d_showcase", "atlas_3d_contrast", "ai_photos_enabled", "ai_stairs_enabled", "ai_plans_enabled", "ai_plan_build_enabled",
                     "tags_room_events_enabled", "tags_nfc_identify_enabled",
                     "tags_phone_autolink_enabled", "quiet_mode", "units_feet", "light_theme", "day_theme", "theme_follow_sun", "wall_pixel_shift", "wall_fully",
-                    "beacon_auto_calibrate", "beacon_auto_told", "overview_persistent_pins", "overview_show_walls",
+                    "beacon_auto_calibrate", "beacon_auto_told", "receiver_beacons", "overview_persistent_pins", "overview_show_walls",
                     "overview_show_outdoor", "overview_show_trails",
                     "overview_2d_mode", "beacon_profiling_enabled",
                     "walk_to_identify_enabled",
@@ -2017,6 +2031,15 @@ async def ws_settings_set(hass: HomeAssistant, connection, msg) -> None:
                 await async_setup_panel(hass)
             except Exception as err:
                 _LOGGER.warning("The sidebar could not be changed: %s. Restart Home Assistant for the new choice to take effect", err)
+
+        # ── The ignored devices lose every place they hold: their pins, their
+        # beacons on each plan, their calibration points (ignored_strip.py, T0389).
+        if "excluded_objects" in payload:
+            try:
+                from .ignored_strip import async_strip_ignored  # noqa: PLC0415
+                await async_strip_ignored(hass, payload["excluded_objects"])
+            except Exception:
+                _quiet_error("ws_settings:strip_ignored")
 
         # ── A leak choice saved: "Not a leak sensor" ends its alarm at once,
         # quietly; a sensor now counted while wet latches (flood_latch.py). The

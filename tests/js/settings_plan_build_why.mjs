@@ -157,5 +157,63 @@ for (const [why, display, words] of [
   const row2 = all(r2.root).find(n => has(n, "data-ai-plan-build-rooms-undo"));
   check("rooms from plans undo: as it was", row2 && text(row2).includes("Undo this rooms session (experimental)") && !text(row2).includes("Claude drew"), row2 ? text(row2) : null);
 }
+{
+  // The research switch's rows (T0389): hidden while it is off, shown while on; the server is asked for the Build from
+  // plans row's state either way.
+  const under = (r) => all(r.root).find(n => has(n, "data-ai-plans-under"));
+  const off = await render({ ai_plans_enabled: false }, INFO({ ok: true, why: "ok" }));
+  const on = await render({ ai_plans_enabled: true }, INFO({ ok: true, why: "ok" }));
+  check("research rows: hidden while the switch is off, shown while on",
+    under(off) && /display:none/.test(under(off).getAttribute("style")) && under(on) && !/display:none/.test(under(on).getAttribute("style")),
+    [under(off) && under(off).getAttribute("style"), under(on) && under(on).getAttribute("style")]);
+  check("research rows: the server is asked for the row's state either way",
+    off.calls.includes("padspan_ha/plan_build_info") && on.calls.includes("padspan_ha/plan_build_info"), [off.calls, on.calls]);
+}
+
+{
+  // The AI stops qualifying (T0389): the line-up session's undo stays reachable, under the line that says why, and
+  // its press sends the one command for that session.
+  const info = { ...INFO({ why: "below_opus_5_5", display: "Claude Sonnet 4.5" }), undo: { session: "pb_7", floor_id: "main", floor_name: "Main", items: 2, at: 0 } };
+  const r = await render({ ai_plans_enabled: true }, info, false, (type) => (type === "padspan_ha/plan_build_undo" ? { undone: 2, skipped: [] } : undefined));
+  const row = all(r.root).find(n => has(n, "data-ai-plan-build-undo"));
+  const order = r.why && row ? all(r.root).indexOf(r.why) < all(r.root).indexOf(row) : false;
+  check("locked undo: the undo stays, under the line that says why", !!row && order && text(row).includes("this undo stays here"),
+    [!!r.why, !!row, row ? text(row) : null]);
+  const askBtn = row && all(row).find(n => has(n, "data-ai-plan-build-undo-ask"));
+  if (askBtn) {
+    askBtn.click();
+    await settle();
+    const go = all(r.root).find(n => has(n, "data-ai-plan-build-undo-go"));
+    if (go) go.click();
+    await settle();
+  }
+  const sent = r.sent.filter(m => m.type === "padspan_ha/plan_build_undo");
+  check("locked undo: its press sends that session's undo", sent.length === 1 && sent[0].session === "pb_7", r.sent.map(m => m.type));
+}
+{
+  // The last plan session (plan_ai_commit, T0389): an administrator's row under the research switch; its Undo sends
+  // that batch's undo and tells each open Live Aboard to read its file again. Nobody else sees it, and it asks nothing.
+  const events = [];
+  const win0 = globalThis.window;
+  globalThis.window = { ...(win0 || {}), dispatchEvent: (e) => { events.push(e.type); return true; } };
+  const answer = (type) => type === "padspan_ha/plan_ai_sessions_get" ? { undo: { id: "b1", items: 3, at: 0 } }
+    : type === "padspan_ha/plan_ai_undo" ? { undone: 3, of: 3, skipped: [], undo: null } : undefined;
+  const r = await render({ ai_plans_enabled: true }, INFO({ ok: true, why: "ok" }), false, answer);
+  const box = all(r.root).find(n => has(n, "data-ai-plans-last"));
+  // The shim keeps the style attribute apart from el.style, so the row's words say it is drawn.
+  const shown = !!box && text(box).startsWith("Last plan session");
+  const undo = box && all(box).find(n => has(n, "data-ai-plans-undo"));
+  if (undo) { undo.click(); await settle(); }
+  const yes = box && all(box).find(n => has(n, "data-ai-plans-undo-yes"));
+  if (yes) { yes.click(); await settle(); }
+  const asked = r.sent.filter(m => m.type === "padspan_ha/plan_ai_undo");
+  check("last session: an administrator's row, and its Undo sends that batch's undo and tells Live Aboard",
+    shown && asked.length === 1 && asked[0].batch_id === "b1" && events.includes("padspan-ha-house3d-changed"),
+    [shown, box ? text(box).slice(0, 80) : null, asked, events]);
+  globalThis.window = win0;
+  const off = await render({ ai_plans_enabled: false }, INFO({ ok: true, why: "ok" }), false, answer);
+  check("last session: none with the research switch off, and nothing asked",
+    !all(off.root).some(n => has(n, "data-ai-plans-last")) && !off.calls.includes("padspan_ha/plan_ai_sessions_get"), off.calls);
+}
 
 console.log(JSON.stringify(results));

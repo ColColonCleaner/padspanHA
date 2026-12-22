@@ -18,6 +18,8 @@
 
 // Its words in the panel's language (views/i18n.js; English is the key).
 const { t, tn } = await import(`./i18n.js${new URL(import.meta.url).search}`);
+// The shared sortable table (T0389).
+const DT = await import(`./data_table.js${new URL(import.meta.url).search}`);
 
 let _cache = null, _loading = null, _loadingDays = null, _error = null, _days = 7;
 let _cacheMode = null;   // the data mode _cache was read in: the real house's is never shown in Sample mode, nor the reverse
@@ -105,7 +107,7 @@ export function render(ctx) {
 function _paintDayBtns(btnEls, days) {
   btnEls.forEach((b, i) => {
     b.style.cssText = days[i] === _days
-      ? "background:#1b3526;border-color:#52b788;color:#52b788"
+      ? "background:var(--ps-rail);border-color:var(--ps-accent-line);color:var(--ps-text-accent)"
       : "";
   });
 }
@@ -138,25 +140,29 @@ function _buildDwellCard(ctx, data) {
     card.appendChild(el("div", { class: "muted" }, t("No dwell time recorded yet.")));
     return card;
   }
+  // By object, then day, then the most time: the order before any click, and the order that a sort keeps among
+  // equal values.
   rows.sort((a, b) => a.name.localeCompare(b.name) || a.day.localeCompare(b.day) || b.minutes - a.minutes);
 
-  const tbody = el("tbody");
-  for (const r of rows) {
-    tbody.appendChild(el("tr", {}, [
+  const tableWrap = el("div", { style: "overflow-x:auto;max-height:420px;overflow-y:auto" });
+  tableWrap.appendChild(DT.sortableTable({
+    el, id: "insights-dwell", rows,
+    columns: [
+      { key: "object", label: t("Object"), get: r => r.name },
+      { key: "day", label: t("Day"), get: r => r.day },
+      { key: "room", label: t("Room"), get: r => r.room },
+      { key: "time", label: t("Time"), get: r => r.minutes, type: "num", first: "desc" },
+      { key: "entries", label: t("Entries"), get: r => r.entries, type: "num", first: "desc" },
+    ],
+    defaultSort: { key: "object", dir: "asc" },
+    row: r => el("tr", {}, [
       el("td", { style: "font-size:11px" }, r.name),
       el("td", { class: "muted", style: "font-size:11px" }, r.day),
       el("td", { style: "font-size:11px" }, r.room),
       el("td", { style: "font-family:monospace;font-size:11px" }, `${r.minutes}m`),
       el("td", { class: "muted", style: "font-size:11px" }, String(r.entries)),
-    ]));
-  }
-  const tableWrap = el("div", { style: "overflow-x:auto;max-height:420px;overflow-y:auto" });
-  tableWrap.appendChild(el("table", { class: "table" }, [
-    el("thead", {}, el("tr", {}, [
-      el("th", {}, t("Object")), el("th", {}, t("Day")), el("th", {}, t("Room")), el("th", {}, t("Time")), el("th", {}, t("Entries")),
-    ])),
-    tbody,
-  ]));
+    ]),
+  }));
   card.appendChild(tableWrap);
   return card;
 }
@@ -188,22 +194,25 @@ function _buildOccupancyCard(ctx, data) {
     card.appendChild(el("div", { class: "muted" }, t("No occupancy data yet.")));
     return card;
   }
+  // The 40 highest peaks, the most objects first: the order before any click, and the order that a sort keeps among
+  // equal values.
   peaks.sort((a, b) => b.count - a.count || a.day.localeCompare(b.day));
-  const tbody = el("tbody");
-  for (const p of peaks.slice(0, 40)) {
-    tbody.appendChild(el("tr", {}, [
+  card.appendChild(DT.sortableTable({
+    el, id: "insights-peaks", rows: peaks.slice(0, 40),
+    columns: [
+      { key: "day", label: t("Day"), get: p => p.day },
+      { key: "room", label: t("Room"), get: p => p.room },
+      { key: "hour", label: t("Peak Hour"), get: p => Number(p.hour), type: "num", first: "asc" },
+      { key: "objects", label: t("Objects"), get: p => p.count, type: "num", first: "desc" },
+    ],
+    defaultSort: { key: "objects", dir: "desc" },
+    row: p => el("tr", {}, [
       el("td", { class: "muted", style: "font-size:11px" }, p.day),
       el("td", { style: "font-size:11px" }, p.room),
       el("td", { class: "muted", style: "font-size:11px" }, `${p.hour}:00`),
       el("td", { style: "font-family:monospace;font-size:11px" }, String(p.count)),
-    ]));
-  }
-  card.appendChild(el("table", { class: "table" }, [
-    el("thead", {}, el("tr", {}, [
-      el("th", {}, t("Day")), el("th", {}, t("Room")), el("th", {}, t("Peak Hour")), el("th", {}, t("Objects")),
-    ])),
-    tbody,
-  ]));
+    ]),
+  }));
   return card;
 }
 

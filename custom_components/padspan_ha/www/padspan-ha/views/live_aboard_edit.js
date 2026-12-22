@@ -57,8 +57,7 @@ const PICK_OPENING = 8;                           // px round an opening's own o
 // {placeholders} filled.
 const _fill = (s, v) => s.replace(/\{(\w+)\}/g, (m, k) => (v && Object.prototype.hasOwnProperty.call(v, k) ? String(v[k]) : m));
 const { t, tn } = await import(`./i18n.js${new URL(import.meta.url).search}`)
-  .catch(() => ({ t: _fill, tn: (n, one, other, v) => _fill(n === 1 ? one : other, { n, ...v }) }));
-const COL = { window: "#60a5fa", door: "#f59e0b", doorway: "#c084fc", stop: "#ef4444", map: "#a3e635", arc: "#fbbf24" };
+  .catch(() => ({ t: _fill, tn: (n, one, other, v) => _fill(n === 1 ? one : other, { n, ...v }) }));const COL = { window: "#60a5fa", door: "#f59e0b", doorway: "#c084fc", stop: "#ef4444", map: "#a3e635", arc: "#fbbf24" };
 // What each kind drawn on a wall is called, and the words for drawing one.
 const NAME = { get door() { return t("Door"); }, get window() { return t("Window"); }, get doorway() { return t("Doorway"); } };
 const DRAW_HINT = () => t("Door, Window or Doorway: draw along a wall. Heights: tap a device. Tap a door or window to change it. No wall between two rooms? Mark that edge open in Mapping → Edit → Signal walls.");
@@ -97,52 +96,52 @@ const CSS = `
 .la3d:has(.la3d-tools.on) .la3d-tip,.la3d:has(.la3d-tools.on) .la3d-mchip,.la3d:has(.la3d-tools.on) .la3d-wet{visibility:hidden;opacity:0}
 .la3d-tools > *{pointer-events:auto}
 .la3d .la3d-tools button:disabled{opacity:.38;cursor:default}
-.la3d-tools .la3d-save{color:#06210f!important;background:#52b788!important;font-weight:700}
+.la3d-tools .la3d-save{color:#06210f!important;background:var(--ps-accent-fill)!important;font-weight:700}
 .la3d-tools .la3d-save:disabled{background:rgba(82,183,136,.25)!important;color:#cfe9da!important}
 .la3d-hint{flex-basis:100%;font-size:12px;line-height:1.35;color:#d6e6dc;text-shadow:0 1px 3px #000;pointer-events:none}
-.la3d-hint.bad{color:#fca5a5}
+.la3d-hint.bad{color:var(--ps-text-rose)}
 .la3d-editwhy{align-self:center;padding:0 8px;font-size:11px;line-height:1.3;color:#fde2e2;max-width:300px;white-space:normal}
 .la3d-sheet{position:absolute;right:10px;z-index:4;display:none;box-sizing:border-box;width:min(300px,calc(100% - 20px));
   padding:10px 12px 12px;border-radius:12px;background:rgba(6,14,9,.95);border:1px solid rgba(120,190,155,.26);
-  color:#e2e8f0;font-size:13px;box-shadow:0 12px 32px rgba(0,0,0,.5)}
+  color:var(--ps-text);font-size:13px;box-shadow:0 12px 32px rgba(0,0,0,.5)}
 .la3d-sheet.on{display:block}
 .la3d-sheet.busy{opacity:.55}
 .la3d-sheet h4{margin:0 0 2px;font-size:14px;font-weight:700;color:#f3f6f4;display:flex;gap:8px;align-items:center}
 .la3d-sheet h4 span{flex:1}
-.la3d-sheet .la3d-sub{margin:0 0 8px;color:#94a3b8;font-size:12px}
+.la3d-sheet .la3d-sub{margin:0 0 8px;color:var(--ps-muted);font-size:12px}
 .la3d-sheet .la3d-row{display:grid;grid-template-columns:52px 1fr 54px;gap:8px;align-items:center;margin:6px 0}
 .la3d-sheet .la3d-row b{text-align:right;font-variant-numeric:tabular-nums}
 .la3d-sheet input[type=range]{width:100%;margin:0;accent-color:#52b788}
 .la3d-sheet .la3d-row.la3d-kind{grid-template-columns:auto 1fr}
 .la3d-sheet select{width:100%;min-width:0;box-sizing:border-box;padding:5px 6px;border-radius:8px;font:inherit;
-  background:#0b1410;color:#e2e8f0;border:1px solid rgba(120,190,155,.45)}
+  background:#0b1410;color:var(--ps-text);border:1px solid rgba(120,190,155,.45)}
 .la3d-sheet .la3d-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .la3d-sheet .lv-zoomseg{box-shadow:none}
 .la3d-sheet .la3d-row > .lv-zoomseg{grid-column:2 / span 2;justify-self:start;max-width:100%;flex-wrap:wrap}
-.la3d-sheet button.la3d-x{all:unset;cursor:pointer;padding:0 4px;font-size:16px;color:#94a3b8}
-.la3d-sheet .la3d-del{color:#fca5a5!important}
+.la3d-sheet button.la3d-x{all:unset;cursor:pointer;padding:0 4px;font-size:16px;color:var(--ps-muted)}
+.la3d-sheet .la3d-del{color:var(--ps-text-rose)!important}
 .la3d-ask{position:absolute;inset:0;z-index:7;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.46)}
 .la3d-ask.on{display:flex}
 .la3d-ask > div{max-width:calc(100% - 40px);padding:14px 16px;border-radius:14px;background:#0b1410;border:1px solid rgba(120,190,155,.26);
-  color:#e2e8f0;font-size:13px;box-shadow:0 12px 32px rgba(0,0,0,.5)}
+  color:var(--ps-text);font-size:13px;box-shadow:0 12px 32px rgba(0,0,0,.5)}
 .la3d-ask p{margin:0 0 10px}
 .la3d-len{position:absolute;z-index:3;display:none;transform:translate(-50%,-50%);padding:3px 9px;border-radius:999px;
   background:rgba(6,14,9,.95);border:1px solid rgba(255,255,255,.3);color:#fff;font:700 12px system-ui,sans-serif;
   white-space:nowrap;pointer-events:none;font-variant-numeric:tabular-nums}
-.la3d-len.bad{border-color:#ef4444;color:#fecaca}
+.la3d-len.bad{border-color:#ef4444;color:var(--ps-text-blush)}
 .la3d-dot{position:absolute;z-index:3;display:none;box-sizing:border-box;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;
   border:2px solid #fff;background:#3b82f6;box-shadow:0 0 0 3px rgba(0,0,0,.35);pointer-events:none}
 .la3d-dot.stop{background:#ef4444}
-.la3d-dot.ring{background:transparent;border:3px solid #fbbf24;width:34px;height:34px;margin:-17px 0 0 -17px}
-.la3d-hline{position:absolute;z-index:3;display:none;width:0;border-left:2px dashed #fbbf24;transform-origin:0 0;pointer-events:none;
+.la3d-dot.ring{background:transparent;border:3px solid var(--ps-warn-line);width:34px;height:34px;margin:-17px 0 0 -17px}
+.la3d-hline{position:absolute;z-index:3;display:none;width:0;border-left:2px dashed var(--ps-warn-line);transform-origin:0 0;pointer-events:none;
   filter:drop-shadow(0 0 2px rgba(0,0,0,.7))}
 .la3d-hfoot{position:absolute;z-index:3;display:none;box-sizing:border-box;width:18px;height:9px;margin:-4.5px 0 0 -9px;border-radius:50%;
-  border:2px solid #fbbf24;box-shadow:0 0 0 2px rgba(0,0,0,.3);pointer-events:none}
+  border:2px solid var(--ps-warn-line);box-shadow:0 0 0 2px rgba(0,0,0,.3);pointer-events:none}
 .la3d-sheet .la3d-spots{display:flex;flex-wrap:wrap;gap:5px;margin:4px 0 2px}
 .la3d-sheet .la3d-spots button{all:unset;cursor:pointer;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:600;
   color:rgba(226,240,232,.8);background:rgba(255,255,255,.04);border:1px solid rgba(120,190,155,.26)}
 .la3d-sheet .la3d-spots button:hover{border-color:rgba(120,190,155,.6);color:#fff}
-.la3d-sheet .la3d-spots button[aria-pressed=true]{color:#1a1205;background:#fbbf24;border-color:#fbbf24}`;
+.la3d-sheet .la3d-spots button[aria-pressed=true]{color:#1a1205;background:#fbbf24;border-color:var(--ps-warn-line)}`;
 
 /**
  * ctx = {
@@ -175,6 +174,11 @@ export function createEditor(ctx){
   let editFn = null, editing = false, draft = null, tool = null, sel = null, gesture = null, pending = null;
   // Heights' "Move it": the device waiting for its new place (placing), and where the last one moved was (moved).
   let placing = null, moved = null;
+  // Each save of a place, turn or size goes at once to the device's placement record, outside the draft. The record
+  // as it was goes on placeStack, and Undo puts the newest back (undoPlace) when that was the last thing done, or the
+  // draft has nothing to undo (Projects T0389).
+  const placeStack = [];
+  let lastWas = null;
   let saving = false, afterSave = null, askGo = null, hintMsg = "", hintBad = false, redrawDue = false, sliderGen = 0, sheetRefresh = null;
   let moveDue = null, sliding = null;        // a slider being dragged: what it moves, drawn in place once a frame
   let resheet = false;                       // a light's kind changed: its sheet again once it is drawn as it
@@ -216,7 +220,11 @@ export function createEditor(ctx){
   const bWay = btn(t("Doorway"), t("Draw a doorway along a wall: an opening with no door in it"), () => pickTool("doorway"));
   const bHts = btn(t("Heights"), t("Tap a light, a sensor or a readout to set its height (a light: also what it is)"), () => pickTool("heights"));
   const bStrip = ctx.STRIP && ctx.RUNS ? btn(t("Strip"), t("Lay out an LED strip or string lights: where it really goes, how high, which way it shines"), () => pickTool("strip")) : null;
-  const bUndo = btn(t("Undo"), t("Undo"), () => { if (draft && !saving && draft.undo()) afterHistory(t("Undone.")); });
+  const bUndo = btn(t("Undo"), t("Undo"), () => {
+    if (saving) return;
+    if (placeStack.length && (lastWas === "place" || !(draft && draft.canUndo))) { undoPlace(); return; }
+    if (draft && draft.undo()) afterHistory(t("Undone."));
+  });
   const bRedo = btn(t("Redo"), t("Redo"), () => { if (draft && !saving && draft.redo()) afterHistory(t("Redone.")); });
   const bSave = btn(t("Save"), t("Save the changes"), () => save(null), "la3d-save");
   const bDiscard = btn(t("Discard"), t("Back to what is saved (Undo brings it back)"), () => discard());
@@ -538,6 +546,7 @@ export function createEditor(ctx){
     // A piece removed takes no strip with it: a run on it stays where it was, in the same step.
     const step = ctx.RUNS ? (c) => { const before = { ...(c.pieces || {}) }; fn(c); ctx.RUNS.keepRunsOf(c, before); } : fn;
     if (!draft || saving || !draft.change(step, group)) return false;
+    lastWas = "draft";
     if (moves || sliding) moveSoon(moves || sliding); else redrawSoon();   // moves: a piece dragged or raised (Furnish)
     paint();                                     // Save, Undo and the line now; the walls on the next frame
     if (sheetRefresh) sheetRefresh();            // the open sheet's Reset, without rebuilding its sliders
@@ -664,6 +673,9 @@ export function createEditor(ctx){
       if (!mayBegin()) return;
     }
     draft = DRAFT.createDraft(f);
+    // A Furnish draft that is not saved yet makes the browser ask before a reload (unsaved.js
+    // through the host's ctx, T0389). A host without it asks nothing, as before.
+    if (typeof ctx.watchUnsaved === "function") ctx.watchUnsaved("furnish", () => editing && !!draft && draft.dirty);
     editing = true; tool = startWith === "furnish" && fur ? "furnish" : null; sel = null; gesture = null; pending = null;
     keys(true);
     ctx.clearUse();
@@ -753,7 +765,7 @@ export function createEditor(ctx){
     if (plans) plans.show(on && tool === "plans");
     for (const [b, t] of [[bDoor, "door"], [bWin, "window"], [bHts, "heights"], [bStrip, "strip"], [bPlans, "plans"]]) if (b) b.setAttribute("aria-pressed", String(tool === t));
     bWay.setAttribute("aria-pressed", String(tool === "doorway"));
-    bUndo.disabled = !on || saving || !draft.canUndo;
+    bUndo.disabled = !on || saving || (!draft.canUndo && !placeStack.length);
     bRedo.disabled = !on || saving || !draft.canRedo;
     const dirty = on && draft.dirty;
     bSave.disabled = !dirty || saving || problemCode() === "house3d_newer" || problemCode() === "house3d_sample";
@@ -1049,9 +1061,81 @@ export function createEditor(ctx){
     acts.appendChild(seg(mv));
     if (moved && moved.eid === eid) acts.appendChild(seg(btn(t("Put it back"), t("Back to where it was before the last move"), () => moveTo(eid, moved.x, moved.y, true))));
     sheet.appendChild(acts);
+    placeBoxes(eid, info);
     // A kind that goes on a wall or round its room is drawn away from its spot: said, with the way to change it.
     const far = info.drawn ? Math.hypot(info.drawn.x - info.x, info.drawn.z - info.y) : 0;
     if (far > 0.5) sheet.appendChild(d("p", "la3d-sub", t("Drawn {dist} from where it is placed: what it is puts it on the nearest wall, or round its room. \"What is this?\" changes that.", { dist: DRAFT.metres(far) })));
+  }
+  // Its place, turn and size by number, beside Move it (Projects T0389): x and y on its floor in metres, the turn in
+  // degrees, the width and length in cm, as the Atlas builder's inspector sets them. Each is saved at once, on its
+  // placement record, and the rest of the record stays. A size of 0 is the default marker size.
+  /** The saved record's place, turn and size as numbers (a size or turn never set is 0, the default). */
+  function recSnap(eid, info){
+    const rec = (ctx.placement && ctx.placement(eid)) || {}, num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+    return { x_m: Number.isFinite(Number(rec.x_m)) ? Number(rec.x_m) : info.x, y_m: Number.isFinite(Number(rec.y_m)) ? Number(rec.y_m) : info.y,
+             rotation: num(rec.rotation), width_cm: num(rec.width_cm), height_cm: num(rec.height_cm) };
+  }
+  /** Undo's step for a placement: the record as it was before the newest save of a box or a tap-move. */
+  async function undoPlace(){
+    const e = placeStack.pop();
+    if (!e || saving) return;
+    saving = true; paint();
+    try {
+      const b = e.before;
+      await ctx.move(e.eid, DRAFT.mm(b.x_m), DRAFT.mm(b.y_m), { rotation: b.rotation, width_cm: b.width_cm, height_cm: b.height_cm });
+      moved = null;
+      hint(t("Undone."));
+    } catch (err) {
+      placeStack.push(e);
+      flash(t("It couldn't be saved ({why}). Nothing was changed.", { why: String((err && err.message) || err) }));
+    }
+    saving = false;
+    if (!placeStack.length) lastWas = "draft";
+    sheetFor(); paint(); ctx.render();
+  }
+  async function placeSet(eid, x, y, patch){
+    if (saving) return;
+    const before = recSnap(eid, ctx.device(eid) || { x, y });
+    saving = true; paint();
+    try {
+      await ctx.move(eid, DRAFT.mm(x), DRAFT.mm(y), patch);
+      placeStack.push({ eid, before }); lastWas = "place";
+      hint(t("Saved."));
+    } catch (err) {
+      flash(t("It couldn't be saved ({why}). Nothing was changed.", { why: String((err && err.message) || err) }));
+    }
+    saving = false;
+    sheetFor(); paint(); ctx.render();
+  }
+  function placeBoxes(eid, info){
+    const rec = ctx.placement ? ctx.placement(eid) : null;
+    if (!rec || !(ctx.canMove && ctx.canMove())) return;
+    const x = Number.isFinite(Number(rec.x_m)) ? Number(rec.x_m) : info.x, y = Number.isFinite(Number(rec.y_m)) ? Number(rec.y_m) : info.y;
+    const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+    const box = (label, value, step, lo, hi, apply) => {
+      const row = d("label", "la3d-row la3d-num"), inp = d("input");
+      inp.type = "number"; inp.step = String(step); inp.min = String(lo); inp.max = String(hi);
+      inp.value = String(Math.round(value * 1000) / 1000);
+      inp.style.width = "7em";
+      inp.setAttribute("aria-label", label);
+      inp.addEventListener("change", guard(() => {
+        const v = parseFloat(inp.value);
+        if (!Number.isFinite(v) || v < lo || v > hi) {
+          inp.value = String(Math.round(value * 1000) / 1000);
+          flash(t("Enter a number from {lo} to {hi}.", { lo, hi }));
+          return;
+        }
+        apply(v);
+      }));
+      row.append(d("span", null, label), inp);
+      sheet.appendChild(row);
+    };
+    box(t("Place across (m)"), x, 0.01, -1000, 1000, (v) => placeSet(eid, v, y));
+    box(t("Place down (m)"), y, 0.01, -1000, 1000, (v) => placeSet(eid, x, v));
+    box(t("Turn (°)"), num(rec.rotation), 1, 0, 360, (v) => placeSet(eid, x, y, { rotation: v % 360 }));
+    box(t("Width (cm)"), num(rec.width_cm), 1, 0, 2000, (v) => placeSet(eid, x, y, { width_cm: v }));
+    box(t("Length (cm)"), num(rec.height_cm), 1, 0, 2000, (v) => placeSet(eid, x, y, { height_cm: v }));
+    sheet.appendChild(d("p", "la3d-sub", t("Saved at once. A width or length of 0 is the default size.")));
   }
   function placeAt(x, y){
     const eid = placing, info = eid ? ctx.device(eid) : null, at = info && ctx.floorAt ? ctx.floorAt(x, y) : null;
@@ -1063,11 +1147,12 @@ export function createEditor(ctx){
   async function moveTo(eid, x, y, back = false){
     const info = ctx.device(eid);
     if (!info || saving) return;
-    const was = { eid, x: info.x, y: info.y };
+    const was = { eid, x: info.x, y: info.y }, before = recSnap(eid, info);
     placing = null;
     saving = true; paint();
     try {
       await ctx.move(eid, DRAFT.mm(x), DRAFT.mm(y));
+      if (!back) { placeStack.push({ eid, before }); lastWas = "place"; }
       moved = back ? null : was;
       hint(back ? t("Back where it was.") : t("Moved, and saved. \"Put it back\" undoes it."));
     } catch (err) {
@@ -1181,10 +1266,12 @@ export function createEditor(ctx){
       } else put(lenEl, null);
     } else put(lenEl, null);
     const dev = on && sel && sel.eid ? ctx.device(sel.eid) : null;
-    const devAt = dev && dev.at ? screenAt(dev.F, dev.at.x, dev.at.z, dev.at.y - dev.F.fl.elev) : null;
+    // While a device is dragged, its ring follows the pointer at the device's own height.
+    const dragTo = on && gesture && gesture.kind === "devdrag" && gesture.moved && gesture.to ? gesture.to : null;
+    const devAt = dev && dev.at ? screenAt(dev.F, dragTo ? dragTo.x : dev.at.x, dragTo ? dragTo.y : dev.at.z, dev.at.y - dev.F.fl.elev) : null;
     put(ring, devAt);
     const up = dev && dev.at ? dev.at.y - dev.F.fl.elev : 0;
-    const foot = devAt && up > 0.05 ? screenAt(dev.F, dev.at.x, dev.at.z, 0) : null;
+    const foot = devAt && up > 0.05 ? screenAt(dev.F, dragTo ? dragTo.x : dev.at.x, dragTo ? dragTo.y : dev.at.z, 0) : null;
     if (foot) {
       const a = off(devAt), b = off(foot), dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy);
       // Down from the ring's edge to the floor, turned to wherever the floor spot is on screen.
@@ -1249,16 +1336,35 @@ export function createEditor(ctx){
     const dev = hit && [hit.hit, ...(hit.hit && hit.hit.kind !== "device" ? hit.under || [] : [])]
       .find(t => t && t.kind === "device" && ctx.device(t.eid));
     if (dev) {
+      // A device that can be placed is dragged over its floor: a press that stays still still picks it (T0389).
+      if (ctx.canMove && ctx.canMove() && ctx.device(dev.eid) && ctx.device(dev.eid).at) {
+        gesture = { kind: "devdrag", eid: dev.eid, x0: x, y0: y, moved: false, to: null };
+        return "drag";
+      }
       gesture = { kind: "tap", target: { eid: dev.eid }, x0: x, y0: y };
       return "tap";
     }
     return null;
+  }
+  /** The plan point (x, y) under client px on the horizontal plane at the device's own height, so the device keeps
+   *  its height and stays under the pointer (null when the pointer looks away from that plane). */
+  function planeAtDevice(eid, x, y){
+    const info = ctx.device(eid), r = info && info.at ? rayAt(x, y) : null;
+    if (!r || !(Math.abs(r.direction.y) > 1e-6)) return null;
+    const k = (info.at.y - r.origin.y) / r.direction.y;
+    if (!(k > 0)) return null;
+    return { x: r.origin.x + r.direction.x * k, y: r.origin.z + r.direction.z * k };
   }
   function move(e){
     if (furnishing()) { fur.move(e); return; }
     if (stripping()) { strip.move(e); return; }
     if (planning() && plans.mapShown()) { plans.move(e); return; }
     const g = gesture;
+    if (g && g.kind === "devdrag") {
+      if (!g.moved && Math.hypot(e.clientX - g.x0, e.clientY - g.y0) > SLOP) { g.moved = true; select({ eid: g.eid }); }
+      if (g.moved) g.to = planeAtDevice(g.eid, e.clientX, e.clientY) || g.to;
+      return;
+    }
     if (!g || (g.kind !== "line" && g.kind !== "drag")) return;
     if (!g.moved && Math.hypot(e.clientX - g.x0, e.clientY - g.y0) > SLOP) g.moved = true;
     const t = tAlong(g.w, e.clientX, e.clientY);
@@ -1281,6 +1387,12 @@ export function createEditor(ctx){
     const g = gesture;
     gesture = null;
     if (!g) { paint3d(); return; }
+    if (g.kind === "devdrag") {
+      if (g.moved && g.to) moveTo(g.eid, g.to.x, g.to.y);
+      else select({ eid: g.eid });
+      paint3d();
+      return;
+    }
     if (g.kind === "line") {
       if (g.moved) { pending = null; addOpening(g.w, g.span); }
       else tapEnd(g.w);
@@ -1340,6 +1452,38 @@ export function createEditor(ctx){
     sheetFor();
     if (g.span.stop === "opening") flash(t("Stopped at the opening next to it: openings never overlap."));
     else hint(t("{what} now {len}.", { what: NAME[g.kindOf] || t("Window"), len: DRAFT.metres(g.span.len) }));
+  }
+  // The wheel over the picked device turns it by 5° a step, and Ctrl with the wheel scales it by 10% a step (T0389). Steps
+  // that come while a save runs add up and go in the next save, so the editor needs no timer.
+  const WHEEL_TURN = 5, WHEEL_SCALE = 1.1, SCALE_BASE_CM = 30;
+  let wheelAcc = null, wheelBusy = false;
+  async function wheelRun(){
+    if (saving || wheelBusy || !wheelAcc) return;
+    const a = wheelAcc;
+    wheelAcc = null;
+    if (!ctx.device(a.eid)) return;
+    const rec = recSnap(a.eid, ctx.device(a.eid)), patch = {};
+    if (a.turn) patch.rotation = (((rec.rotation + a.turn) % 360) + 360) % 360;
+    if (a.scale) {
+      const f = Math.pow(WHEEL_SCALE, a.scale), fit = (cm) => Math.max(1, Math.min(2000, Math.round((cm > 0 ? cm : SCALE_BASE_CM) * f)));
+      patch.width_cm = fit(rec.width_cm); patch.height_cm = fit(rec.height_cm);
+    }
+    wheelBusy = true;
+    try { await placeSet(a.eid, rec.x_m, rec.y_m, patch); } finally { wheelBusy = false; }
+    if (wheelAcc) wheelRun();
+  }
+  function wheel(e){
+    if (!active() || furnishing() || stripping() || planning() || placing) return false;
+    const eid = sel && sel.eid;
+    if (!eid || !ctx.device(eid) || !(ctx.canMove && ctx.canMove())) return false;
+    const hit = ctx.pick(e.clientX, e.clientY);
+    const on = hit && [hit.hit, ...(hit.under || [])].some(h => h && h.kind === "device" && h.eid === eid);
+    if (!on) return false;
+    const dir = e.deltaY < 0 ? 1 : -1;
+    if (!wheelAcc || wheelAcc.eid !== eid) wheelAcc = { eid, turn: 0, scale: 0 };
+    if (e.ctrlKey) wheelAcc.scale += dir; else wheelAcc.turn += dir * WHEEL_TURN;
+    wheelRun();
+    return true;
   }
   function cancel(){ gesture = null; if (fur) fur.cancel(); if (strip) strip.cancel(); if (plans) plans.cancel(); paint3d(); }
   function hover(e){
@@ -1459,7 +1603,7 @@ export function createEditor(ctx){
     },
     /** The draft while editing (what the view draws instead of the file). */
     view(){ return active() ? draft.cur : null; },
-    down, move, up, tap: (e) => tap(e), cancel, hover, layout, holdLeave,
+    down, move, up, tap: (e) => tap(e), cancel, hover, layout, holdLeave, wheel,
     /** The screen went to Map. Picked here, unsaved work was asked about
      *  first (holdLeave); picked in another tab of this browser it arrives
      *  as a poll with no one to ask: unsaved work then stays, Edit open with

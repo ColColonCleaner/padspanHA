@@ -14,6 +14,10 @@ const { t } = await import(`./i18n.js${new URL(import.meta.url).search}`);
 const PL = await import(`./placed.js${new URL(import.meta.url).search}`);
 // A big crowd's strangers not heard for 15 minutes, asked for when this screen opens (views/held_objects.js).
 const HELD = await import(`./held_objects.js${new URL(import.meta.url).search}`);
+// The one HTML escape (views/util_html.js): it keeps 0 and escapes '.
+const { esc: escHtml } = await import(`./util_html.js${new URL(import.meta.url).search}`);
+// The shared sortable table (T0389).
+const DT = await import(`./data_table.js${new URL(import.meta.url).search}`);
 const locateView =
   await import(`./locate.js${new URL(import.meta.url).search}`);
 
@@ -88,13 +92,20 @@ export function render(ctx) {
       ctx.state._followMovementLoading = false;
     }).then(r => {
       if (ctx.state._followMovementKey !== movementKey) return;   // superseded by a later selection
-      // Redrawn only for something new, and only on Follow: an unchanged
+      // Drawn again only for something new, and only on Follow: an unchanged
       // refresh redrew the whole view outside the poll's guards (flicker,
-      // and an unguarded render of whatever view was open by then).
+      // and an unguarded render of whatever view was open by then). Only the
+      // log card is drawn again, in place (T0389 Plan step 6): the newest
+      // render's card, which the state holds. Basic shows no log.
       const next = (r && r.entries) || [];
       const changed = JSON.stringify(next) !== JSON.stringify(ctx.state._followMovementEntries);
       ctx.state._followMovementEntries = next;
-      if (changed && ctx.state.view === "follow") ctx.actions.renderRooms();
+      const shownLog = ctx.state._followLogCard;
+      if (changed && ctx.state.view === "follow" && shownLog && shownLog.parentNode) {
+        const fresh = _buildLog(el, next);
+        shownLog.parentNode.replaceChild(fresh, shownLog);
+        ctx.state._followLogCard = fresh;
+      }
     }).catch(() => {
       // A failed refresh keeps the log it had; a failed first fetch shows none.
       if (ctx.state._followMovementKey === movementKey && ctx.state._followMovementEntries == null) {
@@ -125,6 +136,7 @@ export function render(ctx) {
 
   if (!chosen) {
     ctx.state._followLocateRefresh = null;
+    ctx.state._followLogCard = null;
     return el("div", { id: "follow" }, [header, selectorCard,
       el("div", { class: "card" }, [
         isBasic
@@ -142,25 +154,36 @@ export function render(ctx) {
 
   // ── Locate (option, off until picked) ───────────────────────────────────────
   const locateKey = chosen.key || chosen.address || chosen.entity_id || "";
-  const locateBtn = el("button", { class: "btn inline", style: ctx.state._followLocateOn
-    ? "font-weight:700;background:#818cf822;color:#818cf8;border-color:#818cf8" : "" },
+  const LOCATE_ON = "font-weight:700;background:#818cf822;color:#818cf8;border-color:#818cf8";
+  const locateBtn = el("button", { class: "btn inline", style: ctx.state._followLocateOn ? LOCATE_ON : "" },
     "📍 " + (ctx.state._followLocateOn ? t("Locate: on") : t("Locate")));
-  locateBtn.addEventListener("click", () => {
-    ctx.state._followLocateOn = !ctx.state._followLocateOn;
-    ctx.actions.renderRooms();
-  });
   const locateRow = el("div", { style: "margin:0 0 10px" }, [locateBtn]);
-  const locateCard = ctx.state._followLocateOn && locateKey
+  let locateCard = ctx.state._followLocateOn && locateKey
     ? locateView.render(ctx, { targetKey: locateKey }) : null;
   // panel.js calls this on every live poll (see locate.js's _refresh).
-  ctx.state._followLocateRefresh = locateCard
-    ? () => { if (locateCard.isConnected) locateCard._refresh(); } : null;
+  const locateRefresh = () => {
+    const card = locateCard;
+    ctx.state._followLocateRefresh = card ? () => { if (card.isConnected) card._refresh(); } : null;
+  };
+  locateRefresh();
+  // The button and the Locate card are a part of their own (T0389 Plan step 6): a click puts the card in or takes
+  // it out, in place, with no page redraw.
+  locateBtn.addEventListener("click", () => {
+    const on = ctx.state._followLocateOn = !ctx.state._followLocateOn;
+    locateBtn.setAttribute("style", on ? LOCATE_ON : "");
+    locateBtn.textContent = "📍 " + (on ? t("Locate: on") : t("Locate"));
+    if (locateCard && locateCard.parentNode) locateCard.parentNode.removeChild(locateCard);
+    locateCard = on && locateKey ? locateView.render(ctx, { targetKey: locateKey }) : null;
+    if (locateCard && locateRow.parentNode) locateRow.parentNode.insertBefore(locateCard, locateRow.nextSibling);
+    locateRefresh();
+  });
 
   // ── Mini-map (room grid with tag highlighted) ────────────────────────────────
   const mapCard = _buildMapCard(ctx, el, helpBtn, snap, chosen, haAreas, haFloors, radios);
 
   // ── Movement log (advanced only) ─────────────────────────────────────────────
   const logCard = isBasic ? null : _buildLog(el, ctx.state._followMovementEntries);
+  ctx.state._followLogCard = logCard;            // new entries draw it again in place (above)
 
   // ── Alert config ─────────────────────────────────────────────────────────────
   const alertCard = _buildAlerts(ctx, el, helpBtn, addr, chosen, haAreas, dataMode, isBasic);
@@ -221,7 +244,7 @@ function _buildSelector(ctx, el, helpBtn, allObjects, currentAddr, isBasic) {
   // Clear button (visible when a tag is selected)
   const clearBtn = document.createElement("button");
   clearBtn.textContent = "\u00d7";
-  clearBtn.style.cssText = "position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:none;color:#94a3b8;font-size:18px;cursor:pointer;padding:2px 6px;display:" + (currentAddr ? "block" : "none");
+  clearBtn.style.cssText = "position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--ps-muted);font-size:18px;cursor:pointer;padding:2px 6px;display:" + (currentAddr ? "block" : "none");
   clearBtn.addEventListener("click", (ev) => {
     ev.stopPropagation();
     ctx.state.followAddr = "";
@@ -231,7 +254,7 @@ function _buildSelector(ctx, el, helpBtn, allObjects, currentAddr, isBasic) {
 
   // Dropdown results list
   const list = document.createElement("div");
-  list.style.cssText = "position:absolute;left:0;right:0;top:100%;max-height:280px;overflow-y:auto;background:#1b3526;border:1px solid #2d4a38;border-radius:0 0 8px 8px;z-index:100;display:none";
+  list.style.cssText = "position:absolute;left:0;right:0;top:100%;max-height:280px;overflow-y:auto;background:var(--ps-rail);border:1px solid var(--ps-sage-line);border-radius:0 0 8px 8px;z-index:100;display:none";
 
   const _select = (id) => {
     list.style.display = "none";
@@ -252,19 +275,19 @@ function _buildSelector(ctx, el, helpBtn, allObjects, currentAddr, isBasic) {
     const filtered = q ? items.filter(i => i.search.includes(q)) : items;
     if (!filtered.length) {
       const empty = document.createElement("div");
-      empty.style.cssText = "padding:10px 12px;color:#64748b;font-size:12px";
+      empty.style.cssText = "padding:10px 12px;color:var(--ps-faint);font-size:12px";
       empty.textContent = q ? t("No matches") : t("No tags available");
       list.appendChild(empty);
       return;
     }
     for (const item of filtered.slice(0, 50)) {
       const row = document.createElement("div");
-      row.style.cssText = "padding:8px 12px;font-size:13px;color:#e2e8f0;cursor:pointer;border-bottom:1px solid #1b3526";
+      row.style.cssText = "padding:8px 12px;font-size:13px;color:var(--ps-text);cursor:pointer;border-bottom:1px solid var(--ps-line)";
       row.textContent = item.label;
       row.addEventListener("mouseenter", () => { row.style.background = "#1b3526"; });
       row.addEventListener("mouseleave", () => { row.style.background = ""; });
       row.addEventListener("mousedown", (ev) => { ev.preventDefault(); _select(item.id); });
-      if (item.id === currentAddr) row.style.cssText += ";background:#1a3a2a;color:#52b788;font-weight:600";
+      if (item.id === currentAddr) row.style.cssText += ";background:var(--ps-moss);color:var(--ps-text-accent);font-weight:600";
       list.appendChild(row);
     }
   };
@@ -345,13 +368,13 @@ function _buildStatus(ctx, el, helpBtn, chosen, haAreas, haFloors, ads, dataMode
     : el("span", { class: "badge warn" }, t("unidentified"));
   const how = PL.placedLine(obj);
   const knnBadge = how.text
-    ? el("span", { class: "badge", style: `background:#12241b;color:${how.colour};border:1px solid #2d6a4f` }, how.text)
+    ? el("span", { class: "badge", style: `background:#12241b;color:${how.colour};border:1px solid var(--ps-pine-line)` }, how.text)
     : null;
 
   // Rename button (inline — uses same tagObjectPrompt as Details modal)
   const renameBtn = canRename ? el("button", {class:"btn inline", style:"font-size:11px;padding:2px 8px",
     onclick:()=> ctx.actions.tagObjectPrompt(tagAddr, userLabel)
-  }, userLabel ? t("Rename") : t("Name this tag")) : null;
+  }, userLabel ? t("Relabel") : t("Name this tag")) : null;
 
   if (isBasic) {
     // Basic mode: large room name + floor, simple last-seen
@@ -368,7 +391,7 @@ function _buildStatus(ctx, el, helpBtn, chosen, haAreas, haFloors, ads, dataMode
       ].filter(Boolean)),
       el("div", { style: "margin-top:8px" }, [
         el("div", { class: "muted", style: "font-size:12px" }, t("Currently in")),
-        el("div", { style: "font-size:28px;font-weight:800;color:#52b788;margin-top:2px" }, room),
+        el("div", { style: "font-size:28px;font-weight:800;color:var(--ps-text-accent);margin-top:2px" }, room),
         floor !== "—" ? el("div", { class: "muted", style: "margin-top:4px" }, t("Floor: {floor}", { floor })) : null,
         lastSeen ? el("div", { class: "muted", style: "margin-top:8px" }, t("Last seen: {ago}", { ago: lastSeen })) : null,
         ctx.actions.labelLines ? ctx.actions.labelLines(obj, "own") : null,
@@ -386,7 +409,7 @@ function _buildStatus(ctx, el, helpBtn, chosen, haAreas, haFloors, ads, dataMode
 
   return el("div", { class: "card", style: "margin-bottom:10px" }, [
     el("div", { style: "display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px" }, [
-      el("div", { style: "font-size:18px;font-weight:800;color:#e2e8f0" }, name),
+      el("div", { style: "font-size:18px;font-weight:800;color:var(--ps-text)" }, name),
       renameBtn,
       statusBadge,
       knnBadge,
@@ -397,7 +420,7 @@ function _buildStatus(ctx, el, helpBtn, chosen, haAreas, haFloors, ads, dataMode
     el("div", { class: "grid-2" }, [
       el("div", {}, [
         el("div", { class: "muted", style: "font-size:11px" }, t("Current room")),
-        el("div", { style: "font-size:20px;font-weight:700;color:#52b788;margin-top:2px" }, room),
+        el("div", { style: "font-size:20px;font-weight:700;color:var(--ps-text-accent);margin-top:2px" }, room),
         el("div", { class: "muted", style: "font-size:11px;margin-top:2px" }, t("Floor: {floor}", { floor })),
       ]),
       el("div", {}, [
@@ -442,7 +465,7 @@ function _buildMapCard(ctx, el, helpBtn, snap, chosen, haAreas, haFloors, radios
   const svgW = COLS * (BW + GAP) - GAP + PX * 2;
   const svgH = rows * (BH + GAP) - GAP + PY * 2;
   const PALETTE = ["#52b788","#4caf50","#43a047","#388e3c","#66bb6a","#81c784","#a5d6a7","#2e7d32"];
-  const _esc = s => String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+  const _esc = escHtml;
 
   let s = `<svg viewBox="0 0 ${svgW} ${svgH}" xmlns="http://www.w3.org/2000/svg" width="100%" style="display:block;font-family:system-ui,sans-serif">`;
   s += `<rect width="${svgW}" height="${svgH}" fill="#071008" rx="8"/>`;
@@ -533,14 +556,18 @@ function _buildLog(el, history) {
     } catch { return ""; }
   };
 
+  // The 30 newest moves, the newest first: the order before any click.
   const rows = [...history].reverse().slice(0, 30);
-  const table = el("table", { class: "table", style: "margin-top:8px" }, [
-    el("thead", {}, el("tr", {}, [
-      el("th", {}, t("Time")),
-      el("th", {}, t("Room")),
-      el("th", {}, ""),
-    ])),
-    el("tbody", {}, rows.map((entry) => {
+  card.appendChild(DT.sortableTable({
+    el, id: "follow-movement-log", rows,
+    attrs: { class: "table", style: "margin-top:8px" },
+    columns: [
+      { key: "time", label: t("Time"), get: e => Number(e.ts), type: "num" },
+      { key: "room", label: t("Room"), get: e => e.to || "" },
+      { key: "from", label: "" },
+    ],
+    defaultSort: { key: "time", dir: "desc" },
+    row: (entry) => {
       // A first-ever room confirmation is recorded with `from` unset (gap
       // #17, best-in-class roadmap) — the same distinction history.js's
       // Movement tab now makes, so the two views agree on what this means.
@@ -549,13 +576,12 @@ function _buildLog(el, history) {
         ? el("td", { style: "font-size:11px;color:#a78bfa;font-weight:600" }, "✨ " + t("First seen"))
         : el("td", { class: "muted", style: "font-size:11px" }, `← ${entry.from}`);
       return el("tr", {}, [
-        el("td", { class: "mono", style: "font-size:11px;color:#94a3b8" }, fmtTs(entry.ts)),
-        el("td", { style: "font-weight:600;color:#5eead4" }, entry.to || "—"),
+        el("td", { class: "mono", style: "font-size:11px;color:var(--ps-muted)" }, fmtTs(entry.ts)),
+        el("td", { style: "font-weight:600;color:var(--ps-text-teal)" }, entry.to || "—"),
         detail,
       ]);
-    })),
-  ]);
-  card.appendChild(table);
+    },
+  }));
   return card;
 }
 
@@ -615,7 +641,7 @@ function _buildAlerts(ctx, el, helpBtn, addr, chosen, haAreas, dataMode, isBasic
   const card = el("div", { class: "card" });
   card.appendChild(el("div", { class: "card-head" }, [
     el("div", { class: "h2" }, t("Movement Alerts")),
-    saved ? el("span",{class:"badge",style:"border-color:#52b788;color:#52b788;font-size:10px;margin-left:8px"},t("Active")) : null,
+    saved ? el("span",{class:"badge",style:"border-color:var(--ps-accent-line);color:var(--ps-text-accent);font-size:10px;margin-left:8px"},t("Active")) : null,
     helpBtn("follow_alerts"),
   ].filter(Boolean)));
 
@@ -635,7 +661,7 @@ function _buildAlerts(ctx, el, helpBtn, addr, chosen, haAreas, dataMode, isBasic
 
   // Notify service selector (loads once, cached in state)
   const serviceSelect = el("select", { class: "input", style: "max-width:200px" });
-  const _noSvcHint = el("div", { style: "font-size:10px;color:#f59e0b;margin-top:2px;display:none" },
+  const _noSvcHint = el("div", { style: "font-size:10px;color:var(--ps-text-amber);margin-top:2px;display:none" },
     t("No notify services found — add SMTP or another notification integration in HA Settings → Devices & services"));
   serviceSelect.appendChild(el("option", { value: "" }, t("Auto-detect")));
   // A saved target that is gone (phone renamed or removed) is not in the

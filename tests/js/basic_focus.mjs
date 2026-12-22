@@ -149,6 +149,9 @@ for (const [btn, part, mustNot] of [
   const f = ctx.state._focus || {};
   check("settings: Guests' Open Settings opens only the Guest tags card, back to Guests",
     ctx.state.view === "settings" && f.part === "guest_tags" && f.back && f.back.view === "guests" && noSwitch(calls), f);
+  // In Advanced, Settings → Tracking opens with its Phones and guest tags section open (T0389).
+  check("settings: Guests' Open Settings opens the Phones and guest tags section", ctx.state._presenceReveal === "phones",
+    ctx.state._presenceReveal);
   const root = SET.render(ctx);
   check("settings: Guests' link draws the Guest tags card alone", focusedOnly(root, "guest_tags") && !/Help improve PadSpan/.test(text(root)), text(root).slice(0, 200));
   click(attr(root, "data-focus-back", "guests"));
@@ -420,8 +423,9 @@ for (const from of ["overview", "calibration"]) {
   check("phone: no ← Back of its own from Setup (Setup's bar is the way back)", !attr(root, "data-focus-back"), text(root).slice(0, 200));
   const android = attr(root, "data-phone-wizard", "track-android");
   click(android);
-  check("phone: the Android path's Track it on the Overview opens the Overview with Track Your Phone open",
-    !!android && ctx.state.view === "overview" && ctx.state._trackPhoneOpen === true && !ctx.state._focus, [ctx.state.view, ctx.state._trackPhoneOpen]);
+  // T0389: the phone list left the Overview for Settings → Phone Tracking; in Basic only that card opens.
+  check("phone: the Android path's Track it in Settings opens only the Phone Tracking card",
+    !!android && ctx.state.view === "settings" && !!ctx.state._focus && ctx.state._focus.part === "phone_tracking", [ctx.state.view, ctx.state._focus]);
   const adv = makeCtx({ view: "setup", complexity: "advanced", settings: { tier: "pro", edition: "full", phone_wizard_enabled: true },
     _irkPanelStatus: { devices: [], rpa_count: 0, mobile_apps: [] } });
   SETUP.openStep(adv, "phone");

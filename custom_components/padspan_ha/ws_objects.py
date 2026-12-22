@@ -388,6 +388,89 @@ async def ws_object_label_list(hass: HomeAssistant, connection, msg) -> None:
     })
 
 
+_NAMES_MAX = 500
+
+
+def stored_name(obj_store: Any, dev_reg: Any, key: str, ha_names: dict[str, str] | None = None) -> str | None:
+    """The name stored for a device's key: its object label (object_store.py), else its
+    PadSpan device's label (device_registry.py), else the Home Assistant device name for
+    its Bluetooth address (ha_names_by_address). The key may carry a `ble:` prefix and
+    any letter case. None when no store names it (T0389)."""
+    raw = str(key or "").strip()
+    if not raw:
+        return None
+    tries = [raw]
+    if raw.lower().startswith("ble:"):
+        tries.append(raw[4:])
+    for k in tries:
+        entry = obj_store.get(k) if obj_store else None
+        if entry and entry.get("label"):
+            return str(entry["label"])
+    if dev_reg:
+        for k in tries:
+            pid = dev_reg.resolve(k)
+            dev = dev_reg.get(pid) if pid else None
+            if dev and dev.get("label"):
+                return str(dev["label"])
+    for k in tries:
+        name = (ha_names or {}).get(k.upper())
+        if name:
+            return name
+    return None
+
+
+def ha_names_by_address(devices: Any) -> dict[str, str]:
+    """{Bluetooth address, upper case: Home Assistant device name} for each device with a
+    `bluetooth` connection, as the snapshot builds it (snapshot_builder.py): the owner's
+    name, else the device's own. PadSpan's own device never takes an address from another
+    integration's (device_detail.takes_address), and a name that is only an address is
+    left out. An ignored device has no object, so this is its only name source (T0389)."""
+    from .device_detail import takes_address  # noqa: PLC0415
+    from .object_store import is_address_label  # noqa: PLC0415
+
+    held: dict[str, dict[str, Any]] = {}
+    for dev in devices or []:
+        for ctype, cid in (getattr(dev, "connections", None) or set()):
+            if str(ctype) != "bluetooth" or not isinstance(cid, str):
+                continue
+            entry = {"device_id": dev.id, "name": dev.name_by_user or dev.name or "",
+                     "manufacturer": dev.manufacturer or "", "model": dev.model or ""}
+            if takes_address(held.get(cid.upper()), entry):
+                held[cid.upper()] = entry
+    return {a: str(e["name"]) for a, e in held.items() if e["name"] and not is_address_label(e["name"])}
+
+
+@websocket_api.websocket_command({
+    "type": "padspan_ha/object_names",
+    vol.Required("keys"): vol.All([id_text], vol.Length(max=_NAMES_MAX)),
+})
+@websocket_api.async_response
+async def ws_object_names(hass: HomeAssistant, connection, msg) -> None:
+    """The stored name for each key the panel shows with no live object, such as an
+    ignored device or a beacon that is not heard now: {"names": {key: name}}. A key
+    that no store names is left out, so the panel keeps its own fallback (T0389)."""
+    data = hass.data.get(DOMAIN, {})
+    obj_store = data.get(DATA_OBJECTS)
+    dev_reg = data.get(DATA_DEVICE_REGISTRY)
+    try:
+        from homeassistant.helpers import device_registry as _ha_dr  # noqa: PLC0415
+        from .util import ha_devices  # noqa: PLC0415
+        ha_names = ha_names_by_address(ha_devices(_ha_dr.async_get(hass)))
+    except Exception:
+        _quiet_error("ws_objects:object_names_ha")
+        ha_names = {}
+    names: dict[str, str] = {}
+    for key in msg["keys"]:
+        try:
+            name = stored_name(obj_store, dev_reg, key, ha_names)
+        except Exception:
+            _quiet_error("ws_objects:object_names")
+            name = None
+        if name:
+            names[key] = name
+    connection.send_result(msg["id"], {"names": names})
+
+
 @websocket_api.websocket_command({"type": "padspan_ha/findmy_unlink", "key": str, vol.Optional("address"): str})
 @websocket_api.async_response
 @admin_if_enhanced_security

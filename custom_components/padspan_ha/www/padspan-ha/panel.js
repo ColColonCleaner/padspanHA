@@ -65,6 +65,11 @@ try {
   if (_reloadNote) sessionStorage.removeItem("padspan_reload_how");
 } catch(e) {}
 
+// The colour tokens on the document's own root, for overlays mounted on document.body (views/colour_tokens.js).
+// Not awaited: the panel draws without it.
+import(`./views/colour_tokens.js?b=${BUILD_ID}`)
+  .then(m => m.ensureDocumentTokens())
+  .catch(err => console.warn("PadSpan: colour_tokens module failed to load", err));
 const _editionsPromise = import(`./views/editions.js?b=${BUILD_ID}`)
   .then(m => { EDITIONS = m; })
   .catch(err => console.warn("PadSpan: editions module failed to load", err));
@@ -204,6 +209,27 @@ let DIALOG_KEYS = null;
 import(`./views/dialog_keys.js?b=${BUILD_ID}`)
   .then(m => { DIALOG_KEYS = m; })
   .catch(err => console.warn("PadSpan: dialog_keys module failed to load", err));
+
+// Live times (views/live_time.js): one age format, and one 1 s timer for the panel's shadow root that counts every
+// drawn age up between redraws (T0389). Until it lands, ages stay as drawn, as they did without it.
+let LIVE_TIME = null;
+const _liveTimeReady = import(`./views/live_time.js?b=${BUILD_ID}`)
+  .then(m => { LIVE_TIME = m; return m; })
+  .catch(err => { console.warn("PadSpan: live_time module failed to load", err); return null; });
+
+// A device's own strength at 1m and a pinned beacon's height, for the device dialog (T0389). Until each lands, the
+// dialog draws without its row.
+let TX_STRENGTH_UI = null, PIN_HEIGHT_UI = null;
+import(`./views/tx_strength_ui.js?b=${BUILD_ID}`).then(m => { TX_STRENGTH_UI = m; })
+  .catch(err => { console.warn("PadSpan: tx_strength_ui module failed to load", err); });
+import(`./views/pin_height_ui.js?b=${BUILD_ID}`).then(m => { PIN_HEIGHT_UI = m; })
+  .catch(err => { console.warn("PadSpan: pin_height_ui module failed to load", err); });
+
+// One sortable table (views/data_table.js): a default order for each table, and headers that sort (T0389).
+let DATA_TABLE = null;
+import(`./views/data_table.js?b=${BUILD_ID}`)
+  .then(m => { DATA_TABLE = m; })
+  .catch(err => console.warn("PadSpan: data_table module failed to load", err));
 
 // ── Dynamic view imports ─────────────────────────────────────────────────────
 // Two-phase loading for fast first paint:
@@ -392,7 +418,7 @@ function _sampleKind(payload){
     + "emergency_status fabric_health fabric_truth_candidates follow_alert_get forensics_query forensics_stats guests_get ha_entities_audit "
     + "house3d_get house3d_import_preview house3d_library_get house3d_library_search house3d_stairs_plans house3d_stairs_read plan_ai_plans plan_ai_status plan_ai_sessions_get plan_build_info plan_build_status plan_build_rooms_status plan_build_rooms_check ai_usage_get insights_get "
     + "install_base licence_homes live_snapshot logs_get lost_and_found_get maps_image_urls maps_list model_get movement_history_get "
-    + "notify_services_list object_label_list occupancy_estimate positioning_diag private_ble_status propagation_health radio_audit "
+    + "notify_services_list object_label_list object_names occupancy_estimate positioning_diag private_ble_status propagation_health radio_audit "
     + "room_tags rooms_overlap setup_phones setup_tips status store_backup_list subzones_list system_critics tags_status tester_preview tester_status traceback_get "
     + "traceback_objects vacation_log_get vacation_preview vacuum_cal_pending_list vacuum_robot_status vacuum_status wled_backups wled_devices "
     + "wled_exact_list wled_get wled_look_get wled_teams_get power_teams_get lights_follow_get motion_reconnects vacuum_import_preview irk_validate "
@@ -577,6 +603,9 @@ function esc(s){
  * what both callers always assumed.
  */
 function fmtAgo(age_s){
+  // The one age format (views/live_time.js) once it has loaded. This copy rounded the seconds and could write
+  // "7m 60s" (T0389).
+  if (LIVE_TIME) return LIVE_TIME.formatAge(age_s);
   const s = Number(age_s);
   if(!isFinite(s)) return "—";
   if(s < 1) return "<1s";
@@ -682,6 +711,42 @@ function rssiToPercent(rssi){
 }
 
 /**
+ * The receivers' sources and names in upper case, built once for each receiver list (T0389).
+ * isScanner runs for each object of a snapshot, and its old loop upper-cased every receiver's
+ * source and name again for each object: a Firefox profile showed that work inside each
+ * Calibration → Beacon Tune rebuild.
+ */
+const _SCANNER_INDEX = new WeakMap();
+function scannerIndex(radios){
+  let idx = _SCANNER_INDEX.get(radios);
+  if(idx) return idx;
+  const sources = new Set(), names = new Set();
+  for(const r of radios || []){
+    const rs = String((r && r.source) || "").toUpperCase();
+    const rn = String((r && r.name) || "").toUpperCase();
+    if(rs) sources.add(rs);
+    if(rn) names.add(rn);
+  }
+  idx = { sources, names };
+  if(radios && typeof radios === "object") _SCANNER_INDEX.set(radios, idx);
+  return idx;
+}
+/** True when the object is a receiver: its address, entity id or name is a receiver's source,
+ *  its address or name is a receiver's name, or one address it has used is a receiver's source. */
+function isScannerIn(idx, obj){
+  const addr = String(obj.address || "").toUpperCase();
+  const name = String(obj.name || "").toUpperCase();
+  const eid = String(obj.entity_id || "").toUpperCase();
+  const { sources, names } = idx;
+  if((addr && sources.has(addr)) || (eid && sources.has(eid)) || (name && sources.has(name))) return true;
+  if((addr && names.has(addr)) || (name && names.has(name))) return true;
+  if(sources.size && Array.isArray(obj.all_addresses)){
+    for(const a of obj.all_addresses){ if(a && sources.has(String(a).toUpperCase())) return true; }
+  }
+  return false;
+}
+
+/**
  * Deterministic short ID for a BLE radio: letter-number-letter (e.g. "A3B").
  * Derived from a djb2 hash of the source string so it's stable across sessions
  * and compact enough to display as a visual badge in scanner lists.
@@ -754,6 +819,26 @@ function t(text, vars){ return _I18N ? _I18N.t(text, vars) : _enFill(text, vars)
 function tn(n, one, other, vars){ return _I18N ? _I18N.tn(n, one, other, vars) : _enFill(n === 1 ? one : other, { n, ...vars }); }
 
 function pill(text){ return el("span",{class:"pill"}, text); }
+
+/** A table for the panel shell (the device dialog): views/data_table.js sortableTable once that module is in, and
+ *  until then, or if it never loads, the same columns and rows as one plain table, in defaultSort's order when the
+ *  sorted column has a get, else in the rows' order. Options as sortableTable's. */
+function shellTable(opts){
+  if (DATA_TABLE) return DATA_TABLE.sortableTable({ el, ...opts });
+  const { columns, rows, row, defaultSort, attrs = { class: "table" } } = opts;
+  const col = defaultSort && columns.find(c => c.key === defaultSort.key && typeof c.get === "function");
+  const sorted = col ? [...rows].sort((a, b) => {
+    const x = col.get(a), y = col.get(b);
+    const nx = x === null || x === undefined, ny = y === null || y === undefined;
+    if (nx || ny) return nx === ny ? 0 : nx ? 1 : -1;
+    const c = col.type === "num" ? Number(x) - Number(y) : String(x).localeCompare(String(y));
+    return defaultSort.dir === "desc" ? -c : c;
+  }) : rows;
+  return el("table", attrs, [
+    el("thead", {}, el("tr", {}, columns.map(c => el("th", c.attrs || {}, c.label)))),
+    el("tbody", {}, sorted.map(row)),
+  ]);
+}
 
 // ── Main Application Element ─────────────────────────────────────────────────
 // PadSpanHaApp is registered as a custom element ("padspan-ha-app") and mounted
@@ -952,6 +1037,8 @@ class PadSpanHaApp extends HTMLElement {
   // recovery" path by the watchdog when the DOM is irrecoverably corrupted.
   connectedCallback(){
     if(!this.shadowRoot) this.attachShadow({mode:"open"});
+    // One timer counts every drawn age up, once a second, while the panel is on the page (views/live_time.js).
+    _liveTimeReady.then(m => { if (m && this.shadowRoot) m.startTicker(this.shadowRoot, () => this.isConnected); });
     // The rebuild below drops the theme's stylesheets and the skin link:
     // forget them, so _applyTheme and _applySkin put them back on the new page.
     if (this._dayOff) { this._dayOff(); this._dayOff = null; }
@@ -964,7 +1051,7 @@ class PadSpanHaApp extends HTMLElement {
       <link rel="stylesheet" id="skinLink">
       <style>
         /* Only :host fallback — do not override layout classes that styles.css already handles */
-        :host{display:block;background:#0a150e;color:#e2e8f0;font-family:Inter,system-ui,Arial,sans-serif;box-sizing:border-box}
+        :host{display:block;background:var(--ps-bg);color:var(--ps-text);font-family:Inter,system-ui,Arial,sans-serif;box-sizing:border-box}
       </style>
       <div id="app" class="app">
         <div class="side-backdrop" id="sideBackdrop"></div>
@@ -1010,14 +1097,16 @@ class PadSpanHaApp extends HTMLElement {
             <span class="mobile-topbar-title" id="mobileTitle">${esc(t("Overview"))}</span>
             <button class="status-dot hidden" type="button" data-status-dot="mobile"></button>
             <button class="mobile-topbar-pill" id="mobileDataPill">…</button>
+            <span class="mobile-topbar-pill hidden" id="mobileDataAge"></span>
             <button class="mobile-topbar-pill" id="mobileModePill">${esc(t("Advanced"))}</button>
-            <button class="mobile-topbar-pill hidden" id="mobileEmergencyPill" style="background:#7f1d1d;border-color:#dc2626;color:#fecaca">🚨 0</button>
+            <button class="mobile-topbar-pill hidden" id="mobileEmergencyPill" style="background:var(--ps-alarm-fill);border-color:var(--ps-red-line);color:var(--ps-text-blush)">🚨 0</button>
           </div>
           <div class="row desktop-topbar" style="margin-bottom:10px;align-items:center">
             <span class="pill" id="cloudBadge">${esc(t("Cloud disabled"))}</span>
             <span class="pill" id="scanBadge">${esc(t("Scan: {s}", { s: "…" }))}</span>
             <span class="pill" id="statusBadge">${esc(t("Status: {status}", { status: "…" }))}</span>
             <button class="status-dot hidden" type="button" data-status-dot="desktop"></button>
+            <span class="pill hidden" id="dataAgeBadge" title="${esc(t("How long ago the live data on this page arrived"))}"></span>
 
             <span style="margin-left:auto;display:flex;align-items:center;gap:8px">
               <span class="muted" style="font-size:12px" id="dataModeWord">${esc(t("Data"))}</span>
@@ -1257,8 +1346,8 @@ class PadSpanHaApp extends HTMLElement {
         const lo = document.createElement("div");
         lo.style.cssText = "padding:40px;text-align:center;font-family:system-ui,sans-serif";
         lo.innerHTML = `<div style="margin-bottom:16px"><svg width="48" height="48" viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" fill="none" stroke="#1b3526" stroke-width="4"/><circle cx="24" cy="24" r="20" fill="none" stroke="#52b788" stroke-width="4" stroke-linecap="round" stroke-dasharray="80 45"><animateTransform attributeName="transform" type="rotate" from="0 24 24" to="360 24 24" dur="1s" repeatCount="indefinite"/></circle></svg></div>`
-          + `<div style="color:#52b788;font-size:16px;font-weight:700;margin-bottom:6px">PadSpan HA v${APP_VERSION}</div>`
-          + `<div style="color:#64748b;font-size:12px" id="padspan-load-status">${esc(t("Loading modules\u2026"))}</div>`;
+          + `<div style="color:var(--ps-text-accent);font-size:16px;font-weight:700;margin-bottom:6px">PadSpan HA v${APP_VERSION}</div>`
+          + `<div style="color:var(--ps-faint);font-size:12px" id="padspan-load-status">${esc(t("Loading modules\u2026"))}</div>`;
         this.$content.appendChild(lo);
       }
       _criticalPromise.then(() => {
@@ -1308,10 +1397,10 @@ class PadSpanHaApp extends HTMLElement {
 
     if (!seen) { remember(null); return null; }   // first sight: record, show nothing
 
-    const card = el("div", { style: "background:#0a1f14;border:1px solid #1a4228;border-radius:8px;padding:10px 14px;margin-bottom:12px" });
-    card.appendChild(el("div", { style: "font-weight:700;font-size:13px;color:#52b788;margin-bottom:4px" },
+    const card = el("div", { style: "background:var(--ps-deep);border:1px solid var(--ps-moss-line);border-radius:8px;padding:10px 14px;margin-bottom:12px" });
+    card.appendChild(el("div", { style: "font-weight:700;font-size:13px;color:var(--ps-text-accent);margin-bottom:4px" },
       t("PadSpan HA updated to v{version}", { version: APP_VERSION })));
-    card.appendChild(el("div", { style: "font-size:12px;color:#cbd5e1;line-height:1.55;margin-bottom:8px" },
+    card.appendChild(el("div", { style: "font-size:12px;color:var(--ps-text-soft);line-height:1.55;margin-bottom:8px" },
       // `seen` is the last version somebody here opened or dismissed this card
       // for, not necessarily the one installed before (issue #94): an update
       // nobody looked at leaves it behind. The notes cover everything since.
@@ -1337,14 +1426,14 @@ class PadSpanHaApp extends HTMLElement {
     try { if (!trialLine && EDITIONS && EDITIONS.proPitch) pitch = EDITIONS.proPitch(st); }
     catch (e) { console.warn("PadSpan: proPitch failed", e); }
     if (pitch) {
-      const line = el("div", { "data-pitch": pitch.kind, style: "font-size:12px;color:#94a3b8;line-height:1.55;margin-bottom:8px" });
+      const line = el("div", { "data-pitch": pitch.kind, style: "font-size:12px;color:var(--ps-muted);line-height:1.55;margin-bottom:8px" });
       if (pitch.kind === "copy_home") {
         // A home the key doesn't count, past its 14 days (editions.js proPitch has the English): said in the panel's
         // language, the licence card's words; no Renew, and under the reports rule a button to the report's card.
         line.appendChild(document.createTextNode(t("PadSpan Pro has stopped on this home.") + " " + t("Your key is still valid.") + " "));
         if (pitch.open === "usage_report") {
           const go = el("button", { class: "btn inline", type: "button", "data-pitch-open": "usage_report",
-            style: "font-size:11px;padding:2px 8px;border-color:#52b788;color:#52b788" }, t("Turn on Help improve PadSpan"));
+            style: "font-size:11px;padding:2px 8px;border-color:var(--ps-accent-line);color:var(--ps-text-accent)" }, t("Turn on Help improve PadSpan"));
           go.addEventListener("click", () => this._openUsageReport());
           line.appendChild(go);
         }
@@ -1356,8 +1445,8 @@ class PadSpanHaApp extends HTMLElement {
         try { tabOk = !TRIAL || !TRIAL.newTabOk || TRIAL.newTabOk(this.state.kioskMode); } catch (_) { tabOk = true; }
         line.appendChild(tabOk
           ? el("a", { href: pitch.url, target: "_blank", rel: "noopener",
-              style: "color:#52b788;font-weight:600;text-decoration:none" }, pitch.cta)
-          : el("span", { style: "color:#52b788;font-weight:600" }, `${pitch.cta} (padspan.traks.ca)`));
+              style: "color:var(--ps-text-accent);font-weight:600;text-decoration:none" }, pitch.cta)
+          : el("span", { style: "color:var(--ps-text-accent);font-weight:600" }, `${pitch.cta} (padspan.traks.ca)`));
       }
       card.appendChild(line);
     }
@@ -1373,11 +1462,11 @@ class PadSpanHaApp extends HTMLElement {
       const open = !!this.state._bannerTrialOpen;
       if (trialLine) {
         const row = el("div", { "data-trial-line": "update_banner",
-          style: "display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;color:#8ee5b4;line-height:1.55;margin-bottom:8px" });
+          style: "display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--ps-text-jade);line-height:1.55;margin-bottom:8px" });
         row.appendChild(el("span", {}, TRIAL.TRIAL_NEWS_LINE + " "));
-        row.appendChild(el("span", { style: "color:#94a3b8" }, TRIAL.TRIAL_HONESTY));
+        row.appendChild(el("span", { style: "color:var(--ps-muted)" }, TRIAL.TRIAL_HONESTY));
         const tryIt = el("button", { class: "btn inline", "data-trial-open": "update_banner",
-          style: "font-size:11px;padding:2px 8px;border-color:#52b788;color:#52b788" }, open ? "Hide" : "Try it");
+          style: "font-size:11px;padding:2px 8px;border-color:var(--ps-accent-line);color:var(--ps-text-accent)" }, open ? "Hide" : "Try it");
         tryIt.addEventListener("click", () => { this.state._bannerTrialOpen = !open; this._scheduleRender(); });
         row.appendChild(tryIt);
         card.appendChild(row);
@@ -1393,10 +1482,10 @@ class PadSpanHaApp extends HTMLElement {
     // padspan.traks.ca in a new tab, and a wall screen (Chrome --kiosk, touch
     // only) has no way to close one: the screen was stuck on the website.
     const notes = el("button", { class: "btn inline", "data-whatsnew-notes": "open",
-      style: "background:#0a2a1a;border-color:#52b788;color:#52b788;font-weight:700" },
+      style: "background:var(--ps-well);border-color:var(--ps-accent-line);color:var(--ps-text-accent);font-weight:700" },
       t("See what changed"));
     notes.addEventListener("click", () => { remember(null); this._openReleaseNotes(); });
-    const dismiss = el("button", { class: "btn inline", style: "color:#94a3b8" }, t("Dismiss"));
+    const dismiss = el("button", { class: "btn inline", style: "color:var(--ps-muted)" }, t("Dismiss"));
     dismiss.addEventListener("click", () => remember(t("Hidden until the next update.")));
     card.appendChild(el("div", { style: "display:flex;gap:8px;flex-wrap:wrap" }, [notes, dismiss]));
     return card;
@@ -1510,10 +1599,10 @@ class PadSpanHaApp extends HTMLElement {
       if (!VIEWS[this.state.view] && _VIEW_PATHS[this.state.view]) _loadView(this.state.view).then(() => this._scheduleRender());
       if (this.actions?.renderRooms) this.actions.renderRooms(); else this._scheduleRender();
     };
-    const card = el("div", { "data-accuracy-tips": "card", style: "background:#0a1f14;border:1px solid #1a4228;border-radius:8px;padding:8px 12px;margin-bottom:12px" });
+    const card = el("div", { "data-accuracy-tips": "card", style: "background:var(--ps-deep);border:1px solid var(--ps-moss-line);border-radius:8px;padding:8px 12px;margin-bottom:12px" });
     const hdr = el("div", { style: "display:flex;align-items:center;justify-content:space-between;margin-bottom:4px" });
-    hdr.appendChild(el("div", { style: "font-weight:700;font-size:12px;color:#52b788" }, t("Improve accuracy")));
-    const off = el("span", { "data-accuracy-tips": "off", ...asButton, style: "cursor:pointer;font-size:10px;color:#64748b;text-decoration:underline" }, t("Hide these tips"));
+    hdr.appendChild(el("div", { style: "font-weight:700;font-size:12px;color:var(--ps-text-accent)" }, t("Improve accuracy")));
+    const off = el("span", { "data-accuracy-tips": "off", ...asButton, style: "cursor:pointer;font-size:10px;color:var(--ps-faint);text-decoration:underline" }, t("Hide these tips"));
     off.addEventListener("click", () => { this._telemetryEvent("tip_hidden:all"); save([...hidden, "all"]); });
     hdr.appendChild(off);
     card.appendChild(hdr);
@@ -1522,12 +1611,12 @@ class PadSpanHaApp extends HTMLElement {
       const [title, why, btnText] = WORDS[tip];
       const row = el("div", { "data-accuracy-tips": "tip-" + tip, style: "display:flex;align-items:center;gap:8px;padding:4px 0;font-size:12px;border-top:1px solid #12301f" });
       row.appendChild(el("div", { style: "flex:1;min-width:0" }, [
-        el("span", { style: "color:#e2e8f0;font-weight:600" }, title + ". "),
-        el("span", { style: "color:#94a3b8" }, why),
+        el("span", { style: "color:var(--ps-text);font-weight:600" }, title + ". "),
+        el("span", { style: "color:var(--ps-muted)" }, why),
       ]));
       const fix = el("button", { class: "btn inline", style: "font-size:11px;padding:2px 10px", title: t("Go there") }, btnText);
       fix.addEventListener("click", () => go(tip));
-      const x = el("span", { style: "cursor:pointer;color:#64748b;font-size:13px;padding:0 4px", title: t("Hide this tip"), "aria-label": t("Hide this tip"), ...asButton }, "\u00d7");
+      const x = el("span", { style: "cursor:pointer;color:var(--ps-faint);font-size:13px;padding:0 4px", title: t("Hide this tip"), "aria-label": t("Hide this tip"), ...asButton }, "\u00d7");
       x.addEventListener("click", () => { this._telemetryEvent("tip_hidden:" + tip); save([...hidden, tip]); });
       row.appendChild(fix);
       row.appendChild(x);
@@ -1707,11 +1796,11 @@ class PadSpanHaApp extends HTMLElement {
         .catch(() => {});
     }
     const card = el("div", { "data-launch-card": "card",
-      style: "background:#0a1f14;border:1px solid #1a4228;border-radius:8px;padding:10px 14px;margin-bottom:12px" });
-    card.appendChild(el("div", { style: "font-weight:700;font-size:13px;color:#52b788;margin-bottom:4px" },
+      style: "background:var(--ps-deep);border:1px solid var(--ps-moss-line);border-radius:8px;padding:10px 14px;margin-bottom:12px" });
+    card.appendChild(el("div", { style: "font-weight:700;font-size:13px;color:var(--ps-text-accent);margin-bottom:4px" },
       boxing ? EDITIONS.BOXING_DAY_CARD_TITLE : EDITIONS.LIFETIME_CARD_TITLE));
     const annual = !boxing && typeof EDITIONS.launchCardAnnual === "function" && EDITIONS.launchCardAnnual(st);
-    card.appendChild(el("div", { style: "font-size:12px;color:#cbd5e1;line-height:1.55;margin-bottom:8px" },
+    card.appendChild(el("div", { style: "font-size:12px;color:var(--ps-text-soft);line-height:1.55;margin-bottom:8px" },
       (boxing ? EDITIONS.boxingDayCardText() : EDITIONS.lifetimeCardText())
       + (annual ? " Pay with the email your key was sent to and this key becomes Pro for life." : "")));
     // A page that fills the screen can't close the tab a link opens: say where instead.
@@ -1719,9 +1808,9 @@ class PadSpanHaApp extends HTMLElement {
     try { tabOk = !TRIAL || !TRIAL.newTabOk || TRIAL.newTabOk(this.state.kioskMode); } catch (_) { tabOk = true; }
     const buy = tabOk
       ? el("a", { class: "btn inline", "data-launch-card": "buy", href: EDITIONS.buyUrl(st), target: "_blank", rel: "noopener",
-          style: "background:#0a2a1a;border-color:#52b788;color:#52b788;font-weight:700;text-decoration:none" }, "Get Pro for life")
-      : el("span", { "data-launch-card": "buy-text", style: "font-size:12px;color:#52b788;font-weight:600;align-self:center" }, "At padspan.traks.ca");
-    const no = el("button", { class: "btn inline", "data-launch-card": "no", style: "color:#94a3b8" }, "No thanks");
+          style: "background:var(--ps-well);border-color:var(--ps-accent-line);color:var(--ps-text-accent);font-weight:700;text-decoration:none" }, "Get Pro for life")
+      : el("span", { "data-launch-card": "buy-text", style: "font-size:12px;color:var(--ps-text-accent);font-weight:600;align-self:center" }, "At padspan.traks.ca");
+    const no = el("button", { class: "btn inline", "data-launch-card": "no", style: "color:var(--ps-muted)" }, "No thanks");
     no.addEventListener("click", () => { v.hidden = true; this._scheduleRender(); });
     card.appendChild(el("div", { style: "display:flex;gap:8px;flex-wrap:wrap" }, [buy, no]));
     return card;
@@ -1760,19 +1849,19 @@ class PadSpanHaApp extends HTMLElement {
       vacuum: t("Robot vacuum"), energy: t("Energy") };
     const list = EDITIONS.addonSaleCardPicks(st).map(n => (NAMES[n] || n) + " " + EDITIONS.addonPrice(n)).join(", ");
     const card = el("div", { "data-sale-card": "card",
-      style: "background:#0a1f14;border:1px solid #1a4228;border-radius:8px;padding:10px 14px;margin-bottom:12px" });
-    card.appendChild(el("div", { style: "font-weight:700;font-size:13px;color:#52b788;margin-bottom:4px" }, t("Half off every add-on through January 1")));
-    card.appendChild(el("div", { style: "font-size:12px;color:#cbd5e1;line-height:1.55;margin-bottom:8px" },
+      style: "background:var(--ps-deep);border:1px solid var(--ps-moss-line);border-radius:8px;padding:10px 14px;margin-bottom:12px" });
+    card.appendChild(el("div", { style: "font-weight:700;font-size:13px;color:var(--ps-text-accent);margin-bottom:4px" }, t("Half off every add-on through January 1")));
+    card.appendChild(el("div", { style: "font-size:12px;color:var(--ps-text-soft);line-height:1.55;margin-bottom:8px" },
       t("Now {list}. Each is paid once and covers 2 years.", { list })));
     // A page that fills the screen can't close the tab a link opens: say where instead.
     let tabOk = true;
     try { tabOk = !TRIAL || !TRIAL.newTabOk || TRIAL.newTabOk(this.state.kioskMode); } catch (_) { tabOk = true; }
     const see = tabOk
       ? el("a", { class: "btn inline", "data-sale-card": "see", href: EDITIONS.ADDONS_URL, target: "_blank", rel: "noopener",
-          style: "background:#0a2a1a;border-color:#52b788;color:#52b788;font-weight:700;text-decoration:none" }, t("See the add-ons"))
-      : el("span", { "data-sale-card": "see-text", style: "font-size:12px;color:#52b788;font-weight:600;align-self:center" }, t("At padspan.traks.ca"));
+          style: "background:var(--ps-well);border-color:var(--ps-accent-line);color:var(--ps-text-accent);font-weight:700;text-decoration:none" }, t("See the add-ons"))
+      : el("span", { "data-sale-card": "see-text", style: "font-size:12px;color:var(--ps-text-accent);font-weight:600;align-self:center" }, t("At padspan.traks.ca"));
     if (tabOk) see.addEventListener("click", () => this._telemetryEvent("addon_sale_card:clicked"));
-    const no = el("button", { class: "btn inline", "data-sale-card": "no", style: "color:#94a3b8" }, t("No thanks"));
+    const no = el("button", { class: "btn inline", "data-sale-card": "no", style: "color:var(--ps-muted)" }, t("No thanks"));
     no.addEventListener("click", () => { v.hidden = true; this._telemetryEvent("addon_sale_card:dismissed"); this._scheduleRender(); });
     card.appendChild(el("div", { style: "display:flex;gap:8px;flex-wrap:wrap" }, [see, no]));
     return card;
@@ -1804,9 +1893,9 @@ class PadSpanHaApp extends HTMLElement {
         .catch(() => {});
     }
     const card = el("div", { "data-free-house-card": "card",
-      style: "background:#0a1f14;border:1px solid #1a4228;border-radius:8px;padding:10px 14px;margin-bottom:12px" });
-    card.appendChild(el("div", { style: "font-weight:700;font-size:13px;color:#52b788;margin-bottom:4px" }, t("The 3D house is now free")));
-    card.appendChild(el("div", { style: "font-size:12px;color:#cbd5e1;line-height:1.55;margin-bottom:8px" },
+      style: "background:var(--ps-deep);border:1px solid var(--ps-moss-line);border-radius:8px;padding:10px 14px;margin-bottom:12px" });
+    card.appendChild(el("div", { style: "font-weight:700;font-size:13px;color:var(--ps-text-accent);margin-bottom:4px" }, t("The 3D house is now free")));
+    card.appendChild(el("div", { style: "font-size:12px;color:var(--ps-text-soft);line-height:1.55;margin-bottom:8px" },
       t("Exact placement of your lights and devices, the plain wall screen and the 3D house (Live Aboard in the Atlas) are free now, with no key. PadSpan Pro adds Furnish, people in 3D and the 3D editor.")));
     const row = [];
     // Live Aboard off here (a key, lapsed, an add-on or Bright keeps what it had; a restore or a choice keeps off:
@@ -1825,7 +1914,7 @@ class PadSpanHaApp extends HTMLElement {
       });
       row.push(on);
     }
-    const ok = el("button", { class: "btn inline", "data-free-house-card": "ok", style: "color:#94a3b8" }, t("Got it"));
+    const ok = el("button", { class: "btn inline", "data-free-house-card": "ok", style: "color:var(--ps-muted)" }, t("Got it"));
     ok.addEventListener("click", () => { v.hidden = true; this._scheduleRender(); });
     row.push(ok);
     card.appendChild(el("div", { style: "display:flex;gap:8px;flex-wrap:wrap" }, row));
@@ -1870,22 +1959,22 @@ class PadSpanHaApp extends HTMLElement {
     };
 
     const card = el("div", { "data-trial-milestone": "card",
-      style: "background:#0a1f14;border:1px solid #1a4228;border-radius:8px;padding:10px 14px;margin-bottom:12px" });
+      style: "background:var(--ps-deep);border:1px solid var(--ps-moss-line);border-radius:8px;padding:10px 14px;margin-bottom:12px" });
     const close = el("button", { class: "btn inline", "data-trial-milestone": "close", title: "Hide this",
-      style: "margin-left:auto;font-size:12px;padding:0 8px;color:#94a3b8" }, "✕");
+      style: "margin-left:auto;font-size:12px;padding:0 8px;color:var(--ps-muted)" }, "✕");
     close.addEventListener("click", hide);
     card.appendChild(el("div", { style: "display:flex;align-items:center;gap:8px;margin-bottom:4px" }, [
-      el("div", { style: "font-weight:700;font-size:13px;color:#52b788" }, TRIAL.TRIAL_MILESTONE_TITLE), close]));
-    card.appendChild(el("div", { style: "font-size:12px;color:#cbd5e1;line-height:1.55" }, TRIAL.trialMilestoneBody(st)));
-    card.appendChild(el("div", { style: "font-size:12px;color:#94a3b8;line-height:1.55;margin-bottom:8px" }, TRIAL.TRIAL_HONESTY));
+      el("div", { style: "font-weight:700;font-size:13px;color:var(--ps-text-accent)" }, TRIAL.TRIAL_MILESTONE_TITLE), close]));
+    card.appendChild(el("div", { style: "font-size:12px;color:var(--ps-text-soft);line-height:1.55" }, TRIAL.trialMilestoneBody(st)));
+    card.appendChild(el("div", { style: "font-size:12px;color:var(--ps-muted);line-height:1.55;margin-bottom:8px" }, TRIAL.TRIAL_HONESTY));
     if (m.open) {
       const offer = TRIAL.trialOfferFromCtx(this._ctx(), "milestone", { honesty: false });
       if (offer) card.appendChild(offer);
     } else {
       const tryIt = el("button", { class: "btn inline", "data-trial-milestone": "try",
-        style: "background:#0a2a1a;border-color:#52b788;color:#52b788;font-weight:700" }, "Try it");
+        style: "background:var(--ps-well);border-color:var(--ps-accent-line);color:var(--ps-text-accent);font-weight:700" }, "Try it");
       tryIt.addEventListener("click", () => { m.open = true; this._scheduleRender(); });
-      const no = el("button", { class: "btn inline", "data-trial-milestone": "no", style: "color:#94a3b8" }, "No thanks");
+      const no = el("button", { class: "btn inline", "data-trial-milestone": "no", style: "color:var(--ps-muted)" }, "No thanks");
       no.addEventListener("click", hide);
       card.appendChild(el("div", { style: "display:flex;gap:8px;flex-wrap:wrap" }, [tryIt, no]));
     }
@@ -1939,8 +2028,8 @@ class PadSpanHaApp extends HTMLElement {
     // Not beside the first-run question or its sample-house line (views/first_question.js): one thing at a time.
     try { if (FQ && (FQ.due(this._ctx()) || FQ.sampleLineShown(this.state))) return null; } catch(e) { /* asked as before */ }
     const cardStyle = compact
-      ? "margin-top:8px;padding:8px 10px;border-top:1px solid #1a4228"
-      : "background:#0a1f14;border:1px solid #1a4228;border-radius:8px;padding:10px 14px;margin-bottom:12px";
+      ? "margin-top:8px;padding:8px 10px;border-top:1px solid var(--ps-moss-line)"
+      : "background:var(--ps-deep);border:1px solid var(--ps-moss-line);border-radius:8px;padding:10px 14px;margin-bottom:12px";
     // One optional question, once per install: where they heard about
     // PadSpan. The backend makes it due when the report is turned on (this
     // card, Settings, a trial's tick box) or a free licence starts (trial,
@@ -1960,8 +2049,8 @@ class PadSpanHaApp extends HTMLElement {
         this._scheduleRender();
       };
       const q = el("div", { "data-heard-ask": "1", style: cardStyle });
-      q.appendChild(el("div", { style: "font-weight:700;font-size:13px;color:#52b788;margin-bottom:4px" }, t("Thank you. One optional question")));
-      q.appendChild(el("div", { style: "font-size:12px;color:#cbd5e1;line-height:1.55;margin-bottom:8px" },
+      q.appendChild(el("div", { style: "font-weight:700;font-size:13px;color:var(--ps-text-accent);margin-bottom:4px" }, t("Thank you. One optional question")));
+      q.appendChild(el("div", { style: "font-size:12px;color:var(--ps-text-soft);line-height:1.55;margin-bottom:8px" },
         t("Where did you hear about PadSpan? One tap, and it goes with the report as one word. Skip it if you'd rather not say.")));
       const row = el("div", { style: "display:flex;gap:6px;flex-wrap:wrap" });
       for (const [word, label] of [["reddit", "Reddit"], ["youtube", "YouTube"], ["ha_forum", t("Home Assistant forum")], ["forum", t("Another forum")],
@@ -1971,7 +2060,7 @@ class PadSpanHaApp extends HTMLElement {
         b.addEventListener("click", () => done(word));
         row.appendChild(b);
       }
-      const skip = el("button", { class: "btn inline", "data-heard-skip": "1", style: "color:#94a3b8" }, t("Skip"));
+      const skip = el("button", { class: "btn inline", "data-heard-skip": "1", style: "color:var(--ps-muted)" }, t("Skip"));
       skip.addEventListener("click", () => done(""));
       row.appendChild(skip);
       q.appendChild(row);
@@ -1993,15 +2082,15 @@ class PadSpanHaApp extends HTMLElement {
       this._scheduleRender();
     };
     const card = el("div", { style: cardStyle });
-    card.appendChild(el("div", { style: "font-weight:700;font-size:13px;color:#52b788;margin-bottom:4px" }, t("Help improve PadSpan")));
-    card.appendChild(el("div", { style: "font-size:12px;color:#cbd5e1;line-height:1.55;margin-bottom:8px" },
+    card.appendChild(el("div", { style: "font-weight:700;font-size:13px;color:var(--ps-text-accent);margin-bottom:4px" }, t("Help improve PadSpan")));
+    card.appendChild(el("div", { style: "font-size:12px;color:var(--ps-text-soft);line-height:1.55;margin-bottom:8px" },
       [t("PadSpan shows your whole house on one screen: who's in which room, your floor plan in 3D and every light in its place."),
        t("It gets better with every release. It is developed against one house, so the biggest help is seeing what other houses look like."),
-       t("Opt in and once a day it sends counts only: scanners, floors, rooms, calibration points, which features are on, whether positioning and identity resolution are actually working, how hard the machine works and what class of machine it is, and how many warnings each part logged."),
+       t("Opt in and once a day it sends counts only: receivers, floors, rooms, calibration points, which features are on, whether positioning and identity resolution are actually working, how hard the machine works and what class of machine it is, and how many warnings each part logged."),
        t("Never addresses, keys, names, coordinates or timestamps. Off until you say yes, and Settings → Tracking turns it off again any time."),
        t("Now and then the developer invites houses that report to try something, like a free year of Pro. You can say no.")].join(" ")));
     const out = el("pre", { class: "pre", style: "display:none;margin:0 0 8px;max-height:260px;overflow:auto;font-size:11px" });
-    const yes = el("button", { class: "btn inline", "data-ask": "yes", style: "background:#0a2a1a;border-color:#52b788;color:#52b788;font-weight:700" }, t("Share usage report"));
+    const yes = el("button", { class: "btn inline", "data-ask": "yes", style: "background:var(--ps-well);border-color:var(--ps-accent-line);color:var(--ps-text-accent);font-weight:700" }, t("Share usage report"));
     yes.addEventListener("click", () => decide(true));
     const prev = el("button", { class: "btn inline" }, t("Preview what would be sent"));
     prev.addEventListener("click", async () => {
@@ -2013,7 +2102,7 @@ class PadSpanHaApp extends HTMLElement {
       } catch(e) { this._toast(t("Preview failed: {why}", { why: this._errorText(e) }), true); }
       prev.disabled = false;
     });
-    const no = el("button", { class: "btn inline", "data-ask": "no", style: "color:#94a3b8" }, t("No thanks"));
+    const no = el("button", { class: "btn inline", "data-ask": "no", style: "color:var(--ps-muted)" }, t("No thanks"));
     no.addEventListener("click", () => decide(false));
     card.appendChild(out);
     card.appendChild(el("div", { style: "display:flex;gap:8px;flex-wrap:wrap" }, [yes, prev, no]));
@@ -2349,6 +2438,11 @@ class PadSpanHaApp extends HTMLElement {
       };
       window.addEventListener("location-changed", this._haLocationHandler);
     }
+    // Back and Forward between PadSpan pages: the address names the page (_syncAddress, T0389).
+    if(!this._addressPopHandler){
+      this._addressPopHandler = () => this._addressPop();
+      window.addEventListener("popstate", this._addressPopHandler);
+    }
 
     // ── Interaction recovery (user clicks on panel) ─────────────────────────
     // If the panel looks blank and the user clicks anywhere inside it,
@@ -2574,6 +2668,13 @@ class PadSpanHaApp extends HTMLElement {
     this._pollInFlight = true;
     this._pollStartedAt = performance.now();
     const t0 = this._pollStartedAt;
+    // The views the poll draws again: Overview and PureLive update in place,
+    // Follow, Monitor and Receivers rebuild on a throttle. Every other view is
+    // drawn once from the snapshot and is left alone by the poll.
+    const _fastViews = new Set(["overview","purelive"]);  // efficient partial update
+    // Bluetooth joined in T0389: no poll redrew it, so its lists, ages and Find the one in your hand's baseline
+    // stayed as first drawn until the browser tab lost and took back the focus.
+    const _slowViews = new Set(["follow","monitor","receivers","bluetooth"]);     // full rebuild — throttle
     let _pollOk = false;
     try{
       // Race WS calls against a 15s timeout to prevent indefinite hangs
@@ -2617,14 +2718,24 @@ class PadSpanHaApp extends HTMLElement {
       this.state.timing.lastRefreshMs = Math.round(performance.now() - t0);
       _pollOk = true;
       this._updateBadges();
+      // A page drawn once keeps its live values current in place (T0389): it registers
+      // state._liveParts = { view, update }, and each poll calls update() while that page shows. The update
+      // rewrites text and marks only, never a control, so nothing moves under the pointer.
+      const _lp = this.state._liveParts;
+      if (_lp && _lp.view === this.state.view && typeof _lp.update === "function") {
+        try { _lp.update(); } catch(e) { console.warn("PadSpan: live values update failed", e); }
+      }
+      // An open device dialog draws its live sections again from the new snapshot (_showObjectDetail, T0389).
+      if (this._detailLive && typeof this._detailLive.update === "function") {
+        try { this._detailLive.update(); } catch(e) { console.warn("PadSpan: device dialog update failed", e); }
+      }
 
       // Re-render views that show live data.
       // Overview uses its own efficient _isoUpdateObjects() path (no full rebuild)
       // so it can safely update every 5s.  Other live views (follow, monitor) do
       // a full DOM rebuild which causes flicker — throttle those to every 35s.
       const _view = this.state.view;
-      const _fastViews = new Set(["overview","purelive"]);  // efficient partial update
-      const _slowViews = new Set(["follow","monitor","receivers"]);     // full rebuild — throttle
+      this.state.timing.pollFailStreak = 0;
       const _SLOW_INTERVAL = 20_000;   // the ~20 s cadence Follow/Monitor have always had in practice
 
       if(_fastViews.has(_view)){
@@ -2634,11 +2745,13 @@ class PadSpanHaApp extends HTMLElement {
         this._scheduleRender(usePollMode);
       } else if(_slowViews.has(_view)){
         // Follow/Monitor: only re-render every 35s to avoid flicker
-        const sinceLastRender = this._lastGoodRender ? (performance.now() - this._lastGoodRender) : _SLOW_INTERVAL;
+        // The Bluetooth page lists what each receiver hears now: every poll, about 5 s (T0389).
+        const _interval = _view === "bluetooth" ? 4_500 : _SLOW_INTERVAL;
+        const sinceLastRender = this._lastGoodRender ? (performance.now() - this._lastGoodRender) : _interval;
         // Receivers has inline height/offset fields: never rebuild under a
         // half-typed value (the next slow tick catches up).
         const _typing = _view === "receivers" && /^(INPUT|SELECT|TEXTAREA)$/.test((this.shadowRoot && this.shadowRoot.activeElement && this.shadowRoot.activeElement.tagName) || "");
-        if(sinceLastRender >= _SLOW_INTERVAL && !_typing){
+        if(sinceLastRender >= _interval && !_typing){
           this._scheduleRender(true);
         } else if(_view === "follow" && this.state._followLocateRefresh){
           // Follow's 📍 Locate card follows every poll without the full
@@ -2659,10 +2772,16 @@ class PadSpanHaApp extends HTMLElement {
         if(changed) this._scheduleRender(true);
       }
     } catch(e){
-      // Non-fatal — snapshot is preserved from last good fetch.
-      // Only re-render if screen might be stale (> 10s since last good render).
-      if(!this._lastGoodRender || (performance.now() - this._lastGoodRender > 10_000)){
-        try { this._scheduleRender(); } catch(e2){}
+      // Non-fatal: the snapshot from the last good fetch stays. The failure is
+      // kept for Health and logged once per message (_notePollError). A view the
+      // poll draws again is redrawn when more than 10 s old, through the poll's
+      // own path (one animation frame, the drag, focus and click guards). A view
+      // drawn once is not: a silent failure on each poll rebuilt the whole of
+      // Calibration → Beacon Tune every 10 s, up to 1.5 s each (T0389).
+      try { this._notePollError(e); } catch(e2){}
+      const _redraws = _fastViews.has(this.state.view) || _slowViews.has(this.state.view);
+      if(_redraws && (!this._lastGoodRender || (performance.now() - this._lastGoodRender > 10_000))){
+        try { this._scheduleRender(true); } catch(e2){}
       }
     } finally {
       this._pollInFlight = false;
@@ -2683,6 +2802,94 @@ class PadSpanHaApp extends HTMLElement {
     this.state.wsCounts[type] = (this.state.wsCounts[type]||0)+1;
   }
 
+  /** The live poll's failure, kept in state.timing for Health: how many polls in a
+   *  row failed, the error's text, and the first frame of its stack. The console
+   *  gets each distinct message once, not every 5 s (T0389). */
+  _notePollError(e){
+    const message = String((e && e.message) || e || "unknown");
+    const where = String((e && e.stack) || "").split("\n").map(l => l.trim()).find(l => /@|^at /.test(l)) || "";
+    const tm = this.state.timing;
+    tm.pollFailStreak = (tm.pollFailStreak || 0) + 1;
+    tm.lastPollError = { message, where, at: Date.now() };
+    if(this._pollErrorLogged !== message){
+      this._pollErrorLogged = message;
+      console.warn("PadSpan: the live poll failed", e);
+    }
+  }
+
+  /** A device's one name from its key (ctx.helpers.nameOf), in this order:
+   *  1. the live object with that key, address, canonical id or used address: pickName;
+   *  2. the name PadSpan stores for the key (padspan_ha/object_names), asked once per key;
+   *  3. `label`, when it is not an address and not the key;
+   *  4. the key.
+   *  A key with no live object and no stored name yet is asked for in one batch, and
+   *  the view is drawn again when a name comes back (T0389). */
+  _nameOf(key, label){
+    const k = String(key || "").trim();
+    const lab = String(label || "").trim();
+    if(!k) return lab;
+    const obj = this._liveObjectFor(k);
+    if(obj) return DEVICE_NAME ? DEVICE_NAME.pickName(obj, lab || k) : (obj.best_name || obj.user_label || obj.name || lab || k);
+    this._storedNames = this._storedNames || new Map();
+    const up = k.toUpperCase();
+    const stored = this._storedNames.get(up);
+    if(stored) return stored;
+    if(stored === undefined) this._askNames(k);
+    if(lab && lab.toUpperCase() !== up && !/^(?:BLE:)?(?:[0-9A-F]{2}[:-]){5}[0-9A-F]{2}$/i.test(lab)) return lab;
+    // An address with no name shows as the address alone: some keys carry a "ble:" prefix (T0389).
+    return /^ble:/i.test(k) ? k.slice(4) : k;
+  }
+
+  /** The live object for a key: an index over the snapshot's objects, built once per snapshot. */
+  _liveObjectFor(key){
+    const snap = this.state.live && this.state.live.snapshot;
+    const list = (snap && snap.objects && snap.objects.list) || [];
+    if(!this._liveIndex || this._liveIndex.list !== list){
+      const map = new Map();
+      const put = (k, o) => {
+        const u = String(k || "").trim().toUpperCase();
+        if(!u) return;
+        if(!map.has(u)) map.set(u, o);
+        if(u.startsWith("BLE:") && !map.has(u.slice(4))) map.set(u.slice(4), o);
+      };
+      for(const o of list){
+        if(!o) continue;
+        put(o.key, o); put(o.address, o); put(o.canonical_id, o); put(o.entity_id, o);
+        for(const a of (o.all_addresses || [])) put(a, o);
+      }
+      this._liveIndex = { list, map };
+    }
+    const u = key.toUpperCase();
+    return this._liveIndex.map.get(u) || (u.startsWith("BLE:") ? this._liveIndex.map.get(u.slice(4)) : null) || null;
+  }
+
+  /** Ask the server for stored names in one batch at the end of this turn. A key the
+   *  server does not name is kept as null, so it is not asked for again until a reload. */
+  _askNames(key){
+    this._namesWanted = this._namesWanted || new Set();
+    this._namesWanted.add(key);
+    if(this._namesTimer) return;
+    this._namesTimer = setTimeout(async () => {
+      this._namesTimer = null;
+      const keys = [...this._namesWanted].slice(0, 500);
+      for(const k of keys) this._namesWanted.delete(k);
+      for(const k of keys) this._storedNames.set(k.toUpperCase(), null);
+      let names = {};
+      try { names = ((await this._callWS({ type: "padspan_ha/object_names", keys })) || {}).names || {}; }
+      catch(e){ for(const k of keys) this._storedNames.delete(k.toUpperCase()); return; }
+      let any = false;
+      for(const [k, n] of Object.entries(names)){
+        if(n){ this._storedNames.set(k.toUpperCase(), String(n)); any = true; }
+      }
+      if(any) this._scheduleRender(true);
+    }, 0);
+  }
+
+  /** A name was set or removed: every stored name is asked for again. */
+  _forgetStoredNames(){
+    if(this._storedNames) this._storedNames.clear();
+  }
+
   _logEvent(type, detail){
     this.state._sessionEvents.push({ ts: Date.now(), type, detail: detail || "" });
     if(this.state._sessionEvents.length > 500) this.state._sessionEvents.shift();
@@ -2693,7 +2900,10 @@ class PadSpanHaApp extends HTMLElement {
     this._wsCount(payload.type);
     this._logEvent("ws_call", payload.type);
     try {
-      return await this._hass.callWS(payload);
+      const res = await this._hass.callWS(payload);
+      // A name set, removed or merged: _nameOf asks for each stored name again (T0389).
+      if(/^padspan_ha\/(?:object_label_set|object_label_delete|device_registry_label_set|device_registry_merge|device_registry_delete)$/.test(payload.type)) this._forgetStoredNames();
+      return res;
     } catch (err) {
       // Enhanced security is on and this person is not an admin
       // (ws_common.require_admin_if_enhanced): say so plainly, and keep that
@@ -3354,6 +3564,28 @@ class PadSpanHaApp extends HTMLElement {
    * on a Live install read "…" until the first tab change, and after a
    * switch it read "Sample" in Live's green.
    */
+  /** How old the live data on every page is (T0389: "I also cannot see how old data is on most pages/tables"): the
+   *  newest live snapshot's arrival, in the top bars, counted up each second by the live-time ticker
+   *  (views/live_time.js, data-since). Hidden in Sample mode and before the first snapshot. */
+  _paintDataAge(){
+    const snap = this.state.live && this.state.live.snapshot;
+    const at = this.state.dataMode === "live" && snap && Number.isFinite(snap._receivedAt) ? snap._receivedAt : null;
+    const tpl = t("Updated {age} ago", { age: "{age}" });
+    for (const id of ["#dataAgeBadge", "#mobileDataAge"]) {
+      const b = this.$(id);
+      if (!b) continue;
+      if (at === null) {
+        b.classList.add("hidden");
+        b.removeAttribute("data-since");
+        continue;
+      }
+      b.classList.remove("hidden");
+      b.setAttribute("data-since", String(at));
+      b.setAttribute("data-age-tpl", tpl);
+      b.textContent = tpl.replace("{age}", LIVE_TIME ? LIVE_TIME.formatAge((Date.now() - at) / 1000) : "…");
+    }
+  }
+
   _paintDataModeLabel(){
     const label = this._dataModeLabel();
     const b = this.$("#dataModeToggle");
@@ -3446,7 +3678,7 @@ class PadSpanHaApp extends HTMLElement {
       // Only when the server made the switch, not someone's own click or
       // another tab.
       if(this.state.settings?.onboarding?.live_first === "switched")
-        this._toast(t("PadSpan found your Bluetooth scanners: this is your own house now."));
+        this._toast(t("PadSpan found your Bluetooth receivers: this is your own house now."));
       await this._refreshAll(false);
       this._startPolling();
       this._scheduleRender();
@@ -3520,7 +3752,10 @@ class PadSpanHaApp extends HTMLElement {
     let reloadedFor = "";
     try { reloadedFor = sessionStorage.getItem("padspan_reloaded_for") || ""; } catch(e) {}
     const wall = this.state.kioskMode || (wallScreen(false) && untouchedFor(120000));
-    const act = staleBuildAction(RELEASE_BUILD_ID, be, wall, reloadedFor);
+    const beAsset = (vi && typeof vi.asset_id === "string") ? vi.asset_id : "";
+    // BUILD_ID is the digest from this page's own URL; a page loaded with no digest compares the release id only.
+    const act = staleBuildAction(RELEASE_BUILD_ID, be, wall, reloadedFor, BUILD_ID !== RELEASE_BUILD_ID ? BUILD_ID : "", beAsset);
+    const key = act && act.files ? beAsset : be;
     // Not under someone's hands (the guards _renderCurrentView keeps): an
     // open dialog, a pin being placed, a map being dragged, uploaded or
     // edited. The periodic check tries again. An open dialog counts only
@@ -3537,7 +3772,7 @@ class PadSpanHaApp extends HTMLElement {
     if(act && act.reload && !busy){
       let remembered = false;
       try {
-        sessionStorage.setItem("padspan_reloaded_for", be); remembered = true;
+        sessionStorage.setItem("padspan_reloaded_for", key); remembered = true;
         sessionStorage.setItem("padspan_reload_how", "panel:" + (this.state.kioskMode ? "kiosk" : "fullscreen"));
       } catch(e) {}
       if(remembered){ this._closeModal(); location.reload(); return; }   // can't remember it: show the bar, don't risk a loop
@@ -3547,7 +3782,9 @@ class PadSpanHaApp extends HTMLElement {
     bar.textContent = "";
     if(!act){ bar.classList.add("hidden"); return; }
     const theirs = (vi && vi.version) || "?";
-    bar.appendChild(document.createTextNode(act.newer
+    bar.appendChild(document.createTextNode(act.files
+      ? t("PadSpan's files were updated. This page still runs the files it loaded.")
+      : act.newer
       ? t("PadSpan was updated to v{theirs}. This page is still running v{mine}.", { theirs, mine: APP_VERSION })
       : t("This page is v{mine}, but Home Assistant is running PadSpan v{theirs}. If you just updated, restart Home Assistant.", { theirs, mine: APP_VERSION })));
     const btn = document.createElement("button");
@@ -3626,6 +3863,7 @@ class PadSpanHaApp extends HTMLElement {
         try { snap = (await this._callWS({ type: "padspan_ha/live_snapshot" }))?.snapshot || null; } catch(e) { snap = null; }
       }
       if(this.state.dataMode !== "live" && snap && typeof snap === "object"){
+        snap._receivedAt = Date.now();   // views/live_time.js counts ages from it (T0389)
         this.state.live.snapshot = snap;
         this.state.live.fromSample = true;
       }
@@ -3647,6 +3885,9 @@ class PadSpanHaApp extends HTMLElement {
       // Only replace the snapshot if we got a valid response.
       // Keep the last good snapshot on WS failure to prevent flickering.
       if(snap && typeof snap === "object"){
+        // The browser's time at arrival: every age_s in the snapshot counts from it (views/live_time.js), so a
+        // clock difference between Home Assistant and the browser never shows in an age (T0389).
+        snap._receivedAt = Date.now();
         this.state.live.snapshot = snap;
         this.state.live.error = null;
         // A big crowd: the held strangers' log followed on every update, whether the screen is drawn again or not
@@ -3885,6 +4126,7 @@ class PadSpanHaApp extends HTMLElement {
     this._paintStatusDot();
 
     this._paintDataModeLabel();
+    this._paintDataAge();
     const cb = this.$("#complexityToggle");
     if(cb){
       const mode = this.state.complexity;
@@ -4042,7 +4284,7 @@ class PadSpanHaApp extends HTMLElement {
           e.stopPropagation();
           wrap.innerHTML = "";
           const yes = document.createElement("button");
-          yes.className = "btn tiny"; yes.style.cssText = "background:#7f1d1d;border-color:#dc2626;color:#fecaca";
+          yes.className = "btn tiny"; yes.style.cssText = "background:var(--ps-alarm-fill);border-color:var(--ps-red-line);color:var(--ps-text-blush)";
           yes.textContent = t("Yes");
           const no = document.createElement("button");
           no.className = "btn tiny"; no.textContent = t("No");
@@ -4458,7 +4700,7 @@ class PadSpanHaApp extends HTMLElement {
   _showHelp(key){
     this._loadHelpLanguage();
     if(this._helpLoad.done || (HELP_MOD && !HELP[key])) return this._openHelp(key);
-    this._openModal("", `<div style="color:#94a3b8;font-size:14px">${esc(t("Loading help…"))}</div>`);
+    this._openModal("", `<div style="color:var(--ps-muted);font-size:14px">${esc(t("Loading help…"))}</div>`);
     const top = () => this.$modal && this.$modal.firstChild;
     let shown = top();   // our modal, until it is closed or another replaces it
     // No such help (help_content.js never loaded): close the loading line, toast.
@@ -4480,14 +4722,14 @@ class PadSpanHaApp extends HTMLElement {
     const note = HELP_MOD && HELP_MOD.helpNote ? HELP_MOD.helpNote() : "";
     if(note){
       const n = document.createElement("div");
-      n.style.cssText = "margin-bottom:12px;color:#94a3b8;font-size:13px;font-style:italic";
+      n.style.cssText = "margin-bottom:12px;color:var(--ps-muted);font-size:13px;font-style:italic";
       n.textContent = note;
       body.appendChild(n);
     }
     const paras = Array.isArray(h.body) ? h.body : [h.body];
     for(const p of paras){
       const d = document.createElement("div");
-      d.style.cssText = "margin-bottom:12px;color:#cbd5e1";
+      d.style.cssText = "margin-bottom:12px;color:var(--ps-text-soft)";
       d.textContent = p;
       body.appendChild(d);
     }
@@ -4577,6 +4819,10 @@ class PadSpanHaApp extends HTMLElement {
           return (n && n !== s) ? n : "";
         },
         scannerStatus,
+        /** A device's one name from its key, on every screen (_nameOf): the live
+         *  device's name, else the name PadSpan stores for the key, else `label`
+         *  when it is not an address, else the key itself (T0389). */
+        nameOf: (key, label) => self._nameOf(key, label),
         /** The words a toast shows for a failure (views/ui_error.js errorText): PadSpan's own
          *  refusal as it is, a plain line for Home Assistant's machinery or a bug on the page. */
         errorText: (e) => self._errorText(e),
@@ -4607,23 +4853,7 @@ class PadSpanHaApp extends HTMLElement {
           return s;
         },
         /** Returns true if this object is a known scanner (not a trackable device). */
-        isScanner: (obj)=>{
-          const radios = (self.state.live?.snapshot?.ble?.radios) || [];
-          const addr = (obj.address || "").toUpperCase();
-          const name = (obj.name || "").toUpperCase();
-          const eid = (obj.entity_id || "").toUpperCase();
-          for(const r of radios){
-            const rs = (r.source || "").toUpperCase();
-            const rn = (r.name || "").toUpperCase();
-            if(rs && (rs === addr || rs === eid || rs === name)) return true;
-            if(rn && (rn === addr || rn === name)) return true;
-            // Match by MAC in source against any of the object's addresses
-            if(rs && Array.isArray(obj.all_addresses)){
-              for(const a of obj.all_addresses){ if(a && String(a).toUpperCase() === rs) return true; }
-            }
-          }
-          return false;
-        },
+        isScanner: (obj)=>isScannerIn(scannerIndex((self.state.live?.snapshot?.ble?.radios) || []), obj),
       },
       // ── Actions ──────────────────────────────────────────────────────────
       // All state mutations flow through these action methods.
@@ -4638,6 +4868,8 @@ class PadSpanHaApp extends HTMLElement {
         openReceivers: ()=>this._openCountedView("receivers"),
         // The Rooms page (views/rooms.js), from the screens' "All rooms" links: the same.
         openRooms: ()=>this._openCountedView("rooms"),
+        // A page with its tab and Settings part, { view, tab, part }, with no page load (_openPage).
+        openPage: (p)=>this._openPage(p),
         // Whether this build's menu has a screen (a Bright install has no
         // Rooms or Receivers): its links are left out where it hasn't.
         canOpen: (id)=>this._getVisibleTabs().has(id),
@@ -4664,7 +4896,7 @@ class PadSpanHaApp extends HTMLElement {
         },
         renderDiag: ()=>this._scheduleRender(),
         // Modal used by Overview/Objects drilldowns
-        openModal: (title, bodyNode, subtitle="")=>this._openModal(title, bodyNode, subtitle),
+        openModal: (title, bodyNode, subtitle="", onClose=null)=>this._openModal(title, bodyNode, subtitle, onClose),
         closeModal: ()=>this._closeModal(),
         callWS: (payload)=>this._callWS(payload),
 
@@ -4859,8 +5091,11 @@ class PadSpanHaApp extends HTMLElement {
   // Overlay modal used by detail views (object detail, room detail, scanner detail)
   // and by the tag/rename prompt. Built with raw DOM — no framework dependency.
   // ESC key and clicking the overlay backdrop both close the modal.
-  _openModal(title, bodyNode, subtitle=""){
+  _openModal(title, bodyNode, subtitle="", onClose=null){
     if(!this.$modal) return;
+    // A dialog that this one replaces is closed: its opener hears it (views/ask.js answers "no").
+    if(this._modalOnClose){ const f = this._modalOnClose; this._modalOnClose = null; try { f(); } catch(e){ console.warn("PadSpan: dialog close", e); } }
+    this._modalOnClose = typeof onClose === "function" ? onClose : null;
     // One modal replacing another gives the focus back, on closing, to what
     // opened the first.
     const _from = this._modalHold ? this._modalHold.opener : undefined;
@@ -4913,6 +5148,8 @@ class PadSpanHaApp extends HTMLElement {
     this.$modal.classList.add("hidden");
     this.$modal.innerHTML = "";
     if(this._modalHold){ const h = this._modalHold; this._modalHold = null; h(); }
+    // The opener hears every close: a button, Escape or a click outside (views/ask.js, T0389).
+    if(this._modalOnClose){ const f = this._modalOnClose; this._modalOnClose = null; try { f(); } catch(e){ console.warn("PadSpan: dialog close", e); } }
   }
 
 
@@ -4927,8 +5164,8 @@ class PadSpanHaApp extends HTMLElement {
 
     const status = el("div",{class:"muted", style:"min-height:20px;margin-top:6px"});
 
-    const saveBtn = el("button",{class:"btn"}, currentLabel ? t("Update label") : t("Save label"));
-    const clearBtn = el("button",{class:"btn"}, t("Untag"));
+    const saveBtn = el("button",{class:"btn"}, t("Save label"));   // the label words of every page (T0389)
+    const clearBtn = el("button",{class:"btn"}, t("Remove label"));   // One name with Manage's label list (T0389).
     clearBtn.disabled = !currentLabel;
     clearBtn.title = currentLabel ? t("Remove label \"{label}\"", { label: currentLabel }) : t("No label to remove");
     const cancelBtn = el("button",{class:"btn inline"}, t("Cancel"));
@@ -5025,7 +5262,7 @@ class PadSpanHaApp extends HTMLElement {
 
     let howEl = null;
     if(kind !== "entity" && (obj.how_known || obj.best_name)){
-      howEl = el("span", {style:"color:#94a3b8"}, obj.how_known || "");
+      howEl = el("span", {style:"color:var(--ps-muted)"}, obj.how_known || "");
       if(DEVICE_NAME) DEVICE_NAME.fillHowKnown(howEl, obj, (type, data) => this._callWS({ type, ...data }));
     }
 
@@ -5034,10 +5271,10 @@ class PadSpanHaApp extends HTMLElement {
     // Identity
     body.appendChild(el("div", {}, [
       el("div", {style:"display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px"}, [
-        el("div", {style:"font-size:20px;font-weight:800;color:#e2e8f0"}, name),
+        el("div", {style:"font-size:20px;font-weight:800;color:var(--ps-text)"}, name),
         el("span", {class:"badge"+(identified?"":" warn"), style:
-          kind==="private_ble" ? (identified?"background:#1a3a5a;color:#7dd3fc;border-color:#3b82f6":"") :
-          kind==="ibeacon" ? (identified?"background:#3a2a0a;color:#fbbf24;border-color:#d97706":"") : ""},
+          kind==="private_ble" ? (identified?"background:#1a3a5a;color:var(--ps-text-sky);border-color:#3b82f6":"") :
+          kind==="ibeacon" ? (identified?"background:#3a2a0a;color:var(--ps-text-warn);border-color:#d97706":"") : ""},
           kind==="private_ble" ? "Private BLE · " + (identified ? t("Identified") : t("Unidentified")) :
           kind==="ibeacon" ? "iBeacon · " + (identified ? t("Identified") : t("Unidentified")) :
           kind==="ble" ? "BLE · " + (identified ? t("Identified") : t("Unidentified")) : t("HA Entity")),
@@ -5066,197 +5303,233 @@ class PadSpanHaApp extends HTMLElement {
         : null,
       obj._dedup_reason ? el("div", {class:"muted", style:"font-size:10px;color:#a78bfa"}, t("Merged: {why}", { why: obj._dedup_reason })) : null,
       obj.entity_id ? el("div", {class:"muted", style:"font-size:12px"}, t("Entity: {id}", { id: obj.entity_id })) : null,
-      obj.ibeacon_key ? el("div", {class:"muted", style:"font-size:11px;color:#fbbf24"}, t("Linked iBeacon: {key}", { key: obj.ibeacon_key })) : null,
+      obj.ibeacon_key ? el("div", {class:"muted", style:"font-size:11px;color:var(--ps-text-warn)"}, t("Linked iBeacon: {key}", { key: obj.ibeacon_key })) : null,
       (Array.isArray(obj.linked_entities) && obj.linked_entities.length)
-        ? el("div", {class:"muted", style:"font-size:11px;color:#60a5fa"}, t("Linked entities: {list}", { list: obj.linked_entities.join(", ") }))
+        ? el("div", {class:"muted", style:"font-size:11px;color:var(--ps-text-blue)"}, t("Linked entities: {list}", { list: obj.linked_entities.join(", ") }))
         : null,
       // Enrichment badges
       ((obj.service_names && obj.service_names.length) || obj.connectable != null)
         ? el("div", {style:"display:flex;flex-wrap:wrap;gap:5px;margin-top:6px"}, [
             ...(obj.service_names || []).map(sn =>
-              el("span",{class:"badge",style:"background:#1a3a2a;color:#a7f3d0;border-color:#166534"}, sn)
+              el("span",{class:"badge",style:"background:var(--ps-moss);color:var(--ps-text-mint);border-color:#166534"}, sn)
             ),
             obj.connectable === true  ? el("span",{class:"badge",style:"font-size:10px"}, t("Connectable")) : null,
-            obj.connectable === false ? el("span",{class:"badge",style:"font-size:10px;background:#2a1a0a;color:#fbbf24;border-color:#92400e"}, t("Non-connectable")) : null,
+            obj.connectable === false ? el("span",{class:"badge",style:"font-size:10px;background:#2a1a0a;color:var(--ps-text-warn);border-color:var(--ps-rust-line)"}, t("Non-connectable")) : null,
           ].filter(Boolean))
         : null,
     ].filter(Boolean)));
 
-    // Status / Last seen
-    {
-      const statusItems = [];
-      // Last seen age
-      if (obj.age_s != null) {
-        const ageStr = fmtAgo(obj.age_s);
-        const objIsAway = isAway(obj, awayTimeoutS(this.state.settings));
-        statusItems.push(el("div", {style:"display:flex;align-items:center;gap:8px"}, [
-          el("span", {style:"font-weight:600"}, t("Last seen:")),
-          el("span", {}, t("{age} ago", { age: ageStr })),
-          objIsAway ? el("span", {class:"badge", style:"background:#3a0a0a;color:#f87171;border-color:#7f1d1d;font-size:10px"}, t("Away")) : null,
-        ].filter(Boolean)));
-      }
-      // Last seen timestamp
-      if (obj.last_seen) {
-        try {
-          const d = new Date(obj.last_seen);
-          statusItems.push(el("div", {class:"muted", style:"font-size:11px"}, t("Last seen: {ago}", { ago: d.toLocaleString() })));
-        } catch(e){}
-      }
-      // First seen timestamp
-      if (obj.first_seen) {
-        try {
-          const d = new Date(obj.first_seen);
-          statusItems.push(el("div", {class:"muted", style:"font-size:11px"}, t("First seen: {when}", { when: d.toLocaleString() })));
-        } catch(e){}
-      }
-      // RSSI summary
-      if (obj.rssi != null) {
-        const pct = rssiToPercent(obj.rssi);
-        const bar = el("div", {style:`width:${pct.toFixed(0)}%;height:6px;background:#52b788;border-radius:3px;min-width:2px`});
-        statusItems.push(el("div", {style:"display:flex;align-items:center;gap:8px;margin-top:2px"}, [
-          el("span", {style:"font-weight:600"}, t("Signal:")),
-          el("span", {}, `${obj.rssi} dBm`),
-          el("div", {style:"width:80px;background:#1a2e1e;border-radius:3px"}, bar),
-        ]));
-      }
-      // iBeacon details
-      if (kind === "ibeacon") {
-        if (obj.ibeacon_uuid) statusItems.push(el("div", {class:"muted", style:"font-size:11px;font-family:monospace"}, `UUID: ${obj.ibeacon_uuid}`));
-        if (obj.ibeacon_major != null) statusItems.push(el("div", {class:"muted", style:"font-size:11px"}, `Major: ${obj.ibeacon_major} · Minor: ${obj.ibeacon_minor}`));
-        if (obj.tx_power != null) statusItems.push(el("div", {class:"muted", style:"font-size:11px"}, t("TX Power: {db} dBm (factory calibrated at 1m)", { db: obj.tx_power })));
-        // Merged protocols badge (iBeacon + Eddystone, etc.)
-        if (Array.isArray(obj.merged_protocols) && obj.merged_protocols.length > 1) {
-          statusItems.push(el("div", {style:"display:flex;gap:4px;flex-wrap:wrap;margin-top:2px"},
-            obj.merged_protocols.map(p => el("span", {class:"badge", style:"font-size:10px;background:#2a1a3a;color:#c4b5fd;border-color:#5b21b6"}, p))
-          ));
+    // The live sections (status, location, detection sources, why this room, evidence) are drawn from the
+    // object into their own box, and each poll draws them again from the newest snapshot while the dialog stays
+    // open (this._detailLive, called from _pollTick beside state._liveParts), except while a box in them has
+    // focus (T0389: the dialog did not update).
+    const drawLive = (obj) => {
+      const live = el("div", {style:"display:flex;flex-direction:column;gap:14px", "data-detail-live": ""});
+      // Status / Last seen
+      {
+        const statusItems = [];
+        // Last seen age
+        if (obj.age_s != null) {
+          const ageStr = fmtAgo(obj.age_s);
+          const objIsAway = isAway(obj, awayTimeoutS(this.state.settings));
+          // Counts up each second while the dialog is open (views/live_time.js, T0389).
+          const ageNode = LIVE_TIME ? LIVE_TIME.liveAgeOf(this._ctx(), obj.age_s, t("{age} ago", { age: "{age}" }))
+            : el("span", {}, t("{age} ago", { age: ageStr }));
+          statusItems.push(el("div", {style:"display:flex;align-items:center;gap:8px"}, [
+            el("span", {style:"font-weight:600"}, t("Last seen:")),
+            ageNode,
+            objIsAway ? el("span", {class:"badge", style:"background:#3a0a0a;color:var(--ps-text-bad);border-color:var(--ps-bad-line);font-size:10px"}, t("Away")) : null,
+          ].filter(Boolean)));
         }
-        // Eddystone service data (UUID feaa)
-        const svcData = obj.service_data || {};
-        const eddyPayload = svcData["0000feaa-0000-1000-8000-00805f9b34fb"] || svcData["feaa"];
-        if (eddyPayload) {
-          statusItems.push(el("div", {style:"margin-top:4px"}, [
-            el("span", {style:"font-weight:600;font-size:12px;color:#fbbf24"}, "Eddystone: "),
-            el("span", {class:"muted", style:"font-family:monospace;font-size:11px"}, String(eddyPayload)),
+        // Last seen timestamp
+        if (obj.last_seen) {
+          try {
+            const d = new Date(obj.last_seen);
+            statusItems.push(el("div", {class:"muted", style:"font-size:11px"}, t("Last seen: {ago}", { ago: d.toLocaleString() })));
+          } catch(e){}
+        }
+        // First seen timestamp
+        if (obj.first_seen) {
+          try {
+            const d = new Date(obj.first_seen);
+            statusItems.push(el("div", {class:"muted", style:"font-size:11px"}, t("First seen: {when}", { when: d.toLocaleString() })));
+          } catch(e){}
+        }
+        // RSSI summary
+        if (obj.rssi != null) {
+          const pct = rssiToPercent(obj.rssi);
+          const bar = el("div", {style:`width:${pct.toFixed(0)}%;height:6px;background:var(--ps-accent-fill);border-radius:3px;min-width:2px`});
+          statusItems.push(el("div", {style:"display:flex;align-items:center;gap:8px;margin-top:2px"}, [
+            el("span", {style:"font-weight:600"}, t("Signal:")),
+            el("span", {}, `${obj.rssi} dBm`),
+            el("div", {style:"width:80px;background:var(--ps-fern);border-radius:3px"}, bar),
+          ]));
+        }
+        // iBeacon details
+        if (kind === "ibeacon") {
+          if (obj.ibeacon_uuid) statusItems.push(el("div", {class:"muted", style:"font-size:11px;font-family:monospace"}, `UUID: ${obj.ibeacon_uuid}`));
+          if (obj.ibeacon_major != null) statusItems.push(el("div", {class:"muted", style:"font-size:11px"}, `Major: ${obj.ibeacon_major} · Minor: ${obj.ibeacon_minor}`));
+          if (obj.tx_power != null) statusItems.push(el("div", {class:"muted", style:"font-size:11px"}, t("TX Power: {db} dBm (factory calibrated at 1m)", { db: obj.tx_power })));
+          // Merged protocols badge (iBeacon + Eddystone, etc.)
+          if (Array.isArray(obj.merged_protocols) && obj.merged_protocols.length > 1) {
+            statusItems.push(el("div", {style:"display:flex;gap:4px;flex-wrap:wrap;margin-top:2px"},
+              obj.merged_protocols.map(p => el("span", {class:"badge", style:"font-size:10px;background:#2a1a3a;color:var(--ps-text-violet);border-color:#5b21b6"}, p))
+            ));
+          }
+          // Eddystone service data (UUID feaa)
+          const svcData = obj.service_data || {};
+          const eddyPayload = svcData["0000feaa-0000-1000-8000-00805f9b34fb"] || svcData["feaa"];
+          if (eddyPayload) {
+            statusItems.push(el("div", {style:"margin-top:4px"}, [
+              el("span", {style:"font-weight:600;font-size:12px;color:var(--ps-text-warn)"}, "Eddystone: "),
+              el("span", {class:"muted", style:"font-family:monospace;font-size:11px"}, String(eddyPayload)),
+            ]));
+          }
+        }
+        // Private BLE details
+        if (kind === "private_ble") {
+          if (obj.private_ble_name) statusItems.push(el("div", {class:"muted", style:"font-size:11px"}, t("Identity: {name}", { name: obj.private_ble_name })));
+          if (Array.isArray(obj.all_addresses) && obj.all_addresses.length > 1)
+            statusItems.push(el("div", {class:"muted", style:"font-size:11px"}, t("Active rotating MACs: {n}", { n: obj.all_addresses.length })));
+        }
+        // Unsure (positioning_unsure, off by default): the room is kept on thin evidence
+        if (obj.room_unsure) {
+          statusItems.push(el("div", {class:"muted", style:"font-size:11px"},
+            obj.room_unsure === "few_scanners" ? t("Room unsure: fewer than 3 receivers hear it") : t("Room unsure: no calibration point matches it well")));
+        }
+        // How its spot was found (views/placed.js)
+        const how = placedLine(obj);
+        if (how.text) statusItems.push(el("div", {style:`margin-top:2px;font-weight:600;color:${how.colour}`}, how.text));
+        // Its own strength at 1m, and a pinned beacon's height above its floor (views/tx_strength_ui.js,
+        // views/pin_height_ui.js, T0389): the same rows as Calibration → Beacon Tune's.
+        const _detKey = obj.key || obj.address || "";
+        const _detPinned = !!(((this.state.model && this.state.model.beacon_positions_m) || {})[_detKey]);
+        if (_detKey && TX_STRENGTH_UI) statusItems.push(TX_STRENGTH_UI.strengthRow(this._ctx(), _detKey, { pinned: _detPinned }));
+        if (_detKey && _detPinned && PIN_HEIGHT_UI) statusItems.push(PIN_HEIGHT_UI.heightRow(this._ctx(), _detKey));
+        if (statusItems.length) {
+          live.appendChild(el("div", {}, [
+            el("div", {style:"font-weight:600;margin-bottom:4px"}, t("Status")),
+            ...statusItems,
           ]));
         }
       }
-      // Private BLE details
-      if (kind === "private_ble") {
-        if (obj.private_ble_name) statusItems.push(el("div", {class:"muted", style:"font-size:11px"}, t("Identity: {name}", { name: obj.private_ble_name })));
-        if (Array.isArray(obj.all_addresses) && obj.all_addresses.length > 1)
-          statusItems.push(el("div", {class:"muted", style:"font-size:11px"}, t("Active rotating MACs: {n}", { n: obj.all_addresses.length })));
+
+      // Location — an away object is shown as where it was LAST, not where it is.
+      const _objAway = isAway(obj, awayTimeoutS(this.state.settings));
+      // A departed object has no current room; the snapshot moves where it was
+      // last seen to last_room.
+      const objRoom = obj.room || obj.last_room || "—";
+      const haArea = (this.state.model?.areas||[]).find(a => a.name === objRoom);
+      const floorName = haArea ? this._floorName(haArea.floor_id) : "—";
+      const rc = roomColor(objRoom, this.state.model);
+      live.appendChild(el("div", {}, [
+        el("div", {style:"font-weight:600;margin-bottom:4px"}, _objAway ? t("Last location") : t("Location")),
+        el("div", {style:"display:flex;align-items:center;gap:8px;flex-wrap:wrap"}, [
+          el("span", {class:"dot", style:`background:${rc}`}),
+          el("span", {}, objRoom),
+          el("span", {class:"muted"}, `· ${floorName}`),
+        ]),
+        obj.nearest_receiver ? el("div", {class:"muted", style:"font-size:12px;margin-top:4px"}, t("Nearest: {receiver}", { receiver: obj.nearest_receiver })) : null,
+      ].filter(Boolean)));
+
+      // Detection sources table
+      const sources = obj.sources || [];
+      // Build source→name lookup from live radios so we show friendly names
+      const _radioMap = {};
+      const _radios = this.state.live?.snapshot?.ble?.radios || [];
+      for(const r of _radios){
+        if(r.source) _radioMap[r.source] = r.display_name || r.name || r.source;
       }
-      // Unsure (positioning_unsure, off by default): the room is kept on thin evidence
-      if (obj.room_unsure) {
-        statusItems.push(el("div", {class:"muted", style:"font-size:11px"},
-          obj.room_unsure === "few_scanners" ? t("Room unsure: fewer than 3 scanners hear it") : t("Room unsure: no calibration point matches it well")));
+      const _friendlySource = (src) => _radioMap[src] || src || "—";
+      const makeSourceRow = (srcName, rssi, age_s) => {
+        const pct = rssiToPercent(rssi);
+        const bar = el("div", {style:`width:${pct.toFixed(0)}%;height:6px;background:var(--ps-accent-fill);border-radius:3px;min-width:2px`});
+        const barWrap = el("div", {style:"width:80px;background:var(--ps-fern);border-radius:3px"}, bar);
+        return el("tr", {}, [
+          el("td", {style:"font-size:11px;max-width:200px;overflow:hidden;text-overflow:ellipsis"}, _friendlySource(srcName)),
+          el("td", {}, barWrap),
+          el("td", {}, rssi != null ? `${rssi}` : "—"),
+          el("td", {class:"muted", style:"font-size:11px"}, LIVE_TIME ? LIVE_TIME.liveAgeOf(this._ctx(), age_s) : fmtAgo(age_s)),
+        ]);
+      };
+      if(sources.length || obj.rssi != null){
+        // One row for each receiver, strongest signal first: the nearest receiver leads (T0389).
+        const srcRows = sources.length
+          ? sources.map(s => ({
+              src: typeof s === "string" ? s : (s.source || ""),
+              rssi: typeof s === "object" ? s.rssi : obj.rssi,
+              age_s: typeof s === "object" ? s.age_s : obj.age_s,
+            }))
+          : [{ src: obj.source || "unknown", rssi: obj.rssi, age_s: obj.age_s }];
+        const _num = (v) => (v === null || v === undefined || v === "" ? null : Number(v));
+        const srcColumns = [
+          { key: "source", label: t("Source"), get: r => _friendlySource(r.src) },
+          { key: "signal", label: t("Signal") },
+          { key: "rssi", label: "dBm", get: r => _num(r.rssi), type: "num", first: "desc" },
+          { key: "age", label: t("Age"), get: r => _num(r.age_s), type: "num", first: "asc" },
+        ];
+        const srcRow = (r) => makeSourceRow(r.src, r.rssi, r.age_s);
+        const srcTable = shellTable({ id: "object-detail-sources", columns: srcColumns, rows: srcRows, row: srcRow,
+                                      defaultSort: { key: "rssi", dir: "desc" } });
+        const srcSection = el("div", {}, [
+          el("div", {style:"font-weight:600;margin-bottom:6px"}, t("Detection sources")),
+          srcTable,
+        ]);
+        live.appendChild(srcSection);
       }
-      // How its spot was found (views/placed.js)
-      const how = placedLine(obj);
-      if (how.text) statusItems.push(el("div", {style:`margin-top:2px;font-weight:600;color:${how.colour}`}, how.text));
-      if (statusItems.length) {
-        body.appendChild(el("div", {}, [
-          el("div", {style:"font-weight:600;margin-bottom:4px"}, t("Status")),
-          ...statusItems,
+
+      // "Why this room?" — the k-NN/RF room vote normalised to fractions
+      // (gap #2, best-in-class roadmap), not just the single winning number
+      // the "Matches your calibration points" line above already showed. A single
+      // room with 100% of the vote is not a "why" worth a bar chart.
+      const roomBars = roomScoreBars(obj.room_scores);
+      if (roomBars.length > 1) {
+        live.appendChild(el("div", {style:"margin-top:2px"}, [
+          el("div", {style:"font-weight:600;margin-bottom:6px"}, t("Why this room?")),
+          ...roomBars.map(({room, pct}) => el("div", {style:"display:flex;align-items:center;gap:8px;margin-bottom:3px"}, [
+            el("span", {style:"width:90px;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex-shrink:0"}, room),
+            el("div", {style:"flex:1;background:var(--ps-fern);border-radius:3px"},
+              el("div", {style:`width:${pct}%;height:6px;background:${room===objRoom?"#52b788":"#4a6052"};border-radius:3px;min-width:2px`})),
+            el("span", {class:"muted", style:"font-size:11px;width:30px;text-align:right;flex-shrink:0"}, `${pct}%`),
+          ])),
         ]));
       }
-    }
 
-    // Location — an away object is shown as where it was LAST, not where it is.
-    const _objAway = isAway(obj, awayTimeoutS(this.state.settings));
-    // A departed object has no current room; the snapshot moves where it was
-    // last seen to last_room.
-    const objRoom = obj.room || obj.last_room || "—";
-    const haArea = (this.state.model?.areas||[]).find(a => a.name === objRoom);
-    const floorName = haArea ? this._floorName(haArea.floor_id) : "—";
-    const rc = roomColor(objRoom, this.state.model);
-    body.appendChild(el("div", {}, [
-      el("div", {style:"font-weight:600;margin-bottom:4px"}, _objAway ? t("Last location") : t("Location")),
-      el("div", {style:"display:flex;align-items:center;gap:8px;flex-wrap:wrap"}, [
-        el("span", {class:"dot", style:`background:${rc}`}),
-        el("span", {}, objRoom),
-        el("span", {class:"muted"}, `· ${floorName}`),
-      ]),
-      obj.nearest_receiver ? el("div", {class:"muted", style:"font-size:12px;margin-top:4px"}, t("Nearest: {receiver}", { receiver: obj.nearest_receiver })) : null,
-    ].filter(Boolean)));
-
-    // Detection sources table
-    const sources = obj.sources || [];
-    // Build source→name lookup from live radios so we show friendly names
-    const _radioMap = {};
-    const _radios = this.state.live?.snapshot?.ble?.radios || [];
-    for(const r of _radios){
-      if(r.source) _radioMap[r.source] = r.display_name || r.name || r.source;
-    }
-    const _friendlySource = (src) => _radioMap[src] || src || "—";
-    const makeSourceRow = (srcName, rssi, age_s) => {
-      const pct = rssiToPercent(rssi);
-      const bar = el("div", {style:`width:${pct.toFixed(0)}%;height:6px;background:#52b788;border-radius:3px;min-width:2px`});
-      const barWrap = el("div", {style:"width:80px;background:#1a2e1e;border-radius:3px"}, bar);
-      return el("tr", {}, [
-        el("td", {style:"font-size:11px;max-width:200px;overflow:hidden;text-overflow:ellipsis"}, _friendlySource(srcName)),
-        el("td", {}, barWrap),
-        el("td", {}, rssi != null ? `${rssi}` : "—"),
-        el("td", {class:"muted", style:"font-size:11px"}, fmtAgo(age_s)),
-      ]);
-    };
-    if(sources.length || obj.rssi != null){
-      const tbody = el("tbody");
-      if(sources.length){
-        for(const s of sources){
-          const srcName = typeof s === "string" ? s : (s.source || "");
-          const rssi = typeof s === "object" ? s.rssi : obj.rssi;
-          const age_s = typeof s === "object" ? s.age_s : obj.age_s;
-          tbody.appendChild(makeSourceRow(srcName, rssi, age_s));
-        }
-      } else {
-        tbody.appendChild(makeSourceRow(obj.source || "unknown", obj.rssi, obj.age_s));
+      // Evidence diagram — a dashed ring per scanner at its estimated distance
+      // for this object; where the rings overlap is the position's evidence,
+      // the same idea the spatial solver's multilateration uses (gap #2).
+      const _scanPosM = this.state.model?.scanner_positions_m || {};
+      const _evidenceScanners = Object.entries(obj.source_distances_m || {}).map(([src, dist]) => {
+        const p = _scanPosM[src] || {};
+        return { source: src, name: _friendlySource(src), x_m: p.x_m, y_m: p.y_m, distance_m: dist };
+      });
+      const _objXY = (typeof obj.x_m === "number" && typeof obj.y_m === "number") ? [obj.x_m, obj.y_m] : null;
+      const evidenceSvg = buildEvidenceSvg({ objXY: _objXY, scanners: _evidenceScanners });
+      if (evidenceSvg) {
+        const diagWrap = el("div", {});
+        diagWrap.innerHTML = evidenceSvg;
+        live.appendChild(el("div", {}, [
+          el("div", {style:"font-weight:600;margin-bottom:6px"}, t("Evidence — distance from each receiver")),
+          diagWrap,
+        ]));
       }
-      const srcSection = el("div", {}, [
-        el("div", {style:"font-weight:600;margin-bottom:6px"}, t("Detection sources")),
-        el("table", {class:"table"}, [
-          el("thead", {}, el("tr", {}, [el("th",{},t("Source")),el("th",{},t("Signal")),el("th",{},"dBm"),el("th",{},t("Age"))])),
-          tbody,
-        ]),
-      ]);
-      body.appendChild(srcSection);
-    }
 
-    // "Why this room?" — the k-NN/RF room vote normalised to fractions
-    // (gap #2, best-in-class roadmap), not just the single winning number
-    // the "Matches your calibration points" line above already showed. A single
-    // room with 100% of the vote is not a "why" worth a bar chart.
-    const roomBars = roomScoreBars(obj.room_scores);
-    if (roomBars.length > 1) {
-      body.appendChild(el("div", {style:"margin-top:2px"}, [
-        el("div", {style:"font-weight:600;margin-bottom:6px"}, t("Why this room?")),
-        ...roomBars.map(({room, pct}) => el("div", {style:"display:flex;align-items:center;gap:8px;margin-bottom:3px"}, [
-          el("span", {style:"width:90px;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex-shrink:0"}, room),
-          el("div", {style:"flex:1;background:#1a2e1e;border-radius:3px"},
-            el("div", {style:`width:${pct}%;height:6px;background:${room===objRoom?"#52b788":"#4a6052"};border-radius:3px;min-width:2px`})),
-          el("span", {class:"muted", style:"font-size:11px;width:30px;text-align:right;flex-shrink:0"}, `${pct}%`),
-        ])),
-      ]));
-    }
-
-    // Evidence diagram — a dashed ring per scanner at its estimated distance
-    // for this object; where the rings overlap is the position's evidence,
-    // the same idea the spatial solver's multilateration uses (gap #2).
-    const _scanPosM = this.state.model?.scanner_positions_m || {};
-    const _evidenceScanners = Object.entries(obj.source_distances_m || {}).map(([src, dist]) => {
-      const p = _scanPosM[src] || {};
-      return { source: src, name: _friendlySource(src), x_m: p.x_m, y_m: p.y_m, distance_m: dist };
-    });
-    const _objXY = (typeof obj.x_m === "number" && typeof obj.y_m === "number") ? [obj.x_m, obj.y_m] : null;
-    const evidenceSvg = buildEvidenceSvg({ objXY: _objXY, scanners: _evidenceScanners });
-    if (evidenceSvg) {
-      const diagWrap = el("div", {});
-      diagWrap.innerHTML = evidenceSvg;
-      body.appendChild(el("div", {}, [
-        el("div", {style:"font-weight:600;margin-bottom:6px"}, t("Evidence — distance from each scanner")),
-        diagWrap,
-      ]));
-    }
+      return live;
+    };
+    let liveBox = drawLive(obj);
+    body.appendChild(liveBox);
+    const detailKey = obj.key || obj.address || obj.entity_id || "";
+    this._detailLive = { key: detailKey, update: () => {
+      if (!liveBox.isConnected) { this._detailLive = null; return; }
+      const act = this.shadowRoot && this.shadowRoot.activeElement;
+      if (act && liveBox.contains(act) && (act.tagName === "INPUT" || act.tagName === "SELECT" || act.tagName === "TEXTAREA")) return;
+      const list = (this.state.live && this.state.live.snapshot && this.state.live.snapshot.objects && this.state.live.snapshot.objects.list) || [];
+      const fresh = list.find(o => (o.key || o.address || o.entity_id || "") === detailKey);
+      if (!fresh) return;
+      const next = drawLive(fresh);
+      liveBox.replaceWith(next);
+      liveBox = next;
+    } };
 
     // Device info
     if(obj.device && (obj.device.manufacturer || obj.device.model || obj.device.name)){
@@ -5276,7 +5549,7 @@ class PadSpanHaApp extends HTMLElement {
       const det = document.createElement("details");
       det.style.cssText = "margin-top:4px";
       const sum = document.createElement("summary");
-      sum.style.cssText = "cursor:pointer;font-weight:600;font-size:13px;color:#52b788";
+      sum.style.cssText = "cursor:pointer;font-weight:600;font-size:13px;color:var(--ps-text-accent)";
       sum.textContent = t("Raw BLE data");
       det.appendChild(sum);
       if(DEVICE_NAME){
@@ -5289,35 +5562,48 @@ class PadSpanHaApp extends HTMLElement {
         body.appendChild(el("div", {}, copyBtn));
       }
       if(Object.keys(manufData).length){
-        det.appendChild(el("div", {style:"font-size:12px;color:#94a3b8;margin-top:8px"}, t("Manufacturer data:")));
-        det.appendChild(el("table", {class:"table", style:"margin-top:4px"}, [
-          el("thead", {}, el("tr", {}, [el("th",{},t("Company ID")),el("th",{},t("Company")),el("th",{},t("Payload (hex)"))])),
-          el("tbody", {}, Object.entries(manufData).map(([k,v]) =>
-            el("tr", {}, [
-              el("td",{},String(k)),
-              el("td",{style:"font-size:11px;color:#7dd3fc"}, obj.company_name && String(k) === Object.keys(manufData)[0] ? obj.company_name : "—"),
-              el("td",{class:"muted",style:"font-family:monospace;font-size:11px;max-width:200px;overflow:hidden;text-overflow:ellipsis"},String(v)),
-            ])
-          )),
-        ]));
+        det.appendChild(el("div", {style:"font-size:12px;color:var(--ps-muted);margin-top:8px"}, t("Manufacturer data:")));
+        // In the order the device sends them; the Company ID sorts on a click.
+        const firstId = Object.keys(manufData)[0];
+        det.appendChild(shellTable({
+          id: "object-detail-manufacturer-data", rows: Object.entries(manufData),
+          attrs: { class: "table", style: "margin-top:4px" },
+          columns: [
+            { key: "id", label: t("Company ID"), get: ([k]) => String(k) },
+            { key: "company", label: t("Company") },
+            { key: "payload", label: t("Payload (hex)") },
+          ],
+          row: ([k, v]) => el("tr", {}, [
+            el("td",{},String(k)),
+            el("td",{style:"font-size:11px;color:var(--ps-text-sky)"}, obj.company_name && String(k) === firstId ? obj.company_name : "—"),
+            el("td",{class:"muted",style:"font-family:monospace;font-size:11px;max-width:200px;overflow:hidden;text-overflow:ellipsis"},String(v)),
+          ]),
+        }));
       }
       if(Object.keys(svcData).length){
-        det.appendChild(el("div", {style:"font-size:12px;color:#94a3b8;margin-top:8px"}, t("Service data:")));
-        det.appendChild(el("table", {class:"table", style:"margin-top:4px"}, [
-          el("thead", {}, el("tr", {}, [el("th",{},t("Service UUID")),el("th",{},t("Name")),el("th",{},t("Payload (hex)"))])),
-          el("tbody", {}, Object.entries(svcData).map(([k,v]) => {
-            const uKey = String(k).toLowerCase();
-            const sName = svcUuidMap[uKey] || svcUuidMap[k] || (uKey.includes("feaa") ? "Eddystone" : "—");
-            return el("tr", {}, [
-              el("td",{style:"font-size:11px;font-family:monospace"},String(k)),
-              el("td",{style:"font-size:11px;color:#fbbf24"}, sName),
-              el("td",{class:"muted",style:"font-family:monospace;font-size:11px;max-width:200px;overflow:hidden;text-overflow:ellipsis"},String(v)),
-            ]);
-          })),
-        ]));
+        det.appendChild(el("div", {style:"font-size:12px;color:var(--ps-muted);margin-top:8px"}, t("Service data:")));
+        // In the order the device sends them; the UUID and the name sort on a click.
+        const svcName = (k) => {
+          const uKey = String(k).toLowerCase();
+          return svcUuidMap[uKey] || svcUuidMap[k] || (uKey.includes("feaa") ? "Eddystone" : "—");
+        };
+        det.appendChild(shellTable({
+          id: "object-detail-service-data", rows: Object.entries(svcData),
+          attrs: { class: "table", style: "margin-top:4px" },
+          columns: [
+            { key: "uuid", label: t("Service UUID"), get: ([k]) => String(k) },
+            { key: "name", label: t("Name"), get: ([k]) => svcName(k) },
+            { key: "payload", label: t("Payload (hex)") },
+          ],
+          row: ([k, v]) => el("tr", {}, [
+            el("td",{style:"font-size:11px;font-family:monospace"},String(k)),
+            el("td",{style:"font-size:11px;color:var(--ps-text-warn)"}, svcName(k)),
+            el("td",{class:"muted",style:"font-family:monospace;font-size:11px;max-width:200px;overflow:hidden;text-overflow:ellipsis"},String(v)),
+          ]),
+        }));
       }
       if(svcUUIDs.length){
-        det.appendChild(el("div", {style:"font-size:12px;color:#94a3b8;margin-top:8px"}, t("Service UUIDs:")));
+        det.appendChild(el("div", {style:"font-size:12px;color:var(--ps-muted);margin-top:8px"}, t("Service UUIDs:")));
         det.appendChild(el("div", {style:"margin-top:4px;display:flex;flex-wrap:wrap;gap:6px"},
           svcUUIDs.map(u => {
             const uStr = String(u);
@@ -5344,7 +5630,7 @@ class PadSpanHaApp extends HTMLElement {
       const renameInput = el("input",{type:"text",placeholder:t("Enter a label…"),style:"flex:1;min-width:160px"});
       renameInput.value = userLabel;
       const renameStatus = el("div",{class:"muted",style:"min-height:16px;font-size:12px;margin-top:4px"});
-      const saveRenameBtn = el("button",{class:"btn"}, userLabel ? t("Update") : t("Tag"));
+      const saveRenameBtn = el("button",{class:"btn"}, t("Save label"));   // the label words of every page (T0389)
       saveRenameBtn.addEventListener("click", async()=>{
         const label = renameInput.value.trim();
         if(!label){ renameStatus.textContent = t("Label cannot be empty."); return; }
@@ -5359,7 +5645,7 @@ class PadSpanHaApp extends HTMLElement {
       renameInput.addEventListener("keydown",(e)=>{ if(e.key==="Enter") saveRenameBtn.click(); });
       const renameRow = el("div",{style:"display:flex;gap:8px;flex-wrap:wrap;align-items:center"},[renameInput, saveRenameBtn]);
       if(userLabel){
-        const untagBtn = el("button",{class:"btn"}, t("Untag"));
+        const untagBtn = el("button",{class:"btn"}, t("Remove label"));
         untagBtn.addEventListener("click", async()=>{
           try {
             await this._callWS({ type:"padspan_ha/object_label_delete", address: tagAddr });
@@ -5371,8 +5657,8 @@ class PadSpanHaApp extends HTMLElement {
         });
         renameRow.appendChild(untagBtn);
       }
-      body.appendChild(el("div",{style:"padding-top:12px;border-top:1px solid #1b3526;margin-top:4px"},[
-        el("div",{style:"font-weight:600;margin-bottom:6px"}, t("Rename")),
+      body.appendChild(el("div",{style:"padding-top:12px;border-top:1px solid var(--ps-line);margin-top:4px"},[
+        el("div",{style:"font-weight:600;margin-bottom:6px"}, t("Relabel")),
         renameRow,
         renameStatus,
       ]));
@@ -5380,21 +5666,21 @@ class PadSpanHaApp extends HTMLElement {
     }
 
     // Actions row
-    const actionsRow = el("div",{style:"display:flex;gap:8px;flex-wrap:wrap;padding-top:8px;border-top:1px solid #1b3526;margin-top:8px"});
+    const actionsRow = el("div",{style:"display:flex;gap:8px;flex-wrap:wrap;padding-top:8px;border-top:1px solid var(--ps-line);margin-top:8px"});
     // Follow toggle (multi-device Set)
     const _followKey = (addr || obj.entity_id || "").toUpperCase();
     if(_followKey){
       const _isFollowed = this.state.followedAddrs.has(_followKey);
       const followBtn = el("button",{
         class:"btn inline",
-        style: _isFollowed ? "background:#1a3a2a;border-color:#52b788;color:#52b788" : "",
+        style: _isFollowed ? "background:var(--ps-moss);border-color:var(--ps-accent-line);color:var(--ps-text-accent)" : "",
       }, _isFollowed ? t("Following") : t("Follow"));
       followBtn.addEventListener("click", ()=>{
         this._followSet(_followKey, !this.state.followedAddrs.has(_followKey));
         const nowFollowed = this.state.followedAddrs.has(_followKey);
         followBtn.textContent = nowFollowed ? t("Following") : t("Follow");
         followBtn.style.cssText = nowFollowed
-          ? "width:auto;margin-top:0;background:#1a3a2a;border-color:#52b788;color:#52b788" : "width:auto;margin-top:0";
+          ? "width:auto;margin-top:0;background:var(--ps-moss);border-color:var(--ps-accent-line);color:var(--ps-text-accent)" : "width:auto;margin-top:0";
       });
       actionsRow.appendChild(followBtn);
     }
@@ -5426,7 +5712,7 @@ class PadSpanHaApp extends HTMLElement {
     if(_followKey || canRename){
       const deleteBtn = el("button",{
         class:"btn inline",
-        style:"background:#3b1219;border-color:#f87171;color:#f87171",
+        style:"background:#3b1219;border-color:#f87171;color:var(--ps-text-bad)",
       }, t("Delete"));
       deleteBtn.addEventListener("click", async()=>{
         // Unfollow
@@ -5485,11 +5771,12 @@ class PadSpanHaApp extends HTMLElement {
         const isFollowed = oKey && this.state.followedAddrs.has(oKey);
         const oc = isFollowed ? "#fbbf24" : (o.identified ? "#5eead4" : "#f59e0b");
         const rssiTxt = o.rssi != null ? `${o.rssi} dBm` : "";
-        const ageTxt = o.age_s != null ? fmtAgo(o.age_s) : "";
+        // Counts up each second while the dialog is open, as the device dialog's ages do (views/live_time.js, T0389).
+        const ageTxt = o.age_s != null ? (LIVE_TIME ? LIVE_TIME.liveAgeOf(this._ctx(), o.age_s) : fmtAgo(o.age_s)) : "";
         const oRow = el("div", {style:"display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #0d1f12"}, [
           el("span", {style:`width:8px;height:8px;border-radius:50%;background:${oc};flex-shrink:0`}),
           el("div", {style:"flex:1"}, oName),
-          isFollowed ? el("span", {class:"badge", style:"background:#fbbf2422;color:#fbbf24;border-color:#fbbf24"}, t("Following")) : null,
+          isFollowed ? el("span", {class:"badge", style:"background:#fbbf2422;color:var(--ps-text-warn);border-color:var(--ps-warn-line)"}, t("Following")) : null,
           rssiTxt ? el("span", {class:"badge"}, rssiTxt) : null,
           ageTxt ? el("span", {class:"muted", style:"font-size:11px"}, ageTxt) : null,
           el("button", {class:"btn tiny", onclick:()=>{ this._closeModal(); this._showObjectDetail(o); }}, t("Details")),
@@ -5503,14 +5790,14 @@ class PadSpanHaApp extends HTMLElement {
 
     // Radios in room
     const radioSection = el("div", {}, [
-      el("div", {style:"font-weight:600;margin-bottom:6px"}, t("Bluetooth scanners ({n})", { n: radios.length })),
+      el("div", {style:"font-weight:600;margin-bottom:6px"}, t("Bluetooth receivers ({n})", { n: radios.length })),
     ]);
     if(radios.length){
       for(const r of radios){
-        const rName = r.display_name || r.name || r.source || t("Scanner");
+        const rName = r.display_name || r.name || r.source || t("Receiver");
         const sid = radioShortId(r.source || "");
         const rRow = el("div", {style:"display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #0d1f12"}, [
-          el("span", {style:"font-family:monospace;font-weight:700;font-size:12px;letter-spacing:.04em;color:#52b788;flex-shrink:0"}, sid),
+          el("span", {style:"font-family:monospace;font-weight:700;font-size:12px;letter-spacing:.04em;color:var(--ps-text-accent);flex-shrink:0"}, sid),
           el("div", {style:"flex:1"}, [
             el("div", {}, rName),
             r.source ? el("div", {class:"muted", style:"font-size:11px;font-family:monospace"}, r.source) : null,
@@ -5521,7 +5808,7 @@ class PadSpanHaApp extends HTMLElement {
         radioSection.appendChild(rRow);
       }
     } else {
-      radioSection.appendChild(el("div", {class:"muted", style:"font-size:12px"}, t("No Bluetooth scanners assigned to this room.")));
+      radioSection.appendChild(el("div", {class:"muted", style:"font-size:12px"}, t("No Bluetooth receivers assigned to this room.")));
     }
     body.appendChild(radioSection);
 
@@ -5706,7 +5993,7 @@ class PadSpanHaApp extends HTMLElement {
       };
     }).sort((a,b) => (b.srcRssi ?? -999) - (a.srcRssi ?? -999));
 
-    const name = scanner.display_name || scanner.name || scanner.source || t("Scanner");
+    const name = scanner.display_name || scanner.name || scanner.source || t("Receiver");
     const sid  = radioShortId(scanner.source || "");
     const body = el("div", {style:"display:flex;flex-direction:column;gap:14px"});
 
@@ -5741,14 +6028,14 @@ class PadSpanHaApp extends HTMLElement {
     );
     // Lost toggle button
     const lostBtn = el("button", {class:"btn tiny"+(scanner.lost?" primary":""),
-      style: scanner.lost ? "border-color:#f59e0b;color:#f59e0b" : "border-color:#7d5c2b"
-    }, scanner.lost ? t("Restore Radio") : t("Mark as Lost"));
+      style: scanner.lost ? "border-color:var(--ps-amber-line);color:var(--ps-text-amber)" : "border-color:#7d5c2b"
+    }, scanner.lost ? t("Restore Receiver") : t("Mark as Lost"));
     lostBtn.addEventListener("click", async ()=>{
       lostBtn.disabled = true;
       try {
         await this._callWS({ type:"padspan_ha/radio_lost_set", source: scanner.source||"", lost: !scanner.lost });
         this._closeModal();
-        this._toast(scanner.lost ? t("Radio restored.") : t("Radio marked as Lost."));
+        this._toast(scanner.lost ? t("Receiver restored.") : t("Receiver marked as Lost."));
         await this._getLiveSnapshot();
         this._scheduleRender();
       } catch(e) {
@@ -5760,13 +6047,13 @@ class PadSpanHaApp extends HTMLElement {
     // Disabled toggle button
     const disabledBtn = el("button", {class:"btn tiny"+(scanner.disabled?" primary":""),
       style: scanner.disabled ? "border-color:#c084fc;color:#c084fc" : "border-color:#5b3b7a"
-    }, scanner.disabled ? t("Re-enable Radio") : t("Mark as Disabled"));
+    }, scanner.disabled ? t("Re-enable Receiver") : t("Mark as Disabled"));
     disabledBtn.addEventListener("click", async ()=>{
       disabledBtn.disabled = true;
       try {
         await this._callWS({ type:"padspan_ha/radio_disabled_set", source: scanner.source||"", disabled: !scanner.disabled });
         this._closeModal();
-        this._toast(scanner.disabled ? t("Radio re-enabled.") : t("Radio marked as Disabled."));
+        this._toast(scanner.disabled ? t("Receiver re-enabled.") : t("Receiver marked as Disabled."));
         await this._getLiveSnapshot();
         this._scheduleRender();
       } catch(e) {
@@ -5795,8 +6082,8 @@ class PadSpanHaApp extends HTMLElement {
         const dName = DEVICE_NAME ? DEVICE_NAME.deviceName(d, t("Unknown")) : (d.best_name || d.user_label || d.name || d.address || t("Unknown"));
         const rssi = d.srcRssi;
         const pct = rssiToPercent(rssi);
-        const bar = el("div", {style:`width:${pct.toFixed(0)}%;height:5px;background:#52b788;border-radius:2px`});
-        const barWrap = el("div", {style:"width:60px;background:#1a2e1e;border-radius:2px"}, bar);
+        const bar = el("div", {style:`width:${pct.toFixed(0)}%;height:5px;background:var(--ps-accent-fill);border-radius:2px`});
+        const barWrap = el("div", {style:"width:60px;background:var(--ps-fern);border-radius:2px"}, bar);
         const ageTxt = d.srcAge != null ? (()=>{ const s=Math.round(Number(d.srcAge)); if(s<60) return s+"s"; const m=Math.floor(s/60); if(m<60) return m+"m"; return Math.floor(m/60)+"h"; })() : "";
         const dRow = el("div", {style:"display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid #0d1f12"}, [
           el("div", {style:"flex:1"}, [
@@ -5812,17 +6099,17 @@ class PadSpanHaApp extends HTMLElement {
         devSection.appendChild(dRow);
       }
     } else {
-      devSection.appendChild(el("div", {class:"muted", style:"font-size:12px"}, t("No objects currently visible from this scanner.")));
+      devSection.appendChild(el("div", {class:"muted", style:"font-size:12px"}, t("No objects currently visible from this receiver.")));
     }
     body.appendChild(devSection);
 
     // Source ID
     body.appendChild(el("div", {style:"margin-top:4px"}, [
       el("span", {class:"muted", style:"font-size:11px"}, t("Source ID:") + " "),
-      el("span", {style:"font-family:monospace;font-size:11px;color:#94a3b8"}, scanner.source || "—"),
+      el("span", {style:"font-family:monospace;font-size:11px;color:var(--ps-muted)"}, scanner.source || "—"),
     ]));
 
-    this._openModal(name, body, t("Bluetooth scanner · {area}", { area: scanner.area_name || t("unassigned") }));
+    this._openModal(name, body, t("Bluetooth receiver · {area}", { area: scanner.area_name || t("unassigned") }));
   }
 
   // ── View Rendering & Re-render Guards ────────────────────────────────────────
@@ -5864,6 +6151,87 @@ class PadSpanHaApp extends HTMLElement {
     if (!_VIEW_PATHS[v] || this._viewAsked === v) return;
     this._viewAsked = v;
     _loadView(v).then(m => { this._viewAsked = null; if (m && this.state.view === v) this._scheduleRender(); });
+  }
+
+  /** The view and its tab as the address holds them: ?view= and ?tab=, the deep-link parameters that the load reads
+   *  (T0389). Mapping, Calibration and Settings have a tab; another view has none. */
+  _addressPage(){
+    // Only while the address is this panel's own: Home Assistant sets route.prefix (ha-panel-custom.ts).
+    const pre = (this.route && this.route.prefix) || "/padspan-ha";
+    if(window.location.pathname !== pre && !window.location.pathname.startsWith(pre + "/")) return { view: "", tab: "" };
+    const v = this.state.view;
+    const tab = v === "maps" ? this.state.mapsTab : v === "calibration" ? (this.state._calib && this.state._calib.tab)
+      : v === "settings" ? this.state._settingsTab : null;
+    return { view: v || "", tab: tab && /^[a-z]+$/.test(tab) ? tab : "" };
+  }
+
+  /** The address follows the panel (T0389): the browser's Back returns to the last PadSpan page, and a reload opens
+   *  this one. A new view or tab is a new history entry, written with history.pushState; the entry keeps Home
+   *  Assistant's own history state. The first write, on an address with no ?view=, replaces the entry, so opening
+   *  PadSpan adds none. A one-time link parameter (follow=, room=, light=, …) stays while the page is the one the
+   *  link opened, and goes with the next page, so a reload does not ask again. kiosk=1 always stays. */
+  _syncAddress(){
+    if(this._addressPopping || !this.isConnected) return;
+    const page = this._addressPage();
+    if(!page.view || !_VIEW_PATHS[page.view]) return;
+    let u;
+    try { u = new URL(window.location.href); } catch(e) { return; }
+    const q = u.searchParams;
+    if((q.get("view") || "") === page.view && (q.get("tab") || "") === page.tab) return;
+    const first = !q.get("view");
+    const keep = new URLSearchParams();
+    keep.set("view", page.view);
+    if(page.tab) keep.set("tab", page.tab);
+    if(q.get("kiosk") === "1") keep.set("kiosk", "1");
+    const url = u.pathname + "?" + keep.toString() + u.hash;
+    try {
+      if(first) history.replaceState(history.state, "", url);
+      else history.pushState(history.state, "", url);
+    } catch(e) { return; }
+    this._urlLinksSeen = window.location.search;
+  }
+
+  /** Back or Forward inside PadSpan (T0389): the address names a view and maybe a tab; open them as a menu click
+   *  does. The address stays as it is: _syncAddress writes nothing while this runs. */
+  _addressPop(){
+    if(!this.isConnected) return;
+    const pre = (this.route && this.route.prefix) || "/padspan-ha";
+    if(window.location.pathname !== pre && !window.location.pathname.startsWith(pre + "/")) return;
+    let q;
+    try { q = new URLSearchParams(window.location.search); } catch(e) { return; }
+    const v = q.get("view"), tab = q.get("tab") || "";
+    if(!v || !_VIEW_PATHS[v]) return;
+    if(tab && /^[a-z]+$/.test(tab)){
+      if(v === "maps") this.state.mapsTab = tab;
+      else if(v === "calibration") this.state._calibTabRequest = tab;
+      else if(v === "settings") this.state._settingsTab = tab;
+    }
+    this._urlLinksSeen = window.location.search;
+    this._addressPopping = true;
+    try { this._openCountedView(v); } finally { this._addressPopping = false; }
+  }
+
+  /** A page, its tab and a Settings part, opened inside the panel with no page load, as a menu click does: the
+   *  Atlas's links on Overview (lights_panel.js goTo) and a route change to ?view= (_urlLinks), T0389. False when
+   *  the view is unknown. */
+  _openPage(p){
+    const v = String((p && p.view) || "");
+    if(!v || !_VIEW_PATHS[v]) return false;
+    const tab = String((p && p.tab) || ""), part = String((p && p.part) || "");
+    if(tab && /^[a-z]+$/.test(tab)){
+      if(v === "maps") this.state.mapsTab = tab;
+      else if(v === "calibration") this.state._calibTabRequest = tab;
+      else if(v === "settings") this.state._settingsTab = tab;
+    }
+    if(v === "settings" && part && /^[a-z0-9_]+$/.test(part)) this.state._settingsPart = part;
+    // A light chosen on Mapping, as ?light= at a page load does.
+    const light = String((p && p.light) || "");
+    if(v === "maps" && /^(light|fan|binary_sensor|sensor)\.[a-z0-9_]+$/.test(light)){
+      this.state.maps._selLight = { eid: light, mapId: null };
+      this.state.maps._focusRow = light;
+    }
+    this._openCountedView(v);
+    return true;
   }
 
   /** A link followed while PadSpan is already open (a notification's tap):
@@ -5960,6 +6328,7 @@ class PadSpanHaApp extends HTMLElement {
     if (reqLight && /^(light|fan|binary_sensor|sensor)\.[a-z0-9_]+$/.test(reqLight)) {
       this.state.maps._selLight = { eid: reqLight, mapId: null };
       this.state.maps._focusRow = reqLight;
+      return;
     }
   }
 
@@ -6041,6 +6410,11 @@ class PadSpanHaApp extends HTMLElement {
 
   _renderCurrentView(fromPoll){
     if(this.state._factoryResetInProgress) return;
+    // The address follows the page drawn (T0389), after this render: a view sets its own tab while it draws.
+    if(!this._addressQueued){
+      this._addressQueued = true;
+      queueMicrotask(() => { this._addressQueued = false; this._syncAddress(); });
+    }
     if(this._screen) this._screen.view(this.state.view);
     // A visit to a view: counted each time a view is drawn after another one (the rooms helper's "came back later",
     // views/ai_wizard_offer.js stepSeen, means a later visit, not only a reload).
@@ -6125,7 +6499,11 @@ class PadSpanHaApp extends HTMLElement {
         const active = (this.shadowRoot || this).querySelector(":focus");
         if(active){
           const tag = active.tagName;
-          if(tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA"){
+          // A field marked data-keep-focus (a search box) takes its focus and caret back after the redraw
+          // (DIALOG_KEYS.refocus below), so it does not freeze the view; the 3 s guard below still holds the
+          // redraw back while someone types in it (T0389).
+          const keeps = typeof active.hasAttribute === "function" && active.hasAttribute("data-keep-focus");
+          if((tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") && !keeps){
             if(this._lastUserInteraction && (performance.now() - this._lastUserInteraction) < 120_000) this._lastGoodRender = performance.now();
             return;
           }
@@ -6147,7 +6525,8 @@ class PadSpanHaApp extends HTMLElement {
     // then restore them in a rAF after the DOM swap completes.
     // Uses index-based matching (selector + nth occurrence) which is stable
     // because the DOM structure is rebuilt identically each render cycle.
-    const selectors = [".rooms",".tags",".list-scroll",".bt-adv-list",".bt-list"];
+    // .bt-panel: the Bluetooth Receivers tab's device list, which a poll redraws since T0389.
+    const selectors = [".rooms",".tags",".list-scroll",".bt-adv-list",".bt-list",".bt-panel"];
     const scrollState = [];
     let _mainScrollTop = 0;
     try { _mainScrollTop = this.$content.scrollTop || 0; } catch(e){}
@@ -6172,15 +6551,15 @@ class PadSpanHaApp extends HTMLElement {
       const bleDiag = snap?.ble?.diag;
       if(bleDiag && (bleDiag.ok === false || (Array.isArray(bleDiag.errors) && bleDiag.errors.length))){
         const banner = document.createElement("div");
-        banner.style.cssText = "background:#1a0a0a;border:1px solid #7f1d1d;border-radius:8px;padding:12px 16px;margin-bottom:12px;display:flex;align-items:flex-start;gap:10px";
+        banner.style.cssText = "background:#1a0a0a;border:1px solid var(--ps-bad-line);border-radius:8px;padding:12px 16px;margin-bottom:12px;display:flex;align-items:flex-start;gap:10px";
         const msg = document.createElement("div");
-        msg.style.cssText = "flex:1;font-size:12px;color:#fca5a5;line-height:1.5";
+        msg.style.cssText = "flex:1;font-size:12px;color:var(--ps-text-rose);line-height:1.5";
         // Plain text through t() (no markup in a translation): the heading, then the sentence.
         msg.appendChild(el("b", { style: "font-size:13px;display:block" }, t("Bluetooth feed unavailable")));
-        msg.appendChild(document.createTextNode(t("PadSpan™ can't see BLE scanners. This usually means Home Assistant needs a full restart (Settings → System → Restart) — a reload isn't enough after first install.")));
+        msg.appendChild(document.createTextNode(t("PadSpan™ can't see BLE receivers. This usually means Home Assistant needs a full restart (Settings → System → Restart) — a reload isn't enough after first install.")));
         const dismissBtn = document.createElement("button");
         dismissBtn.className = "btn inline";
-        dismissBtn.style.cssText = "padding:2px 8px;font-size:11px;color:#fca5a5;border-color:#7f1d1d;flex-shrink:0";
+        dismissBtn.style.cssText = "padding:2px 8px;font-size:11px;color:var(--ps-text-rose);border-color:var(--ps-bad-line);flex-shrink:0";
         dismissBtn.textContent = t("Dismiss");
         dismissBtn.addEventListener("click", ()=>{ this.state._bleBannerDismissed = true; banner.remove(); });
         banner.appendChild(msg);
@@ -6295,17 +6674,17 @@ class PadSpanHaApp extends HTMLElement {
         // Opt-in usage report: the card was seen, once per page.
         if (!this._gettingStartedCounted) { this._gettingStartedCounted = true; this._telemetryEvent("getting_started_shown"); }
         this._overviewCardShown = true;   // the trial milestone waits for another page load
-        const bar = el("div",{"data-getting-started":"card",style:"background:#0a1f14;border:1px solid #1a4228;border-radius:8px;padding:10px 14px;margin-bottom:12px"});
+        const bar = el("div",{"data-getting-started":"card",style:"background:var(--ps-deep);border:1px solid var(--ps-moss-line);border-radius:8px;padding:10px 14px;margin-bottom:12px"});
         // Header
         const hdr = el("div",{style:"display:flex;align-items:center;justify-content:space-between;margin-bottom:8px"});
         // A live house with no room drawn already has Who's where now on the
         // Overview (views/whos_where.js): the map steps are the optional next
         // step, not a gate in front of seeing anything.
         const _mapOptional = this.state.dataMode === "live" && !Object.keys((this.state.model || {}).room_geometry_m || {}).length;
-        hdr.appendChild(el("div",{style:"font-weight:700;font-size:13px;color:#52b788"},
+        hdr.appendChild(el("div",{style:"font-weight:700;font-size:13px;color:var(--ps-text-accent)"},
           _mapOptional ? t("Make it a map (optional) \u2014 {done}/{total}", { done: _completedCount, total: _setupRows.length })
             : t("Getting started \u2014 {done}/{total}", { done: _completedCount, total: _setupRows.length })));
-        const skipBtn = el("span",{"data-getting-started":"dismiss",...asButton,style:"cursor:pointer;font-size:10px;color:#64748b;text-decoration:underline"}, t("Skip setup"));
+        const skipBtn = el("span",{"data-getting-started":"dismiss",...asButton,style:"cursor:pointer;font-size:10px;color:var(--ps-faint);text-decoration:underline"}, t("Skip setup"));
         skipBtn.addEventListener("click", () => {
           this.state._onboardingDismissed = true;
           if (this.state.settings) this.state.settings.onboarding_completed = true;
@@ -6315,7 +6694,7 @@ class PadSpanHaApp extends HTMLElement {
           this._scheduleRender();
         });
         // The guided Setup: the same steps in order, with skip and resume.
-        const setupBtn = el("span",{"data-getting-started":"setup",...asButton,style:"cursor:pointer;font-size:11px;color:#5eead4;text-decoration:underline;margin-right:12px"}, t("Open Setup"));
+        const setupBtn = el("span",{"data-getting-started":"setup",...asButton,style:"cursor:pointer;font-size:11px;color:var(--ps-text-teal);text-decoration:underline;margin-right:12px"}, t("Open Setup"));
         setupBtn.addEventListener("click", () => {
           this.state.view = "setup";
           this._renderNav();
@@ -6326,7 +6705,7 @@ class PadSpanHaApp extends HTMLElement {
         gsHelp.addEventListener("click", (e) => { e.stopPropagation(); this._showHelp("getting_started"); });
         hdr.appendChild(el("span",{style:"display:flex;align-items:baseline"},[setupBtn, skipBtn, gsHelp]));
         bar.appendChild(hdr);
-        if (_mapOptional) bar.appendChild(el("div",{style:"font-size:12px;color:#94a3b8;margin:-4px 0 8px"},
+        if (_mapOptional) bar.appendChild(el("div",{style:"font-size:12px;color:var(--ps-muted);margin:-4px 0 8px"},
           t("Who's where already works below. A floor plan adds the map, and with three or more receivers placed on it, positions between them.")));
         // Once the first-run question is answered (views/first_question.js): the next steps it gave.
         try {
@@ -6347,10 +6726,10 @@ class PadSpanHaApp extends HTMLElement {
           const s = _steps[i];
           const isNext = !!s.step && s.step === _nextStep;
           const then = !s.step;   // See someone on the map: what the steps lead to, after them
-          const row = el("div",{style:`display:flex;align-items:center;gap:8px;padding:4px 8px;border-radius:4px;font-size:12px;${isNext ? "background:#0f2a1a;cursor:pointer" : "cursor:pointer"}${then ? ";margin-top:4px;border-top:1px solid #1b3526" : ""}`});
+          const row = el("div",{style:`display:flex;align-items:center;gap:8px;padding:4px 8px;border-radius:4px;font-size:12px;${isNext ? "background:#0f2a1a;cursor:pointer" : "cursor:pointer"}${then ? ";margin-top:4px;border-top:1px solid var(--ps-line)" : ""}`});
           row.appendChild(el("span",{style:`font-size:14px`}, s.done ? "\u2705" : isNext ? "\u25b6\ufe0f" : then ? "\u27a1\ufe0f" : "\u2b1c"));
           row.appendChild(el("span",{style:`color:${s.done ? "#52b788" : isNext ? "#5eead4" : "#64748b"};font-weight:${isNext ? "700" : "400"}`}, then ? t("Then: {step}", { step: s.label }) : s.label));
-          if (isNext) row.appendChild(el("span",{style:"font-size:10px;color:#94a3b8;margin-left:auto"}, s.hint));
+          if (isNext) row.appendChild(el("span",{style:"font-size:10px;color:var(--ps-muted);margin-left:auto"}, s.hint));
           row.setAttribute("data-getting-started", "step-" + s.id);
           row.addEventListener("click", () => {
             this._telemetryEvent("getting_started_step:" + s.id);
@@ -6376,9 +6755,9 @@ class PadSpanHaApp extends HTMLElement {
         let _trialOffer = false;
         try { _trialOffer = !!(TRIAL && TRIAL.trialOfferable(this.state.settings)); } catch(e) { /* no offer */ }
         if (TRIAL && (_trialOffer || this.state._gettingStartedTrialOpen)) {
-          const row = el("div",{"data-getting-started":"step-trial",style:"display:flex;align-items:center;gap:8px;padding:4px 8px;border-radius:4px;font-size:12px;cursor:pointer;margin-top:2px;border-top:1px solid #1a4228"});
+          const row = el("div",{"data-getting-started":"step-trial",style:"display:flex;align-items:center;gap:8px;padding:4px 8px;border-radius:4px;font-size:12px;cursor:pointer;margin-top:2px;border-top:1px solid var(--ps-moss-line)"});
           row.appendChild(el("span",{style:"font-size:14px"}, "✨"));
-          row.appendChild(el("span",{style:"color:#8ee5b4"}, t("Try all of PadSpan Pro on your house — 90 days free, no card")));
+          row.appendChild(el("span",{style:"color:var(--ps-text-jade)"}, t("Try all of PadSpan Pro on your house — 90 days free, no card")));
           row.addEventListener("click", () => {
             this.state._gettingStartedTrialOpen = !this.state._gettingStartedTrialOpen;
             if (this.state._gettingStartedTrialOpen) this._telemetryEvent("getting_started_step:trial");
@@ -6408,16 +6787,16 @@ class PadSpanHaApp extends HTMLElement {
         if (_setupKnown && _ss && !_allDone && _ss.stepDone(this.state, "calibration") === false
             && (_onboardingDone || _p.done === true) && this.state.dataMode === "live"
             && !this.state.kioskMode && !_lineHidden && !this._setupLineHidden) {
-          const line = el("div",{"data-setup-line":"",style:"display:flex;align-items:center;gap:10px;font-size:12px;color:#94a3b8;margin-bottom:10px"});
+          const line = el("div",{"data-setup-line":"",style:"display:flex;align-items:center;gap:10px;font-size:12px;color:var(--ps-muted);margin-bottom:10px"});
           line.appendChild(el("span",{}, t("Set-up: {done} of {total} done", { done: _completedCount, total: _setupRows.length }) + " \u00b7 "));
-          const open = el("span",{"data-setup-line":"open",...asButton,style:"cursor:pointer;color:#5eead4;text-decoration:underline"}, t("Open Setup"));
+          const open = el("span",{"data-setup-line":"open",...asButton,style:"cursor:pointer;color:var(--ps-text-teal);text-decoration:underline"}, t("Open Setup"));
           open.addEventListener("click", () => {
             this.state.view = "setup";
             this._renderNav();
             if (!VIEWS.setup) _loadView("setup").then(() => this._scheduleRender());
             this._scheduleRender();
           });
-          const hide = el("span",{"data-setup-line":"hide",...asButton,title:t("Hide this line in this browser"),style:"cursor:pointer;margin-left:auto;color:#64748b"}, "\u2715");
+          const hide = el("span",{"data-setup-line":"hide",...asButton,title:t("Hide this line in this browser"),style:"cursor:pointer;margin-left:auto;color:var(--ps-faint)"}, "\u2715");
           hide.addEventListener("click", () => {
             this._setupLineHidden = true;
             try { localStorage.setItem("padspan_setup_line", "hidden"); } catch (e) { /* this page only */ }
@@ -6547,15 +6926,15 @@ class PadSpanHaApp extends HTMLElement {
         this.$content.innerHTML = "";
         this.$content.appendChild(frag); // banners at least
         const errDiv = document.createElement("div");
-        errDiv.style.cssText = "background:#1a0a0a;border:1px solid #7f1d1d;border-radius:8px;padding:16px;margin:16px 0;color:#fca5a5";
+        errDiv.style.cssText = "background:#1a0a0a;border:1px solid var(--ps-bad-line);border-radius:8px;padding:16px;margin:16px 0;color:var(--ps-text-rose)";
         const h = document.createElement("div");
         h.style.cssText = "font-weight:700;font-size:15px;margin-bottom:8px";
         h.textContent = t("UI render error — view: {view}", { view: this.state.view });
         const sub = document.createElement("div");
-        sub.style.cssText = "font-size:12px;margin-bottom:8px;color:#fca5a5";
+        sub.style.cssText = "font-size:12px;margin-bottom:8px;color:var(--ps-text-rose)";
         sub.textContent = t("A JavaScript error prevented this view from rendering. Open browser console (F12) for details.");
         const pre = document.createElement("pre");
-        pre.style.cssText = "font-size:11px;white-space:pre-wrap;word-break:break-all;background:#0a0000;padding:10px;border-radius:4px;overflow:auto;max-height:300px;color:#f87171";
+        pre.style.cssText = "font-size:11px;white-space:pre-wrap;word-break:break-all;background:#0a0000;padding:10px;border-radius:4px;overflow:auto;max-height:300px;color:var(--ps-text-bad)";
         pre.textContent = String(e?.stack || e);
         const retryBtn = document.createElement("button");
         retryBtn.className = "btn";

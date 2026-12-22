@@ -162,10 +162,16 @@ def test_kept_copies_are_days_alone():
 
 
 def test_mappings_stage_is_the_box_not_its_whole_tool_card():
-    # .mapstage gets its background from a class, so the walk used to pass it
-    # and keep the whole Edit card at night.
-    src = (_WWW / "day_theme.js").read_text(encoding="utf-8")
-    assert '(color === dayColor && p.classList.contains("mapstage"))' in src, "Day's alone: a palette's card is dark anyway"
+    """.mapstage gets its background from a class, so the walk used to pass it and keep the whole Edit card at night.
+    RUN (tests/js/day_theme_keep.mjs, T0389): under Day the stage keeps the drawing's night ground, not its card;
+    under a palette, whose cards are dark anyway, the card does. A mutant without the stage, or with it under a
+    palette too, fails a case."""
+    if _NODE is None:
+        pytest.skip("node is not installed")
+    res = subprocess.run([_NODE, str(Path(__file__).parent / "js" / "day_theme_keep.mjs"), str(_WWW)],
+                         capture_output=True, text=True, encoding="utf-8", timeout=60)
+    out = json.loads([ln for ln in res.stdout.splitlines() if ln.startswith("{")][-1])
+    assert len(out["cases"]) == 2 and not out["failures"], out
 
 
 # ── Day: Bluetooth's accents ────────────────────────────────────────────────

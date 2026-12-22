@@ -47,7 +47,7 @@ def test_no_active_tab_is_a_full_width_button() -> None:
 
 def test_the_active_training_tab_keeps_its_width() -> None:
     # A heavier font on the active tab alone moved the ones after it by a few pixels.
-    assert 'style: active ? "border-color:#52b788" : ""' in _read("views/training.js")
+    assert 'style: active ? "border-color:var(--ps-accent-line)" : ""' in _read("views/training.js")
 
 
 def test_a_full_width_field_counts_its_padding() -> None:
@@ -127,7 +127,7 @@ def test_library_rows_wrap_on_a_phone_only() -> None:
 def test_compare_maps_room_keeps_room_for_its_name() -> None:
     src = _read("views/maps.js")
     assert 'style:"display:flex;flex-wrap:wrap;gap:0 8px;padding:2px 0;border-bottom:1px solid #1a2a1a"' in src
-    assert 'style:"flex:1 1 120px;color:#e2e8f0"}, p.room' in src
+    assert 'style:"flex:1 1 120px;color:var(--ps-text)"}, p.room' in src
 
 
 def test_the_rail_drawer_shows_its_floors_on_a_phone() -> None:

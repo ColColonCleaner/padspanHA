@@ -93,7 +93,7 @@ def test_the_install_base_names_the_rows_counts() -> None:
 def test_the_sidebar_hands_in_scenes_and_keeps_a_wall_on_its_page() -> None:
     lp = _code(_WWW / "lights_panel.js")
     assert 'kiosk=new URLSearchParams(location.search).get("kiosk")==="1";' in lp
-    assert "goTo: this._basicMode() || kiosk ? null : (t)=>{" in lp
+    assert "goTo: this._basicMode() || kiosk ? null : (t)=>this._goPanel(t)," in lp
     assert "scenes: {" in lp and "admin: !!this._hass?.user?.is_admin, kiosk," in lp
     assert 'callService: (d, svc, data)=>this._hass.callService(d, svc, data),' in lp and "setMany: (eids, on)=>this._setMany(eids, on)," in lp
     lm = _code(_VIEWS / "lights_map.js")
@@ -122,8 +122,10 @@ def test_mapping_atlas_hands_in_scenes_too() -> None:
 
 def test_the_row_asks_nothing_of_home_assistant_itself() -> None:
     code = _code(_VIEWS / "scene_row.js")
-    # Its one import is the panel's translator (views/i18n.js: its words, nothing of Home Assistant).
-    assert code.count("import(") == 1 and "await import(`./i18n.js${new URL(import.meta.url).search}`)" in code
+    # Its two imports: the panel's translator (views/i18n.js: its words, nothing of Home Assistant) and the one HTML
+    # escape (views/util_html.js, which imports nothing).
+    assert code.count("import(") == 2 and "await import(`./i18n.js${new URL(import.meta.url).search}`)" in code
+    assert "await import(`./util_html.js${new URL(import.meta.url).search}`)" in code
     assert not re.search(r"^\s*import\s", code, re.M)
     for word in ("callWS", "callService", "hass", "localStorage", "fetch(", "settings_set"):
         assert word not in code, word

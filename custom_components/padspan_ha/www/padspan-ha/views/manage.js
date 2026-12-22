@@ -31,6 +31,11 @@ const HELD = await import(`./held_objects.js${new URL(import.meta.url).search}`)
 const { t, tn } = await import(`./i18n.js${new URL(import.meta.url).search}`);
 // Where an alert to a typed address goes: the same words as Follow's own form.
 const { goesToLine, testWentTo } = await import(`./follow.js${new URL(import.meta.url).search}`);
+const { nameOfKey } = await import(`./device_name.js${new URL(import.meta.url).search}`);
+// The shared UI modules (T0389): sortable tables, live ages, and one way to ask before an action.
+const DT = await import(`./data_table.js${new URL(import.meta.url).search}`);
+const LT = await import(`./live_time.js${new URL(import.meta.url).search}`);
+const { ask } = await import(`./ask.js${new URL(import.meta.url).search}`);
 
 export function render(ctx){
   const { el } = ctx.helpers;
@@ -76,16 +81,16 @@ export function render(ctx){
 
   // Danger zone banner — prominent red warning at top of the Data tab.
   // In sample mode, an extra line tells the user to switch to Live.
-  root.appendChild(el("div",{style:"background:#3d0c0c;border:2px solid #dc2626;border-radius:12px;padding:16px;margin-bottom:12px"},[
+  root.appendChild(el("div",{style:"background:#3d0c0c;border:2px solid var(--ps-red-line);border-radius:12px;padding:16px;margin-bottom:12px"},[
     el("div",{style:"display:flex;align-items:center;gap:8px;margin-bottom:6px"},[
-      el("div",{style:"font-weight:800;font-size:15px;color:#fca5a5"},t("⚠  Danger Zone — Read before proceeding")),
+      el("div",{style:"font-weight:800;font-size:15px;color:var(--ps-text-rose)"},t("⚠  Danger Zone — Read before proceeding")),
       ctx.helpers.helpBtn("manage_data"),
     ]),
     el("div",{style:"font-size:13px;color:#fcd5d5;line-height:1.6"},
       t("Actions here directly modify Home Assistant. Deleting areas, entities, or BLE labels cannot be undone. Only proceed if you understand what you are changing.")
     ),
     dataMode !== "live"
-      ? el("div",{style:"margin-top:10px;font-weight:700;color:#fbbf24"},t("⚡ Switch to Live mode to enable management actions."))
+      ? el("div",{style:"margin-top:10px;font-weight:700;color:var(--ps-text-warn)"},t("⚡ Switch to Live mode to enable management actions."))
       : null,
   ].filter(Boolean)));
 
@@ -118,30 +123,27 @@ export function render(ctx){
     }
 
     if(orphans.length){
-      const orphCard = el("div",{class:"card",style:"border-color:#f59e0b"});
+      const orphCard = el("div",{class:"card",style:"border-color:var(--ps-amber-line)"});
       orphCard.appendChild(el("div",{class:"row",style:"margin-bottom:6px"},[
         el("div",{style:"font-weight:700;font-size:14px"},t("Orphan Room Polygons")),
         el("span",{class:"badge warn",style:"margin-left:8px"},tn(orphans.length, "{n} found", "{n} found")),
       ]));
-      orphCard.appendChild(el("div",{style:"font-size:12px;color:#f59e0b;margin-bottom:10px"},
+      orphCard.appendChild(el("div",{style:"font-size:12px;color:var(--ps-text-amber);margin-bottom:10px"},
         t("These room polygons are in your map data but the room name does not exist in your HA area registry. They are likely ghost entries from sample mode.")
       ));
 
-      const tbody = el("tbody");
-      for(const {map, room, b} of orphans){
+      // One row for each orphan, by room name (views/data_table.js). Delete asks first (views/ask.js), then rebuilds
+      // the map's room_bounds without the orphan key and pushes the whole map back via mapsUpdate (the API expects
+      // the full room_bounds dict).
+      const orphanRow = ({map, room, b})=>{
         const bw = el("div",{style:"display:flex;gap:4px"});
-        // Each orphan row gets a Delete button that swaps to a Yes/No confirm
-      // pattern (inline confirmation — no modal). On confirm, we rebuild the
-      // map's room_bounds without the orphan key and push the whole map back
-      // via mapsUpdate (the API expects the full room_bounds dict).
-      const makeBtn = ()=>{
+        const makeBtn = ()=>{
           const btn = el("button",{class:"btn tiny"+(disabled?" disabled":"")},t("Delete"));
           if(disabled) btn.disabled = true;
-          btn.addEventListener("click", ()=>{
-            bw.innerHTML = "";
-            const yes = el("button",{class:"btn tiny",style:"background:#7f1d1d;border-color:#dc2626;white-space:nowrap"},t("Yes, delete"));
-            const no  = el("button",{class:"btn tiny"},t("No"));
-            yes.addEventListener("click", async()=>{
+          btn.addEventListener("click", async()=>{
+            if(!(await ask(ctx, { title: t("Delete orphan room"), danger: true, yes: t("Delete"),
+                text: t("Delete the room polygon \"{room}\" from the map \"{map}\"?", { room, map: map.name||map.id }) }))) return;
+            {
               bw.innerHTML = "";
               bw.appendChild(el("span",{class:"muted",style:"font-size:11px"},t("Deleting…")));
               try {
@@ -175,24 +177,26 @@ export function render(ctx){
                 ctx.toast(t("Deleted orphan \"{room}\" from {map}", { room, map: map.name||map.id }));
                 ctx.actions.renderRooms();
               } catch(e){ bw.innerHTML = ""; bw.appendChild(makeBtn()); ctx.toast(t("Failed: {why}", { why: ctx.helpers.errorText(e) }), true); }
-            });
-            no.addEventListener("click", ()=>{ bw.innerHTML = ""; bw.appendChild(makeBtn()); });
-            bw.appendChild(yes); bw.appendChild(no);
+            }
           });
           return btn;
         };
         bw.appendChild(makeBtn());
-        tbody.appendChild(el("tr",{},[
-          el("td",{style:"font-weight:600;color:#f59e0b"},room),
+        return el("tr",{},[
+          el("td",{style:"font-weight:600;color:var(--ps-text-amber)"},room),
           el("td",{class:"muted",style:"font-size:11px"},map.name||map.id),
           el("td",{class:"muted",style:"font-size:11px"},t("{n} pts", { n: (b.points||[]).length })),
           el("td",{},bw),
-        ]));
-      }
-      orphCard.appendChild(el("div",{class:"table-scroll"},el("table",{class:"table"},[
-        el("thead",{},el("tr",{},[el("th",{},t("Orphan room")),el("th",{},t("Map")),el("th",{},t("Points")),el("th",{},"")])),
-        tbody,
-      ])));
+        ]);
+      };
+      orphCard.appendChild(el("div",{class:"table-scroll"},DT.sortableTable({ el, id: "manage-orphan-rooms", rows: orphans, row: orphanRow,
+        defaultSort: { key: "room", dir: "asc" },
+        columns: [
+          { key: "room", label: t("Orphan room"), get: o => o.room },
+          { key: "map", label: t("Map"), get: o => o.map.name || o.map.id },
+          { key: "points", label: t("Points"), get: o => (o.b.points || []).length, type: "num" },
+          { key: "act", label: "" },
+        ] })));
 
       // Bulk delete: only shown when >1 orphan. Groups orphans by map to
     // minimise API calls — one mapsUpdate per affected map.
@@ -201,11 +205,10 @@ export function render(ctx){
         const makeDelAll = ()=>{
           const b = el("button",{class:"btn"+(disabled?" disabled":"")},t("Delete ALL orphans"));
           if(disabled) b.disabled = true;
-          b.addEventListener("click", ()=>{
-            delAllWrap.innerHTML = "";
-            const yes = el("button",{class:"btn",style:"background:#7f1d1d;border-color:#dc2626"},t("Yes, delete all {n}", { n: orphans.length }));
-            const no  = el("button",{class:"btn inline"},t("Cancel"));
-            yes.addEventListener("click", async()=>{
+          b.addEventListener("click", async()=>{
+            if(!(await ask(ctx, { title: t("Delete ALL orphans"), danger: true, yes: t("Yes, delete all {n}", { n: orphans.length }),
+                text: tn(orphans.length, "Delete {n} orphan room polygon from your maps?", "Delete {n} orphan room polygons from your maps?") }))) return;
+            {
               delAllWrap.innerHTML = "";
               delAllWrap.appendChild(el("span",{class:"muted",style:"font-size:12px"},t("Cleaning up…")));
               // Same stale-tab guard as the single delete: rebuild every
@@ -248,9 +251,7 @@ export function render(ctx){
               await ctx.actions.mapsRefresh();
               ctx.toast(tn(orphans.length, "Removed {n} orphan polygon", "Removed {n} orphan polygons") + (fail ? " " + tn(fail, "({n} map failed)", "({n} maps failed)") : "") + ".");
               ctx.actions.renderRooms();
-            });
-            no.addEventListener("click", ()=>{ delAllWrap.innerHTML = ""; delAllWrap.appendChild(makeDelAll()); });
-            delAllWrap.appendChild(yes); delAllWrap.appendChild(no);
+            }
           });
           return b;
         };
@@ -277,66 +278,60 @@ export function render(ctx){
     t("Remove user-assigned labels from BLE devices. The device stays in the snapshot — it just loses its friendly name.")
   ));
   if(taggedObjs.length){
-    const tbody = el("tbody");
-    for(const o of taggedObjs){
+    // One row for each label, by label (views/data_table.js), its age counting up (views/live_time.js). The button
+    // says "Remove label", as the card and "Remove all labels" do. It said "Untag" (T0389).
+    const labelRow = (o)=>{
       const addr = o.address || "";
-      const ageTxt = o.age_s != null ? t("{n}s ago", { n: Math.round(o.age_s) }) : "—";
       const untagBtnWrap = el("div",{style:"display:flex;gap:4px"});
       const makeUntagBtn = ()=>{
-        const b = el("button",{class:"btn tiny"+(disabled?" disabled":"")}, t("Untag"));
+        const b = el("button",{class:"btn tiny"+(disabled?" disabled":"")}, t("Remove label"));
         if(disabled) b.disabled = true;
-        b.addEventListener("click", ()=>{
+        b.addEventListener("click", async()=>{
+          if(!(await ask(ctx, { title: t("Remove label"), danger: true, yes: t("Remove label"),
+              text: t("Remove the label \"{label}\" from {address}?", { label: o.user_label, address: addr }) }))) return;
           untagBtnWrap.innerHTML = "";
-          const yes = el("button",{class:"btn tiny",style:"background:#7f1d1d;border-color:#dc2626"},t("Yes"));
-          const no  = el("button",{class:"btn tiny"},t("No"));
-          yes.addEventListener("click", async()=>{
-            untagBtnWrap.innerHTML = "";
-            try {
-              await ctx.actions.objectLabelDelete(addr);
-              ctx.toast(t("Label removed."));
-              await ctx.actions.refreshSnapshot();
-              ctx.actions.renderRooms();
-            } catch(e){ ctx.toast(t("Failed: {why}", { why: ctx.helpers.errorText(e) }), true); untagBtnWrap.appendChild(makeUntagBtn()); }
-          });
-          no.addEventListener("click", ()=>{ untagBtnWrap.innerHTML = ""; untagBtnWrap.appendChild(makeUntagBtn()); });
-          untagBtnWrap.appendChild(yes); untagBtnWrap.appendChild(no);
+          try {
+            await ctx.actions.objectLabelDelete(addr);
+            ctx.toast(t("Label removed."));
+            await ctx.actions.refreshSnapshot();
+            ctx.actions.renderRooms();
+          } catch(e){ ctx.toast(t("Failed: {why}", { why: ctx.helpers.errorText(e) }), true); untagBtnWrap.appendChild(makeUntagBtn()); }
         });
         return b;
       };
       untagBtnWrap.appendChild(makeUntagBtn());
-      tbody.appendChild(el("tr",{},[
+      return el("tr",{},[
         el("td",{style:"font-family:monospace;font-size:11px"},addr),
         el("td",{style:"font-weight:600"},o.user_label),
-        el("td",{class:"muted",style:"font-size:11px"},ageTxt),
+        el("td",{class:"muted",style:"font-size:11px"},LT.liveAgeOf(ctx, o.age_s, t("{age} ago", { age: "{age}" }))),
         el("td",{},untagBtnWrap),
-      ]));
-    }
+      ]);
+    };
     const clearAllWrap = el("div",{style:"margin-top:10px;display:flex;gap:8px;align-items:center"});
     const makeClearAllBtn = ()=>{
       const b = el("button",{class:"btn"+(disabled?" disabled":"")},t("Remove all labels"));
       if(disabled) b.disabled = true;
-      b.addEventListener("click", ()=>{
+      b.addEventListener("click", async()=>{
+        if(!(await ask(ctx, { title: t("Remove all labels"), danger: true, yes: t("Yes, remove all {n}", { n: taggedObjs.length }),
+            text: tn(taggedObjs.length, "Remove the label from {n} device?", "Remove the labels from {n} devices?") }))) return;
         clearAllWrap.innerHTML = "";
-        const yes = el("button",{class:"btn",style:"background:#7f1d1d;border-color:#dc2626"},t("Yes, remove all {n}", { n: taggedObjs.length }));
-        const no  = el("button",{class:"btn inline"},t("Cancel"));
-        yes.addEventListener("click", async()=>{
-          clearAllWrap.innerHTML = "";
-          let ok=0, fail=0;
-          for(const o of taggedObjs){ try { await ctx.actions.objectLabelDelete(o.address); ok++; } catch(e){ fail++; } }
-          ctx.toast(tn(ok, "Removed {n} label", "Removed {n} labels") + (fail ? " " + t("({n} failed)", { n: fail }) : "") + ".");
-          await ctx.actions.refreshSnapshot();
-          ctx.actions.renderRooms();
-        });
-        no.addEventListener("click", ()=>{ clearAllWrap.innerHTML = ""; clearAllWrap.appendChild(makeClearAllBtn()); });
-        clearAllWrap.appendChild(yes); clearAllWrap.appendChild(no);
+        let ok=0, fail=0;
+        for(const o of taggedObjs){ try { await ctx.actions.objectLabelDelete(o.address); ok++; } catch(e){ fail++; } }
+        ctx.toast(tn(ok, "Removed {n} label", "Removed {n} labels") + (fail ? " " + t("({n} failed)", { n: fail }) : "") + ".");
+        await ctx.actions.refreshSnapshot();
+        ctx.actions.renderRooms();
       });
       return b;
     };
     clearAllWrap.appendChild(makeClearAllBtn());
-    tagsCard.appendChild(el("div",{class:"table-scroll"},el("table",{class:"table"},[
-      el("thead",{},el("tr",{},[el("th",{},t("Address")),el("th",{},t("Label")),el("th",{},t("Last seen")),el("th",{},"")])),
-      tbody,
-    ])));
+    tagsCard.appendChild(el("div",{class:"table-scroll"},DT.sortableTable({ el, id: "manage-labels", rows: taggedObjs, row: labelRow,
+      defaultSort: { key: "label", dir: "asc" },
+      columns: [
+        { key: "address", label: t("Address"), get: o => o.address || "" },
+        { key: "label", label: t("Label"), get: o => o.user_label },
+        { key: "seen", label: t("Last seen"), get: o => (o.age_s == null ? null : Number(o.age_s)), type: "num", first: "asc" },
+        { key: "act", label: "" },
+      ] })));
     tagsCard.appendChild(clearAllWrap);
   } else {
     tagsCard.appendChild(el("div",{class:"muted",style:"font-size:12px"},t("No BLE devices have been tagged yet.")));
@@ -353,23 +348,23 @@ export function render(ctx){
   const realObjs    = entityObjs.filter(o => !o.missing);
   // Phantom entities card — purges stale room_tag_map entries via WS call
   if(phantomObjs.length){
-    const phantomCard = el("div",{class:"card",style:"border-color:#f59e0b"});
+    const phantomCard = el("div",{class:"card",style:"border-color:var(--ps-amber-line)"});
     phantomCard.appendChild(el("div",{class:"row",style:"margin-bottom:6px"},[
       el("div",{style:"font-weight:700;font-size:14px"},t("Phantom Room Entries")),
       el("span",{class:"badge warn",style:"margin-left:8px"},tn(phantomObjs.length, "{n} found", "{n} found")),
     ]));
-    phantomCard.appendChild(el("div",{style:"font-size:12px;color:#f59e0b;margin-bottom:4px"},
+    phantomCard.appendChild(el("div",{style:"font-size:12px;color:var(--ps-text-amber);margin-bottom:4px"},
       t("These entity IDs appear in PadSpan's room map but do not exist in Home Assistant. They are typically leftover sample data or stale entries from a previous install.")
     ));
-    phantomCard.appendChild(el("div",{style:"font-size:11px;color:#78909c;margin-bottom:10px;padding:6px 8px;background:#0a150e;border-radius:6px;border:1px solid #2a1f00"},
+    phantomCard.appendChild(el("div",{style:"font-size:11px;color:var(--ps-text-slate);margin-bottom:10px;padding:6px 8px;background:var(--ps-bg);border-radius:6px;border:1px solid #2a1f00"},
       t("Removing them clears the phantom entries from PadSpan's room tracking — no HA entities are modified or deleted.")
     ));
 
     const phantomList = el("div",{style:"display:flex;flex-direction:column;gap:3px;max-height:200px;overflow-y:auto;margin-bottom:10px"});
     for(const o of phantomObjs){
-      phantomList.appendChild(el("div",{style:"display:flex;align-items:center;gap:6px;padding:4px 8px;background:#0a150e;border:1px solid #2a1f00;border-radius:6px"},[
-        el("span",{style:"font-family:monospace;font-size:11px;color:#94a3b8;flex:1"},o.entity_id),
-        o.room ? el("span",{style:"font-size:11px;color:#f59e0b"},o.room) : null,
+      phantomList.appendChild(el("div",{style:"display:flex;align-items:center;gap:6px;padding:4px 8px;background:var(--ps-bg);border:1px solid #2a1f00;border-radius:6px"},[
+        el("span",{style:"font-family:monospace;font-size:11px;color:var(--ps-muted);flex:1"},o.entity_id),
+        o.room ? el("span",{style:"font-size:11px;color:var(--ps-text-amber)"},o.room) : null,
       ].filter(Boolean)));
     }
     phantomCard.appendChild(phantomList);
@@ -380,7 +375,7 @@ export function render(ctx){
       if(disabled) b.disabled = true;
       b.addEventListener("click", ()=>{
         purgeWrap.innerHTML = "";
-        const yes = el("button",{class:"btn",style:"background:#7f1d1d;border-color:#dc2626;white-space:nowrap"},tn(phantomObjs.length, "Yes, remove {n} phantom entry", "Yes, remove {n} phantom entries"));
+        const yes = el("button",{class:"btn",style:"background:var(--ps-alarm-fill);border-color:var(--ps-red-line);white-space:nowrap"},tn(phantomObjs.length, "Yes, remove {n} phantom entry", "Yes, remove {n} phantom entries"));
         const no  = el("button",{class:"btn inline"},t("Cancel"));
         yes.addEventListener("click", async()=>{
           purgeWrap.innerHTML = "";
@@ -417,7 +412,7 @@ export function render(ctx){
   entCard.appendChild(el("div",{class:"muted",style:"font-size:12px;margin-bottom:4px"},
     t("Permanently remove entities from Home Assistant's entity registry. Use this to clean up stale or duplicate tracker entities. Automations that reference removed entities will break.")
   ));
-  entCard.appendChild(el("div",{style:"font-size:11px;color:#78909c;margin-bottom:10px;padding:6px 8px;background:#0a150e;border-radius:6px;border:1px solid #1b3526"},
+  entCard.appendChild(el("div",{style:"font-size:11px;color:var(--ps-text-slate);margin-bottom:10px;padding:6px 8px;background:var(--ps-bg);border-radius:6px;border:1px solid var(--ps-line)"},
     t("⚠ Entities managed by active integrations (e.g. Bermuda) will be recreated on the next integration poll. To remove permanently, disable the device or integration in HA.")
   ));
   if(realObjs.length){
@@ -456,37 +451,36 @@ export function render(ctx){
         const makeDelBtn = ()=>{
           const btn = el("button",{class:"btn tiny"+(disabled?" disabled":"")},t("Delete"));
           if(disabled) btn.disabled = true;
-          btn.addEventListener("click", ()=>{
+          btn.addEventListener("click", async()=>{
             // Another integration's entity: the two-step confirm of the
             // Private BLE delete (issue #57), naming the entity and its owner.
+            // Both in the panel's own dialog (views/ask.js, T0389).
             const reg = ctx.hass && ctx.hass.entities && ctx.hass.entities[o.entity_id];
             const platform = reg && reg.platform;
             if(platform !== "padspan_ha"){
               const owner = platform
                 ? t("It belongs to {name}, not PadSpan", { name: String(platform).split("_").map(w=>w.charAt(0).toUpperCase()+w.slice(1)).join(" ") })
                 : t("PadSpan can't tell which integration it belongs to");
-              if(!confirm(t("Delete {id}? {owner}; deleting it removes it from Home Assistant.", { id: o.entity_id, owner }))) return;
-              if(!confirm(t("Are you sure? {id} will be deleted from Home Assistant. Automations that use it will break.", { id: o.entity_id }))) return;
+              if(!(await ask(ctx, { title: t("Delete entity"), danger: true, yes: t("Delete"),
+                  text: t("Delete {id}? {owner}; deleting it removes it from Home Assistant.", { id: o.entity_id, owner }) }))) return;
+              if(!(await ask(ctx, { title: t("Delete entity"), danger: true, yes: t("Delete"),
+                  text: t("Are you sure? {id} will be deleted from Home Assistant. Automations that use it will break.", { id: o.entity_id }) }))) return;
               doDelete();
               return;
             }
-            btnWrap.innerHTML = "";
-            const yesBtn = el("button",{class:"btn tiny",style:"background:#7f1d1d;border-color:#dc2626;white-space:nowrap"},t("Yes, delete"));
-            const noBtn  = el("button",{class:"btn tiny"},t("Cancel"));
-            yesBtn.addEventListener("click", doDelete);
-            noBtn.addEventListener("click", ()=>{ btnWrap.innerHTML = ""; btnWrap.appendChild(makeDelBtn()); });
-            btnWrap.appendChild(yesBtn);
-            btnWrap.appendChild(noBtn);
+            if(!(await ask(ctx, { title: t("Delete entity"), danger: true, yes: t("Delete"),
+                text: t("Delete {id} from Home Assistant?", { id: o.entity_id }) }))) return;
+            doDelete();
           });
           return btn;
         };
         btnWrap.appendChild(makeDelBtn());
 
-        row = el("div",{style:"display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid #1b3526;border-radius:8px;background:#0a150e"},[
+        row = el("div",{style:"display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid var(--ps-line);border-radius:8px;background:var(--ps-bg)"},[
           el("div",{style:"flex:1;min-width:0"},[
-            el("div",{style:"font-size:12px;font-family:monospace;color:#94a3b8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"},o.entity_id),
-            o.name ? el("div",{style:"font-size:11px;color:#e2e8f0"},o.name) : null,
-            o.room ? el("div",{style:"font-size:11px;color:#52b788"},t("room: {room}", { room: o.room })) : null,
+            el("div",{style:"font-size:12px;font-family:monospace;color:var(--ps-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap"},o.entity_id),
+            o.name ? el("div",{style:"font-size:11px;color:var(--ps-text)"},o.name) : null,
+            o.room ? el("div",{style:"font-size:11px;color:var(--ps-text-accent)"},t("room: {room}", { room: o.room })) : null,
             statusDiv,
           ].filter(Boolean)),
           btnWrap,
@@ -518,18 +512,20 @@ export function render(ctx){
     t("Delete areas from the HA Area Registry. All devices assigned to a deleted area will become unassigned. Room color settings for the area are also removed.")
   ));
   if(haAreas.length){
-    const tbody = el("tbody");
-    for(const area of haAreas){
-      const floor = haFloors.find(f=>f.id===area.floor_id);
-      const floorLabel = floor ? floor.name : (area.floor_id||"—");
+    // One row for each area, by name (views/data_table.js).
+    const floorLabelOf = (area)=>{ const floor = haFloors.find(f=>f.id===area.floor_id); return floor ? floor.name : (area.floor_id||"—"); };
+    const areaRow = (area)=>{
+      const floorLabel = floorLabelOf(area);
       const areaBtnWrap = el("div",{style:"display:flex;gap:4px"});
       const makeAreaDelBtn = ()=>{
         const b = el("button",{class:"btn tiny"+(disabled?" disabled":"")},t("Delete"));
         if(disabled) b.disabled = true;
         b.addEventListener("click", async()=>{
-          // The two-step confirm of the Private BLE delete (issue #57).
-          if(!confirm(t("Delete the area \"{name}\"? This deletes it from Home Assistant itself, not just PadSpan: every device and entity in it becomes unassigned.", { name: area.name }))) return;
-          if(!confirm(t("Are you sure? \"{name}\" will be deleted from Home Assistant.", { name: area.name }))) return;
+          // The two-step confirm of the Private BLE delete (issue #57), in the panel's own dialog (views/ask.js).
+          if(!(await ask(ctx, { title: t("Delete area"), danger: true, yes: t("Delete"),
+              text: t("Delete the area \"{name}\"? This deletes it from Home Assistant itself, not just PadSpan: every device and entity in it becomes unassigned.", { name: area.name }) }))) return;
+          if(!(await ask(ctx, { title: t("Delete area"), danger: true, yes: t("Delete"),
+              text: t("Are you sure? \"{name}\" will be deleted from Home Assistant.", { name: area.name }) }))) return;
           areaBtnWrap.innerHTML = "";
           areaBtnWrap.appendChild(el("span",{class:"muted",style:"font-size:11px"},t("Deleting…")));
           try {
@@ -544,19 +540,23 @@ export function render(ctx){
       areaBtnWrap.appendChild(makeAreaDelBtn());
       // A long ID may wrap after an underscore (a <wbr>, so copying it gives the plain ID).
       const idParts = String(area.id).split("_");
-      tbody.appendChild(el("tr",{},[
+      return el("tr",{},[
         el("td",{style:"font-weight:600"},area.name),
         el("td",{class:"muted"},floorLabel),
-        el("td",{style:"font-family:monospace;font-size:11px;color:#94a3b8"},
+        el("td",{style:"font-family:monospace;font-size:11px;color:var(--ps-muted)"},
           idParts.flatMap((part,i)=> i < idParts.length-1 ? [part+"_", el("wbr")] : [part])),
         el("td",{},areaBtnWrap),
-      ]));
-    }
+      ]);
+    };
     // min-width:0: on a phone a long ID wraps instead of pushing Delete off the edge.
-    areasCard.appendChild(el("div",{class:"table-scroll"},el("table",{class:"table",style:"min-width:0"},[
-      el("thead",{},el("tr",{},[el("th",{},t("Name")),el("th",{},t("Floor")),el("th",{},t("ID")),el("th",{},"")])),
-      tbody,
-    ])));
+    areasCard.appendChild(el("div",{class:"table-scroll"},DT.sortableTable({ el, id: "manage-areas", rows: haAreas, row: areaRow,
+      attrs: { class: "table", style: "min-width:0" }, defaultSort: { key: "name", dir: "asc" },
+      columns: [
+        { key: "name", label: t("Name"), get: a => a.name },
+        { key: "floor", label: t("Floor"), get: a => floorLabelOf(a) },
+        { key: "id", label: t("ID"), get: a => String(a.id) },
+        { key: "act", label: "" },
+      ] })));
   } else {
     areasCard.appendChild(el("div",{class:"muted",style:"font-size:12px"},t("No areas found.")));
   }
@@ -576,37 +576,35 @@ export function render(ctx){
       el("span",{class:"badge",style:"margin-left:4px"},tn(maps.length, "{n} map", "{n} maps")),
     ]));
     mapsCard.appendChild(el("div",{class:"muted",style:"font-size:12px;margin-bottom:10px"},t("Permanently delete uploaded floor plan images.")));
-    const tbody = el("tbody");
-    for(const m of maps){
+    // One row for each map, by name (views/data_table.js). Delete asks first (views/ask.js).
+    const mapRow = (m)=>{
       const mapBtnWrap = el("div",{style:"display:flex;gap:4px"});
       const makeMapDelBtn = ()=>{
         const b = el("button",{class:"btn tiny"+(disabled?" disabled":"")},t("Delete"));
         if(disabled) b.disabled = true;
-        b.addEventListener("click", ()=>{
+        b.addEventListener("click", async()=>{
+          if(!(await ask(ctx, { title: t("Delete map"), danger: true, yes: t("Delete"),
+              text: t("Delete the floor plan \"{name}\"? Its room shapes go with it.", { name: m.name || m.id }) }))) return;
           mapBtnWrap.innerHTML = "";
-          const yes = el("button",{class:"btn tiny",style:"background:#7f1d1d;border-color:#dc2626;white-space:nowrap"},t("Yes, delete"));
-          const no  = el("button",{class:"btn tiny"},t("No"));
-          yes.addEventListener("click", async()=>{
-            mapBtnWrap.innerHTML = "";
-            try { await ctx.actions.mapsDelete(m.id); ctx.toast(t("Map \"{name}\" deleted.", { name: m.name })); }
-            catch(e){ mapBtnWrap.appendChild(makeMapDelBtn()); ctx.toast(t("Failed: {why}", { why: ctx.helpers.errorText(e) }), true); }
-          });
-          no.addEventListener("click", ()=>{ mapBtnWrap.innerHTML = ""; mapBtnWrap.appendChild(makeMapDelBtn()); });
-          mapBtnWrap.appendChild(yes); mapBtnWrap.appendChild(no);
+          try { await ctx.actions.mapsDelete(m.id); ctx.toast(t("Map \"{name}\" deleted.", { name: m.name })); }
+          catch(e){ mapBtnWrap.appendChild(makeMapDelBtn()); ctx.toast(t("Failed: {why}", { why: ctx.helpers.errorText(e) }), true); }
         });
         return b;
       };
       mapBtnWrap.appendChild(makeMapDelBtn());
-      tbody.appendChild(el("tr",{},[
+      return el("tr",{},[
         el("td",{style:"font-weight:600"},m.name||m.id),
         el("td",{class:"muted",style:"font-size:11px"},m.image?.filename||""),
         el("td",{},mapBtnWrap),
-      ]));
-    }
-    mapsCard.appendChild(el("div",{class:"table-scroll"},el("table",{class:"table"},[
-      el("thead",{},el("tr",{},[el("th",{},t("Name")),el("th",{},t("File")),el("th",{},"")])),
-      tbody,
-    ])));
+      ]);
+    };
+    mapsCard.appendChild(el("div",{class:"table-scroll"},DT.sortableTable({ el, id: "manage-maps", rows: maps, row: mapRow,
+      defaultSort: { key: "name", dir: "asc" },
+      columns: [
+        { key: "name", label: t("Name"), get: m => m.name || m.id },
+        { key: "file", label: t("File"), get: m => (m.image && m.image.filename) || "" },
+        { key: "act", label: "" },
+      ] })));
     root.appendChild(mapsCard);
   }
 
@@ -689,8 +687,8 @@ export function render(ctx){
             if(disabled) btn.disabled = true;
             btn.addEventListener("click", () => {
               restoreWrap.innerHTML = "";
-              const dialog = el("div",{style:"padding:10px 12px;border:1px solid #1e4976;border-radius:8px;background:#0a1a2a;margin-top:6px"});
-              dialog.appendChild(el("div",{style:"font-weight:600;font-size:12px;margin-bottom:8px;color:#7dd3fc"},t("Choose items to restore:")));
+              const dialog = el("div",{style:"padding:10px 12px;border:1px solid var(--ps-navy-line);border-radius:8px;background:#0a1a2a;margin-top:6px"});
+              dialog.appendChild(el("div",{style:"font-weight:600;font-size:12px;margin-bottom:8px;color:var(--ps-text-sky)"},t("Choose items to restore:")));
               const checkboxes = [];
               const storeKeys = bk.store_keys || [];
               for(const sk of storeKeys){
@@ -745,7 +743,7 @@ export function render(ctx){
               dialog.appendChild(selRow);
               // Confirm / cancel
               const btnRow = el("div",{style:"display:flex;gap:8px;margin-top:10px"});
-              const confirmBtn = el("button",{class:"btn",style:"background:#1b4a2e;border-color:#52b788;font-size:12px"},t("Restore selected"));
+              const confirmBtn = el("button",{class:"btn",style:"background:#1b4a2e;border-color:var(--ps-accent-line);font-size:12px"},t("Restore selected"));
               confirmBtn.addEventListener("click", async()=>{
                 // Split selections: real store keys vs the synthetic __map_images__ key
                 const selected = checkboxes.filter(c=>c.checked).map(c=>c.value);
@@ -785,22 +783,17 @@ export function render(ctx){
           // Delete button
           const delWrap = el("div",{style:"display:flex;gap:8px;align-items:center"});
           const makeDelBtn = () => {
-            const btn = el("button",{class:"btn tiny",style:"color:#f87171;border-color:#7f1d1d"+(disabled?" ;opacity:0.4":"")}, t("Delete"));
+            const btn = el("button",{class:"btn tiny",style:"color:var(--ps-text-bad);border-color:var(--ps-bad-line)"+(disabled?" ;opacity:0.4":"")}, t("Delete"));
             if(disabled) btn.disabled = true;
-            btn.addEventListener("click", () => {
+            btn.addEventListener("click", async () => {
+              if(!(await ask(ctx, { title: t("Delete backup"), danger: true, yes: t("Delete"),
+                  text: t("Delete this backup? It cannot be restored afterwards.") }))) return;
               delWrap.innerHTML = "";
-              const yes = el("button",{class:"btn tiny",style:"background:#7f1d1d;border-color:#dc2626"},t("Yes, delete"));
-              const no = el("button",{class:"btn tiny"},t("No"));
-              yes.addEventListener("click", async()=>{
-                delWrap.innerHTML = "";
-                try {
-                  await ctx.actions.wsCall("padspan_ha/store_backup_delete", {backup_id: bk.id});
-                  ctx.toast(t("Backup deleted."));
-                  _renderBkList();
-                } catch(e){ ctx.toast(t("Delete failed: {why}", { why: ctx.helpers.errorText(e) }), true); delWrap.innerHTML=""; delWrap.appendChild(makeDelBtn()); }
-              });
-              no.addEventListener("click", ()=>{ delWrap.innerHTML=""; delWrap.appendChild(makeDelBtn()); });
-              delWrap.appendChild(yes); delWrap.appendChild(no);
+              try {
+                await ctx.actions.wsCall("padspan_ha/store_backup_delete", {backup_id: bk.id});
+                ctx.toast(t("Backup deleted."));
+                _renderBkList();
+              } catch(e){ ctx.toast(t("Delete failed: {why}", { why: ctx.helpers.errorText(e) }), true); delWrap.innerHTML=""; delWrap.appendChild(makeDelBtn()); }
             });
             return btn;
           };
@@ -811,7 +804,7 @@ export function render(ctx){
           bkListWrap.appendChild(bkRow);
         }
       } catch(e){
-        bkListWrap.appendChild(el("div",{style:"color:#f87171;font-size:12px"},t("Failed to load backups: {why}", { why: String(e) })));
+        bkListWrap.appendChild(el("div",{style:"color:var(--ps-text-bad);font-size:12px"},t("Failed to load backups: {why}", { why: String(e) })));
       }
     };
 
@@ -851,18 +844,15 @@ export function render(ctx){
   const reloadWrap = el("div",{style:"display:flex;gap:8px;align-items:center"});
   const makeReloadBtn = ()=>{
     const b = el("button",{class:"btn"},t("Reload PadSpan™ HA integration"));
-    b.addEventListener("click", ()=>{
-      reloadWrap.innerHTML = "";
-      const yes = el("button",{class:"btn",style:"background:#7f1d1d;border-color:#dc2626"},t("Yes, reload"));
-      const no  = el("button",{class:"btn inline"},t("Cancel"));
-      yes.addEventListener("click", async()=>{
+    b.addEventListener("click", async()=>{
+      if(!(await ask(ctx, { title: t("Reload integration"), yes: t("Yes, reload"),
+          text: t("Forces HA to reinitialize PadSpan™ HA without a full HA restart. Useful after config changes.") }))) return;
+      {
         reloadWrap.innerHTML = "";
         reloadWrap.appendChild(el("span",{class:"muted",style:"font-size:12px"},t("Reloading…")));
         try { const res = await ctx.actions.integrationReload(); ctx.toast(tn(res?.reloaded??0, "Integration reloaded ({n} entry).", "Integration reloaded ({n} entries).")); reloadWrap.innerHTML = ""; reloadWrap.appendChild(makeReloadBtn()); }
         catch(e){ ctx.toast(t("Reload failed: {why}", { why: ctx.helpers.errorText(e) }), true); reloadWrap.innerHTML = ""; reloadWrap.appendChild(makeReloadBtn()); }
-      });
-      no.addEventListener("click", ()=>{ reloadWrap.innerHTML = ""; reloadWrap.appendChild(makeReloadBtn()); });
-      reloadWrap.appendChild(yes); reloadWrap.appendChild(no);
+      }
     });
     return b;
   };
@@ -876,17 +866,11 @@ export function render(ctx){
   const resetColorsWrap = el("div",{style:"display:flex;gap:8px;align-items:center"});
   const makeResetColorsBtn = ()=>{
     const b = el("button",{class:"btn"},t("Reset room color settings"));
-    b.addEventListener("click", ()=>{
-      resetColorsWrap.innerHTML = "";
-      const yes = el("button",{class:"btn",style:"background:#7f1d1d;border-color:#dc2626"},t("Yes, reset colors"));
-      const no  = el("button",{class:"btn inline"},t("Cancel"));
-      yes.addEventListener("click", async()=>{
-        resetColorsWrap.innerHTML = ""; resetColorsWrap.appendChild(makeResetColorsBtn());
-        try { await ctx.actions.modelUpdate({room_meta:{}}); ctx.toast(t("Room color settings cleared.")); ctx.actions.renderRooms(); }
-        catch(e){ ctx.toast(t("Failed: {why}", { why: ctx.helpers.errorText(e) }), true); }
-      });
-      no.addEventListener("click", ()=>{ resetColorsWrap.innerHTML = ""; resetColorsWrap.appendChild(makeResetColorsBtn()); });
-      resetColorsWrap.appendChild(yes); resetColorsWrap.appendChild(no);
+    b.addEventListener("click", async()=>{
+      if(!(await ask(ctx, { title: t("Reset room colors"), danger: true, yes: t("Yes, reset colors"),
+          text: t("Clears all custom room color picks. Colors regenerate from room names.") }))) return;
+      try { await ctx.actions.modelUpdate({room_meta:{}}); ctx.toast(t("Room color settings cleared.")); ctx.actions.renderRooms(); }
+      catch(e){ ctx.toast(t("Failed: {why}", { why: ctx.helpers.errorText(e) }), true); }
     });
     return b;
   };
@@ -942,8 +926,8 @@ function _haBleReseedSection(ctx, el, settings){
   header.appendChild(el("span",{style:"font-size:10px;padding:2px 8px;border-radius:10px;border:1px solid #26c6da;color:#26c6da"},"HA 2026.4+"));
   card.appendChild(header);
 
-  card.appendChild(el("div",{style:"font-size:12px;color:#94a3b8;line-height:1.5;margin-bottom:10px"},
-    t("Enable this if Shelly BLE proxies or other passive Bluetooth relay scanners aren't showing RSSI values during calibration. This increases the BLE data reseed frequency from every 30 seconds to every 5 seconds, working around a deduplication change in HA 2026.4.")
+  card.appendChild(el("div",{style:"font-size:12px;color:var(--ps-muted);line-height:1.5;margin-bottom:10px"},
+    t("Enable this if Shelly BLE proxies or other passive Bluetooth relay receivers aren't showing RSSI values during calibration. This increases the BLE data reseed frequency from every 30 seconds to every 5 seconds, working around a deduplication change in HA 2026.4.")
   ));
 
   const go = el("button",{class:"btn inline","data-goto":"settings-receivers"},t("Open Settings"));
@@ -955,8 +939,8 @@ function _haBleReseedSection(ctx, el, settings){
     ctx.actions.renderRooms();
   });
   card.appendChild(el("div",{style:"display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px"},[
-    el("span",{style:"color:#e2e8f0"}, settings.aggressive_ble_reseed === true ? t("Aggressive BLE reseed is on.") : t("Aggressive BLE reseed is off.")),
-    el("span",{style:"color:#94a3b8"},t("Set it in Settings → Tracking → Receivers (Bluetooth refresh interval).")),
+    el("span",{style:"color:var(--ps-text)"}, settings.aggressive_ble_reseed === true ? t("Aggressive BLE reseed is on.") : t("Aggressive BLE reseed is off.")),
+    el("span",{style:"color:var(--ps-muted)"},t("Set it in Settings → Tracking → Receivers (Bluetooth refresh interval).")),
     // The Bluetooth refresh interval is receiver tuning, Advanced's: Basic
     // has no Tracking tab to open, so no button (views/focus.js).
     FOCUS.expertLinks(ctx.state) ? go : null,
@@ -964,7 +948,7 @@ function _haBleReseedSection(ctx, el, settings){
 
   if(settings.aggressive_ble_reseed){
     card.appendChild(el("div",{style:"font-size:11px;color:#26c6da;margin-top:6px"},
-      t("Active — reseeding from HA Bluetooth discovery every 5 seconds. This uses slightly more CPU but ensures Shelly and passive scanner data stays fresh.")
+      t("Active — reseeding from HA Bluetooth discovery every 5 seconds. This uses slightly more CPU but ensures Shelly and passive receiver data stays fresh.")
     ));
   }
 
@@ -975,13 +959,13 @@ function _haBleReseedSection(ctx, el, settings){
 function _haEntitiesIntro(el, helpBtn){
   return el("div",{class:"card",style:"border-color:#1b4a2e"},[
     el("div",{style:"display:flex;align-items:center;gap:8px"},[
-      el("div",{style:"font-weight:800;font-size:15px;color:#5eead4;margin-bottom:6px"},t("PadSpan HA — Entity Reference")),
+      el("div",{style:"font-weight:800;font-size:15px;color:var(--ps-text-teal);margin-bottom:6px"},t("PadSpan HA — Entity Reference")),
       helpBtn ? helpBtn("manage_entities") : null,
     ]),
-    el("div",{style:"font-size:13px;color:#94a3b8;line-height:1.6"},
+    el("div",{style:"font-size:13px;color:var(--ps-muted);line-height:1.6"},
       t("PadSpan creates up to four HA entities for every labelled BLE device. This reference documents each entity type, its state values, attributes, and provides ready-to-paste automation examples.")
     ),
-    el("div",{style:"font-size:12px;color:#64748b;margin-top:6px"},
+    el("div",{style:"font-size:12px;color:var(--ps-faint);margin-top:6px"},
       t("Tip: PadSpan's room_confidence and rssi_margin_confidence attributes let you build flicker-free automations that competing integrations cannot match.")
     ),
   ]);
@@ -1002,14 +986,14 @@ function _haEntityControls(ctx, el, settings){
   const types = [
     {key:"ha_entity_tracker_enabled", label:"device_tracker.{label}", desc:t("Person-linkable tracker (home/room state)")},
     {key:"ha_entity_area_enabled", label:"sensor.{label}_area", desc:t("Primary room sensor with confidence attributes")},
-    {key:"ha_entity_distance_enabled", label:"sensor.{label}_distance", desc:t("Distance to nearest scanner (metres)")},
-    {key:"ha_entity_scanner_distance_enabled", label:"sensor.{label}_distance_{scanner}", desc:t("Per-scanner distance for hyper-local triggers")},
+    {key:"ha_entity_distance_enabled", label:"sensor.{label}_distance", desc:t("Distance to nearest receiver (metres)")},
+    {key:"ha_entity_scanner_distance_enabled", label:"sensor.{label}_distance_{scanner}", desc:t("Per-receiver distance for hyper-local triggers")},
     {key:"ha_entity_occupancy_enabled", label:"sensor.padspan_occupancy_occupancy", desc:t("Building occupancy estimate (min/estimate/max) — requires integration reload")},
     {key:"subzones_enabled", label:"binary_sensor.padspan_{sub-zone}_occupied", desc:t("Sub-zones: a bed, couch or desk drawn with the Sub-zones tool in Mapping → Edit; each gets an occupied and a who sensor (off: they go unavailable)")},
   ];
 
   for(const typ of types){
-    const row = el("div",{style:"display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid #1b3526"});
+    const row = el("div",{style:"display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--ps-line)"});
     const chk = el("input",{type:"checkbox"});
     chk.checked = settings[typ.key] !== false;
     chk.addEventListener("change", async()=>{
@@ -1020,7 +1004,7 @@ function _haEntityControls(ctx, el, settings){
     });
     row.appendChild(chk);
     row.appendChild(el("div",{style:"flex:1"},[
-      el("div",{style:"font-family:monospace;font-size:12px;color:#5eead4"},typ.label),
+      el("div",{style:"font-family:monospace;font-size:12px;color:var(--ps-text-teal)"},typ.label),
       el("div",{class:"muted",style:"font-size:11px"},typ.desc),
     ]));
     card.appendChild(row);
@@ -1067,7 +1051,7 @@ function _haEntityAudit(ctx, el){
     const summary = el("div",{style:"display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px"});
     const _pill = (label, count, color) => el("div",{style:`display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:12px;border:1px solid ${color};font-size:11px`},[
       el("span",{style:`color:${color};font-weight:700`},String(count)),
-      el("span",{style:"color:#94a3b8"},label),
+      el("span",{style:"color:var(--ps-muted)"},label),
     ]);
     const bh = res.by_health || {};
     summary.appendChild(_pill(t("total"), res.total, "#5eead4"));
@@ -1083,7 +1067,7 @@ function _haEntityAudit(ctx, el){
     const bt = res.by_type || {};
     const typeBar = el("div",{style:"display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px"});
     const _typeColors = {tracker:"#8b5cf6", area:"#10b981", distance:"#f59e0b", scanner_distance:"#06b6d4"};
-    const _typeLabels = {tracker:"device_tracker", area:t("area sensor"), distance:t("distance sensor"), scanner_distance:t("scanner distance")};
+    const _typeLabels = {tracker:"device_tracker", area:t("area sensor"), distance:t("distance sensor"), scanner_distance:t("receiver distance")};
     for(const [ty, c] of Object.entries(bt)){
       typeBar.appendChild(el("div",{style:`font-size:10px;padding:2px 8px;border-radius:10px;border:1px solid ${_typeColors[ty]||"#64748b"};color:${_typeColors[ty]||"#64748b"}`},
         `${c} ${_typeLabels[ty]||ty}`
@@ -1100,29 +1084,12 @@ function _haEntityAudit(ctx, el){
       if(h === "unknown")     return {dot:"#94a3b8", label:t("Unknown")};
       return {dot:"#64748b", label:h};
     };
-    const _ago = (iso) => {
-      if(!iso) return "—";
-      const d = new Date(iso);
-      const sec = Math.floor((Date.now() - d.getTime()) / 1000);
-      if(sec < 0) return t("just now");
-      if(sec < 60) return t("{n}s ago", { n: sec });
-      if(sec < 3600) return t("{n}m ago", { n: Math.floor(sec/60) });
-      if(sec < 86400) return t("{n}h ago", { n: Math.floor(sec/3600) });
-      return t("{n}d ago", { n: Math.floor(sec/86400) });
-    };
+    // A problem first: the order a sort by health takes (views/data_table.js).
+    const _healthRank = { unavailable: 0, stale: 1, unknown: 2, good: 3, disabled: 4 };
+    // When it last changed, counting up (views/live_time.js); its own formatter wrote "{n}s ago" fixed (T0389).
+    const _changedMs = (iso) => { const v = iso ? Date.parse(iso) : NaN; return Number.isFinite(v) ? v : null; };
 
-    const thead = el("thead",{},el("tr",{},[
-      el("th",{style:"text-align:left"},t("Health")),
-      el("th",{style:"text-align:left"},t("Entity")),
-      el("th",{style:"text-align:left"},t("Type")),
-      el("th",{style:"text-align:left"},t("State")),
-      el("th",{style:"text-align:left"},t("Last Changed")),
-      el("th",{style:"text-align:left"},t("Used By")),
-      el("th",{style:"text-align:left"},t("Hint")),
-    ]));
-    const tbody = el("tbody");
-
-    for(const ent of entities){
+    const entityRow = (ent)=>{
       const hi = _healthIcon(ent.health);
 
       // Health dot + label
@@ -1133,8 +1100,8 @@ function _haEntityAudit(ctx, el){
 
       // Entity ID (monospace) + device label
       const idCell = el("td",{},[
-        el("div",{style:"font-family:monospace;font-size:11px;color:#5eead4;word-break:break-all"},ent.entity_id),
-        ent.device_label ? el("div",{style:"font-size:10px;color:#64748b"},ent.device_label) : null,
+        el("div",{style:"font-family:monospace;font-size:11px;color:var(--ps-text-teal);word-break:break-all"},ent.entity_id),
+        ent.device_label ? el("div",{style:"font-size:10px;color:var(--ps-faint)"},ent.device_label) : null,
       ].filter(Boolean));
 
       // Type badge
@@ -1146,19 +1113,19 @@ function _haEntityAudit(ctx, el){
       );
 
       // State
-      const stateStyle = ent.state === "not_home" ? "color:#f87171" :
-                         ent.state === "unavailable" ? "color:#64748b;font-style:italic" :
-                         ent.state === "unknown" ? "color:#94a3b8;font-style:italic" :
-                         "color:#e2e8f0";
+      const stateStyle = ent.state === "not_home" ? "color:var(--ps-text-bad)" :
+                         ent.state === "unavailable" ? "color:var(--ps-faint);font-style:italic" :
+                         ent.state === "unknown" ? "color:var(--ps-muted);font-style:italic" :
+                         "color:var(--ps-text)";
       const stateCell = el("td",{},[
         el("div",{style:`font-size:12px;font-weight:600;${stateStyle};max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap`},ent.state || "—"),
-        ent.room_confidence != null ? el("div",{style:"font-size:10px;color:#64748b"},t("conf: {pct}%", { pct: Math.round(ent.room_confidence * 100) })) : null,
+        ent.room_confidence != null ? el("div",{style:"font-size:10px;color:var(--ps-faint)"},t("conf: {pct}%", { pct: Math.round(ent.room_confidence * 100) })) : null,
       ].filter(Boolean));
 
       // Last changed
       const changedCell = el("td",{},[
-        el("div",{style:"font-size:11px;color:#94a3b8;white-space:nowrap"},_ago(ent.last_changed)),
-        ent.health === "stale" && ent.health_detail ? el("div",{style:"font-size:10px;color:#f59e0b"},ent.health_detail.replace(/— .*/,"")) : null,
+        el("div",{style:"font-size:11px;color:var(--ps-muted);white-space:nowrap"},LT.liveAge(_changedMs(ent.last_changed), t("{age} ago", { age: "{age}" }))),
+        ent.health === "stale" && ent.health_detail ? el("div",{style:"font-size:10px;color:var(--ps-text-amber)"},ent.health_detail.replace(/— .*/,"")) : null,
       ].filter(Boolean));
 
       // Used by automations/scripts
@@ -1166,30 +1133,42 @@ function _haEntityAudit(ctx, el){
       if(ent.automations.length){
         usedParts.push(el("div",{style:"font-size:10px;color:#8b5cf6"},tn(ent.automations.length, "{n} automation", "{n} automations")));
         for(const a of ent.automations.slice(0,2)){
-          usedParts.push(el("div",{style:"font-size:10px;color:#64748b;padding-left:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:160px"},a));
+          usedParts.push(el("div",{style:"font-size:10px;color:var(--ps-faint);padding-left:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:160px"},a));
         }
-        if(ent.automations.length > 2) usedParts.push(el("div",{style:"font-size:10px;color:#64748b;padding-left:6px"},t("+{n} more", { n: ent.automations.length-2 })));
+        if(ent.automations.length > 2) usedParts.push(el("div",{style:"font-size:10px;color:var(--ps-faint);padding-left:6px"},t("+{n} more", { n: ent.automations.length-2 })));
       }
       if(ent.scripts.length){
         usedParts.push(el("div",{style:"font-size:10px;color:#06b6d4"},tn(ent.scripts.length, "{n} script", "{n} scripts")));
       }
       if(!usedParts.length){
-        usedParts.push(el("div",{style:"font-size:10px;color:#64748b;font-style:italic"},t("unused")));
+        usedParts.push(el("div",{style:"font-size:10px;color:var(--ps-faint);font-style:italic"},t("unused")));
       }
       const usedCell = el("td",{},usedParts);
 
       // Suggestion hint
       const hintCell = el("td",{});
       if(ent.suggestion){
-        hintCell.appendChild(el("div",{style:"font-size:10px;color:#fbbf24;max-width:180px;line-height:1.3"},ent.suggestion));
+        hintCell.appendChild(el("div",{style:"font-size:10px;color:var(--ps-text-warn);max-width:180px;line-height:1.3"},ent.suggestion));
       }
 
-      tbody.appendChild(el("tr",{style:ent.health === "disabled" ? "opacity:0.45" : ""},[
+      return el("tr",{style:ent.health === "disabled" ? "opacity:0.45" : ""},[
         healthCell, idCell, typeCell, stateCell, changedCell, usedCell, hintCell,
-      ]));
-    }
+      ]);
+    };
 
-    const table = el("table",{class:"table",style:"font-size:12px"},[thead, tbody]);
+    // A problem first, then by entity (views/data_table.js).
+    const th = { style: "text-align:left" };
+    const table = DT.sortableTable({ el, id: "manage-entity-audit", rows: entities, row: entityRow,
+      attrs: { class: "table", style: "font-size:12px" }, defaultSort: { key: "health", dir: "asc" },
+      columns: [
+        { key: "health", label: t("Health"), get: e => (e.health in _healthRank ? _healthRank[e.health] : 5), type: "num", first: "asc", attrs: th },
+        { key: "entity", label: t("Entity"), get: e => e.entity_id, attrs: th },
+        { key: "type", label: t("Type"), get: e => _typeLabels[e.type] || e.type, attrs: th },
+        { key: "state", label: t("State"), get: e => e.state || "", attrs: th },
+        { key: "changed", label: t("Last Changed"), get: e => _changedMs(e.last_changed), type: "num", first: "desc", attrs: th },
+        { key: "used", label: t("Used By"), get: e => (e.automations || []).length + (e.scripts || []).length, type: "num", attrs: th },
+        { key: "hint", label: t("Hint"), attrs: th },
+      ] });
     const tableWrap = el("div",{style:"overflow-x:auto;max-height:500px;overflow-y:auto"});
     tableWrap.appendChild(table);
     body.appendChild(tableWrap);
@@ -1206,7 +1185,7 @@ function _haEntityAudit(ctx, el){
       insights.push({color:"#fbbf24", text:tn(unusedCount, "{n} entity is not used in any automation or script. Check the hints column for ideas.", "{n} entities are not used in any automation or script. Check the hints column for ideas.")});
     }
     if(staleCount > 0){
-      insights.push({color:"#f59e0b", text:tn(staleCount, "{n} entity hasn't changed state in 24+ hours — likely away or out of scanner range.", "{n} entities haven't changed state in 24+ hours — likely away or out of scanner range.")});
+      insights.push({color:"#f59e0b", text:tn(staleCount, "{n} entity hasn't changed state in 24+ hours — likely away or out of receiver range.", "{n} entities haven't changed state in 24+ hours — likely away or out of receiver range.")});
     }
     if(unavailCount > 0){
       insights.push({color:"#f87171", text:tn(unavailCount, "{n} entity is unavailable. Try reloading the integration from the Data tab.", "{n} entities are unavailable. Try reloading the integration from the Data tab.")});
@@ -1224,14 +1203,14 @@ function _haEntityAudit(ctx, el){
       const insightWrap = el("div",{style:"margin-top:10px;display:flex;flex-direction:column;gap:6px"});
       insightWrap.appendChild(el("div",{style:"font-weight:600;font-size:12px;margin-bottom:2px"},t("Tips")));
       for(const ins of insights){
-        insightWrap.appendChild(el("div",{style:`font-size:11px;color:${ins.color};padding:4px 8px;background:#0a150e;border:1px solid #1b3526;border-radius:6px;line-height:1.4`},ins.text));
+        insightWrap.appendChild(el("div",{style:`font-size:11px;color:${ins.color};padding:4px 8px;background:var(--ps-bg);border:1px solid var(--ps-line);border-radius:6px;line-height:1.4`},ins.text));
       }
       body.appendChild(insightWrap);
     }
 
   }).catch(err => {
     body.innerHTML = "";
-    body.appendChild(el("div",{style:"font-size:12px;color:#f87171;padding:8px 0"},
+    body.appendChild(el("div",{style:"font-size:12px;color:var(--ps-text-bad);padding:8px 0"},
       t("Failed to load entity data: {why}", { why: String(err?.message || err) })
     ));
   });
@@ -1247,7 +1226,7 @@ function _haEntityAudit(ctx, el){
  */
 function _haEntityLibrary(ctx, el){
   const wrap = el("div",{style:"display:flex;flex-direction:column;gap:12px"});
-  wrap.appendChild(el("div",{style:"font-weight:700;font-size:14px;color:#94a3b8;margin-bottom:2px"},t("Entity Type Library")));
+  wrap.appendChild(el("div",{style:"font-weight:700;font-size:14px;color:var(--ps-muted);margin-bottom:2px"},t("Entity Type Library")));
 
   // ── 1. device_tracker — person-linkable room tracker ────────────────────
   wrap.appendChild(_entityCard(el, {
@@ -1294,7 +1273,7 @@ function _haEntityLibrary(ctx, el){
       ["address", t("BLE MAC address")],
       ["rssi", t("Kalman-smoothed RSSI (dBm), null when away")],
       ["age_s", t("Seconds since last BLE advertisement")],
-      ["sources", t("List of scanner names currently hearing this device")],
+      ["sources", t("List of receiver names currently hearing this device")],
       ["home", t("Boolean — true when within away timeout")],
       ["ibeacon_uuid", t("iBeacon UUID (only for iBeacon devices)")],
       ["all_addresses", t("All MAC addresses seen for this device (rotating BLE)")],
@@ -1416,7 +1395,7 @@ content: >-
     id: "sensor.{label}_distance",
     badge: t("Proximity metre"),
     badgeColor: "#f59e0b",
-    state: t("Distance in metres to nearest scanner (float, e.g. 2.3). Unavailable when away."),
+    state: t("Distance in metres to nearest receiver (float, e.g. 2.3). Unavailable when away."),
     attrs: [
       ["rssi", t("Kalman-smoothed RSSI used for distance calculation")],
       ["tx_power", t("Advertised TX power (dBm) from the BLE device, if available")],
@@ -1444,7 +1423,7 @@ content: >-
       },
       {
         title: t("Occupant counter — people within 3 m"),
-        desc: t("Template sensor counting how many tracked people are within 3 metres of any scanner."),
+        desc: t("Template sensor counting how many tracked people are within 3 metres of any receiver."),
         yaml: `template:
   - sensor:
       - name: "Nearby people"
@@ -1465,19 +1444,19 @@ content: >-
   // ── 4. sensor._distance_{scanner} — per-scanner micro-zone distance ────
   wrap.appendChild(_entityCard(el, {
     id: "sensor.{label}_distance_{scanner}",
-    badge: t("Per-scanner hyper-local"),
+    badge: t("Per-receiver hyper-local"),
     badgeColor: "#06b6d4",
-    state: t("Distance in metres from this specific scanner to the device. Unavailable when not heard."),
+    state: t("Distance in metres from this specific receiver to the device. Unavailable when not heard."),
     attrs: [
       ["scanner", t("Name of the ESPresense / Bluetooth Proxy node")],
-      ["rssi", t("Kalman-smoothed RSSI from this specific scanner")],
-      ["age_s", t("Seconds since this scanner last heard the device")],
-      ["room", t("Current room assignment (from global scoring, not this scanner alone)")],
+      ["rssi", t("Kalman-smoothed RSSI from this specific receiver")],
+      ["age_s", t("Seconds since this receiver last heard the device")],
+      ["room", t("Current room assignment (from global scoring, not this receiver alone)")],
     ],
     examples: [
       {
         title: t("Bedside lamp — zone within a room"),
-        desc: t("Fire when you're within 1.2 m of the bedroom proxy. This creates a micro-zone inside a room — unique to per-scanner distance."),
+        desc: t("Fire when you're within 1.2 m of the bedroom proxy. This creates a micro-zone inside a room — unique to per-receiver distance."),
         yaml: `automation:
   - alias: "Bedside lamp on approach"
     trigger:
@@ -1503,11 +1482,11 @@ content: >-
           entity_id: light.bedside_lamp`,
       },
       {
-        title: t("Closest scanner template"),
-        desc: t("Template sensor that reports which scanner is nearest. Useful for room override logic or debugging."),
+        title: t("Closest receiver template"),
+        desc: t("Template sensor that reports which receiver is nearest. Useful for room override logic or debugging."),
         yaml: `template:
   - sensor:
-      - name: "Alice closest scanner"
+      - name: "Alice closest receiver"
         state: >-
           {% set ns = namespace(best='unknown', dist=999) %}
           {% for s in states.sensor
@@ -1535,27 +1514,21 @@ function _entityCard(el, cfg){
 
   // Header
   const header = el("div",{style:"display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap"});
-  header.appendChild(el("span",{style:"font-family:monospace;font-size:13px;font-weight:700;color:#5eead4"},cfg.id));
+  header.appendChild(el("span",{style:"font-family:monospace;font-size:13px;font-weight:700;color:var(--ps-text-teal)"},cfg.id));
   header.appendChild(el("span",{style:`font-size:10px;padding:2px 8px;border-radius:10px;border:1px solid ${cfg.badgeColor};color:${cfg.badgeColor}`},cfg.badge));
   card.appendChild(header);
 
   // State
   card.appendChild(el("div",{style:"margin-bottom:8px"},[
     el("div",{style:"font-weight:600;font-size:12px;margin-bottom:2px"},t("State")),
-    el("div",{style:"font-size:12px;color:#94a3b8"},cfg.state),
+    el("div",{style:"font-size:12px;color:var(--ps-muted)"},cfg.state),
   ]));
 
   // Attributes table
   if(cfg.attrs && cfg.attrs.length){
     card.appendChild(el("div",{style:"font-weight:600;font-size:12px;margin-bottom:4px"},t("Attributes")));
-    const tbody = el("tbody");
-    for(const [name, desc] of cfg.attrs){
-      tbody.appendChild(el("tr",{},[
-        el("td",{style:"font-family:monospace;font-size:11px;color:#5eead4;white-space:nowrap;padding-right:12px"},name),
-        el("td",{style:"font-size:11px;color:#94a3b8"},desc),
-      ]));
-    }
-    card.appendChild(el("table",{style:"width:100%;margin-bottom:10px;border-collapse:collapse"},[tbody]));
+    // A list of names and what each holds (views/data_table.js keyValue, T0389).
+    card.appendChild(DT.keyValue({ el, rows: cfg.attrs, attrs: { class: "table kv mono-keys" } }));
   }
 
   // Examples
@@ -1575,16 +1548,16 @@ function _entityCard(el, cfg){
  * Starts collapsed (arrow ▶); click toggles the code panel.
  */
 function _exampleBlock(el, ex){
-  const wrap = el("div",{style:"margin-bottom:8px;border:1px solid #1b3526;border-radius:8px;overflow:hidden"});
+  const wrap = el("div",{style:"margin-bottom:8px;border:1px solid var(--ps-line);border-radius:8px;overflow:hidden"});
 
   const expanded = {v: false};
   const codeWrap = el("div",{style:"display:none"});
 
-  const headerBtn = el("button",{style:"display:flex;align-items:center;gap:8px;width:100%;padding:8px 10px;background:#0a150e;border:none;cursor:pointer;text-align:left;color:#e2e8f0;font-size:12px"});
-  const arrow = el("span",{style:"color:#5eead4;font-size:10px;transition:transform 0.15s"},"▶");
+  const headerBtn = el("button",{style:"display:flex;align-items:center;gap:8px;width:100%;padding:8px 10px;background:var(--ps-bg);border:none;cursor:pointer;text-align:left;color:var(--ps-text);font-size:12px"});
+  const arrow = el("span",{style:"color:var(--ps-text-teal);font-size:10px;transition:transform 0.15s"},"▶");
   headerBtn.appendChild(arrow);
   headerBtn.appendChild(el("span",{style:"font-weight:600;flex:1"},ex.title));
-  headerBtn.appendChild(el("span",{style:"font-size:10px;color:#64748b;border:1px solid #2d4a38;padding:1px 6px;border-radius:8px"},"YAML"));
+  headerBtn.appendChild(el("span",{style:"font-size:10px;color:var(--ps-faint);border:1px solid var(--ps-sage-line);padding:1px 6px;border-radius:8px"},"YAML"));
 
   headerBtn.addEventListener("click",()=>{
     expanded.v = !expanded.v;
@@ -1594,16 +1567,16 @@ function _exampleBlock(el, ex){
   wrap.appendChild(headerBtn);
 
   if(ex.desc){
-    const descDiv = el("div",{style:"padding:4px 10px 6px 28px;font-size:11px;color:#64748b;background:#0a150e"});
+    const descDiv = el("div",{style:"padding:4px 10px 6px 28px;font-size:11px;color:var(--ps-faint);background:var(--ps-bg)"});
     descDiv.textContent = ex.desc;
     wrap.appendChild(descDiv);
   }
 
   const pre = document.createElement("pre");
-  pre.style.cssText = "margin:0;padding:10px 12px;font-size:11px;line-height:1.5;overflow-x:auto;background:#060d08;color:#a7f3d0;white-space:pre;";
+  pre.style.cssText = "margin:0;padding:10px 12px;font-size:11px;line-height:1.5;overflow-x:auto;background:#060d08;color:var(--ps-text-mint);white-space:pre;";
   pre.textContent = ex.yaml;
 
-  const copyBtn = el("button",{style:"position:absolute;top:4px;right:4px;background:#1b3526;border:1px solid #2d5a3e;color:#5eead4;font-size:10px;padding:2px 8px;border-radius:6px;cursor:pointer"},t("Copy"));
+  const copyBtn = el("button",{style:"position:absolute;top:4px;right:4px;background:var(--ps-rail);border:1px solid #2d5a3e;color:var(--ps-text-teal);font-size:10px;padding:2px 8px;border-radius:6px;cursor:pointer"},t("Copy"));
   copyBtn.addEventListener("click", async()=>{
     try { await navigator.clipboard.writeText(ex.yaml); copyBtn.textContent = t("Copied!"); } catch(e){
       try {
@@ -1631,18 +1604,18 @@ function _exampleBlock(el, ex){
  * to Node-RED or non-HA systems. Toggle persisted to settings store.
  */
 function _haMqttSection(ctx, el, settings){
-  const card = el("div",{class:"card",style:"border-color:#f59e0b"});
+  const card = el("div",{class:"card",style:"border-color:var(--ps-amber-line)"});
 
   const header = el("div",{style:"display:flex;align-items:center;gap:8px;margin-bottom:6px"});
   header.appendChild(el("span",{style:"font-weight:700;font-size:14px"},t("MQTT Publishing")));
-  header.appendChild(el("span",{style:"font-size:10px;padding:2px 8px;border-radius:10px;border:1px solid #f59e0b;color:#f59e0b"},t("Experimental")));
+  header.appendChild(el("span",{style:"font-size:10px;padding:2px 8px;border-radius:10px;border:1px solid var(--ps-amber-line);color:var(--ps-text-amber)"},t("Experimental")));
   card.appendChild(header);
 
-  card.appendChild(el("div",{style:"font-size:12px;color:#94a3b8;line-height:1.5;margin-bottom:10px"},
+  card.appendChild(el("div",{style:"font-size:12px;color:var(--ps-muted);line-height:1.5;margin-bottom:10px"},
     t("When enabled, PadSpan publishes device presence data to MQTT alongside HA entities. Useful for bridging to Node-RED, external dashboards, or non-HA systems.")
   ));
 
-  card.appendChild(el("div",{style:"font-size:11px;color:#64748b;margin-bottom:8px;padding:6px 8px;background:#1a1200;border:1px solid #3d2e00;border-radius:6px"},
+  card.appendChild(el("div",{style:"font-size:11px;color:var(--ps-faint);margin-bottom:8px;padding:6px 8px;background:#1a1200;border:1px solid #3d2e00;border-radius:6px"},
     t("Topics: padspan/devices/{label}/state • padspan/devices/{label}/area • padspan/devices/{label}/distance — Schema may change without notice.")
   ));
 
@@ -1660,7 +1633,7 @@ function _haMqttSection(ctx, el, settings){
   ]));
 
   if(settings.mqtt_publish_enabled){
-    card.appendChild(el("div",{style:"font-size:12px;color:#f59e0b;margin-bottom:8px"},t("MQTT publishing is active. Ensure MQTT integration is configured in HA.")));
+    card.appendChild(el("div",{style:"font-size:12px;color:var(--ps-text-amber);margin-bottom:8px"},t("MQTT publishing is active. Ensure MQTT integration is configured in HA.")));
     card.appendChild(_exampleBlock(el, {
       title: t("MQTT automation example"),
       desc: t("Trigger a Node-RED flow or external system when a device enters a room via MQTT."),
@@ -1696,15 +1669,15 @@ function _haTasmotaSection(ctx, el, settings){
     el("span",{style:"font-weight:700;font-size:14px"},"Tasmota BLE"),
     el("span",{style:"font-size:10px;padding:2px 8px;border-radius:10px;border:1px solid #8b5cf6;color:#8b5cf6"},t("Experimental")),
   ]));
-  card.appendChild(el("div",{style:"font-size:12px;color:#94a3b8;line-height:1.5;margin-bottom:10px"},
-    t("Use Tasmota devices on ESP32 (smart plugs, Sonoff switches) as Bluetooth scanners. PadSpan reads the device list each one publishes on {topic} over MQTT, and after a Tasmota restart it sends that device BLEDevices to start the list again. Requires HA's MQTT integration.", { topic: "tele/<topic>/BLE" })
+  card.appendChild(el("div",{style:"font-size:12px;color:var(--ps-muted);line-height:1.5;margin-bottom:10px"},
+    t("Use Tasmota devices on ESP32 (smart plugs, Sonoff switches) as Bluetooth receivers. PadSpan reads the device list each one publishes on {topic} over MQTT, and after a Tasmota restart it sends that device BLEDevices to start the list again. Requires HA's MQTT integration.", { topic: "tele/<topic>/BLE" })
   ));
   const chk = el("input",{type:"checkbox"});
   chk.checked = settings.tasmota_ble_enabled === true;
   chk.addEventListener("change", async()=>{
     try {
       await ctx.actions.settingsSet({tasmota_ble_enabled: chk.checked});
-      ctx.toast(chk.checked ? t("Tasmota BLE enabled — each device appears as a scanner when it next reports.") : t("Tasmota BLE disabled."));
+      ctx.toast(chk.checked ? t("Tasmota BLE enabled — each device appears as a receiver when it next reports.") : t("Tasmota BLE disabled."));
       ctx.actions.renderRooms();
     } catch(e){ ctx.toast(t("Failed: {why}", { why: ctx.helpers.errorText(e) }), true); chk.checked = !chk.checked; }
   });
@@ -1714,16 +1687,16 @@ function _haTasmotaSection(ctx, el, settings){
   // Tasmota's defaults are built for an occasional device list, not room
   // presence: a 300 s TelePeriod, a device kept listed 600 s after it was
   // last heard, and random addresses (phones, tags) filtered out.
-  card.appendChild(el("div",{style:"font-size:11px;color:#94a3b8;line-height:1.6;margin-top:8px"},[
+  card.appendChild(el("div",{style:"font-size:11px;color:var(--ps-muted);line-height:1.6;margin-top:8px"},[
     el("div",{},t("On each Tasmota, in its console:")),
-    el("div",{style:"font-family:monospace;color:#e2e8f0"},"TelePeriod 10"),
-    el("div",{style:"font-family:monospace;color:#e2e8f0"},"BLEMaxAge 30"),
-    el("div",{style:"font-family:monospace;color:#e2e8f0"},"BLEAddrFilter 1"),
+    el("div",{style:"font-family:monospace;color:var(--ps-text)"},"TelePeriod 10"),
+    el("div",{style:"font-family:monospace;color:var(--ps-text)"},"BLEMaxAge 30"),
+    el("div",{style:"font-family:monospace;color:var(--ps-text)"},"BLEAddrFilter 1"),
     el("div",{},t("Readings older than about 15 s don't count for rooms; a device that left stays listed for BLEMaxAge; and without BLEAddrFilter 1 phones and tags with random addresses are never reported.")),
   ]));
   if(settings.tasmota_ble_enabled){
-    card.appendChild(el("div",{style:"font-size:11px;color:#64748b;padding:6px 8px;margin-top:8px;background:#0f0a1a;border:1px solid #2d1b4e;border-radius:6px"},
-      t("Topics: tele/+/BLE \u2022 stat/+/BLE. Place each Tasmota scanner in its room (Mapping) like any other.")
+    card.appendChild(el("div",{style:"font-size:11px;color:var(--ps-faint);padding:6px 8px;margin-top:8px;background:#0f0a1a;border:1px solid #2d1b4e;border-radius:6px"},
+      t("Topics: tele/+/BLE \u2022 stat/+/BLE. Place each Tasmota receiver in its room (Mapping) like any other.")
     ));
   }
   return card;
@@ -1737,8 +1710,8 @@ function _haEspresenseSection(ctx, el, settings){
   header.appendChild(el("span",{style:"font-size:10px;padding:2px 8px;border-radius:10px;border:1px solid #8b5cf6;color:#8b5cf6"},t("Experimental")));
   card.appendChild(header);
 
-  card.appendChild(el("div",{style:"font-size:12px;color:#94a3b8;line-height:1.5;margin-bottom:10px"},
-    t("Subscribe to ESPresense MQTT topics to receive BLE scanner data. Enable this if your ESP32 nodes run ESPresense firmware and publish to MQTT. Requires HA's MQTT integration to be configured.")
+  card.appendChild(el("div",{style:"font-size:12px;color:var(--ps-muted);line-height:1.5;margin-bottom:10px"},
+    t("Subscribe to ESPresense MQTT topics to receive BLE receiver data. Enable this if your ESP32 nodes run ESPresense firmware and publish to MQTT. Requires HA's MQTT integration to be configured.")
   ));
 
   // Enable toggle
@@ -1747,7 +1720,7 @@ function _haEspresenseSection(ctx, el, settings){
   chk.addEventListener("change", async()=>{
     try {
       await ctx.actions.settingsSet({espresense_mqtt_enabled: chk.checked});
-      ctx.toast(chk.checked ? t("ESPresense MQTT enabled — scanners should appear within 10 seconds.") : t("ESPresense MQTT disabled."));
+      ctx.toast(chk.checked ? t("ESPresense MQTT enabled — receivers should appear within 10 seconds.") : t("ESPresense MQTT disabled."));
       ctx.actions.renderRooms();
     } catch(e){ ctx.toast(t("Failed: {why}", { why: ctx.helpers.errorText(e) }), true); chk.checked = !chk.checked; }
   });
@@ -1756,13 +1729,13 @@ function _haEspresenseSection(ctx, el, settings){
   ]));
 
   if(settings.espresense_mqtt_enabled){
-    card.appendChild(el("div",{style:"font-size:12px;color:#8b5cf6;margin-bottom:8px"},t("ESPresense MQTT is active. Your ESPresense nodes should appear as scanners in the Bluetooth and Overview views.")));
+    card.appendChild(el("div",{style:"font-size:12px;color:#8b5cf6;margin-bottom:8px"},t("ESPresense MQTT is active. Your ESPresense nodes should appear as receivers in the Bluetooth and Overview views.")));
 
     // Topic prefix
     const prefixRow = el("div",{style:"display:flex;align-items:center;gap:8px;margin-bottom:10px"});
-    prefixRow.appendChild(el("span",{style:"font-size:12px;color:#94a3b8;white-space:nowrap"},t("Topic prefix:")));
+    prefixRow.appendChild(el("span",{style:"font-size:12px;color:var(--ps-muted);white-space:nowrap"},t("Topic prefix:")));
     const prefixInput = el("input",{type:"text",value:settings.espresense_topic_prefix||"espresense",placeholder:"espresense"});
-    prefixInput.style.cssText = "background:#0a150e;border:1px solid #2d5a3d;border-radius:6px;color:#e2e8f0;padding:4px 8px;font-size:12px;width:180px;box-sizing:content-box";
+    prefixInput.style.cssText = "background:var(--ps-bg);border:1px solid var(--ps-fern-line);border-radius:6px;color:var(--ps-text);padding:4px 8px;font-size:12px;width:180px;box-sizing:content-box";
     const prefixSave = el("button",{class:"btn inline",style:"font-size:11px;padding:3px 10px"});
     prefixSave.textContent = t("Save");
     prefixSave.addEventListener("click", async()=>{
@@ -1782,7 +1755,7 @@ function _haEspresenseSection(ctx, el, settings){
     prefixRow.appendChild(prefixSave);
     card.appendChild(prefixRow);
 
-    card.appendChild(el("div",{style:"font-size:11px;color:#64748b;padding:6px 8px;background:#0f0a1a;border:1px solid #2d1b4e;border-radius:6px"},
+    card.appendChild(el("div",{style:"font-size:11px;color:var(--ps-faint);padding:6px 8px;background:#0f0a1a;border:1px solid #2d1b4e;border-radius:6px"},
       t("Topics: {list}", { list: (settings.espresense_topic_prefix||"espresense") + "/devices/# \u2022 " + (settings.espresense_topic_prefix||"espresense") + "/rooms/#" })
     ));
   }
@@ -1794,14 +1767,14 @@ function _haEspresenseSection(ctx, el, settings){
     el("span",{style:"font-size:10px;padding:2px 8px;border-radius:10px;border:1px solid #8b5cf6;color:#8b5cf6"},t("Experimental")),
     ctx.helpers.helpBtn("manage_espresense_import"),
   ]));
-  card.appendChild(el("div",{style:"font-size:11px;color:#94a3b8;line-height:1.5;margin-bottom:8px"},
-    t("Import floor layouts, room boundaries, and scanner/node positions from ESPresense Companion. Coordinates are in metres — PadSpan imports them directly into its room and receiver layout. This is a merge — existing PadSpan data is preserved.")
+  card.appendChild(el("div",{style:"font-size:11px;color:var(--ps-muted);line-height:1.5;margin-bottom:8px"},
+    t("Import floor layouts, room boundaries, and receiver/node positions from ESPresense Companion. Coordinates are in metres — PadSpan imports them directly into its room and receiver layout. This is a merge — existing PadSpan data is preserved.")
   ));
 
   const urlRow = el("div",{style:"display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap"});
-  urlRow.appendChild(el("span",{style:"font-size:12px;color:#94a3b8;white-space:nowrap"}, t("Companion URL:")));
+  urlRow.appendChild(el("span",{style:"font-size:12px;color:var(--ps-muted);white-space:nowrap"}, t("Companion URL:")));
   const urlInput = el("input",{type:"text",value:settings.espresense_companion_url||"",placeholder:"http://espresense:8267"});
-  urlInput.style.cssText = "background:#0a150e;border:1px solid #2d5a3d;border-radius:6px;color:#e2e8f0;padding:4px 8px;font-size:12px;width:240px;box-sizing:content-box";
+  urlInput.style.cssText = "background:var(--ps-bg);border:1px solid var(--ps-fern-line);border-radius:6px;color:var(--ps-text);padding:4px 8px;font-size:12px;width:240px;box-sizing:content-box";
   const urlSave = el("button",{class:"btn inline",style:"font-size:11px;padding:3px 10px"});
   urlSave.textContent = t("Save URL");
   urlSave.addEventListener("click", async()=>{
@@ -1819,7 +1792,7 @@ function _haEspresenseSection(ctx, el, settings){
   card.appendChild(urlRow);
 
   // Import button (only enabled when URL is configured)
-  const importStatus = el("div",{style:"font-size:11px;color:#94a3b8;margin-top:6px"});
+  const importStatus = el("div",{style:"font-size:11px;color:var(--ps-muted);margin-top:6px"});
   const importBtn = el("button",{class:"btn inline",style:"font-size:12px;padding:4px 14px;border-color:#8b5cf6;color:#a78bfa"});
   importBtn.textContent = t("\u2B07 Import Now");
   if(!settings.espresense_companion_url){
@@ -1833,7 +1806,7 @@ function _haEspresenseSection(ctx, el, settings){
     try {
       const r = await ctx.actions.wsCall("padspan_ha/espresense_companion_import", {});
       importStatus.style.color = "#52b788";
-      importStatus.textContent = "\u2714 " + t("Imported: {floors} floors, {rooms} rooms, {scanners} scanners", { floors: r.floors||0, rooms: r.rooms||0, scanners: r.scanners||0 })
+      importStatus.textContent = "\u2714 " + t("Imported: {floors} floors, {rooms} rooms, {scanners} receivers", { floors: r.floors||0, rooms: r.rooms||0, scanners: r.scanners||0 })
         + (r.skipped ? " " + t("({n} skipped)", { n: r.skipped }) : "");
       ctx.toast(t("ESPresense Companion import complete!"));
     } catch(e){
@@ -1866,7 +1839,7 @@ function _history(ctx, el){
     else { ctx.state.view = "history"; ctx.actions.renderRooms(); }
   };
   return el("div",{class:"card","data-manage-history":"",style:"display:flex;align-items:center;gap:10px;flex-wrap:wrap"},[
-    el("span",{style:"font-size:13px;color:#cbd5e1"},
+    el("span",{style:"font-size:13px;color:var(--ps-text-soft)"},
       t("The saved room changes (who moved from which room to which, and when) are on the History screen, under Movement.")),
     el("button",{class:"btn inline","data-goto":"history-movement",onclick:open},t("Open History")),
   ]);
@@ -1894,9 +1867,9 @@ function _events(ctx, el){
     wrap.appendChild(_buildNotifications(ctx, el));
   } catch(e) {
     console.error("_buildNotifications crashed:", e);
-    wrap.appendChild(el("div",{class:"card",style:"border-color:#7f1d1d"},[
-      el("div",{style:"font-weight:700;color:#fca5a5"},t("Email Notifications — Error")),
-      el("div",{style:"font-size:11px;color:#f87171;font-family:monospace;word-break:break-all;margin-top:4px"}, String(e?.message || e)),
+    wrap.appendChild(el("div",{class:"card",style:"border-color:var(--ps-bad-line)"},[
+      el("div",{style:"font-weight:700;color:var(--ps-text-rose)"},t("Email Notifications — Error")),
+      el("div",{style:"font-size:11px;color:var(--ps-text-bad);font-family:monospace;word-break:break-all;margin-top:4px"}, String(e?.message || e)),
     ]));
   }
 
@@ -1906,7 +1879,7 @@ function _events(ctx, el){
     else { ctx.state.view = "history"; ctx.actions.renderRooms(); }
   };
   wrap.appendChild(el("div",{class:"card","data-manage-events-history":"",style:"display:flex;align-items:center;gap:10px;flex-wrap:wrap"},[
-    el("span",{style:"font-size:13px;color:#cbd5e1"},
+    el("span",{style:"font-size:13px;color:var(--ps-text-soft)"},
       t("The room changes of your devices (who moved from which room to which, and when) are on the History screen, under Movement.")),
     el("button",{class:"btn inline","data-goto":"history-movement",onclick:openHistory},t("Open History")),
   ]));
@@ -2011,8 +1984,8 @@ function _buildNotifications(ctx, el){
     el("div",{style:"font-weight:700;font-size:14px"},t("Saved Alerts")),
     ctx.helpers.helpBtn ? ctx.helpers.helpBtn("manage_events") : null,
     activeCount > 0
-      ? el("span",{class:"badge",style:"margin-left:8px;border-color:#52b788;color:#52b788"},tn(activeCount, "{n} active", "{n} active"))
-      : el("span",{class:"badge",style:"margin-left:8px;border-color:#64748b;color:#64748b"},t("none active")),
+      ? el("span",{class:"badge",style:"margin-left:8px;border-color:var(--ps-accent-line);color:var(--ps-text-accent)"},tn(activeCount, "{n} active", "{n} active"))
+      : el("span",{class:"badge",style:"margin-left:8px;border-color:#64748b;color:var(--ps-faint)"},t("none active")),
   ]));
   savedCard.appendChild(el("div",{class:"muted",style:"font-size:12px;margin-bottom:10px"},
     t("All saved email alert configurations. Alerts fire when a device changes rooms (via HA notify service).")
@@ -2023,26 +1996,23 @@ function _buildNotifications(ctx, el){
       t("No alerts configured yet. Tag a device on the Devices screen, then set up alerts below or in the Follow tab.")
     ));
   } else {
-    const thead = el("thead",{},el("tr",{},[
-      el("th",{},t("Device")),
-      el("th",{},t("Email")),
-      el("th",{},t("Service")),
-      el("th",{},t("Rooms")),
-      el("th",{},t("Status")),
-      el("th",{style:"width:50px"},""),
-    ]));
-    const tbody = el("tbody");
-    for(const [addr, cfg] of savedEntries){
-      // Try to find a friendly name from live objects
+    // A device's one name (device_name.js nameOfKey), as every other list names it. Its own lookup read
+    // user_label or name and could show an address where a Home Assistant name exists (T0389).
+    const labelOf = (addr)=>{
       const obj = allObjects.find(o => (o.address||o.entity_id||"") === addr);
-      const label = (obj && (obj.user_label || obj.name)) || addr;
+      return nameOfKey(ctx, addr, obj && (obj.user_label || obj.name));
+    };
+    // One row for each alert, by device name (views/data_table.js).
+    const alertRow = ([addr, cfg])=>{
+      const label = labelOf(addr);
       const svc = cfg.notify_service || "default";
       const rooms = (cfg.watch_rooms && cfg.watch_rooms.length) ? cfg.watch_rooms.join(", ") : "all";
       const active = cfg.on_room_change;
 
-      const delBtn = el("button",{class:"btn tiny",style:"color:#ef5350;border-color:#7f1d1d;padding:2px 8px;font-size:11px"}, t("Delete"));
+      const delBtn = el("button",{class:"btn tiny",style:"color:#ef5350;border-color:var(--ps-bad-line);padding:2px 8px;font-size:11px"}, t("Delete"));
       delBtn.addEventListener("click", async ()=>{
-        if(!confirm(t("Delete alert for \"{name}\"?", { name: label }))) return;
+        if(!(await ask(ctx, { title: t("Delete alert"), danger: true, yes: t("Delete"),
+            text: t("Delete alert for \"{name}\"?", { name: label }) }))) return;
         delBtn.disabled = true; delBtn.textContent = "...";
         try {
           await ctx.actions.followAlertDelete(addr);
@@ -2054,20 +2024,29 @@ function _buildNotifications(ctx, el){
         }
       });
 
-      tbody.appendChild(el("tr",{},[
+      return el("tr",{},[
         el("td",{style:"font-weight:600;font-size:12px;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"},label),
         el("td",{style:"font-size:11px;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:monospace"},cfg.email || "—"),
         el("td",{class:"muted",style:"font-size:11px"},svc),
         el("td",{class:"muted",style:"font-size:11px;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"},rooms),
         el("td",{},
           active
-            ? el("span",{style:"color:#52b788;font-size:11px;font-weight:600"},t("Active"))
-            : el("span",{style:"color:#64748b;font-size:11px"},t("Off"))
+            ? el("span",{style:"color:var(--ps-text-accent);font-size:11px;font-weight:600"},t("Active"))
+            : el("span",{style:"color:var(--ps-faint);font-size:11px"},t("Off"))
         ),
         el("td",{},[delBtn]),
-      ]));
-    }
-    savedCard.appendChild(el("table",{class:"table"},[thead, tbody]));
+      ]);
+    };
+    savedCard.appendChild(DT.sortableTable({ el, id: "manage-alerts", rows: savedEntries, row: alertRow,
+      defaultSort: { key: "device", dir: "asc" },
+      columns: [
+        { key: "device", label: t("Device"), get: ([addr]) => labelOf(addr) },
+        { key: "email", label: t("Email"), get: ([, cfg]) => cfg.email || "" },
+        { key: "service", label: t("Service"), get: ([, cfg]) => cfg.notify_service || "default" },
+        { key: "rooms", label: t("Rooms") },
+        { key: "status", label: t("Status"), get: ([, cfg]) => (cfg.on_room_change ? 0 : 1), type: "num", first: "asc" },
+        { key: "act", label: "", attrs: { style: "width:50px" } },
+      ] }));
   }
   wrap.appendChild(savedCard);
 
@@ -2100,7 +2079,7 @@ function _buildNotifications(ctx, el){
   ));
 
   if(disabled){
-    editCard.appendChild(el("div",{style:"font-size:12px;color:#fbbf24;margin-bottom:10px"},
+    editCard.appendChild(el("div",{style:"font-size:12px;color:var(--ps-text-warn);margin-bottom:10px"},
       t("Switch to Live mode to configure and save alert settings.")
     ));
   }
@@ -2113,21 +2092,21 @@ function _buildNotifications(ctx, el){
     ctx.actions.renderRooms();
   });
   if(_svcList.length === 0){
-    editCard.appendChild(el("div",{style:"background:#1a0a0a;border:1px solid #7f1d1d;border-radius:8px;padding:12px 14px;margin-bottom:12px"},[
+    editCard.appendChild(el("div",{style:"background:#1a0a0a;border:1px solid var(--ps-bad-line);border-radius:8px;padding:12px 14px;margin-bottom:12px"},[
       el("div",{style:"display:flex;align-items:center;gap:8px;margin-bottom:4px"},[
-        el("div",{style:"font-weight:700;font-size:13px;color:#fca5a5"},t("No notification services found")),
+        el("div",{style:"font-weight:700;font-size:13px;color:var(--ps-text-rose)"},t("No notification services found")),
         refreshBtn,
       ]),
-      el("div",{style:"font-size:12px;color:#fca5a5;line-height:1.5"},
+      el("div",{style:"font-size:12px;color:var(--ps-text-rose);line-height:1.5"},
         t("PadSpan sends alerts via Home Assistant's notify integration. You need to set up a notification provider first:")
       ),
-      el("div",{style:"font-size:11px;color:#94a3b8;margin-top:6px;line-height:1.6;padding-left:10px"},
+      el("div",{style:"font-size:11px;color:var(--ps-muted);margin-top:6px;line-height:1.6;padding-left:10px"},
         t("1. Go to HA Settings → Devices & Services → Add Integration\n2. Search for your notification provider (e.g. SMTP, Mobile App, Pushover, Telegram)\n3. Configure it with your email/credentials\n4. Restart HA, then click Refresh Services above")
       ),
     ]));
   } else {
     editCard.appendChild(el("div",{style:"display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap"},[
-      el("span",{class:"badge",style:"border-color:#52b788;color:#52b788"},tn(_svcList.length, "{n} service found", "{n} services found")),
+      el("span",{class:"badge",style:"border-color:var(--ps-accent-line);color:var(--ps-text-accent)"},tn(_svcList.length, "{n} service found", "{n} services found")),
       el("span",{class:"muted",style:"font-size:10px"}, _svcList.join(", ")),
       refreshBtn,
     ]));
@@ -2147,20 +2126,20 @@ function _buildNotifications(ctx, el){
   for(const obj of trackable){
     const addr = obj.address || obj.entity_id || "";
     if(!addr) continue;
-    const name = obj.user_label || obj.name || addr;
+    const name = nameOfKey(ctx, addr, obj.user_label || obj.name);
     const cfg = configs[addr] || {on_room_change: true};
     if(!configs[addr]) configs[addr] = cfg;
     const isActive = !!(cfg.on_room_change && cfg.email);
 
-    const row = el("div",{style:"padding:10px 12px;border:1px solid " + (isActive ? "#1b4a2e" : "#1b3526") + ";border-radius:8px;background:#0a150e"});
+    const row = el("div",{style:"padding:10px 12px;border:1px solid " + (isActive ? "#1b4a2e" : "#1b3526") + ";border-radius:8px;background:var(--ps-bg)"});
 
     // Header row: name + status
     row.appendChild(el("div",{style:"display:flex;align-items:center;gap:8px;margin-bottom:8px"},[
-      el("span",{style:"font-weight:600;font-size:13px;color:#5eead4"},name),
+      el("span",{style:"font-weight:600;font-size:13px;color:var(--ps-text-teal)"},name),
       el("span",{class:"muted",style:"font-size:10px;font-family:monospace"},addr),
       isActive
-        ? el("span",{class:"badge",style:"margin-left:auto;border-color:#52b788;color:#52b788;font-size:10px"},t("Active"))
-        : el("span",{class:"badge",style:"margin-left:auto;border-color:#64748b;color:#64748b;font-size:10px"},t("Off")),
+        ? el("span",{class:"badge",style:"margin-left:auto;border-color:var(--ps-accent-line);color:var(--ps-text-accent);font-size:10px"},t("Active"))
+        : el("span",{class:"badge",style:"margin-left:auto;border-color:#64748b;color:var(--ps-faint);font-size:10px"},t("Off")),
     ]));
 
     // Email + service row
@@ -2246,7 +2225,7 @@ function _buildNotifications(ctx, el){
 
     // Save + Test
     const saveStatus = el("span",{class:"muted",style:"font-size:11px;max-width:300px;line-height:1.3"});
-    const saveBtn = el("button",{class:"btn"+(disabled?" disabled":""),style:"background:#1b4a2e;border-color:#52b788;font-weight:700"}, t("Save Alert"));
+    const saveBtn = el("button",{class:"btn"+(disabled?" disabled":""),style:"background:#1b4a2e;border-color:var(--ps-accent-line);font-weight:700"}, t("Save Alert"));
     if(disabled) saveBtn.disabled = true;
     saveBtn.addEventListener("click", async () => {
       if(disabled){ saveStatus.textContent = t("Live mode required."); saveStatus.style.color = "#fbbf24"; return; }
@@ -2378,7 +2357,7 @@ function _logs(ctx, el) {
     return wrap;
   }
 
-  const logList = el("div", { style: "display:flex;flex-direction:column;gap:1px;font-family:monospace;font-size:11px;max-height:70vh;overflow-y:auto;background:#0a150e;border:1px solid #1b3526;border-radius:8px;padding:4px" });
+  const logList = el("div", { style: "display:flex;flex-direction:column;gap:1px;font-family:monospace;font-size:11px;max-height:70vh;overflow-y:auto;background:var(--ps-bg);border:1px solid var(--ps-line);border-radius:8px;padding:4px" });
 
   for (const e of entries) {
     const ts = e.ts ? new Date(e.ts * 1000) : null;
@@ -2388,10 +2367,10 @@ function _logs(ctx, el) {
     const bgColor = e.level === "ERROR" || e.level === "CRITICAL" ? "rgba(248,113,113,.08)" : e.level === "WARNING" ? "rgba(251,191,36,.05)" : "transparent";
 
     const row = el("div", { style: `display:flex;gap:8px;padding:3px 6px;background:${bgColor};border-radius:3px;align-items:flex-start` }, [
-      el("span", { style: "color:#64748b;white-space:nowrap;min-width:68px" }, timeStr),
+      el("span", { style: "color:var(--ps-faint);white-space:nowrap;min-width:68px" }, timeStr),
       el("span", { style: `color:${color};font-weight:700;min-width:56px` }, e.level),
-      el("span", { style: "color:#64748b;min-width:90px;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap", title: e.logger || "" }, e.logger || ""),
-      el("span", { style: "color:#e2e8f0;word-break:break-word;flex:1" }, e.message || ""),
+      el("span", { style: "color:var(--ps-faint);min-width:90px;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap", title: e.logger || "" }, e.logger || ""),
+      el("span", { style: "color:var(--ps-text);word-break:break-word;flex:1" }, e.message || ""),
     ]);
     row.title = `${dateStr} ${timeStr} [${e.level}] ${e.logger}: ${e.message}`;
     logList.appendChild(row);
@@ -2423,10 +2402,10 @@ function _beaconChars(ctx, el){
 
   // Header
   wrap.appendChild(el("div",{style:"display:flex;align-items:center;gap:8px"},[
-    el("div",{style:"font-weight:700;font-size:16px;color:#e2e8f0;margin-bottom:8px"}, t("Beacon Signal Profiles")),
+    el("div",{style:"font-weight:700;font-size:16px;color:var(--ps-text);margin-bottom:8px"}, t("Beacon Signal Profiles")),
     ctx.helpers.helpBtn ? ctx.helpers.helpBtn("manage_beacon_chars") : null,
   ]));
-  wrap.appendChild(el("div",{style:"font-size:12px;color:#94a3b8;margin-bottom:12px;line-height:1.5"},
+  wrap.appendChild(el("div",{style:"font-size:12px;color:var(--ps-muted);margin-bottom:12px;line-height:1.5"},
     t("Per-beacon signal characteristics computed from calibration data, grouped by model (iBeacon UUID prefix, manufacturer, BLE name). A report: it shows how each beacon reads, and nothing here changes positioning.")));
 
   // ── Master toggle ──
@@ -2436,7 +2415,7 @@ function _beaconChars(ctx, el){
   // Show/hide only: nothing in the backend reads beacon_profiling_enabled for
   // positioning (it said "model defaults applied" / "raw calibration data
   // only" — neither was true).
-  toggleRow.appendChild(el("div",{style:"font-weight:700;font-size:13px;color:#e2e8f0;flex:1"},
+  toggleRow.appendChild(el("div",{style:"font-weight:700;font-size:13px;color:var(--ps-text);flex:1"},
     t("Beacon profiles")));
   const masterBtn = el("button",{
     style:`font-size:12px;padding:4px 14px;border-radius:4px;cursor:pointer;font-weight:700;border:1px solid ${masterEnabled?"#16a34a":"#dc2626"};background:${masterEnabled?"#052e16":"#3d0c0c"};color:${masterEnabled?"#4ade80":"#fca5a5"}`,
@@ -2451,13 +2430,13 @@ function _beaconChars(ctx, el){
     });
   });
   toggleRow.appendChild(masterBtn);
-  toggleRow.appendChild(el("div",{style:"font-size:11px;color:#94a3b8"},
+  toggleRow.appendChild(el("div",{style:"font-size:11px;color:var(--ps-muted)"},
     masterEnabled ? t("Showing the signal profile report")
                   : t("The report is hidden")));
   wrap.appendChild(toggleRow);
 
   if (!masterEnabled) {
-    wrap.appendChild(el("div",{style:"color:#94a3b8;font-size:13px;padding:20px;text-align:center"},
+    wrap.appendChild(el("div",{style:"color:var(--ps-muted);font-size:13px;padding:20px;text-align:center"},
       t("Show beacon profiles above to see the report.")));
     return wrap;
   }
@@ -2504,17 +2483,17 @@ function _beaconChars(ctx, el){
   // Auto-fetch on first render
   if (!ctx.state._bcProfiles && !ctx.state._bcLoading) {
     setTimeout(refresh, 50);
-    wrap.appendChild(el("div",{style:"color:#94a3b8;font-size:13px;padding:20px"},t("Loading profiles…")));
+    wrap.appendChild(el("div",{style:"color:var(--ps-muted);font-size:13px;padding:20px"},t("Loading profiles…")));
     return wrap;
   }
   if (ctx.state._bcLoading) {
-    wrap.appendChild(el("div",{style:"color:#94a3b8;font-size:13px;padding:20px"},t("Loading…")));
+    wrap.appendChild(el("div",{style:"color:var(--ps-muted);font-size:13px;padding:20px"},t("Loading…")));
     return wrap;
   }
 
   const profiles = ctx.state._bcProfiles;
   if (!profiles || !profiles.beacons || profiles.beacons.length === 0) {
-    wrap.appendChild(el("div",{style:"color:#94a3b8;font-size:13px;padding:20px"},
+    wrap.appendChild(el("div",{style:"color:var(--ps-muted);font-size:13px;padding:20px"},
       t("No beacon calibration data yet. Use Beacon Tune or Calibration Guide to collect data.")));
     return wrap;
   }
@@ -2550,32 +2529,26 @@ function _beaconChars(ctx, el){
 
     // Model header
     const hdr = el("div",{style:"display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"});
-    hdr.appendChild(el("div",{style:"font-weight:700;font-size:14px;color:#60a5fa"}, mk));
-    hdr.appendChild(el("div",{style:"font-size:11px;color:#94a3b8"},
+    hdr.appendChild(el("div",{style:"font-weight:700;font-size:14px;color:var(--ps-text-blue)"}, mk));
+    hdr.appendChild(el("div",{style:"font-size:11px;color:var(--ps-muted)"},
       tn(group.length, "{n} beacon", "{n} beacons") + " · " + t("{n} cal points", { n: mData.total_cal_points||0 })));
     card.appendChild(hdr);
 
     // Model defaults row
-    const defaults = el("div",{style:"display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:#cbd5e1;margin-bottom:10px;padding:6px 8px;background:rgba(59,130,246,.06);border-radius:6px"});
+    const defaults = el("div",{style:"display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--ps-text-soft);margin-bottom:10px;padding:6px 8px;background:rgba(59,130,246,.06);border-radius:6px"});
     if (mData.default_avg_rssi != null) defaults.appendChild(el("span",{},t("Avg RSSI: {v} dBm", { v: mData.default_avg_rssi })));
     if (mData.default_avg_std != null) defaults.appendChild(el("span",{},t("Variance: ±{v}", { v: mData.default_avg_std })));
-    if (mData.default_scanner_reach != null) defaults.appendChild(el("span",{},t("Reach: {v} scanners", { v: mData.default_scanner_reach })));
-    if (mData.default_multi_radio_pct != null) defaults.appendChild(el("span",{},t("Multi-radio: {v}%", { v: Math.round(mData.default_multi_radio_pct*100) })));
+    if (mData.default_scanner_reach != null) defaults.appendChild(el("span",{},t("Reach: {v} receivers", { v: mData.default_scanner_reach })));
+    if (mData.default_multi_radio_pct != null) defaults.appendChild(el("span",{},t("Multi-receiver: {v}%", { v: Math.round(mData.default_multi_radio_pct*100) })));
     if (mData.default_tx_power != null) defaults.appendChild(el("span",{},t("TX Power: {v} dBm", { v: mData.default_tx_power })));
     card.appendChild(defaults);
 
-    // Per-beacon table
-    const tbl = el("table",{style:"width:100%;border-collapse:collapse;font-size:11px"});
-    const thead = el("tr",{style:"color:#94a3b8;text-align:left;border-bottom:1px solid #2d4a38"});
-    for (const h of [t("Beacon"),t("Points"),t("Scanners"),t("Avg Reach"),t("Multi%"),t("Avg RSSI"),t("Variance"),t("Cells"),t("Group")]) {
-      thead.appendChild(el("th",{style:"padding:4px 6px;font-weight:600"},h));
-    }
-    tbl.appendChild(thead);
-
-    for (const b of group) {
-      const tr = el("tr",{style:"border-bottom:1px solid #1b3526"});
-      const lbl = b.label || b.device_id.substring(0,16);
-      tr.appendChild(el("td",{style:"padding:4px 6px;color:#e2e8f0;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap",title:b.device_id},lbl));
+    // Per-beacon table: the most calibration points first (views/data_table.js). Each beacon by its one name
+    // (device_name.js nameOfKey), whole: it was its label or its id cut to 16 characters (T0389).
+    const beaconName = (b) => nameOfKey(ctx, b.device_id, b.label);
+    const beaconRow = (b) => {
+      const tr = el("tr",{style:"border-bottom:1px solid var(--ps-line)"});
+      tr.appendChild(el("td",{style:"padding:4px 6px;color:var(--ps-text)",title:b.device_id},beaconName(b)));
       tr.appendChild(el("td",{style:"padding:4px 6px"},String(b.cal_points)));
       tr.appendChild(el("td",{style:"padding:4px 6px"},String(b.scanners_total)));
       tr.appendChild(el("td",{style:"padding:4px 6px"},String(b.avg_scanner_reach)));
@@ -2608,7 +2581,7 @@ function _beaconChars(ctx, el){
       if (group.length > 1 || isOverridden) {
         if (!isOverridden) {
           const ungroupBtn = el("button",{
-            style:"font-size:10px;padding:2px 6px;border-radius:3px;cursor:pointer;border:1px solid #f59e0b;background:#451a03;color:#fcd34d",
+            style:"font-size:10px;padding:2px 6px;border-radius:3px;cursor:pointer;border:1px solid var(--ps-amber-line);background:#451a03;color:#fcd34d",
           },t("Ungroup"));
           ungroupBtn.title = t("Show this beacon on its own row (the report only)");
           ungroupBtn.addEventListener("click", () => {
@@ -2631,20 +2604,34 @@ function _beaconChars(ctx, el){
         }
       }
       tr.appendChild(grpTd);
-      tbl.appendChild(tr);
-    }
-    card.appendChild(tbl);
+      return tr;
+    };
+    const _n = (v) => (v === null || v === undefined ? null : Number(v));
+    const bTh = { style: "padding:4px 6px;font-weight:600;text-align:left" };
+    card.appendChild(DT.sortableTable({ el, id: "manage-beacon-models", rows: group, row: beaconRow,
+      attrs: { style: "width:100%;border-collapse:collapse;font-size:11px" }, defaultSort: { key: "points", dir: "desc" },
+      columns: [
+        { key: "beacon", label: t("Beacon"), get: beaconName, attrs: bTh },
+        { key: "points", label: t("Points"), get: b => _n(b.cal_points), type: "num", attrs: bTh },
+        { key: "receivers", label: t("Receivers"), get: b => _n(b.scanners_total), type: "num", attrs: bTh },
+        { key: "reach", label: t("Avg Reach"), get: b => _n(b.avg_scanner_reach), type: "num", attrs: bTh },
+        { key: "multi", label: t("Multi%"), get: b => _n(b.multi_radio_pct), type: "num", attrs: bTh },
+        { key: "rssi", label: t("Avg RSSI"), get: b => _n(b.avg_rssi), type: "num", attrs: bTh },
+        { key: "std", label: t("Variance"), get: b => _n(b.avg_std), type: "num", first: "asc", attrs: bTh },
+        { key: "cells", label: t("Cells"), get: b => _n(b.grid_cells_hit), type: "num", attrs: bTh },
+        { key: "group", label: t("Group"), attrs: bTh },
+      ] }));
 
     // Per-scanner breakdown (collapsed by default)
     const detailBtn = el("button",{
-      style:"font-size:11px;color:#60a5fa;background:none;border:none;cursor:pointer;margin-top:6px;padding:2px 0",
-    },t("Show per-scanner details ▸"));
+      style:"font-size:11px;color:var(--ps-text-blue);background:none;border:none;cursor:pointer;margin-top:6px;padding:2px 0",
+    },t("Show per-receiver details ▸"));
     const detailDiv = el("div",{style:"display:none;margin-top:8px"});
 
     detailBtn.addEventListener("click", () => {
       const vis = detailDiv.style.display !== "none";
       detailDiv.style.display = vis ? "none" : "block";
-      detailBtn.textContent = vis ? t("Show per-scanner details ▸") : t("Hide per-scanner details ▾");
+      detailBtn.textContent = vis ? t("Show per-receiver details ▸") : t("Hide per-receiver details ▾");
     });
     card.appendChild(detailBtn);
 
@@ -2654,18 +2641,18 @@ function _beaconChars(ctx, el){
       for (const src of Object.keys(b.per_scanner || {})) allScanners.add(src);
     }
     if (allScanners.size > 0) {
-      const st = el("table",{style:"width:100%;border-collapse:collapse;font-size:10px;margin-top:4px"});
-      const sHead = el("tr",{style:"color:#94a3b8;text-align:left;border-bottom:1px solid #2d4a38"});
-      sHead.appendChild(el("th",{style:"padding:3px 5px"},t("Beacon")));
-      for (const src of allScanners) {
-        sHead.appendChild(el("th",{style:"padding:3px 5px;max-width:80px;overflow:hidden;text-overflow:ellipsis",title:src},
-          ctx.helpers.radioName(src) || scanner_names[src] || src.substring(0,12)));
-      }
-      st.appendChild(sHead);
-
-      for (const b of group) {
-        const sr = el("tr",{style:"border-bottom:1px solid #1b3526"});
-        sr.appendChild(el("td",{style:"padding:3px 5px;color:#cbd5e1"},b.label||b.device_id.substring(0,12)));
+      // By beacon name, and each receiver column sorts by its mean signal (views/data_table.js).
+      const sTh = (src) => ({ style: "padding:3px 5px;max-width:80px;overflow:hidden;text-overflow:ellipsis;text-align:left", title: src });
+      const st = DT.sortableTable({ el, id: "manage-beacon-receivers", rows: group, defaultSort: { key: "beacon", dir: "asc" },
+        attrs: { style: "width:100%;border-collapse:collapse;font-size:10px;margin-top:4px" },
+        columns: [
+          { key: "beacon", label: t("Beacon"), get: beaconName, attrs: { style: "padding:3px 5px;text-align:left" } },
+          ...[...allScanners].map(src => ({ key: "rx:" + src, label: ctx.helpers.radioName(src) || scanner_names[src] || src,
+            get: b => { const ps = (b.per_scanner || {})[src]; return ps ? Number(ps.mean_rssi) : null; }, type: "num", attrs: sTh(src) })),
+        ],
+        row: (b) => {
+        const sr = el("tr",{style:"border-bottom:1px solid var(--ps-line)"});
+        sr.appendChild(el("td",{style:"padding:3px 5px;color:var(--ps-text-soft)"},beaconName(b)));
         for (const src of allScanners) {
           const ps = (b.per_scanner || {})[src];
           if (ps) {
@@ -2673,11 +2660,11 @@ function _beaconChars(ctx, el){
             sr.appendChild(el("td",{style:`padding:3px 5px;color:${color}`},
               `${ps.mean_rssi} (±${ps.std_rssi}) ×${ps.point_count}`));
           } else {
-            sr.appendChild(el("td",{style:"padding:3px 5px;color:#64748b"},"—"));
+            sr.appendChild(el("td",{style:"padding:3px 5px;color:var(--ps-faint)"},"—"));
           }
         }
-        st.appendChild(sr);
-      }
+        return sr;
+        } });
       detailDiv.appendChild(st);
     }
     card.appendChild(detailDiv);
@@ -2694,7 +2681,7 @@ function _beaconChars(ctx, el){
 // Guarded by three safety layers:
 //   1. Requires Live mode (disabled flag)
 //   2. User must type "FACTORY RESET" in a text input
-//   3. Browser confirm() dialog as final gate
+//   3. The panel's own dialog (views/ask.js) as final gate
 //
 // Reset sequence (shown as a progress bar):
 //   Step 1: Backend store_factory_reset — clears all 11 .storage JSON files
@@ -2710,7 +2697,7 @@ function _beaconChars(ctx, el){
 function _factoryReset(ctx, el){
   const wrap = el("div",{class:"card",style:"max-width:640px"});
   wrap.appendChild(el("div",{style:"display:flex;align-items:center;gap:8px;margin-bottom:12px"},[
-    el("div",{style:"font-weight:700;font-size:15px;color:#fca5a5"},t("Factory Reset")),
+    el("div",{style:"font-weight:700;font-size:15px;color:var(--ps-text-rose)"},t("Factory Reset")),
     ctx.helpers.helpBtn("manage_factory_reset"),
   ]));
 
@@ -2718,11 +2705,11 @@ function _factoryReset(ctx, el){
   const disabled = dataMode !== "live";
 
   // Warning banner
-  wrap.appendChild(el("div",{style:"background:#3d0c0c;border:3px solid #dc2626;border-radius:12px;padding:20px;margin-bottom:16px"},[
-    el("div",{style:"font-weight:900;font-size:18px;color:#fca5a5;margin-bottom:10px"},t("⚠  FACTORY RESET")),
+  wrap.appendChild(el("div",{style:"background:#3d0c0c;border:3px solid var(--ps-red-line);border-radius:12px;padding:20px;margin-bottom:16px"},[
+    el("div",{style:"font-weight:900;font-size:18px;color:var(--ps-text-rose);margin-bottom:10px"},t("⚠  FACTORY RESET")),
     el("div",{style:"font-size:14px;color:#fcd5d5;line-height:1.7"},[
       t("This will "),
-      el("strong",{style:"color:#f87171"},t("permanently delete ALL PadSpan data")),
+      el("strong",{style:"color:var(--ps-text-bad)"},t("permanently delete ALL PadSpan data")),
       t(" and return the integration to a blank state. This includes:"),
     ].filter(Boolean)),
     el("ul",{style:"color:#fcd5d5;font-size:13px;line-height:1.8;margin:10px 0 0 16px"},[
@@ -2733,19 +2720,19 @@ function _factoryReset(ctx, el){
       el("li",{},t("All follow alerts and notification settings")),
       el("li",{},t("Movement history and traceback data")),
       el("li",{},t("Adaptive learning fingerprints")),
-      el("li",{},t("All integration settings and scanner offsets")),
+      el("li",{},t("All integration settings and receiver offsets")),
       el("li",{},t("All backups stored within PadSpan")),
     ]),
   ]));
 
-  wrap.appendChild(el("div",{style:"background:#1b3526;border:1px solid #2d4a38;border-radius:8px;padding:14px;margin-bottom:16px;font-size:13px;color:#94a3b8;line-height:1.6"},[
-    el("strong",{style:"color:#e2e8f0"},t("What this does NOT delete: ")),
+  wrap.appendChild(el("div",{style:"background:var(--ps-rail);border:1px solid var(--ps-sage-line);border-radius:8px;padding:14px;margin-bottom:16px;font-size:13px;color:var(--ps-muted);line-height:1.6"},[
+    el("strong",{style:"color:var(--ps-text)"},t("What this does NOT delete: ")),
     t("Home Assistant areas, floors, entities, and devices are managed by HA itself and will not be touched. "),
     t("You may want to remove those separately from Settings > Devices & Services after the reset."),
   ]));
 
   if(disabled){
-    wrap.appendChild(el("div",{style:"font-weight:700;color:#fbbf24;font-size:14px;margin-bottom:12px"},
+    wrap.appendChild(el("div",{style:"font-weight:700;color:var(--ps-text-warn);font-size:14px;margin-bottom:12px"},
       t("⚡ Switch to Live mode to enable factory reset.")
     ));
     return wrap;
@@ -2753,7 +2740,7 @@ function _factoryReset(ctx, el){
 
   // Confirmation input — user must type "FACTORY RESET" exactly to unlock the button
   const confirmWrap = el("div",{style:"margin-bottom:16px"});
-  confirmWrap.appendChild(el("div",{style:"font-size:13px;color:#94a3b8;margin-bottom:6px"},
+  confirmWrap.appendChild(el("div",{style:"font-size:13px;color:var(--ps-muted);margin-bottom:6px"},
     t("To confirm, type FACTORY RESET in the box below:")
   ));
 
@@ -2762,7 +2749,7 @@ function _factoryReset(ctx, el){
     placeholder:t("Type FACTORY RESET here"),
     autocomplete:"off",
     spellcheck:"false",
-    style:"width:100%;max-width:300px;padding:8px 12px;background:#071008;border:2px solid #2d4a38;border-radius:6px;color:#e2e8f0;font-size:14px;font-family:monospace",
+    style:"width:100%;max-width:300px;padding:8px 12px;background:var(--ps-ground);border:2px solid var(--ps-sage-line);border-radius:6px;color:var(--ps-text);font-size:14px;font-family:monospace",
   });
   confirmWrap.appendChild(input);
   wrap.appendChild(confirmWrap);
@@ -2772,11 +2759,11 @@ function _factoryReset(ctx, el){
 
   const resetBtn = el("button",{
     class:"btn",
-    style:"background:#7f1d1d;border:2px solid #dc2626;color:#fca5a5;font-weight:800;padding:10px 24px;font-size:14px;opacity:0.4;cursor:not-allowed",
+    style:"background:var(--ps-alarm-fill);border:2px solid var(--ps-red-line);color:var(--ps-text-rose);font-weight:800;padding:10px 24px;font-size:14px;opacity:0.4;cursor:not-allowed",
     disabled:true,
   },t("Erase All Data & Reset"));
 
-  const status = el("span",{style:"font-size:13px;color:#64748b"});
+  const status = el("span",{style:"font-size:13px;color:var(--ps-faint)"});
 
   // Enable button only when input matches
   input.addEventListener("input", ()=>{
@@ -2789,13 +2776,13 @@ function _factoryReset(ctx, el){
   // ── Progress UI (hidden until reset starts) ──
   // Shows a green progress bar, step label, and scrollable log of completed steps.
   const progressWrap = el("div",{style:"display:none;margin-top:16px"});
-  const progressBar = el("div",{style:"width:100%;height:8px;background:#1b3526;border-radius:4px;overflow:hidden;margin-bottom:10px"});
-  const progressFill = el("div",{style:"width:0%;height:100%;background:#52b788;border-radius:4px;transition:width 0.3s ease"});
+  const progressBar = el("div",{style:"width:100%;height:8px;background:var(--ps-rail);border-radius:4px;overflow:hidden;margin-bottom:10px"});
+  const progressFill = el("div",{style:"width:0%;height:100%;background:var(--ps-accent-fill);border-radius:4px;transition:width 0.3s ease"});
   progressBar.appendChild(progressFill);
   progressWrap.appendChild(progressBar);
-  const stepLabel = el("div",{style:"font-size:13px;color:#94a3b8;min-height:20px"});
+  const stepLabel = el("div",{style:"font-size:13px;color:var(--ps-muted);min-height:20px"});
   progressWrap.appendChild(stepLabel);
-  const stepLog = el("div",{style:"font-size:11px;color:#64748b;margin-top:6px;max-height:180px;overflow-y:auto;font-family:monospace;line-height:1.7"});
+  const stepLog = el("div",{style:"font-size:11px;color:var(--ps-faint);margin-top:6px;max-height:180px;overflow-y:auto;font-family:monospace;line-height:1.7"});
   progressWrap.appendChild(stepLog);
 
   const _setProgress = (pct, label, isError=false) => {
@@ -2814,9 +2801,9 @@ function _factoryReset(ctx, el){
   resetBtn.addEventListener("click", async ()=>{
     if(input.value.trim() !== "FACTORY RESET") return;
 
-    const sure = confirm(
-      t("FINAL WARNING\n\nYou are about to permanently erase ALL PadSpan data.\nThis cannot be undone.\n\nAre you absolutely sure?")
-    );
+    // The final gate, in the panel's own dialog (views/ask.js, T0389).
+    const sure = await ask(ctx, { title: t("Factory Reset"), danger: true, yes: t("Erase all PadSpan data"),
+      text: t("FINAL WARNING\n\nYou are about to permanently erase ALL PadSpan data.\nThis cannot be undone.\n\nAre you absolutely sure?") });
     if(!sure) return;
 
     resetBtn.disabled = true;
@@ -2937,7 +2924,7 @@ function _factoryReset(ctx, el){
           _logStep("WARNING: labelled objects remain in snapshot", false);
         }
       } else {
-        _logStep(t("Snapshot empty (BLE cache was cleared — objects will return as scanners detect them)"));
+        _logStep(t("Snapshot empty (BLE cache was cleared — objects will return as receivers detect them)"));
       }
     } catch(e){
       _logStep(t("Snapshot fetch failed: {why}", { why: e.message }), false);

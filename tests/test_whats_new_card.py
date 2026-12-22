@@ -34,27 +34,31 @@ def test_the_seen_version_is_stored_and_settable() -> None:
 def test_only_a_version_shaped_string_is_stored() -> None:
     """The panel writes this from its own build constant, so anything that is
     not shaped like a version is a bug or a probe and must not be persisted."""
-    src = (_ROOT / "custom_components" / "padspan_ha" / "ws_settings.py").read_text(encoding="utf-8")
-    i = src.find('if "whatsnew_seen_version" in msg:')
-    assert i > 0, "the handler no longer accepts whatsnew_seen_version"
-    block = src[i:i + 700]
-    assert re.search(r"fullmatch\(.*\\d\+\\\.\\d\+\\\.\\d\+", block), (
-        "the value is stored without being checked against a version shape")
+    # Run (ws_settings_set), where this test looked for the regex in the source before (T0389).
+    from tests.settings_run import settings_set
+    ok = settings_set({"whatsnew_seen_version": "0.38.336"})
+    assert ok["error"] is None and ok["saved"]["whatsnew_seen_version"] == "0.38.336"
+    for probe in ("<script>", "0.38", "1.2.3; rm", ""):
+        got = settings_set({"whatsnew_seen_version": probe})
+        assert (got["saved"] or {}).get("whatsnew_seen_version") in (None, ""), (probe, got)
 
 
 def test_the_card_seeds_before_it_shows() -> None:
     js = _PANEL.read_text(encoding="utf-8")
-    assert "_whatsNewCard()" in js, "the card is gone"
-    i = js.find("_whatsNewCard(){")
-    assert i > 0
-    body = js[i:i + 2600]
-    # Same version as this build -> nothing to say.
-    assert "=== APP_VERSION) return null" in body, "the card would re-show on every render"
-    # No stored version -> record it and show NOTHING. This is the rule that
-    # keeps a first-ever install from being told it "updated".
-    assert re.search(r"if \(!seen\).*return null", body), (
-        "the card no longer seeds silently on first sight — a fresh install would be "
-        "told it updated to a version it has always been on")
+    # tests/js/whats_new_card.mjs runs _whatsNewCard (T0389): no stored version records it and shows NOTHING, the rule
+    # that keeps a first-ever install from being told it "updated"; the same version as this build shows nothing.
+    # With no seed, the first case fails.
+    import shutil
+    import subprocess
+
+    import pytest
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    res = subprocess.run([node, str(_ROOT / "tests" / "js" / "whats_new_card.mjs"), str(_PANEL)],
+                         capture_output=True, text=True, encoding="utf-8", timeout=60)
+    for name in ("first sight seeds and shows nothing", "same version shows nothing", "a real update renders the card"):
+        assert f"ok   {name}" in res.stdout, (name, res.stdout[-2000:])
     # Rendered on Overview, above the opt-in ask. Do NOT split on the view
     # check: that string appears three times in panel.js and only the last one
     # is this render site.

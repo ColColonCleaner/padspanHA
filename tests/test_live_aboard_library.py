@@ -117,6 +117,13 @@ def test_browsing_the_library(page) -> None:
     _case(page, "library_")
 
 
+def test_the_imported_sweet_home_3d_models(page) -> None:
+    """Projects T0389 A225: the models of the imported Sweet Home 3D libraries are searched in the page by name,
+    category, creator, licence or library, read only when the person asks for them, and placed as a piece of kind
+    model that names its catalog entry, at its catalog size."""
+    _case(page, "library_models")
+
+
 def test_sharing_a_piece(page) -> None:
     """The library off: said. The terms first (accepted once, at the current
     version), then the sheet: a missing detail and free text with a phone

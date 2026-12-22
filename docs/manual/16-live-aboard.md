@@ -25,7 +25,7 @@ The same card has:
   sky that follows the sun, with soft light and shadows).
 - **Back to home view**: how long the sidebar waits untouched before it flies back to its home view
   (Off, 30 s, 1 min, 5 min).
-- **Show people** and **Show tags & scanners**, on the map and in Live Aboard (PadSpan Pro).
+- **Show people** and **Show tags & receivers**, on the map and in Live Aboard (PadSpan Pro).
 
 **Set it up step by step** on that card (or **Set up Live Aboard** at the top of the Atlas builder;
 PadSpan Pro) opens a wizard that builds the house with you: floor heights, rooms, devices, heights,

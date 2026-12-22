@@ -161,7 +161,9 @@ def test_a_quick_look_that_times_out_or_cant_reach_the_ai_is_not_followed_by_a_f
 def test_each_read_keeps_photo_timeout_s(monkeypatch, tmp_path, disk):
     """A slow quick look times out at PHOTO_TIMEOUT_S, plainly, and no full read
     makes the wait longer; a slow kind read the same."""
-    monkeypatch.setattr(P, "PHOTO_TIMEOUT_S", 0.05)
+    # 0.5 s, far from both the slow reads (5 s) and the quick ones (0.01 s): at 0.05 s a quick read under a full
+    # parallel run (a sleep waits for the system clock's tick on Windows) passed the limit now and then (T0389).
+    monkeypatch.setattr(P, "PHOTO_TIMEOUT_S", 0.5)
     monkeypatch.setattr(P, "PHOTO_BUDGET_S", 10.0)
     monkeypatch.setattr(P, "READ_MIN_S", 0.0)
     h, conn, ai, media, counted = _setup(monkeypatch, tmp_path, [dict(_FULL)], delays=[5])
@@ -342,8 +344,21 @@ def test_the_screen_sends_1024_px_for_every_target():
 
 
 def test_sample_mode_still_refuses_a_photo_read():
-    panel = (_WWW / "panel.js").read_text(encoding="utf-8")
-    assert 'if (type === "padspan_ha/house3d_from_photo") return payload.photo ? "write" : "read";' in panel
+    """tests/js/sample_estate.mjs boots the panel in Sample mode (T0389): a photo sent to be read is refused with the
+    Sample-mode message and reaches no server; the status check with no photo is not refused. With every photo call
+    taken as a read, it fails."""
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    res = subprocess.run([node, str(Path(__file__).parent / "js" / "sample_estate.mjs"), str(_WWW)],
+                         capture_output=True, text=True, encoding="utf-8", timeout=180)
+    lines = [ln for ln in (res.stdout or "").splitlines() if ln.startswith('{"cases"')]
+    assert lines, (res.stderr or "")[-3000:]
+    case = json.loads(lines[-1])["cases"].get("a photo read is refused in Sample mode, and its status check is not")
+    assert case and case.get("ok") is True, case
 
 
 def test_the_quick_kind_is_never_the_box():

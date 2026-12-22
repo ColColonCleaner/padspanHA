@@ -42,7 +42,8 @@ const HEATMAP = await import(`./atlas_heatmap.js${new URL(import.meta.url).searc
 // tiles at true scale. Optional the same way: missing, every room as before.
 const SURF = await import(`./outdoor_space.js${new URL(import.meta.url).search}`).catch(() => null);
 
-function escSVG(s){ return String(s??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;"); }
+// The one HTML escape (views/util_html.js), for text placed in SVG markup: it keeps 0 and escapes '.
+const { esc: escSVG } = await import(`./util_html.js${new URL(import.meta.url).search}`);
 
 /** A linked door/window/lock with nothing to say: no state at all (a
  * dangling link, a replay whose history isn't in or failed) or HA's
@@ -82,6 +83,9 @@ const FLOOD_WAVE_PATH = (() => {
 const { roomColor } = await import(`./room_color.js${new URL(import.meta.url).search}`);
 // One beacon's name never hides another's (marker_groups.js, as on the Overview's maps).
 const MG = await import(`./marker_groups.js${new URL(import.meta.url).search}`).catch(() => null);
+// A pinned beacon's colour, the same on every map (T0389). Optional, as DOORS above: a copy of this file run without
+// its siblings draws a pinned beacon in the beacon teal.
+const MARKS = await import(`./map_marks.js${new URL(import.meta.url).search}`).catch(() => ({}));
 // Puzzle pieces' tabs (atlas_fit.pieceTab): drawn where the arrangement kept room for them. Optional: missing, no tab.
 const PIECES = await import(`./atlas_fit.js${new URL(import.meta.url).search}`).catch(() => null);
 export { roomColor };
@@ -2252,8 +2256,12 @@ export function conventionalLevel(id){
 // Exported so the Mapping tab's drag inverts through the SAME projection this
 // draws with. When those two were computed separately they could disagree,
 // and a dragged light landed somewhere other than where it was dropped.
-export function fabricFrame(model, floors, floorGap, horizGap, turnDeg=0, place=null){
+export function fabricFrame(model, floors, floorGap, horizGap, turnDeg=0, place=null, flatMode=false){
   const {CX, CY, W, BASE_H} = ISO;
+  // 2D Map Mode (settings.overview_2d_mode): a top-down projection, floors
+  // stacked one above another with no overlap. A puzzle layout is tuned for
+  // the isometric drawing, so it does not apply here.
+  if (flatMode) place = null;
   const FG = floorGap, HG = horizGap || 0;
 
   const geo    = (model && model.room_geometry_m) || {};
@@ -2508,7 +2516,20 @@ export function fabricFrame(model, floors, floorGap, horizGap, turnDeg=0, place=
   // internal scale was still doing it one layer deeper. Height has no cap
   // downstream (viewY/HTOTAL/LEGEND_Y0 all measure real drawn extent, not a
   // fixed BASE_H), so there is nothing left that needs height to stay small.
-  const S = (W-90)/(spanU*0.866);
+  // 2D Map Mode: top-down extents, from the turned room points.
+  let minPX=Infinity, maxPX=-Infinity, minPY=Infinity, maxPY=-Infinity;
+  if (flatMode) {
+    for(const r of scaleRooms) for(const p0 of r.pts){
+      const p=turned(p0[0], p0[1]);
+      minPX=Math.min(minPX, p[0]-mx); maxPX=Math.max(maxPX, p[0]-mx);
+      minPY=Math.min(minPY, p[1]-my); maxPY=Math.max(maxPY, p[1]-my);
+    }
+    if(!isFinite(minPX)){ minPX=minX-mx; maxPX=maxX-mx; minPY=minY-my; maxPY=maxY-my; }
+  }
+  const xMidF=(minPX+maxPX)/2, yMidF=(minPY+maxPY)/2;
+  const S = flatMode ? (W-90)/Math.max(0.001, maxPX-minPX) : (W-90)/(spanU*0.866);
+  // One floor's depth on screen plus a gap: the step between flat floors.
+  const FGF = flatMode ? Math.max(0.001, maxPY-minPY)*S + 60 : FG;
 
   // Floors are STACKED, not scattered. These floors do not share a footprint
   // in the metre frame — each was built in its own band (upper y≈-21..6, main
@@ -2592,10 +2613,10 @@ export function fabricFrame(model, floors, floorGap, horizGap, turnDeg=0, place=
     return out;
   };
   const pieceAt = (z, k, i) => {
-    if (!place) return { off: [k*HG, -k*FG], tw: 0, sz: 1, tl: 0 };
+    if (!place) return { off: [flatMode ? 0 : k*HG, -k*FGF], tw: 0, sz: 1, tl: 0 };
     const isl = islandsOf(z);
     const o = place[`${z}:${i}`] || place[z];
-    if (!o) return { off: [k*HG, -k*FG], tw: 0, sz: 1, tl: 0 };
+    if (!o) return { off: [flatMode ? 0 : k*HG, -k*FGF], tw: 0, sz: 1, tl: 0 };
     const tw = (Number(o[2]) || 0) * Math.PI / 180, sz = Number(o[3]) > 0 ? Number(o[3]) : 1, tl = (Number(o[4]) || 0) * Math.PI / 180;
     return { off: [Number(o[0]) || 0, Number(o[1]) || 0], tw, sz, tl, c: Math.cos(tw), s: Math.sin(tw), lc: Math.cos(tl), ls: Math.sin(tl), mid: isl.mids[i] || [mx, my] };
   };
@@ -2604,7 +2625,9 @@ export function fabricFrame(model, floors, floorGap, horizGap, turnDeg=0, place=
     const isl = islandsOf(z);
     return pieceAt(z, k, isl.rooms.length > 1 ? isl.at(x, y) : 0);
   };
-  const flat = (x, y) => [ CX + (((x-mx)-(y-my)) - uMid)*S*0.866, CY + (((x-mx)+(y-my)) - vMid)*S*0.5 ];
+  const flat = flatMode
+    ? (x, y) => [ CX + ((x-mx) - xMidF)*S, CY + ((y-my) - yMidF)*S ]
+    : (x, y) => [ CX + (((x-mx)-(y-my)) - uMid)*S*0.866, CY + (((x-mx)+(y-my)) - vMid)*S*0.5 ];
   const iso    = (x0,y0,z)=>{
     const k=rankOf(z), P=pieceOf(z, k, x0, y0);
     let [x,y]=turned(x0,y0);
@@ -2618,9 +2641,13 @@ export function fabricFrame(model, floors, floorGap, horizGap, turnDeg=0, place=
     let qx=sx-P.off[0], qy=sy-P.off[1];
     if (P.tl) { const m=flat(P.mid[0], P.mid[1]), ex=qx-m[0], ey=qy-m[1]; qx=m[0]+ex*P.lc+ey*P.ls; qy=m[1]-ex*P.ls+ey*P.lc; }
     if (P.sz !== 1) { const m=flat(P.mid[0], P.mid[1]); qx=m[0]+(qx-m[0])/P.sz; qy=m[1]+(qy-m[1])/P.sz; }
-    const a=(qx - CX)/(S*0.866) + uMid;
-    const b=(qy - CY)/(S*0.5)   + vMid;
-    let x=(a+b)/2 + mx, y=(b-a)/2 + my;
+    let x, y;
+    if (flatMode) { x=(qx - CX)/S + xMidF + mx; y=(qy - CY)/S + yMidF + my; }
+    else {
+      const a=(qx - CX)/(S*0.866) + uMid;
+      const b=(qy - CY)/(S*0.5)   + vMid;
+      x=(a+b)/2 + mx; y=(b-a)/2 + my;
+    }
     if (P.tw) { const ex=x-P.mid[0], ey=y-P.mid[1]; x=P.mid[0]+ex*P.c+ey*P.s; y=P.mid[1]-ex*P.s+ey*P.c; }
     const dx=x-mx, dy=y-my;
     return TURN ? [ mx + dx*tc + dy*ts, my - dx*ts + dy*tc ] : [ x, y ];
@@ -3045,7 +3072,7 @@ export function buildIsoSVG(model, byRoom, hiddenEids, focusZ, floorGap, horizGa
   const {CX, CY, W, BASE_H} = ISO;
   const FG=floorGap;
 
-  const frame = fabricFrame(model, floors, floorGap, horizGap, opts.turn, opts.place || null);
+  const frame = fabricFrame(model, floors, floorGap, horizGap, opts.turn, opts.place || null, !!opts.flat);
   const { iso, rooms, lights: rawLights, levels, rankOf } = frame;
   // Plates the shape of their floor (opts.roomPlates, a wall arranged for its screen: atlas_fit.bestLayout): each
   // floor stands on its own rooms, not on a rectangle round them, so a floor above covers only where it has rooms and
@@ -6708,7 +6735,7 @@ export function buildIsoSVG(model, byRoom, hiddenEids, focusZ, floorGap, horizGa
       // Live Aboard (P6): a beacon with a look (a tag made in Furnish) wears a
       // small drawing of it, ringed in the beacon teal; the rest, the dot.
       if(b.look) s+=beaconLookSVG(bx, by, b.look);
-      else s+=`<circle cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="4.5" fill="#5eead4" `+
+      else s+=`<circle cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="4.5" fill="${b.pinned && MARKS.PIN_FILL ? MARKS.PIN_FILL : "#5eead4"}" `+
         `stroke="#0a1a12" stroke-width="1.2" opacity="0.9" pointer-events="none"/>`;
       // A tag lent to a guest (maps.js sets guest): an amber ring around it.
       if(b.guest) s+=`<circle cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="8" fill="none" `+

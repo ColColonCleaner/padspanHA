@@ -29,11 +29,12 @@ SETTINGS_JS = (VIEWS / "settings.js").read_text(encoding="utf-8")
 # Every card the Presence tab draws, by its title, in the section it belongs to.
 EXPECTED = {
     "rooms": ["Room Change Delay", "Hold Room Through Short Gaps", "Why This Room (Sensor Attribute)", "Home/Away Timeout"],
-    "phones": ["Guest tags", "Yesterday at home", "Tell a person", "Phone Tracking (Private BLE)"],
+    # Phone Tracking holds the Companion app phones and the IRK keys (T0389; it was "Phone Tracking (Private BLE)").
+    "phones": ["Guest tags", "Yesterday at home", "Tell a person", "Phone Tracking"],
     "shown": ["Quiet Mode", "Object History Retention", "BLE Advertisement Timeout"],
     "positioning": ["Positioning Algorithm", "Positioning Choices", "Walk a Room (Calibration)", "Distance Calibration",
                     "Signal smoothing", "3D Positioning — Device Height", "Calibration Accuracy Reminders",
-                    "Adaptive Learning", "Positioning Test Mode"],
+                    "Strength at 1m by device type", "Adaptive Learning", "Positioning Test Mode"],
     "receivers": ["Bluetooth refresh interval", "Receiver signal adjustments"],
     "performance": ["Presence Poll Interval", "CPU Mode", "Low-memory mode", "Optimize for scale"],
     "integrations": ["Room and receiver layout source", "GPS Bridge", "Automations", "Lights follow people", "HA Tags Integration",
@@ -126,10 +127,18 @@ def test_become_a_tester_opens_the_reports_section(drawn):
 
 
 def test_the_guests_link_opens_the_guest_tags_section():
-    guests = (VIEWS / "guests.js").read_text(encoding="utf-8")
     # Settings -> Tracking with its Phones and guest tags section open; in
-    # Basic only the Guest tags card (views/focus.js PARTS.guestTags).
-    assert 'ctx.state._presenceReveal = "phones"; FOCUS.openFocus(ctx, FOCUS.part("guestTags"));' in guests
+    # Basic only the Guest tags card (views/focus.js PARTS.guestTags). Pressed
+    # in tests/js/basic_focus.mjs (T0389); without the section opened, it fails.
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    r = subprocess.run([node, str(ROOT / "tests" / "js" / "basic_focus.mjs"), str(ROOT).replace("\\", "/")],
+                       capture_output=True, text=True, encoding="utf-8", timeout=120)
+    got = json.loads(r.stdout.strip().splitlines()[-1])
+    for name in ("settings: Guests' Open Settings opens only the Guest tags card, back to Guests",
+                 "settings: Guests' Open Settings opens the Phones and guest tags section"):
+        assert got.get(name, {}).get("ok") is True, (name, got.get(name))
 
 
 # ── One place per setting ────────────────────────────────────────────────────
@@ -166,7 +175,7 @@ def test_aggressive_reseed_is_switched_only_in_settings_beside_the_interval():
     card_start = src.rindex('put("', 0, i)
     assert src.startswith('put("receivers"', card_start)
     assert "aggressiveReseedRow," in src[card_start:i + 2000]
-    assert "Refresh every 5 s for passive proxy scanners" in src
+    assert "Refresh every 5 s for passive proxy receivers" in src
     manage = (VIEWS / "manage.js").read_text(encoding="utf-8")
     assert "Set it in Settings → Tracking → Receivers (Bluetooth refresh interval)." in manage
     assert 'ctx.state._presenceReveal = "receivers";' in manage

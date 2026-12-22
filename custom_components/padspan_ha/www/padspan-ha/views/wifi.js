@@ -62,14 +62,9 @@ export function words(dbm) {
   return "very weak";
 }
 
-function inPoly(x, y, P) {
-  let c = false;
-  for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
-    const [xi, yi] = P[i], [xj, yj] = P[j];
-    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c;
-  }
-  return c;
-}
+// The shared plan geometry (views/geom.js, T0389 Plan step 4).
+const GEOM = await import(`./geom.js${new URL(import.meta.url).search}`);
+const inPoly = GEOM.inPoly;
 
 /** The rooms of one floor, in metres, from PadSpan's own floor model. */
 export function floorRooms(model, floor) {
@@ -334,7 +329,7 @@ function findingsCard(ctx, D) {
   const box = el("div", { "data-wifi": "findings", style: "border:1px solid #1f3328;border-radius:10px;padding:10px 12px;margin-bottom:12px" });
   box.appendChild(el("div", { style: "font-weight:700;font-size:13px;margin-bottom:6px" }, F.length ? `What to fix (${F.length})` : "What to fix"));
   if (!F.length) {
-    box.appendChild(el("div", { style: "font-size:12px;color:#94a3b8" }, "Nothing found yet. Findings appear as your devices and phones are measured; the devices within the first hour, the phones over days."));
+    box.appendChild(el("div", { style: "font-size:12px;color:var(--ps-muted)" }, "Nothing found yet. Findings appear as your devices and phones are measured; the devices within the first hour, the phones over days."));
     return box;
   }
   const list = s.allFindings ? F : F.slice(0, FINDINGS_SHOWN);
@@ -345,8 +340,8 @@ function findingsCard(ctx, D) {
     row.appendChild(el("span", { style: `flex:0 0 auto;width:9px;height:9px;border-radius:50%;margin-top:5px;background:${LEVEL[f.level] || LEVEL.info}` }));
     row.appendChild(el("div", { style: "min-width:0" }, [
       el("div", { style: "font-size:13px;font-weight:600" }, String(f.title || "")),
-      el("div", { style: "font-size:12px;color:#cbd5e1;line-height:1.5" }, String(f.detail || "")),
-      f.advice && f.advice !== said ? el("div", { style: "font-size:12px;color:#94a3b8;line-height:1.5" }, String(f.advice)) : null,
+      el("div", { style: "font-size:12px;color:var(--ps-text-soft);line-height:1.5" }, String(f.detail || "")),
+      f.advice && f.advice !== said ? el("div", { style: "font-size:12px;color:var(--ps-muted);line-height:1.5" }, String(f.advice)) : null,
     ]));
     said = f.advice || null;
     if (f.floor) {
@@ -363,7 +358,7 @@ function findingsCard(ctx, D) {
       onclick: () => { s.allFindings = !s.allFindings; ctx.actions.renderRooms(); } }, s.allFindings ? "Show fewer" : `Show all ${F.length}`));
   }
   if (F.some((f) => f.kind === "far_ap")) {
-    box.appendChild(el("div", { style: "font-size:11px;color:#64748b;margin-top:6px" },
+    box.appendChild(el("div", { style: "font-size:11px;color:var(--ps-faint);margin-top:6px" },
       "Devices differ in their transmitters and antennas, so a gap between neighbours is a strong sign, not proof."));
   }
   return box;
@@ -391,7 +386,7 @@ function apCard(ctx, D) {
   if (s.apsOpen) box.open = true;
   box.addEventListener("toggle", () => { s.apsOpen = box.open; });
   box.appendChild(el("summary", { style: "cursor:pointer;font-weight:600;font-size:13px" }, "Where the access points are"));
-  box.appendChild(el("div", { style: "font-size:12px;color:#94a3b8;margin:6px 0" },
+  box.appendChild(el("div", { style: "font-size:12px;color:var(--ps-muted);margin:6px 0" },
     "Access points are placed in Mapping, like any device. Until one is, the plan shows it dashed, where the devices that hear it best suggest."));
   for (const a of A) {
     const how = a.placed === "padspan" ? "placed in Mapping"
@@ -399,13 +394,13 @@ function apCard(ctx, D) {
         : a.placed === "estimated" ? "estimated" : "no placed device hears it yet";
     const row = el("div", { style: "display:flex;gap:10px;align-items:center;margin:4px 0;font-size:12px;flex-wrap:wrap" }, [
       el("span", { style: "min-width:180px;font-weight:600" }, String(a.name || a.mac)),
-      el("span", { style: "color:#94a3b8" }, how),
+      el("span", { style: "color:var(--ps-muted)" }, how),
     ]);
     if (a.entity_id) {
       row.appendChild(el("button", { class: "btn inline", style: "font-size:12px;padding:2px 8px", "data-wifi-ap-place": a.mac,
         onclick: () => placeInMapping(ctx, a.entity_id) }, a.placed === "padspan" ? "Move in Mapping" : "Place in Mapping"));
     } else if (a.placed !== "padspan") {
-      row.appendChild(el("span", { style: "color:#64748b" }, "(update UniFi Utopia to place it in Mapping)"));
+      row.appendChild(el("span", { style: "color:var(--ps-faint)" }, "(update UniFi Utopia to place it in Mapping)"));
     }
     box.appendChild(row);
   }
@@ -414,7 +409,7 @@ function apCard(ctx, D) {
 
 function chip(ctx, label, on, onClick, attrs = {}) {
   const { el } = ctx.helpers;
-  return el("button", { class: "btn inline", style: `font-size:12px;padding:3px 10px;${on ? "background:#1f3d2b;border-color:#52b788;color:#d1fae5" : ""}`, onclick: onClick, ...attrs }, label);
+  return el("button", { class: "btn inline", style: `font-size:12px;padding:3px 10px;${on ? "background:#1f3d2b;border-color:var(--ps-accent-line);color:#d1fae5" : ""}`, onclick: onClick, ...attrs }, label);
 }
 
 function linksCard(ctx) {
@@ -425,9 +420,9 @@ function linksCard(ctx) {
   box.addEventListener("toggle", () => { if (box.open && !s.links) loadLinks(ctx); });
   const L = s.links;
   if (!L) return box;
-  if (L.error) { box.appendChild(el("div", { style: "font-size:12px;color:#f59e0b;margin-top:6px" }, "UniFi Utopia didn't answer.")); box.open = true; return box; }
+  if (L.error) { box.appendChild(el("div", { style: "font-size:12px;color:var(--ps-text-amber);margin-top:6px" }, "UniFi Utopia didn't answer.")); box.open = true; return box; }
   box.open = true;
-  box.appendChild(el("div", { style: "font-size:12px;color:#94a3b8;margin:6px 0" },
+  box.appendChild(el("div", { style: "font-size:12px;color:var(--ps-muted);margin:6px 0" },
     "A phone is linked when its Wi-Fi name matches its name in PadSpan. Pick one here when the names differ (an iPhone called \"iPhone\" on Wi-Fi, say)."));
   const opts = [["", "Not linked"], ...(L.padspan || []).map((p) => [p.id, p.label])];
   for (const w of L.wifi || []) {
@@ -458,12 +453,12 @@ export function render(ctx) {
   s.root = root;
   root.appendChild(el("div", { style: "margin-bottom:12px" }, [
     el("div", { style: "font-weight:700;font-size:16px;color:#38bdf8" }, "Wi-Fi coverage"),
-    el("div", { style: "font-size:12px;color:#94a3b8;margin-top:2px;line-height:1.5" },
+    el("div", { style: "font-size:12px;color:var(--ps-muted);margin-top:2px;line-height:1.5" },
       "How strongly your access points hear the house, measured in everyday use: phones while they sit still for a minute, and your smart devices where PadSpan has them placed. From UniFi Utopia; it fills in over days."),
   ]));
   if (!s.data || Date.now() - s.ts > REFRESH_MS) load(ctx);
   if (!s.data) {
-    root.appendChild(el("div", { style: "color:#94a3b8;padding:18px;text-align:center" }, s.err ? `UniFi Utopia didn't answer: ${s.err}` : "Loading…"));
+    root.appendChild(el("div", { style: "color:var(--ps-muted);padding:18px;text-align:center" }, s.err ? `UniFi Utopia didn't answer: ${s.err}` : "Loading…"));
     return root;
   }
   const D = s.data;
@@ -516,10 +511,10 @@ export function render(ctx) {
   const svg = s.floor ? floorSVG(ctx, D, s.floor, s.band, { focus: s.focus, robot: robotHere, moving: movingHere }) : "";
   const pics = el("div", { "data-wifi": "map" });
   if (svg) pics.innerHTML = svg;
-  else pics.appendChild(el("div", { style: "color:#94a3b8;padding:18px" }, "This floor has no rooms drawn in PadSpan yet."));
+  else pics.appendChild(el("div", { style: "color:var(--ps-muted);padding:18px" }, "This floor has no rooms drawn in PadSpan yet."));
   root.appendChild(pics);
 
-  const legend = el("div", { style: "display:flex;align-items:center;gap:8px;margin-top:8px;font-size:11px;color:#94a3b8" }, [
+  const legend = el("div", { style: "display:flex;align-items:center;gap:8px;margin-top:8px;font-size:11px;color:var(--ps-muted)" }, [
     el("span", {}, `${WORST} dBm, very weak`),
     el("div", { style: `flex:1;max-width:320px;height:10px;border-radius:5px;background:${RM.heatRampCSS(12)}` }),
     el("span", {}, `${BEST} dBm, excellent`),
@@ -529,14 +524,14 @@ export function render(ctx) {
     const mv = anyMoving ? " " + t("Faint squares: its Wi-Fi taken every few seconds while it cleaned. They count a tenth of a stop's, so where it also stood, the stop decides.") : "";
     const none = robotHere.length || movingHere.length ? "" : " " + t("None on this floor at {band} GHz: the robovac's readings are at {bands} GHz.",
       { band: s.band, bands: robotBands.join(" / ") || "?" });
-    root.appendChild(el("div", { "data-wifi": "robot-note", style: "font-size:12px;color:#94a3b8;margin-top:6px;line-height:1.5" },
+    root.appendChild(el("div", { "data-wifi": "robot-note", style: "font-size:12px;color:var(--ps-muted);margin-top:6px;line-height:1.5" },
       t("Diamonds: the robovac's own Wi-Fi where it stood on its room location runs. Taken at floor height, they read weaker than at hand height, so they are kept apart from the coverage colours. Point at one for what the access point heard from it.") + mv + none));
   }
 
   const cellsHere = (D.cells || []).filter((c) => c.floor === s.floor && c.band === s.band);
   const fixedHere = (D.fixed || []).filter((f) => f.floor === s.floor && f.band === s.band);
   const minutes = cellsHere.reduce((a, c) => a + (c.n || 0), 0);
-  root.appendChild(el("div", { "data-wifi": "counts", style: "font-size:12px;color:#94a3b8;margin-top:8px;line-height:1.6" },
+  root.appendChild(el("div", { "data-wifi": "counts", style: "font-size:12px;color:var(--ps-muted);margin-top:8px;line-height:1.6" },
     `This floor, ${s.band} GHz: ${minutes} minute${minutes === 1 ? "" : "s"} of still-phone readings in ${cellsHere.length} spot${cellsHere.length === 1 ? "" : "s"}, ` +
     `and ${fixedHere.length} placed smart device${fixedHere.length === 1 ? "" : "s"}. ` +
     (s.band === "2.4" ? "Most smart devices use 2.4 GHz; most phones use 5 GHz, so each band is its own map." : "Phones mostly use 5 GHz; smart devices show on the 2.4 GHz map.") +
@@ -548,7 +543,7 @@ export function render(ctx) {
     for (const r of roomRows) {
       tbl.appendChild(el("span", {}, r.room));
       tbl.appendChild(el("span", { style: `color:${colour(r.median)};font-weight:700` }, `${Math.round(r.median)} dBm, ${words(r.median)}`));
-      tbl.appendChild(el("span", { style: "color:#64748b" }, `${r.n} min`));
+      tbl.appendChild(el("span", { style: "color:var(--ps-faint)" }, `${r.n} min`));
     }
     root.appendChild(tbl);
   }

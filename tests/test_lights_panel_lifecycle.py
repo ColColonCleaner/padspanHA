@@ -74,6 +74,16 @@ def test_a_motion_sensor_back_from_a_blip_redraws_quiet(result) -> None:
     assert not b["pulseAfter"] and not b["ringAfter"], b
 
 
+def test_a_reconnect_off_the_map_waits_for_the_next_poll(result) -> None:
+    """T0389 A235: kiosk proximity sensors, placed nowhere, came back from a
+    blip every 25 s each, and each push drew the whole page. Such a push is
+    kept for the next poll. A placed sensor's change still redraws at once."""
+    q = result["quietPush"]
+    assert q["polls"] == 0 and q["stored"], q
+    assert q["placedPolls"] == 1, q
+    assert q["samePolls"] == 0, q
+
+
 def test_the_subscription_survives_an_ha_restart(result) -> None:
     """The wall kiosk: HA restarts, the frontend reconnects on the SAME
     Connection before PadSpan has registered padspan_ha/motion_reconnects, and
@@ -247,13 +257,17 @@ def test_the_emergency_button_sits_above_the_rail_drawers() -> None:
 def test_emergency_toasts_stay_long_enough_to_read() -> None:
     """The "a real emergency ran during the test" message is four lines; it
     was on screen 3.5 s like a one-word toast, and a second toast landed on
-    top of the first."""
-    src = (_WWW / "lights_panel.js").read_text(encoding="utf-8")
-    toast = src.split("_toast(msg, isError=false, durationMs=null){", 1)[1].split("\n  }\n", 1)[0]
-    assert "String(msg).length * 60" in toast and "Math.min(10000" in toast
+    top of the first. Run in tests/js/atlas_toast.mjs (T0389): 60 ms a character between 3.5 s and 10 s, a caller's
+    own time kept, and a new toast replacing the last. A fixed time, or toasts that pile up, fail it."""
+    res = subprocess.run([_NODE, str(Path(__file__).parent / "js" / "atlas_toast.mjs"), str(_WWW)],
+                         capture_output=True, text=True, encoding="utf-8", timeout=60)
+    lines = [ln for ln in res.stdout.strip().splitlines() if ln.startswith("{")]
+    assert lines, res.stderr[-3000:]
+    out = json.loads(lines[-1])
+    assert len(out["cases"]) == 3 and not out["failures"], out
     # Re-review: the armed Force-off message is tied to its 3 s window, so it
     # passes that as its own duration instead of outlasting the window.
-    assert "durationMs ||" in toast
+    src = (_WWW / "lights_panel.js").read_text(encoding="utf-8")
     assert 'Tap again to turn off every emergency light", { names: ran.join(", ") }), true, 3000);' in src
 
 
@@ -307,7 +321,15 @@ def test_room_controls_through_the_panel(result) -> None:
     module, and nothing is counted; ticked on this screen, the speaker beside the room whose player is on, its sheet's
     Audio, a press one service call (a household member's too, who cannot match rooms), counted on and up."""
     r = result["roomCtl"]
-    assert r["offSvgSame"] and r["offSheetSame"] and r["offSent"] == [], r
+    # Both drawings' text where they part, as two short lines that pytest prints whole (it cuts a message above 8
+    # lines or 640 characters): this case fails now and then in a full parallel run only, and 48 to 96 parallel runs,
+    # a fast clock, each module loaded late and 60 Math.random seeds never repeated it (Projects T0389 A154, A156).
+    d = r.get("offSvgDiff") or {}
+    # The cause (T0389 A174): lights_map.js keeps a press's optimistic state for 2.5 s at module level, and the smoke
+    # above presses every entity, so a lock read "locked" in one open and "jammed" in the next. Each open clears it.
+    assert r["claimCleared"], "a press's optimistic claim reached the next open"
+    assert r["offSvgSame"], f"at {d.get('at')}\nbare: {d.get('bare')!r}\nnow:  {d.get('now')!r}"
+    assert r["offSheetSame"] and r["offSent"] == [], r
     assert r["onIcon"] and r["onAudio"], r
     assert r["onSvc"] == ["media_player.volume_up:media_player.c4_kitchen"], r
     assert r["onSent"] == ["room_controls:on", "room_controls:up"], r
@@ -404,6 +426,35 @@ def test_tell_a_person_through_the_panel_off_is_what_it_was(result) -> None:
     # On: the same drawing, and the room's sheet gains "Announce…" (announce in that room, the owner 2026-12-06).
     assert t["on"] == {"host": ["card", "open", "room"], "asked": [], "svg": True, "announce": 1, "announceBefore": 0,
                        "announceOff": 0}, t
+
+
+def test_the_panel_hands_the_atlas_its_switches(result) -> None:
+    """The host the panel hands buildLightsMapCard (kept by the harness's load hook, T0389): the Alerts banner's pulse
+    only while atlas_alert_pulse is on; the heatmap chip only on Pro (or the Climate map add-on) with the heatmap on;
+    the settings' tier; and the robot vacuum's link in the 3D house's settings. A mutant on any of these reads changes
+    this (test_alert_pulse.py, test_atlas_heatmap.py, test_lights_free_gate.py, test_robovac_card.py)."""
+    h = result["hostOpts"]
+    off = {"alertPulse": False, "onHeatmap": "object", "tier": "free", "robot": None}
+    assert h == {
+        "hooked": True, "plain": off, "pulse": {**off, "alertPulse": True},
+        "heatPro": {**off, "onHeatmap": "function", "tier": "pro"}, "heatOff": {**off, "tier": "pro"}, "heatFree": off,
+        "robot": {**off, "robot": True}, "robotOff": {**off, "robot": False},
+        # The weather's closed words reach the opt-in report only while it is on (test_atlas_weather.py).
+        "weatherReportOn": {**off, "weatherSent": 1}, "weatherReportOff": {**off, "weatherSent": 0},
+        # The 3D compass's Save: the bearing alone, by the settings path, and kept at once (test_live_aboard.py).
+        "north": {**off, "tier": "pro", "robot": False, "saved": {
+            "ok": True, "sent": [{"type": "padspan_ha/settings_set", "fabric_bearing_deg": 123.5}], "kept": 123.5,
+            # and the 3D look goes with the house's settings (test_live_aboard_one_look.py)
+            "look": "studio"}},
+    }, h
+
+
+def test_the_panel_reports_uncaught_errors_while_on_the_page_and_lets_go(result) -> None:
+    """While connected, the panel listens for "error" and "unhandledrejection" on the window; an error with PadSpan
+    code on its stack goes to the opt-in report; on disconnect both listeners go (test_telemetry.py, T0389). A mutant
+    that keeps the rejection listener, or reports nothing, fails this."""
+    assert result["uiErrors"] == {"error": 1, "rejection": 1, "reported": True, "removedError": True,
+                                  "removedRejection": True}, result["uiErrors"]
 
 
 def test_the_trial_card_under_the_free_map_is_offered_once_per_home(result) -> None:

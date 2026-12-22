@@ -45,7 +45,6 @@ NAMES = [
     (ws_fabric.ws_fabric_beacon_position_set, "key"), (ws_fabric.ws_fabric_beacon_position_set, "floor_id"),
     (ws_fabric.ws_fabric_beacon_position_set, "room"), (ws_fabric.ws_fabric_beacon_position_set, "kind"),
     (ws_fabric.ws_fabric_beacon_position_set, "label"),
-    (ws_fabric.ws_fabric_floor_finalize, "floor_id"),
     (ws_fabric.ws_fabric_light_position_set, "entity_id"), (ws_fabric.ws_fabric_light_position_set, "floor_id"),
     (ws_fabric.ws_fabric_light_position_set, "color"), (ws_fabric.ws_fabric_light_position_set, "shape"),
     (ws_fabric.ws_fabric_light_position_set, "label"),

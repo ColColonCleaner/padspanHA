@@ -85,3 +85,27 @@ const again = mount(ctx);                  // full rebuild, same snapshot
 out.cue = text(again);
 """)
     assert out["cue"].endswith("getting closer")
+
+
+def test_the_locate_button_puts_its_card_in_and_out_in_place():
+    """T0389 Plan step 6: a click on Locate puts the Locate card in or takes it out, in place, with no page redraw,
+    and the poll's refresh follows the card."""
+    out = _run("""
+const ctx = mkCtx("pro", [obj("tag", "AA:TAG", "Bed", 1), obj("me", "AA:ME", "Kitchen", 5)]);
+ctx.state._followLocateOn = false;
+let renders = 0;
+ctx.actions.renderRooms = () => { renders++; };
+const shadow = mount(ctx);
+const page = shadow.children[0];
+const btn = all(page).find(n => n.tagName === "BUTTON" && String(n.textContent || "").startsWith("📍"));
+const kids = () => (page.children || []).length;
+const before = kids();
+btn.click();
+out.on = { kids: kids() - before, label: btn.textContent, refresh: typeof ctx.state._followLocateRefresh === "function" };
+btn.click();
+out.off = { kids: kids() - before, label: btn.textContent, refresh: ctx.state._followLocateRefresh };
+out.renders = renders;
+""")
+    assert out["on"] == {"kids": 1, "label": "📍 Locate: on", "refresh": True}, out
+    assert out["off"] == {"kids": 0, "label": "📍 Locate", "refresh": None}, out
+    assert out["renders"] == 0, out

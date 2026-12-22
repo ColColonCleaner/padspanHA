@@ -14,6 +14,7 @@ available.
 
 from __future__ import annotations
 
+import asyncio
 import datetime as dt
 import logging
 import re
@@ -30,9 +31,33 @@ from .quiet_errors import COUNTS as _QUIET_COUNTS, note as _quiet_error
 
 _LOGGER = logging.getLogger(__name__)
 
+# habluetooth's reading for an advertisement that carries no RSSI.
+NO_RSSI_VALUE = -127
+
 
 def _now() -> dt.datetime:
     return dt.datetime.now(dt.timezone.utc)
+
+
+def _adv_stamp(service_info: Any) -> "tuple[dt.datetime, float]":
+    """When an advertisement was received, and how old it is: (seen, age_s).
+
+    The time is service_info.time (monotonic — the same clock the reseed's
+    scanner stamps use). Registering a callback makes HA replay its cached
+    history into it; stamped "now", a minutes-old address looked live again
+    and a Find My tag's correct link was undone on every restart (review
+    round 11). A stamp from before this boot is NEGATIVE (habluetooth restores
+    its stored history as unix - (time() - monotonic())), and those replay
+    too — so any non-zero stamp counts (round 12).
+    """
+    seen = _now()
+    _t = getattr(service_info, "time", None)
+    _age = 0.0
+    if isinstance(_t, (int, float)) and _t != 0:
+        _age = (time.time() if float(_t) > 1e9 else time.monotonic()) - float(_t)
+        if _age > 0:
+            seen = seen - dt.timedelta(seconds=_age)
+    return seen, _age
 
 
 def _bytes_to_hex_list(b: bytes) -> str:
@@ -355,6 +380,15 @@ class BluetoothLive:
         # {addr: {source: deque[(seen_dt, rssi)]}} — recent raw samples from
         # REAL callbacks (never the reseed path) for median-of-N filtering.
         self._rssi_samples: Dict[str, Dict[str, Any]] = {}
+        # {addr: unsubscribe}: one per-address subscription with Home Assistant
+        # (bluetooth.async_register_advertisement_callback) for each cached
+        # address. Home Assistant's general callback gives a tag's advertisement
+        # to the one scanner that owns the address and skips a repeat of the
+        # same data, so a second receiver's samples never reached the median.
+        # The per-address callback fires for every advertisement of every
+        # scanner (T0389 A258). Off until async_setup_bluetooth_live turns it on.
+        self._adv_unsubs: Dict[str, Callable[[], None]] = {}
+        self._adv_per_address: bool = False
         # {addr: "random" | "public"}: what any radio reported for the address,
         # kept per address while it is cached (the maker list reads it,
         # known_type). Not per report: HA's own adapter reports no type
@@ -458,6 +492,9 @@ class BluetoothLive:
             return set()
 
     def unload(self) -> None:
+        self._adv_per_address = False
+        for addr in list(self._adv_unsubs):
+            self._unsubscribe(addr)
         for u in self._unsubs:
             try:
                 u()
@@ -548,6 +585,92 @@ class BluetoothLive:
                         and self._address_types.get(a.upper()) != "random"):
                     self._public.setdefault(a.upper(), int(t))
 
+    def _run_on_loop(self, func: Callable[..., None], *args: Any) -> None:
+        """Run func now on Home Assistant's event loop, or hand it to that loop.
+
+        Subscribing with Home Assistant must happen on its loop. The snapshot
+        that decides which addresses to follow can run in another thread. A
+        host with no loop (a unit test) runs func at once.
+        """
+        loop = getattr(self.hass, "loop", None)
+        if loop is None:
+            func(*args)
+            return
+        try:
+            running = asyncio.get_running_loop()
+        except RuntimeError:
+            running = None
+        if running is loop:
+            func(*args)
+        else:
+            loop.call_soon_threadsafe(func, *args)
+
+    def _track(self, addr: str) -> None:
+        """Follow an address with a per-address subscription (once it is on)."""
+        if self._adv_per_address and addr not in self._adv_unsubs:
+            self._run_on_loop(self._subscribe, addr)
+
+    def _subscribe(self, addr: str) -> None:
+        if not self._adv_per_address or addr in self._adv_unsubs or addr not in self._seen_by_source:
+            return
+        try:
+            from homeassistant.components import bluetooth  # type: ignore  # noqa: PLC0415
+
+            self._adv_unsubs[addr] = bluetooth.async_register_advertisement_callback(
+                self.hass, self._on_adv_sample, addr)
+        except Exception as e:  # noqa: BLE001 - the median falls back to the single reading
+            _quiet_error("ble:subscribe_address")
+            _LOGGER.debug("Per-address subscription for %s failed: %s", addr, e)
+
+    def _unsubscribe(self, addr: str) -> None:
+        unsub = self._adv_unsubs.pop(addr, None)
+        if unsub is None:
+            return
+        try:
+            unsub()
+        except Exception:  # noqa: BLE001
+            _quiet_error("ble:unsubscribe_address")
+
+    def _sync_tracking(self) -> None:
+        """Follow each cached address and drop the ones that left the cache.
+
+        Called at each snapshot after the prune, so a new address that no
+        advertisement made before (the reseed adds some) is followed within
+        one poll, and a pruned address does not keep its subscription.
+        """
+        if not self._adv_per_address:
+            return
+        cached = set(self._seen_by_source)
+        for addr in cached.difference(self._adv_unsubs):
+            self._run_on_loop(self._subscribe, addr)
+        for addr in set(self._adv_unsubs).difference(cached):
+            self._run_on_loop(self._unsubscribe, addr)
+
+    @callback
+    def _on_adv_sample(self, service_info: Any) -> None:
+        """One advertisement of a followed address, from any scanner: a sample.
+
+        Only the sample for the median over the last poll (get_snapshot). The
+        cache record and the radio's last-heard time come from _on_adv and the
+        reseed, as before. Like _on_adv, it never raises into Home Assistant.
+        """
+        try:
+            addr = getattr(service_info, "address", None)
+            rssi = getattr(service_info, "rssi", None)
+            src = _coerce_source(getattr(service_info, "source", None))
+            if not addr or not src or addr not in self._seen_by_source or not isinstance(rssi, (int, float)):
+                return
+            if not rssi or rssi <= NO_RSSI_VALUE:
+                return              # a proxy that dropped the RSSI reports 0 or -127
+            seen, age = _adv_stamp(service_info)
+            if age > 2.0:
+                return              # a replay of history, not a live advertisement
+            self._rssi_samples.setdefault(addr, {}).setdefault(
+                src, deque(maxlen=32)
+            ).append((seen, float(rssi)))
+        except Exception:  # noqa: BLE001
+            _QUIET_COUNTS["ble:on_adv_sample"] += 1
+
     @callback
     def _on_adv(self, service_info: Any, change: Any = None) -> None:
         # The live habluetooth callback registered in async_setup_bluetooth_live
@@ -561,27 +684,13 @@ class BluetoothLive:
             addr = getattr(service_info, "address", None) or ""
             if not addr:
                 return
-            seen = _now()
-            # When the advertisement was actually received (service_info.time,
-            # monotonic — the same clock the reseed's scanner stamps use).
-            # Registering a callback makes HA replay its cached history into
-            # it; stamped "now", a minutes-old address looked live again and
-            # a Find My tag's correct link was undone on every restart
-            # (review round 11).
-            # A stamp from before this boot is NEGATIVE (habluetooth restores
-            # its stored history as unix - (time() - monotonic())), and those
-            # replay too — so any non-zero stamp counts (round 12).
-            _t = getattr(service_info, "time", None)
-            _age = 0.0
-            if isinstance(_t, (int, float)) and _t != 0:
-                _age = (time.time() if float(_t) > 1e9 else time.monotonic()) - float(_t)
-                if _age > 0:
-                    seen = seen - dt.timedelta(seconds=_age)
+            seen, _age = _adv_stamp(service_info)
             rec = _service_info_to_record(service_info, seen=seen, esphome_ok=self._esphome_public_ok)
             src = rec.get("source") or "_unknown"
             if addr not in self._seen_by_source:
                 self._seen_by_source[addr] = {}
                 self.new_addresses += 1
+                self._track(addr)
             # Before the replay check: an old report's type is still true.
             self._note_address_type(addr, rec.get("address_type"))
             # A REPLAYED (old) report never replaces a newer one. A live advert
@@ -594,9 +703,11 @@ class BluetoothLive:
             if _age <= 2.0 and src != "_unknown":
                 self.rate_health.note(src, addr, time.monotonic())
             # Sample history for median-of-N (real callbacks only — the
-            # reseed path replays cached readings and must not multiply them)
+            # reseed path replays cached readings and must not multiply them).
+            # An address with a per-address subscription gets its samples from
+            # _on_adv_sample, which sees every advertisement of this one too.
             _rs = rec.get("rssi")
-            if _rs is not None:
+            if _rs is not None and addr not in self._adv_unsubs:
                 self._rssi_samples.setdefault(addr, {}).setdefault(
                     src, deque(maxlen=32)
                 ).append((seen, float(_rs)))
@@ -958,11 +1069,13 @@ class BluetoothLive:
                 self._rssi_samples.pop(addr, None)
                 self._address_types.pop(addr, None)
             self._cap_addresses(now)
+            self._sync_tracking()
 
             # Collect per-address records, keeping ALL per-source readings for
             # each address.  The max_ads cap applies to unique *addresses* (not
             # total per-source records) so that multiple scanners don't crowd
             # out devices.
+            _since = now - dt.timedelta(seconds=_median_s)    # the median's window starts here
             addr_best_age: Dict[str, float] = {}  # addr → best (lowest) age_s
             addr_records: Dict[str, List[Dict[str, Any]]] = {}
             for addr, src_map in self._seen_by_source.items():
@@ -980,10 +1093,9 @@ class BluetoothLive:
                     # latest ad can't.
                     _sd = self._rssi_samples.get(addr, {}).get(src)
                     if _sd:
-                        _fresh = sorted(
-                            r for (t, r) in _sd
-                            if (now - t).total_seconds() <= _median_s
-                        )
+                        # One datetime comparison for each sample: up to 32 for
+                        # each address and receiver, at every poll.
+                        _fresh = sorted(r for (t, r) in _sd if t >= _since)
                         if len(_fresh) >= 3:
                             _m = len(_fresh) // 2
                             rec["rssi"] = round(
@@ -1175,6 +1287,11 @@ async def async_setup_bluetooth_live(hass: HomeAssistant) -> BluetoothLive:
 
         # Seed once on startup so UI isn't empty while we wait for callbacks.
         bl._seed_from_discovered()
+
+        # Follow each cached address with a per-address subscription, so every
+        # receiver's advertisements reach the median (T0389 A258). A Home
+        # Assistant without the function keeps the single reading as before.
+        bl._adv_per_address = hasattr(bluetooth, "async_register_advertisement_callback")
 
     except Exception as e:
         _quiet_error("ble:setup_callbacks")

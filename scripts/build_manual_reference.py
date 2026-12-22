@@ -160,6 +160,8 @@ def _returned_keys(fn, module: str) -> list[str]:
         if isinstance(node, ast.Return) and node.value is not None:
             if isinstance(node.value, ast.Dict):
                 from_dict(node.value)
+            elif isinstance(node.value, ast.Tuple) and node.value.elts and isinstance(node.value.elts[-1], ast.Dict):
+                from_dict(node.value.elts[-1])      # a reader's (value, attributes), as in instance.py
             elif isinstance(node.value, ast.Name):
                 names.add(node.value.id)
             elif isinstance(node.value, ast.Call):
@@ -386,6 +388,51 @@ ENTITIES: list[dict] = [
         },
     },
     {
+        "module": "binary_sensor.py", "cls": "PadSpanCaptureRecording", "platform": "binary_sensor",
+        "entity_id": "binary_sensor.padspan_capture_recording",
+        "state": "`on` while an RSSI capture records. Read every 30 seconds.",
+        "exists": "Always, on the PadSpan device.",
+        "attributes": {},
+    },
+    {
+        "module": "sensor.py", "cls": "PadSpanInstanceSensor", "platform": "sensor",
+        "entity_id": "sensor.padspan_calibration_points, sensor.padspan_positioning_typical_error, "
+                     "sensor.padspan_positioning_rooms_right, sensor.padspan_pinned_devices_drift, "
+                     "sensor.padspan_receivers_placed",
+        "state": "Calibration points: how many points the calibration holds. Positioning typical error: the median "
+                 "distance (m) between where the method in use places a held-out spot and where it is. Positioning "
+                 "rooms right: the share (%) of held-out spots it puts in the right room. Pinned devices drift: the "
+                 "median distance (m) of the pinned devices' live positions from their pins. Receivers placed: how "
+                 "many receivers sit on a plan. Each is read every 30 seconds, and is unknown until PadSpan has the "
+                 "value.",
+        "exists": "Always, on the PadSpan device.",
+        "attributes_from": [("instance.py", f) for f in ("calibration_points", "positioning_error",
+                                                          "positioning_rooms_right", "pinned_drift", "receivers_placed")],
+        "attributes": {
+            "taken_by_hand": "Calibration points: the points a person took.",
+            "automatic": "Calibration points: the points PadSpan made from pinned beacons.",
+            "method": "Positioning: `spatial` or `knn`, the method that places devices now.",
+            "spots": "Positioning typical error: how many held-out spots the score rests on.",
+            "rooms_right_pc": "Positioning typical error: the share of spots in the right room.",
+            "knn": "Positioning typical error: the match's held-out score.",
+            "spatial": "Positioning typical error: the spatial solve's held-out score.",
+            "untestable_rooms": "Positioning typical error: rooms with too few spots to test.",
+            "room_spots": "Positioning rooms right: how many spots have a room.",
+            "pinned": "Pinned devices drift: how many pinned devices have a live position.",
+            "over_2m": "Pinned devices drift: how many sit more than 2 m from their pins.",
+            "worst": "Pinned devices drift: the five farthest, each with `key` and `drift_m`.",
+        },
+    },
+    {
+        "module": "button.py", "cls": "PadSpanButton", "platform": "button",
+        "entity_id": "button.padspan_restart, button.padspan_capture_start, button.padspan_capture_stop",
+        "state": "Restart: PadSpan starts again without a Home Assistant restart, as `padspan_ha.restart` does. "
+                 "Capture start: an RSSI capture records for 60 minutes. Capture stop: the capture that records "
+                 "stops.",
+        "exists": "Always, on the PadSpan device.",
+        "attributes": {},
+    },
+    {
         "module": "light.py", "cls": "PadSpanTeamLight", "platform": "light",
         "entity_id": "light.<power team>",
         "state": "`on` or `off`: the team's power. Turning it on switches the power on, then sends the bulbs "
@@ -413,8 +460,8 @@ ENTITIES: list[dict] = [
 
 # Entity base classes Home Assistant defines: a class built on one of them in a
 # platform file is an entity PadSpan creates, and must be in ENTITIES.
-_ENTITY_BASES = {"SensorEntity", "BinarySensorEntity", "TrackerEntity", "LightEntity"}
-PLATFORM_FILES = ("sensor.py", "binary_sensor.py", "device_tracker.py", "light.py")
+_ENTITY_BASES = {"SensorEntity", "BinarySensorEntity", "TrackerEntity", "LightEntity", "ButtonEntity"}
+PLATFORM_FILES = ("sensor.py", "binary_sensor.py", "device_tracker.py", "light.py", "button.py")
 
 
 def entity_classes_in_code() -> set[tuple[str, str]]:
@@ -440,6 +487,8 @@ def _entities_block() -> str:
         cls = _class(e["module"], e["cls"])
         mixin = _class(*e["mixin"]) if e.get("mixin") else None
         attrs_in_code = _attributes(e["module"], cls, mixin)
+        for mod, func in e.get("attributes_from", ()):     # a class that takes its attributes from readers
+            attrs_in_code += [k for k in _returned_keys(_function(mod, func), mod) if k not in attrs_in_code]
         meanings = e["attributes"]
         if isinstance(meanings, str):                       # "same as <entity id>"
             meanings = by_id[meanings.removeprefix("same as ")]["attributes"]
@@ -477,7 +526,7 @@ def registered_services() -> set[str]:
     """The service names the code registers with hass.services.async_register."""
     out: set[str] = set()
     consts = _module_constants("__init__.py")
-    for mod in ("__init__.py", "wled_exact.py", "screens.py"):
+    for mod in ("__init__.py", "wled_exact.py", "screens.py", "ws_capture.py", "house_import.py", "house3d_models.py"):
         for node in ast.walk(_tree(mod)):
             if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
                     and node.func.attr == "async_register" and ast.unparse(node.func.value) == "hass.services"):
@@ -1368,7 +1417,7 @@ SETTINGS_ENTRIES: dict[str, tuple] = {
     "tell_enabled": (T + "Phones and guest tags", "Tell a person", "Send a message to someone, where they are", "Tell a person: a message typed for someone on the Atlas is said on a speaker in the room they are in, else sent to their phone, else kept until they are home ([chapter 13](13-alerts.md)). PadSpan Pro; needs Home Assistant 2024.10 or later."),
     "tell_tts_entity": (T + "Phones and guest tags", "Tell a person", "Speak with", "The text-to-speech entity that says the message. Empty: the first one Home Assistant has."),
     "tell_quiet": (T + "Phones and guest tags", "Tell a person", "Quiet hours (the phone instead)", "A time span, `HH:MM-HH:MM`, in which nothing is said aloud: a message goes to the phone. Empty: none."),
-    "irk_devices": (T + "Phones and guest tags", "Phone Tracking (Private BLE)", "", "The phones and watches whose key (IRK) you added in PadSpan."),
+    "irk_devices": (T + "Phones and guest tags", "Phone Tracking", "", "The phones and watches whose key (IRK) you added in PadSpan."),
     "quiet_mode": (T + "What the panel shows", "Quiet Mode", "", "Hides devices nobody has named from the panel's lists and counts. Switched by the Quiet tick at the top of the Overview."),
     "object_history_days": (T + "What the panel shows", "Object History Retention", "Keep unlabelled for", "Days a device nobody named stays in PadSpan's history. Named devices are kept."),
     "ble_max_age_s": (T + "What the panel shows", "BLE Advertisement Timeout", "Max age", "Seconds a device stays listed after its last advertisement."),
@@ -1390,7 +1439,7 @@ SETTINGS_ENTRIES: dict[str, tuple] = {
     "adaptive_learning_enabled": (T + "Positioning and calibration", "Adaptive Learning", "Enable adaptive learning", "Experimental: learns each room's signal from devices PadSpan is sure of."),
     "adaptive_floor_detection": (T + "Positioning and calibration", "Adaptive Learning", "Floor detection enhancement", "Experimental: learns how much each floor blocks the signal."),
     "ble_reseed_interval_s": (T + "Receivers", "Bluetooth refresh interval", "Refresh interval", "Seconds between PadSpan's reads of every receiver's list."),
-    "aggressive_ble_reseed": (T + "Receivers", "Bluetooth refresh interval", "Refresh every 5 s for passive proxy scanners", "Reads every 5 seconds whatever the interval, for Shelly and other passive receivers."),
+    "aggressive_ble_reseed": (T + "Receivers", "Bluetooth refresh interval", "Refresh every 5 s for passive proxy receivers", "Reads every 5 seconds whatever the interval, for Shelly and other passive receivers."),
     "scanner_offsets": (T + "Receivers", "Receiver signal adjustments", "", "A trim in dB for each receiver's readings."),
     "presence_poll_interval_s": (T + "Performance", "Presence Poll Interval", "Poll interval", "Seconds between room updates. Lower is quicker and uses more CPU."),
     "cpu_mode": (T + "Performance", "CPU Mode", "CPU mode", "Where the room work runs: with Home Assistant (`shared`), held to one core (`single`) or on a core of its own (`dedicated`)."),
@@ -1466,9 +1515,11 @@ SETTINGS_ENTRIES: dict[str, tuple] = {
     "atlas_3d_look": ("Settings → Atlas", "Live Aboard", "Look", "The same look as the Atlas, Live Aboard's own colours, or Studio."),
     "atlas_3d_home_idle_s": ("Settings → Atlas", "Live Aboard", "Back to home view", "Seconds untouched before the sidebar's Live Aboard goes back to its home view. 0: never."),
     "atlas_3d_people": ("Settings → Atlas", "Live Aboard", "Show people", "People in the 3D house."),
-    "atlas_3d_tags": ("Settings → Atlas", "Live Aboard", "Show tags & scanners", "Every placed tag and receiver in the 3D house."),
+    "atlas_3d_tags": ("Settings → Atlas", "Live Aboard", "Show tags & receivers", "Every placed tag and receiver in the 3D house."),
     "atlas_3d_contrast": ("Settings → Atlas", "Live Aboard", "Stronger contrast", "Deeper shadows and softer highlights in the 3D house; nothing changes with the Studio look or while Showcase is on."),
     "atlas_3d_weather": ("Settings → Atlas", "Live Aboard", "Rain and snow", "Rain and snow in Live Aboard, while Outdoor weather is on too."),
+    "atlas_3d_sun_follow": ("Settings → Atlas", "Live Aboard", "Follow the real sun", "On (the default): Live Aboard's light follows the sun outside. Off: the sun stands due south at the Fixed sun height, at any hour."),
+    "atlas_3d_sun_angle": ("Settings → Atlas", "Live Aboard", "Fixed sun height", "0 to 90 degrees above the horizon for the fixed sun, 90 straight overhead (the default). It counts while Follow the real sun is off."),
     "atlas_3d_director": ("Settings → Atlas", "Live Aboard", "Fly to when it goes off", "Doorbells, doors, sensors or alarms the view flies to when they go off."),
     "atlas_3d_director_people": ("Settings → Atlas", "Live Aboard", "Fly to when they arrive", "People and tags the view flies to when they come into a room."),
     "atlas_3d_library": ("Settings → Atlas", "Live Aboard", "Use the shared furniture library", "Swaps furniture with other PadSpan homes. Off unless an administrator turns it on."),
@@ -1498,9 +1549,10 @@ SETTINGS_ENTRIES: dict[str, tuple] = {
     "follow_add": ("Follow", "Follow", "", "One device followed: it joins the list as the server holds it, so what other screens follow stays."),
     "follow_remove": ("Follow", "Follow", "", "One device no longer followed: it leaves the list, and the rest stays."),
     "locate_self_key": ("Locate", "Locate", "You", "Pro or the Presence insights add-on: which device is you, for directions."),
-    "excluded_scanners": ("Bluetooth", "Scanners", "Exclude", "Receivers left out of positioning. Nothing they recorded is deleted."),
-    "scanner_min_rssi": ("Bluetooth", "Scanners", "Min signal: off", "For each receiver, readings weaker than this are ignored."),
+    "excluded_scanners": ("Bluetooth", "Receivers", "Exclude", "Receivers left out of positioning. Nothing they recorded is deleted."),
+    "scanner_min_rssi": ("Bluetooth", "Receivers", "Min signal: off", "For each receiver, readings weaker than this are ignored."),
     "beacon_auto_calibrate": ("Calibration", "Beacon Tune", "Auto-Cal", "PadSpan takes calibration points by itself from pinned beacons, about every ten minutes. Off in a new installation; one that already has such points keeps it as it was."),
+    "receiver_beacons": ("Calibration", "Beacon Tune", "Receivers as beacons", "Each placed receiver that sends PadSpan's receiver iBeacon counts as a beacon pinned at that receiver."),
     "door_opener_ids": ("Devices", "Door Openers", "", "Entities marked as door or window openers."),
     "door_composites": ("Devices", "Door Openers", "", "What each opener built from relays made in Home Assistant, so Remove deletes exactly that."),
     "traceback_house_focus": ("Traceback", "Full house activity", "", "The floor Full house activity opens on."),
@@ -1555,6 +1607,8 @@ SETTINGS_ENTRIES: dict[str, tuple] = {
     "light_shapes": ("Mapping → Atlas builder", "Atlas builder", "", "Each light's marker shape."),
     "light_type_overrides": ("Mapping → Atlas builder", "Atlas builder", "", "Pro or the Advanced smart lighting add-on: a light forced to be drawn as WLED, a partition or plain."),
     "lights_hidden": ("Mapping → Atlas builder", "Atlas builder", "", "Lights hidden from the Atlas."),
+    "atlas_excluded_entities": ("Mapping → Excluded", "Excluded", "", "Entities the Atlas leaves out entirely (excluded): no tile, code, count or row."),
+    "atlas_included_entities": ("Mapping → Excluded", "Excluded", "", "Entities marked as included on purpose. One in neither list is undecided and counts as included."),
     "overview_iso_floor_gap": ("Mapping → Atlas builder", "Save view", "", "Space between floors on the Overview and the Atlas."),
     "overview_iso_horiz_gap": ("Mapping → Atlas builder", "Save view", "", "Sideways offset between floors."),
     "overview_iso_focus": ("Mapping → Atlas builder", "Save view", "", "The one floor shown; empty: all floors."),

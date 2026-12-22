@@ -63,6 +63,10 @@ async def test_unloading_and_reloading_while_the_forest_trains(hass, padspan, ad
         return real_train(self, *args, **kwargs)
 
     monkeypatch.setattr(RandomForestLocator, "train", held_train)
+    # The trainings here follow each other at once; the gap between background trainings (_rf_gap_s, 600 s) has
+    # its own cases in tests/test_rf_background.py.
+    from custom_components.padspan_ha.calibration_store import CalibrationStore  # noqa: PLC0415
+    monkeypatch.setattr(CalibrationStore, "_rf_gap_s", 0.0)
     assert (await call(admin, {"type": "padspan_ha/settings_set", "positioning_algorithm": "rf"}))["success"]
     await _save_points(admin, 5)                # each answered while the forest trains
     cal = hass.data[DOMAIN]["calibration"]

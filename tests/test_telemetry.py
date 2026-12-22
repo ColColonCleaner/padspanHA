@@ -875,24 +875,25 @@ def test_every_padspan_file_the_panel_can_name_is_an_allowed_ui_error():
 
 
 def test_both_panels_install_the_error_listeners_and_remove_them():
+    """The Atlas panel (lights_panel.js) RUNS in tests/js/lights_panel_lifecycle.mjs (test_lights_panel_lifecycle.py
+    test_the_panel_reports_uncaught_errors_while_on_the_page_and_lets_go, T0389). What stays text: panel.js, which
+    no harness mounts as an element, and each panel's optional import of ui_error.js."""
     from pathlib import Path
     www = (Path(__file__).resolve().parents[1] / "custom_components" / "padspan_ha"
            / "www" / "padspan-ha")
     for name in ("panel.js", "lights_panel.js"):
         src = (www / name).read_text(encoding="utf-8")
-        assert 'window.addEventListener("error", this._uiErrorHandler)' in src, name
-        assert 'window.removeEventListener("error", this._uiErrorHandler)' in src, name
-        assert "UI_ERROR.reportUiError(ev," in src, name
         # The attribution module is optional: its import failing must not
         # take the panel down (a top-level await would).
         assert "import(`./views/ui_error.js" in src and "await import(`./views/ui_error.js" not in src, name
     panel = (www / "panel.js").read_text(encoding="utf-8")
+    assert 'window.addEventListener("error", this._uiErrorHandler)' in panel
+    assert 'window.removeEventListener("error", this._uiErrorHandler)' in panel
+    assert "UI_ERROR.reportUiError(ev," in panel
     assert 'window.addEventListener("unhandledrejection", this._uiRejectionHandler)' in panel
     assert 'window.removeEventListener("unhandledrejection", this._uiRejectionHandler)' in panel
     # The old attribution — whatever tab was open — must be gone.
     assert '"ui_error:" + view' not in panel
-    atlas = (www / "lights_panel.js").read_text(encoding="utf-8")
-    assert 'window.removeEventListener("unhandledrejection", this._uiErrorHandler)' in atlas
 
 
 def test_the_settings_path_is_right_everywhere_it_is_stated():
@@ -919,10 +920,13 @@ def test_the_ask_defaults_to_unanswered_and_the_report_to_off():
 
 
 def test_the_answer_is_a_setting_the_wire_accepts():
-    from pathlib import Path
-    ws = (Path(__file__).resolve().parents[1] / "custom_components" / "padspan_ha" / "ws_settings.py").read_text(encoding="utf-8")
-    assert 'vol.Optional("telemetry_asked"): bool' in ws
-    assert 'payload["telemetry_asked"] = bool(msg.get("telemetry_asked"))' in ws
+    # Run (ws_settings_set), where this test read the schema line and the store line as text before (T0389).
+    from custom_components.padspan_ha.ws_settings import ws_settings_set
+    from tests.settings_run import settings_set
+    assert "telemetry_asked" in ws_settings_set.ws_schema, "the command's schema does not take the answer"
+    for answer in (True, False):
+        got = settings_set({"telemetry_asked": answer})
+        assert got["error"] is None and got["saved"]["telemetry_asked"] is answer, got
 
 
 def test_the_panel_asks_in_both_places_and_only_until_answered():
@@ -931,16 +935,25 @@ def test_the_panel_asks_in_both_places_and_only_until_answered():
              / "www" / "padspan-ha" / "panel.js").read_text(encoding="utf-8")
     # one card, built once
     assert panel.count("_telemetryAskCard(compact){") == 1
-    # gone after any answer, never shown to someone already opted in, and not
-    # before settings have loaded (tests/js/whats_new_card.mjs runs it)
-    assert 'if (!st || !("telemetry_enabled" in st) || st.telemetry_enabled || st.telemetry_asked) return null;' in panel
     # inside the setup checklist …
     assert "const _ask = this._telemetryAskCard(true);\n        if (_ask) bar.appendChild(_ask);" in panel
     # … and on Overview once the checklist is gone
     assert "const _ask = this._telemetryAskCard(false);\n        if (_ask) frag.appendChild(_ask);" in panel
-    # both answers record that the question was asked; only yes turns it on
-    assert "{ telemetry_enabled: true, telemetry_asked: true }" in panel
-    assert ": { telemetry_asked: true }" in panel
+    # Run in tests/js/whats_new_card.mjs's "usage ask" cases (T0389): gone after any answer, never shown to someone
+    # already opted in, not before settings have loaded; both answers record that it was asked, only yes turns it on.
+    # A gate without "asked", or a No that saves no "asked", fails them.
+    import shutil
+    import subprocess
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    root = Path(__file__).resolve().parents[1]
+    res = subprocess.run([node, str(root / "tests" / "js" / "whats_new_card.mjs"),
+                          str(root / "custom_components" / "padspan_ha" / "www" / "padspan-ha" / "panel.js")],
+                         capture_output=True, text=True, encoding="utf-8", timeout=60)
+    for name in ("usage ask: nothing until settings have loaded (it latched the milestone off on every load)",
+                 "usage ask: one optional question once the report goes on or a free licence starts; an answer or Skip ends it"):
+        assert f"ok   {name}" in res.stdout, (name, res.stdout[-2000:])
     # the person can see the report before deciding
     assert 'this._callWS({ type: "padspan_ha/telemetry_preview" })' in panel
     # and the pitch says what it is, plainly: what PadSpan does first, then why the report helps (2026-11-26: no
@@ -1988,7 +2001,7 @@ def test_the_heard_question_is_wired_the_same_everywhere():
     assert DEFAULT_SETTINGS["telemetry_heard_ask"] == ""
     assert 'vol.Optional("telemetry_heard_ask"): str' in ws
     # shown in Settings only while the report is on
-    assert "telOn ? el(\"div\", { style: rowStyle }, [\n      el(\"div\", { style: \"font-size:13px;color:#a7f3d0;min-width:130px\" }, t(\"Where you heard of PadSpan\"))" in settings
+    assert "telOn ? el(\"div\", { style: rowStyle }, [\n      el(\"div\", { style: \"font-size:13px;color:var(--ps-text-mint);min-width:130px\" }, t(\"Where you heard of PadSpan\"))" in settings
     summary = root / "server" / "telemetry_summary.py"
     if summary.exists():          # the Bright derivation carries no server/
         src = summary.read_text(encoding="utf-8")

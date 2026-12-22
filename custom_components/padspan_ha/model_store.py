@@ -53,6 +53,7 @@ from . import fabric_truth
 from .const import MODEL_STORE_KEY, DEFAULT_FLOOR_ID, MAX_HEIGHT_M, LIGHT_SHAPE_KINDS, OUTDOOR_FLOOR_NAMES
 from .presence_rules import ROOM_SPACES
 from .safe_store import async_load_readable, wrap_store
+from .solve_geometry import room_from_geometry   # pure, so the remake's child process reads it too (T0389)
 from .util import ha_device_config_entries, ha_devices
 from .quiet_errors import note as _quiet_error
 
@@ -588,10 +589,15 @@ class ModelStore:
         await self.store.async_save(self.data)
 
     async def async_remove_scanner(self, source: str) -> None:
-        """Remove a scanner from the fabric."""
+        """Remove a scanner from the fabric: its metadata and its placed
+        position. With the position left in the fabric, the Mapping page kept
+        drawing a receiver that was turned off or gone (T0389)."""
         scanners = self.data.get("scanners") or {}
         scanners.pop(str(source), None)
         await self.store.async_save(self.data)
+        fab = getattr(self, "fabric", None)
+        if fab and str(source) in (fab.scanner_positions_m() or {}):
+            await fab.async_spatial_update(remove_scanners=[str(source)], op="scanner_remove")
 
     async def async_set_adjacency(self, room: str, neighbors: list[str]) -> None:
         """Set room neighbors (replaces existing list for this room)."""
@@ -1210,6 +1216,23 @@ class ModelStore:
                      "; the house has no metre scale again" if expect_gauge is not None else "")
         return True
 
+    async def async_forget_map(self, map_id: str) -> bool:
+        """A map was deleted: its placement record and its note of where it stood go too (Projects T0389 A226).
+
+        A placement whose map is gone still counted wherever a reader walks every record: the setup status's "the
+        plan has a scale" (ai_wizard.has_scale) and Health's Map Transforms and Scale Calibration checks. The world
+        gauge stays: it is the house's metre scale, set once, and its source_map_id only names the map it was first
+        measured on. True when anything went, and then the store is saved once."""
+        key = str(map_id)
+        transforms = self.data.get("map_transforms")
+        moved = self.data.get("plans_moved_from")
+        gone = isinstance(transforms, dict) and transforms.pop(key, None) is not None
+        gone = (isinstance(moved, dict) and moved.pop(key, None) is not None) or gone
+        if gone:
+            await self.store.async_save(self.data)
+            _LOGGER.info("Map %s was deleted: its placement went with it.", key)
+        return gone
+
     def has_spatial_model(self) -> bool:
         """Return True if real-world spatial data has been populated."""
         return bool(self.scanner_positions_m() or self.room_geometry_m() or self.beacon_positions_m())
@@ -1649,6 +1672,23 @@ class ModelStore:
             return
         await fab.async_spatial_update(remove_lights=[str(entity_id)], op="light_remove")
 
+    async def async_sync_receiver_beacon_pins(self, enabled: bool) -> int:
+        """Keep each placed receiver's own beacon pinned at its receiver (receiver_beacons.receiver_pin_changes), as
+        a stored pin like every other, so every reader of the pins sees it. One fabric write, and only on a
+        difference: a new receiver, a moved one, a removed one, or the setting `receiver_beacons` turned off.
+        How many pins changed."""
+        fab = getattr(self, "fabric", None)
+        if not fab:
+            return 0
+        from .receiver_beacons import receiver_pin_changes  # noqa: PLC0415
+        changed, gone = receiver_pin_changes(self.scanner_positions_m(), self.beacon_positions_m(), enabled,
+                                             self.beacon_room_from_geometry)
+        if not changed and not gone:
+            return 0
+        await fab.async_spatial_update(set_beacons=changed or None, remove_beacons=gone or None,
+                                       op="receiver_beacon_sync")
+        return len(changed) + len(gone)
+
     async def async_remove_beacon_position_m(self, key: str) -> None:
         """Remove a beacon from metre-space positions."""
         fab = getattr(self, "fabric", None)
@@ -1992,8 +2032,15 @@ class ModelStore:
         # Room bounds are ONLY modified by explicit user Save in the Edit tab.
 
         # ── Beacons ───────────────────────────────────────────────────────
-        beacons_m = self.beacon_positions_m()
+        # A receiver's own beacon is a stored pin that follows its receiver, never a placement on a plan
+        # (receiver_beacons.is_receiver_pin): one already placed goes, and none is added.
+        from .receiver_beacons import is_receiver_pin, is_receiver_placement  # noqa: PLC0415
+        beacons_m = {k: v for k, v in self.beacon_positions_m().items() if not is_receiver_pin(v)}
         existing_beacons = map_dict.get("beacons") or []
+        kept = [bk for bk in existing_beacons if not is_receiver_placement(bk)]
+        if len(kept) != len(existing_beacons):
+            count += len(existing_beacons) - len(kept)
+            existing_beacons = kept
         existing_keys = {bk.get("key") for bk in existing_beacons if bk.get("key")}
 
         # Update existing beacon entries
@@ -2015,7 +2062,9 @@ class ModelStore:
             fracs = self.metres_to_map_frac(float(bm["x_m"]), float(bm["y_m"]), map_id)
             if fracs and 0.0 <= fracs[0] <= 1.0 and 0.0 <= fracs[1] <= 1.0:
                 existing_beacons.append({
-                    "id": f"bk_{bk_key[:12]}",
+                    # The whole key: its first 12 characters gave Washing Machine (ble:50:A4:5A:5A:5A:06) and
+                    # Dryer (ble:50:A4:5A:5A:5A:05) one id, and selecting one selected both (T0389).
+                    "id": f"bk_{bk_key}"[:80],
                     "key": bk_key,
                     "label": bm.get("label", ""),
                     "kind": bm.get("kind", ""),
@@ -2023,6 +2072,17 @@ class ModelStore:
                     "y": round(fracs[1], 4),
                 })
                 count += 1
+        # A beacon whose id an earlier beacon on this plan already holds takes the id of its own whole key,
+        # so a plan saved with the shorter ids heals at the next re-derive (T0389).
+        seen_ids: set[str] = set()
+        for bk in existing_beacons:
+            bid = str(bk.get("id") or "")
+            if not bid or bid in seen_ids:
+                bk["id"] = f"bk_{bk.get('key') or len(seen_ids)}"[:80]
+                if bk["id"] in seen_ids:
+                    bk["id"] = f"{bk['id'][:70]}_{len(seen_ids)}"
+                count += 1     # the caller saves a plan only when something changed
+            seen_ids.add(str(bk["id"]))
         map_dict["beacons"] = existing_beacons
 
         return count
@@ -2289,38 +2349,3 @@ class ModelStore:
 
         await self.store.async_save(self.data)
         return self.snapshot()
-
-
-def room_from_geometry(geometry: dict, x_m: float, y_m: float, floor_id: str) -> str:
-    """The room a metre-space point falls in, from a room -> geometry mapping
-    (ModelStore.room_geometry_m(), or a copy of it taken on the event loop
-    for a run in the executor, as heldout does)."""
-    for room, geo in (geometry or {}).items():
-        if not isinstance(geo, dict):
-            continue
-        if geo.get("floor_id") != floor_id:
-            continue
-        gtype = geo.get("type", "")
-        if gtype == "poly":
-            pts = geo.get("points_m") or []
-            if len(pts) < 3:
-                continue
-            # Ray-casting point-in-polygon
-            inside = False
-            n = len(pts)
-            j = n - 1
-            for i in range(n):
-                xi, yi = float(pts[i][0]), float(pts[i][1])
-                xj, yj = float(pts[j][0]), float(pts[j][1])
-                if ((yi > y_m) != (yj > y_m)) and (x_m < (xj - xi) * (y_m - yi) / (yj - yi) + xi):
-                    inside = not inside
-                j = i
-            if inside:
-                return str(room)
-        elif gtype == "circle":
-            cx = float(geo.get("cx_m", 0))
-            cy = float(geo.get("cy_m", 0))
-            r = float(geo.get("r_m", 0))
-            if (x_m - cx) ** 2 + (y_m - cy) ** 2 <= r ** 2:
-                return str(room)
-    return ""

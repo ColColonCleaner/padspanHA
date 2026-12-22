@@ -152,7 +152,8 @@ def build_header(
     }
     hdr["absz"] = {str(k): _round(v, 3)
                    for k, v in (getattr(coord, "_scanner_abs_z", None) or {}).items()}
-    hdr["cent"] = {str(r): [_round(c[0], 3), _round(c[1], 3)]
+    # Each room centre with its floor: _smooth_room reads (x, y, floor) when it weighs a move to a far room (T0389).
+    hdr["cent"] = {str(r): [_round(c[0], 3), _round(c[1], 3), str(c[2] if len(c) > 2 else "")]
                    for r, c in (getattr(coord, "_room_centroids", None) or {}).items()
                    if isinstance(c, (list, tuple)) and len(c) >= 2}
     hdr["fb"] = _jsonable(getattr(coord, "_floor_bounds", None) or {})
@@ -567,6 +568,10 @@ class CaptureStore:
             rec["mx"] = _round(obj["x_m"], 3)
             rec["my"] = _round(obj["y_m"], 3)
             rec["mf"] = str(obj.get("floor_id") or "")
+            # The trained model's place is 3D: its height above that floor (Projects T0389 A199).
+            mz = obj.get("z_m")
+            if isinstance(mz, (int, float)) and not isinstance(mz, bool):
+                rec["mz"] = _round(mz, 3)
         if obj.get("knn_confidence") is not None:
             rec["q"] = _round(obj["knn_confidence"], 2)
         if key in pinned:

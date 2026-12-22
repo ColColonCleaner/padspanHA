@@ -236,8 +236,11 @@ def _auto_points(cal) -> dict[str, int]:
 
 
 def _pins(hass: HomeAssistant) -> dict[str, dict] | None:
-    """The pinned beacons; None when they cannot be read. Then no automatic point is called a leftover: an empty
-    answer here would offer every pinned beacon's points for removal."""
+    """The pins that take automatic points: every stored pin, the ones that PadSpan keeps at each receiver included
+    (model_store.async_sync_receiver_beacon_pins). A receiver's beacon once had no stored pin, so its points read
+    as left by an unpinned beacon, and the Model tab's remove took them (T0389: 9 receiver beacons, 234 points).
+    None when the pins cannot be read. Then no automatic point is called a leftover: an empty answer here would
+    offer every pinned beacon's points for removal."""
     mdl = hass.data.get(DOMAIN, {}).get(DATA_MODEL)
     try:
         return dict(mdl.beacon_positions_m() or {}) if mdl is not None else None

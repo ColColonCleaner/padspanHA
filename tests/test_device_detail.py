@@ -104,6 +104,17 @@ def test_an_ibeacon_s_name_field_holding_the_label_isnt_a_broadcast_name():
     assert DD.broadcast_name(_obj(kind="ibeacon", name="Bronco", user_label="Bronco")) == ""
 
 
+def test_a_receiver_s_own_beacon_is_named_after_its_receiver():
+    # The beacon a kiosk sends (receiver_beacons.py): named after its receiver, never "iBeacon fde3b150", and said to
+    # be PadSpan's receiver beacon, from a sender that changes address. A user's own label still wins (T0389).
+    rb = {"source": "10:A0:5A:5A:5A:01", "name": "Kiosk - Master Bathroom"}
+    o = _obj(kind="ibeacon", name="Kiosk - Master Bathroom's own beacon", receiver_beacon_of=rb)
+    assert _name(kind="ibeacon", name="iBeacon fde3b150", receiver_beacon_of=rb) == ("Kiosk - Master Bathroom's own beacon", "receiver")
+    what, how, rotates = DD.what_it_is(o)
+    assert what == "PadSpan receiver beacon" and "UUID" in how and rotates is True
+    assert _name(kind="ibeacon", user_label="Bath kiosk tag", receiver_beacon_of=rb) == ("Bath kiosk tag", "label")
+
+
 def test_padspan_s_own_ha_device_doesnt_read_back():
     own = {"device_id": "x", "name": "MaschineBOX", "manufacturer": "PadSpan HA", "model": "BLE Presence Tracker"}
     assert _name(device=own, name="CP27-BC88") == ("CP27-BC88", "broadcast")
@@ -376,6 +387,7 @@ def house(monkeypatch):
 
     async def _keep(hass):
         built["snap"] = await real(hass)
+        SB.ensure_ads_enriched(hass, built["snap"])    # the build as a screen gets it (T0389 A188)
         return built["snap"]
 
     monkeypatch.setattr(SB, "_build_live_snapshot", _keep)
@@ -425,7 +437,6 @@ def test_calibration_and_positioning_read_none_of_it():
     'const bkLabel = obj.user_label || obj.name || obj.key;',
     'label: obj.user_label || obj.name || selKey,',
     'bs.pendingPlace = { key: obj.key, label: obj.user_label || obj.name || "", kind: obj.kind || "ble" };',
-    'const bkLabel = obj?.user_label || obj?.name || bk.label || bk.key;',
     'const bkLabel = bkObj.user_label || bkObj.name || bkKey;',
 ])
 def test_what_calibration_saves_as_a_label_is_unchanged(line):
@@ -433,9 +444,48 @@ def test_what_calibration_saves_as_a_label_is_unchanged(line):
     assert line in src, "only what it shows moved; a saved label would change the store's bytes"
 
 
+def test_the_purge_name_is_shown_only_and_the_purge_matches_by_the_placement():
+    """Purge Data's name went to _bkName (T0389): it reaches only the confirm and
+    the toast, and the points still match by the placement's own label and key.
+    tests/js/beacon_tune_lists.mjs presses Erase calibration points on a drawn
+    Beacon Tune card and answers the panel's dialog yes."""
+    if _NODE is None:
+        pytest.skip("node is not installed")
+    res = subprocess.run([_NODE, str(_ROOT / "tests" / "js" / "beacon_tune_lists.mjs"), str(_ROOT).replace("\\", "/")],
+                         capture_output=True, text=True, encoding="utf-8", timeout=120)
+    lines = [ln for ln in res.stdout.strip().splitlines() if ln.startswith("{")]
+    assert lines, res.stderr[-3000:]
+    cases = json.loads(lines[-1])["cases"]
+    erase = {k: v for k, v in cases.items() if "erase" in k.lower() or k.startswith(("the question", "the toast"))}
+    assert len(erase) == 4 and all(v == "ok" for v in erase.values()), erase
+
+
 # ── The lists and helpers, in node ────────────────────────────────────────────
 
 @pytest.mark.skipif(_NODE is None, reason="node is not installed")
+def test_padspan_own_device_never_takes_another_device_address() -> None:
+    """From Home Assistant 2026.8 PadSpan's own device for a tracked address lists
+    the same Bluetooth connection as the device it tracks (sensor.py). apply_detail
+    drops PadSpan's own device, so if it took the address the object would read as
+    its maker ("Woan Technology device"), not by its Home Assistant name."""
+    switchbot = {"device_id": "a", "name": "Climate - Kitchen Island Front", "manufacturer": "SwitchBot", "model": "Meter"}
+    own = {"device_id": "b", "name": "Climate - Kitchen Island Front", "manufacturer": "PadSpan HA", "model": ""}
+    assert DD.takes_address(None, own)
+    assert DD.takes_address(None, switchbot)
+    assert not DD.takes_address(switchbot, own)
+    assert DD.takes_address(own, switchbot)
+    other = {"device_id": "c", "name": "Other", "manufacturer": "Shelly", "model": ""}
+    assert DD.takes_address(switchbot, other)
+    obj = {"kind": "ble", "address": "D1:B0:5A:5A:5A:16", "company_name": "Woan Technology"}
+    held = {}
+    for entry in (switchbot, own):
+        if DD.takes_address(held.get(obj["address"]), entry):
+            held[obj["address"]] = entry
+    obj["device"] = held[obj["address"]]
+    DD.apply_detail(obj)
+    assert obj["best_name"] == "Climate - Kitchen Island Front"
+
+
 def test_the_device_lists_in_node() -> None:
     r = subprocess.run([_NODE, str(_ROOT / "tests" / "js" / "device_lists.mjs"), str(_ROOT).replace("\\", "/")],
                        capture_output=True, text=True, timeout=120)

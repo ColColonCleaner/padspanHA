@@ -31,8 +31,6 @@ from custom_components.padspan_ha import telemetry as T
 from custom_components.padspan_ha.const import DATA_SETTINGS, DOMAIN
 from tests.test_telemetry import _hass as _report_hass
 
-_CC = Path(__file__).resolve().parents[1] / "custom_components" / "padspan_ha"
-_VIEWS = _CC / "www" / "padspan-ha" / "views"
 
 
 def _run(coro):
@@ -182,10 +180,39 @@ def test_the_report_carries_each_bucket_once_until_accepted():
     assert not any(k in T.ONBOARDING_EVENTS for k in T.build_payload(h)["usage"])
 
 
-def test_an_accepted_send_marks_them_sent():
-    src = (_CC / "telemetry.py").read_text(encoding="utf-8")
-    send = src[src.index("async def send_now"):src.index("def reset_windows")]
-    assert send.index("async_mark_reported") > send.index("telemetry_last_day=_today()")
+def test_an_accepted_send_marks_them_sent(monkeypatch):
+    """Run (telemetry.send_now), where this test compared two positions in its source before (T0389): a refused send
+    leaves the first steps unreported, so the next report says them; an accepted one stamps the day and marks them."""
+    import sys
+    import types
+    from custom_components.padspan_ha import onboarding
+    from custom_components.padspan_ha import telemetry as T
+    from custom_components.padspan_ha.const import DATA_SETTINGS, DOMAIN
+    from tests.test_telemetry import _hass, _run
+    marked: list = []
+
+    async def _mark(hass, keys):
+        assert all(k in T.ONBOARDING_EVENTS for k in keys), keys
+        marked.append(hass.data[DOMAIN][DATA_SETTINGS].data.get("telemetry_last_day"))
+    monkeypatch.setattr(onboarding, "async_mark_reported", _mark)
+
+    class _Resp:
+        def __init__(self, status): self.status = status
+        async def __aenter__(self): return self
+        async def __aexit__(self, *a): return False
+        async def json(self, content_type=None): return {}
+
+    def _session(status):
+        return SimpleNamespace(post=lambda *a, **k: _Resp(status))
+    fake = types.ModuleType("homeassistant.helpers.aiohttp_client")
+    monkeypatch.setitem(sys.modules, "homeassistant.helpers.aiohttp_client", fake)
+    h = _hass()
+    fake.async_get_clientsession = lambda hass: _session(500)
+    assert _run(T.send_now(h, force=True))["sent"] is False
+    assert marked == [], "a refused send marked the first steps as reported"
+    fake.async_get_clientsession = lambda hass: _session(200)
+    assert _run(T.send_now(h, force=True))["sent"] is True
+    assert marked == [T._today()], "an accepted send marks them, after the day is stamped"
 
 
 # ═══ 3. a proxy that goes deaf ═══════════════════════════════════════════════
@@ -290,11 +317,58 @@ def test_a_busy_minute_keeps_at_most_max_addrs_per_scanner():
     assert len(h._addrs["a"]) == ph.MAX_ADDRS and h._count["a"] == ph.MAX_ADDRS + 1
 
 
-def test_a_healthy_house_snapshot_is_unchanged():
-    src = (_CC / "bluetooth_live.py").read_text(encoding="utf-8")
-    assert 'if _radio_src in _rate_low:\n                            radios[-1]["adv_rate_low"] = True' in src
-    assert "self.rate_health.note(src, addr, time.monotonic())" in src and "if _age <= 2.0" in src
-    assert 'bump(self.hass, "proxy_rate_drop", len(started))' in src
+class _RateStub:
+    """Stands in for AdvertRateHealth: records each note, and reports the drops it is given."""
+    def __init__(self, started=(), low=()):
+        self.notes, self._started, self._low = [], list(started), set(low)
+
+    def note(self, src, addr, _t):
+        self.notes.append((src, addr))
+
+    def tick(self, _t):
+        started, self._started = self._started, []
+        return started
+
+    def low_sources(self):
+        return set(self._low)
+
+
+def test_only_a_live_advert_counts_toward_the_rate(monkeypatch):
+    """A replayed report from HA's history is no advert heard now, so it adds nothing to the rate."""
+    from tests.test_findmy import _adv, _bl
+    _BL, bl = _bl(monkeypatch)
+    bl.rate_health = _RateStub()
+    bl._on_adv(_adv("AA:00:00:00:00:01", -60, time.monotonic(), source="AA:BB:CC:DD:EE:01"))
+    bl._on_adv(_adv("AA:00:00:00:00:02", -60, time.monotonic() - 60.0, source="AA:BB:CC:DD:EE:01"))
+    assert bl.rate_health.notes == [("AA:BB:CC:DD:EE:01", "AA:00:00:00:00:01")]
+
+
+def test_a_healthy_house_snapshot_is_unchanged(monkeypatch):
+    """Only the scanner whose drop is on gets the mark, and each drop that starts is counted once."""
+    import sys
+    import types
+    from unittest.mock import MagicMock
+    bt = types.ModuleType("homeassistant.components.bluetooth")
+    scanners = [SimpleNamespace(source="AA:BB:CC:DD:EE:01", name="deaf"),
+                SimpleNamespace(source="AA:BB:CC:DD:EE:02", name="fine")]
+    bt.async_current_scanners = lambda hass: scanners
+    monkeypatch.setitem(sys.modules, "homeassistant.components.bluetooth", bt)
+    import homeassistant.components as hc
+    monkeypatch.setattr(hc, "bluetooth", bt, raising=False)
+    from custom_components.padspan_ha import bluetooth_live as bl
+    bumps: list = []
+    monkeypatch.setattr(T, "bump", lambda _h, name, n=1: bumps.append((name, n)))
+    hass = MagicMock()
+    hass.data = {}
+    b = bl.BluetoothLive(hass)
+    b._last_reseed = bl._now()
+    b._seed_from_discovered = lambda: None
+    b.rate_health = _RateStub(started=["AA:BB:CC:DD:EE:01"], low=["AA:BB:CC:DD:EE:01"])
+    radios = {r["source"]: r for r in b.get_snapshot(max_age_s=900)["radios"]}
+    assert radios["AA:BB:CC:DD:EE:01"]["adv_rate_low"] is True
+    assert "adv_rate_low" not in radios["AA:BB:CC:DD:EE:02"]
+    b.get_snapshot(max_age_s=900)
+    assert bumps == [("proxy_rate_drop", 1)]
 
 
 def test_the_report_has_a_bucket_never_the_number():
@@ -308,14 +382,10 @@ def test_the_report_has_a_bucket_never_the_number():
     assert not any(k.startswith("proxy_rate") for k in T.build_payload(h)["usage"])
 
 
-def test_the_health_view_note_is_drawn_only_for_a_drop():
-    src = (_VIEWS / "health.js").read_text(encoding="utf-8")
-    assert "r.adv_rate_low === true" in src
-    note = src[src.index("// ── A proxy that suddenly hears much less"):src.index("// ── PadSpan Bright → PadSpan HA import")]
-    assert "if (deaf.length)" in note
-
-
 def test_the_health_note_rendered():
+    """The Health view's note is drawn only for a proxy whose rate dropped (adv_rate_low), and a healthy house draws
+    the same page as before. Run in tests/js/proxy_health_note.mjs; a note for every radio fails it, so its text check
+    went (T0389)."""
     node = shutil.which("node")
     if not node:
         import pytest

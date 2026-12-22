@@ -15,6 +15,8 @@
 const _fill = (s, v) => s.replace(/\{(\w+)\}/g, (m, k) => (v && Object.prototype.hasOwnProperty.call(v, k) ? String(v[k]) : m));
 const { t, tn } = await import(`./i18n.js${new URL(import.meta.url).search}`)
   .catch(() => ({ t: _fill, tn: (n, one, other, v) => _fill(n === 1 ? one : other, { n, ...v }) }));
+// The panel's dialog (views/ask.js). Where it cannot load, each question answers no, so nothing is replaced or removed.
+const { ask } = await import(`./ask.js${new URL(import.meta.url).search}`).catch(() => ({ ask: async () => false }));
 
 export const WALK_S = 90;
 const POLL_MS = 1000;
@@ -78,8 +80,8 @@ export function renderWalk(ctx, el, cs, calData, h) {
   const w = cs._walk || (cs._walk = { phase: "idle", room: "", polls: [] });
 
   if (!cs.deviceId || !cs.mapId) {
-    wrap.appendChild(el("div", { class: "card", style: "border-color:#f59e0b" }, [
-      el("div", { style: "font-size:13px;color:#f59e0b;font-weight:700" }, t("Setup required")),
+    wrap.appendChild(el("div", { class: "card", style: "border-color:var(--ps-amber-line)" }, [
+      el("div", { style: "font-size:13px;color:var(--ps-text-amber);font-weight:700" }, t("Setup required")),
       el("div", { class: "muted", style: "font-size:12px;margin-top:4px" },
         t("Pick the phone or tag you will carry, and the floor, in the Beacon and floor tab first.")),
       el("button", { class: "btn", style: "margin-top:10px", onclick: () => { cs.tab = "setup"; ctx.actions.renderRooms(); } },
@@ -96,15 +98,15 @@ export function renderWalk(ctx, el, cs, calData, h) {
   card.appendChild(el("div", { class: "h2" }, [t("Walk a room") + " ", ctx.helpers.helpBtn("calibration_walk")]));
 
   if (w.phase === "walking") {
-    card.appendChild(el("div", { style: "font-size:13px;color:#e2e8f0;text-align:center;font-weight:600" }, t("Walking {room}", { room: w.room })));
+    card.appendChild(el("div", { style: "font-size:13px;color:var(--ps-text);text-align:center;font-weight:600" }, t("Walking {room}", { room: w.room })));
     const ring = el("div", { style: "display:flex;justify-content:center;margin:8px 0" });
     ring.innerHTML = ringSvg(0, String(WALK_S));
     w._ringEl = ring;
     card.appendChild(ring);
-    const count = el("div", { style: "font-size:11px;text-align:center;color:#78909c;font-family:monospace" }, "…");
+    const count = el("div", { style: "font-size:11px;text-align:center;color:var(--ps-text-slate);font-family:monospace" }, "…");
     w._countEl = count;
     card.appendChild(count);
-    card.appendChild(el("ul", { style: "font-size:12px;color:#94a3b8;line-height:1.6;margin:10px 0 0 18px;padding:0" }, [
+    card.appendChild(el("ul", { style: "font-size:12px;color:var(--ps-muted);line-height:1.6;margin:10px 0 0 18px;padding:0" }, [
       el("li", {}, t("Carry the phone as you usually do: in a pocket or bag, screen off.")),
       el("li", {}, t("Walk slowly along the walls and into each corner, then through the middle.")),
       el("li", {}, t("Stay in this room until the ring is full.")),
@@ -117,16 +119,16 @@ export function renderWalk(ctx, el, cs, calData, h) {
 
   if (w.phase === "summary" && w.summary) {
     const s = w.summary;
-    card.appendChild(el("div", { style: "font-size:13px;color:#e2e8f0;font-weight:600" }, t("{room}: walk complete", { room: w.room })));
-    card.appendChild(el("div", { style: "font-size:12px;color:#94a3b8;margin-top:6px;line-height:1.5" }, summaryText(s)));
+    card.appendChild(el("div", { style: "font-size:13px;color:var(--ps-text);font-weight:600" }, t("{room}: walk complete", { room: w.room })));
+    card.appendChild(el("div", { style: "font-size:12px;color:var(--ps-muted);margin-top:6px;line-height:1.5" }, summaryText(s)));
     const ho = h.heldoutLine(el, calData.heldout);
     if (ho) card.appendChild(ho);
     if (!s.enough) {
-      card.appendChild(el("div", { style: "font-size:12px;color:#f59e0b;margin-top:8px" },
+      card.appendChild(el("div", { style: "font-size:12px;color:var(--ps-text-amber);margin-top:8px" },
         t("Too little was heard to save. Check the device is on and near the receivers, then walk again.")));
     }
     if (s.previous_walk_points) {
-      card.appendChild(el("div", { style: "font-size:12px;color:#f59e0b;margin-top:8px" },
+      card.appendChild(el("div", { style: "font-size:12px;color:var(--ps-text-amber);margin-top:8px" },
         t("{room} already has a walk. Saving replaces that walk only; other calibration points stay as they are.", { room: w.room })));
     }
     const row = el("div", { style: "display:flex;gap:8px;margin-top:12px" });
@@ -134,7 +136,7 @@ export function renderWalk(ctx, el, cs, calData, h) {
       const save = el("button", { class: "btn save-pulse", style: "flex:1" }, t("Save this walk?"));
       save.addEventListener("click", async () => {
         const replace = !!s.previous_walk_points;
-        if (replace && !confirm(t("Replace the earlier walk of {room}?", { room: w.room }))) return;
+        if (replace && !(await ask(ctx, { text: t("Replace the earlier walk of {room}?", { room: w.room }) }))) return;
         save.disabled = true;
         save.textContent = t("Saving and re-testing…");
         try {
@@ -165,7 +167,7 @@ export function renderWalk(ctx, el, cs, calData, h) {
 
   if (w.phase === "saved" && w.result) {
     const r = w.result;
-    card.appendChild(el("div", { style: "font-size:13px;color:#52b788;font-weight:700" },
+    card.appendChild(el("div", { style: "font-size:13px;color:var(--ps-text-accent);font-weight:700" },
       t("✓ {room}: {n} points saved", { room: w.room, n: r.added }) + (r.replaced ? " " + t("(replaced {n} from the earlier walk)", { n: r.replaced }) : "")));
     const b = h.heldoutLine(el, r.heldout_before), a = h.heldoutLine(el, w.after);
     if (b) { b.textContent = t("Before: {line}", { line: b.textContent }); card.appendChild(b); }
@@ -191,7 +193,7 @@ export function renderWalk(ctx, el, cs, calData, h) {
   // The carry and moved-receiver tips (calibration_results.js calTips).
   if (h.tips) card.appendChild(h.tips(el));
   if (!rooms.length) {
-    card.appendChild(el("div", { style: "font-size:12px;color:#f59e0b" }, t("This floor has no rooms drawn yet. Draw them in Mapping first.")));
+    card.appendChild(el("div", { style: "font-size:12px;color:var(--ps-text-amber)" }, t("This floor has no rooms drawn yet. Draw them in Mapping first.")));
     return wrap;
   }
   const sel = el("select", { style: "width:100%;margin-bottom:10px" });
@@ -210,7 +212,7 @@ export function renderWalk(ctx, el, cs, calData, h) {
   if (w.room && walked(w.room)) {
     const rm = el("button", { class: "btn inline", style: "width:100%;margin-top:8px" }, t("Remove the walk of {room}", { room: w.room }));
     rm.addEventListener("click", async () => {
-      if (!confirm(t("Remove the walk of {room}? Only its walk points go; other calibration points stay.", { room: w.room }))) return;
+      if (!(await ask(ctx, { danger: true, text: t("Remove the walk of {room}? Only its walk points go; other calibration points stay.", { room: w.room }) }))) return;
       try {
         const r = await ctx.actions.wsCall("padspan_ha/calibration_room_walk_remove", { room: w.room });
         ctx.state.calibration = await ctx.actions.calibrationGet();

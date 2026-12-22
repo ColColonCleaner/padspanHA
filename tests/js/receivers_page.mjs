@@ -146,7 +146,6 @@ const SD = await import(pathToFileURL(join(VIEWS_DIR, "status_dot.js")).href);
   check("rows: devices heard now = different addresses in the last minute", a.devices === 2 && c.devices === 1 && b.devices === 0,
     [a.devices, b.devices, c.devices]);
   check("rows: last heard", a.lastHeardS === 2 && b.lastHeardS === 1500, [a.lastHeardS, b.lastHeardS]);
-  check("ago text", R.agoText(2) === "2 s ago" && R.agoText(1500) === "25 min ago" && R.agoText(7300) === "2 h ago" && R.agoText(null) === null);
 }
 
 // ── status: the dot's own rules ──
@@ -189,7 +188,7 @@ const SD = await import(pathToFileURL(join(VIEWS_DIR, "status_dot.js")).href);
   const root = R.render(ctx);
   const trA = rowOf(root, A), trB = rowOf(root, B);
   check("render: a table row per receiver", order(root).length === 3, order(root));
-  check("render: the nine columns", findAll(root, n => n.tagName === "TH").map(n => textOf(n).replace(/\s*[▴▾]$/, "")).join("|")
+  check("render: the nine columns", findAll(root, n => n.tagName === "TH").map(n => textOf(n).replace(/\s*[▴▾▲▼]$/, "")).join("|")
     === "Receiver|Room|Floor|On a floor plan|Height|Signal adjustment|Status|Devices now|Last heard",
     findAll(root, n => n.tagName === "TH").map(textOf));
   check("render: a problem row is marked", trB.className.includes("rx-problem") && !trA.className.includes("rx-problem"));
@@ -204,7 +203,9 @@ const SD = await import(pathToFileURL(join(VIEWS_DIR, "status_dot.js")).href);
   const oInp = find(cell(trA, "Signal adjustment"), n => n.tagName === "INPUT");
   check("render: offset box with Settings' range", oInp && oInp.value === "-3.5" && oInp.getAttribute("min") === "-20"
     && oInp.getAttribute("max") === "20" && oInp.getAttribute("step") === "0.5", oInp && oInp.value);
-  check("render: devices now and last heard", textOf(cell(trA, "Devices now")) === "2" && textOf(cell(trB, "Last heard")) === "25 min ago");
+  // The one age format of PadSpan's UI (views/live_time.js formatAge, T0389).
+  check("render: devices now and last heard", textOf(cell(trA, "Devices now")) === "2" && textOf(cell(trB, "Last heard")) === "25m 0s ago",
+    textOf(cell(trB, "Last heard")));
   check("render: the summary counts problems", /3 receivers · 2 need attention/.test(textOf(root)), textOf(root).slice(0, 400));
   check("render: no sample note in Live", !find(root, n => n.getAttribute && n.getAttribute("data-rx-note")));
 }
@@ -215,6 +216,7 @@ const SD = await import(pathToFileURL(join(VIEWS_DIR, "status_dot.js")).href);
   const ctx = makeCtx(calls);
   const root = R.render(ctx);
   const td = cell(rowOf(root, A), "Height");
+  const rowC0 = rowOf(root, C);
   const inp = find(td, n => n.tagName === "INPUT"), btn = find(td, n => n.tagName === "BUTTON");
   const posBefore = JSON.stringify({ ...ctx.state.model.scanner_positions_m[A], z_m: undefined });
   const mapsBefore = JSON.stringify(ctx.state.maps.list);
@@ -226,8 +228,12 @@ const SD = await import(pathToFileURL(join(VIEWS_DIR, "status_dot.js")).href);
   check("height: the acknowledged value is in the shared model (rounded like the backend)", p.z_m === 1.23, p);
   check("height: position and floor plans untouched", JSON.stringify({ ...p, z_m: undefined }) === posBefore
     && JSON.stringify(ctx.state.maps.list) === mapsBefore && !calls.some(c => c[0] === "mapsUpdate"));
-  check("height: model refreshed, then the page redrawn",
-    calls.findIndex(c => c[0] === "modelRefresh") >= 0 && calls.findIndex(c => c[0] === "render") > calls.findIndex(c => c[0] === "modelRefresh"), calls);
+  // The table is a part of its own (T0389 Plan step 6): drawn again in place from the new model, with no page redraw;
+  // the saved row shows the new height, and a row that did not change keeps its node.
+  const savedInp = find(cell(rowOf(root, A), "Height"), n => n.tagName === "INPUT");
+  check("height: model refreshed, then the table drawn again in place, not the page",
+    calls.findIndex(c => c[0] === "modelRefresh") >= 0 && !calls.some(c => c[0] === "render")
+    && savedInp && savedInp.value === "1.23" && rowOf(root, C) === rowC0, { calls, value: savedInp && savedInp.value });
   check("height: counted once in the opt-in report", calls.filter(c => c[0] === "telemetry" && c[1] === "receivers_page_edit").length === 1, calls);
   // refused values, a refusing backend, Tune's lock
   const calls2 = [];
@@ -267,17 +273,42 @@ const SD = await import(pathToFileURL(join(VIEWS_DIR, "status_dot.js")).href);
 
 // ── sort and filter ──
 {
+  // The shared sortable table (views/data_table.js, T0389): a header click sorts the rows in place, and the order is
+  // kept for the next draw until the page reloads (resetSorts here).
+  const DTm = await import(pathToFileURL(join(VIEWS_DIR, "data_table.js")).href);
+  DTm.resetSorts();
   const ctx = makeCtx([]);
-  check("sort: by name by default", JSON.stringify(order(R.render(ctx))) === JSON.stringify([C, B, A]), order(R.render(ctx)));
-  ctx.state._receivers.sort = "heard";
-  check("sort: last heard", JSON.stringify(order(R.render(ctx))) === JSON.stringify([A, C, B]), order(R.render(ctx)));
+  const head = (root, key) => find(root, n => n.getAttribute && n.getAttribute("data-sort-key") === key);
   const root = R.render(ctx);
-  find(root, n => n.getAttribute && n.getAttribute("data-sort") === "heard").click();
-  check("sort: a heading clicked twice reverses", ctx.state._receivers.dir === -1 && JSON.stringify(order(R.render(ctx))) === JSON.stringify([B, C, A]));
-  find(R.render(ctx), n => n.getAttribute && n.getAttribute("data-sort") === "devices").click();
-  check("sort: devices now, most first", JSON.stringify(order(R.render(ctx))) === JSON.stringify([A, C, B]), order(R.render(ctx)));
+  check("sort: by name by default", JSON.stringify(order(root)) === JSON.stringify([C, B, A]), order(root));
+  head(root, "heard").click();
+  check("sort: last heard", JSON.stringify(order(root)) === JSON.stringify([A, C, B]), order(root));
+  head(root, "heard").click();
+  check("sort: a heading clicked twice reverses", JSON.stringify(order(root)) === JSON.stringify([B, C, A]), order(root));
+  head(root, "devices").click();
+  check("sort: devices now, most first", JSON.stringify(order(root)) === JSON.stringify([A, C, B]), order(root));
+  check("sort: the order stays for the next draw", JSON.stringify(order(R.render(ctx))) === JSON.stringify([A, C, B]), order(R.render(ctx)));
+  const rootAge = R.render(ctx);
+  check("ago: last heard counts up from its snapshot (views/live_time.js)",
+    /^2s ago$/.test(textOf(cell(rowOf(rootAge, A), "Last heard"))) && !!find(cell(rowOf(rootAge, A), "Last heard"), n => n.getAttribute && n.getAttribute("data-since")),
+    textOf(cell(rowOf(rootAge, A), "Last heard")));
+  DTm.resetSorts();
   ctx.state._receivers.problems = true;
   check("filter: problems only", JSON.stringify(order(R.render(ctx)).sort()) === JSON.stringify([B, C].sort()), order(R.render(ctx)));
+  // Problems only draws the table again in place, with no page redraw (T0389 Plan step 6).
+  {
+    const callsF = [];
+    const ctxF = makeCtx(callsF);
+    const rootF = R.render(ctxF);
+    const box = find(rootF, n => n.getAttribute && n.getAttribute("id") === "rxProblems");
+    box.checked = true;
+    box.dispatchEvent(new Event("change"));
+    const onlyProblems = JSON.stringify(order(rootF).sort()) === JSON.stringify([B, C].sort());
+    box.checked = false;
+    box.dispatchEvent(new Event("change"));
+    check("filter: Problems only draws the table again in place, not the page",
+      onlyProblems && order(rootF).length === 3 && !callsF.some(c => c[0] === "render"), { order: order(rootF), calls: callsF });
+  }
   const healthy = makeCtx([], { snapshot: { source: "live", ble: { radios: [{ source: A, name: "x", last_heard_s: 1 }], advertisements: [] } } });
   healthy.state._receivers = { sort: "name", dir: 1, problems: true };
   const hr = R.render(healthy);

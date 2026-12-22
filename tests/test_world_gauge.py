@@ -433,8 +433,8 @@ async def test_the_gauge_is_ensured_even_when_every_marker_is_set() -> None:
     """
     from custom_components.padspan_ha.migrations import (
         AUTOCAL_HYGIENE, BARRIER_IDS, CAL_POINT_FLOORS, DERIVED_PLACEMENT,
-        LIGHTS_TO_METRES, PHOTO_DIVORCE, SHEAR_SIGN, TIE_INS_TO_METRES,
-        UNREADABLE_PLACEMENTS,
+        LIGHTS_TO_METRES, ORPHAN_PLACEMENTS, PHOTO_DIVORCE, SHEAR_SIGN,
+        TIE_INS_TO_METRES, UNREADABLE_PLACEMENTS,
     )
 
     maps = [_map("ground", master=True)]
@@ -442,7 +442,7 @@ async def test_the_gauge_is_ensured_even_when_every_marker_is_set() -> None:
     fab = _fab([PHOTO_DIVORCE, LIGHTS_TO_METRES, CAL_POINT_FLOORS, BARRIER_IDS,
                 AUTOCAL_HYGIENE, SHEAR_SIGN, UNREADABLE_PLACEMENTS,
                 WORLD_GAUGE, UNMEASURED_PLACEMENTS,
-                TIE_INS_TO_METRES, DERIVED_PLACEMENT])
+                TIE_INS_TO_METRES, DERIVED_PLACEMENT, ORPHAN_PLACEMENTS])
 
     stats = await async_run_photo_divorce(MagicMock(), mdl, _ms(maps), fab, None, migration_backup)
 

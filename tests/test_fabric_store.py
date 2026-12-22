@@ -10,6 +10,7 @@ correct_room may write.
 from __future__ import annotations
 
 import json
+from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -93,8 +94,8 @@ async def test_setup_imports_legacy_verbatim_on_first_load() -> None:
     assert rooms["Kitchen"]["source_map_id"] is None    # unrecoverable — never guessed
     assert rooms["Kitchen"]["points_m"] == [[0.0, 0.0], [4.0, 0.0], [4.0, 3.0]]
     assert rooms["Office"]["floor_id"] == "upper"
-    # Imported floors start UNcommitted — the owner corrects, then finalizes.
-    assert fab.floor_committed("main") is False
+    # A new floor holds no Finalize floor flag (T0389).
+    assert "committed" not in fab.data["floors"]["main"]
     fab.store.async_save.assert_awaited()
 
 
@@ -108,6 +109,33 @@ async def test_setup_never_imports_over_existing_store() -> None:
     fab.store.async_load = AsyncMock(return_value=existing)
     await fab.async_setup(legacy_geometry={"Intruder": {**_SQUARE, "floor_id": "main"}})
     assert set(fab.rooms_flat()) == {"Kitchen"}         # legacy ignored once store exists
+
+
+@pytest.mark.asyncio
+async def test_setup_drops_the_old_finalize_floor_flag_and_keeps_each_room() -> None:
+    """T0389: the floor's committed and committed_at go at load, and the load saves; a room's committed_at stays."""
+    room = {**_SQUARE, "floor_id": "main", "committed_by": "correction", "revision": 3, "committed_at": "r"}
+    existing = {"floors": {"main": {"committed": True, "committed_at": "t", "rooms": {"Kitchen": dict(room)},
+                                    "frame_offset_m": {}},
+                           "upper": {"rooms": {}, "frame_offset_m": {}}},
+                "history": []}
+    fab = _make_fabric()
+    fab.store.async_load = AsyncMock(return_value=existing)
+    await fab.async_setup()
+    assert "committed" not in fab.data["floors"]["main"] and "committed_at" not in fab.data["floors"]["main"]
+    assert fab.rooms_flat()["Kitchen"]["committed_at"] == "r"
+    assert fab.floors_status() == {"main": {"rooms": 1}, "upper": {"rooms": 0}}
+    fab.store.async_save.assert_awaited()
+
+
+@pytest.mark.asyncio
+async def test_setup_with_no_old_flag_writes_nothing_for_it() -> None:
+    existing = {"floors": {"main": {"rooms": {}, "frame_offset_m": {}}}, "history": []}
+    fab = _make_fabric()
+    fab.store.async_load = AsyncMock(return_value=existing)
+    assert fab._drop_floor_lock() is False
+    fab.data = existing
+    assert fab._drop_floor_lock() is False
 
 
 # ---------------------------------------------------------------------------
@@ -125,15 +153,6 @@ async def test_correct_room_creates_and_bumps_revision() -> None:
     entry = fab.rooms_flat()["Kitchen"]
     assert entry["committed_by"] == "correction"
     assert entry["floor_id"] == "main"
-
-
-@pytest.mark.asyncio
-async def test_correct_room_always_allowed_on_committed_floor() -> None:
-    fab = _make_fabric()
-    await fab.async_correct_room("main", "Kitchen", _SQUARE)
-    await fab.async_set_floor_committed("main", True)
-    res = await fab.async_correct_room("main", "Kitchen", _SQUARE)
-    assert res["ok"] is True and res["revision"] == 2
 
 
 @pytest.mark.asyncio
@@ -166,19 +185,13 @@ async def test_external_import_is_merge_only() -> None:
     assert fab.rooms_flat()["Pantry"]["committed_by"] == "external_import"
 
 
-@pytest.mark.asyncio
-async def test_finalize_and_unlock_touch_only_the_flag() -> None:
-    fab = _make_fabric()
-    await fab.async_correct_room("main", "Kitchen", _SQUARE)
-    before = fab.rooms_flat()["Kitchen"]
-    res = await fab.async_set_floor_committed("main", True)
-    assert res["committed"] is True
-    assert fab.floor_committed("main") is True
-    assert fab.floors_status()["main"]["committed_at"] is not None
-    assert fab.rooms_flat()["Kitchen"] == before
-    res = await fab.async_set_floor_committed("main", False)
-    assert res["committed"] is False
-    assert fab.floors_status()["main"]["committed_at"] is None
+def test_the_finalize_floor_flag_has_no_writer_and_no_command() -> None:
+    """T0389: the button, its command and the store's flag methods are gone."""
+    from custom_components.padspan_ha import fabric_store, websocket, ws_fabric
+    assert not hasattr(fabric_store.FabricStore, "async_set_floor_committed")
+    assert not hasattr(fabric_store.FabricStore, "floor_committed")
+    assert not hasattr(ws_fabric, "ws_fabric_floor_finalize")
+    assert "fabric_floor_finalize" not in Path(websocket.__file__).read_text(encoding="utf-8")
 
 
 # ---------------------------------------------------------------------------
@@ -305,8 +318,10 @@ async def test_spatial_update_set_and_remove() -> None:
         remove_scanners=["good", "never-there"], remove_beacons=["bk"], op="test")
     assert counts["removed"] == 2
     assert fab.scanner_positions_m() == {} and fab.beacon_positions_m() == {}
-    # History carries one entry per call
+    # History carries one entry per call, with the keys it set or removed, so a pin that went can be traced to its
+    # device (T0389). A key asked for but not there is still named: the call asked for it.
     assert [h["op"] for h in fab.data["history"]] == ["test", "test"]
+    assert [h.get("keys") for h in fab.data["history"]] == [["bad", "bk", "good"], ["bk", "good", "never-there"]]
 
 
 @pytest.mark.asyncio

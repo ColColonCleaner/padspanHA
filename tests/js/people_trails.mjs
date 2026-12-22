@@ -113,7 +113,7 @@ const st = () => slot._state();
 
 await tryCase("off: Trails off by default, Traceback never read, nothing drawn", async () => {
   people = { snapshot: () => SNAP }; tags = { snapshot: () => SNAP };
-  poll(); await later(1000, 40);
+  poll(); await later(1000, 70);   // the frame-time check times up to 40 frames (live_aboard.js MEASURE_FRAMES)
   const s = st();
   check("off: Trails off by default, Traceback never read, nothing drawn",
     s.profile && reads === 0 && s.trailReads === 0 && s.trails.length === 0 && s.tracked.some(x => x.key === "person.alex"),

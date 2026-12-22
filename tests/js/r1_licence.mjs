@@ -43,6 +43,18 @@ const TO = await import(pathToFileURL(join(VIEWS, "trial_offer.js")).href);
 const TE = await import(pathToFileURL(join(VIEWS, "trial_end.js")).href);
 const run = (name, fn) => { try { fn(); } catch (e) { failures.push(`${name}: ${e && e.stack || e}`); } };
 
+// The panel's own dialog (views/ask.js, T0389): a text question gets typedText and OK, or Cancel while typedText is
+// null; a yes-or-no question and a message get their first button's answer: no, or OK.
+let typedText = null;
+function openModal(title, body) {
+  if (!body || typeof body.querySelector !== "function") return;
+  const input = body.querySelector('[data-ask="text"]');
+  queueMicrotask(() => {
+    if (input && typedText !== null) { input.value = typedText; const b = body.querySelector('[data-ask="yes"]'); if (b) b.click(); return; }
+    const b = body.querySelector('[data-ask="no"]') || body.querySelector('[data-ask="ok"]');
+    if (b) b.click();
+  });
+}
 function ctxFor(settings, wsCall = async () => ({}), toasts = []) {
   return {
     hass: { user: { is_admin: true }, states: {} },
@@ -50,7 +62,8 @@ function ctxFor(settings, wsCall = async () => ({}), toasts = []) {
       settings: { telemetry_enabled: false, ...settings } },
     helpers: new Proxy({ el, esc: (s) => String(s), roomColor: () => "#52b788", helpBtn: noop, errorText: (e) => String(e) },
       { get: (t, k) => (k in t ? t[k] : noop) }),
-    actions: new Proxy({ wsCall, renderRooms() {}, renderNav() {} }, { get: (t, k) => (k in t ? t[k] : () => {}) }),
+    actions: new Proxy({ wsCall, renderRooms() {}, renderNav() {}, openModal, closeModal() {} },
+      { get: (t, k) => (k in t ? t[k] : () => {}) }),
     toast(m, isErr) { toasts.push({ m, isErr: !!isErr }); },
   };
 }
@@ -113,7 +126,7 @@ run("copy", () => {
                       license_home_status: "activation_rate" };
   const ADDON_OVER = { ...ADDON_KEY, pro_active: false, pro_days_left: -20, addons_licensed: [] };
   const homesLines = (s) => licenceCard(ctxFor(s))._all()
-    .filter(n => /color:#fbbf24;line-height:1.5;margin-bottom:8px/.test(n.getAttribute && n.getAttribute("style") || ""))
+    .filter(n => /color:var\(--ps-text-warn\);line-height:1.5;margin-bottom:8px/.test(n.getAttribute && n.getAttribute("style") || ""))
     .map(n => n.textContent);
   const forensicsLine = (s) => {
     const card = S.render(ctxFor(s))._all().find(n => (n.className || "") === "card" && /Enable presence-session recording/.test(n.textContent || ""));
@@ -151,7 +164,7 @@ run("copy", () => {
     // The other refusals' lines in the Homes part, each starting with its cause.
     homes: Object.fromEntries(["activation_limit", "homes_frozen", "removed", "needs_report"].map(st => [st,
       licenceCard(ctxFor({ ...OVER, license_home_status: st }))._all()
-        .filter(n => /color:#fbbf24;line-height:1.5;margin-bottom:8px/.test(n.getAttribute && n.getAttribute("style") || ""))
+        .filter(n => /color:var\(--ps-text-warn\);line-height:1.5;margin-bottom:8px/.test(n.getAttribute && n.getAttribute("style") || ""))
         .map(n => n.textContent)])),
     buttons: plainButtonsOf(OVER),
     buttonsCounted: plainButtonsOf({ ...OVER, license_home_status: "" }),
@@ -177,7 +190,7 @@ run("copy", () => {
     buttonsRate: buttonsOf({ ...OVER, license_home_status: "activation_rate" }),
     buttonsLifetime: buttonsOf({ ...OVER, forensics_license_expires: "2099-12-31" }),
     homesAll: licenceCard(ctxFor({ ...OVER, ...ALL }))._all()
-      .filter(n => /color:#fbbf24;line-height:1.5;margin-bottom:8px/.test(n.getAttribute && n.getAttribute("style") || ""))
+      .filter(n => /color:var\(--ps-text-warn\);line-height:1.5;margin-bottom:8px/.test(n.getAttribute && n.getAttribute("style") || ""))
       .map(n => n.textContent),
     forensicsAll: forensicsLine({ ...OVER, ...ALL }),
     pitchAll: ED.proPitch({ ...OVER, ...ALL }),
@@ -229,41 +242,47 @@ run("report", () => {
 
 // A refused activation: the panel's own line for a home the key doesn't count (the server's names "Settings → Presence"),
 // the server's message for any other refusal.
+// The key is typed into the panel's text dialog, which answers after a microtask, so the toasts come at the flush below.
+typedText = "PSPAN-AAAA-BBBB-CCCC-DDDD";
 run("refused", () => {
-  const realPrompt = globalThis.prompt;
-  globalThis.prompt = () => "PSPAN-AAAA-BBBB-CCCC-DDDD";
   out.refused = {};
-  try {
-    for (const status of ["needs_report", "needs_all_reports", "activation_rate", "removed", "activation_limit"]) {
-      const toasts = [];
-      const card = licenceCard(ctxFor({ tier: "free", pro_has_key: false }, async () => ({ ok: false, status,
-        message: "Server words for " + status + " (Settings → Presence → Help improve PadSpan)." }), toasts));
-      card._all().find(n => n.localName === "button" && /Enter licence key/.test(n.textContent)).click();
-      out.refused[status] = toasts;
-    }
-  } finally { globalThis.prompt = realPrompt; }
+  for (const status of ["needs_report", "needs_all_reports", "activation_rate", "removed", "activation_limit"]) {
+    const toasts = [];
+    const card = licenceCard(ctxFor({ tier: "free", pro_has_key: false }, async () => ({ ok: false, status,
+      message: "Server words for " + status + " (Settings → Presence → Help improve PadSpan)." }), toasts));
+    card._all().find(n => n.localName === "button" && /Enter licence key/.test(n.textContent)).click();
+    out.refused[status] = toasts;
+  }
 });
 
 run("busy", () => {
   const toasts = [];
   const sent = [];
-  const realPrompt = globalThis.prompt;
-  globalThis.prompt = () => "PSPAN-AAAA-BBBB-CCCC-DDDD";
-  try {
-    const card = licenceCard(ctxFor({ tier: "free", pro_has_key: false }, async (type, data) => {
-      sent.push(type); return { ok: false, status: "busy" };
-    }, toasts));
-    const btn = card._all().find(n => n.localName === "button" && /Enter licence key/.test(n.textContent));
-    btn.click();
-  } finally { globalThis.prompt = realPrompt; }
+  const card = licenceCard(ctxFor({ tier: "free", pro_has_key: false }, async (type, data) => {
+    sent.push(type); return { ok: false, status: "busy" };
+  }, toasts));
+  const btn = card._all().find(n => n.localName === "button" && /Enter licence key/.test(n.textContent));
+  btn.click();
   out.busy = { sent, toasts };
 });
+await flush();
+typedText = null;
 
 run("links", () => {
-  const card = licenceCard(ctxFor({ tier: "free", pro_has_key: true, addon_key: true, pro_active: true, license_tier: "free",
-    license_addons: ["audio"], addons_licensed: ["audio"], addons_running: ["audio"], pro_days_left: 700,
-    forensics_license_expires: "2028-11-25", license_pay_ref: REF, addons_on_sale: ED.ADDONS.map(a => a.name) }));
-  const hrefs = card._all().filter(n => n.localName === "a").map(a => a.getAttribute("href"));
+  const linksAt = (iso) => {
+    // The card's offers change at ED.PRO_PASS_FROM: the lifetime licence before it, the 2-year pass from it. Each
+    // capture pins the clock, so the case does not change with the day it runs (T0389: it broke at that moment).
+    const realNow = Date.now;
+    Date.now = () => Date.parse(iso);
+    try {
+      const card = licenceCard(ctxFor({ tier: "free", pro_has_key: true, addon_key: true, pro_active: true, license_tier: "free",
+        license_addons: ["audio"], addons_licensed: ["audio"], addons_running: ["audio"], pro_days_left: 700,
+        forensics_license_expires: "2028-11-25", license_pay_ref: REF, addons_on_sale: ED.ADDONS.map(a => a.name) }));
+      return card._all().filter(n => n.localName === "a").map(a => a.getAttribute("href"));
+    } finally { Date.now = realNow; }
+  };
+  const hrefs = linksAt("2026-12-10T12:00:00Z");
+  out.linksAfterPass = linksAt(new Date(Date.parse(ED.PRO_PASS_FROM) + 3600e3).toISOString());
   out.links = { hrefs, buyUrl: ED.buyUrl({ license_pay_ref: REF }), buyUrlNoKey: ED.buyUrl({}),
     buyLink: ED.buyLink({ license_pay_ref: REF }, ED.PRO_ITEMS.pass, "de"),
     refLinks: [ED.buyLink({ license_pay_ref: REF }, "padspan-addon-audio"), ED.buyUrl({ license_pay_ref: REF }),

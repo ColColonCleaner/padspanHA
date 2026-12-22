@@ -7,7 +7,7 @@ is. One step per phone fixes that, and then PadSpan puts it in a room by name.
 
 | | What it needs | Then in PadSpan |
 |---|---|---|
-| Android phone | The Companion app's **BLE Transmitter**, switched on | **Track Your Phone → Track this phone** |
+| Android phone | The Companion app's **BLE Transmitter**, switched on | **Settings → Phone Tracking → Track this phone** |
 | iPhone | Its key (the IRK) in Home Assistant's **Private BLE Device**. You get the key once, from a Mac or an irk-capture ESP32 | **Track** in **Who's where now**, or a name in **All objects** |
 | Apple Watch | Its own key, the same way as an iPhone | The same |
 
@@ -33,8 +33,8 @@ round it:
    the app can also send only on your home Wi-Fi.
 4. If the phone drops off after a while, take the Companion app out of Android's battery
    optimisation, or Android stops it.
-5. In PadSpan's Overview, open **Track Your Phone**. Your Companion-app phones are listed. Choose
-   **Track this phone** (in Basic mode, **Track**).
+5. In PadSpan's **Settings**, open **Phone Tracking**. Your Companion-app phones are listed. Choose
+   **Track this phone**.
 
 PadSpan takes the name of the phone's Home Assistant device, follows it, and asks the app to start
 sending. What the button says:
@@ -71,7 +71,7 @@ Then give the key to Home Assistant, in either place:
 
 - **In Home Assistant**: **Settings → Devices & services → Add integration → Private BLE Device**,
   and paste it.
-- **In PadSpan**: **Settings → Tracking → Phones and guest tags → Phone Tracking (Private BLE)**.
+- **In PadSpan**: **Settings → Tracking → Phones and guest tags → Phone Tracking**, under **Private BLE keys (IRK)**.
   Type a name, paste the key and choose **Add IRK**. PadSpan listens for up to 30 seconds
   (**Scanning for device...**) to check the key matches a phone your receivers hear, then adds the
   Private BLE Device entry to Home Assistant for you. **Detailed Setup Guide** has the steps for each
@@ -106,7 +106,7 @@ Setup's phone step, and **Bluetooth → IRK Manager** in Advanced mode, open **T
 with three ways in: **I have an Android phone**, **I have an iPhone** and
 **I have an IRK Capture ESP32**. Each has the steps above, in the panel.
 
-On an install from before 0.38.165, the Overview's **Track Your Phone** card shows iPhones the
+On an install from before 0.38.165, the **Phone Tracking** card shows iPhones the
 Android steps unless **Settings → Features → iPhone Setup Path** is on. Newer installs start with it
 on. **Phone Setup Wizard** on the same tab turns the wizard itself on or off.
 

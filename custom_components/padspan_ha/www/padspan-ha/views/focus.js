@@ -53,6 +53,9 @@ export const PARTS = {
   phoneWizard: { view: "bluetooth", tab: "irk_panel", part: "phone_wizard", title: "Track your phone", cardSaysTitle: true },
   // The Overview's iPhone row: Setup opens the key reader's steps of that wizard (views/iphone_irk.js openIphoneSetup).
   iphoneCapture: { view: "bluetooth", tab: "irk_panel", part: "iphone_capture", title: "Track your iPhone" },
+  // The Companion app phones with Track this phone, and the IRK keys: Settings → Phone Tracking (views/phone_card.js).
+  // The Overview held this card until T0389 moved the setup off the Live pages.
+  phoneTracking: { view: "settings", tab: "presence", part: "phone_tracking", title: "Phone Tracking", cardSaysTitle: true },
   // The Overview's Control4 card: Settings' OS 2 Local for Control4 card (views/c4local.js).
   c4local:     { view: "settings", tab: "presence", part: "c4local", title: "OS 2 Local for Control4", cardSaysTitle: true },
 };
@@ -105,6 +108,13 @@ export function openFocus(ctx, f) {
 export function openUsageReport(ctx) {
   if (expertLinks(ctx.state)) { ctx.state._presenceReveal = "privacy"; ctx.state._settingsPart = PARTS.usageReport.part; }
   openFocus(ctx, PARTS.usageReport);
+}
+
+/** The Phone Tracking card, where a phone is tracked: in Basic just that card; in Advanced / Development Settings →
+ *  Tracking with its section open, scrolled to it. `extra`: the link's own back, such as Setup's (T0389). */
+export function openPhoneTracking(ctx, extra) {
+  if (expertLinks(ctx.state)) { ctx.state._presenceReveal = "phones"; ctx.state._settingsPart = PARTS.phoneTracking.part; }
+  openFocus(ctx, part("phoneTracking", extra));
 }
 
 /** "← Back": the screen the link was on, or the focused view it came from. */

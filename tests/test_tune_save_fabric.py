@@ -128,15 +128,14 @@ def test_save_handler_names_resolve_in_module_scope() -> None:
 
 
 def test_single_shared_seed_routine_for_init_and_reset() -> None:
+    """One routine seeds the drafts at the first draw and at Reset (two calls). Reset, run through the shipped
+    handler (flow_reset_dirty, T0389), seeds from the fabric: the receiver at its fabric place, not its map pin, and
+    the fabric-only receiver kept. A Reset that reseeds from the map pins fails it."""
     src = _CALIB.read_text(encoding="utf-8")
     assert src.count("tuneSyncTuneDrafts(ts, maps_list,") >= 2
-    reset = src[src.find('resetBtn.addEventListener("click"',
-                         src.find("Receiver Position Tuning")):]
-    reset = reset[:reset.find("ctrlRow.appendChild(saveBtn)")]
-    assert "tuneSyncTuneDrafts" in reset
-    assert "(m.receivers || [])" not in reset.replace(
-        "tuneSyncTuneDrafts(ts, maps_list,", ""), \
-        "Reset still reseeds map pins directly"
+    ar = _journal(_run("flow_reset_dirty"))["after-reset"]
+    assert (ar["ee1"]["x"], ar["ee1"]["y"]) == pytest.approx((0.2031, 0.5012), abs=1e-3), "Reset reseeded from the map pin"
+    assert ar.get("fabonly", {}).get("source") == "fabric-only-src", "Reset lost the fabric-only receiver"
 
 
 def test_moved_and_new_receivers_reach_the_fabric() -> None:

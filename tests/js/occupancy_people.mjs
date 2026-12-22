@@ -74,7 +74,8 @@ const clean = (s) => !/undefined|NaN|\[object/.test(s);
 // ── the overview card, as the source ships it ────────────────────────────────
 const overviewSrc = readFileSync(join(VIEWS_DIR, "overview.js"), "utf8");
 const start = overviewSrc.indexOf("  // ── People in building (clickable)");
-const end = overviewSrc.indexOf("  // Put occupancy + companion on the same row");
+// The phone card left the Overview in T0389, and the occupancy card's placement comment with it.
+const end = overviewSrc.indexOf("  // Occupancy and Positioning Diagnostics on the same row");
 if (start < 0 || end < 0) { console.error("card markers not found in overview.js — moved? update this harness"); process.exit(2); }
 const cardBlock = overviewSrc.slice(start, end);
 // overview.js's words come through views/i18n.js t()/tn(): the module itself, in English.

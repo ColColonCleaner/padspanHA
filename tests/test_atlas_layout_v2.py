@@ -157,7 +157,7 @@ def test_layoutv2_folds_automorph_tuning_and_layout_and_view():
         "out.foldTitles = folds.map(f => f.textContent.split('\\n')[0] || f.children[0].textContent);\n"
         "const automorphFold = folds.find(f => f.textContent.includes('Room %'));\n"
         "out.automorphSlidersInFold = !!(automorphFold && automorphFold.querySelectorAll('input').filter(i => i.type === 'range').length >= 3);\n"
-        "const layoutFold = folds.find(f => f.textContent.includes('Spacing'));\n"
+        "const layoutFold = folds.find(f => f.textContent.includes('Floor spacing'));\n"
         "out.layoutControlsInFold = !!(layoutFold && layoutFold.textContent.includes('Save view'));\n"
         "out.saveViewOutsideAnyFold = [...card.querySelectorAll('button')].some(b => b.textContent === 'Save view' && !b.closest('.lv-fold'));\n"
     ))

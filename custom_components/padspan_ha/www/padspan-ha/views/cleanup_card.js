@@ -10,7 +10,8 @@
 // administrator. Its words are group robot2.
 //
 //   createCleanupCard(host)   {node, open()}: host {callWS(msg), toast(text, bad), ask(question, yes),
-//                             errorText(e) (the host's words for a refusal)}
+//                             errorText(e) (the host's words for a refusal), onlyWithEvidence (hidden until the
+//                             server reports robot vacuum readings: Calibration)}
 //
 // Closed until "Review suspected bad points" is pressed (the list is worked out then, off Home Assistant's loop, and
 // kept until something changes). First the receivers the background check names (radio first: a receiver spoiling
@@ -26,18 +27,18 @@ const { t, tn } = await import(`./i18n.js${new URL(import.meta.url).search}`)
   .catch(() => ({ t: _fill, tn: (n, one, other, v) => _fill(n === 1 ? one : other, { n, ...v }) }));
 
 const S = {
-  card: "background:#0a150e;border:1px solid #1b3526;border-radius:10px;padding:10px 12px;margin-top:10px",
+  card: "background:var(--ps-bg);border:1px solid var(--ps-line);border-radius:10px;padding:10px 12px;margin-top:10px",
   h: "font-size:14px;font-weight:700;margin-bottom:4px",
   sub: "font-size:13px;font-weight:700;margin-top:10px",
   muted: "font-size:12px;color:#90a4ae",
-  warn: "font-size:12px;color:#fbbf24",
-  bad: "font-size:12px;color:#f87171;font-weight:600",
+  warn: "font-size:12px;color:var(--ps-text-warn)",
+  bad: "font-size:12px;color:var(--ps-text-bad);font-weight:600",
   row: "display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px",
-  item: "border-top:1px solid #1b3526;padding:8px 0",
-  btn: "background:#13251a;color:#e2e8f0;border:1px solid #2d5a3d;border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer",
-  primary: "background:#2d6a4f;color:#fff;border:1px solid #52b788;border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer",
-  danger: "background:#7f1d1d;color:#fff;border:1px solid #dc2626;border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer",
-  confirm: "background:#0d1f14;border:1px solid #2d5a3d;border-radius:8px;padding:8px;margin-top:6px",
+  item: "border-top:1px solid var(--ps-line);padding:8px 0",
+  btn: "background:#13251a;color:var(--ps-text);border:1px solid var(--ps-fern-line);border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer",
+  primary: "background:var(--ps-pine);color:#fff;border:1px solid var(--ps-accent-line);border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer",
+  danger: "background:var(--ps-alarm-fill);color:#fff;border:1px solid var(--ps-red-line);border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer",
+  confirm: "background:#0d1f14;border:1px solid var(--ps-fern-line);border-radius:8px;padding:8px;margin-top:6px",
 };
 const day = (v) => {
   const d = typeof v === "number" ? new Date(v * 1000) : new Date(v);
@@ -221,14 +222,16 @@ export function createCleanupCard(host){
     while (node.firstChild) node.removeChild(node.firstChild);
     node.appendChild(mk("div", S.h, t("Cleanup")));
     if (!st.open) {
-      node.appendChild(mk("div", S.muted, t("Points in your older calibration that the robovac's readings keep contradicting, and receivers whose place on the map is worth a look. Nothing changes unless you choose it.")));
+      node.appendChild(mk("div", S.muted, t("Points in your older calibration that your robovac's readings keep contradicting, and receivers whose place on the map is worth a look. Nothing changes unless you choose it.")));
       node.appendChild(button(t("Review suspected bad points"), S.primary, async () => { st.open = true; await load(false); }, "open"));
       return;
     }
     const d = st.data;
     if (!d) { node.appendChild(mk("div", S.muted, st.failed ? t("The list could not be worked out. Try again.") : t("Working out the list…"))); return; }
     const radios = d.radios || [], points = d.points || [];
-    if (!radios.length && !points.length) node.appendChild(mk("div", S.muted, t("Nothing suspected: no point has been contradicted by the robovac's readings 4 times, and no receiver's place is in doubt.")));
+    if (!radios.length && !points.length) node.appendChild(mk("div", S.muted, d.robot_spots === 0
+      ? t("Nothing can be checked yet: the check compares your calibration with a robovac's readings, and PadSpan has none.")
+      : t("Nothing suspected: no point has been contradicted by the robovac's readings 4 times, and no receiver's place is in doubt.")));
     if (radios.length) {
       node.appendChild(mk("div", S.sub, t("Receivers")));
       node.appendChild(mk("div", S.muted, t("Checked first: a receiver that moved makes good points near it look wrong. One is listed only when two of three checks agree, or one is very strong. You know where it hangs; PadSpan doesn't.")));
@@ -256,5 +259,13 @@ export function createCleanupCard(host){
   }
 
   draw();
+  // A page that is not the robot vacuum's own (Calibration) shows the card only for a house with robot vacuum
+  // readings: without them the check has no evidence, and the card names a robot vacuum the house may not have.
+  if (host.onlyWithEvidence) {
+    node.hidden = true;
+    Promise.resolve().then(() => call("cleanup_get", { evidence_only: true }))
+      .then((r) => { node.hidden = !(r && r.robot_spots > 0); })
+      .catch(() => { node.hidden = true; });
+  }
   return { node, open: async () => { st.open = true; await load(false); draw(); } };
 }

@@ -395,45 +395,45 @@ const one = (v) => String(Math.round(v * 10) / 10);
 // ── the look ─────────────────────────────────────────────────────────────────
 const S = {
   section: "padding:6px 2px 8px;border-bottom:1px solid rgba(120,190,155,.12);margin-bottom:6px",
-  head: "font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#94a3b8;margin:2px 0 2px",
+  head: "font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--ps-muted);margin:2px 0 2px",
   row: "display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0",
   // A player's Mute, −, level, + and ⏻ stay on one line: a narrow panel (the 3D room panel on a wall) wraps them under
   // its name as one, never two of them on a second line.
   ctl: "display:inline-flex;align-items:center;gap:8px;flex:0 0 auto;flex-wrap:nowrap",
   name: "flex:1 1 140px;min-width:0;font-size:13px;overflow:hidden;text-overflow:ellipsis",
-  sys: "color:#94a3b8;font-weight:600",
+  sys: "color:var(--ps-muted);font-weight:600",
   chip: (on) => "display:inline-flex;align-items:center;padding:2px 9px;border-radius:999px;font-size:10px;font-weight:700;letter-spacing:.06em;"
-    + (on ? "color:#52b788;background:rgba(82,183,136,.14);border:1px solid rgba(82,183,136,.5)"
-          : "color:#94a3b8;background:rgba(255,255,255,.03);border:1px solid rgba(120,190,155,.18)"),
+    + (on ? "color:var(--ps-text-accent);background:rgba(82,183,136,.14);border:1px solid rgba(82,183,136,.5)"
+          : "color:var(--ps-muted);background:rgba(255,255,255,.03);border:1px solid rgba(120,190,155,.18)"),
   btn: "min-width:38px;min-height:36px;padding:4px 10px;border-radius:8px;cursor:pointer;font-size:14px;font-weight:700;line-height:1;"
-    + "background:rgba(255,255,255,.04);border:1px solid rgba(120,190,155,.22);color:#e2e8f0",
+    + "background:rgba(255,255,255,.04);border:1px solid rgba(120,190,155,.22);color:var(--ps-text)",
   primary: "min-height:36px;padding:6px 14px;border-radius:8px;cursor:pointer;font-size:12px;font-weight:700;"
-    + "color:#e2e8f0;background:#2d6a4f;border:1px solid #52b788",
+    + "color:var(--ps-text);background:var(--ps-pine);border:1px solid var(--ps-accent-line)",
   quiet: "min-height:36px;padding:4px 12px;border-radius:8px;cursor:pointer;font-size:12px;font-weight:600;"
     + "background:rgba(255,255,255,.03);border:1px solid rgba(120,190,155,.18);color:rgba(226,240,232,.75)",
   level: "min-width:36px;text-align:center;font-variant-numeric:tabular-nums;font-weight:800;font-size:14px",
-  note: "font-size:11px;color:#94a3b8;margin-top:4px",
+  note: "font-size:11px;color:var(--ps-muted);margin-top:4px",
   // The full card's lines under a player's row: each wraps on its own in a narrow panel.
   line: "display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:0 0 6px",
   group: "display:inline-flex;align-items:center;gap:8px;flex:0 1 auto;flex-wrap:wrap",
-  what: "font-size:11px;color:#94a3b8;font-weight:700;min-width:52px",
+  what: "font-size:11px;color:var(--ps-muted);font-weight:700;min-width:52px",
   thumb: "width:40px;height:40px;border-radius:6px;object-fit:cover;flex:0 0 auto;background:rgba(255,255,255,.05)",
   playing: "flex:1 1 150px;min-width:0;font-size:12px;line-height:1.3;overflow:hidden",
   title: "font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis",
-  artist: "color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis",
+  artist: "color:var(--ps-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis",
   // A plain range input (HA's own sliders break on old wall-tablet webviews); a vertical swipe still scrolls.
   slider: "flex:1 1 160px;min-width:120px;height:36px;margin:0;touch-action:pan-y;accent-color:#52b788;cursor:pointer",
   pick: (on) => "min-height:36px;padding:4px 12px;border-radius:999px;cursor:pointer;font-size:12px;font-weight:700;"
-    + (on ? "color:#e2e8f0;background:rgba(82,183,136,.22);border:1px solid #52b788"
+    + (on ? "color:var(--ps-text);background:rgba(82,183,136,.22);border:1px solid var(--ps-accent-line)"
           : "color:rgba(226,240,232,.8);background:rgba(255,255,255,.03);border:1px solid rgba(120,190,155,.22)"),
   more: "min-height:36px;padding:4px 12px;border-radius:8px;cursor:pointer;font-size:12px;font-weight:600;"
     + "background:rgba(255,255,255,.03);border:1px solid rgba(120,190,155,.18);color:rgba(226,240,232,.8)",
   sound: "margin:0 0 6px;padding:2px 0 2px 10px;border-left:2px solid rgba(82,183,136,.35)",
-  select: "min-height:36px;max-width:220px;border-radius:8px;padding:4px 6px;background:#0b1710;color:#e2e8f0;border:1px solid rgba(120,190,155,.3);font-size:13px",
-  danger: "min-height:36px;padding:4px 12px;border-radius:8px;cursor:pointer;font-size:12px;font-weight:700;background:#7f1d1d;border:1px solid #dc2626;color:#fecaca",
+  select: "min-height:36px;max-width:220px;border-radius:8px;padding:4px 6px;background:#0b1710;color:var(--ps-text);border:1px solid rgba(120,190,155,.3);font-size:13px",
+  danger: "min-height:36px;padding:4px 12px;border-radius:8px;cursor:pointer;font-size:12px;font-weight:700;background:var(--ps-alarm-fill);border:1px solid var(--ps-red-line);color:var(--ps-text-blush)",
   // The Play card's item: its picture, its name and who it is by, one button as wide as the card.
   item: "display:flex;align-items:center;gap:10px;width:100%;min-height:44px;margin:0 0 4px;padding:4px 8px;box-sizing:border-box;border-radius:8px;"
-    + "cursor:pointer;text-align:left;font-family:inherit;background:rgba(255,255,255,.03);border:1px solid rgba(120,190,155,.18);color:#e2e8f0",
+    + "cursor:pointer;text-align:left;font-family:inherit;background:rgba(255,255,255,.03);border:1px solid rgba(120,190,155,.18);color:var(--ps-text)",
 };
 const off = ";opacity:.4;cursor:default";
 // The transport's and ⏻'s glyphs as text (U+FE0E): Edge and Chrome draw ⏪ and ⏩ as blue colour emoji otherwise.
@@ -845,7 +845,7 @@ export function createRoomControls(o){
     if (lim < 1) {
       // Where a 16 px knob's middle is at the limit: the track runs from half a knob in to half a knob short.
       const mark = mk("span", `position:absolute;top:9px;bottom:9px;left:calc(8px + (100% - 16px) * ${lim});right:4px;pointer-events:none;`
-        + "border-left:2px solid #f59e0b;background:rgba(148,163,184,.22);border-radius:0 6px 6px 0");
+        + "border-left:2px solid var(--ps-amber-line);background:rgba(148,163,184,.22);border-radius:0 6px 6px 0");
       mark.setAttribute("data-limit-mark", String(Math.round(lim * 100)));
       mark.title = t("Volume limit {pct} %", { pct: Math.round(lim * 100) });
       wrap.appendChild(mark);
@@ -1451,7 +1451,7 @@ export function createRoomControls(o){
     const overlay = mk("div", `position:fixed;inset:0;z-index:${z};background:rgba(3,8,5,.62);backdrop-filter:blur(6px);`
       + "-webkit-backdrop-filter:blur(6px);display:flex;justify-content:center;align-items:center;padding:12px;box-sizing:border-box");
     const box = mk("div", `width:100%;max-width:${width}px;max-height:86vh;overflow:auto;padding:14px 16px 16px;box-sizing:border-box;`
-      + "background:linear-gradient(180deg,#101f15,#0b1710);border:1px solid rgba(120,190,155,.3);border-radius:16px;color:#e2e8f0;"
+      + "background:linear-gradient(180deg,#101f15,#0b1710);border:1px solid rgba(120,190,155,.3);border-radius:16px;color:var(--ps-text);"
       + "font-family:Inter,system-ui,sans-serif;box-shadow:0 12px 50px rgba(0,0,0,.6)");
     box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true"); box.setAttribute(attr, "");
     let open = true, release = () => {};
@@ -1472,7 +1472,7 @@ export function createRoomControls(o){
     const head = mk("div", "display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:8px");
     const hl = mk("div");
     hl.appendChild(mk("div", "font-weight:800;font-size:16px", title));
-    if (sub) hl.appendChild(mk("div", "font-size:12px;color:#94a3b8;margin-top:2px", sub));
+    if (sub) hl.appendChild(mk("div", "font-size:12px;color:var(--ps-muted);margin-top:2px", sub));
     head.appendChild(hl);
     const x = mk("button", S.quiet, "✕"); x.setAttribute("aria-label", t("Close")); x.addEventListener("click", d.close); head.appendChild(x);
     return head;
@@ -1562,7 +1562,7 @@ export function createRoomControls(o){
       const s = st(p.eid), line = mk("div", S.line + ";padding:0 0 8px");
       line.setAttribute("data-audio-tidy", p.eid);
       if (features(s) & (VOLUME_SET | VOLUME_STEP)) {
-        const lab = mk("label", "display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#94a3b8");
+        const lab = mk("label", "display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--ps-muted)");
         lab.appendChild(document.createTextNode(t("Volume limit")));
         const sel = mk("select", S.select);
         sel.setAttribute("aria-label", t("Volume limit for {name}", { name: p.name }));
@@ -1679,9 +1679,9 @@ export function createRoomControls(o){
         row.setAttribute("data-eid", p.eid);
         const nm = mk("span", S.name + ";flex:1 1 0");
         nm.appendChild(document.createTextNode(p.ha ? `${p.system} · ${p.name}` : p.name));
-        nm.appendChild(mk("div", "font-size:10px;color:#64748b;font-family:ui-monospace,monospace", p.eid));
+        nm.appendChild(mk("div", "font-size:10px;color:var(--ps-faint);font-family:ui-monospace,monospace", p.eid));
         row.appendChild(nm);
-        const sel = mk("select", "min-height:36px;max-width:42%;flex:0 1 auto;min-width:0;border-radius:8px;padding:4px 6px;background:#0b1710;color:#e2e8f0;border:1px solid rgba(120,190,155,.3);font-size:13px");
+        const sel = mk("select", "min-height:36px;max-width:42%;flex:0 1 auto;min-width:0;border-radius:8px;padding:4px 6px;background:#0b1710;color:var(--ps-text);border:1px solid rgba(120,190,155,.3);font-size:13px");
         sel.setAttribute("aria-label", t("Room for {name}", { name: p.name }));
         const none = mk("option", null, t("Not on the map")); none.value = ""; sel.appendChild(none);
         for (const r of rooms) { const op = mk("option", null, r.name); op.value = r.area_id; sel.appendChild(op); }
@@ -1711,7 +1711,7 @@ export function createRoomControls(o){
         if (tidy) box.appendChild(tidy);
       }
       const foot = mk("div", "display:flex;justify-content:flex-end;align-items:center;gap:10px;margin-top:12px");
-      statusEl = mk("span", "font-size:12px;color:#94a3b8", status);
+      statusEl = mk("span", "font-size:12px;color:var(--ps-muted)", status);
       statusEl.setAttribute("data-room-match-status", "");
       foot.appendChild(statusEl);
       const done = mk("button", S.primary, t("Done"));

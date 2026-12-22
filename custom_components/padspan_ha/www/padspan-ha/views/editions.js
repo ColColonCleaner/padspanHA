@@ -539,9 +539,9 @@ export function proPitch(settings) {
       text: fb
         ? "Your key covers the lights' looks. PadSpan Pro adds the 3D editor, Furnish and people in the 3D house, "
           + "the wall screen's night dimming and burn-in protection, and Forensics — which Bluetooth devices were "
-          + "near a given scanner in any time window, with dwell time and CSV export. "
+          + "near a given receiver in any time window, with dwell time and CSV export. "
         : "Your key covers the lighting half. PadSpan Pro adds the 3D house (Live Aboard), the wall "
-          + "screen and Forensics — which Bluetooth devices were near a given scanner in any time window, "
+          + "screen and Forensics — which Bluetooth devices were near a given receiver in any time window, "
           + "with dwell time and CSV export. ",
       cta: `PadSpan Pro — ${withAbout(proPrice())}`,
       url: buyUrl(st),
@@ -552,11 +552,11 @@ export function proPitch(settings) {
     text: fb
       ? "What a licence adds, in case you have never hit it: each light's shape, size and Showcase look "
         + "(placing it is free); the 3D editor, Furnish and people in the 3D house; the wall screen's night "
-        + "dimming; and Forensics, which answers which Bluetooth devices were near a scanner in any time window. "
+        + "dimming; and Forensics, which answers which Bluetooth devices were near a receiver in any time window. "
       : "What a licence adds, in case you have never hit it: light placement, which puts every "
         + "light exactly where it hangs instead of clustered in the middle of its room; the 3D house "
         + "(Live Aboard); the wall screen; and Forensics, which answers which Bluetooth devices were "
-        + "near a scanner in any time window. ",
+        + "near a receiver in any time window. ",
     cta: `PadSpan Pro — ${withAbout(proPrice())}`,
     url: buyUrl(st),
   };

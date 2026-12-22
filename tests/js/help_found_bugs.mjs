@@ -103,11 +103,11 @@ function makeCtx(state, calls = [], actionsExtra = {}) {
 {
   const radiosLine = (snapshot) => {
     const root = HEALTH.render(makeCtx({ view: "health", dataMode: "sample", live: { snapshot } }));
-    return (all(root).map(text).find(t => /^Radios: \d+$/.test(t)) || "");
+    return (all(root).map(text).find(t => /^Receivers: \d+$/.test(t)) || "");
   };
   const n = SAMPLE_SNAPSHOT.ble.radios.length;
-  check("health: Sample's snapshot counts its receivers", radiosLine(SAMPLE_SNAPSHOT) === `Radios: ${n}`, radiosLine(SAMPLE_SNAPSHOT));
-  check("health: Live's top-level radios still win", radiosLine({ radios: [{}, {}], ble: { radios: [{}] } }) === "Radios: 2",
+  check("health: Sample's snapshot counts its receivers", radiosLine(SAMPLE_SNAPSHOT) === `Receivers: ${n}`, radiosLine(SAMPLE_SNAPSHOT));
+  check("health: Live's top-level radios still win", radiosLine({ radios: [{}, {}], ble: { radios: [{}] } }) === "Receivers: 2",
     radiosLine({ radios: [{}, {}], ble: { radios: [{}] } }));
   // Tags/Objects is every device heard (objects, as Devices lists them), not
   // only Home Assistant's room-tracker entities (tags), none in most houses:
@@ -124,9 +124,9 @@ function makeCtx(state, calls = [], actionsExtra = {}) {
     line({ live: { snapshot: { tags: [{}, {}] } } }, "Tags/Objects"));
   // Opened directly, before the first refresh has answered: loading, not 0 and a dash.
   const early = { live: { snapshot: null }, timing: { lastRefreshMs: null } };
-  const got = ["Refresh", "Rooms", "Radios", "Tags/Objects"].map(l => line(early, l));
+  const got = ["Refresh", "Rooms", "Receivers", "Tags/Objects"].map(l => line(early, l));
   check("health: before the first refresh every reading says loading",
-    JSON.stringify(got) === JSON.stringify(["Refresh: loading…", "Rooms: loading…", "Radios: loading…", "Tags/Objects: loading…"]), got);
+    JSON.stringify(got) === JSON.stringify(["Refresh: loading…", "Rooms: loading…", "Receivers: loading…", "Tags/Objects: loading…"]), got);
   // The refresh answered but no snapshot came (a failed read): the counts as before, no endless "loading".
   const failed = { live: { snapshot: null }, timing: { lastRefreshMs: 412 } };
   check("health: after a refresh with no snapshot it is not still loading",

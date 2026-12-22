@@ -202,10 +202,19 @@ async def test_the_world_gauge_is_re_seeded_after_a_model_restore(monkeypatch) -
 
 
 def test_the_panel_ties_the_two_checkboxes_together() -> None:
-    """So the owner never meets the refusal above."""
-    src = (_VIEWS / "manage.js").read_text(encoding="utf-8", errors="replace")
-    site = src[src.index("const checkboxes = [];"):src.index("// Map images checkbox")]
-    assert 'c.value === "padspan_ha.maps"' in site, site[-800:]
-    assert 'c.value === "padspan_ha.model"' in site
-    assert 'addEventListener("change"' in site
-    assert "o.checked = c.checked" in site
+    """So the owner never meets the refusal above. Drawn in tests/js/manage_data.mjs (T0389): a backup's restore
+    ticks Maps and Model together both ways, and nothing else follows. Without the tie, it fails."""
+    import json
+    import shutil
+    import subprocess
+
+    import pytest
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    res = subprocess.run([node, str(Path(__file__).parent / "js" / "manage_data.mjs"), str(_VIEWS)],
+                         capture_output=True, text=True, encoding="utf-8", timeout=120)
+    lines = [ln for ln in res.stdout.strip().splitlines() if ln.startswith("{")]
+    assert lines, res.stderr[-3000:]
+    rest = {k: v for k, v in json.loads(lines[-1])["cases"].items() if k.startswith("restore:")}
+    assert len(rest) == 2 and all(v == "ok" for v in rest.values()), rest

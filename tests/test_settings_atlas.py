@@ -9,7 +9,7 @@ edition settings with a pointer to Atlas. The tab ids stay as they were
 ("presence" shows the tab now called Tracking, "ui" still shows UI
 Structure), so every link that sets one keeps working.
 
-Show people / Show tags & scanners are switched in one place: Live Aboard's
+Show people / Show tags & receivers are switched in one place: Live Aboard's
 Views ▾ while Live Aboard is on (Settings → Atlas shows the state and opens
 Live Aboard), Settings → Atlas while it is off (no Live Aboard menu exists
 then, and both still draw on the flat map). Live Aboard's look is chosen in
@@ -55,7 +55,7 @@ def _fn(name: str) -> str:
 # ── the tab ──────────────────────────────────────────────────────────────────
 
 def test_the_tab_bar_has_tracking_and_atlas(drawn):
-    assert drawn["ui"]["tabs"] == ["Appearance", "Scanner Map", "Tracking", "Features", "AI", "Atlas", "UI Structure"]
+    assert drawn["ui"]["tabs"] == ["Appearance", "Receiver Map", "Tracking", "Features", "AI", "Atlas", "UI Structure"]
 
 
 def test_the_atlas_tab_holds_exactly_the_moved_cards(drawn):
@@ -121,7 +121,7 @@ def test_show_people_and_tags_have_one_switch_at_a_time(drawn):
     assert "atlas_3d_people" in off["inputs"] and "atlas_3d_tags" in off["inputs"]
     assert off["states"] == []
     panel = (VIEWS / "live_aboard_panel.js").read_text(encoding="utf-8")
-    assert '[["atlas_3d_people", t("Show people")], ["atlas_3d_tags", t("Show tags & scanners")]]' in panel
+    assert '[["atlas_3d_people", t("Show people")], ["atlas_3d_tags", t("Show tags & receivers")]]' in panel
     assert "h.saveSetting(key, !on)" in panel
     # The setup wizard shows them and says where; it no longer saves them.
     assert "atlas_3d_people:" not in WIZARD_JS and "atlas_3d_tags:" not in WIZARD_JS
@@ -142,7 +142,7 @@ RENAMED = {
     "Learned model (experimental)": ['"Random Forest (experimental)"'],
     "Signal smoothing": ['"Signal Filter"'],
     "Bluetooth refresh interval": ['"BLE Reseed Interval"'],
-    "Refresh every 5 s for passive proxy scanners": ['"Enable aggressive BLE reseed (5s) for passive proxy scanners"'],
+    "Refresh every 5 s for passive proxy receivers": ['"Enable aggressive BLE reseed (5s) for passive proxy scanners"'],
     "Receiver signal adjustments": ['"Scanner RSSI Offsets"'],
     'label: t("Signal distortion map")': ['label: "Distortion Map"'],
     '"Tracking Settings"': ['"Presence Settings"'],

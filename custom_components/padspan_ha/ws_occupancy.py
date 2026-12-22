@@ -160,21 +160,50 @@ def _known_people(hass: HomeAssistant, objects: list[dict[str, Any]] | None = No
     return people
 
 
-def _seen_objects(hass: HomeAssistant, pc_data: dict[str, Any]) -> list[dict[str, Any]]:
-    """PadSpan objects that carry an identity (label, IRK, HA entity) and are not away.
+def _seen_objects(hass: HomeAssistant, pc_data: dict[str, Any],
+                  companions: dict[str, set[str]] | None = None) -> list[dict[str, Any]]:
+    """PadSpan objects that carry an identity (label, IRK, HA entity, a Companion App phone's iBeacon key) and are
+    not away.
 
     "Away" is the one shared rule (presence_rules.is_away at the configured
     timeout), the same one the map and the device_tracker use.
     """
     timeout = away_timeout_s(hass)
+    companions = companions or {}
     out = []
     for key, obj in pc_data.items():
         if not isinstance(obj, dict) or str(key).startswith("__"):
             continue
         if is_away(obj, timeout):
             continue
-        if obj.get("user_label") or obj.get("kind") in ("private_ble", "entity"):
+        if (obj.get("user_label") or obj.get("kind") in ("private_ble", "entity")
+                or str(obj.get("key") or key).lower() in companions):
             out.append(obj)
+    return out
+
+
+def _companion_owners(hass: HomeAssistant) -> dict[str, tuple[set[str], str]]:
+    """Each Companion App phone's iBeacon key, with its trackers and its person's name.
+
+    The trackers are those on the phone's Home Assistant device. When a person
+    has one of them, each tracker that person has joins the set, so a watch on
+    the same person matches the person that the phone added. The name is that
+    person's, or "" when no person has the phone's tracker.
+    """
+    from .ws_companion import companion_phones  # noqa: PLC0415
+    try:
+        phones = companion_phones(hass)
+    except Exception:  # noqa: BLE001 — the count goes on without them
+        _quiet_error("occupancy:companion_phones")
+        return {}
+    persons = []
+    for st in hass.states.async_all("person"):
+        trackers, _names = person_identity(hass, st)
+        persons.append((trackers, str((st.attributes or {}).get("friendly_name") or st.entity_id)))
+    out: dict[str, tuple[set[str], str]] = {}
+    for key, dev_trackers in phones.items():
+        owner = next(((t, n) for t, n in persons if t & dev_trackers), None)
+        out[key] = (set(dev_trackers) | (owner[0] if owner else set()), owner[1] if owner else "")
     return out
 
 
@@ -192,42 +221,55 @@ def _claim_objects(people: list[dict[str, Any]], objects: list[dict[str, Any]]) 
 
 
 def _irk_phones(objects: list[dict[str, Any]], people: list[dict[str, Any]],
-                carries: dict[str, Any] | None = None) -> None:
-    """IRK-resolved phones are known people too; match to a person, else add one.
+                carries: dict[str, Any] | None = None,
+                companions: dict[str, tuple[set[str], str]] | None = None) -> None:
+    """Phones PadSpan identifies itself are known people too; match each to a person, else add one.
+
+    Two kinds: IRK-resolved phones (private_ble), and Companion App phones,
+    the iBeacon keys in `companions`. Each key maps to the device trackers on
+    the phone's Home Assistant device, and to the name of a person who has
+    such a tracker. A Companion App phone sent no IRK, so in "phones only" it
+    counted as a thing and nobody was home (T0389).
 
     The person is the one it was picked for (settings.atlas_3d_carries, set
     when its key is captured with a person chosen, or in Live Aboard's People
     & devices; a thing picked for two people is the first's by id, as there),
-    else the person whose name it carries.
+    else the person who has its tracker, else the person whose name it carries.
     """
     owner_of: dict[str, str] = {}
     if isinstance(carries, dict):
         for pid in sorted(carries):
             for k in carries[pid] if isinstance(carries[pid], list) else []:
                 owner_of.setdefault(str(k).lower(), pid)
+    companions = companions or {}
     for obj in objects:
-        if obj.get("kind") != "private_ble" or obj.get("_claimed"):
+        companion = companions.get(str(obj.get("key") or "").lower()) if obj.get("kind") == "ibeacon" else None
+        if (obj.get("kind") != "private_ble" and companion is None) or obj.get("_claimed"):
             continue
         # A phone, not everything shaped like one: a Find My tag (findmy.py)
         # and a tag bridged across an address change are private_ble too,
         # and each counted as another person in the house.
         if obj.get("findmy") or obj.get("bridge_match"):
             continue
+        trackers, person_name = companion if companion is not None else (set(), "")
+        via = "Companion app" if companion is not None else "IRK"
         name = str(obj.get("user_label") or obj.get("name") or "").strip()
         pid = owner_of.get(str(obj.get("key") or "").lower()) or owner_of.get(str(obj.get("canonical_id") or "").lower())
         owner = next((p for p in people if pid and p["entity_id"] == pid), None)
+        if owner is None and trackers:
+            owner = next((p for p in people if p["trackers"] & trackers), None)
         if owner is None and name:
             owner = next((p for p in people if name.lower() in p["match_names"]), None)
         obj["_claimed"] = True
         if owner is not None:
             if owner["room"] is None:
                 owner["room"] = obj.get("room") or None
-                owner["via"] = f"{name} (IRK)"
+                owner["via"] = f"{name} ({via})"
             continue
         people.append({
-            "name": name or "Phone", "entity_id": "", "trackers": set(),
+            "name": person_name or name or "Phone", "entity_id": "", "trackers": set(trackers),
             "match_names": {name.lower()}, "aliases": [], "room": obj.get("room") or None,
-            "via": f"{name or 'phone'} (IRK)",
+            "via": f"{name or 'phone'} ({via})",
         })
 
 
@@ -485,12 +527,13 @@ async def compute_occupancy_estimate(hass: HomeAssistant) -> dict[str, Any]:
 
     pc = hass.data.get(DOMAIN, {}).get("presence_coordinator")
     pc_data = (pc.data or {}) if pc else {}
-    objects = [dict(o) for o in _seen_objects(hass, pc_data)]
+    companions = _companion_owners(hass)
+    objects = [dict(o) for o in _seen_objects(hass, pc_data, companions)]
 
     # 1. Known people.
     people = _known_people(hass, objects) if hybrid else []
     _claim_objects(people, objects)
-    _irk_phones(objects, people, _sd.get("atlas_3d_carries"))
+    _irk_phones(objects, people, _sd.get("atlas_3d_carries"), companions)
 
     # 2. Unclaimed phones on the air.
     claimed_addrs: set[str] = set()

@@ -13,6 +13,12 @@ const { t, tn } = await import(`./i18n.js${new URL(import.meta.url).search}`);
 
 // ─── Animated SVG Builders ────────────────────────────────────────────────────
 
+// A button's words in a training picture, squeezed into its box when a language's words run longer than the box
+// (T0389: the label words, such as "Retirer le libellé"). An estimate: a character takes about 0.55 of the font size.
+function _fit(words, box, fontPx) {
+  return String(words).length * fontPx * 0.55 > box ? ` textLength="${box}" lengthAdjust="spacingAndGlyphs"` : "";
+}
+
 function _svgBleSignals() {
   return `<svg viewBox="0 0 400 220" xmlns="http://www.w3.org/2000/svg" width="100%" style="max-height:200px;background:#071008;border-radius:8px;display:block">
 <style>
@@ -23,7 +29,7 @@ function _svgBleSignals() {
 @keyframes scanPulse{0%,100%{opacity:1}50%{opacity:0.4}}
 .sc{animation:scanPulse 1.5s ease-in-out infinite}
 </style>
-<text x="200" y="16" text-anchor="middle" fill="#52b788" font-size="11" font-weight="600" font-family="system-ui">${t("3 scanners detect the same phone")}</text>
+<text x="200" y="16" text-anchor="middle" fill="#52b788" font-size="11" font-weight="600" font-family="system-ui">${t("3 receivers detect the same phone")}</text>
 <circle class="w1" cx="200" cy="110" fill="none" stroke="#52b788" stroke-width="1.5" r="8"/>
 <circle class="w2" cx="200" cy="110" fill="none" stroke="#52b788" stroke-width="1.5" r="8"/>
 <circle class="w3" cx="200" cy="110" fill="none" stroke="#52b788" stroke-width="1.5" r="8"/>
@@ -176,7 +182,7 @@ function _svgObjectsList() {
 <text x="30" y="38" fill="#52b788" font-size="10" font-weight="600" font-family="system-ui">${t("Name / Address")}</text>
 <text x="210" y="38" fill="#52b788" font-size="10" font-weight="600" font-family="system-ui">${t("Room")}</text>
 <text x="295" y="38" fill="#52b788" font-size="10" font-weight="600" font-family="system-ui">${t("Status")}</text>
-<text x="360" y="38" fill="#52b788" font-size="10" font-weight="600" font-family="system-ui">${t("Tag")}</text>
+<text x="360" y="38" fill="#52b788" font-size="10" font-weight="600" font-family="system-ui">${t("Label")}</text>
 <rect x="10" y="50" width="380" height="30" rx="4" fill="#071008" stroke="#1b3526" stroke-width="0.5"/>
 <circle cx="24" cy="65" r="7" fill="#14b8a6" opacity="0.25" stroke="#14b8a6" stroke-width="1"/>
 <circle cx="24" cy="65" r="3" fill="#14b8a6"/>
@@ -192,8 +198,8 @@ function _svgObjectsList() {
 <text x="210" y="104" fill="#94a3b8" font-size="10" font-family="system-ui">${t("Hallway")}</text>
 <rect class="badge" x="289" y="92" width="62" height="16" rx="8" fill="#fb923c" opacity="0.15"/>
 <text x="320" y="104" text-anchor="middle" fill="#fb923c" font-size="9" font-family="system-ui">${t("Unidentified")}</text>
-<rect x="352" y="92" width="32" height="16" rx="4" fill="#1b3526" stroke="#52b788" stroke-width="1"/>
-<text x="368" y="104" text-anchor="middle" fill="#52b788" font-size="9" font-family="system-ui">${t("Tag")}</text>
+<rect x="352" y="92" width="36" height="16" rx="4" fill="#1b3526" stroke="#52b788" stroke-width="1"/>
+<text x="370" y="103" text-anchor="middle" fill="#52b788" font-size="7" font-family="system-ui"${_fit(t("Add label"), 32, 7)}>${t("Add label")}</text>
 <rect x="10" y="122" width="380" height="30" rx="4" fill="#071008" stroke="#1b3526" stroke-width="0.5"/>
 <circle cx="24" cy="137" r="7" fill="#14b8a6" opacity="0.25" stroke="#14b8a6" stroke-width="1"/>
 <circle cx="24" cy="137" r="3" fill="#14b8a6"/>
@@ -373,7 +379,7 @@ function _svgPlaceScanners() {
 <rect x="274" y="14" width="118" height="196" rx="6" fill="#050e08" stroke="#1b3526" stroke-width="1"/>
 <text x="285" y="36" fill="#43a047" font-size="10" font-weight="600" font-family="system-ui">${t("Receivers")}</text>
 <text x="285" y="56" fill="#4a6052" font-size="9" font-family="system-ui">${t("Click map to")}</text>
-<text x="285" y="69" fill="#4a6052" font-size="9" font-family="system-ui">${t("place a scanner")}</text>
+<text x="285" y="69" fill="#4a6052" font-size="9" font-family="system-ui">${t("place a receiver")}</text>
 <text x="285" y="96" fill="#94a3b8" font-size="9" font-family="system-ui">${t("3 placed:")}</text>
 <circle cx="290" cy="114" r="4" fill="#43a047"/><text x="300" y="118" fill="#4a6052" font-size="9" font-family="system-ui">${t("Living Room")}</text>
 <circle cx="290" cy="132" r="4" fill="#43a047"/><text x="300" y="136" fill="#4a6052" font-size="9" font-family="system-ui">${t("Kitchen")}</text>
@@ -412,7 +418,7 @@ function _svgKpiCards() {
 </g>
 <rect x="50" y="118" width="300" height="54" rx="8" fill="#0d2318" stroke="#253e2e" stroke-width="1"/>
 <text x="200" y="138" text-anchor="middle" fill="#94a3b8" font-size="10" font-family="system-ui">${t("Clicking opens a detail list — then click")}</text>
-<text x="200" y="152" text-anchor="middle" fill="#94a3b8" font-size="10" font-family="system-ui">${t("any row for full device / room / scanner info")}</text>
+<text x="200" y="152" text-anchor="middle" fill="#94a3b8" font-size="10" font-family="system-ui">${t("any row for full device / room / receiver info")}</text>
 <text x="200" y="200" text-anchor="middle" fill="#4a6052" font-size="9" font-family="system-ui">${t("Advanced mode shows all KPI cards")}</text>
 </svg>`;
 }
@@ -510,13 +516,13 @@ function _svgManageOverview() {
 <rect x="128" y="52" width="256" height="26" rx="4" fill="#071008" stroke="#1b3526" stroke-width="0.5"/>
 <circle cx="146" cy="65" r="5" fill="#14b8a6" opacity="0.6"/>
 <text x="160" y="69" fill="#94a3b8" font-size="9" font-family="system-ui">${t("Alice's AirTag")}</text>
-<rect x="336" y="58" width="40" height="14" rx="3" fill="#1b3526" stroke="#52b788" stroke-width="1"/>
-<text x="356" y="69" text-anchor="middle" fill="#52b788" font-size="8" font-family="system-ui">${t("Untag")}</text>
+<rect x="318" y="58" width="64" height="14" rx="3" fill="#1b3526" stroke="#52b788" stroke-width="1"/>
+<text x="350" y="69" text-anchor="middle" fill="#52b788" font-size="8" font-family="system-ui"${_fit(t("Remove label"), 58, 8)}>${t("Remove label")}</text>
 <rect x="128" y="82" width="256" height="26" rx="4" fill="#071008" stroke="#1b3526" stroke-width="0.5"/>
 <circle cx="146" cy="95" r="5" fill="#14b8a6" opacity="0.6"/>
 <text x="160" y="99" fill="#94a3b8" font-size="9" font-family="system-ui">${t("Car Keys")}</text>
-<rect x="336" y="88" width="40" height="14" rx="3" fill="#1b3526" stroke="#52b788" stroke-width="1"/>
-<text x="356" y="99" text-anchor="middle" fill="#52b788" font-size="8" font-family="system-ui">${t("Untag")}</text>
+<rect x="318" y="88" width="64" height="14" rx="3" fill="#1b3526" stroke="#52b788" stroke-width="1"/>
+<text x="350" y="99" text-anchor="middle" fill="#52b788" font-size="8" font-family="system-ui"${_fit(t("Remove label"), 58, 8)}>${t("Remove label")}</text>
 <text x="255" y="168" text-anchor="middle" fill="#4a6052" font-size="9" font-family="system-ui">${t("Main menu in Advanced mode")}</text>
 <text x="255" y="184" text-anchor="middle" fill="#253e2e" font-size="9" font-family="system-ui">${t("In Basic: under More tools")}</text>
 </svg>`;
@@ -548,14 +554,14 @@ function _svgUntagDevice() {
 <rect x="8" y="74" width="384" height="30" rx="4" fill="#071008" stroke="#1b3526" stroke-width="0.5"/>
 <text x="28" y="93" fill="#cbd5e1" font-size="10" font-family="system-ui">${t("Alice's AirTag")}</text>
 <text x="200" y="93" fill="#4a6052" font-size="9" font-family="system-ui">${t("2 min ago")}</text>
-<rect x="342" y="81" width="44" height="16" rx="4" fill="#1b3526" stroke="#52b788" stroke-width="1"/>
-<text x="364" y="93" text-anchor="middle" fill="#52b788" font-size="8" font-family="system-ui">${t("Untag")}</text>
+<rect x="318" y="81" width="68" height="16" rx="4" fill="#1b3526" stroke="#52b788" stroke-width="1"/>
+<text x="352" y="93" text-anchor="middle" fill="#52b788" font-size="8" font-family="system-ui"${_fit(t("Remove label"), 62, 8)}>${t("Remove label")}</text>
 <rect x="8" y="108" width="384" height="30" rx="4" fill="#071008" stroke="#1b3526" stroke-width="0.5"/>
 <text x="28" y="127" fill="#cbd5e1" font-size="10" font-family="system-ui">${t("Car Keys")}</text>
 <text x="200" y="127" fill="#4a6052" font-size="9" font-family="system-ui">${t("18 min ago")}</text>
-<rect x="342" y="115" width="44" height="16" rx="4" fill="#1b3526" stroke="#52b788" stroke-width="1"/>
-<text x="364" y="127" text-anchor="middle" fill="#52b788" font-size="8" font-family="system-ui">${t("Untag")}</text>
-<text x="200" y="180" text-anchor="middle" fill="#4a6052" font-size="9" font-family="system-ui">${t("Untag, then Yes: two clicks prevent accidents.")}</text>
+<rect x="318" y="115" width="68" height="16" rx="4" fill="#1b3526" stroke="#52b788" stroke-width="1"/>
+<text x="352" y="127" text-anchor="middle" fill="#52b788" font-size="8" font-family="system-ui"${_fit(t("Remove label"), 62, 8)}>${t("Remove label")}</text>
+<text x="200" y="180" text-anchor="middle" fill="#4a6052" font-size="9" font-family="system-ui">${t("Remove label, then the question's yes: two clicks prevent accidents.")}</text>
 <text x="200" y="196" text-anchor="middle" fill="#4a6052" font-size="9" font-family="system-ui">${t("Device goes back to showing its hardware address.")}</text>
 </svg>`;
 }
@@ -631,7 +637,7 @@ function _svgAwayBadge() {
 <text x="22" y="36" fill="#6b9e7e" font-size="9" font-weight="600" font-family="system-ui">${t("KIND")}</text>
 <text x="88" y="36" fill="#6b9e7e" font-size="9" font-weight="600" font-family="system-ui">${t("NAME / ADDRESS")}</text>
 <text x="234" y="36" fill="#6b9e7e" font-size="9" font-weight="600" font-family="system-ui">${t("LAST SEEN")}</text>
-<text x="316" y="36" fill="#6b9e7e" font-size="9" font-weight="600" font-family="system-ui">${t("SCANNER")}</text>
+<text x="316" y="36" fill="#6b9e7e" font-size="9" font-weight="600" font-family="system-ui">${t("RECEIVER")}</text>
 <rect x="8" y="46" width="384" height="28" rx="3" fill="#071008" stroke="#131f17" stroke-width="0.5"/>
 <rect x="14" y="52" width="40" height="14" rx="7" fill="#0d2318" stroke="#2d5a3d" stroke-width="1"/>
 <text x="34" y="63" text-anchor="middle" fill="#a7f3d0" font-size="8" font-family="system-ui">BLE</text>
@@ -699,7 +705,7 @@ function _svgCompanionTrack() {
 <text x="200" y="16" text-anchor="middle" fill="#60a5fa" font-size="11" font-weight="600" font-family="system-ui">${t("One-click phone tracking from Overview")}</text>
 <rect x="40" y="30" width="320" height="60" rx="8" fill="#0f172a" stroke="#2563eb" stroke-width="1.5"/>
 <text x="60" y="52" fill="#e2e8f0" font-size="12" font-weight="600" font-family="system-ui">${t("Alice's Android")}</text>
-<text x="60" y="68" fill="#64748b" font-size="9" font-family="system-ui">${t("BLE active · visible to scanners")}</text>
+<text x="60" y="68" fill="#64748b" font-size="9" font-family="system-ui">${t("BLE active · visible to receivers")}</text>
 <rect class="pBtn" x="260" y="42" width="80" height="28" rx="6" fill="none" stroke="#2563eb" stroke-width="1.5"/>
 <text x="300" y="60" text-anchor="middle" fill="#60a5fa" font-size="11" font-weight="600" font-family="system-ui">${t("Track")}</text>
 <path class="chk" d="M 180 140 l 10 10 l 20 -20" fill="none" stroke="#4ade80" stroke-width="3" stroke-linecap="round"/>
@@ -759,7 +765,7 @@ function _svgPrivateBle() {
 <text x="300" y="76" text-anchor="middle" fill="#60a5fa" font-size="10" font-family="system-ui">${t("Alice's iPhone")}</text>
 <text x="300" y="100" text-anchor="middle" fill="#4ade80" font-size="9" font-family="system-ui">${t("1 stable identity")}</text>
 <text x="300" y="130" text-anchor="middle" fill="#64748b" font-size="9" font-family="system-ui">${t("Blue badge in all views")}</text>
-<text x="200" y="175" text-anchor="middle" fill="#94a3b8" font-size="10" font-family="system-ui">${t("Settings → Tracking → Phone Tracking (Private BLE)")}</text>
+<text x="200" y="175" text-anchor="middle" fill="#94a3b8" font-size="10" font-family="system-ui">${t("Settings → Tracking → Phone Tracking")}</text>
 <text x="200" y="195" text-anchor="middle" fill="#4a6052" font-size="9" font-family="system-ui">${t("Works with iPhones, Apple Watches, and Android phones")}</text>
 </svg>`;
 }
@@ -773,7 +779,7 @@ function _svgPresenceSettings() {
 <text x="200" y="14" text-anchor="middle" fill="#52b788" font-size="11" font-weight="600" font-family="system-ui">${t("Settings → Tracking tab")}</text>
 <rect x="8" y="22" width="384" height="78" rx="8" fill="#0a150e" stroke="#1b3526" stroke-width="1.5"/>
 <text x="22" y="40" fill="#a7f3d0" font-size="11" font-weight="700" font-family="system-ui">${t("Room Change Delay")}</text>
-<text x="22" y="55" fill="#6b9e7e" font-size="9" font-family="system-ui">${t("Seconds a scanner must dominate before switching rooms")}</text>
+<text x="22" y="55" fill="#6b9e7e" font-size="9" font-family="system-ui">${t("Seconds a receiver must dominate before switching rooms")}</text>
 <text x="22" y="74" fill="#a7f3d0" font-size="10" font-family="system-ui">${t("Room change delay")}</text>
 <rect x="178" y="64" width="46" height="20" rx="5" fill="#0a150e" stroke="#2d5a3d" stroke-width="1.5"/>
 <text x="201" y="78" text-anchor="middle" fill="#e2e8f0" font-size="11" font-family="system-ui">20</text>
@@ -941,7 +947,7 @@ function _svgCalibModel() {
 <rect x="20" y="100" width="170" height="108" rx="8" fill="#0a150e" stroke="#1b3526" stroke-width="1.5"/>
 <text x="36" y="120" fill="#94a3b8" font-size="10" font-weight="600" font-family="system-ui">${t("Model Stats")}</text>
 <text x="36" y="140" fill="#4a6052" font-size="9" font-family="system-ui">${t("Calibration Points: 24")}</text>
-<text x="36" y="156" fill="#4a6052" font-size="9" font-family="system-ui">${t("Scanners Seen: 3")}</text>
+<text x="36" y="156" fill="#4a6052" font-size="9" font-family="system-ui">${t("Receivers Seen: 3")}</text>
 <text x="36" y="172" fill="#4a6052" font-size="9" font-family="system-ui">${t("Est. Accuracy: ~1.4m")}</text>
 <text x="36" y="192" fill="#52b788" font-size="9" font-weight="600" font-family="system-ui">${t("Under 2 m shows green")}</text>
 <rect x="210" y="100" width="170" height="108" rx="8" fill="#0a150e" stroke="#1b3526" stroke-width="1.5"/>
@@ -1207,7 +1213,7 @@ function _svgFactoryReset() {
 <text class="wf" x="200" y="52" text-anchor="middle" font-size="22" font-family="system-ui">⚠</text>
 <text x="200" y="72" text-anchor="middle" fill="#fca5a5" font-size="9" font-family="system-ui">${t("Clears: settings, calibration, objects, maps, model,")}</text>
 <text x="200" y="86" text-anchor="middle" fill="#fca5a5" font-size="9" font-family="system-ui">${t("alerts, movement, traceback, history, and backups")}</text>
-<text x="200" y="100" text-anchor="middle" fill="#ef4444" font-size="9" font-weight="600" font-family="system-ui">${t("BLE radios kept intact — only PadSpan data is erased")}</text>
+<text x="200" y="100" text-anchor="middle" fill="#ef4444" font-size="9" font-weight="600" font-family="system-ui">${t("BLE receivers kept intact — only PadSpan data is erased")}</text>
 <rect x="30" y="120" width="340" height="68" rx="6" fill="#0a150e" stroke="#1b3526" stroke-width="1"/>
 <text x="200" y="140" text-anchor="middle" fill="#94a3b8" font-size="9" font-family="system-ui">${t("Found in Manage → Factory Reset (Live mode).")}</text>
 <text x="200" y="156" text-anchor="middle" fill="#94a3b8" font-size="9" font-family="system-ui">${t("Requires typing \"FACTORY RESET\" to confirm. Admin only.")}</text>
@@ -1294,7 +1300,7 @@ function _svgAtlasNav() {
 <rect x="16" y="28" width="130" height="176" rx="6" fill="#0a150e" stroke="#1b3526" stroke-width="1"/>
 <text x="30" y="46" fill="#4a6052" font-size="9" font-weight="600" font-family="system-ui">${t("MAPPING")}</text>
 <text x="30" y="66" fill="#64748b" font-size="9" font-family="system-ui">${t("Rooms")}</text>
-<text x="30" y="84" fill="#64748b" font-size="9" font-family="system-ui">${t("Scanners")}</text>
+<text x="30" y="84" fill="#64748b" font-size="9" font-family="system-ui">${t("Receivers")}</text>
 <rect class="navSel" x="24" y="94" width="112" height="20" rx="4" fill="#1b3526" stroke="#52b788" stroke-width="1"/>
 <text x="30" y="108" fill="#a7f3d0" font-size="9" font-weight="600" font-family="system-ui">Atlas builder</text>
 <text x="30" y="128" fill="#64748b" font-size="9" font-family="system-ui">${t("Barriers")}</text>
@@ -1560,7 +1566,7 @@ const WALKTHROUGHS = [
     id: "how_it_works",
     title: () => t("How BLE Tracking Works"),
     icon: "📡",
-    summary: () => t("Understand the technology behind PadSpan — BLE scanners, signal strength, and room detection."),
+    summary: () => t("Understand the technology behind PadSpan — BLE receivers, signal strength, and room detection."),
     steps: [
       { title: () => t("Receivers Hear Devices"),                  text: () => t("PadSpan listens through the Bluetooth receivers Home Assistant already has: ESPHome Bluetooth proxies (small ESP32 boards, ideally one per room), Shelly devices with Bluetooth, or the Home Assistant machine's own Bluetooth. Each receiver keeps hearing the short signals that phones, tags, key fobs and watches send out. The Receivers page lists them all."), svg: _svgBleSignals },
       { title: () => t("Signal Strength Points to the Room"),      text: () => t("Each receiver reports how strongly it hears a device, in dBm: −55 is stronger than −80. The receiver that hears a device best is usually the nearest one, so its Home Assistant area becomes the device's room. With a floor plan, three or more receivers placed on it and some calibration, PadSpan can also place devices between receivers."), svg: _svgRssiComparison },
@@ -1571,13 +1577,13 @@ const WALKTHROUGHS = [
   },
   {
     id: "scanner_hardware",
-    title: () => t("Choosing Scanner Hardware"),
+    title: () => t("Choosing Receiver Hardware"),
     icon: "🔧",
     summary: () => t("Real-world testing with 20+ ESP32 boards — what actually works for room-level tracking and what doesn't."),
     steps: [
-      { title: () => t("The Antenna Makes the Difference"),            text: () => t("I had about a dozen old ESP32 boards kicking around from a project three years ago, and ordered 10 more specifically for testing. The old boards made OK BLE scanners when they happened to have a decent antenna, but most were poor. The signal readings jumped around too much from scan to scan — a room that read −62 one moment would read −78 the next. Swapping to boards with a full-size external antenna was the single biggest improvement. The chip matters way less than the antenna."), svg: _svgAntennaComparison },
+      { title: () => t("The Antenna Makes the Difference"),            text: () => t("I had about a dozen old ESP32 boards kicking around from a project three years ago, and ordered 10 more specifically for testing. The old boards made OK BLE receivers when they happened to have a decent antenna, but most were poor. The signal readings jumped around too much from scan to scan — a room that read −62 one moment would read −78 the next. Swapping to boards with a full-size external antenna was the single biggest improvement. The chip matters way less than the antenna."), svg: _svgAntennaComparison },
       { title: () => t("Three Boards That Worked"),                    text: () => t("Out of everything I tested, three setups stood out. First: an ESP32-S3 with a LAN (Ethernet) port and an external antenna — it didn't actually test better than the WiFi version, but the theory is sound (no WiFi radio competing with BLE) and it's the one I'd pick for a permanent install. Second: an ESP32-S3 with WiFi and a full-size antenna — this is probably the most practical choice for most people. Third: an ESP32-C3 with a full-size antenna — cheaper, and it still did the job well. What to avoid: older ESP32 boards (not S3 or C3) with only a tiny chip antenna on the board. They're fine for home/away or as a basic Bluetooth proxy, but too noisy to tell rooms apart. Whatever you buy, look for an IPEX (u.FL) antenna connector and use a 2.4 GHz antenna with it."), svg: _svgBoardRanking },
-      { title: () => t("Why Room Tracking Is Harder Than Home/Away"),   text: () => t("Getting a device's room right on a map is genuinely challenging. Home/away just needs to see any signal from any scanner — easy. Room-level tracking needs to reliably tell which scanner is closest, and sometimes the difference is only 7 dBm. A noisy chip antenna can flip that decision randomly. The whole point of PadSpan is placing devices in the correct room on a floor plan, and that only works when the signal readings are consistent enough to trust."), svg: _svgAntennaDetail },
+      { title: () => t("Why Room Tracking Is Harder Than Home/Away"),   text: () => t("Getting a device's room right on a map is genuinely challenging. Home/away just needs to see any signal from any receiver — easy. Room-level tracking needs to reliably tell which receiver is closest, and sometimes the difference is only 7 dBm. A noisy chip antenna can flip that decision randomly. The whole point of PadSpan is placing devices in the correct room on a floor plan, and that only works when the signal readings are consistent enough to trust."), svg: _svgAntennaDetail },
     ],
   },
   {
@@ -1589,7 +1595,7 @@ const WALKTHROUGHS = [
       { title: () => t("Open Devices → By Room"),                 text: () => t("Open Devices (under More tools at the bottom of the menu) and pick the By Room tab. It lists every Bluetooth device your receivers hear, including unnamed ones that show only an address like AA:BB:CC:11:22:33. (On Follow, Name this tag does the same for the tag you are following.)"), svg: _svgObjectsList },
       { title: () => t("Find an Unnamed Device"),                 text: () => t("In Basic mode, unnamed devices are in the Unidentified card. In Advanced mode, set the status filter to Unidentified or click the unidentified count; the search box finds one by address. Their badge ends in a question mark (BLE?)."), svg: _svgObjectsList },
       { title: () => t("Press Tag and Enter a Name"),             text: () => t("Press Tag next to the device. In the box that opens, type a name like 'Alice's AirTag' or 'Car Keys' and press Save label (or Enter). The name is kept in Home Assistant."), svg: _svgTagModal },
-      { title: () => t("Your Named Device Appears Everywhere"),   text: () => t("The name appears on Follow, the Overview, Devices and every other page, and Home Assistant gets a tracker and a room sensor for it (see HA Entities & Automations in the Full Manual). Relabel changes the name; Untag removes it."), svg: _svgTaggedDevice },
+      { title: () => t("Your Named Device Appears Everywhere"),   text: () => t("The name appears on Follow, the Overview, Devices and every other page, and Home Assistant gets a tracker and a room sensor for it (see HA Entities & Automations in the Full Manual). Relabel changes the name; Remove label removes it."), svg: _svgTaggedDevice },
     ],
   },
   {
@@ -1632,9 +1638,9 @@ const WALKTHROUGHS = [
     icon: "📊",
     summary: () => t("Understand the Overview: its counts, the Tilted map, the Flat map, and Follow."),
     steps: [
-      { title: () => t("Overview — Summary Counts"),              text: () => t("Basic mode shows counts of rooms, objects, scanners and calibration points above the map. Advanced mode shows People in building at the top and, under the map, cards for Rooms, Objects, Bluetooth radios and Calibration; their buttons (View rooms list, All objects, View radios list) open full lists. Click a row for its details."), svg: _svgKpiCards },
+      { title: () => t("Overview — Summary Counts"),              text: () => t("Basic mode shows counts of rooms, objects, receivers and calibration points above the map. Advanced mode shows People in building at the top and, under the map, cards for Rooms, Objects, Bluetooth receivers and Calibration; their buttons (View rooms list, All objects, View receivers list) open full lists. Click a row for its details."), svg: _svgKpiCards },
       { title: () => t("The Map — What's Where"),                 text: () => t("Once rooms are drawn, the map is a tilted map of your floors, stacked one above the other. Green rings are receivers (a red blinking inner ring means that receiver uses active scanning). Devices you follow are amber markers with a percentage; turn Pins on to show your other named devices too. Before any rooms are drawn, Who's where now lists each room and who is in it instead."), svg: _svgRoomGrid },
-      { title: () => t("The Flat Map"),                        text: () => t("Prefer a flat view? Press ▣ Flat map on the Tilted map, or pick it in Settings → Appearance → Overview map. The Flat map (marked experimental) zooms with the mouse wheel and pans by dragging; ◈ Tilted map goes back."), svg: _svg2dMode },
+      { title: () => t("The Flat Map"),                        text: () => t("Prefer a flat view? Press ▣ Flat map on the Tilted map, or pick it in Settings → Appearance → Overview map. The Flat map (marked experimental) zooms with Ctrl + mouse wheel and pans by dragging; ◈ Tilted map goes back."), svg: _svg2dMode },
       { title: () => t("Follow — Track a Specific Tag"),          text: () => t("Open Follow and pick a device in the search box. You'll see its room, its floor and when it was last heard, and a room map with a pulsing dot. Advanced mode adds which receivers hear it and a movement log."), svg: _svgFollowTab },
     ],
   },
@@ -1669,10 +1675,10 @@ const WALKTHROUGHS = [
     summary: () => t("Track a phone from the Overview: an Android phone with the Companion app's BLE Transmitter, an iPhone with its IRK."),
     steps: [
       { title: () => t("Android: the Companion App"),             text: () => t("Install the Home Assistant Companion app on the phone. On Android it has a BLE Transmitter sensor that sends a steady beacon, which PadSpan can follow even though the phone changes its Bluetooth address for privacy. The iPhone app has no BLE Transmitter: see the last step."), svg: _svgCompanionTrack },
-      { title: () => t("One Click on the Overview"),              text: () => t("Open the Overview in Live mode and open the Track Your Phone card (click its title if it's folded). Press Track (Basic) or Track this phone (Advanced). PadSpan names the phone, follows it, and asks the app to start sending."), svg: _svgCompanionTrack },
+      { title: () => t("One Click in Settings"),              text: () => t("Open Settings → Phone Tracking and press Track this phone beside your phone. PadSpan names the phone, follows it, and asks the app to start sending."), svg: _svgCompanionTrack },
       { title: () => t("What Happens Behind the Scenes"),         text: () => t("PadSpan (1) names the phone's beacon, (2) adds it to your followed list, (3) switches the BLE Transmitter sensor on in Home Assistant if it was off, and (4) sends the app a command to start sending. The phone appears on your map once a receiver hears it."), svg: _svgIbeacon },
-      { title: () => t("Status Feedback"),                        text: () => t("In Advanced mode the button then says how it went: Tracked! (a receiver hears it), Registered — waiting for signal (walk near a receiver), or Registered — enable BLE (in the Companion app, open Settings → Companion App → Manage Sensors → BLE Transmitter and turn it on). Later the card shows Tracked, Waiting for signal or BLE off, with Untrack; Basic shows Unfollow."), svg: _svgCompanionTrack },
-      { title: () => t("iPhones: Use the IRK"),                   text: () => t("An iPhone is followed by its IRK, a key that recognises it through every address change. Add it in Settings → Tracking → Phones and guest tags → Phone Tracking (Private BLE) (Advanced mode) or in Bluetooth → IRK Manager. Turn on iPhone Setup Path in Settings → Features and an iPhone in the card gets a Setup button with the steps."), svg: _svgPrivateBle },
+      { title: () => t("Status Feedback"),                        text: () => t("The button then says how it went: Tracked! (a receiver hears it), Registered — waiting for signal (walk near a receiver), or Registered — enable BLE (in the Companion app, open Settings → Companion App → Manage Sensors → BLE Transmitter and turn it on). Later the card shows Tracked, Waiting for signal or BLE off, with Stop tracking."), svg: _svgCompanionTrack },
+      { title: () => t("iPhones: Use the IRK"),                   text: () => t("An iPhone is followed by its IRK, a key that recognises it through every address change. Add it in Settings → Phone Tracking, under Private BLE keys (IRK), or in Bluetooth → IRK Manager. Turn on iPhone Setup Path in Settings → Features and an iPhone in the card gets a Setup button with the steps."), svg: _svgPrivateBle },
     ],
   },
   {
@@ -1683,7 +1689,7 @@ const WALKTHROUGHS = [
     steps: [
       { title: () => t("The Changing-Address Problem"),            text: () => t("iPhones, Apple Watches and many Android phones change their Bluetooth address every few minutes for privacy. Without help, each change looks like a new unknown device, so one phone can show up as dozens of unidentified entries."), svg: _svgPrivateBle },
       { title: () => t("IRK — Identity Resolving Key"),            text: () => t("An IRK is a key the phone shares with devices it is paired with. With it, PadSpan recognises every new address as the same phone. The key is kept in Home Assistant as a Private BLE Device, and PadSpan shows the phone as one device with a blue \"Private BLE\" badge (Devices → By Room)."), svg: _svgPrivateBle },
-      { title: () => t("Adding an IRK in PadSpan"),                text: () => t("In Advanced or Development mode, open Settings → Tracking → Phones and guest tags → \"Phone Tracking (Private BLE)\" (or Bluetooth → IRK Manager). Press \"Auto-Detect IRKs\" to find keys PadSpan can see on its own, or paste the IRK, give it a name and press \"Add IRK\". Keep the phone awake, with Bluetooth on, near a receiver: PadSpan checks for up to 30 seconds that the key matches the phone, then saves it. With no match it offers \"Save Anyway\", \"Retry\" or \"Cancel\". \"Delete from HA\" removes a phone's Private BLE Device from Home Assistant itself."), svg: _svgPrivateBle },
+      { title: () => t("Adding an IRK in PadSpan"),                text: () => t("Open Settings → \"Phone Tracking\" (or Bluetooth → IRK Manager). Press \"Auto-Detect IRKs\" to find keys PadSpan can see on its own, or paste the IRK, give it a name and press \"Add IRK\". Keep the phone awake, with Bluetooth on, near a receiver: PadSpan checks for up to 30 seconds that the key matches the phone, then saves it. With no match it offers \"Save Anyway\", \"Retry\" or \"Cancel\". \"Delete from HA\" removes a phone's Private BLE Device from Home Assistant itself."), svg: _svgPrivateBle },
       { title: () => t("Calibration with Private BLE Devices"),    text: () => t("A phone tracked by its IRK works in calibration like any other device: it is matched by its identity, not its changing address, so you can calibrate with your iPhone without worrying about address changes."), svg: _svgCalibSetup },
     ],
   },
@@ -1705,7 +1711,7 @@ const WALKTHROUGHS = [
     summary: () => t("Remove device names, clean up old map data, back up, and start again if you need to."),
     steps: [
       { title: () => t("The Manage Screen"),                      text: () => t("Manage is in the main menu in Advanced and Development mode, and under More tools in Basic. Its tabs are Data, HA Entities, Beacon Characteristics, History, Events, Logs and Factory Reset. Anything that changes or deletes data needs Live mode."), svg: _svgManageOverview },
-      { title: () => t("Untag a Device"),                         text: () => t("Manage → Data → BLE Device Labels lists every Bluetooth device you named, with its address and when it was last seen. Press \"Untag\", then \"Yes\": the name goes and the device shows its address again, but it is still tracked."), svg: _svgUntagDevice },
+      { title: () => t("Remove a Device's Label"),                         text: () => t("Manage → Data → BLE Device Labels lists every Bluetooth device you named, with its address and when it was last seen. Press \"Remove label\", then the question's yes: the name goes and the device shows its address again, but it is still tracked."), svg: _svgUntagDevice },
       { title: () => t("Clean Up Orphan Polygons"),               text: () => t("When a map has room shapes whose room no longer exists in Home Assistant (often left over from the sample house), Manage → Data shows an Orphan Room Polygons card. Delete them one at a time, or with \"Delete ALL orphans\" when there is more than one."), svg: _svgOrphanClean },
       { title: () => t("Factory Reset"),                          text: () => t("For a completely fresh start, use Manage → Factory Reset (Live mode, Home Assistant administrator). It erases all of PadSpan's data, backups included; your licence key is kept. Type FACTORY RESET, press \"Erase All Data & Reset\", confirm, then press \"Reload Page\" when it finishes. No Home Assistant restart is needed, and your receivers keep working."), svg: _svgFactoryReset },
     ],
@@ -1754,7 +1760,7 @@ const WALKTHROUGHS = [
       { title: () => t("Automorph Grows an Aura"),                text: () => t("◈ Automorph grows a soft glow from each placed fixture out into its room. It's drawn on top of the fixture's real position, so turning it on or off never moves anything. Room %, Hardness and Subtlety shape it."), svg: _svgAutomorph },
       { title: () => t("Pick a Style"),                           text: () => t("Automorph has 16 styles, from Glow, Blueprint and Nebula to Halo and Bloom. Pick one in Style (under Automorph tuning in the new layout). It only changes the look."), svg: _svgAutomorphStyles },
       { title: () => t("Showcase Themes"),                        text: () => t("Turn on ✦ Showcase and pick a Theme: 19 looks for the whole map, where colour, room edges, glow and the style of the light pools change together, from Classic and Luxury Real-Estate to Organic Bioluminescent. In the new layout, Theme is under Showcase options."), svg: _svgShowcase },
-      { title: () => t("Save a Look"),                            text: () => t("With Showcase on, the Presets bar saves the whole look under a name (type it, then Save current), and Apply brings it back: Showcase, Theme, Fit room, Light spread, Beacons, Codes, Untouched, Automorph and the Floor, Spacing, L / R and Zoom positions. The sidebar Atlas can apply a preset too."), svg: _svgPresets },
+      { title: () => t("Save a Look"),                            text: () => t("With Showcase on, the Presets bar saves the whole look under a name (type it, then Save current), and Apply brings it back: Showcase, Theme, Fit room, Light spread, Beacons, Codes, Untouched, Automorph and the Floor, Floor spacing, L / R and Zoom positions. The sidebar Atlas can apply a preset too."), svg: _svgPresets },
     ],
   },
 ];
@@ -1782,13 +1788,13 @@ const MANUAL_SECTIONS = [
     icon: "💡",
     paragraphs: () => [
       t("Bluetooth (BLE) — Bluetooth Low Energy, the low-power radio that phones, AirTags, Tile trackers, key fobs and watches use. They keep sending short signals that receivers nearby can hear."),
-      t("Receiver (also called scanner or radio) — something that hears those signals and passes them to Home Assistant: an ESPHome Bluetooth proxy, a Shelly with Bluetooth, or the Home Assistant machine's own Bluetooth. Put one in each room you want told apart. The Receivers page lists them all. (Bermuda is a separate integration, not a receiver.)"),
+      t("Receiver — something that hears those signals and passes them to Home Assistant: an ESPHome Bluetooth proxy, a Shelly with Bluetooth, or the Home Assistant machine's own Bluetooth. Put one in each room you want told apart. The Receivers page lists them all. (Bermuda is a separate integration, not a receiver.)"),
       t("Signal strength — how loudly a receiver hears a device, in dBm: −55 is louder, so nearer, than −80. Experts call it RSSI."),
       t("Room (area) — your rooms are your Home Assistant areas, and each receiver belongs to the area you give it. Add or rename rooms in HA Settings → Areas, labels & zones."),
       t("Device (object) — anything PadSpan hears: a phone, an AirTag, a tag, or an unnamed signal."),
       t("iBeacon — a beacon format with a fixed ID that stays the same when the device's address changes. The Android Companion app's BLE Transmitter and many key finders use it. PadSpan groups all of one beacon's addresses into one amber-badged device. (AirTags and other Apple Find My tags are not iBeacons — they have no lasting ID; see MAC Rotation Bridging in Settings → Features.)"),
       t("Private BLE and IRK — phones and watches change their Bluetooth address for privacy. An IRK (Identity Resolving Key) is the key that recognises one device through every change, so PadSpan shows it as one blue-badged device. Add one in Bluetooth → IRK Manager or Settings → Tracking → Phones and guest tags."),
-      t("Track Your Phone — the Overview card that tracks a phone in one click. See Phone Tracking below."),
+      t("Phone Tracking — the Settings card that tracks a phone in one click. See Phone Tracking below."),
       t("Tag (name) — a name you give a device. Named devices show by that name everywhere, and Home Assistant gets a tracker and a room sensor for each."),
       t("Follow — mark a device you care about. Followed devices are always drawn as amber markers on the Overview map, are kept when you clear unnamed devices, and are listed in the Live Tracker."),
       t("Quiet — the tick at the top of the Overview that hides devices nobody has named or followed. Off by default. See Quiet Mode & Cleanup below."),
@@ -1964,19 +1970,19 @@ const MANUAL_SECTIONS = [
   },
   {
     id: "bluetooth_section",
-    title: () => t("Bluetooth & Scanners"),
+    title: () => t("Bluetooth & Receivers"),
     icon: "📡",
     helpKeys: ["bluetooth_overview"],
     paragraphs: () => [
-      t("Scanner placement matters — scanners in the centre of a room perform better than those in corners. Avoid placing scanners behind large metal objects, inside cabinets, or directly against exterior walls. One scanner per room is the minimum; two per room gives significantly better accuracy for larger rooms."),
+      t("Receiver placement matters — receivers in the centre of a room perform better than those in corners. Avoid placing receivers behind large metal objects, inside cabinets, or directly against exterior walls. One receiver per room is the minimum; two per room gives significantly better accuracy for larger rooms."),
     ],
   },
   {
     id: "hardware_section",
-    title: () => t("Scanner Hardware"),
+    title: () => t("Receiver Hardware"),
     icon: "🔧",
     paragraphs: () => [
-      t("The full story, with the boards that worked and what to avoid, is the \"Choosing Scanner Hardware\" walkthrough (Training → Walkthroughs). In short: the antenna matters more than the chip, and an ESP32-S3 or ESP32-C3 with a full-size external antenna works well."),
+      t("The full story, with the boards that worked and what to avoid, is the \"Choosing Receiver Hardware\" walkthrough (Training → Walkthroughs). In short: the antenna matters more than the chip, and an ESP32-S3 or ESP32-C3 with a full-size external antenna works well."),
     ],
   },
   {
@@ -2007,7 +2013,7 @@ const MANUAL_SECTIONS = [
       t("sensor.car_keys_area — the same room as its state (unknown, or not_home when away). Attributes: kind, address, padspan_id, rssi, age_s, sources (the receivers that hear it), home, room_confidence and rssi_margin_confidence; for a beacon also ibeacon_uuid, ibeacon_major and ibeacon_minor; and num_addresses with the first 5 all_addresses when it uses several addresses."),
       t("sensor.car_keys_distance — metres to the nearest receiver."),
       t("sensor.car_keys_distance_kitchen_proxy — metres to one receiver: there is one for each receiver that hears it, named after that receiver and added the first time it hears the device. The distance sensors are empty while it is away. Use them for automations like within 1.5 m of the bedside receiver."),
-      t("Use them in automations (for example: when sensor.car_keys_area changes to Kitchen), and link the tracker to a person in HA Settings → People for a combined home/away. Phones tracked with Track Your Phone get the same entities under the phone's name."),
+      t("Use them in automations (for example: when sensor.car_keys_area changes to Kitchen), and link the tracker to a person in HA Settings → People for a combined home/away. Phones tracked on Settings → Phone Tracking get the same entities under the phone's name."),
       t("Manage → HA Entities → Entity Publishing Controls turns each kind of entity on or off."),
       t("padspan_ha.dump_devices — run it from HA Developer Tools → Actions (Home Assistant's name for services) for a full JSON list of every tracked device and its state. It returns its answer to scripts and automations too."),
       t("The entities stay available across restarts: not_home is a normal state, not an error."),
@@ -2027,7 +2033,7 @@ const MANUAL_SECTIONS = [
     paragraphs: () => [
       t("The Overview draws your house in two ways:"),
       t("Tilted map (the default) — your floors stacked in a tilted drawing, with rooms, receivers and devices. Its buttons focus one floor, space the floors apart and show outdoor areas: see Tilted map controls under Overview Tab."),
-      t("Flat map, experimental — a top-down map that zooms with the mouse wheel and pans by dragging. Press ▣ Flat map on the Tilted map or pick it in Settings → Appearance → Overview map; ◈ Tilted map goes back. Handy on small screens or with one floor: see Flat map controls under Overview Tab."),
+      t("Flat map, experimental — a top-down map that zooms with Ctrl + mouse wheel and pans by dragging. Press ▣ Flat map on the Tilted map or pick it in Settings → Appearance → Overview map; ◈ Tilted map goes back. Handy on small screens or with one floor: see Flat map controls under Overview Tab."),
     ],
   },
   {
@@ -2038,21 +2044,21 @@ const MANUAL_SECTIONS = [
       t("No live Bluetooth data after install — HA needs a full restart (not just integration reload) after first install via HACS. Go to HA Settings → System → Restart."),
       t("The status dot in the top bar is amber or red — click it to open Health, which says what is wrong. Amber: a receiver is silent or hearing less than usual, or learning is suspended. Red: PadSpan isn't answering, positioning has stopped, or no receiver is reporting. Training → Full Manual → Health → The status dot explains when it shows."),
       t("A receiver shows Silent or Hearing less (Receivers page, Health) — restart it; on ESPHome, also check its version and Wi-Fi. Rooms near it can be wrong until it recovers."),
-      t("Devices not appearing — the device must be in range of at least one receiver and sending Bluetooth. Check first that your receivers are reporting: the Receivers page shows each one's status, and Bluetooth → Scanners shows what each one hears."),
-      t("Location seems wrong (device in wrong room) — signal strength can be affected by walls, interference, or receiver placement, and more receivers improve accuracy. Health → Problems found often names the cause. Make sure each receiver is in the right room: set it in Overview → View radios list → Assign or Change, or in Mapping → Edit → Receivers → Room (Advanced and Development modes). If one receiver reads consistently stronger or weaker, give it a signal adjustment on the Receivers page (the same value as Settings → Tracking → Receivers and Bluetooth → Scanners → RSSI offset)."),
+      t("Devices not appearing — the device must be in range of at least one receiver and sending Bluetooth. Check first that your receivers are reporting: the Receivers page shows each one's status, and Bluetooth → Receivers shows what each one hears."),
+      t("Location seems wrong (device in wrong room) — signal strength can be affected by walls, interference, or receiver placement, and more receivers improve accuracy. Health → Problems found often names the cause. Make sure each receiver is in the right room: set it in Overview → View receivers list → Assign or Change, or in Mapping → Edit → Receivers → Room (Advanced and Development modes). If one receiver reads consistently stronger or weaker, give it a signal adjustment on the Receivers page (the same value as Settings → Tracking → Receivers and Bluetooth → Receivers → RSSI offset)."),
       t("Device keeps flickering between two rooms — raise the Room Change Delay in Settings → Tracking. 20–60 seconds is usually enough to stabilise a device on a room boundary."),
       t("device_tracker shows not_home too quickly — raise the Home/Away Timeout in Settings → Tracking. If a device is briefly out of range in a thick-walled room, try 10–30 minutes."),
       t("device_tracker shows not_home too slowly — lower the timeout. The minimum is 1 minute."),
-      t("iBeacon not appearing or keeps splitting into multiple objects — make sure your BLE scanner integration is forwarding the full manufacturer data. PadSpan looks for company ID 0x004C with an iBeacon payload. ESPresense and Bermuda both support this. An AirTag or other Find My tag turning into a new object from time to time is expected: it changes its address (every 15 minutes near its owner, once a day away) — turn on MAC Rotation Bridging in Settings → Features to keep a named one."),
+      t("iBeacon not appearing or keeps splitting into multiple objects — make sure your BLE receiver integration is forwarding the full manufacturer data. PadSpan looks for company ID 0x004C with an iBeacon payload. ESPresense and Bermuda both support this. An AirTag or other Find My tag turning into a new object from time to time is expected: it changes its address (every 15 minutes near its owner, once a day away) — turn on MAC Rotation Bridging in Settings → Features to keep a named one."),
       t("iBeacon tag name disappeared after MAC rotation — this should not happen (the UUID key is stable). If it does, check that the UUID in the new advertisement matches the original — some third-party trackers change their UUID."),
-      t("Phone tracking says 'Waiting for signal' — the Companion App's BLE Transmitter may not be enabled. In the Companion App, open Settings → Companion app → Manage sensors → BLE Transmitter and ensure it's toggled on. Walk near a Bluetooth scanner to be detected. Check that the phone's Bluetooth is turned on."),
+      t("Phone tracking says 'Waiting for signal' — the Companion App's BLE Transmitter may not be enabled. In the Companion App, open Settings → Companion app → Manage sensors → BLE Transmitter and ensure it's toggled on. Walk near a Bluetooth receiver to be detected. Check that the phone's Bluetooth is turned on."),
       t("Phone tracked but shows 'BLE off' — the command to enable the transmitter didn't reach the app. Open the Companion App manually and enable BLE Transmitter in Settings → Companion app → Manage sensors. The phone must have an active connection to your HA instance for the notification command to work."),
       t("iPhone not appearing despite being added as Private BLE — check your IRK format. PadSpan accepts plain hex (32 characters), colon-separated, and base64; Bluetooth → IRK Manager → Test only checks a key without saving it. Check the Home Assistant log for details."),
       t("iPhone shows as many unknown devices — add the phone's IRK in Bluetooth → IRK Manager → Add an IRK. Without the IRK, each address change creates a new entry. With the IRK, they all merge into one object."),
       t("UI changes not showing — hard refresh your browser (Ctrl+F5 or Cmd+Shift+R). Health → System shows the panel's version and build; Diagnostics → Install Verification compares it with the server's."),
       t("Email alerts not sending — email is sent through Home Assistant's notify service. Confirm a notification integration (Gmail, SMTP, etc.) is set up in Home Assistant (Settings → Devices & services), then press Test Notification in Manage → Events."),
       t("Too many unknown devices cluttering the view — turn on Quiet mode (the Quiet switch on Overview) to hide unidentified devices, or use 'Clear unidentified' on Overview to remove them. Tagged and followed devices are always kept."),
-      t("Sample data lingering — in Manage → Data, use Untag on leftover names, or the Orphan Polygons cleaner, to remove sample-mode leftovers."),
+      t("Sample data lingering — in Manage → Data, use Remove label on leftover names, or the Orphan Polygons cleaner, to remove sample-mode leftovers."),
       t("Floors don't line up on the tilted map — after setting alignment in Mapping → Line up floors, click Save Alignment. The tilted preview will then use the correct reference aspect ratio. Re-open and re-save if alignment was set in an older version."),
       t("Asking support for help — open Diagnostics (QA → Go to Diagnostics) or Monitor → Export for support, copy the report and email it to hello@traks.ca, or attach it to a GitHub issue (issues are public: remove personal details first)."),
     ],
@@ -2074,17 +2080,17 @@ export function render(ctx) {
 
   // ── Page header ────────────────────────────────────────────────────────────
   const header = el("div", { style: "display:flex;align-items:center;gap:12px;margin-bottom:18px;flex-wrap:wrap" });
-  header.appendChild(el("div", { style: "font-size:20px;font-weight:700;color:#52b788" }, t("Training Hub")));
+  header.appendChild(el("div", { style: "font-size:20px;font-weight:700;color:var(--ps-text-accent)" }, t("Training Hub")));
   header.appendChild(el("div", { class: "muted", style: "font-size:13px" }, t("Walkthroughs, animated guides, and the full PadSpan manual.")));
   root.appendChild(header);
 
   // ── Tab bar ────────────────────────────────────────────────────────────────
-  const tabBar = el("div", { style: "display:flex;gap:8px;margin-bottom:18px;border-bottom:1px solid #1b3526;padding-bottom:10px;flex-wrap:wrap" });
+  const tabBar = el("div", { style: "display:flex;gap:8px;margin-bottom:18px;border-bottom:1px solid var(--ps-line);padding-bottom:10px;flex-wrap:wrap" });
   for (const [id, label, icon] of [["walkthroughs",t("Walkthroughs"),"📡"],["quickstart",t("Quick Start"),"🗒️"],["manual",t("Full Manual"),"📖"]]) {
     const active = ts.tab === id;
     const btn = el("button", {
       class: "btn inline" + (active ? " on" : ""),
-      style: active ? "border-color:#52b788" : "",
+      style: active ? "border-color:var(--ps-accent-line)" : "",
       onclick: () => { ts.tab = id; ctx.actions.renderRooms(); },
     }, icon + "  " + label);
     tabBar.appendChild(btn);
@@ -2116,15 +2122,15 @@ function _renderWalkthroughs(ctx, el, ts) {
     const grid = el("div", { style: "display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px" });
     for (const wt of WALKTHROUGHS) {
       const card = el("div", {
-        style: "background:#0a150e;border:1px solid #1b3526;border-radius:10px;padding:16px;cursor:pointer;transition:border-color 0.15s",
+        style: "background:var(--ps-bg);border:1px solid var(--ps-line);border-radius:10px;padding:16px;cursor:pointer;transition:border-color 0.15s",
         onclick: () => { ts.walkId = wt.id; ts.walkStep = 0; ctx.actions.renderRooms(); },
       });
       card.addEventListener("mouseenter", () => card.style.borderColor = "#52b788");
       card.addEventListener("mouseleave", () => card.style.borderColor = "#1b3526");
       card.appendChild(el("div", { style: "font-size:26px;margin-bottom:8px" }, wt.icon));
-      card.appendChild(el("div", { style: "font-size:14px;font-weight:600;color:#cbd5e1;margin-bottom:6px" }, wt.title()));
+      card.appendChild(el("div", { style: "font-size:14px;font-weight:600;color:var(--ps-text-soft);margin-bottom:6px" }, wt.title()));
       card.appendChild(el("div", { class: "muted", style: "font-size:12px;line-height:1.5" }, wt.summary()));
-      card.appendChild(el("div", { style: "margin-top:10px;font-size:11px;color:#52b788" }, tn(wt.steps.length, "{n} step →", "{n} steps →")));
+      card.appendChild(el("div", { style: "margin-top:10px;font-size:11px;color:var(--ps-text-accent)" }, tn(wt.steps.length, "{n} step →", "{n} steps →")));
       grid.appendChild(card);
     }
     wrap.appendChild(grid);
@@ -2148,13 +2154,13 @@ function _renderWalkthroughs(ctx, el, ts) {
   const cardHeader = el("div", { style: "display:flex;align-items:center;gap:10px;margin-bottom:14px" });
   cardHeader.appendChild(el("span", { style: "font-size:22px" }, wt.icon));
   const hgroup = el("div", {});
-  hgroup.appendChild(el("div", { style: "font-size:15px;font-weight:700;color:#cbd5e1" }, wt.title()));
+  hgroup.appendChild(el("div", { style: "font-size:15px;font-weight:700;color:var(--ps-text-soft)" }, wt.title()));
   hgroup.appendChild(el("div", { class: "muted", style: "font-size:12px;margin-top:2px" }, t("Step {n} of {total}", { n: ts.walkStep + 1, total: stepCount })));
   cardHeader.appendChild(hgroup);
   card.appendChild(cardHeader);
 
   // Step title
-  card.appendChild(el("div", { style: "font-size:14px;font-weight:600;color:#52b788;margin-bottom:10px" }, step.title()));
+  card.appendChild(el("div", { style: "font-size:14px;font-weight:600;color:var(--ps-text-accent);margin-bottom:10px" }, step.title()));
 
   // SVG diagram
   const svgWrap = el("div", { style: "margin-bottom:14px;border-radius:8px;overflow:hidden" });
@@ -2162,7 +2168,7 @@ function _renderWalkthroughs(ctx, el, ts) {
   card.appendChild(svgWrap);
 
   // Step text
-  card.appendChild(el("div", { style: "font-size:13px;line-height:1.75;color:#94a3b8;margin-bottom:16px" }, step.text()));
+  card.appendChild(el("div", { style: "font-size:13px;line-height:1.75;color:var(--ps-muted);margin-bottom:16px" }, step.text()));
 
   // Step dots + nav
   const navRow = el("div", { style: "display:flex;align-items:center;gap:10px;flex-wrap:wrap" });
@@ -2187,7 +2193,7 @@ function _renderWalkthroughs(ctx, el, ts) {
   if (ts.walkStep < stepCount - 1) {
     navRow.appendChild(el("button", { class: "btn", onclick: () => { ts.walkStep++; ctx.actions.renderRooms(); } }, t("Next →")));
   } else {
-    navRow.appendChild(el("button", { class: "btn", style: "border-color:#52b788", onclick: () => { ts.walkId = null; ts.walkStep = 0; ctx.actions.renderRooms(); } }, t("Done ✓")));
+    navRow.appendChild(el("button", { class: "btn", style: "border-color:var(--ps-accent-line)", onclick: () => { ts.walkId = null; ts.walkStep = 0; ctx.actions.renderRooms(); } }, t("Done ✓")));
   }
 
   card.appendChild(navRow);
@@ -2241,8 +2247,8 @@ const QUICKSTART_SECTIONS = [
     paragraphs: () => [
       t("Settings is in the menu in every mode. Basic shows the Appearance settings, with buttons for the usage report and guest tags; Advanced and Development mode have these tabs:"),
       t("Appearance — room colours, Panel Style, Theme and Overview map (Tilted map or Flat map). Floors come from Home Assistant (shown as \"Floor (HA)\" beside each room): add or change them in HA Settings → Areas, labels & zones."),
-      t("Scanner Map — where PadSpan estimates each scanner is, from your calibration points. Clear one map's calibration points here if you need to start that map again."),
-      t("Tracking — Room Change Delay (how long before PadSpan confirms a room switch), Home/Away Timeout (how long before a missing device is marked away), guest tags, Phone Tracking (Private BLE) for an iPhone's or Apple Watch's IRK, positioning, receivers, performance and privacy."),
+      t("Receiver Map — where PadSpan estimates each receiver is, from your calibration points. Clear one map's calibration points here if you need to start that map again."),
+      t("Tracking — Room Change Delay (how long before PadSpan confirms a room switch), Home/Away Timeout (how long before a missing device is marked away), guest tags, Phone Tracking for Companion app phones and an iPhone's or Apple Watch's IRK, positioning, receivers, performance and privacy."),
       t("Features — your PadSpan licence, the experimental switches and Forensics."),
       t("AI — the Home Assistant AI Task PadSpan can use to read photos and floor plans."),
       t("Atlas — the Atlas in the sidebar, Live Aboard, wall screens and the Atlas as Overview."),
@@ -2256,7 +2262,7 @@ const QUICKSTART_SECTIONS = [
     icon: "🔧",
     paragraphs: () => [
       t("Manage is in the main menu in Advanced and Development mode, and under More tools in Basic."),
-      t("Data — remove device names (BLE Device Labels → \"Untag\"), clean up orphan room shapes and phantom entries, delete Home Assistant entities, areas or maps, Backup & Restore, and reload the integration. Live mode only."),
+      t("Data — remove device names (BLE Device Labels → \"Remove label\"), clean up orphan room shapes and phantom entries, delete Home Assistant entities, areas or maps, Backup & Restore, and reload the integration. Live mode only."),
       t("HA Entities — which entities PadSpan creates, and the MQTT, ESPresense (with the ESPresense Companion import) and Tasmota connections."),
       t("Beacon Characteristics — a report of how each beacon reads."),
       t("History — opens History → Movement, the saved room changes."),
@@ -2296,7 +2302,7 @@ const QUICKSTART_SECTIONS = [
 // the same note the help modal opens with, once at the top. English: nothing.
 function _helpNote(ctx, el, wrap) {
   const note = [ctx.helpers.helpNote, ctx.helpers.trainingNote].map(f => (f ? f() : "")).filter(Boolean).join(" ");
-  if (note) wrap.appendChild(el("div", { style: "font-size:13px;margin-bottom:12px;color:#94a3b8;font-style:italic;line-height:1.6" }, note));
+  if (note) wrap.appendChild(el("div", { style: "font-size:13px;margin-bottom:12px;color:var(--ps-muted);font-style:italic;line-height:1.6" }, note));
 }
 
 function _renderQuickStart(ctx, el, ts, HELP) {
@@ -2312,8 +2318,8 @@ function _renderQuickStart(ctx, el, ts, HELP) {
 
     const headerBtn = el("button", {
       style: [
-        "display:flex;align-items:center;gap:10px;width:100%;background:#0a150e",
-        "border:1px solid #1b3526;border-radius:8px;padding:12px 14px;cursor:pointer",
+        "display:flex;align-items:center;gap:10px;width:100%;background:var(--ps-bg)",
+        "border:1px solid var(--ps-line);border-radius:8px;padding:12px 14px;cursor:pointer",
         "text-align:left;transition:border-color 0.15s",
         isOpen ? "border-bottom-left-radius:0;border-bottom-right-radius:0;border-color:#253e2e" : "",
       ].join(";"),
@@ -2323,21 +2329,21 @@ function _renderQuickStart(ctx, el, ts, HELP) {
       },
     });
     headerBtn.appendChild(el("span", { style: "font-size:16px" }, section.icon));
-    headerBtn.appendChild(el("span", { style: "font-size:13px;font-weight:600;color:#cbd5e1;flex:1" }, section.title()));
+    headerBtn.appendChild(el("span", { style: "font-size:13px;font-weight:600;color:var(--ps-text-soft);flex:1" }, section.title()));
     headerBtn.appendChild(el("span", { style: "font-size:12px;color:#4a6052" }, isOpen ? "▲" : "▼"));
     sectionEl.appendChild(headerBtn);
 
     if (isOpen) {
-      const body = el("div", { style: "background:#071008;border:1px solid #253e2e;border-top:none;border-radius:0 0 8px 8px;padding:14px 16px" });
+      const body = el("div", { style: "background:var(--ps-ground);border:1px solid #253e2e;border-top:none;border-radius:0 0 8px 8px;padding:14px 16px" });
 
       if (section.helpKeys && section.helpKeys.length) {
         for (const key of section.helpKeys) {
           const h = HELP[key];
           if (!h) continue;
-          body.appendChild(el("div", { style: "font-size:12px;font-weight:700;color:#52b788;margin-bottom:6px;margin-top:12px" }, h.title));
+          body.appendChild(el("div", { style: "font-size:12px;font-weight:700;color:var(--ps-text-accent);margin-bottom:6px;margin-top:12px" }, h.title));
           const paras = Array.isArray(h.body) ? h.body : [h.body];
           for (const p of paras) {
-            body.appendChild(el("div", { style: "font-size:13px;line-height:1.75;color:#94a3b8;margin-bottom:8px" }, p));
+            body.appendChild(el("div", { style: "font-size:13px;line-height:1.75;color:var(--ps-muted);margin-bottom:8px" }, p));
           }
         }
       }
@@ -2345,7 +2351,7 @@ function _renderQuickStart(ctx, el, ts, HELP) {
       const paragraphs = section.paragraphs ? section.paragraphs() : [];
       if (paragraphs.length) {
         for (const p of paragraphs) {
-          body.appendChild(el("div", { style: "font-size:13px;line-height:1.75;color:#94a3b8;margin-bottom:8px" }, p));
+          body.appendChild(el("div", { style: "font-size:13px;line-height:1.75;color:var(--ps-muted);margin-bottom:8px" }, p));
         }
       }
 
@@ -2374,8 +2380,8 @@ function _renderManual(ctx, el, ts, HELP) {
     // Section header (accordion toggle)
     const headerBtn = el("button", {
       style: [
-        "display:flex;align-items:center;gap:10px;width:100%;background:#0a150e",
-        "border:1px solid #1b3526;border-radius:8px;padding:12px 14px;cursor:pointer",
+        "display:flex;align-items:center;gap:10px;width:100%;background:var(--ps-bg)",
+        "border:1px solid var(--ps-line);border-radius:8px;padding:12px 14px;cursor:pointer",
         "text-align:left;transition:border-color 0.15s",
         isOpen ? "border-bottom-left-radius:0;border-bottom-right-radius:0;border-color:#253e2e" : "",
       ].join(";"),
@@ -2385,22 +2391,22 @@ function _renderManual(ctx, el, ts, HELP) {
       },
     });
     headerBtn.appendChild(el("span", { style: "font-size:16px" }, section.icon));
-    headerBtn.appendChild(el("span", { style: "font-size:13px;font-weight:600;color:#cbd5e1;flex:1" }, section.title()));
+    headerBtn.appendChild(el("span", { style: "font-size:13px;font-weight:600;color:var(--ps-text-soft);flex:1" }, section.title()));
     headerBtn.appendChild(el("span", { style: "font-size:12px;color:#4a6052" }, isOpen ? "▲" : "▼"));
     sectionEl.appendChild(headerBtn);
 
     if (isOpen) {
-      const body = el("div", { style: "background:#071008;border:1px solid #253e2e;border-top:none;border-radius:0 0 8px 8px;padding:14px 16px" });
+      const body = el("div", { style: "background:var(--ps-ground);border:1px solid #253e2e;border-top:none;border-radius:0 0 8px 8px;padding:14px 16px" });
 
       // Render HELP-sourced subsections
       if (section.helpKeys && section.helpKeys.length) {
         for (const key of section.helpKeys) {
           const h = HELP[key];
           if (!h) continue;
-          body.appendChild(el("div", { style: "font-size:12px;font-weight:700;color:#52b788;margin-bottom:6px;margin-top:12px" }, h.title));
+          body.appendChild(el("div", { style: "font-size:12px;font-weight:700;color:var(--ps-text-accent);margin-bottom:6px;margin-top:12px" }, h.title));
           const paras = Array.isArray(h.body) ? h.body : [h.body];
           for (const p of paras) {
-            body.appendChild(el("div", { style: "font-size:13px;line-height:1.75;color:#94a3b8;margin-bottom:8px" }, p));
+            body.appendChild(el("div", { style: "font-size:13px;line-height:1.75;color:var(--ps-muted);margin-bottom:8px" }, p));
           }
         }
       }
@@ -2409,7 +2415,7 @@ function _renderManual(ctx, el, ts, HELP) {
       const paragraphs = section.paragraphs ? section.paragraphs() : [];
       if (paragraphs.length) {
         for (const p of paragraphs) {
-          body.appendChild(el("div", { style: "font-size:13px;line-height:1.75;color:#94a3b8;margin-bottom:8px" }, p));
+          body.appendChild(el("div", { style: "font-size:13px;line-height:1.75;color:var(--ps-muted);margin-bottom:8px" }, p));
         }
       }
 
@@ -2420,7 +2426,7 @@ function _renderManual(ctx, el, ts, HELP) {
   }
 
   // Footer note
-  const footer = el("div", { style: "margin-top:20px;padding:12px;background:#050e08;border:1px solid #1b3526;border-radius:8px" });
+  const footer = el("div", { style: "margin-top:20px;padding:12px;background:#050e08;border:1px solid var(--ps-line);border-radius:8px" });
   footer.appendChild(el("div", { style: "font-size:11px;color:#4a6052;line-height:1.6" },
     t("Manual version: auto-generated from help_content.js. Content marked with a feature section heading reflects the current help text for that tab. To contribute corrections or additions, update help_content.js in the PadSpan HA source.")));
   wrap.appendChild(footer);

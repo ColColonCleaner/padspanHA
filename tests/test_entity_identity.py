@@ -59,6 +59,7 @@ def _boot(data, registry=True, registered=(), known_pids=()):
 
     async def go():
         await S.async_setup_entry(hass, MagicMock(), lambda e: added.extend(e))
+        added[:] = [e for e in added if not isinstance(e, S.PadSpanInstanceSensor)]   # the PadSpan device's own
         await T.async_setup_entry(hass, MagicMock(), lambda e: added.extend(e))
     asyncio.run(go())
     return added, coord, listeners

@@ -80,7 +80,7 @@ _LOGGER = logging.getLogger(__name__)
 # exposes no entities: the list is empty there and the forward/unload calls
 # below are skipped. One switch, read once, at import.
 PLATFORMS: list[str] = (
-    ["sensor", "binary_sensor", "device_tracker", "light"] if edition() == "full" else []
+    ["sensor", "binary_sensor", "device_tracker", "light", "button"] if edition() == "full" else []
 )
 
 SERVICE_SET_MAP = "set_room_tag_map"
@@ -479,6 +479,27 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         except Exception as err:
             _LOGGER.warning("Photo divorce migration failed (non-fatal): %s", err)
 
+        # Each placed plan's pins follow the metres (ws_fabric._redraw_plan_pins, T0389). A pin that a move in
+        # Mapping → Edit, or a write before this rule, left apart from its metres is redrawn at each start.
+        try:
+            from .ws_fabric import _redraw_plan_pins
+
+            await _redraw_plan_pins(hass, hass.data.get(DOMAIN, {}).get(DATA_MODEL))
+        except Exception as err:
+            _quiet_error("setup:redraw_plan_pins")
+            _LOGGER.debug("Plan pins not redrawn at start: %s", err)
+
+        # Each ignored device loses every place it holds (ignored_strip.py, T0389), also one ignored
+        # before this rule. A start with nothing left to remove changes nothing.
+        try:
+            from .ignored_strip import async_strip_ignored
+
+            _ex = (getattr(hass.data.get(DOMAIN, {}).get(DATA_SETTINGS), "data", None) or {}).get("excluded_objects") or []
+            await async_strip_ignored(hass, _ex)
+        except Exception as err:
+            _quiet_error("setup:strip_ignored")
+            _LOGGER.debug("Ignored devices not stripped at start: %s", err)
+
         # Live Aboard's heights join the placement records (house3d_heights.py):
         # a no-op once done, and nothing at all while Live Aboard is off.
         try:
@@ -591,6 +612,37 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     # padspan_ha.reload_screens and padspan_ha.announce (screens.py, off by default).
     from .screens import register_services as _screens_services  # noqa: PLC0415
     _screens_services(hass)
+    # padspan_ha.capture_start, capture_stop and capture_mark (ws_capture.py, T0389).
+    from .ws_capture import register_services as _capture_services  # noqa: PLC0415
+    _capture_services(hass)
+    # padspan_ha.house_import: a house's maps, floor heights and rooms from one plan file (house_import.py, T0389).
+    from .house_import import register_services as _house_import_services  # noqa: PLC0415
+    _house_import_services(hass)
+    # padspan_ha.models_import: a Sweet Home 3D furniture library for Live Aboard, served from the config folder
+    # (house3d_models.py, T0389 A225).
+    from .house3d_models import async_serve as _models_serve  # noqa: PLC0415
+    from .house3d_models import register_services as _models_services  # noqa: PLC0415
+    _models_services(hass)
+    try:
+        await _models_serve(hass)
+    except Exception:
+        _quiet_error("setup:models_static")
+
+    # padspan_ha.restart: PadSpan starts again without a Home Assistant restart, as the PadSpan device's Restart
+    # button does (instance.py, T0389). An admin user, or Home Assistant itself for an automation, may call it.
+    from .instance import async_restart  # noqa: PLC0415
+    from .ws_capture import _require_admin  # noqa: PLC0415
+
+    async def _restart(call: ServiceCall) -> dict:
+        await _require_admin(hass, call)
+        return {"entry_id": await async_restart(hass)}
+
+    try:
+        from homeassistant.core import SupportsResponse  # noqa: PLC0415
+        _restart_kw: dict[str, Any] = {"supports_response": SupportsResponse.OPTIONAL}
+    except ImportError:
+        _restart_kw = {}
+    hass.services.async_register(DOMAIN, "restart", _restart, schema=vol.Schema({}), **_restart_kw)
 
     # Register dump_devices with response support (HA 2023.7+)
     try:
@@ -861,6 +913,29 @@ async def _async_flush_history(hass: HomeAssistant) -> None:
     except Exception as err:
         _quiet_error("setup:flush_traceback")
         _LOGGER.debug("Traceback flush at stop failed: %s", err)
+    await _async_flush_adaptive(hass)
+
+
+async def _async_flush_adaptive(hass: HomeAssistant) -> None:
+    """Write adaptive learning's unsaved observations to disk (T0389).
+
+    The coordinator saves the store each 20 observations, so a stop or a reload
+    between two saves lost up to 19. The store enters hass.data only after its
+    load, so this write never puts an empty store over a full one. Nothing is
+    written when the coordinator counts no unsaved observation.
+    """
+    dom = hass.data.get(DOMAIN, {})
+    try:
+        _ad = dom.get(DATA_ADAPTIVE)
+        _co = dom.get("presence_coordinator")
+        if _ad is None or getattr(_co, "_adaptive_save_counter", 1) <= 0:
+            return
+        await _ad.async_save_periodic()
+        if _co is not None:
+            _co._adaptive_save_counter = 0
+    except Exception as err:
+        _quiet_error("setup:flush_adaptive")
+        _LOGGER.debug("Adaptive learning flush failed: %s", err)
 
 
 async def async_remove_config_entry_device(hass: HomeAssistant, entry: ConfigEntry, device: Any) -> bool:
@@ -881,8 +956,10 @@ async def async_remove_config_entry_device(hass: HomeAssistant, entry: ConfigEnt
     if any(i.startswith("subzone_") and _sz is not None and i[len("subzone_"):] in _sz.zones() for i in ids):
         return False
     coord = hass.data.get(DOMAIN, {}).get("presence_coordinator")
+    from .receiver_beacons import is_receiver_beacon_key  # noqa: PLC0415
     for key, obj in ((getattr(coord, "data", None) or {}) if coord else {}).items():
-        if isinstance(obj, dict) and obj.get("user_label"):
+        # A receiver's own beacon makes no entities (sensor._should_track), so its label holds no device (T0389 A228).
+        if isinstance(obj, dict) and obj.get("user_label") and not is_receiver_beacon_key(str(key or "")):
             uid = (obj.get("padspan_id") or obj.get("canonical_id") or obj.get("address")
                    or obj.get("entity_id") or key)
             if uid in ids:
@@ -966,6 +1043,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     except Exception as err:
         _quiet_error("setup:unload_forensics")
         _LOGGER.debug("Forensics teardown error: %s", err)
+
+    # Adaptive learning's observations since its last save (T0389).
+    await _async_flush_adaptive(hass)
 
     try:
         from .area_rename import async_stop_area_rename

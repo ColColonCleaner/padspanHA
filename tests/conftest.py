@@ -24,6 +24,7 @@ from unittest.mock import AsyncMock, MagicMock
 _HA_MODULE_NAMES: list[str] = [
     "homeassistant",
     "homeassistant.components",
+    "homeassistant.components.button",
     "homeassistant.components.device_tracker",
     "homeassistant.components.http",
     "homeassistant.components.http.auth",
@@ -83,6 +84,15 @@ class _HomeAssistantError(Exception):
 
 
 _ha_mods["homeassistant.exceptions"].HomeAssistantError = _HomeAssistantError   # type: ignore[attr-defined]
+
+
+# What an action raises for a user who may not call it (ws_capture.py's capture actions). In Home Assistant it is a
+# HomeAssistantError too.
+class _Unauthorized(_HomeAssistantError):
+    pass
+
+
+_ha_mods["homeassistant.exceptions"].Unauthorized = _Unauthorized   # type: ignore[attr-defined]
 
 # homeassistant.config_entries
 _ce = _ha_mods["homeassistant.config_entries"]
@@ -256,6 +266,23 @@ class _FakeSensorEntity:
 
 
 _sensor.SensorEntity = _FakeSensorEntity   # type: ignore[attr-defined]
+
+
+# homeassistant.components.button
+class _FakeButtonEntity:
+    """Stand-in for ButtonEntity (subclassed in button.py). unique_id and device_info read the _attr_ values, as
+    Home Assistant's Entity does."""
+
+    @property
+    def unique_id(self) -> Any:
+        return getattr(self, "_attr_unique_id", None)
+
+    @property
+    def device_info(self) -> Any:
+        return getattr(self, "_attr_device_info", None)
+
+
+_ha_mods["homeassistant.components.button"].ButtonEntity = _FakeButtonEntity   # type: ignore[attr-defined]
 _sensor.SensorStateClass = MagicMock()     # type: ignore[attr-defined]  # an instance: sensor.py reads .MEASUREMENT at import
 
 # homeassistant.components.websocket_api
@@ -524,3 +551,10 @@ def maps_store_with(maps: list) -> Any:
 from custom_components.padspan_ha import device_tables as _device_tables  # noqa: E402
 
 _device_tables.load_tables()
+
+# The run's log: a line for each test with its result and time, a line every few seconds while a test runs, and the
+# longest test files first (tests/run_log.py, Projects T0389). Hooks in a conftest module are found by their names.
+from tests.run_log import (  # noqa: E402,F401
+    pytest_collection_modifyitems, pytest_configure, pytest_report_teststatus, pytest_runtest_logreport,
+    pytest_runtest_logstart, pytest_sessionfinish,
+)

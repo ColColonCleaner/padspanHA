@@ -336,7 +336,11 @@ def test_entities_follow_subzones(monkeypatch):
     # The platform also adds binary_sensor.padspan_vacation_mode, once.
     vac = [e for e in occ if isinstance(e, BS.PadSpanVacationMode)]
     assert len(vac) == 1 and vac[0]._attr_unique_id == "e1_vacation_mode" and vac[0].is_on is False
-    occ[:] = [e for e in occ if not isinstance(e, BS.PadSpanVacationMode)]
+    # ... and binary_sensor.padspan_capture_recording, off while no capture records, both on the PadSpan device.
+    cap = [e for e in occ if isinstance(e, BS.PadSpanCaptureRecording)]
+    assert len(cap) == 1 and cap[0]._attr_unique_id == "e1_capture_recording" and cap[0].is_on is False
+    assert vac[0]._attr_device_info["identifiers"] == cap[0]._attr_device_info["identifiers"]
+    occ[:] = [e for e in occ if not isinstance(e, (BS.PadSpanVacationMode, BS.PadSpanCaptureRecording))]
     _run(SZ.async_setup_entities(hass, _Entry(), who.extend, S.PadSpanSubzoneWhoSensor))
     assert len(occ) == 1 and len(who) == 1
     assert occ[0].unique_id == WS.unique_id("sz_1", "occupied") and who[0].unique_id == WS.unique_id("sz_1", "who")
@@ -368,10 +372,22 @@ def test_commands_registered_and_admin():
 
 
 def test_mapping_tool_hidden_unless_on():
-    js = (ROOT / "www" / "padspan-ha" / "views" / "maps.js").read_text(encoding="utf-8")
-    assert "const _szOn = () => ctx.state.settings?.subzones_enabled === true;" in js
-    assert '...(_szOn() ? [el("button"' in js
-    assert 'ctx.state.maps._mode==="subzones" && _szOn()' in js
+    """tests/js/maps_edit_tools.mjs draws Mapping → Edit (T0389): no Sub-zones tool while sub-zones are off, the tool
+    and its panel with them on, and neither once they are turned off while the tool was in use. With the gate always
+    on, or the panel drawn with no gate, a case fails."""
+    import json
+    import shutil
+    import subprocess
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    res = subprocess.run([node, str(Path(__file__).parent / "js" / "maps_edit_tools.mjs"),
+                          str(ROOT / "www" / "padspan-ha" / "views")],
+                         capture_output=True, text=True, encoding="utf-8", timeout=120)
+    assert res.returncode == 0, res.stderr[-2000:]
+    got = json.loads(res.stdout.strip().splitlines()[-1])
+    sz = {k: v["ok"] for k, v in got.items() if k.startswith("sub-zones")}
+    assert len(sz) == 4 and all(sz.values()), sz
 
 
 # ── A sub-zone's presence sensor: Bluetooth says who, the sensor says when ──

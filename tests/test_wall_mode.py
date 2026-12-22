@@ -163,8 +163,12 @@ def test_a_wall_that_stops_being_one_leaves_nothing_behind():
 
 
 def test_the_server_keeps_the_card_s_smallest_screen():
-    src = (Path(__file__).resolve().parents[1] / "custom_components" / "padspan_ha" / "ws_settings.py").read_text(encoding="utf-8")
-    assert '_clamped(msg["wall_screen_in"], 10, 120,' in src, "the Kitchen tablet preset is 11 inches, the slider starts at 10"
+    # Run (ws_settings_set), where this half read the clamp's line as text before (T0389). The Kitchen tablet preset is
+    # 11 inches, and the card's slider starts at 10.
+    from tests.settings_run import settings_set
+    assert settings_set({"wall_screen_in": 11})["saved"]["wall_screen_in"] == 11
+    assert settings_set({"wall_screen_in": 4})["saved"]["wall_screen_in"] == 10
+    assert settings_set({"wall_screen_in": 500})["saved"]["wall_screen_in"] == 120
     assert 'slider("Screen size", 10, 110,' in _src("views/wall_card.js")
 
 
@@ -399,12 +403,18 @@ def test_a_wall_draws_every_pixel_and_fills_its_screen():
 def test_the_90_turn_frames_the_whole_house_again_as_fit_does():
     """A real wall screen, 2026-11-09: after ⟳ 90° without Fit a corner of the house
     dipped behind the scene row. Not zoomed in, the turn frames the house again
-    at its new angle (frameFor, the band Fit uses); zoomed out, as far out again."""
-    src = (_WWW / "views" / "live_aboard.js").read_text(encoding="utf-8")
-    assert "const pts = visiblePoints(), k = cam.radius / frameFor(cam.theta, cam.phi, pts).radius;" in src
-    assert ("if (k >= 0.9) { const g = frameFor(cam.theta, cam.phi, pts); cam.target.copy(g.target); "
-            "cam.radius = Math.min(MAX_R, g.radius * Math.max(1, k)); }") in src
-    assert 'else if (name === "turn") { turnBy(Math.PI / 2); applyCam(); }' not in src
+    at its new angle (frameFor, the band Fit uses); zoomed out, as far out again.
+
+    RUN (tests/js/live_aboard_screen.mjs, its "turn:" case, T0389): after Fit, ⟳ 90° frames the house so that a Fit
+    after it moves nothing; zoomed in, the turn keeps the zoom. The old turn (no framing) fails it."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    res = subprocess.run([node, str(_WWW.parents[3] / "tests" / "js" / "live_aboard_screen.mjs"), str(_WWW)],
+                         capture_output=True, text=True, encoding="utf-8", timeout=400)
+    out = json.loads([ln for ln in res.stdout.splitlines() if ln.startswith("{")][-1])
+    got = {k: v for k, v in out["cases"].items() if k.startswith("turn:")}
+    assert len(got) == 1 and all(got.values()), [f for f in out["failures"] if f["name"].startswith("turn:")]
 
 
 def test_a_motion_sensors_reach_is_soft_light_with_no_hard_edge():
@@ -430,12 +440,15 @@ def test_a_portrait_wall_is_sized_like_a_landscape_one_and_can_be_turned():
     min(w/1920, h/1080) is 1.13 there. Long side against 1920, short against
     1080: 2 either way up. A wall whose TV can't turn its picture turns
     itself from its link (?wall_rotate=90|270)."""
-    src = (_WWW / "views" / "wall_scale.js").read_text(encoding="utf-8")
-    assert "Math.min(Math.max(W, H) / 1920, Math.min(W, H) / 1080)" in src
-    assert "s = screenRatio(w, h) * (arcmin / 20);" in src
-    assert 'rotate: rotationOf(q.get("wall_rotate")),' in src
-    assert "if (rotationOf(o.rotate)) p.push(`wall_rotate=${rotationOf(o.rotate)}`);" in src
+    got = _node("console.log(JSON.stringify(["
+                "wallScale(2160, 3840, {arcmin: 20}), wallScale(3840, 2160, {arcmin: 20}),"
+                "wallParams('?kiosk=1&wall_rotate=90', {}).rotate, wallParams('?kiosk=1&wall_rotate=270', {}).rotate,"
+                "wallParams('?kiosk=1&wall_rotate=45', {}).rotate, wallParams('?kiosk=1', {}).rotate,"
+                "wallLink({inches: 55, meters: 2.5, arcmin: 20, rotate: 90}).includes('wall_rotate=90'),"
+                "wallLink({inches: 55, meters: 2.5, arcmin: 20, rotate: 0}).includes('wall_rotate')]))")
+    assert got == [2, 2, 90, 270, 0, 0, True, False], got
     assert "const W = rot ? window.innerHeight : window.innerWidth, H = rot ? window.innerWidth : window.innerHeight;" in _src("views/wall_mode.js")
+    # Still text: the Atlas page that turns itself (lights_panel.js), which no harness boots as a wall.
     lp = (_WWW / "lights_panel.js").read_text(encoding="utf-8")
     assert ':host([data-wall][data-wall-rotate="90"]){transform:rotate(90deg) translateY(-100%)}' in lp
     # Its card is as tall as the turned page, not the screen before turning (a band stayed empty).

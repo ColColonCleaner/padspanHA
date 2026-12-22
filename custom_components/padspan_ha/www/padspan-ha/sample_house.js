@@ -22,14 +22,9 @@ const clone = (v) => JSON.parse(JSON.stringify(v));
 export const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
 
 /** Whether (x, y) is inside polygon P ([[x, y], ...]): the even-odd rule. */
-export function inPoly(P, x, y){
-  let inside = false;
-  for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
-    const [xi, yi] = P[i], [xj, yj] = P[j];
-    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside;
-  }
-  return inside;
-}
+// The shared plan geometry (views/geom.js, T0389 Plan step 4).
+const GEOM = await import(`./views/geom.js${new URL(import.meta.url).search}`);
+export const inPoly = (P, x, y) => GEOM.inPoly(x, y, P);
 
 /** Which room (plan metres) holds (x, y) on floor fid: its outline, not its box (an L-shaped room's box takes in its neighbour). */
 export function roomAt(model, fid, x, y){
@@ -217,7 +212,8 @@ export function occupancyOf(list, walkers, states, motionMap){
 
 const PX_PER_M = 40, MARGIN_M = 1;
 
-function esc(s){ return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]); }
+// The one HTML escape (views/util_html.js).
+const { esc } = await import(`./views/util_html.js${new URL(import.meta.url).search}`);
 
 /**
  * Each floor as an uploaded, measured plan: a drawing of its rooms (an SVG,
@@ -388,6 +384,7 @@ export function createSampleHouse(q = new URLSearchParams(), { now = Date.now } 
       // Read-only here: Live Aboard offers no edits (writable: false).
       case "padspan_ha/house3d_get": return { enabled: true, data: clone(house3d), writable: false, sample: true, counts: {} };
       case "padspan_ha/object_label_list": return { labels: {}, registry_labels: {} };
+      case "padspan_ha/object_names": return { names: {} };
       case "padspan_ha/private_ble_status": return {};
       case "padspan_ha/setup_tips": return { tips: [] };
       // Setup's phone step: the people's phones, tracked (setup_checks.phones_tracked).

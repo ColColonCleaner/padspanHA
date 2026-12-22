@@ -14,7 +14,6 @@ import { install } from "./dom_shim.mjs";
 const WWW = process.argv[2];
 install(globalThis);
 let asked = [];
-globalThis.confirm = (q) => { asked.push(q); return true; };
 const CAL = await import(pathToFileURL(join(WWW, "views", "calibration.js")).href);
 const cases = {}, failures = [];
 const check = (name, ok, info) => { if (cases[name] !== false) cases[name] = !!ok; if (!ok) failures.push({ name, info }); };
@@ -46,6 +45,13 @@ function open({ settings = {}, admin = true, auto = { beacons: 2, points: 90 }, 
   };
   const actions = {
     renderRooms: () => {}, telemetryEvent: () => {},
+    // The panel's dialog (views/ask.js): the question is recorded and answered yes.
+    openModal: (title, body) => {
+      asked.push(body.textContent);
+      const yes = all(body).find(n => n.getAttribute && n.getAttribute("data-ask") === "yes");
+      if (yes) Promise.resolve().then(() => yes.click());
+    },
+    closeModal: () => {},
     settingsSet: async (p) => { sent.push(p); Object.assign(state.settings, p); return { settings: state.settings }; },
     callWS: async (p) => { if (p.type !== "padspan_ha/setup_tips") sent.push(p); return { ok: true, removed: 4 }; },
     calibrationGet: async () => state.calibration,

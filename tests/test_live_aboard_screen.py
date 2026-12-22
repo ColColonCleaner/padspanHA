@@ -127,6 +127,27 @@ def test_the_flat_atlas_is_untouched_while_live_aboard_is_away() -> None:
     assert "la3d" not in css
 
 
+def test_a_poll_skips_the_hidden_flat_map_while_live_aboard_covers_it() -> None:
+    """While Live Aboard is on screen in place of the flat stage, the card's
+    poll (keep.refresh) updates the 3D view alone and marks the flat drawing
+    stale. Map picked again draws the flat map before it shows. Still loading
+    or failed, Live Aboard covers nothing, and the poll draws the flat map."""
+    lm = _js(_VIEWS / "lights_map.js")
+    covers = lm[lm.index("const la3dCovers = () => {"):]
+    covers = covers[:covers.index("\n  };") + 5]
+    assert "if (!la3dOn() || !_LA) return false;" in covers
+    assert "return !!(s && !s.failed && s.element && s.element.isConnected);" in covers
+    refresh = lm[lm.index("const refresh = (next) => {"):]
+    refresh = refresh[:refresh.index("Object.assign(keep, { card: mapCard, refresh,")]
+    skip = "if (la3dCovers()) { flatStale = true; mount3d(); return true; }"
+    assert skip in refresh and refresh.index(skip) < refresh.index("rebuildISO();")
+    rebuild = lm[lm.index("const rebuildISO = () => {"):]
+    assert rebuild.split("\n")[1].strip() == "flatStale = false;"
+    pick = lm[lm.index("const pick3d = (on) => {"):lm.index("const la3dRetry = () => {")]
+    assert "const stale = flatStale;" in pick and "if (stale) rebuildISO();" in pick
+    assert pick.index("if (s) s.detach();") < pick.index("if (stale) rebuildISO();")
+
+
 def test_the_floors_work_as_the_atlas_floor_chips_do() -> None:
     """Each floor's numbers are the floor chips' own (floorAggregate over the
     whole slab: lights and fans on, motion); a piece moved a floor in Furnish

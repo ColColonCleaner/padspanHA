@@ -156,6 +156,45 @@ def is_away(obj: dict[str, Any], timeout_s: float) -> bool:
     return age > timeout_s
 
 
+def required_votes(*, n_votes: int, threshold: int, dwell_s: float, outdoor_cross: bool, cross_floor: bool,
+                   rapid_or_distant: bool, spatial_confirms: bool) -> int:
+    """How many of the last n_votes room votes a move to a new room needs (the presence poll's room vote).
+
+    Indoors to outdoors, or a rapid or distant move: every vote, or the threshold when the spatial solve agrees with
+    the new room. Another floor within a minute of arriving: every vote, or one more than the threshold when the
+    spatial solve agrees. Another floor within two minutes: one more than the threshold. Otherwise the threshold.
+    Never more votes than the window holds: with a short Room Change Delay (one vote), a confirmed move to another
+    floor would otherwise wait out the minute."""
+    if outdoor_cross:
+        return n_votes if not spatial_confirms else threshold
+    if cross_floor and dwell_s < 60.0:
+        return n_votes if not spatial_confirms else min(n_votes, threshold + 1)
+    if rapid_or_distant:
+        return n_votes if not spatial_confirms else threshold
+    if cross_floor and dwell_s < 120.0:
+        return min(n_votes, threshold + 1)
+    return threshold
+
+
+def mark_departed(objects: Any, timeout_s: float) -> list[dict[str, Any]]:
+    """`room` is present tense: each object away by is_away loses its room, `away` says so, and where it was moves
+    to `last_room`. Returns the objects that had a room, so the caller can record where each was last seen.
+
+    The panel's snapshot (snapshot_builder.ws_live_snapshot) runs it on its own copy: a departed car showed as being
+    in the Garage on five surfaces, hours after it left, while its own entities read not_home. An object with no
+    room keeps its last_room as it was."""
+    left: list[dict[str, Any]] = []
+    for obj in objects or []:
+        if not is_away(obj, timeout_s):
+            continue
+        if obj.get("room"):
+            obj["last_room"] = obj["room"]
+            left.append(obj)
+        obj["room"] = ""
+        obj["away"] = True
+    return left
+
+
 # ── Is a person home? ────────────────────────────────────────────────────────
 #
 # A Home Assistant person counted only when their state was exactly "home"

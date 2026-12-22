@@ -11,12 +11,13 @@
  */
 
 // ── Sub-tab state ────────────────────────────────────────────────────────────
-const { deviceName, deviceWhat, listWhat, addressBadge, fadeFor, groupDevices, groupHead, groupTitle, ago } =
+const { deviceName, deviceWhat, listWhat, addressBadge, fadeFor, groupDevices, groupHead, groupTitle, heardAge } =
   await import(`./device_name.js${new URL(import.meta.url).search}`);
 // Its words in the panel's language (views/i18n.js; English is the key).
 const { t, tn } = await import(`./i18n.js${new URL(import.meta.url).search}`);
 // A big crowd's strangers not heard for 15 minutes, asked for when this screen opens (views/held_objects.js).
 const HELD = await import(`./held_objects.js${new URL(import.meta.url).search}`);
+const { ask } = await import(`./ask.js${new URL(import.meta.url).search}`);
 // The same Zigbee device in ZHA and Zigbee2MQTT (zigbee_twins.js): the Openers lists leave the
 // duplicate copy out. Optional: missing, every copy is offered.
 const TW = await import(`./zigbee_twins.js${new URL(import.meta.url).search}`).catch(() => null);
@@ -42,12 +43,12 @@ export function render(ctx) {
   const root = el("div", {});
 
   // ── Sub-tab bar ──────────────────────────────────────────────────────────
-  const tabBar = el("div", { style: "display:flex;gap:4px;margin-bottom:14px;border-bottom:1px solid #1b3526;padding-bottom:8px" });
+  const tabBar = el("div", { style: "display:flex;gap:4px;margin-bottom:14px;border-bottom:1px solid var(--ps-line);padding-bottom:8px" });
   for (const tab of TABS) {
     const active = ctx.state._devicesTab === tab.id;
     const btn = el("button", {
       class: "btn inline" + (active ? " on" : ""),
-      style: `font-size:12px;padding:4px 14px;border-radius:8px 8px 0 0;${active ? "border-bottom:2px solid #52b788" : ""}`,
+      style: `font-size:12px;padding:4px 14px;border-radius:8px 8px 0 0;${active ? "border-bottom:2px solid var(--ps-accent-line)" : ""}`,
     }, tab.label);
     btn.addEventListener("click", () => {
       ctx.state._devicesTab = tab.id;
@@ -199,7 +200,7 @@ function _renderAll(ctx) {
     const isActive = filter === filterVal;
     const kpi = el("div", {
       class: "kpi",
-      style: `cursor:pointer;${isActive ? "border:1px solid #52b788;border-radius:8px;background:#0a2a1a" : ""}`,
+      style: `cursor:pointer;${isActive ? "border:1px solid var(--ps-accent-line);border-radius:8px;background:var(--ps-well)" : ""}`,
       title: t("Click to filter: {label}", { label }),
     }, [
       el("div", { class: "kpi-num" }, num),
@@ -222,7 +223,7 @@ function _renderAll(ctx) {
       _mkDevKpi(String(allDevices.length), t("Total"), "all"),
       _mkDevKpi(String(entityCount), t("Entities"), "entity"),
       _mkDevKpi(String(taggedCount), t("Tagged"), "tagged"),
-      _mkDevKpi(String(untaggedCount), t("Untagged"), "untagged"),
+      _mkDevKpi(String(untaggedCount), t("Unnamed"), "untagged"),
       missingCount ? _mkDevKpi(String(missingCount), t("Missing"), "missing") : null,
     ].filter(Boolean)),
   ]);
@@ -243,7 +244,7 @@ function _renderAll(ctx) {
     }),
     filterBtn("all", t("All"), allDevices.length),
     filterBtn("tagged", t("Named"), entityCount + taggedCount),
-    filterBtn("untagged", t("Untagged"), untaggedCount),
+    filterBtn("untagged", t("Unnamed"), untaggedCount),
     missingCount > 0 ? filterBtn("missing", t("Missing"), missingCount) : null,
   ].filter(Boolean));
 
@@ -251,25 +252,25 @@ function _renderAll(ctx) {
   const _devHay = (d) => `${d.name} ${d.id} ${d.room} ${d.stateRaw} ${d.type} ${deviceWhat(d.obj) || ""} ${(d.obj && d.obj.company_name) || ""} ${(d.obj && d.obj.label_link && d.obj.label_link.address) || ""}`.toLowerCase();
   const _devRow = (d, grouped) => {
     const kindBadge = d.type === "entity"      ? el("span", { class: "badge", style: "font-size:10px" }, t("Entity"))
-                    : d.type === "private_ble"  ? el("span", { class: "badge", style: "font-size:10px;background:#1a2a3a;color:#7dd3fc;border-color:#1e4976" }, "Private BLE")
-                    : d.type === "ibeacon"      ? el("span", { class: "badge", style: "font-size:10px;background:#2a1a3a;color:#c4b5fd;border-color:#5b21b6" }, "iBeacon")
+                    : d.type === "private_ble"  ? el("span", { class: "badge", style: "font-size:10px;background:#1a2a3a;color:var(--ps-text-sky);border-color:var(--ps-navy-line)" }, "Private BLE")
+                    : d.type === "ibeacon"      ? el("span", { class: "badge", style: "font-size:10px;background:#2a1a3a;color:var(--ps-text-violet);border-color:#5b21b6" }, "iBeacon")
                     : d.tagged                  ? el("span", { class: "badge", style: "font-size:10px" }, t("Tagged"))
-                    : el("span", { class: "badge warn", style: "font-size:10px" }, t("Untagged"));
+                    : el("span", { class: "badge warn", style: "font-size:10px" }, t("Unnamed"));
 
     const statusBadge = d.missing
       ? el("span", { class: "pill bad" }, t("MISSING"))
       : d.room
         ? el("span", { class: "pill good" }, d.room)
-        : el("span", { class: "pill", style: "color:#94a3b8" }, t("No room"));
+        : el("span", { class: "pill", style: "color:var(--ps-muted)" }, t("No room"));
 
     const sub = [d.id];
     const what = listWhat(d.obj);
     if (what) sub.unshift(what);
     if (d.padspan_id) sub.push(d.padspan_id);
     if (d.rssi != null) sub.push(`RSSI ${d.rssi}`);
-    if (d.age_s != null) sub.push(ago(d.age_s));
+    if (d.age_s != null) sub.push(heardAge(d.age_s, ctx));
     const nSrc = d.sources ? d.sources.length : 0;
-    if (nSrc) sub.push(tn(nSrc, "{n} radio", "{n} radios"));
+    if (nSrc) sub.push(tn(nSrc, "{n} receiver", "{n} receivers"));
     if (d.type === "entity" && d.stateRaw) sub.push(t("state: {state}", { state: d.stateRaw }));
 
     // Buttons
@@ -296,19 +297,19 @@ function _renderAll(ctx) {
       const label = d.obj?.user_label || "";
       btns.push(el("button", { class: "btn tiny", style: "font-size:10px;padding:2px 6px", onclick: () => {
         ctx.actions.tagObjectPrompt(d.id, label);
-      }}, label ? t("Rename") : t("Tag")));
+      }}, label ? t("Relabel") : t("Add label")));
     }
 
-    // Delete/Untag button
+    // The Remove label button
     if (d.tagged && d.type !== "entity") {
-      btns.push(el("button", { class: "btn tiny", style: "font-size:10px;padding:2px 6px;color:#f87171;border-color:#7f1d1d", onclick: async () => {
-        if (!confirm(t("Remove tag \"{name}\" ({id})?", { name: d.name, id: d.id }))) return;
+      btns.push(el("button", { class: "btn tiny", style: "font-size:10px;padding:2px 6px;color:var(--ps-text-bad);border-color:var(--ps-bad-line)", onclick: async () => {
+        if (!(await ask(ctx, { danger: true, yes: t("Remove label"), text: t("Remove tag \"{name}\" ({id})?", { name: d.name, id: d.id }) }))) return;
         try {
           await ctx.actions.objectLabelDelete(d.id);
-          ctx.toast(t("Tag removed."));
+          ctx.toast(t("Label removed."));
           await ctx.actions.refreshSnapshot();
-        } catch(e) { ctx.toast(t("Failed to remove tag."), true); }
-      }}, t("Untag")));
+        } catch(e) { ctx.toast(t("Failed to remove label."), true); }
+      }}, t("Remove label")));   // One name with the device dialog and Manage (T0389).
     }
 
     const hay = _devHay(d);
@@ -318,7 +319,8 @@ function _renderAll(ctx) {
     }}, [
       el("div", { class: "dev-tag-main" }, [
         el("div", { class: "dev-tag-name" }, d.name),
-        el("div", { class: "dev-tag-sub" }, sub.join(" \u00b7 ")),
+        // Text and the live age node, joined by " \u00b7 ".
+        el("div", { class: "dev-tag-sub" }, sub.filter(s => s !== "").flatMap((s, i) => (i ? [" \u00b7 ", s] : [s]))),
         ctx.actions.labelLines ? ctx.actions.labelLines(d.obj) : null,
       ]),
       el("div", { class: "dev-tag-right", style: "display:flex;align-items:center;gap:6px;flex-wrap:wrap" }, [
@@ -470,11 +472,11 @@ function _renderRegistry(ctx) {
 
   const regCard = el("div", { class: "card" });
   regCard.appendChild(el("div", { style: "display:flex;align-items:center;gap:8px;margin-bottom:8px" }, [
-    el("div", { style: "font-weight:700;font-size:14px;color:#52b788" }, t("Device Identity Registry")),
-    el("div", { class: "pill", style: "background:#52b78822;color:#52b788;font-size:10px;padding:2px 8px" },
+    el("div", { style: "font-weight:700;font-size:14px;color:var(--ps-text-accent)" }, t("Device Identity Registry")),
+    el("div", { class: "pill", style: "background:#52b78822;color:var(--ps-text-accent);font-size:10px;padding:2px 8px" },
       t("{n} with stable ID", { n: _pidCount })),
   ]));
-  regCard.appendChild(el("div", { style: "font-size:11px;color:#94a3b8;margin-bottom:12px" },
+  regCard.appendChild(el("div", { style: "font-size:11px;color:var(--ps-muted);margin-bottom:12px" },
     t("Each device gets an immutable padspan_id that survives MAC rotation, iBeacon changes, and firmware updates. Use this tab to manage identities, merge duplicates, and add manual identity links.")));
 
   // Auto-load registry on tab open
@@ -487,7 +489,7 @@ function _renderRegistry(ctx) {
 
 async function _loadRegistryAsync(ctx, el, container) {
   container.innerHTML = "";
-  container.appendChild(el("div", { style: "text-align:center;color:#94a3b8;padding:12px" }, t("Loading registry\u2026")));
+  container.appendChild(el("div", { style: "text-align:center;color:var(--ps-muted);padding:12px" }, t("Loading registry\u2026")));
 
   const _selected = new Set();
 
@@ -502,16 +504,16 @@ async function _loadRegistryAsync(ctx, el, container) {
     container.innerHTML = "";
 
     if (!entries.length) {
-      container.appendChild(el("div", { style: "font-size:11px;color:#64748b;padding:8px 0" }, t("No devices in registry yet.")));
+      container.appendChild(el("div", { style: "font-size:11px;color:var(--ps-faint);padding:8px 0" }, t("No devices in registry yet.")));
       return;
     }
 
     // Summary
-    container.appendChild(el("div", { style: "font-size:12px;color:#94a3b8;margin-bottom:10px" },
+    container.appendChild(el("div", { style: "font-size:12px;color:var(--ps-muted);margin-bottom:10px" },
       tn(entries.length, "1 device registered", "{n} devices registered") + " · " + t("{n} labeled", { n: entries.filter(d => d.label).length })));
 
     // Merge bar (hidden until 2 selected)
-    const mergeBar = el("div", { style: "display:none;padding:6px 10px;background:#1a2a0a;border:1px solid #52b78844;border-radius:6px;margin-bottom:8px;font-size:11px;color:#a7f3d0" });
+    const mergeBar = el("div", { style: "display:none;padding:6px 10px;background:#1a2a0a;border:1px solid #52b78844;border-radius:6px;margin-bottom:8px;font-size:11px;color:var(--ps-text-mint)" });
     const mergeBtn = el("button", { class: "btn", style: "font-size:11px;padding:2px 10px;margin-left:8px" }, t("Merge Selected"));
     mergeBar.appendChild(document.createTextNode(t("Select exactly 2 devices to merge") + " "));
     mergeBar.appendChild(mergeBtn);
@@ -531,7 +533,7 @@ async function _loadRegistryAsync(ctx, el, container) {
       if (ids.length !== 2) return;
       const d0 = devs[ids[0]], d1 = devs[ids[1]];
       const n0 = d0?.label || ids[0], n1 = d1?.label || ids[1];
-      if (!confirm(t("Merge \"{a}\" into \"{b}\"?", { a: n1, b: n0 }) + "\n\n" + t("All identities from \"{a}\" will move to \"{b}\". \"{a}\" will be deleted.", { a: n1, b: n0 }))) return;
+      if (!(await ask(ctx, { danger: true, text: t("Merge \"{a}\" into \"{b}\"?", { a: n1, b: n0 }) + "\n\n" + t("All identities from \"{a}\" will move to \"{b}\". \"{a}\" will be deleted.", { a: n1, b: n0 }) }))) return;
       mergeBtn.disabled = true; mergeBtn.textContent = t("Merging\u2026");
       try {
         await ctx.actions.callWS({ type: "padspan_ha/device_registry_merge", keep_id: ids[0], absorb_id: ids[1] });
@@ -543,20 +545,20 @@ async function _loadRegistryAsync(ctx, el, container) {
     // Device rows
     for (const d of entries) {
       const pid = d.padspan_id || "?";
-      const row = el("div", { style: "border:1px solid #1b3526;border-radius:6px;padding:8px 10px;margin-bottom:4px;background:#0d1f14" });
+      const row = el("div", { style: "border:1px solid var(--ps-line);border-radius:6px;padding:8px 10px;margin-bottom:4px;background:#0d1f14" });
 
       // Header: checkbox + id + label + actions
       const hdr = el("div", { style: "display:flex;align-items:center;gap:8px;flex-wrap:wrap" });
       const cb = document.createElement("input"); cb.type = "checkbox"; cb.style.cssText = "accent-color:#52b788";
       cb.addEventListener("change", () => { if (cb.checked) _selected.add(pid); else _selected.delete(pid); _updateMergeBar(); });
       hdr.appendChild(cb);
-      hdr.appendChild(el("span", { class: "mono", style: "color:#52b788;font-size:10px;min-width:110px" }, pid));
+      hdr.appendChild(el("span", { class: "mono", style: "color:var(--ps-text-accent);font-size:10px;min-width:110px" }, pid));
 
       // Inline-editable label
       const lblInput = document.createElement("input");
       lblInput.type = "text"; lblInput.value = d.label || "";
       lblInput.placeholder = "unlabeled";
-      lblInput.style.cssText = "background:transparent;border:1px solid #2d4a38;border-radius:4px;padding:2px 6px;color:#e2e8f0;font-size:12px;font-weight:600;width:140px;box-sizing:content-box";
+      lblInput.style.cssText = "background:transparent;border:1px solid var(--ps-sage-line);border-radius:4px;padding:2px 6px;color:var(--ps-text);font-size:12px;font-weight:600;width:140px;box-sizing:content-box";
       lblInput.addEventListener("keydown", async (e) => {
         if (e.key !== "Enter") return;
         const newLabel = lblInput.value.trim();
@@ -567,13 +569,13 @@ async function _loadRegistryAsync(ctx, el, container) {
         } catch (err) { ctx.toast(t("Failed: {why}", { why: ctx.helpers.errorText(err) }), true); }
       });
       hdr.appendChild(lblInput);
-      hdr.appendChild(el("span", { style: "font-size:10px;color:#64748b;margin-left:auto" }, d.created_at ? d.created_at.substring(0, 10) : ""));
+      hdr.appendChild(el("span", { style: "font-size:10px;color:var(--ps-faint);margin-left:auto" }, d.created_at ? d.created_at.substring(0, 10) : ""));
 
       // Delete button
-      const delBtn = el("button", { class: "btn tiny", style: "font-size:10px;padding:1px 6px;color:#f87171;border-color:#7f1d1d" }, "\u2716");
+      const delBtn = el("button", { class: "btn tiny", style: "font-size:10px;padding:1px 6px;color:var(--ps-text-bad);border-color:var(--ps-bad-line)" }, "\u2716");
       delBtn.title = t("Delete device from registry");
       delBtn.addEventListener("click", async () => {
-        if (!confirm(t("Delete device {name}? This removes it from the identity registry.", { name: d.label || pid }))) return;
+        if (!(await ask(ctx, { danger: true, yes: t("Delete"), text: t("Delete device {name}? This removes it from the identity registry.", { name: d.label || pid }) }))) return;
         try {
           await ctx.actions.callWS({ type: "padspan_ha/device_registry_delete", padspan_id: pid });
           ctx.toast(t("Deleted {name}", { name: d.label || pid }));
@@ -598,11 +600,11 @@ async function _loadRegistryAsync(ctx, el, container) {
       // Add Identity inline
       const addRow = el("div", { style: "display:none;margin-top:4px;gap:4px;align-items:center;font-size:10px" });
       const addKind = document.createElement("select");
-      addKind.style.cssText = "padding:2px;border:1px solid #2d4a38;border-radius:3px;background:#1b3526;color:#e2e8f0;font-size:10px";
+      addKind.style.cssText = "padding:2px;border:1px solid var(--ps-sage-line);border-radius:3px;background:var(--ps-rail);color:var(--ps-text);font-size:10px";
       for (const k of ["mac","ibeacon","irk","entity"]) { const o = document.createElement("option"); o.value = k; o.textContent = k; addKind.appendChild(o); }
       const addVal = document.createElement("input");
       addVal.type = "text"; addVal.placeholder = t("address or key");
-      addVal.style.cssText = "flex:1;padding:2px 4px;border:1px solid #2d4a38;border-radius:3px;background:#1b3526;color:#e2e8f0;font-size:10px;min-width:120px";
+      addVal.style.cssText = "flex:1;padding:2px 4px;border:1px solid var(--ps-sage-line);border-radius:3px;background:var(--ps-rail);color:var(--ps-text);font-size:10px;min-width:120px";
       const addGo = el("button", { class: "btn tiny", style: "font-size:10px;padding:1px 6px" }, t("Add"));
       addGo.addEventListener("click", async () => {
         const v = addVal.value.trim(); if (!v) return;
@@ -613,21 +615,21 @@ async function _loadRegistryAsync(ctx, el, container) {
       });
       addRow.appendChild(addKind); addRow.appendChild(addVal); addRow.appendChild(addGo);
 
-      const addLink = el("span", { ...ctx.helpers.asButton, style: "font-size:10px;color:#52b788;cursor:pointer;margin-top:4px;display:inline-block" }, t("+ Add Identity"));
+      const addLink = el("span", { ...ctx.helpers.asButton, style: "font-size:10px;color:var(--ps-text-accent);cursor:pointer;margin-top:4px;display:inline-block" }, t("+ Add Identity"));
       addLink.addEventListener("click", () => { addRow.style.display = addRow.style.display === "none" ? "flex" : "none"; });
       row.appendChild(addLink);
       row.appendChild(addRow);
 
       // Merged from
       if (d.merged_from && d.merged_from.length) {
-        row.appendChild(el("div", { style: "font-size:10px;color:#64748b;margin-top:2px" }, t("Merged from: {list}", { list: d.merged_from.join(", ") })));
+        row.appendChild(el("div", { style: "font-size:10px;color:var(--ps-faint);margin-top:2px" }, t("Merged from: {list}", { list: d.merged_from.join(", ") })));
       }
 
       container.appendChild(row);
     }
   } catch (e) {
     container.innerHTML = "";
-    container.appendChild(el("div", { style: "color:#f87171;font-size:11px" }, t("Failed: {why}", { why: ctx.helpers.errorText ? ctx.helpers.errorText(e) : (e.message || e) })));
+    container.appendChild(el("div", { style: "color:var(--ps-text-bad);font-size:11px" }, t("Failed: {why}", { why: ctx.helpers.errorText ? ctx.helpers.errorText(e) : (e.message || e) })));
   }
 }
 
@@ -693,13 +695,13 @@ function _relayLightAllowed(ctx) {
 function _renderDoorOpeners(ctx) {
   const { el } = ctx.helpers;
   const card = el("div", { class: "card" });
-  card.appendChild(el("div", { style: "font-weight:700;font-size:14px;color:#52b788;margin-bottom:8px" }, t("Door / Window Openers")));
-  card.appendChild(el("div", { style: "font-size:11px;color:#94a3b8;margin-bottom:12px" },
+  card.appendChild(el("div", { style: "font-weight:700;font-size:14px;color:var(--ps-text-accent);margin-bottom:8px" }, t("Door / Window Openers")));
+  card.appendChild(el("div", { style: "font-size:11px;color:var(--ps-muted);margin-bottom:12px" },
     t("Mark a cover, switch, button, or script entity as a door/window opener (a garage door, gate, or any other powered opening) so it can be offered and linked from a door/window's own row in Mapping → Atlas builder, right alongside its sensor and its lock.")));
 
   if (!_doorOpenersAllowed(ctx)) {
     addonOfferSeen((n) => { if (ctx.actions.telemetryEvent) ctx.actions.telemetryEvent(n); }, "door_openers", "alarm");   // the usage report's add-on funnel, once per page load
-    card.appendChild(el("div", { style: "font-size:12px;color:#fbbf24;background:#2a220a;border:1px solid #78350f;border-radius:8px;padding:10px" },
+    card.appendChild(el("div", { style: "font-size:12px;color:var(--ps-text-warn);background:#2a220a;border:1px solid #78350f;border-radius:8px;padding:10px" },
       t("Door Openers needs PadSpan Pro or the Alarm & security add-on ({price}). Enter the key in Settings → Features → PadSpan licence.", { price: addonPrice("alarm") })));
     return card;
   }
@@ -735,14 +737,14 @@ function _renderDoorOpeners(ctx) {
   const hid = TW && TW.hiddenNoteEl(named.length - candidates.length);
   if (hid) card.appendChild(hid);
   if (!candidates.length) {
-    card.appendChild(el("div", { style: "font-size:12px;color:#64748b;padding:8px 0" },
+    card.appendChild(el("div", { style: "font-size:12px;color:var(--ps-faint);padding:8px 0" },
       t("No cover, switch, button, or script entities with “door”, “gate”, “garage”, or “opener” in their name were found.") + " " +
       t("Nothing on this install looks like a door/window opener by name — if one exists under a different name, it can still be added from the picker on its wall opening's row in Mapping → Atlas builder.")));
   } else {
     for (const eid of candidates) {
       const st = states[eid];
       const row = el("div", {
-        style: "display:flex;align-items:center;gap:10px;border:1px solid #1b3526;border-radius:8px;"
+        style: "display:flex;align-items:center;gap:10px;border:1px solid var(--ps-line);border-radius:8px;"
           + "padding:8px 12px;margin-bottom:4px;background:#0d1f14",
       });
       const cb = document.createElement("input");
@@ -752,7 +754,7 @@ function _renderDoorOpeners(ctx) {
       row.appendChild(cb);
       row.appendChild(el("div", { style: "flex:1;min-width:0" }, [
         el("div", { style: "font-weight:600;font-size:13px" }, (st.attributes || {}).friendly_name || eid),
-        el("div", { style: "font-size:10px;color:#64748b" }, `${eid} · ${st.state}`),
+        el("div", { style: "font-size:10px;color:var(--ps-faint)" }, `${eid} · ${st.state}`),
       ]));
       card.appendChild(row);
       // Marked, and a Zigbee device's duplicate copy: said, with the kept one a tap away (never switched by itself).
@@ -1167,7 +1169,7 @@ function _sensorCandidates(states) {
 
 function _relaySelect(candidates, placeholder) {
   const sel = document.createElement("select");
-  sel.style.cssText = "width:100%;background:#1a2e1e;color:#e2e8f0;border:1px solid #2d4a36;border-radius:8px;padding:7px;font-size:12px;margin-bottom:8px";
+  sel.style.cssText = "width:100%;background:var(--ps-fern);color:var(--ps-text);border:1px solid var(--ps-sage2-line);border-radius:8px;padding:7px;font-size:12px;margin-bottom:8px";
   const none = document.createElement("option"); none.value = ""; none.textContent = placeholder;
   sel.appendChild(none);
   for (const c of candidates) {
@@ -1181,24 +1183,24 @@ function _relaySelect(candidates, placeholder) {
 function _renderRelayWizard(ctx) {
   const { el } = ctx.helpers;
   const card = el("div", { class: "card" });
-  card.appendChild(el("div", { style: "font-weight:700;font-size:14px;color:#52b788;margin-bottom:8px" }, t("Build an Opener, Lock, or Light from Relays")));
-  card.appendChild(el("div", { style: "font-size:11px;color:#94a3b8;margin-bottom:12px" },
+  card.appendChild(el("div", { style: "font-weight:700;font-size:14px;color:var(--ps-text-accent);margin-bottom:8px" }, t("Build an Opener, Lock, or Light from Relays")));
+  card.appendChild(el("div", { style: "font-size:11px;color:var(--ps-muted);margin-bottom:12px" },
     t("For a door, window, or light with no ready-made entity — just a bare relay (a ProDino channel, a Pakedge PoE port, anything switch./light.*). Builds the script, automation, and template entity it needs, then offers the result the same way any other opener, lock, or light is offered.")));
 
   const composites = (ctx.state.settings && ctx.state.settings.door_composites) || [];
   if (composites.length) {
-    card.appendChild(el("div", { style: "font-size:11px;color:#64748b;text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px" }, t("Built from relays")));
+    card.appendChild(el("div", { style: "font-size:11px;color:var(--ps-faint);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px" }, t("Built from relays")));
     for (const c of composites) {
       const st = ctx.hass && ctx.hass.states && ctx.hass.states[c.entity_id];
       const row = el("div", {
-        style: "display:flex;align-items:center;gap:10px;border:1px solid #1b3526;border-radius:8px;padding:8px 12px;margin-bottom:4px;background:#0d1f14",
+        style: "display:flex;align-items:center;gap:10px;border:1px solid var(--ps-line);border-radius:8px;padding:8px 12px;margin-bottom:4px;background:#0d1f14",
       });
       row.appendChild(el("div", { style: "flex:1;min-width:0" }, [
         el("div", { style: "font-weight:600;font-size:13px" }, c.name || c.entity_id),
-        el("div", { style: "font-size:10px;color:#64748b" }, `${c.entity_id} · ${st ? st.state : t("unknown")} · ${(_RELAY_KINDS.find(k => k.id === c.kind) || {}).label || c.kind}`),
+        el("div", { style: "font-size:10px;color:var(--ps-faint)" }, `${c.entity_id} · ${st ? st.state : t("unknown")} · ${(_RELAY_KINDS.find(k => k.id === c.kind) || {}).label || c.kind}`),
       ]));
       const removeBtn = el("button", {
-        style: "background:rgba(248,113,113,.1);border:1px solid rgba(248,113,113,.35);border-radius:8px;color:#fca5a5;font-size:12px;cursor:pointer;padding:5px 10px",
+        style: "background:rgba(248,113,113,.1);border:1px solid rgba(248,113,113,.35);border-radius:8px;color:var(--ps-text-rose);font-size:12px;cursor:pointer;padding:5px 10px",
         onclick: async () => {
           removeBtn.disabled = true; removeBtn.textContent = t("Removing…");
           const failures = await _teardownComposite(ctx, c.generated || {});
@@ -1237,10 +1239,10 @@ function _renderRelayWizard(ctx) {
   const sensorCandidates = _sensorCandidates(states).filter(c => !_dup(ctx, c.entity_id));
   const usedRelays = new Set(composites.flatMap(c => c.relays || []));
 
-  const form = el("div", { style: "border:1px solid #2d4a36;border-radius:10px;padding:12px;margin-top:8px;background:#0d1f14" });
+  const form = el("div", { style: "border:1px solid var(--ps-sage2-line);border-radius:10px;padding:12px;margin-top:8px;background:#0d1f14" });
 
   const kindSel = document.createElement("select");
-  kindSel.style.cssText = "width:100%;background:#1a2e1e;color:#e2e8f0;border:1px solid #2d4a36;border-radius:8px;padding:7px;font-size:12px;margin-bottom:10px";
+  kindSel.style.cssText = "width:100%;background:var(--ps-fern);color:var(--ps-text);border:1px solid var(--ps-sage2-line);border-radius:8px;padding:7px;font-size:12px;margin-bottom:10px";
   for (const k of kinds) {
     const o = document.createElement("option"); o.value = k.id; o.textContent = k.label; if (k.id === kind) o.selected = true;
     kindSel.appendChild(o);
@@ -1250,7 +1252,7 @@ function _renderRelayWizard(ctx) {
 
   const nameInput = document.createElement("input");
   nameInput.type = "text"; nameInput.placeholder = t("Name (e.g. \"Back Door Strike\", \"Bedroom2 Window\")");
-  nameInput.style.cssText = "width:100%;background:#1a2e1e;color:#e2e8f0;border:1px solid #2d4a36;border-radius:8px;padding:7px;font-size:13px;margin-bottom:8px";
+  nameInput.style.cssText = "width:100%;background:var(--ps-fern);color:var(--ps-text);border:1px solid var(--ps-sage2-line);border-radius:8px;padding:7px;font-size:13px;margin-bottom:8px";
   form.appendChild(nameInput);
 
   const relaySel1 = _relaySelect(relayCandidates, kind === "two_direction_opener" ? t("— open relay —") : t("— relay —"));
@@ -1261,14 +1263,14 @@ function _renderRelayWizard(ctx) {
     form.appendChild(relaySel2);
   }
   if (relayCandidates.some(c => usedRelays.has(c.entity_id))) {
-    form.appendChild(el("div", { style: "font-size:10px;color:#64748b;margin-bottom:8px" },
+    form.appendChild(el("div", { style: "font-size:10px;color:var(--ps-faint);margin-bottom:8px" },
       t("A relay already used by another built opener/lock still shows here — nothing stops reusing it, but it's rarely intended.")));
   }
 
   let classSel = null;
   if (kind === "two_direction_opener") {
     classSel = document.createElement("select");
-    classSel.style.cssText = "width:100%;background:#1a2e1e;color:#e2e8f0;border:1px solid #2d4a36;border-radius:8px;padding:7px;font-size:12px;margin-bottom:8px";
+    classSel.style.cssText = "width:100%;background:var(--ps-fern);color:var(--ps-text);border:1px solid var(--ps-sage2-line);border-radius:8px;padding:7px;font-size:12px;margin-bottom:8px";
     for (const dc of _COVER_DEVICE_CLASSES) {
       const o = document.createElement("option"); o.value = dc; o.textContent = dc[0].toUpperCase() + dc.slice(1);
       classSel.appendChild(o);
@@ -1284,8 +1286,8 @@ function _renderRelayWizard(ctx) {
     secondsInput.value = kind === "two_direction_opener" ? "30" : kind === "momentary_lock" ? "3" : "1";
     const secondsLabel = kind === "two_direction_opener" ? t("Travel time, seconds (full open or close)")
       : kind === "momentary_lock" ? t("Unlock pulse, seconds") : t("Pulse, seconds");
-    form.appendChild(el("div", { style: "font-size:10px;color:#64748b;margin-bottom:2px" }, secondsLabel));
-    secondsInput.style.cssText = "width:100%;background:#1a2e1e;color:#e2e8f0;border:1px solid #2d4a36;border-radius:8px;padding:7px;font-size:13px;margin-bottom:8px";
+    form.appendChild(el("div", { style: "font-size:10px;color:var(--ps-faint);margin-bottom:2px" }, secondsLabel));
+    secondsInput.style.cssText = "width:100%;background:var(--ps-fern);color:var(--ps-text);border:1px solid var(--ps-sage2-line);border-radius:8px;padding:7px;font-size:13px;margin-bottom:8px";
     form.appendChild(secondsInput);
   }
 
@@ -1293,8 +1295,8 @@ function _renderRelayWizard(ctx) {
   if (kind === "momentary_lock") {
     relockInput = document.createElement("input");
     relockInput.type = "number"; relockInput.min = "1"; relockInput.value = "5";
-    form.appendChild(el("div", { style: "font-size:10px;color:#64748b;margin-bottom:2px" }, t("Auto re-lock after, seconds")));
-    relockInput.style.cssText = "width:100%;background:#1a2e1e;color:#e2e8f0;border:1px solid #2d4a36;border-radius:8px;padding:7px;font-size:13px;margin-bottom:8px";
+    form.appendChild(el("div", { style: "font-size:10px;color:var(--ps-faint);margin-bottom:2px" }, t("Auto re-lock after, seconds")));
+    relockInput.style.cssText = "width:100%;background:var(--ps-fern);color:var(--ps-text);border:1px solid var(--ps-sage2-line);border-radius:8px;padding:7px;font-size:13px;margin-bottom:8px";
     form.appendChild(relockInput);
   }
 
@@ -1302,16 +1304,16 @@ function _renderRelayWizard(ctx) {
   if (kind === "two_direction_opener") {
     sensorSel = _relaySelect(sensorCandidates, t("— optional: link a sensor for ground truth —"));
     form.appendChild(sensorSel);
-    const invertRow = el("div", { style: "display:flex;align-items:center;gap:6px;margin-bottom:8px;font-size:11px;color:#94a3b8" });
+    const invertRow = el("div", { style: "display:flex;align-items:center;gap:6px;margin-bottom:8px;font-size:11px;color:var(--ps-muted)" });
     invertCb = document.createElement("input"); invertCb.type = "checkbox";
     invertRow.appendChild(invertCb);
     invertRow.appendChild(el("span", {}, t("Invert the sensor (it reads backwards)")));
     form.appendChild(invertRow);
-    form.appendChild(el("div", { style: "font-size:10px;color:#64748b;margin-bottom:8px" },
+    form.appendChild(el("div", { style: "font-size:10px;color:var(--ps-faint);margin-bottom:8px" },
       t("Without a sensor, position is remembered from the open/close commands alone — accurate as long as nothing moves it outside HA.")));
   }
 
-  const errorMsg = el("div", { style: "font-size:11px;color:#f87171;margin-bottom:8px;display:none" });
+  const errorMsg = el("div", { style: "font-size:11px;color:var(--ps-text-bad);margin-bottom:8px;display:none" });
   form.appendChild(errorMsg);
 
   const buildBtn = el("button", {

@@ -1,6 +1,8 @@
 __pycache__/
 *.pyc
 .pytest_cache/
+# Each test file's time from the last run, for the next run's longest-first order (tests/run_log.py)
+.test-durations.json
 .DS_Store
 .claude/
 *.tmp

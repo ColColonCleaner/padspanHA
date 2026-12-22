@@ -20,6 +20,7 @@
 // usage: lights_panel_lifecycle.mjs <www/padspan-ha dir>
 // prints one JSON line: { scenarios: [...], failures: [...], blip: {...}, restart: {...} }
 
+import * as nodeModule from "node:module";
 import { pathToFileURL } from "node:url";
 import { join } from "node:path";
 import { install, flush } from "./dom_shim.mjs";
@@ -27,6 +28,20 @@ import { fakeConnection } from "./fake_ha_connection.mjs";
 
 const WWW = process.argv[2];
 if (!WWW) { console.error("usage: lights_panel_lifecycle.mjs <www/padspan-ha dir>"); process.exit(2); }
+
+// The host the panel hands the Atlas card, kept as it arrives (T0389): the load hook adds one line at the top of
+// views/lights_map.js's buildLightsMapCard that keeps its argument. Nothing else in the module changes.
+const atlasHosts = [];
+globalThis.__atlasHosts = atlasHosts;
+if (typeof nodeModule.registerHooks === "function") {
+  nodeModule.registerHooks({ load(url, context, nextLoad) {
+    const r = nextLoad(url, context);
+    if (!/\/views\/lights_map\.js(\?|$)/.test(url)) return r;
+    const s = typeof r.source === "string" ? r.source : Buffer.from(r.source).toString("utf-8");
+    const head = "export function buildLightsMapCard(hostIn){";
+    return s.includes(head) ? { ...r, source: s.replace(head, `${head} globalThis.__atlasHosts.push(hostIn);`) } : r;
+  } });
+}
 
 install(globalThis);
 
@@ -254,6 +269,28 @@ if (!Cls) {
   }
 }
 
+// Outdoor weather's settings (T0389): the Atlas reads all six, the rain sensor's wet time among them, and a failed
+// settings read keeps the last answer instead of dropping the weather.
+const weatherKept = { read: null, afterFailure: null };
+if (Cls) {
+  try {
+    const W = { atlas_weather_enabled: true, atlas_weather_rain_entity: "binary_sensor.rain", atlas_weather_condition_entity: "weather.home",
+      atlas_weather_warning_entity: "sensor.warning", atlas_weather_strength: 1.2, atlas_weather_rain_wet_since: 1700000000 };
+    const hass = makeHass({ settings: { ...BASE, ...W } });
+    const el = new Cls();
+    el.connectedCallback();
+    el.hass = hass;
+    await el._boot(); await flush(); await flush();
+    weatherKept.read = el.state._weather ? { ...el.state._weather } : null;
+    const real = hass.callWS;
+    hass.callWS = async (m) => { if (m.type === "padspan_ha/settings_get") throw new Error("ws down"); return real(m); };
+    await el._loadSettings(false); await flush();
+    weatherKept.afterFailure = el.state._weather ? { ...el.state._weather } : null;
+    weatherKept.want = W;
+    el.disconnectedCallback();
+  } catch (e) { fail("weather settings", "lifecycle", e); }
+}
+
 // A motion sensor back from an offline blip 30 s ago, its real change 9 h
 // before (motion_reconnects.py): the panel subscribes on its own, and the
 // pushed entry redraws the marker quiet — no pulse, no ring.
@@ -279,6 +316,40 @@ if (Cls) {
     blip.pulseAfter = has("lpulse"); blip.ringAfter = has("lrecent");
     el.disconnectedCallback();
   } catch (e) { fail("motion reconnect", "lifecycle", e); }
+}
+
+// A reconnect of a sensor that is not placed on the map waits for the next
+// poll; one of a placed sensor redraws at once (T0389 A235: kiosk sensors that
+// blipped every 25 s each drew the whole page about once a second).
+const quietPush = { polls: null, stored: null, placedPolls: null, samePolls: null };
+if (Cls) {
+  try {
+    const hass = makeHass({ settings: BASE });
+    let push = null;
+    hass.connection = { subscribeEvents: async () => () => {}, addEventListener() {}, removeEventListener() {},
+      subscribeMessage: async (cb) => { push = cb; return () => {}; } };
+    const el = new Cls();
+    el.connectedCallback();
+    el.hass = hass;
+    await el._boot(); await flush(); await flush();
+    let polls = 0;
+    const real = el._poll.bind(el);
+    el._poll = async () => { polls++; return real(); };
+    const away = { "binary_sensor.kiosk_near": { at: "a", last_changed: "b" } };
+    push(away);
+    await flush();
+    quietPush.polls = polls;
+    quietPush.stored = !!(el.state._motionReconnects || {})["binary_sensor.kiosk_near"];
+    const placed = { ...away, "binary_sensor.hall_motion": { at: "c", last_changed: "d" } };
+    push(placed);
+    await flush(); await flush();
+    quietPush.placedPolls = polls - quietPush.polls;
+    const before = polls;
+    push({ ...placed, "binary_sensor.kiosk_near": { at: "e", last_changed: "b" } });
+    await flush();
+    quietPush.samePolls = polls - before;
+    el.disconnectedCallback();
+  } catch (e) { fail("quiet reconnect", "lifecycle", e); }
 }
 
 // HA restarts under a page that stays open (the wall kiosk). The frontend
@@ -843,6 +914,10 @@ if (Cls) {
   const open = async ({ admin = true, ticked = false, without = false, tier = "pro", addons = null, more = {}, wall = false } = {}) => {
     if (ticked) localStorage.setItem("padspan_la3d_show_atlas", JSON.stringify({ room_controls: true })); else localStorage.removeItem("padspan_la3d_show_atlas");
     const hass = makeHass({ settings: { ...settings, tier, ...(addons ? { addons_licensed: addons } : {}), ...more }, admin, extraStates: C4 });
+    // lights_map.js keeps each press's optimistic state for OPTIMISTIC_TTL_MS at module level, shared by every panel
+    // instance. The smoke above toggles every entity, so lock.side_door read "locked" in one open and "jammed" in the
+    // next when the two opens fell either side of the 2.5 s (T0389 A174). Each open starts with none.
+    for (const eid of Object.keys(hass.states)) LMOD.clearOptimistic(eid);
     hass.entities = Object.fromEntries([...ENTITY_REG.map(e => [e.entity_id, e]), ["media_player.c4_kitchen", { entity_id: "media_player.c4_kitchen", platform: "control4", area_id: "kitchen" }]]);
     hass.areas = Object.fromEntries(AREAS.map(a => [a.area_id, a]));
     const real = hass.callWS, sent = [], svc = [];
@@ -871,11 +946,21 @@ if (Cls) {
   const still = (on) => { globalThis.Date = on ? class extends RealDate { constructor(...a) { if (a.length) super(...a); else super(at); } static now() { return at; } } : RealDate; };
   try {
     still(true);
+    // A press's claim, as the smoke above leaves one: the open clears it, so the jammed side door flashes.
+    LMOD.setOptimistic("lock.side_door", "locked");
     let p = await open({ without: true });
     const bareSvg = p.svg(), bareSheet = JSON.stringify(tree(p.sheet()));
+    roomCtl.claimCleared = bareSvg.includes('class="lv-lockflash"');
     p.done();
     p = await open();
     roomCtl.offSvgSame = p.svg() === bareSvg && bareSvg.length > 0;
+    if (!roomCtl.offSvgSame) {
+      // Where the two drawings part, so that a failure names its cause (T0389: it failed once in three runs under load).
+      const now = p.svg();
+      let i = 0;
+      while (i < now.length && now[i] === bareSvg[i]) i++;
+      roomCtl.offSvgDiff = { at: i, bare: bareSvg.slice(Math.max(0, i - 60), i + 120), now: now.slice(Math.max(0, i - 60), i + 120) };
+    }
     roomCtl.offSheetSame = JSON.stringify(tree(p.sheet())) === bareSheet;
     roomCtl.offSent = p.sent.filter(e => e.startsWith("room_controls:"));
     p.done();
@@ -1007,6 +1092,7 @@ if (Cls) {
   const open = async ({ ticked = false, without = false, tier = "pro", addons = null, more = {} } = {}) => {
     if (ticked) localStorage.setItem("padspan_la3d_show_atlas", JSON.stringify({ energy: true })); else localStorage.removeItem("padspan_la3d_show_atlas");
     const hass = makeHass({ settings: { ...settings, tier, ...(addons ? { addons_licensed: addons } : {}), ...more } });
+    for (const eid of Object.keys(hass.states)) LMOD.clearOptimistic(eid);    // no press's optimistic state carried in (roomCtl above)
     hass.entities = Object.fromEntries(ENTITY_REG.map(e => [e.entity_id, e]));
     hass.areas = Object.fromEntries(AREAS.map(a => [a.area_id, a]));
     const real = hass.callWS, sent = [], asked = [];
@@ -1141,6 +1227,7 @@ if (Cls) {
   const settings = { ...BASE, atlas_layout_v2: true, pro_has_key: true, atlas_3d_enabled: false, atlas_3d_people: true, atlas_3d_tags: true };
   const open = async (more = {}) => {
     const hass = makeHass({ settings: { ...settings, ...more } });
+    for (const eid of Object.keys(hass.states)) LMOD.clearOptimistic(eid);    // no press's optimistic state carried in (roomCtl above)
     const el = new Cls();
     el.connectedCallback();
     el.hass = hass;
@@ -1320,4 +1407,91 @@ if (Cls) {
   delete globalThis.location; delete globalThis.history;
 }
 
-process.stdout.write(JSON.stringify({ scenarios, failures, blip, restart, emergency, emerg2, emerg3, emerg4, savedFloor, alarm, roomCtl, energy, robot, tell, trial, cardLink }) + "\n", () => process.exit(failures.length ? 1 : 0));   // exit only once the result is written (a pipe holds 64 KiB)
+// ── The host the panel hands the Atlas card, from its settings (T0389) ──────
+// The Alerts banner's pulse, the heatmap chip, the tier and the robot vacuum's link, each read from the panel's
+// settings and handed on; the load hook above keeps each host buildLightsMapCard gets.
+const hostOpts = {};
+if (Cls) {
+  const open = async (more = {}, { north = false } = {}) => {
+    const hass = makeHass({ settings: { ...BASE, atlas_layout_v2: true, ...more } });
+    const msgs = [], callWS = hass.callWS;
+    hass.callWS = async (m) => { msgs.push(m); return callWS(m); };
+    const el = new Cls();
+    el.connectedCallback();
+    el.hass = hass;
+    atlasHosts.length = 0;
+    await el._boot(); await flush(); await flush();
+    el._render(); await flush(); await flush();
+    const h = atlasHosts[atlasHosts.length - 1] || null;
+    // The weather's closed words go to the opt-in report only while it is on.
+    let weatherSent = null;
+    if (h && h.weather && typeof h.weather.telemetry === "function") {
+      const before = hass.calls.ws.length;
+      h.weather.telemetry("weather_rain_shown");
+      await flush();
+      weatherSent = hass.calls.ws.slice(before).filter(t => t === "padspan_ha/telemetry_event").length;
+    }
+    // The 3D compass's Save: through the host's saveNorth, the bearing alone, by the settings path (test_live_aboard.py).
+    let saved = null;
+    if (north && h && h.house3d && typeof h.house3d.saveNorth === "function") {
+      const before = msgs.length;
+      const ok = await h.house3d.saveNorth(123.5);
+      await flush();
+      saved = { ok, sent: msgs.slice(before), kept: el.state._house3d && el.state._house3d.fabric_bearing_deg,
+        // The 3D look handed over with the house's settings (test_live_aboard_one_look.py).
+        look: h.house3d.settings ? h.house3d.settings.atlas_3d_look : null };
+    }
+    el.disconnectedCallback(); document.body.children.length = 0;
+    return h && { alertPulse: h.alertPulse === true, onHeatmap: typeof h.onHeatmap, tier: h.tier,
+      robot: h.house3d && h.house3d.settings ? h.house3d.settings.vacuum_import_enabled === true : null,
+      ...(weatherSent === null ? {} : { weatherSent }), ...(north ? { saved } : {}) };
+  };
+  try {
+    hostOpts.hooked = typeof nodeModule.registerHooks === "function";
+    hostOpts.plain = await open({ tier: "free" });
+    hostOpts.pulse = await open({ tier: "free", atlas_alert_pulse: true });
+    hostOpts.heatPro = await open({ tier: "pro", pro_has_key: true, atlas_heatmap_enabled: true });
+    hostOpts.heatOff = await open({ tier: "pro", pro_has_key: true, atlas_heatmap_enabled: false });
+    hostOpts.heatFree = await open({ tier: "free", atlas_heatmap_enabled: true });
+    hostOpts.robot = await open({ tier: "free", atlas_3d_enabled: false, vacuum_import_enabled: true });
+    hostOpts.robotOff = await open({ tier: "free", atlas_3d_enabled: false, vacuum_import_enabled: false });
+    // The panel reads the report's switch with the licence fields (pro_has_key present), as the backend sends them.
+    hostOpts.weatherReportOn = await open({ tier: "free", pro_has_key: false, atlas_weather_enabled: true, telemetry_enabled: true });
+    hostOpts.weatherReportOff = await open({ tier: "free", pro_has_key: false, atlas_weather_enabled: true, telemetry_enabled: false });
+    hostOpts.north = await open({ tier: "pro", pro_has_key: true, atlas_3d_enabled: true, atlas_3d_look: "studio" }, { north: true });
+  } catch (e) { fail("host options", "lifecycle", e); }
+}
+
+// ── Uncaught errors: the panel listens while it is on the page, and lets go (T0389) ──
+// The window's listeners, kept for this scenario: an "error" and an "unhandledrejection" listener while connected,
+// an error with PadSpan code on its stack goes to the opt-in report, and both listeners are removed on disconnect.
+const uiErrors = {};
+if (Cls) {
+  const realAdd = globalThis.addEventListener, realRemove = globalThis.removeEventListener;
+  const added = [], removed = [];
+  globalThis.addEventListener = (t, f) => { added.push([t, f]); };
+  globalThis.removeEventListener = (t, f) => { removed.push([t, f]); };
+  try {
+    const hass = makeHass({ settings: { ...BASE, atlas_layout_v2: true } });
+    const el = new Cls();
+    el.connectedCallback();
+    el.hass = hass;
+    await el._boot(); await flush(); await flush();
+    el._render(); await flush(); await flush();
+    const on = (t) => added.filter(([x]) => x === t).map(([, f]) => f);
+    const errs = on("error"), rejs = on("unhandledrejection");
+    const before = hass.calls.ws.length;
+    const S = "http://192.0.2.11:8123/padspan_ha_static/padspan-ha";
+    for (const f of errs) f({ type: "error", error: { stack: `TypeError: x is undefined\n    at fn (${S}/views/overview.js?b=x:10:5)` }, filename: "", message: "boom" });
+    await flush(); await flush();
+    const sent = hass.calls.ws.slice(before).filter(t => t === "padspan_ha/telemetry_event").length;
+    el.disconnectedCallback(); document.body.children.length = 0;
+    const gone = (t, fs) => fs.length > 0 && fs.every(f => removed.some(([x, g]) => x === t && g === f));
+    Object.assign(uiErrors, { error: errs.length, rejection: rejs.length, reported: sent > 0,
+      removedError: gone("error", errs), removedRejection: gone("unhandledrejection", rejs) });
+  } catch (e) { fail("ui errors", "lifecycle", e); }
+  finally { globalThis.addEventListener = realAdd; globalThis.removeEventListener = realRemove; }
+}
+
+process.stdout.write(JSON.stringify({ scenarios, failures, blip, quietPush, weatherKept, restart, emergency, emerg2, emerg3, emerg4, savedFloor, alarm, roomCtl, energy, robot, tell, trial, cardLink
+, hostOpts, uiErrors }) + "\n", () => process.exit(failures.length ? 1 : 0));   // exit only once the result is written (a pipe holds 64 KiB)

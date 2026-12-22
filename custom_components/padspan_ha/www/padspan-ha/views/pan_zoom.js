@@ -28,15 +28,32 @@
 // The event paths (touch, pinch, mouse, wheel, keys) are driven through a
 // small event-path DOM in tests/js/pan_zoom_touch.mjs (#90).
 
-const MIN_SCALE = 0.3, MAX_SCALE = 5;
+// Markers keep their size on screen (keepSize), so a close zoom spreads crowded markers apart: up to 20x (T0389).
+// Every 2D map in PadSpan's UI zooms to MAX_SCALE, and a + or − press zooms by ZOOM_STEP (T0389).
+export const MIN_SCALE = 0.3, MAX_SCALE = 20;
+export const ZOOM_STEP = 1.2;
 const KEY_PAN_PX = 48;
-const KEY_ZOOM_FACTOR = 1.2;
+const KEY_ZOOM_FACTOR = ZOOM_STEP;
+
+/** The style for an SVG element that keeps its size on screen while the map zooms: scaled by --pz-inv about the
+ *  point (x, y) in the SVG's own units, so a marker and its label stay one size and only the distances between
+ *  markers grow (T0389). Put it on an element that holds no drag transform: the CSS scale composes with a
+ *  transform attribute on the same element, so a drag's translate on it would shrink with the zoom. */
+export function keepSize(x, y) {
+  return `transform-box:view-box;transform-origin:${Number(x)}px ${Number(y)}px;scale:var(--pz-inv,1)`;
+}
 
 // One live pan/zoom per `opts.slot`. A view that redraws builds a new
 // viewport and attaches again; the attachment before it in the same slot
 // gives up its window listeners then, so they do not pile up redraw after
 // redraw. A caller that draws one viewport at a time names its slot.
 const _slots = new Map();
+// The view of each slot ({scale, tx, ty}) until the page reloads. A redraw, from a poll, a data load or the tab
+// taking the focus back, attaches a new viewport and starts at this view, so only the user moves the map (T0389).
+const _views = new Map();
+
+/** Forget every slot's view (tests). */
+export function resetViews() { _views.clear(); }
 
 export function attachPanZoom(viewport, inner, opts = {}) {
   let signal;
@@ -47,8 +64,16 @@ export function attachPanZoom(viewport, inner, opts = {}) {
     _slots.set(opts.slot, mine);
     signal = mine.signal;
   }
-  const s = { scale: 1, tx: 0, ty: 0, dragging: false, startX: 0, startY: 0, startTx: 0, startTy: 0, pinchDist: 0, pinchScale: 1 };
-  const apply = () => { inner.style.transform = `translate(${s.tx}px, ${s.ty}px) scale(${s.scale})`; };
+  const kept = opts.slot ? _views.get(opts.slot) : null;
+  const s = { scale: kept ? kept.scale : 1, tx: kept ? kept.tx : 0, ty: kept ? kept.ty : 0,
+              dragging: false, startX: 0, startY: 0, startTx: 0, startTy: 0, pinchDist: 0, pinchScale: 1 };
+  // --pz-inv, 1 / scale, lets a marker keep its size on screen (keepSize below) while the plan under it grows.
+  const apply = () => {
+    inner.style.transform = `translate(${s.tx}px, ${s.ty}px) scale(${s.scale})`;
+    inner.style.setProperty("--pz-inv", String(1 / s.scale));
+    if (opts.slot) _views.set(opts.slot, { scale: s.scale, tx: s.tx, ty: s.ty });
+  };
+  if (kept) apply();
   const zoomAt = (cx, cy, factor) => {
     const newScale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, s.scale * factor));
     const ratio = newScale / s.scale;
@@ -74,7 +99,11 @@ export function attachPanZoom(viewport, inner, opts = {}) {
     (opts.exclude ? "," + opts.exclude : "");
   const isExcluded = (t) => t.closest && t.closest(_excludeSel);
 
+  // The wheel zooms only with Ctrl or Cmd held. A plain wheel scrolls the
+  // page past the map. A trackpad pinch arrives as a wheel with ctrlKey set,
+  // so it still zooms, and a touch pinch uses the touch path below.
   viewport.addEventListener("wheel", (e) => {
+    if (!e.ctrlKey && !e.metaKey) return;
     e.preventDefault();
     const r = viewport.getBoundingClientRect();
     zoomAt(e.clientX - r.left, e.clientY - r.top, e.deltaY < 0 ? 1.12 : 0.89);

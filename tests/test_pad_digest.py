@@ -892,32 +892,8 @@ def test_digest_php_serves_the_root_owned_model_only_to_a_signed_in_session():
     assert "$model = '/var/lib/pad-digest/model.json';" in src and "private" not in src
 
 
-def test_the_page_words_and_colours_a_shift_by_its_direction():
-    js = (SRV / "pad.js").read_text(encoding="utf-8")
-    assert 'above: "↑ above normal", below: "↓ below normal"' in js
-    assert '(t.state === "above") === (t.better === "up") ? " shift-good" : " shift-bad"' in js
-    css = (SRV / "pad.css").read_text(encoding="utf-8")
-    assert ".st.shift-good { color:var(--s1); }" in css and ".st.shift-bad { color:var(--serious); }" in css
-
-
-def test_a_stale_model_is_never_shown_as_all_normal():
-    js = (SRV / "pad.js").read_text(encoding="utf-8")
-    status = js[js.index("function renderStatus()"):js.index("function renderAttention()")]
-    assert status.index("if (isStale())") < status.index('"All normal"'), "the pill checks staleness first"
-    attn = js[js.index("function renderAttention()"):]
-    assert attn.index("isStale()") < attn.index('"✓ All normal"'), "so does the attention box"
-    assert "`Data is ${oldMin()} min old. `" in js and '$("#tiles").classList.toggle("stale", stale)' in js
-    assert '$("#status").classList.toggle("stale", stale)' in js
-    assert "setInterval(() => { if (!M || refreshBtn.disabled) return; if (isStale()) load(false, true); else safe(renderStale); }, 60000);" in js
-    assert 'isStale() ? `As of ${M.generated}' in js, "the digest's closing line too"
-    css = (SRV / "pad.css").read_text(encoding="utf-8")
-    assert ".tiles.stale { filter:grayscale(1); opacity:.55; }" in css and ".pill.stale { color:var(--muted); }" in css
-
-
-def test_the_page_takes_launch_dates_from_the_markers_and_shows_the_sub_line():
-    js = (SRV / "pad.js").read_text(encoding="utf-8")
-    assert "Nov 4" not in js and "M.markers && M.markers.ranges" in js
-    assert "if (t.sub)" in js
+# The page's shift colours, its stale model, its launch dates from the markers and its sub line: tests/test_pad_page.py
+# runs pad.js in node, on every machine (T0389).
 
 
 def test_github_refresh_keeps_what_it_got_when_paging_fails(tmp_path):

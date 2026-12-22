@@ -35,9 +35,9 @@ What it does:
     5. Commits, tags, and pushes
     6. Creates the GitHub release as a DRAFT with the zip attached. No
        install is offered a draft.
-    7. Waits for GitHub's checks on the tag (TAG_CHECKS: Tests, Real Home
-       Assistant, Hassfest Validation, HACS Validation; about twelve
-       minutes), saying what it is waiting for.
+    7. Waits for GitHub's checks on the tag (TAG_CHECKS: Tests, Hassfest
+       Validation, HACS Validation; about twelve minutes), saying what it
+       is waiting for.
     8. Every check green: publishes the draft (pre-release or stable, as
        asked), THEN writes the update-check manifest on the web host, THEN,
        for a stable, deploys the landing page.
@@ -1241,7 +1241,7 @@ def publish_update_manifest(version, channel):
 # The workflows a tag push starts (.github/workflows: the ones whose `push:`
 # names tags, or names neither tags nor branches). All of them must be seen
 # and pass; a new one goes here.
-TAG_CHECKS = ("Tests", "Real Home Assistant", "Hassfest Validation", "HACS Validation")
+TAG_CHECKS = ("Tests", "Hassfest Validation", "HACS Validation")
 CI_WAIT_S = 30 * 60          # the Tests check takes about twelve minutes
 CI_POLL_S = 20
 EXIT_NOT_GREEN = 4           # not released: the checks were red or did not finish
