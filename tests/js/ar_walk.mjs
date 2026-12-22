@@ -498,6 +498,11 @@ const texts = (root, re) => find(root, (n) => re.test(n.textContentValue)).map((
   const cT = Math.cos(fit.turn), sT = Math.sin(fit.turn), atStart = G.toHouse(applied.locked, 0, 1.4, 0), atMoved = G.toHouse(applied.locked, 1.0, 1.4, 0.5);
   check("the locked alignment puts the scan's own pose at the fitted place, whatever the phone does after", near([atStart[0], atStart[1]], [fit.x, fit.y], 1e-6), atStart);
   check("and the phone's later place follows the fit's turn, so the angle holds", near([atMoved[0], atMoved[1]], [fit.x + cT * 1.0 - sT * 0.5, fit.y + sT * 1.0 + cT * 0.5], 1e-6), atMoved);
+  // The person places nothing: a walk that starts on the wrong floor, with PadSpan's estimate there, still finds the floor where the walls fit.
+  const upWalk = { ...W.newWalk(MODEL, true, { x_m: 1, y_m: 1.5, floor_id: "up" }), house: scanHouse };
+  const upFit = W.scanFit(upWalk, sc);
+  check("a walk that starts on the wrong floor finds the floor where the walls fit, and goes to it", upWalk.floorId === "up" && upFit && upFit.floorId === "down" && Math.hypot(upFit.x - truth.x, upFit.y - truth.y) < 0.15 && W.scanApply(upWalk, sc, upFit).floorId === "down", upFit);
+  check("the whole floor is searched when no radius is given, from a centre that only prices distance", W.ESTIMATE_PRIOR_PER_M2 > 0 && W.ESTIMATE_PRIOR_PER_M2 <= 0.001 && upWalk.estimate && upWalk.estimate.floorId === "up", upWalk.estimate);
   check("a scan that saw half the way round or less gives the verdict narrow, and a full turn does not", W.scanApply(moved, { ...sc, cover: 0.2 }, fit).scan.verdict === "narrow" && applied.scan.verdict !== "narrow" && W.SCAN_NARROW_COVER === 0.5, [applied.scan.verdict, sc.cover]);
   check("the scan reads a cone of 20 degrees round the camera's centre: hundreds of depth readings, none beyond 10 degrees from the centre", cone0.length > 300 && cone0.every((g) => Math.atan(Math.hypot(g.a, g.b)) <= (10 * Math.PI) / 180 + 1e-9) && FITM.CONE_DEG === 20, cone0.length);
 
@@ -585,10 +590,10 @@ const texts = (root, re) => find(root, (n) => re.test(n.textContentValue)).map((
   await waitFit(root10);
   stepFrame(60000, 279 * 0.04);
   const lg = texts(root10, /scan started/)[0] || "";
-  check("with planes detected, the fit is made by the planes, and the log says how many", /scan fit by planes \(6 planes\)/.test(lg), lg);
-  check("and the place that the planes give is within 15 cm of the true one", (() => { const m = /scan fit by planes \(6 planes\) x ([\d.-]+) y ([\d.-]+)/.exec(lg); return !!m && Math.hypot(Number(m[1]) - T.x, Number(m[2]) - T.y) < 0.15; })(), lg);
+  check("with planes detected, the whole floor is searched by depth, and the planes are kept for the record", /scan fit by depth x [\d.-]+ y [\d.-]+ turn \d+° floor down/.test(lg) && /scan saved: start .* 6 planes/.test(lg), lg);
+  check("and the place that the search gives is within 15 cm of the true one", (() => { const m = /scan fit by depth x ([\d.-]+) y ([\d.-]+)/.exec(lg); return !!m && Math.hypot(Number(m[1]) - T.x, Number(m[2]) - T.y) < 0.15; })(), lg);
   const logged = sent10.find((m) => m.type === "padspan_ha/walk_scan_log");
-  check("the scan's record goes to the server with its samples, its planes, its walls and its fit", !!logged && logged.record.samples.length > 50 && logged.record.planes.length === 6 && logged.record.segs.length > 20 && logged.record.fit && logged.record.fit.method === "planes" && logged.record.start.length === 3, logged && Object.keys(logged.record));
+  check("the scan's record goes to the server with its samples, its planes, its walls and its fit", !!logged && logged.record.samples.length > 50 && logged.record.planes.length === 6 && logged.record.segs.length > 20 && logged.record.fit && logged.record.fit.method === "depth" && logged.record.floor === "down" && logged.record.start.length === 3, logged && Object.keys(logged.record));
   check("the log says that the scan was saved before the math and how long the math took", /scan saved: start .* samples, 6 planes/.test(lg) && /turn \d+° .*, \d+ ms/.test(lg), lg);
   byText(root10, "Exit AR").fire("click");
   await run;

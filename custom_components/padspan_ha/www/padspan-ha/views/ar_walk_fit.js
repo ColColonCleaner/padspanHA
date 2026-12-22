@@ -85,7 +85,7 @@ export const CONE_QUANTILE = 0.95;      // and keeps the point at this share of 
 /** The view's points inside the cone of `coneDeg` degrees (full angle) around the camera's optical axis, on a grid of `step` in
  *  normalized view coordinates (the depth map's own pixels are coarser than the default step, so none is missed). Each is
  *  {u, v, a, b, n}: the view-space direction of its ray is (a, b, -1) / n. P is the view's projection matrix. */
-export function coneGrid(P, coneDeg = CONE_DEG, step = 0.005) {
+export function coneGrid(P, coneDeg = CONE_DEG, step = 0.008) {
   const limit = Math.tan((coneDeg * Math.PI) / 360), out = [];
   for (let i = 0; i * step <= 1 + 1e-9; i++) {
     for (let j = 0; j * step <= 1 + 1e-9; j++) {
@@ -147,34 +147,33 @@ export function hitsCost(df, hits, x, y, turn) {
 }
 
 /** The place and the turn at which the hits lie best on the house's walls: the house is fitted to the tracking frame, as a rigid move
- *  on the plan, and the phone's own place is no unknown. opts: {center: [x, y] the guess, radius (m), coarse (m), camH, ceilH, k (candidates
- *  refined), prior (cost for each m squared from the guess), turn0 (the turn that the person's arrow gives), priorTurn}. Returns {x, y,
+ *  on the plan, and the phone's own place is no unknown. opts: {box: [x0, y0, x1, y1] the area searched, in the plan's metres, center: [x, y]
+ *  the point that the price of distance counts from, prior (cost for each m squared from the centre, 0 for none), coarse (m), camH,
+ *  ceilH, k (candidates refined)}. With no box, the area is the square of `radius` (default 7 m) round the centre. Returns {x, y,
  *  turn (rad), cost, inliers, n, gap} or null with fewer than 8 hits on the walls. (x, y) is where the scan's first place lies on the
  *  plan, and `turn` turns the tracking frame onto the plan. gap is the best other fit's cost less the best's, for a place at least 1 m
  *  from it: where it is small, two places explain the walls alike (a room with a twin), and the answer should not be trusted. `segs` are
  *  the house's walls at the camera's height (wallSegments). */
 export function* fitPoseSteps(segs, samples, opts) {
-  const { center, radius = 7, coarse = 0.5, camH = 1.4, ceilH = 2.45, k = 12, prior = PRIOR_PER_M2, turn0 = null, priorTurn = PRIOR_TURN } = opts;
+  const { center, radius = 7, coarse = 0.5, camH = 1.4, ceilH = 2.45, k = 12, prior = PRIOR_PER_M2 } = opts;
+  const box = opts.box || [center[0] - radius, center[1] - radius, center[0] + radius, center[1] + radius];
   const hits = wallHits(samples || [], camH, ceilH);
   if (hits.length < 8) return null;
   const df = opts.df || distanceGrid(segs, 0.05, 1.0);
-  // The score is the cost, and a small price for the distance from the guess: where two places explain the walls alike, the one
-  // nearer the guess is the more likely, and the fit never refuses a place for want of a good enough match. With `turn0`, the turn
-  // that the person's arrow gives, the score also holds a small price for the angle from it: where the walls in view fit two turns
-  // alike (a scan that saw only a part of the way round), the turn nearer the arrow is the more likely.
-  const turnPrice = (turn) => (turn0 === null ? 0 : priorTurn * (angleBetween(turn, turn0) / Math.PI) ** 2);
-  const score = (cost, x, y, turn = turn0 === null ? 0 : turn0) => cost + prior * ((x - center[0]) ** 2 + (y - center[1]) ** 2) + turnPrice(turn);
+  // The score is the cost, and a small price for the distance from the centre: where two places explain the walls alike, the one
+  // nearer the centre is the more likely, and the fit never refuses a place for want of a good enough match.
+  const score = (cost, x, y) => cost + prior * ((x - center[0]) ** 2 + (y - center[1]) ** 2);
   const cands = [];
   const turns = 60;
-  for (let x = center[0] - radius; x <= center[0] + radius + 1e-9; x += coarse) {
-    for (let y = center[1] - radius; y <= center[1] + radius + 1e-9; y += coarse) {
+  for (let x = box[0]; x <= box[2] + 1e-9; x += coarse) {
+    for (let y = box[1]; y <= box[3] + 1e-9; y += coarse) {
       if (distanceAt(df, x, y) < 0.2) continue;              // inside a wall
       let best = null;
       for (let i = 0; i < turns; i++) {
-        const turn = (i * TAU) / turns, r = hitsCost(df, hits, x, y, turn), priced = r.cost + turnPrice(turn);
-        if (!best || priced < best.priced) best = { x, y, turn, ...r, priced };
+        const turn = (i * TAU) / turns, r = hitsCost(df, hits, x, y, turn);
+        if (!best || r.cost < best.cost) best = { x, y, turn, ...r };
       }
-      best.score = score(best.cost, x, y, best.turn);
+      best.score = score(best.cost, x, y);
       cands.push(best);
       yield;                                                // a pause point: a driver that keeps the page responsive may wait here
     }
@@ -200,7 +199,7 @@ export function* fitPoseSteps(segs, samples, opts) {
           yield;
           const x = cur.x + ix * stepM, y = cur.y + iy * stepM, turn = cur.turn + it * stepT;
           if (distanceAt(df, x, y) < 0.2) continue;
-          const r = hitsCost(df, hits, x, y, turn), s = score(r.cost, x, y, turn);
+          const r = hitsCost(df, hits, x, y, turn), s = score(r.cost, x, y);
           if (s < cur.score - 1e-9) { cur = { x, y, turn, ...r, score: s }; improved = true; }
         }
       }
@@ -234,27 +233,12 @@ export async function drainAsync(gen, pause, budgetMs = 8, now = () => Date.now(
 }
 export const fitPose = (segs, samples, opts) => drain(fitPoseSteps(segs, samples, opts));
 export const PRIOR_PER_M2 = 0.0004;    // the price of a metre squared from the guess, in the cost's units (m squared of residual)
-export const PRIOR_TURN = 0.002;       // the price of a turn that is half a circle from the person's arrow, in the same units. Walls that fit one turn better than another by more than this decide, so the arrow only breaks a tie.
 
-/** The angle between two turns, 0 to pi. */
-export function angleBetween(a, b) {
-  const d = Math.abs((((a - b) % TAU) + TAU) % TAU);
-  return d > Math.PI ? TAU - d : d;
-}
-
-/** The turn that the person's arrow gives: the arrow points along the plan at `headingDeg` (0 is +x, 90 is down the plan), and the
- *  camera looked along `fwd` = [x, z] in the camera's frame. A tracking direction at the angle atan2(z, x) lies on the plan at that
- *  angle plus the turn, so the turn is the heading less the camera's angle. Null where the camera's view had no horizontal part. */
-export function turnFromHeading(headingDeg, fwd) {
-  if (!fwd || !(Math.hypot(fwd[0], fwd[1]) > 1e-3) || typeof headingDeg !== "number") return null;
-  return ((((headingDeg * Math.PI) / 180 - Math.atan2(fwd[1], fwd[0])) % TAU) + TAU) % TAU;
-}
-
-/** The horizontal part [x, z] of the direction that the first samples of a scan looked along, or null. */
-export function startForward(samples, n = 12) {
-  let x = 0, z = 0;
-  for (const s of samples.slice(0, n)) { x += s.dir[0]; z += s.dir[2]; }
-  return Math.hypot(x, z) > 1e-3 ? [x, z] : null;
+/** The box [x0, y0, x1, y1] that holds the segments [x1, y1, x2, y2, ...], in the plan's metres. */
+export function boxOf(segs) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (let i = 0; i + 1 < segs.length; i += 2) { x0 = Math.min(x0, segs[i]); x1 = Math.max(x1, segs[i]); y0 = Math.min(y0, segs[i + 1]); y1 = Math.max(y1, segs[i + 1]); }
+  return [x0, y0, x1, y1];
 }
 
 /** The point cloud that the depth samples make: each sample is a point on a ray from the camera at `origin` ([x, y, z] in the

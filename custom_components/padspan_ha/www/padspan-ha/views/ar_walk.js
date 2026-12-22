@@ -74,29 +74,39 @@ export function thinSamples(samples, max = FIT_MAX_SAMPLES) {
   return out;
 }
 
-/** The fit of a finished scan for the walk w, or null. The walls are the house's at the camera's height, and the guess is the marker.
- *  It is written as steps with pause points: a driver that waits at them keeps the page's frames running during the math. */
-/** scanFit as steps with pause points: a driver that waits at them keeps the page's frames running during the math. */
-export function* scanFitSteps(w, scan, radius = 7, planes = null) {
+export const ESTIMATE_PRIOR_PER_M2 = 0.0002;   // PadSpan's own estimate of the phone is only a weak price for distance: its error is metres, and a fit that is better by more than this price at 5 m wins
+
+/** The fit of a finished scan for the walk w, or null: the place and the turn at which the depth points lie on the house's walls, on
+ *  the floor where they lie best. The person places nothing. Each floor of the house is tried, at the camera's height over its base, and
+ *  the whole floor is searched, unless `radius` limits it to the square round PadSpan's estimate of the phone (w.estimate). Where the
+ *  depth readings are too few, the session's detected planes are used on the walk's floor. It is written as steps with pause points: a
+ *  driver that waits at them keeps the page's frames running during the math. */
+export function* scanFitSteps(w, scan, radius = null, planes = null) {
   if (!w.house || !w.house.pos) return null;
-  const zBase = typeof w.elev[w.floorId] === "number" ? w.elev[w.floorId] : 0;
   const camH = w.floorKnown && scan.start ? scan.start[1] : PHONE_FALLBACK_M;
-  const segs = FIT.wallSegments(w.house.pos, zBase + camH), center = [w.marker.x, w.marker.y];
-  // The session's detected planes come first: they are the walls as the session's surface tools give them, and they ignore the noise of
-  // single depth readings and the furniture that is no plane. Where there are too few, the depth readings are used.
-  if (planes && planes.length && scan.start) {
-    const rel = planes.map((p) => ({ ...p, a: [p.a[0] - scan.start[0], p.a[1] - scan.start[2]], b: [p.b[0] - scan.start[0], p.b[1] - scan.start[2]] }));
-    const byPlanes = yield* FIT.fitPlanesSteps(segs, rel, { center, radius });
-    if (byPlanes) return { ...byPlanes, method: "planes", planes: planes.length };
+  const floors = w.floors && w.floors.length ? w.floors : [{ id: w.floorId, base: typeof w.elev[w.floorId] === "number" ? w.elev[w.floorId] : 0 }];
+  const samples = thinSamples(scan.samples);
+  let best = null;
+  for (const f of floors) {
+    const segs = FIT.wallSegments(w.house.pos, (typeof f.base === "number" ? f.base : 0) + camH);
+    if (!segs.length) continue;
+    const box = FIT.boxOf(segs), est = w.estimate && w.estimate.floorId === f.id ? [w.estimate.x, w.estimate.y] : null;
+    const area = est && radius ? [Math.max(box[0], est[0] - radius), Math.max(box[1], est[1] - radius), Math.min(box[2], est[0] + radius), Math.min(box[3], est[1] + radius)] : box;
+    const byDepth = yield* FIT.fitPoseSteps(segs, samples, { center: est || [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2], box: area, prior: est ? ESTIMATE_PRIOR_PER_M2 : 0, coarse: 0.5, camH, ceilH: BAND_ABOVE_M });
+    if (byDepth && (!best || byDepth.cost < best.cost)) best = { ...byDepth, method: "depth", floorId: f.id };
   }
-  if (scan.samples.length < 8) return null;
-  // The arrow of the marker is the person's own word for the way the phone faced, and it gives a turn that breaks a tie between two
-  // turns that the walls in view fit alike.
-  const turn0 = FIT.turnFromHeading(w.marker.deg, FIT.startForward(scan.samples));
-  const byDepth = yield* FIT.fitPoseSteps(segs, thinSamples(scan.samples), { center, radius, coarse: 0.5, camH, ceilH: BAND_ABOVE_M, turn0 });
-  return byDepth ? { ...byDepth, method: "depth" } : null;
+  if (best) return best;
+  // Too few depth readings: the session's detected planes are the walls, on the walk's floor.
+  if (planes && planes.length && scan.start) {
+    const zBase = typeof w.elev[w.floorId] === "number" ? w.elev[w.floorId] : 0, segs = FIT.wallSegments(w.house.pos, zBase + camH);
+    if (!segs.length) return null;
+    const box = FIT.boxOf(segs), rel = planes.map((p) => ({ ...p, a: [p.a[0] - scan.start[0], p.a[1] - scan.start[2]], b: [p.b[0] - scan.start[0], p.b[1] - scan.start[2]] }));
+    const byPlanes = yield* FIT.fitPlanesSteps(segs, rel, { center: [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2], radius: Math.max(box[2] - box[0], box[3] - box[1]) / 2, prior: 0 });
+    if (byPlanes) return { ...byPlanes, method: "planes", planes: planes.length, floorId: w.floorId };
+  }
+  return null;
 }
-export const scanFit = (w, scan, radius = 7, planes = null) => FIT.drain(scanFitSteps(w, scan, radius, planes));
+export const scanFit = (w, scan, radius = null, planes = null) => FIT.drain(scanFitSteps(w, scan, radius, planes));
 /** scanFit that waits between slices of work, so that the camera's frames go on during the math. */
 export const scanFitAsync = (w, scan, radius, planes, pause) => FIT.drainAsync(scanFitSteps(w, scan, radius, planes), pause);
 
@@ -107,7 +117,8 @@ export const scanFitAsync = (w, scan, radius, planes, pause) => FIT.drainAsync(s
 export function scanApply(w, scan, fit) {
   const failed = { ...w, scan: { ...idleScan(), state: "failed", n: scan.n, cover: scan.cover, moved: scan.moved } };
   if (!fit || !scan.start) return failed;
-  const zBase = typeof w.elev[w.floorId] === "number" ? w.elev[w.floorId] : 0;
+  // The fit says on which floor the walls fit best, and the walk goes to that floor.
+  const floorId = fit.floorId || w.floorId, zBase = typeof w.elev[floorId] === "number" ? w.elev[floorId] : 0;
   const floorY = w.floorKnown ? 0 : scan.start[1] - PHONE_FALLBACK_M;
   const c = Math.cos(fit.turn), s = Math.sin(fit.turn), L = 1.5, sx = scan.start[0], sz = scan.start[2];
   let al = null;
@@ -115,7 +126,7 @@ export function scanApply(w, scan, fit) {
   // The best fit is always used: the walk never refuses a place for want of a good enough match. The house shows from now on, so that
   // the person can see how it lies on the real walls.
   const marker = w.pose && w.pose.fwd ? FIT.markerFromFit(fit, w.pose.fwd) : w.marker;
-  return { ...w, phase: "aligned", locked: al, dx: 0, dy: 0, deg: 0, error: "", marker, estimated: false, showHouse: true, panel: "plan", cloud: null,
+  return { ...w, floorId, phase: "aligned", locked: al, dx: 0, dy: 0, deg: 0, error: "", marker, estimated: false, showHouse: true, panel: "plan", cloud: null,
     scan: { state: "done", n: scan.n, cover: scan.cover, verdict: scan.cover < SCAN_NARROW_COVER ? "narrow" : FIT.verdictOf(fit), moved: scan.moved, inliers: fit.inliers, total: fit.n } };
 }
 
@@ -127,7 +138,7 @@ export function scanRecord(w, scan, fit, planes) {
   const camH = w.floorKnown && scan.start ? scan.start[1] : PHONE_FALLBACK_M;
   const segs = w.house && w.house.pos ? Array.from(FIT.wallSegments(w.house.pos, zBase + camH), r3) : [];
   return {
-    version: 1, floor: w.floorId, floor_known: !!w.floorKnown, floor_base: zBase, cam_h: r3(camH), guess: [r3(w.marker.x), r3(w.marker.y)], heading: r3(w.marker.deg),
+    version: 1, floor: w.floorId, floor_known: !!w.floorKnown, floor_base: zBase, cam_h: r3(camH), estimate: w.estimate ? [r3(w.estimate.x), r3(w.estimate.y), w.estimate.floorId] : null,
     start: (scan.start || []).map(r4), cover: r3(scan.cover || 0), moved: !!scan.moved,
     samples: (scan.samples || []).map((s) => [...s.dir.map(r4), r4(s.scale), r4(s.depth), ...(s.off || [0, 0, 0]).map(r4)]),
     planes: (planes || []).map((p) => ({ a: p.a.map(r4), b: p.b.map(r4), len: r4(p.len), angle: r4(p.angle), y0: r4(p.y0), y1: r4(p.y1) })),
@@ -226,6 +237,7 @@ export function newWalk(model, floorKnown = true, estimate = null) {
   const floorId = onFloor || (start ? start.id : "");
   const mid = est && onFloor ? [est.x_m, est.y_m] : middleOf(rooms, floorId) || [0, 0];
   return { rooms, elev, floors, floorId, floorKnown, phase: "place", marker: { x: mid[0], y: mid[1], deg: START_HEADING_DEG },
+    estimate: est && onFloor ? { x: est.x_m, y: est.y_m, floorId: est.floor_id } : null,
     estimated: !!(est && onFloor), locked: null, dx: 0, dy: 0, deg: 0, pose: null, tracking: "none", opacity: 0.85, step: "fine",
     panel: "plan", error: "", house: null, showHouse: false, debug: false };
 }
@@ -744,9 +756,9 @@ export async function startArWalk(env) {
     later(async () => {
       let fit = null;
       const t0 = Date.now();
-      try { fit = await scanFitAsync(w, saved, 7, planesSaved, pause); } catch (e) { log(`scan fit threw: ${(e && e.message) || e}`); }
+      try { fit = await scanFitAsync(w, saved, null, planesSaved, pause); } catch (e) { log(`scan fit threw: ${(e && e.message) || e}`); }
       if (done) return;
-      log(fit ? `scan fit by ${fit.method}${fit.planes ? ` (${fit.planes} planes)` : ""} x ${fit.x.toFixed(2)} y ${fit.y.toFixed(2)} turn ${((fit.turn * 180) / Math.PI).toFixed(0)}° ${fit.inliers}/${fit.n} inliers, gap ${Number.isFinite(fit.gap) ? fit.gap.toFixed(4) : "none"}, ${Date.now() - t0} ms` : "scan fit: none");
+      log(fit ? `scan fit by ${fit.method}${fit.planes ? ` (${fit.planes} planes)` : ""} x ${fit.x.toFixed(2)} y ${fit.y.toFixed(2)} turn ${((fit.turn * 180) / Math.PI).toFixed(0)}° floor ${fit.floorId} ${fit.inliers}/${fit.n} inliers, gap ${Number.isFinite(fit.gap) ? fit.gap.toFixed(4) : "none"}, ${Date.now() - t0} ms` : "scan fit: none");
       w = scanApply(w, saved, fit);
       scan = { samples: [], ...w.scan };
       // The record of the scan goes to the server, so that a scan that placed the house wrong can be replayed there. It is best effort.

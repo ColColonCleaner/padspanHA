@@ -169,36 +169,20 @@ const senseAll = (pos, tr, vs, o) => vs.flatMap((v) => F.samplesFrom(v, sense(po
   check("from one look only, the place can slide along a wall, and the gap says that the answer is not sure", one && one.gap < 1e-3, one);
 }
 {
-  // The person's arrow gives a turn, and it breaks a tie that the walls in view leave.
-  const deg = (r) => (r * 180) / Math.PI;
-  check("the angle between two turns is the short way round", near(F.angleBetween(0.1, 2 * Math.PI - 0.1), 0.2, 1e-9) && near(F.angleBetween(0, Math.PI), Math.PI, 1e-9) && near(F.angleBetween(3, 3), 0));
-  check("a camera that looks along -z, with the arrow up the plan (270 degrees), is a turn of 0", near(F.angleBetween(F.turnFromHeading(270, [0, -1]), 0), 0, 1e-6), F.turnFromHeading(270, [0, -1]));
-  check("a camera that looks along +x, with the arrow down the plan (90 degrees), is a turn of 90 degrees", near(deg(F.turnFromHeading(90, [1, 0])), 90, 1e-6), F.turnFromHeading(90, [1, 0]));
-  check("the turn of an arrow puts the camera's forward along that arrow on the plan", (() => {
-    const fwd = [0.6, -0.8], turn = F.turnFromHeading(200, fwd), c = Math.cos(turn), s = Math.sin(turn);
-    const px = c * fwd[0] - s * fwd[1], py = s * fwd[0] + c * fwd[1];
-    return near(((deg(Math.atan2(py, px)) % 360) + 360) % 360, 200, 1e-6);
-  })());
-  check("no heading, or a camera that looks straight up, gives no turn", F.turnFromHeading(undefined, [0, -1]) === null && F.turnFromHeading(90, [0, 0]) === null && F.turnFromHeading(90, null) === null);
-  check("the forward of a scan is the mean horizontal direction of its first samples", (() => { const f = F.startForward([{ dir: [0, 0.1, -1] }, { dir: [0.2, 0, -1] }]); return near(f[0], 0.2) && near(f[1], -2); })() && F.startForward([]) === null);
-  // A square room, the phone at its middle, and every ray level and straight ahead: the walls fit every turn that keeps the hit on a wall.
+  // The person places nothing: the whole box of the walls is searched, from a centre that only prices distance.
   const sq = F.wallSegments(house(() => room(0, 0, 4, 4)), 1.4);
+  check("the box of the segments is their extent", (() => { const b = F.boxOf(F.wallSegments(house(() => room(0, 0, 6, 3)), 1.4)); return b[0] === 0 && b[1] === 0 && b[2] === 6 && b[3] === 3; })());
+  // A square room, the phone at its middle, and every ray level and straight ahead: the walls fit every turn that keeps the hit on a wall.
   const flat = Array.from({ length: 24 }, () => ({ dir: [0, 0, -1], scale: 1, depth: 2, off: [0, 0, 0] }));
-  const opts = { center: [2, 2], radius: 0.5, coarse: 0.5, camH: 1.4, ceilH: 2.45 };
-  const quarter = Math.PI / 2;
-  const free = F.fitPose(sq, flat, opts);
-  check("walls that fit every turn alike give a cost of 0 at the place", free && near(free.cost, 0, 1e-6) && Math.hypot(free.x - 2, free.y - 2) < 0.1, free);
-  for (const k of [0, 1, 2, 3]) {
-    const turn0 = k * quarter + 0.3, got = F.fitPose(sq, flat, { ...opts, turn0 });
-    check(`with an arrow ${deg(turn0).toFixed(0)} degrees round, the turn goes to the arrow`, got && F.angleBetween(got.turn, turn0) < 0.2 && near(got.cost, 0, 1e-3), got);
-  }
-  // Walls that decide the turn win over a wrong arrow.
-  const wide = house(() => room(0, 0, 6, 3));
-  const wsegs = F.wallSegments(wide, 1.4), around = { x: 1.5, y: 1.5, turn: 0.4, camH: 1.4 };
+  const free = F.fitPose(sq, flat, { center: [2, 2], box: F.boxOf(sq), coarse: 0.5, camH: 1.4, ceilH: 2.45 });
+  check("walls that fit every turn alike give a cost of 0, at the place nearest the centre that the price of distance names", free && near(free.cost, 0, 1e-6) && Math.hypot(free.x - 2, free.y - 2) < 0.1, free);
+  const wide = house(() => stubbed(0, 0, 6, 3));   // a stub of a partition tells the room's two halves apart
+  const wsegs = F.wallSegments(wide, 1.4), around = { x: 5.0, y: 1.0, turn: 0.4, camH: 1.4 };
   const ring = Array.from({ length: 24 }, (_, k) => ({ projectionMatrix: proj(1.0, 9 / 16), orientation: yawPitch((k * 2 * Math.PI) / 24, 0) }));
   const full = ring.flatMap((v) => F.samplesFrom(v, sense(wide, around, v, [{ u: 0.5, v: 0.5 }])));
-  const wrongArrow = F.fitPose(wsegs, full, { center: [1.5, 1.5], radius: 0.5, coarse: 0.5, camH: 1.4, ceilH: 2.45, turn0: around.turn + Math.PI });
-  check("a full turn of walls decides the turn, and an arrow half a circle off does not change it", full.length >= 20 && wrongArrow && F.angleBetween(wrongArrow.turn, around.turn) < 0.2 && Math.hypot(wrongArrow.x - around.x, wrongArrow.y - around.y) < 0.1, wrongArrow);
+  const searched = F.fitPose(wsegs, full, { center: [1, 2], box: F.boxOf(wsegs), prior: 0, coarse: 0.5, camH: 1.4, ceilH: 2.45 });
+  const dTurn = searched && Math.abs((((searched.turn - around.turn + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) - Math.PI);
+  check("with no price of distance, a full turn of walls finds a place 4 m from the centre of the box, with its turn", full.length >= 20 && searched && Math.hypot(searched.x - around.x, searched.y - around.y) < 0.15 && dTurn < 0.1, searched);
 }
 {
   const truth2 = { x: 8.0, y: 2.0, turn: 3.9, camH: 1.4 };
