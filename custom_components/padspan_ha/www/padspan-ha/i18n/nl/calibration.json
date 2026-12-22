@@ -623,6 +623,6 @@
 "Hold the phone level, so that the rays hit the walls and not the floor or the ceiling.": "Houd de telefoon waterpas, zodat de stralen de muren raken en niet de vloer of het plafond.",
 "Green rays: keep them on the walls, not on furniture.": "Groene stralen: houd ze op de muren, niet op meubels.",
 "The scan found no place. Try again from the middle of a room.": "Het zoeken vond geen plek. Probeer opnieuw vanuit het midden van een kamer.",
-"The most likely place is set. Another place fits about as well, so check the house against the real walls.": "De meest waarschijnlijke plek is ingesteld. Een andere plek past bijna even goed, controleer het huis dus tegen de echte muren.",
-"The most likely place is set. Check that the house lies on the real walls, then press Lock.": "De meest waarschijnlijke plek is ingesteld. Controleer of het huis op de echte muren ligt en tik dan op Vastzetten."
+"The phone is placed and locked at the most likely place, but another place fits about as well. Check the house against the real walls. If it does not lie on them, press Place again.": "De telefoon is geplaatst en vastgezet op de meest waarschijnlijke plek, maar een andere plek past bijna even goed. Controleer het huis tegen de echte muren. Ligt het er niet op, tik dan op Opnieuw plaatsen.",
+"The phone is placed and locked at the most likely place. Check that the house lies on the real walls. If it does not, press Place again.": "De telefoon is geplaatst en vastgezet op de meest waarschijnlijke plek. Controleer of het huis op de echte muren ligt. Zo niet, tik dan op Opnieuw plaatsen."
 }

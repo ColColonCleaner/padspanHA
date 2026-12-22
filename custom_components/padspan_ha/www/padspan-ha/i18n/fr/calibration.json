@@ -623,6 +623,6 @@
 "Hold the phone level, so that the rays hit the walls and not the floor or the ceiling.": "Tenez le téléphone à l'horizontale, pour que les rayons touchent les murs et non le sol ou le plafond.",
 "Green rays: keep them on the walls, not on furniture.": "Rayons verts : gardez-les sur les murs, pas sur les meubles.",
 "The scan found no place. Try again from the middle of a room.": "La recherche n'a trouvé aucune position. Réessayez depuis le milieu d'une pièce.",
-"The most likely place is set. Another place fits about as well, so check the house against the real walls.": "La position la plus probable est réglée. Une autre position convient presque aussi bien, vérifiez donc la maison contre les vrais murs.",
-"The most likely place is set. Check that the house lies on the real walls, then press Lock.": "La position la plus probable est réglée. Vérifiez que la maison coïncide avec les vrais murs, puis touchez Verrouiller."
+"The phone is placed and locked at the most likely place, but another place fits about as well. Check the house against the real walls. If it does not lie on them, press Place again.": "Le téléphone est placé et verrouillé à la position la plus probable, mais une autre position convient presque aussi bien. Vérifiez la maison contre les vrais murs. Si elle n'y coïncide pas, touchez Replacer.",
+"The phone is placed and locked at the most likely place. Check that the house lies on the real walls. If it does not, press Place again.": "Le téléphone est placé et verrouillé à la position la plus probable. Vérifiez que la maison coïncide avec les vrais murs. Sinon, touchez Replacer."
 }

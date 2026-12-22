@@ -18,10 +18,10 @@ const R = await import(`./ar_walk_record.js${new URL(import.meta.url).search}`);
 const FIT = await import(`./ar_walk_fit.js${new URL(import.meta.url).search}`);
 
 // ── the scan: the phone finds its own place from the walls that its depth sensor sees ──
-export const SCAN_POINTS = [0.2, 0.35, 0.5, 0.65, 0.8].flatMap((u) => [0.3, 0.5, 0.7].map((v) => ({ u, v })));   // the depth map's points read each time
+export const SCAN_POINTS = [0.4, 0.5, 0.6].map((u) => ({ u, v: 0.5 }));   // the depth map's points read each time: a short row at the middle of the view, so that the person can keep each ray off the furniture
 export const SCAN_EVERY_MS = 200;
 export const SCAN_DONE_COVER = 0.95;    // the scan ends by itself when this much of the way round is covered (23 of 24 bins, which a full turn of the person gives) ...
-export const SCAN_MIN_SAMPLES = 150;    // ... with at least this many samples
+export const SCAN_MIN_SAMPLES = 90;   // ... with at least this many samples
 export const SCAN_MAX_MS = 30000;       // and it gives up after this long
 export const SCAN_MAX_SAMPLES = 3000;
 export const SCAN_MOVED_M = 0.7;        // the phone moved this far from where the scan began: the place is less sure
@@ -77,13 +77,22 @@ export function scanFit(w, scan, radius = 7, planes = null) {
   return byDepth ? { ...byDepth, method: "depth" } : null;
 }
 
-/** The walk after a scan's fit: the marker where the fit puts the phone, facing the way the camera looks now, and the scan done
- *  with its verdict, or failed where there is no fit. */
+/** The walk after a scan's fit: the alignment is locked at once, from the pose that the scan was made at, and the scan is done with its
+ *  verdict, or failed where there is no fit. The fit gives the place on the plan of the camera at the scan's start (scan.start, in the
+ *  tracking frame) and the turn of the camera's frame onto the plan. That is the whole alignment, so it holds whatever the phone does
+ *  after the scan, and no later pose can lose the place or the angle. */
 export function scanApply(w, scan, fit) {
-  if (!fit || !w.pose || !w.pose.fwd) return { ...w, scan: { ...idleScan(), state: "failed", n: scan.n, cover: scan.cover, moved: scan.moved } };
+  const failed = { ...w, scan: { ...idleScan(), state: "failed", n: scan.n, cover: scan.cover, moved: scan.moved } };
+  if (!fit || !scan.start) return failed;
+  const zBase = typeof w.elev[w.floorId] === "number" ? w.elev[w.floorId] : 0;
+  const floorY = w.floorKnown ? 0 : scan.start[1] - PHONE_FALLBACK_M;
+  const c = Math.cos(fit.turn), s = Math.sin(fit.turn), L = 1.5, sx = scan.start[0], sz = scan.start[2];
+  let al = null;
+  try { al = G.alignFromPins([sx, sz], [fit.x, fit.y], [sx + L, sz], [fit.x + L * c, fit.y + L * s], zBase, floorY); } catch (_e) { return failed; }
   // The best fit is always used: the walk never refuses a place for want of a good enough match. The house shows from now on, so that
   // the person can see how it lies on the real walls.
-  return { ...w, marker: FIT.markerFromFit(fit, w.pose.fwd), estimated: false, showHouse: true, cloud: scan.cloud || null,
+  const marker = w.pose && w.pose.fwd ? FIT.markerFromFit(fit, w.pose.fwd) : w.marker;
+  return { ...w, phase: "aligned", locked: al, dx: 0, dy: 0, deg: 0, error: "", marker, estimated: false, showHouse: true, panel: "none", cloud: null,
     scan: { state: "done", n: scan.n, cover: scan.cover, verdict: FIT.verdictOf(fit), moved: scan.moved, inliers: fit.inliers, total: fit.n } };
 }
 
@@ -255,7 +264,7 @@ export function lockWalk(w) {
 export function placeAgain(w) {
   const h = here(w), hd = headingOnPlan(w);
   const marker = h ? { x: h[0], y: h[1], deg: hd ? ((Math.atan2(hd[1], hd[0]) * 180) / Math.PI + 360) % 360 : w.marker.deg } : w.marker;
-  return { ...w, phase: "place", locked: null, dx: 0, dy: 0, deg: 0, marker, error: "" };
+  return { ...w, phase: "place", locked: null, dx: 0, dy: 0, deg: 0, marker, error: "", scan: idleScan() };
 }
 
 /** The camera in the house's metres: [x, y, z], or null before the alignment or without a pose. */
@@ -477,7 +486,8 @@ export function buildHud(doc, h) {
     btnDebug.style.borderColor = w.debug ? GREEN : "rgba(255,255,255,.5)";
     btnHouse.textContent = w.showHouse ? t("Hide house") : t("Show house");
     const sc = w.scan || idleScan(), scanOn = !!w.depthOn && w.phase === "place";
-    scanText.style.display = scanBar.style.display = scanOn ? "" : "none";
+    scanBar.style.display = scanOn ? "" : "none";
+    scanText.style.display = scanOn || (!!w.depthOn && w.phase === "aligned" && sc.state === "done") ? "" : "none";
     bScan.style.display = sc.state === "scanning" ? "none" : "";
     bScanDone.style.display = bScanCancel.style.display = sc.state === "scanning" ? "" : "none";
     bScan.disabled = w.tracking !== "ok" || sc.state === "fitting";
@@ -486,8 +496,8 @@ export function buildHud(doc, h) {
       + (tilted ? " " + t("Hold the phone level, so that the rays hit the walls and not the floor or the ceiling.") : " " + t("Green rays: keep them on the walls, not on furniture."))
       : sc.state === "fitting" ? t("Working out the place…")
         : sc.state === "failed" ? t("The scan found no place. Try again from the middle of a room.")
-          : sc.state === "done" ? (sc.verdict === "unsure" ? t("The most likely place is set. Another place fits about as well, so check the house against the real walls.")
-            : t("The most likely place is set. Check that the house lies on the real walls, then press Lock.")) + (sc.moved ? " " + t("The phone moved during the scan, so the place is less sure.") : "")
+          : sc.state === "done" ? (sc.verdict === "unsure" ? t("The phone is placed and locked at the most likely place, but another place fits about as well. Check the house against the real walls. If it does not lie on them, press Place again.")
+            : t("The phone is placed and locked at the most likely place. Check that the house lies on the real walls. If it does not, press Place again.")) + (sc.moved ? " " + t("The phone moved during the scan, so the place is less sure.") : "")
             : "";
     const rec = w.rec || null, rs = rec ? rec.state : "";
     btnLock.textContent = w.phase === "place" ? t("Lock") : t("Place again");
