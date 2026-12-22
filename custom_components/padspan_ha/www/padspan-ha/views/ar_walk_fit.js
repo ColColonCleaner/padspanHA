@@ -45,6 +45,53 @@ export function wallSegments(pos, zc) {
   return Float32Array.from(out);
 }
 
+export const RAYS = 120;                 // the azimuths of a range map, 3 degrees apart
+
+/** The walls in a grid of square cells (cell metres), each cell holding the segments whose box touches it, so that a ray looks at the
+ *  few walls along its way and not at every wall of the house. */
+export function buildIndex(segs, cell = 1) {
+  const grid = new Map();
+  for (let s = 0, n = 0; s + 3 < segs.length; s += 4, n++) {
+    const x0 = Math.floor(Math.min(segs[s], segs[s + 2]) / cell), x1 = Math.floor(Math.max(segs[s], segs[s + 2]) / cell);
+    const y0 = Math.floor(Math.min(segs[s + 1], segs[s + 3]) / cell), y1 = Math.floor(Math.max(segs[s + 1], segs[s + 3]) / cell);
+    for (let i = x0; i <= x1; i++) for (let j = y0; j <= y1; j++) { const key = `${i},${j}`; (grid.get(key) || grid.set(key, []).get(key)).push(n); }
+  }
+  return { segs, cell, grid, stamp: new Int32Array(segs.length / 4), tick: 0 };
+}
+
+/** The distance from (x, y) along each of RAYS azimuths (azimuth k is atan2(dy, dx) = k * TAU / RAYS) to the nearest wall of the index,
+ *  or Infinity. The ray walks from cell to cell until a wall is nearer than the next cell. */
+export function rangeMapIndexed(idx, x, y, rays = RAYS, maxRange = 40) {
+  const { segs, cell, grid, stamp } = idx, out = new Float32Array(rays).fill(Infinity);
+  for (let k = 0; k < rays; k++) {
+    const a = (k * TAU) / rays, dx = Math.cos(a), dy = Math.sin(a);
+    let ci = Math.floor(x / cell), cj = Math.floor(y / cell), best = Infinity;
+    const stepI = dx > 0 ? 1 : -1, stepJ = dy > 0 ? 1 : -1;
+    const tDeltaX = Math.abs(dx) > 1e-12 ? Math.abs(cell / dx) : Infinity, tDeltaY = Math.abs(dy) > 1e-12 ? Math.abs(cell / dy) : Infinity;
+    let tMaxX = Math.abs(dx) > 1e-12 ? ((dx > 0 ? (ci + 1) * cell - x : x - ci * cell) / Math.abs(dx)) : Infinity;
+    let tMaxY = Math.abs(dy) > 1e-12 ? ((dy > 0 ? (cj + 1) * cell - y : y - cj * cell) / Math.abs(dy)) : Infinity;
+    idx.tick += 1;
+    for (let guard = 0; guard < 400; guard++) {
+      const list = grid.get(`${ci},${cj}`);
+      if (list) {
+        for (const n of list) {
+          if (stamp[n] === idx.tick) continue;
+          stamp[n] = idx.tick;
+          const s = 4 * n, ex = segs[s + 2] - segs[s], ey = segs[s + 3] - segs[s + 1], den = dx * ey - dy * ex;
+          if (Math.abs(den) < 1e-9) continue;
+          const qx = segs[s] - x, qy = segs[s + 1] - y, t = (qx * ey - qy * ex) / den, u = (qx * dy - qy * dx) / den;
+          if (t > 1e-4 && u >= 0 && u <= 1 && t < best) best = t;
+        }
+      }
+      const next = Math.min(tMaxX, tMaxY);
+      if (best <= next || next > maxRange) break;
+      if (tMaxX < tMaxY) { ci += stepI; tMaxX += tDeltaX; } else { cj += stepJ; tMaxY += tDeltaY; }
+    }
+    out[k] = best;
+  }
+  return out;
+}
+
 /** Depth samples from a view: one for each normalized view point (u, v), top left origin, with the depth that the sensor gave.
  *  view: {projectionMatrix, orientation {x, y, z, w}}. Gives {dir: [x, y, z] the unit direction in the camera's frame, scale: the
  *  depth over the ray's length, depth}. Points with no depth, or one outside MIN..MAX, are left out. */
@@ -73,8 +120,9 @@ export function wallHits(samples, camH, ceilH, margin = 0.3) {
     const len = sm.depth / sm.scale, off = sm.off || [0, 0, 0], flat = Math.hypot(sm.dir[0], sm.dir[2]);
     const height = camH + off[1] + sm.dir[1] * len;
     if (height < margin || height > ceilH - margin || flat < 0.1) continue;
-    // The point, and the unit direction of its ray on the plan: a point short of its wall has the wall ahead of it along the ray.
-    out.push([off[0] + sm.dir[0] * len, off[2] + sm.dir[2] * len, sm.dir[0] / flat, sm.dir[2] / flat]);
+    // The point, the unit direction of its ray on the plan (a point short of its wall has the wall ahead of it along the ray), and the
+    // place of the camera that read it, in the same frame: the camera sees the point only if the ray between them crosses no wall.
+    out.push([off[0] + sm.dir[0] * len, off[2] + sm.dir[2] * len, sm.dir[0] / flat, sm.dir[2] / flat, off[0], off[2]]);
   }
   return out;
 }
@@ -104,13 +152,27 @@ export const BEYOND_SLACK_M = 0.05;      // a point past its wall by under this 
  *  (x, y) on the plan, and the tracking frame is turned by `turn` radians onto the plan. A depth sample lies inside the space, and
  *  short of its wall where furniture, a person or a poor reading stops the ray. So a point short of its wall costs little
  *  (SHORT_WEIGHT, capped at the grid's reach), and a point past its wall costs its distance squared (BEYOND_WEIGHT, capped at HUBER_M).
- *  The wall that a point is short of lies ahead of it along its ray. */
-export function hitsCost(df, hits, x, y, turn) {
+ *  The wall that a point is short of lies ahead of it along its ray.
+ *
+ *  A camera cannot see through a wall. With `map`, the range map of the place (rangeMapIndexed), a point that lies farther from the place
+ *  than the first wall along its direction, by more than a margin that grows with the distance, is a hidden point: the ray that read it
+ *  would have crossed that wall. Each hidden point costs VISIBILITY_PENALTY, so a place that faces a wall with the points beyond it never
+ *  wins. The check takes the place of the first place, and leaves out the phone's small circling, which the fit's refinement checks. */
+export const VISIBILITY_PENALTY = 0.25;
+export function hitsCost(df, hits, x, y, turn, map = null) {
   const c = Math.cos(turn), s = Math.sin(turn), step = df.cell;
-  let cost = 0, inliers = 0;
-  for (const [rx, rz, ux, uz] of hits) {
+  let cost = 0, inliers = 0, hidden = 0;
+  for (const [rx, rz, ux, uz, ox = 0, oz = 0] of hits) {
     const px = x + c * rx - s * rz, py = y + s * rx + c * rz, d = distanceAt(df, px, py);
     if (d < 0.15) inliers += 1;
+    if (map) {
+      const dx = px - x, dy = py - y, dist = Math.hypot(dx, dy);
+      if (dist > 0.5) {
+        // The margin grows with the distance (the range map's bins are 3 degrees wide) and with the camera's offset from the place.
+        const f = ((((Math.atan2(dy, dx) % TAU) + TAU) % TAU) / TAU) * map.length, k = Math.floor(f) % map.length;
+        if (dist > Math.max(map[k], map[(k + 1) % map.length]) + 0.25 + 0.05 * dist + Math.hypot(ox, oz)) hidden += 1;
+      }
+    }
     if (d < 0.02) continue;
     // A point outside the grid lies far outside the house: it is past every wall.
     if (d === Infinity) { cost += BEYOND_WEIGHT * HUBER_M * HUBER_M; continue; }
@@ -121,7 +183,7 @@ export function hitsCost(df, hits, x, y, turn) {
     if (ahead) cost += SHORT_WEIGHT * d * d;
     else { const over = Math.min(Math.max(d - BEYOND_SLACK_M, 0), HUBER_M); cost += BEYOND_WEIGHT * over * over; }
   }
-  return { cost: cost / hits.length, inliers };
+  return { cost: cost / hits.length + (VISIBILITY_PENALTY * hidden) / hits.length, inliers, hidden };
 }
 
 /** The place and the turn at which the hits lie best on the house's walls: the house is fitted to the tracking frame, as a rigid move
@@ -138,7 +200,10 @@ export function* fitPoseSteps(segs, samples, opts) {
   const box = opts.box || [center[0] - radius, center[1] - radius, center[0] + radius, center[1] + radius];
   const hits = wallHits(samples || [], camH, ceilH);
   if (hits.length < 8) return null;
-  const df = opts.df || distanceGrid(segs, 0.05, 1.0);
+  const df = opts.df || distanceGrid(segs, 0.05, 1.0), index = buildIndex(segs);
+  // The range map of a place, made once for each place that is tried: the walls' distance along each direction, for the visibility of the points.
+  const maps = new Map();
+  const mapAt = (x, y) => { const key = `${x.toFixed(4)},${y.toFixed(4)}`; let m = maps.get(key); if (!m) { m = rangeMapIndexed(index, x, y); maps.set(key, m); } return m; };
   // The score is the cost, and a small price for the distance from the centre: where two places explain the walls alike, the one
   // nearer the centre is the more likely, and the fit never refuses a place for want of a good enough match.
   const score = (cost, x, y) => cost + prior * ((x - center[0]) ** 2 + (y - center[1]) ** 2);
@@ -148,8 +213,9 @@ export function* fitPoseSteps(segs, samples, opts) {
     for (let y = box[1]; y <= box[3] + 1e-9; y += coarse) {
       if (distanceAt(df, x, y) < 0.2 || (inside && !inside(x, y))) continue;   // inside a wall, or outside every room
       let best = null;
+      const map = mapAt(x, y);
       for (let i = 0; i < turns; i++) {
-        const turn = (i * TAU) / turns, r = hitsCost(df, hits, x, y, turn);
+        const turn = (i * TAU) / turns, r = hitsCost(df, hits, x, y, turn, map);
         if (!best || r.cost < best.cost) best = { x, y, turn, ...r };
       }
       best.score = score(best.cost, x, y);
@@ -178,7 +244,7 @@ export function* fitPoseSteps(segs, samples, opts) {
           yield;
           const x = cur.x + ix * stepM, y = cur.y + iy * stepM, turn = cur.turn + it * stepT;
           if (distanceAt(df, x, y) < 0.2 || (inside && !inside(x, y))) continue;
-          const r = hitsCost(df, hits, x, y, turn), s = score(r.cost, x, y);
+          const r = hitsCost(df, hits, x, y, turn, mapAt(x, y)), s = score(r.cost, x, y);
           if (s < cur.score - 1e-9) { cur = { x, y, turn, ...r, score: s }; improved = true; }
         }
       }
@@ -192,7 +258,7 @@ export function* fitPoseSteps(segs, samples, opts) {
   // best other place, and so how sure the answer is.
   const far = refined.filter((c) => Math.hypot(c.x - best.x, c.y - best.y) >= 1.0);
   const gap = far.length ? Math.max(0, Math.min(...far.map((c) => c.cost)) - best.cost) : Infinity;
-  return { x: best.x, y: best.y, turn: ((best.turn % TAU) + TAU) % TAU, cost: best.cost, inliers: best.inliers, n: hits.length, gap };
+  return { x: best.x, y: best.y, turn: ((best.turn % TAU) + TAU) % TAU, cost: best.cost, inliers: best.inliers, n: hits.length, gap, hidden: best.hidden };
 }
 /** Runs a generator of pause points to its end, and gives its result. */
 export function drain(gen) {
