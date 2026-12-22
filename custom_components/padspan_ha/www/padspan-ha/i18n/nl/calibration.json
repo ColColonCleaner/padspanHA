@@ -616,5 +616,6 @@
 "The place is sure: the walls fit it.": "De plek is zeker: de muren passen erbij.",
 "The place holds, but the match is weak: keep scanning slowly.": "De plek blijft, maar de overeenkomst is zwak: blijf langzaam zoeken.",
 "The scan goes on, and the fit improves as you move through the house. Press Done when the house lies on the real walls.": "Het zoeken gaat door, en de uitlijning wordt beter terwijl je door het huis beweegt. Tik op Klaar als het huis op de echte muren ligt.",
-"look {l} ms, frame {f} ms, memory {m} MB": "meting {l} ms, beeld {f} ms, geheugen {m} MB"
+"look {l} ms, frame {f} ms, memory {m} MB": "meting {l} ms, beeld {f} ms, geheugen {m} MB",
+"{n} rays every {e} ms": "{n} stralen elke {e} ms"
 }

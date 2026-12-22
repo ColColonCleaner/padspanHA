@@ -19,10 +19,12 @@ const FIT = await import(`./ar_walk_fit.js${new URL(import.meta.url).search}`);
 const GEOM = await import(`./geom.js${new URL(import.meta.url).search}`);
 
 // ── the scan: the phone finds its own place from the walls that its depth sensor sees ──
-// Each look reads a grid of 9 by 9 points round the middle of the camera's view, over 10 degrees each way (FIT.lookGrid), and keeps every reading. The grid is small, so that the person aims it at a wall and away from a mirror or a window. The readings go into a voxel map, look by look (FIT.voxelsAdd), and the screen draws the voxels that several looks read. A fit of the voxels runs in the background while the scan goes on, and the house shows at its latest place, so that nothing is worked out in one piece at the end.
-export const SCAN_EVERY_MS = 66;
+// Each look reads a square grid of points round the middle of the camera's view, over 10 degrees each way (FIT.lookGrid). The frame rate sets the grid's count of points and the time between looks while the scan runs (RATE_LEVELS). The grid is small, so that the person aims it at a wall and away from a mirror or a window. The readings go into a voxel map, look by look (FIT.voxelsAdd), and the screen draws the voxels that several looks read. A fit of the voxels runs in the background while the scan goes on, and the house shows at its latest place, so that nothing is worked out in one piece at the end.
 export const SCAN_LIVE_EVERY_MS = 3000;  // while the walls are scanned, a fit of the voxels runs about this often, in the background ...
-export const SCAN_LIVE_MIN_SAMPLES = 1000; // ... once the scan has this many samples (about 12 looks)
+export const SCAN_LIVE_MIN_LOOKS = 12;   // ... once the scan has this many looks
+export const SCAN_KEEP_EVERY_MS = 50;    // the scan's list of samples takes a look at most this often, and at most 9 by 9 points of it: the voxel map takes every reading
+export const SCAN_VIEW_EVERY_MS = 250;   // the voxels to draw and the floor's estimate are made again this often
+export const SCAN_MAX_LOOKS = 1800;      // the scan's list of looks for the record holds at most this many: at this count every second one goes, and from then on every second look is left out
 export const STEADY_FITS = 3;            // the place is steady when the last this many fits agree ...
 export const STEADY_M = 0.25;            // ... to within this distance ...
 export const STEADY_TURN_RAD = 0.07;     // ... and this turn (4 degrees), on the same floor
@@ -30,7 +32,7 @@ export const SURE_GAP = 0.005;           // the place is sure when each of those
 export const SURE_HIDDEN_SHARE = 0.08;   // ... and a wall hides at most this share of the hits from it
 export const SCAN_FAST_DEG_S = 45;      // a look while the phone turns faster than this is skipped: the depth map trails the pose
 export const SCAN_MAX_MS = 600000;      // the scan goes on until the person ends it, and ends by itself after this long (10 minutes)
-export const SCAN_MAX_SAMPLES = 32400;  // the scan keeps this many samples, 81 for each look: 400 looks. The voxel map keeps what older looks read
+export const SCAN_MAX_SAMPLES = 32400;  // the scan keeps this many samples, at most 81 for each look: 400 looks. The voxel map keeps what older looks read
 export const SCAN_CANCEL_RECORD_LOOKS = 20; // a cancelled scan with at least this many looks sends its record
 
 /** What the overlay shows of a scan: {state: idle | scanning | fitting | done | failed, n, cover, verdict}. n counts every sample that the
@@ -40,7 +42,10 @@ export const idleScan = () => ({ state: "idle", n: 0, cover: 0, verdict: "" });
 /** Add what the depth sensor gave in one look: view {projectionMatrix, orientation}, points [{u, v, depth}], the camera's place
  *  [x, y, z] now. Returns the next scan, which ends (state "fitting") only on the time limit: the person ends it. The scan's
  *  samples, its voxel map and its list of looks are its own, added to in place, so that a look copies nothing. The list of looks holds
- *  what each look read as it came, for the scan's record: the time, the camera's turn and place, and the depth at each point of the grid. */
+ *  what each look read as it came, for the scan's record: the time, the camera's turn and place, the grid's count of rows, and the depth
+ *  in centimetres at each point of the grid. The points are a square grid of any size, row by row, and the size can change from look
+ *  to look. Every reading goes into the voxel map. The list of samples, which the floor's estimate and the ceiling's height read, takes
+ *  at most 9 by 9 points of a look, and a look at most every SCAN_KEEP_EVERY_MS, so that it spans the same time at each scan frequency. */
 export function scanAdd(scan, view, points, at, nowMs) {
   const start = scan.start || at, began = scan.began ?? nowMs;
   // Each sample keeps where the phone stood when it was read, less the scan's first place: the phone moves while the person scans.
@@ -56,27 +61,169 @@ export function scanAdd(scan, view, points, at, nowMs) {
   }
   const fast = rate > SCAN_FAST_DEG_S, t = (nowMs - began) / 1000;
   // A look gives the points of the grid, each with a depth in range, and its time in the scan.
-  const fresh = fast ? [] : FIT.samplesFrom(view, points).map((s) => ({ ...s, off, t }));
-  const samples = scan.samples, looks = scan.looks || [];
-  for (const s of fresh) samples.push(s);
-  if (samples.length > SCAN_MAX_SAMPLES * 1.25) samples.splice(0, samples.length - SCAN_MAX_SAMPLES);
-  // The scan's time limit bounds the list of looks.
-  if (!fast) looks.push({ t, q: [q.x, q.y, q.z, q.w], off, d: points.map((p) => p.depth) });
+  const fresh = fast ? [] : FIT.samplesFrom(view, points);
+  for (const s of fresh) { s.off = off; s.t = t; }
+  const samples = scan.samples, looks = scan.looks || [], side = Math.round(Math.sqrt(points.length)), count = (scan.count || 0) + 1;
+  // The list of samples takes this look where it is due, and of a grid over 9 by 9 only an even pick of 9 by 9 points.
+  const keep = !fast && nowMs - (scan.keptAt ?? -1e9) >= SCAN_KEEP_EVERY_MS;
+  if (keep) {
+    const kept = side > FIT.GRID_SIDE ? FIT.samplesFrom(view, pickOf(side).map((i) => points[i])) : fresh;
+    for (const s of kept) { s.off = off; s.t = t; samples.push(s); }
+    if (samples.length > SCAN_MAX_SAMPLES * 1.25) samples.splice(0, samples.length - SCAN_MAX_SAMPLES);
+  }
+  // The list of looks for the record. At SCAN_MAX_LOOKS, every second look goes and the step between kept looks doubles, so that the
+  // list stays spread over the whole scan at each scan frequency.
+  let lookStep = scan.lookStep || 1;
+  if (!fast && count % lookStep === 0) {
+    const d = new Uint16Array(points.length);
+    for (let i = 0; i < points.length; i++) { const v = points[i].depth; d[i] = v > 0 ? Math.min(65535, Math.round(v * 100)) : 0; }
+    looks.push({ t, q: [q.x, q.y, q.z, q.w], off, side, d });
+    if (looks.length >= SCAN_MAX_LOOKS) { let k = 0; for (let i = 0; i < looks.length; i += 2) looks[k++] = looks[i]; looks.length = k; lookStep *= 2; }
+  }
   const P = view.projectionMatrix, proj = [P[0], P[5], P[8], P[9]];
   const vox = scan.vox || FIT.newVoxelMap();
   if (fresh.length) FIT.voxelsAdd(vox, fresh, t, start[1]);
+  // The voxels to draw and the floor's estimate are made again every SCAN_VIEW_EVERY_MS, at each scan frequency.
+  const due = nowMs - (scan.viewAt ?? -1e9) >= SCAN_VIEW_EVERY_MS;
   // Stage 1 is the floor, and stage 2 the walls: the scan finds the floor's height from the downward readings, and moves on by itself when
-  // the looks agree on it (FIT.floorEstimate). The estimate is made again every fourth look, and a floor once found stays found.
-  const count = (scan.count || 0) + 1;
+  // the looks agree on it (FIT.floorEstimate). A floor once found stays found.
   let floor = scan.floor || null;
-  if (!floor || (!floor.confident && count % 4 === 0)) floor = FIT.floorEstimate(samples, start[1]);
+  if (!floor || (!floor.confident && due)) floor = FIT.floorEstimate(samples, start[1]);
   const stage = (scan.floor && scan.floor.confident) || floor.confident ? "walls" : "floor";
   // The way round that the scan saw: its bins take each look as it comes, so that no look counts the whole scan again.
   const coverBins = FIT.coverageAdd(scan.coverBins || new Array(24).fill(0), fresh), cover = FIT.coverageOf(coverBins);
   const done = nowMs - began > SCAN_MAX_MS;
-  // The voxels to draw are made again every fourth look.
-  const view3d = count % 4 === 0 || !scan.view3d ? FIT.voxelPoints(vox, start) : scan.view3d;
-  return { ...scan, samples, looks, proj, vox, start, cover, coverBins, began, n: (scan.n || 0) + fresh.length, state: done ? "fitting" : "scanning", view3d, last: { q: { x: q.x, y: q.y, z: q.z, w: q.w }, t: nowMs }, fast, rate, count, floor, stage };
+  const view3d = due || !scan.view3d ? FIT.voxelPoints(vox, start) : scan.view3d;
+  return { ...scan, samples, looks, lookStep, proj, vox, start, cover, coverBins, began, n: (scan.n || 0) + fresh.length, state: done ? "fitting" : "scanning", view3d, viewAt: due ? nowMs : scan.viewAt, keptAt: keep ? nowMs : scan.keptAt, last: { q: { x: q.x, y: q.y, z: q.z, w: q.w }, t: nowMs }, fast, rate, count, floor, stage };
+}
+// The points of a grid that the list of samples takes (FIT.gridPick), kept for each grid size.
+const picks = new Map();
+const pickOf = (side) => { let p = picks.get(side); if (!p) picks.set(side, (p = FIT.gridPick(side))); return p; };
+
+// ── how many rays a look reads and how often: the frame rate sets both while the scan runs ──
+// The scan starts at level RATE_START and moves one level at a time. The measure is the median time between frames over the last
+// RATE_WINDOW_MS, against the best such median of the scan. A median ignores one stalled frame and the slices of a background fit. The
+// level goes down when the frames stay slow for RATE_DOWN_HOLD_MS, and up when they stay good for RATE_UP_HOLD_MS. Between the two
+// limits nothing changes. A level that slowed the frames is not tried again for RATE_BACKOFF_MS, and for twice as long after each
+// further failure, so that the scan does not flip between two levels. The levels add points first, and the last one halves the time
+// between looks. A look that comes sooner than the phone makes a new depth map reads the same map again, so the scan counts the looks
+// whose depths all equal those of the look before (rateDepths), and a level whose looks repeat goes away for the scan's rest.
+export const RATE_LEVELS = [
+  { side: 5, everyMs: 120 }, { side: 9, everyMs: 90 }, { side: 9, everyMs: 60 }, { side: 13, everyMs: 60 },
+  { side: 17, everyMs: 60 }, { side: 21, everyMs: 60 }, { side: 25, everyMs: 60 }, { side: 25, everyMs: 30 },
+];
+export const RATE_START = 2;             // a scan starts at this level: 9 by 9 points every second frame of a camera at 30 frames a second
+export const RATE_WINDOW_MS = 1500;      // the median frame time is taken over the frames of this long ...
+export const RATE_EVAL_MS = 500;         // ... and the level is judged this often
+export const RATE_DOWN = 1.25;           // the frames are slow where their median time is over this many times the scan's best median ...
+export const RATE_UP = 1.1;              // ... and good where it is under this many times the best
+export const RATE_DOWN_HOLD_MS = 1000;   // the level goes down after the frames stay slow this long ...
+export const RATE_UP_HOLD_MS = 2000;     // ... and up after they stay good this long
+export const RATE_LOOK_SHARE = 0.25;     // one look's work can take this share of the best frame time: over it the level goes down, and a level whose look would take over 0.8 of it is not tried
+export const RATE_BACKOFF_MS = 10000;    // a level that slowed the frames is not tried again for this long, and twice as long after each further failure ...
+export const RATE_BACKOFF_MAX_MS = 80000; // ... up to this long
+export const RATE_REBASE_MS = 5000;      // at the lowest level, frames that stay slow this long have another cause than the scan, and their median becomes the best
+export const RATE_KEEP_CHANGES = 200;    // the record holds at most this many changes of level
+export const RATE_SAME_MIN_POINTS = 20;  // two looks compare where at least this many points have a depth in both ...
+export const RATE_REPEAT_LOOKS = 30;     // ... and after this many compared looks at one level ...
+export const RATE_REPEAT_SHARE = 0.25;   // ... a level whose looks repeat the look before in over this share of them reads faster than the depth map changes
+
+/** A new rate state for one scan. `max` is the highest level that the scan can take (rateMaxLevel). */
+export function rateNew(max = RATE_LEVELS.length - 1) {
+  return { level: Math.min(RATE_START, max), max, frames: [], span: 0, from: null, evalAt: null, median: null, best: null, look: null, slowMs: 0, goodMs: 0, fails: {}, blocked: {}, changes: [], count: 0, levelMs: RATE_LEVELS.map(() => 0),
+    depths: null, spare: null, pairs: 0, repeats: 0, levelPairs: 0, levelRepeats: 0, repeated: null };
+}
+
+/** Compares the depths of one look (points [{depth}]) with those of the look before, and counts the look as a repeat where every point
+ *  with a depth in both has the same depth: the phone gave no new depth map between the two. Where the looks of a level repeat, and the
+ *  level below reads less often, that level and each one above it go away for the scan's rest, and the scan takes the level below. */
+export function rateDepths(r, points, nowMs) {
+  const n = points.length, prev = r.depths && r.depths.length === n ? r.depths : null, d = r.spare && r.spare.length === n ? r.spare : new Float32Array(n);
+  let valid = 0, same = 0;
+  for (let i = 0; i < n; i++) {
+    // The depths are kept as 32-bit numbers, so each one is made such a number before it is compared.
+    const v = points[i].depth > 0 ? Math.fround(points[i].depth) : 0;
+    d[i] = v;
+    if (prev && v > 0 && prev[i] > 0) { valid += 1; if (prev[i] === v) same += 1; }
+  }
+  r.spare = r.depths; r.depths = d;
+  if (valid < RATE_SAME_MIN_POINTS) return r;
+  r.pairs += 1; r.levelPairs += 1;
+  if (same === valid) { r.repeats += 1; r.levelRepeats += 1; }
+  if (r.level > 0 && r.levelPairs >= RATE_REPEAT_LOOKS && r.levelRepeats > RATE_REPEAT_SHARE * r.levelPairs && RATE_LEVELS[r.level - 1].everyMs > RATE_LEVELS[r.level].everyMs) {
+    r.repeated = { level: r.level, every_ms: RATE_LEVELS[r.level].everyMs, looks: r.levelPairs, repeats: r.levelRepeats };
+    r.max = r.level - 1;
+    rateSet(r, r.max, nowMs);
+  }
+  return r;
+}
+
+/** The highest level whose grid is no finer than the depth map. aim: the grid's square as shares of the view (aimBox). width and height:
+ *  the depth map's size in pixels. The square's side in pixels is the root of its area in pixels, whichever way the map is turned to
+ *  the view. A grid of n rows has n - 1 steps, and no step is under 1 pixel. With no size given, every level can be taken. */
+export function rateMaxLevel(aim, width, height) {
+  if (!(width > 0 && height > 0 && aim && aim.width > 0 && aim.height > 0)) return RATE_LEVELS.length - 1;
+  const px = Math.sqrt(aim.width * aim.height * width * height);
+  let max = 0;
+  for (let i = 0; i < RATE_LEVELS.length; i++) if (RATE_LEVELS[i].side - 1 <= px + 1) max = i;
+  return max;
+}
+
+function rateSet(r, level, nowMs) {
+  r.level = level; r.frames = []; r.span = 0; r.slowMs = 0; r.goodMs = 0; r.look = null; r.count += 1; r.levelPairs = 0; r.levelRepeats = 0; r.depths = null;
+  if (r.changes.length < RATE_KEEP_CHANGES) r.changes.push([nowMs - (r.from ?? nowMs), level]);
+}
+
+/** Notes the work of one look in milliseconds, smoothed over about 5 looks. */
+export function rateLook(r, ms) {
+  if (ms >= 0) r.look = r.look === null ? ms : r.look + 0.2 * (ms - r.look);
+  return r;
+}
+
+/** Notes the time since the frame before, in milliseconds, at the time nowMs, and changes the level where the rules above say so. The
+ *  state is changed in place and returned. After a change of level the window of frames starts empty, so that the next verdict rests on
+ *  frames of the new level alone. */
+export function rateFrame(r, frameMs, nowMs) {
+  if (!(frameMs > 0)) return r;
+  if (r.from === null) r.from = nowMs;
+  r.frames.push(frameMs); r.span += frameMs;
+  while (r.frames.length > 1 && r.span - r.frames[0] >= RATE_WINDOW_MS) r.span -= r.frames.shift();
+  if (r.evalAt === null) { r.evalAt = nowMs; return r; }
+  if (nowMs - r.evalAt < RATE_EVAL_MS) return r;
+  // A long gap between two verdicts counts as two steps at most: a page that stood still says nothing of the frames.
+  const elapsed = Math.min(nowMs - r.evalAt, 2 * RATE_EVAL_MS);
+  r.evalAt = nowMs;
+  r.levelMs[r.level] += elapsed;
+  if (r.span < 0.6 * RATE_WINDOW_MS) return r;
+  const sorted = r.frames.slice().sort((a, b) => a - b);
+  r.median = sorted[Math.floor(sorted.length / 2)];
+  r.best = r.best === null ? r.median : Math.min(r.best, r.median);
+  const heavy = r.look !== null && r.look > RATE_LOOK_SHARE * r.best;
+  const slow = heavy || r.median > RATE_DOWN * r.best, good = !slow && r.median < RATE_UP * r.best;
+  r.slowMs = slow ? r.slowMs + elapsed : 0;
+  r.goodMs = good ? r.goodMs + elapsed : 0;
+  if (r.slowMs >= RATE_DOWN_HOLD_MS) {
+    if (r.level > 0) {
+      const fails = (r.fails[r.level] = (r.fails[r.level] || 0) + 1);
+      r.blocked[r.level] = nowMs + Math.min(RATE_BACKOFF_MAX_MS, RATE_BACKOFF_MS * 2 ** (fails - 1));
+      rateSet(r, r.level - 1, nowMs);
+    } else if (r.slowMs >= RATE_REBASE_MS) { r.best = r.median; r.slowMs = 0; }
+  } else if (r.goodMs >= RATE_UP_HOLD_MS && r.level < r.max && nowMs >= (r.blocked[r.level + 1] || 0)) {
+    const next = r.level + 1, more = RATE_LEVELS[next].side ** 2 / RATE_LEVELS[r.level].side ** 2;
+    if (r.look === null || r.look * more <= 0.8 * RATE_LOOK_SHARE * r.best) rateSet(r, next, nowMs);
+  }
+  return r;
+}
+
+/** The rate as numbers for the log and the record: the level in use with its grid and its time between looks, the median frame time and
+ *  the best one in milliseconds, the count of changes, the seconds at each level that the scan used, and each change as [seconds into
+ *  the scan, level]. `depth_looks` counts the looks that were compared with the look before, `depth_repeats` those that read the same
+ *  depth map again, and `repeated` is the level that went away for that, or null. */
+export function rateSummary(r) {
+  const r1 = (v) => (v === null ? null : Math.round(v * 10) / 10), lv = RATE_LEVELS[r.level];
+  return { level: r.level, side: lv.side, every_ms: lv.everyMs, frame_median: r1(r.median), frame_best: r1(r.best), changes: r.count, depth_looks: r.pairs, depth_repeats: r.repeats, repeated: r.repeated,
+    levels: RATE_LEVELS.map((l, i) => ({ level: i, side: l.side, every_ms: l.everyMs, s: r1(r.levelMs[i] / 1000) })).filter((l) => l.s > 0),
+    log: r.changes.map(([ms, level]) => [r1(ms / 1000), level]) };
 }
 
 /** The square that the look's grid covers on the screen, as shares of the view's width and height: {left, top, width, height}. P is the
@@ -93,8 +240,18 @@ export function scanOverlay(scan) {
 
 export const FIT_MAX_SAMPLES = 400;     // the fit uses at most this many samples, spread over the scan: more only slow it
 export const RECORD_MAX_SAMPLES = 1620; // the scan's record holds at most about this many samples (20 looks), in whole looks spread over the scan ...
-export const RECORD_MAX_LOOKS = 900;    // ... and at most this many looks as they were read, spread over the scan, so that it stays under the server's size limit
+export const RECORD_MAX_LOOKS = 900;    // ... and at most this many looks as they were read, spread over the scan ...
+export const RECORD_LOOKS_BYTES = 620000; // ... and fewer where their text would be longer than this, so that it stays under the server's size limit
 export const RECORD_MAX_BYTES = 900000; // the server takes a record of 1,000,000 characters at most (ws_walk.SCAN_MAX_BYTES)
+
+/** How many looks the record takes: at most `max`, and at most as many as fit in `bytes` characters at the looks' mean length. A look's
+ *  text is about 70 characters and 2 more for each point of its grid. */
+export function recordLookCount(looks, max = RECORD_MAX_LOOKS, bytes = RECORD_LOOKS_BYTES) {
+  if (!looks.length) return 0;
+  let chars = 0;
+  for (const l of looks) chars += 70 + 2 * l.d.length;
+  return Math.max(1, Math.min(looks.length, max, Math.floor(bytes / (chars / looks.length))));
+}
 
 /** At most about `max` samples, in whole looks: the looks are an even pick, and each keeps all its points, so that a replay still has the
  *  points of one look together (the floor and the carving need them). Samples with no time are an even pick of the samples. */
@@ -272,7 +429,7 @@ export function scanLive(w, scan, fit) {
 /** The record of one scan for the server, so that a real scan can be replayed offline: what the fit read (the depth samples with the
  *  phone's offset, the planes, the walls of the house at the camera's height, the guess) and what it gave. Numbers are rounded. */
 export function scanRecord(w, scan, fit, planes, share = 1) {
-  const r4 = (v) => Math.round(v * 10000) / 10000, r3 = (v) => Math.round(v * 1000) / 1000, r2 = (v) => Math.round(v * 100) / 100;
+  const r4 = (v) => Math.round(v * 10000) / 10000, r3 = (v) => Math.round(v * 1000) / 1000;
   // Each background fit: its place, its turn, its margin, the share of its hits that a wall hides, and where the session gave them, the
   // count of its hits, its time in the scan and how long it took.
   const liveFit = (f) => ({ x: r3(f.x), y: r3(f.y), turn: r4(f.turn), floor: f.floorId, gap: Number.isFinite(f.gap) ? r4(f.gap) : null, hidden_share: r3(f.hiddenShare), ...(f.n === undefined ? {} : { n: f.n, t: r3(f.t), ms: f.ms }) });
@@ -280,15 +437,17 @@ export function scanRecord(w, scan, fit, planes, share = 1) {
   const camH = cameraHeight(w, scan), found = scan.floor || null;
   // The walls come from the cache that the fits filled, so that the record cuts the house again only where no fit did.
   const segs = w.house && w.house.pos ? Array.from(wallGeometry(w, zBase, camH).segs, r3) : [];
+  const all = scan.looks || [], recLooks = FIT.evenPick(all, recordLookCount(all, Math.round(RECORD_MAX_LOOKS * share), RECORD_LOOKS_BYTES * share));
   return {
-    version: 2, floor: w.floorId, floor_known: !!w.floorKnown, floor_base: zBase, cam_h: r3(camH), floor_found: found ? { y: found.y === null ? null : r3(found.y), height: found.height === null ? null : r3(found.height), looks: found.looks, spread: found.spread === null ? null : r4(found.spread), extent: r3(found.extent), confident: !!found.confident } : null, estimate: w.estimate ? [r3(w.estimate.x), r3(w.estimate.y), w.estimate.floorId] : null, room: w.room || "",
+    version: 3, floor: w.floorId, floor_known: !!w.floorKnown, floor_base: zBase, cam_h: r3(camH), floor_found: found ? { y: found.y === null ? null : r3(found.y), height: found.height === null ? null : r3(found.height), looks: found.looks, spread: found.spread === null ? null : r4(found.spread), extent: r3(found.extent), confident: !!found.confident } : null, estimate: w.estimate ? [r3(w.estimate.x), r3(w.estimate.y), w.estimate.floorId] : null, room: w.room || "",
     start: (scan.start || []).map(r4), cover: r3(scan.cover || 0),
     samples: thinLooks(scan.samples || [], Math.round(RECORD_MAX_SAMPLES * share)).map((s) => [...s.dir.map(r4), r4(s.scale), r4(s.depth), ...(s.off || [0, 0, 0]).map(r4), r3(s.t || 0)]),
-    // The looks as they were read, so that a replay can build the voxel map again: the grid, the projection's four values that place it
-    // (P[0], P[5], P[8], P[9]), and for each look its time, the camera's turn (x, y, z, w), the camera's place less the scan's first
-    // place, and the depth at each point of the grid, row by row from the top left. A depth of 0 is no reading.
-    grid: { deg: FIT.GRID_DEG, side: FIT.GRID_SIDE }, proj: (scan.proj || []).map(r4),
-    looks: FIT.evenPick(scan.looks || [], Math.round(RECORD_MAX_LOOKS * share)).map((l) => [r3(l.t), ...l.q.map(r4), ...l.off.map(r3), ...l.d.map((v) => (v > 0 ? r2(v) : 0))]),
+    // The looks as they were read, so that a replay can build the voxel map again: the grid's angle and its largest count of rows, the
+    // projection's four values that place it (P[0], P[5], P[8], P[9]), and for each look its time, the camera's turn (x, y, z, w), the
+    // camera's place less the scan's first place, its grid's count of rows, and the depth at each point of the grid, row by row from the
+    // top left, as text (FIT.depthsCode). A depth of 0 is no reading. FIT.recordLook reads a look back.
+    grid: { deg: FIT.GRID_DEG, side: recLooks.reduce((m, l) => Math.max(m, l.side), 0) || FIT.GRID_SIDE }, proj: (scan.proj || []).map(r4),
+    looks: recLooks.map((l) => [r3(l.t), ...l.q.map(r4), ...l.off.map(r3), l.side, FIT.depthsCode(l.d)]),
     // The wall hits that the fit used, from the voxel map of the whole scan (x, z, ray x, ray z, camera x, camera z, each less the
     // scan's first place), the map's size, and each fit that ran while the scan went on.
     hits: scan.vox ? FIT.voxelHits(scan.vox, floorLevel(w, scan)).map((h) => h.slice(0, 6).map(r3)) : [],
@@ -329,12 +488,13 @@ export function perfHeap(perf, bytes) {
 }
 
 /** The cost as numbers for the log and the record: for looks and frames the count, the median, the 95th percentile and the largest, in
- *  milliseconds, the count of slow frames, and the memory in megabytes, or null where nothing was measured. */
-export function perfSummary(perf) {
+ *  milliseconds, the count of slow frames, and the memory in megabytes, or null where nothing was measured. With a rate state, `rate`
+ *  holds what the frame rate made of the grid and the time between looks (rateSummary). */
+export function perfSummary(perf, rate = null) {
   const r1 = (v) => Math.round(v * 10) / 10;
   const of = (a, n, max) => { if (!a.length) return null; const s = a.slice().sort((x, y) => x - y); return { n, median: r1(s[Math.floor(s.length / 2)]), p95: r1(s[Math.min(s.length - 1, Math.floor(s.length * 0.95))]), max: r1(max) }; };
   return { look_ms: of(perf.look, perf.looks, perf.lookMax), frame_ms: of(perf.frame, perf.frames, perf.frameMax), slow_frames: perf.slow,
-    heap_mb: perf.heap ? { start: r1(perf.heap.start), max: r1(perf.heap.max), end: r1(perf.heap.end) } : null };
+    heap_mb: perf.heap ? { start: r1(perf.heap.start), max: r1(perf.heap.max), end: r1(perf.heap.end) } : null, ...(rate ? { rate: rateSummary(rate) } : {}) };
 }
 
 /** The house is shown or hidden. It starts hidden, so that the screen shows the camera and the controls, and the house shows once a
@@ -679,6 +839,8 @@ export function buildHud(doc, h) {
     // With the details on, a running scan shows what it costs: the work of one look, the time between frames, and the page's memory.
     const cost = w.debug && w.scan && w.scan.state === "scanning" ? w.perf : null;
     if (cost && cost.look_ms && cost.frame_ms) track.textContent += "  ·  " + t("look {l} ms, frame {f} ms, memory {m} MB", { l: cost.look_ms.median, f: cost.frame_ms.median, m: cost.heap_mb ? cost.heap_mb.end.toFixed(0) : "?" });
+    // The grid and the time between looks that the frame rate gives the scan now.
+    if (cost && cost.rate) track.textContent += "  ·  " + t("{n} rays every {e} ms", { n: cost.rate.side * cost.rate.side, e: cost.rate.every_ms });
     fault.textContent = w.fault ? t("Fault: {why}", { why: w.fault }) : "";
     logBox.style.display = w.debug ? "" : "none";
     logBox.textContent = w.debug ? [w.beat || "", ...(w.log || [])].filter(Boolean).join("\n") : "";
@@ -919,12 +1081,14 @@ export async function startArWalk(env) {
   // pause (so that the overlay shows that it works), and the house is placed where the walls say the phone is.
   let scan = { samples: [], ...idleScan() };
   let perf = perfNew();                            // what the running scan costs: the time of each look, the time between frames, the memory
+  let pace = rateNew();                            // the grid and the time between looks of the running scan, which the frame rate sets
   const later = env.win.setTimeout ? env.win.setTimeout.bind(env.win) : setTimeout;
   const clockMs = () => (env.win.performance && env.win.performance.now ? env.win.performance.now() : Date.now());
   // The scan as it ends, with how it ended and what it cost, for its record and the log.
   const scanEnded = (how) => {
-    const cost = perfSummary(perf), l = cost.look_ms, f = cost.frame_ms, h = cost.heap_mb;
+    const cost = perfSummary(perf, pace), l = cost.look_ms, f = cost.frame_ms, h = cost.heap_mb, rt = cost.rate;
     log(`scan cost: ${l ? `look median ${l.median} ms, 95% ${l.p95} ms, most ${l.max} ms over ${l.n} looks` : "no look"}${f ? `, frame median ${f.median} ms, ${cost.slow_frames} of ${f.n} frames over ${PERF_SLOW_FRAME_MS} ms` : ""}${h ? `, memory ${h.start} to ${h.end} MB, most ${h.max} MB` : ", memory not given by the browser"}${scan.vox ? `, ${scan.vox.vox.size} voxels` : ""}`);
+    log(`scan rays: ${rt.changes} changes, ${rt.levels.map((v) => `${v.side} by ${v.side} every ${v.every_ms} ms for ${v.s} s`).join(", ") || "no time measured"}, ${rt.depth_repeats} of ${rt.depth_looks} looks read the same depth map again`);
     return { ...scan, ended: how, perf: cost };
   };
   const planeMap = new Map();                      // the vertical planes that the session has detected during the scan, by plane
@@ -934,7 +1098,7 @@ export async function startArWalk(env) {
   // says that the scan needs more of the room. The scan and its fits go on until the person ends the scan.
   let liveBusy = false, liveFits = [], lastLiveAt = -1e9, liveRun = 0;
   const maybeLiveFit = (time) => {
-    if (liveBusy || scan.state !== "scanning" || scan.stage !== "walls" || scan.n < SCAN_LIVE_MIN_SAMPLES || time - lastLiveAt < SCAN_LIVE_EVERY_MS) return;
+    if (liveBusy || scan.state !== "scanning" || scan.stage !== "walls" || !scan.vox || scan.vox.looks < SCAN_LIVE_MIN_LOOKS || time - lastLiveAt < SCAN_LIVE_EVERY_MS) return;
     liveBusy = true; lastLiveAt = time;
     const run = liveRun, snap = { ...scan, floor: scan.floor }, wSnap = w, pause = () => new Promise((resolve) => later(resolve, 0));
     const t0 = Date.now();
@@ -1021,6 +1185,7 @@ export async function startArWalk(env) {
     if (how !== "start" || w.phase !== "place" || !w.depthOn || w.tracking !== "ok") return;
     scan = { samples: [], ...idleScan(), state: "scanning" };
     perf = perfNew();
+    pace = rateNew(pace.max);
     liveFits = []; lastLiveAt = -1e9; liveRun += 1;
     w = { ...w, liveAlign: null };
     planeMap.clear();
@@ -1117,27 +1282,49 @@ export async function startArWalk(env) {
       w = onPose(w, p ? { x: p.x, y: p.y, z: p.z, emulated: !!vp.emulatedPosition, q: vp.transform.orientation, depth } : null);
       if (w.tracking !== before) log(`tracking ${w.tracking}`);
       // While a scan runs, the time since the frame before is kept, as a part of what the scan costs.
-      if (scan.state === "scanning") { if (lastScanFrame !== null) perfAdd(perf, "frame", time - lastScanFrame); lastScanFrame = time; } else lastScanFrame = null;
-      // While a scan runs, the depth map is read at a grid of points about 15 times a second, and the camera's turn is kept with them.
-      if (scan.state === "scanning" && vp && vp.views && vp.views[0] && frame.getDepthInformation && p && time - (scan.lastRead ?? -1e9) >= SCAN_EVERY_MS) {
+      // The frame rate sets the scan's grid and its time between looks (rateFrame), and each change goes into the log.
+      if (scan.state === "scanning") {
+        if (lastScanFrame !== null) {
+          perfAdd(perf, "frame", time - lastScanFrame);
+          const was = pace.level;
+          rateFrame(pace, time - lastScanFrame, time);
+          if (pace.level !== was) { const lv = RATE_LEVELS[pace.level]; log(`scan rays ${pace.level > was ? "up" : "down"}: ${lv.side} by ${lv.side} every ${lv.everyMs} ms, frame ${pace.median.toFixed(1)} ms against the best ${pace.best.toFixed(1)} ms`); }
+        }
+        lastScanFrame = time;
+      } else lastScanFrame = null;
+      // While a scan runs, the depth map is read at a grid of points, and the camera's turn is kept with them.
+      if (scan.state === "scanning" && vp && vp.views && vp.views[0] && frame.getDepthInformation && p && time - (scan.lastRead ?? -1e9) >= RATE_LEVELS[pace.level].everyMs) {
         const lookFrom = clockMs();
         try {
           const view = vp.views[0], di = frame.getDepthInformation(view);
           if (di) {
-            // The grid's points depend on the projection only, so the grid is made again only when the projection changes.
-            const P = view.projectionMatrix, key = `${P[0]}|${P[5]}|${P[8]}|${P[9]}`;
-            if (!gridCache || gridCache.key !== key) { gridCache = { key, grid: FIT.lookGrid(P) }; hud.setAim(aimBox(P)); }
-            const tGrid = Date.now(), points = gridCache.grid.map((g) => ({ u: g.u, v: g.v, depth: di.getDepthInMeters(g.u, g.v) }));
-            if (gridLogged < 1) { gridLogged += 1; log(`scan grid read ${Date.now() - tGrid} ms: ${points.length} points, ${points.filter((q) => q.depth > 0).length} with a depth`); }
+            // A grid's points depend on the projection and on its size only, so a grid is made again only when the projection changes.
+            const P = view.projectionMatrix, key = `${P[0]}|${P[5]}|${P[8]}|${P[9]}`, side = RATE_LEVELS[pace.level].side;
+            if (!gridCache || gridCache.key !== key) {
+              gridCache = { key, grids: new Map() }; hud.setAim(aimBox(P));
+              // No grid is finer than the depth map.
+              pace.max = rateMaxLevel(aimBox(P), di.width, di.height);
+              if (pace.level > pace.max) pace.level = pace.max;
+            }
+            let grid = gridCache.grids.get(side);
+            if (!grid) gridCache.grids.set(side, (grid = FIT.lookGrid(P, FIT.GRID_DEG, side)));
+            const tGrid = Date.now(), points = grid.map((g) => ({ u: g.u, v: g.v, depth: di.getDepthInMeters(g.u, g.v) }));
+            if (gridLogged < 1) { gridLogged += 1; log(`scan grid read ${Date.now() - tGrid} ms: ${points.length} points, ${points.filter((q) => q.depth > 0).length} with a depth, depth map ${di.width}x${di.height}, grid of at most ${RATE_LEVELS[pace.max].side} by ${RATE_LEVELS[pace.max].side}`); }
             scan = { ...scanAdd(scan, { projectionMatrix: P, orientation: view.transform.orientation }, points, [p.x, p.y, p.z], time), lastRead: time };
+            // A level whose looks read the same depth map again goes away.
+            const had = pace.repeated;
+            rateDepths(pace, points, time);
+            if (pace.repeated !== had) log(`scan rays: looks every ${pace.repeated.every_ms} ms read the same depth map again in ${pace.repeated.repeats} of ${pace.repeated.looks} looks, so the scan reads no faster than every ${RATE_LEVELS[pace.level].everyMs} ms`);
             // The look's work is timed, and the page's memory is noted every 30th look, where the browser gives it.
-            perfAdd(perf, "look", clockMs() - lookFrom);
+            const lookMs = clockMs() - lookFrom;
+            perfAdd(perf, "look", lookMs);
+            rateLook(pace, lookMs);
             if (scan.count % 30 === 1 && env.win.performance && env.win.performance.memory) perfHeap(perf, env.win.performance.memory.usedJSHeapSize);
             if (scan.state === "fitting") { log(`scan: ${scan.n} samples, ${Math.round(scan.cover * 100)}% round, the time limit`); startFit("time"); }
           }
         } catch (e) { log(`scan read threw: ${(e && e.message) || e}`); scan = { samples: [], ...idleScan() }; }
         showScan();
-        if (w.debug && scan.state === "scanning") w = { ...w, perf: perfSummary(perf) };
+        if (w.debug && scan.state === "scanning") w = { ...w, perf: perfSummary(perf, pace) };
         maybeLiveFit(time);
       }
       // While a scan runs, the vertical planes that the session has detected are kept, each as its line on the floor plan. A plane that

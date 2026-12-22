@@ -129,6 +129,38 @@ export function wallHits(samples, camH, ceilH, margin = 0.3) {
 
 export const GRID_DEG = 10;             // the scan reads a square grid of points round the middle of the view, over this full angle each way ...
 export const GRID_SIDE = 9;             // ... as this many rows of this many points, evenly spaced: 1.25 degrees apart, which is about 3 pixels of a depth map of 160 by 90
+export const GRID_SIDE_MAX = 25;        // the densest grid that a scan reads: 0.42 degrees apart, which is about 1 pixel of a depth map of 160 by 90
+
+/** The points of a grid of `side` rows that a grid of at most `max` rows keeps, as indexes into the grid: rows and columns spread evenly,
+ *  with the first and the last among them. A grid of `max` rows or fewer keeps every point. */
+export function gridPick(side, max = GRID_SIDE) {
+  if (side <= max) return Array.from({ length: side * side }, (_, i) => i);
+  const at = Array.from({ length: max }, (_, i) => Math.round((i * (side - 1)) / (max - 1))), out = [];
+  for (const r of at) for (const c of at) out.push(r * side + c);
+  return out;
+}
+
+/** The depths of one look as text, for the scan's record: two characters for each point, which are its depth in whole centimetres in
+ *  base 36, and "00" for a point with no reading. cm: the depths in centimetres. A depth over 12.95 m is written as 12.95 m. */
+export function depthsCode(cm) {
+  let s = "";
+  for (let i = 0; i < cm.length; i++) { const v = Math.max(0, Math.min(1295, Math.round(cm[i]) || 0)); s += v < 36 ? `0${v.toString(36)}` : v.toString(36); }
+  return s;
+}
+/** The depths in metres of a text that depthsCode made. */
+export function depthsOf(code) {
+  const out = new Array(code.length >> 1);
+  for (let i = 0; i < out.length; i++) out[i] = parseInt(code.substr(2 * i, 2), 36) / 100;
+  return out;
+}
+
+/** One look of a scan record, as {t, q {x, y, z, w}, off [x, y, z], side, depths}: its time in the scan, the camera's turn, the camera's
+ *  place less the scan's first place, its grid's count of rows, and the depth in metres at each point of that grid. A record of version 2
+ *  holds each depth as a number and one grid for the whole scan. A record of version 3 holds each look's own grid and its depths as text. */
+export function recordLook(rec, l) {
+  const coded = typeof l[9] === "string";
+  return { t: l[0], q: { x: l[1], y: l[2], z: l[3], w: l[4] }, off: [l[5], l[6], l[7]], side: coded ? l[8] : rec.grid.side, depths: coded ? depthsOf(l[9]) : l.slice(8) };
+}
 
 /** The grid of points that a scan reads each look: GRID_SIDE rows of GRID_SIDE points round the camera's optical axis, from `deg / 2`
  *  degrees to one side of it to the same to the other, each way. Each is {u, v, a, b, n}: its place in normalized view coordinates (top
@@ -258,6 +290,9 @@ export const VOXEL_M = 0.12;
 export const WALL_Y_MIN = 0.5, WALL_Y_MAX = 2.0;   // a voxel is a wall's where its height in the tracking frame lies in this range: the session's floor is at 0, and the found floor is within a hand's width of it ...
 export const LEVEL_SLOPE = 0.35;                    // ... and a ray with a slope under this read it: a ray that looks down steeply reads a table top or a bed, which is no wall
 export const VOXEL_SURE_LOOKS = 4;                  // the screen shows a voxel only when this many looks read it
+export const LOOK_GAP_S = 0.05;                     // a voxel counts a look only when this long passed since the look that it counted last: a look that comes sooner adds its readings and no count, so that a count of looks means the same at each scan frequency
+// Whether a voxel counts the look at time t, after the look that it counted last.
+const lookDue = (last, t) => last === null || Math.abs(t - last) >= LOOK_GAP_S;
 
 /** A new map: `vox` holds each voxel that a ray ended in or crossed, by its key, and `read` lists the voxels that a ray ended in, as
  *  [key, voxel], so that the hits and the voxels to draw are made from those alone. */
@@ -271,9 +306,10 @@ const voxelIndex = (v) => Math.floor(v / VOXEL_M);
 // fx, fz and fn give the mean place on the plan of the rays that crossed the voxel, one place for each look, for the free space (voxelFree).
 const newVoxel = () => ({ hit: 0, lastHit: null, thru: 0, lastThru: null, wall: 0, lastWall: null, n: 0, x: 0, y: 0, z: 0, ox: 0, oz: 0, cx0: Infinity, cx1: -Infinity, cz0: Infinity, cz1: -Infinity, fx: 0, fz: 0, fn: 0 });
 
-/** Adds the samples of one look (each {dir, scale, depth, off}; t: the look's time; startY: the camera's height in the tracking frame at the
- *  scan's first place). Each ray is walked in steps of half a voxel from the camera to CARVE_END_M short of its end: the last stretch
- *  does not carve, since the reading's own error is of that size. */
+/** Adds the samples of one look (each {dir, scale, depth, off}; t: the look's time in seconds; startY: the camera's height in the tracking
+ *  frame at the scan's first place). Each ray is walked in steps of half a voxel from the camera to CARVE_END_M short of its end: the
+ *  last stretch does not carve, since the reading's own error is of that size. Each reading adds to its voxel's mean place. A voxel's
+ *  counts of looks rise at most once in LOOK_GAP_S, however many rays a look has and however often the looks come. */
 export function voxelsAdd(m, samples, t, startY) {
   m.looks += 1;
   m.startY = startY;
@@ -290,8 +326,8 @@ export function voxelsAdd(m, samples, t, startY) {
     if (off[0] > v.cx1) v.cx1 = off[0];
     if (off[2] < v.cz0) v.cz0 = off[2];
     if (off[2] > v.cz1) v.cz1 = off[2];
-    if (v.lastHit !== t) { v.hit += 1; v.lastHit = t; }
-    if (Math.abs(d[1]) <= LEVEL_SLOPE && v.lastWall !== t) { v.wall += 1; v.lastWall = t; }
+    if (lookDue(v.lastHit, t)) { v.hit += 1; v.lastHit = t; }
+    if (Math.abs(d[1]) <= LEVEL_SLOPE && lookDue(v.lastWall, t)) { v.wall += 1; v.lastWall = t; }
     const steps = Math.floor((len - CARVE_END_M) / step);
     let prev = -1;
     for (let s = 1; s <= steps; s++) {
@@ -300,7 +336,7 @@ export function voxelsAdd(m, samples, t, startY) {
       prev = k;
       let c = m.vox.get(k);
       if (!c) m.vox.set(k, (c = newVoxel()));
-      if (c.lastThru !== t) { c.thru += 1; c.lastThru = t; c.fx += rx; c.fz += rz; c.fn += 1; }
+      if (lookDue(c.lastThru, t)) { c.thru += 1; c.lastThru = t; c.fx += rx; c.fz += rz; c.fn += 1; }
     }
   }
 }

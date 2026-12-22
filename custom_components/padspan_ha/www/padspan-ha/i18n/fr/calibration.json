@@ -616,5 +616,6 @@
 "The place is sure: the walls fit it.": "La position est sûre : les murs y correspondent.",
 "The place holds, but the match is weak: keep scanning slowly.": "La position tient, mais la correspondance est faible : continuez lentement.",
 "The scan goes on, and the fit improves as you move through the house. Press Done when the house lies on the real walls.": "La recherche continue, et l'ajustement s'améliore quand vous vous déplacez dans la maison. Appuyez sur Terminé quand la maison repose sur les vrais murs.",
-"look {l} ms, frame {f} ms, memory {m} MB": "mesure {l} ms, image {f} ms, mémoire {m} Mo"
+"look {l} ms, frame {f} ms, memory {m} MB": "mesure {l} ms, image {f} ms, mémoire {m} Mo",
+"{n} rays every {e} ms": "{n} rayons toutes les {e} ms"
 }
