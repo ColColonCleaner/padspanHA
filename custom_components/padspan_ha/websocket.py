@@ -219,6 +219,7 @@ from .ws_walk import (  # noqa: F401  (re-exported: registration, tests, callers
     ws_walk_poses,
     ws_walk_preview,
     ws_walk_save,
+    ws_walk_scan_log,
     ws_walk_start,
     ws_walk_undo,
 )
@@ -652,6 +653,7 @@ def async_register_websockets(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_walk_save)
     websocket_api.async_register_command(hass, ws_walk_cancel)
     websocket_api.async_register_command(hass, ws_walk_undo)
+    websocket_api.async_register_command(hass, ws_walk_scan_log)
     websocket_api.async_register_command(hass, ws_capture_status)
     websocket_api.async_register_command(hass, ws_capture_mark)
     websocket_api.async_register_command(hass, ws_capture_list)

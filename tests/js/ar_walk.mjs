@@ -503,6 +503,8 @@ const texts = (root, re) => find(root, (n) => re.test(n.textContentValue)).map((
   await settle(log8);
   const root8 = doc8.body.children[0];
   const tick = (ms, yaw) => log8.next(ms, turning(yaw));
+  // The fit runs in slices between the frames, so a test waits until its result shows in the overlay.
+  const waitFit = async (root) => { for (let i = 0; i < 600; i++) { if (texts(root, /placed and locked|found no place/).length) return; await new Promise((r) => setTimeout(r, 25)); } };
   for (let i = 0; i < 100; i++) tick(300 * (i + 1), 0);                              // the camera tracks for a while
   check("with depth on and the camera tracking, the scan can start, and no long text stands there before it", byText(root8, "Find my place") !== undefined && byText(root8, "Find my place").disabled === false && texts(root8, /Turn slowly on the spot, all the way round, and/).length === 0);
   check("the house is hidden and the details are hidden before the scan", callsOf(log8, "drawArrays").length === 0 && byText(root8, "Show house") !== undefined && find(root8, (n) => n.style.display === "none" && n.style.cssText.includes("monospace")).length === 1 && texts(root8, /session started/).length === 0);
@@ -520,14 +522,14 @@ const texts = (root, re) => find(root, (n) => re.test(n.textContentValue)).map((
   for (let i = 0; i < 20; i++) tick(31500 + i * 250, i * 0.12);                      // about a third of the way round
   check("a third of the way round, the scan goes on and does not end by itself", texts(root8, /Scanning: \d+ samples, \d+% of the way round/).length >= 1 && byText(root8, "Done").style.display === "");
   byText(root8, "Done").fire("click");
-  await new Promise((r) => setTimeout(r, 150));
+  await waitFit(root8);
   tick(40000, 20 * 0.12);
   check("Done fits what the scan has, sets the place, and shows the house", texts(root8, /The phone is placed and locked at the most likely place/).length === 1 && byText(root8, "Hide house") !== undefined && callsOf(log8, "drawArrays").length >= 2, texts(root8, /place|scan|Scan/));
   // A full turn: the scan ends by itself.
   byText(root8, "Find my place").fire("click");
   for (let i = 0; i < 80; i++) tick(41000 + i * 250, i * 0.12);
   check("turning all the way round, the scan ends by itself and works the place out", texts(root8, /Working out the place|The phone is placed and locked at the most likely place/).length >= 1, texts(root8, /Scanning|place/));
-  await new Promise((r) => setTimeout(r, 150));
+  await waitFit(root8);
   tick(70000, 79 * 0.12);
   check("then the overlay says that the most likely place is set", texts(root8, /The phone is placed and locked at the most likely place/).length === 1, texts(root8, /place|scan|Scan/));
   check("the fit locks the walk: the label reads Place again, and the scan's buttons are gone", byText(root8, "Place again") !== undefined && byText(root8, "Lock") === undefined && byText(root8, "Find my place").parent.style.display === "none");
@@ -564,7 +566,8 @@ const texts = (root, re) => find(root, (n) => re.test(n.textContentValue)).map((
   check("the test's planes give the walls' lengths back", check_one && near([check_one.len], [6], 1e-6), check_one);
 
   const log10 = {}, doc10 = fakeDoc({ makeGl: () => fakeGl(log10) });
-  const { run } = startWith(log10, doc10, { env: { depth: true, house: house2, estimate: { x_m: 3.6, y_m: 1.0, floor_id: "down" } } });
+  const sent10 = [];
+  const { run } = startWith(log10, doc10, { env: { depth: true, house: house2, estimate: { x_m: 3.6, y_m: 1.0, floor_id: "down" }, callWS: async (m) => { sent10.push(m); return { saved: "x.json" }; } } });
   await settle(log10);
   const root10 = doc10.body.children[0];
   const stepFrame = (ms, yaw) => { const f = turning(yaw); log10.next(ms, withPlanes(f)); };
@@ -572,11 +575,14 @@ const texts = (root, re) => find(root, (n) => re.test(n.textContentValue)).map((
   byText(root10, "Details").fire("click");
   byText(root10, "Find my place").fire("click");
   for (let i = 0; i < 80; i++) stepFrame(31000 + i * 250, i * 0.12);
-  await new Promise((r) => setTimeout(r, 150));
+  await waitFit(root10);
   stepFrame(60000, 79 * 0.12);
   const lg = texts(root10, /scan started/)[0] || "";
   check("with planes detected, the fit is made by the planes, and the log says how many", /scan fit by planes \(6 planes\)/.test(lg), lg);
   check("and the place that the planes give is within 15 cm of the true one", (() => { const m = /scan fit by planes \(6 planes\) x ([\d.-]+) y ([\d.-]+)/.exec(lg); return !!m && Math.hypot(Number(m[1]) - T.x, Number(m[2]) - T.y) < 0.15; })(), lg);
+  const logged = sent10.find((m) => m.type === "padspan_ha/walk_scan_log");
+  check("the scan's record goes to the server with its samples, its planes, its walls and its fit", !!logged && logged.record.samples.length > 50 && logged.record.planes.length === 6 && logged.record.segs.length > 20 && logged.record.fit && logged.record.fit.method === "planes" && logged.record.start.length === 3, logged && Object.keys(logged.record));
+  check("the log says that the scan was saved before the math and how long the math took", /scan saved: start .* samples, 6 planes/.test(lg) && /turn \d+° .*, \d+ ms/.test(lg), lg);
   byText(root10, "Exit AR").fire("click");
   await run;
 }

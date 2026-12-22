@@ -76,6 +76,23 @@ const yawPitch = (yaw, pitch) => qmul({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Mat
   check("a quarter turn about the vertical turns the view to -x", near(turned.dir[0], -1, 1e-6) && near(turned.dir[2], 0, 1e-6), turned.dir);
 }
 
+{
+  // A projection that is off centre: for a view-space point, x_ndc = P[0] * x/(-z) - P[8] and y_ndc = P[5] * y/(-z) - P[9].
+  const P = proj(1.0, 9 / 16); P[8] = 0.08; P[9] = -0.05;
+  const pt = [0.3, 0.1, -2], ndcx = (P[0] * pt[0] + P[8] * pt[2]) / -pt[2], ndcy = (P[5] * pt[1] + P[9] * pt[2]) / -pt[2];
+  const [s] = F.samplesFrom({ projectionMatrix: P, orientation: { x: 0, y: 0, z: 0, w: 1 } }, [{ u: (ndcx + 1) / 2, v: (1 - ndcy) / 2, depth: 2 }]);
+  const hit = F.cloudOf([s], [0, 0, 0]);
+  check("with an off-centre projection, a point of the view maps back to where it is", near(hit[0], 0.3, 1e-5) && near(hit[1], 0.1, 1e-5) && near(hit[2], -2, 1e-5), Array.from(hit));
+}
+
+{
+  // The math runs in slices: a driver that waits after each few ms of work gives the page its frames in between.
+  function* work(n) { let sum = 0; for (let i = 0; i < n; i++) { sum += i; yield; } return sum; }
+  let clock = 0, pauses = 0;
+  const value = await F.drainAsync(work(100), async () => { pauses += 1; }, 8, () => (clock += 1));
+  check("an async drain waits between slices of work and gives the same result as a plain drain", pauses >= 10 && value === F.drain(work(100)) && value === 4950, { pauses, value });
+}
+
 // ── what the sensor would give from a known pose ──
 const grid = (nu, nv) => Array.from({ length: nu * nv }, (_, i) => ({ u: (0.1 + 0.8 * (i % nu) / (nu - 1)), v: (0.1 + 0.8 * Math.floor(i / nu) / (nv - 1)) }));
 /** The depth from the true pose (x, y, turn), by a ray cast through the house's triangles. */
@@ -115,6 +132,20 @@ const senseAll = (pos, tr, vs, o) => vs.flatMap((v) => F.samplesFrom(v, sense(po
   const err = fit && Math.hypot(fit.x - truth.x, fit.y - truth.y), dturn = fit && Math.abs(((fit.turn - truth.turn + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI);
   check("a place found from four looks of exact depths, from a guess 1.5 m away, is within 5 cm and 1 degree", fit && err < 0.05 && dturn < 0.0175, fit && { err, dturn, cost: fit.cost });
   check("nearly all the samples are inliers, and the cost is small", fit && fit.inliers >= 0.95 * fit.n && fit.cost < 0.005, fit);
+}
+{
+  // The phone circles while the person turns: each look is read 0.4 m from the first place, and the sample keeps that offset.
+  const segs = F.wallSegments(lHouse, truth.camH), c = Math.cos(truth.turn), sn = Math.sin(truth.turn);
+  const views8 = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => ({ projectionMatrix: proj(1.0, 9 / 16), orientation: yawPitch(0.4 + (k * Math.PI) / 4, -0.12) }));
+  const samples = views8.flatMap((v, k) => {
+    const ox = 0.4 * Math.cos(k * 0.8), oz = 0.4 * Math.sin(k * 0.8), moved = { ...truth, x: truth.x + c * ox - sn * oz, y: truth.y + sn * ox + c * oz };
+    return F.samplesFrom(v, sense(lHouse, moved, v, pts)).map((s) => ({ ...s, off: [ox, 0, oz] }));
+  });
+  const fit = F.fitPose(segs, samples, { center: [3.1 + 1.2, 1.4 - 0.9], radius: 3, camH: 1.4, ceilH: 2.5 });
+  const err = fit && Math.hypot(fit.x - truth.x, fit.y - truth.y), dturn = fit && Math.abs(((fit.turn - truth.turn + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI);
+  check("looks read 0.4 m off the first place, with their offsets kept, still give the first place within 15 cm and 3 degrees", fit && err < 0.15 && dturn < 0.052, fit && { err, dturn });
+  const plainFit = F.fitPose(segs, samples.map(({ off, ...s }) => s), { center: [3.1 + 1.2, 1.4 - 0.9], radius: 3, camH: 1.4, ceilH: 2.5 });
+  check("and the offsets make the place at least as good as ignoring them", fit && plainFit && err <= Math.hypot(plainFit.x - truth.x, plainFit.y - truth.y) + 1e-9, { err, plain: plainFit && Math.hypot(plainFit.x - truth.x, plainFit.y - truth.y) });
 }
 {
   const segs = F.wallSegments(lHouse, truth.camH);

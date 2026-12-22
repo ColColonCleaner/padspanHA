@@ -196,3 +196,22 @@ def test_the_floor_of_a_place_is_the_rooms_floor_and_the_height_is_counted_from_
     assert fn(20.0, 20.0, 1.4) == ("", "ground", 0.0)
     bare = _store(EXISTING)
     assert WW.floor_fn_for(bare)(1.0, 1.0, 1.4) == ("", "", 0.0)                       # no house model: nothing is placed
+
+
+def test_a_scan_record_is_saved_as_a_file_and_the_oldest_files_go(tmp_path) -> None:
+    import json
+
+    async def run_job(fn, *args):
+        return fn(*args)
+
+    hass = SimpleNamespace(data={DOMAIN: {DATA_SETTINGS: SimpleNamespace(data={**DEFAULT_SETTINGS})}},
+                           config=SimpleNamespace(path=lambda *a: str(tmp_path.joinpath(*a))), async_add_executor_job=run_job)
+    record = {"start": [0.0, 1.4, 0.0], "planes": [{"len": 3.0}], "fit": {"x": 3.1, "y": 1.4, "turn": 0.7}}
+    name = _ok(_call(WW.ws_walk_scan_log, hass, record=record))["saved"]
+    saved = json.loads((tmp_path / WW.SCAN_DIR / name).read_text(encoding="utf-8"))
+    assert saved["fit"]["turn"] == 0.7 and saved["start"] == [0.0, 1.4, 0.0]
+    for _ in range(WW.SCAN_KEEP + 5):
+        _ok(_call(WW.ws_walk_scan_log, hass, record=record))
+    assert len(list((tmp_path / WW.SCAN_DIR).glob("*.json"))) == WW.SCAN_KEEP
+    big = {"samples": "x" * (WW.SCAN_MAX_BYTES + 1)}
+    assert _err(_call(WW.ws_walk_scan_log, hass, record=big)) == "too_large"

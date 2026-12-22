@@ -278,5 +278,6 @@
 "That is not a text-to-speech entity": "Dat is geen tekst-naar-spraak-entiteit",
 "This beacon is a receiver's own, pinned at its receiver. Move the receiver instead. Nothing was changed.": "Dit baken hoort bij een ontvanger en staat vast op de plek van die ontvanger. Verplaats in plaats daarvan de ontvanger. Er is niets gewijzigd.",
 "PadSpan already has this key as '{name}', for another phone. It stays that phone's.": "PadSpan heeft deze sleutel al als “{name}”, voor een andere telefoon. Hij blijft bij die telefoon.",
-"The Bluetooth recorder is not running.": "De Bluetooth-recorder draait niet."
+"The Bluetooth recorder is not running.": "De Bluetooth-recorder draait niet.",
+"The scan record is too large.": "De opname van het zoeken is te groot."
 }

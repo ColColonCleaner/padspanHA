@@ -121,7 +121,8 @@ export function samplesFrom(view, points) {
   const P = view.projectionMatrix, { x, y, z, w } = view.orientation, out = [];
   for (const { u, v, depth } of points) {
     if (!(depth >= MIN_DEPTH_M && depth <= MAX_DEPTH_M)) continue;
-    const a = ((2 * u - 1) - P[8]) / P[0], b = ((1 - 2 * v) - P[9]) / P[5], n = Math.hypot(a, b, 1);
+    // A projection matrix gives x_ndc = P[0] * x/(-z) - P[8] for a point (x, y, z) in view space, so x/(-z) = (x_ndc + P[8]) / P[0], and the same for y with P[5] and P[9].
+    const a = ((2 * u - 1) + P[8]) / P[0], b = ((1 - 2 * v) + P[9]) / P[5], n = Math.hypot(a, b, 1);
     const vx = a / n, vy = b / n, vz = -1 / n;
     // The unit quaternion turns the view's direction into the camera frame's.
     const tx = 2 * (y * vz - z * vy), ty = 2 * (z * vx - x * vz), tz = 2 * (x * vy - y * vx);
@@ -139,9 +140,13 @@ export function poseCost(map, samples, turn, camH, ceilH) {
   for (const sm of samples) {
     const dx = sm.dir[0], dz = sm.dir[2], dyUp = sm.dir[1], h = Math.hypot(dx, dz);
     const px = c * dx - s * dz, py = s * dx + c * dz;
-    let t = h > 1e-3 ? rangeAt(map, Math.atan2(py, px)) / h : Infinity;
-    if (dyUp < -1e-3) t = Math.min(t, camH / -dyUp);
-    else if (dyUp > 1e-3) t = Math.min(t, (ceilH - camH) / dyUp);
+    // A sample that was read where the phone stood off the scan's first place (a person who turns holds the phone out in front, so it
+    // circles) has `off` [x, y, z], its place less the first place, in the camera's frame. To first order, the range along the ray is
+    // the range from the first place less the offset along the ray, and the floor and the ceiling are the offset's height nearer or farther.
+    const off = sm.off, along = off ? (c * off[0] - s * off[2]) * px + (s * off[0] + c * off[2]) * py : 0, oy = off ? off[1] : 0;
+    let t = h > 1e-3 ? (rangeAt(map, Math.atan2(py, px)) - along / (h || 1)) / h : Infinity;
+    if (dyUp < -1e-3) t = Math.min(t, (camH + oy) / -dyUp);
+    else if (dyUp > 1e-3) t = Math.min(t, (ceilH - camH - oy) / dyUp);
     const r = Math.abs(sm.depth - t * sm.scale);
     if (!(r < Infinity)) { cost += HUBER_M * HUBER_M; continue; }
     if (r < 0.15) inliers += 1;
@@ -154,7 +159,7 @@ export function poseCost(map, samples, turn, camH, ceilH) {
  *  Returns {x, y, turn (rad), cost, inliers, n, gap} or null with fewer than 8 samples. gap is the best other fit's cost less the
  *  best's, for a place at least 1 m from it: where it is small, two places explain the walls alike (a room with a twin), and the
  *  answer should not be trusted. `segs` are the house's walls at the camera's height (wallSegments). */
-export function fitPose(segs, samples, opts) {
+export function* fitPoseSteps(segs, samples, opts) {
   if (!samples || samples.length < 8) return null;
   const { center, radius = 7, coarse = 0.5, camH = 1.4, ceilH = 2.45, k = 6, prior = PRIOR_PER_M2 } = opts;
   const index = opts.index || buildIndex(segs);
@@ -174,6 +179,7 @@ export function fitPose(segs, samples, opts) {
       }
       best.score = score(best.cost, x, y);
       cands.push(best);
+      yield;                                                // a pause point: a driver that keeps the page responsive may wait here
     }
   }
   if (!cands.length) return null;
@@ -194,6 +200,7 @@ export function fitPose(segs, samples, opts) {
         improved = false;
         // The 26 neighbours of the pose in place, place and turn, so that a narrow valley that runs across the axes is followed.
         for (const [ix, iy, it] of NEIGHBOURS) {
+          yield;
           const x = cur.x + ix * stepM, y = cur.y + iy * stepM, turn = cur.turn + it * stepT, map = rangeMapIndexed(index, x, y);
           if (Math.min(...map) < 0.2) continue;
           const r = poseCost(map, samples, turn, camH, ceilH), s = score(r.cost, x, y);
@@ -212,7 +219,24 @@ export function fitPose(segs, samples, opts) {
   const gap = far.length ? Math.max(0, Math.min(...far.map((c) => c.cost)) - best.cost) : Infinity;
   return { x: best.x, y: best.y, turn: ((best.turn % TAU) + TAU) % TAU, cost: best.cost, inliers: best.inliers, n: samples.length, gap };
 }
-export const PRIOR_PER_M2 = 0.0004;     // the price of a metre squared from the guess, in the cost's units (m squared of residual)
+/** Runs a generator of pause points to its end, and gives its result. */
+export function drain(gen) {
+  let r = gen.next();
+  while (!r.done) r = gen.next();
+  return r.value;
+}
+/** Runs a generator of pause points to its end without holding the page: after each `budgetMs` of work it waits with `pause()`, which
+ *  gives the browser a turn for its frames. Gives the generator's result. */
+export async function drainAsync(gen, pause, budgetMs = 8, now = () => Date.now()) {
+  let t0 = now(), r = gen.next();
+  while (!r.done) {
+    if (now() - t0 >= budgetMs) { await pause(); t0 = now(); }
+    r = gen.next();
+  }
+  return r.value;
+}
+export const fitPose = (segs, samples, opts) => drain(fitPoseSteps(segs, samples, opts));
+export const PRIOR_PER_M2 = 0.0004;    // the price of a metre squared from the guess, in the cost's units (m squared of residual)
 
 /** The point cloud that the depth samples make: each sample is a point on a ray from the camera at `origin` ([x, y, z] in the
  *  camera's frame), at the ray's length, which is the depth over the sample's scale. A Float32Array of x, y, z in the camera's frame. */
@@ -330,7 +354,7 @@ export const distanceAt = (df, x, y) => {
  *  frame relative to the camera; segs: the walls on the plan; opts: {center, radius, step, k, prior, cap}. {x, y, turn, cost, inliers, n,
  *  gap} for the camera's place, or null with under two planes or under 3 m of them. The turn comes first, from the directions of the walls,
  *  and then the place is searched for each of the best turns. */
-export function fitPlanes(segs, planes, opts) {
+export function* fitPlanesSteps(segs, planes, opts) {
   const { center, radius = 7, step = 0.25, k = 6, prior = PRIOR_PER_M2, cap = 0.5 } = opts;
   const total = (planes || []).reduce((a, p) => a + p.len, 0);
   if (!planes || planes.length < 2 || total < 3) return null;
@@ -371,6 +395,7 @@ export function fitPlanes(segs, planes, opts) {
   for (const [, th] of turns.slice(0, 24)) {
     let best = null;
     for (let x = center[0] - radius; x <= center[0] + radius + 1e-9; x += step) {
+      yield;                                                // a pause point for a driver that keeps the page responsive
       for (let y = center[1] - radius; y <= center[1] + radius + 1e-9; y += step) {
         const r = cost(x, y, th), s = score(r, x, y);
         if (!best || s < best.score) best = { x, y, turn: th, ...r, score: s };
@@ -384,22 +409,26 @@ export function fitPlanes(segs, planes, opts) {
     if (picked.every((o) => Math.hypot(c.x - o.x, c.y - o.y) >= 0.8 || Math.abs(Math.sin((c.turn - o.turn) / 2)) > 0.1)) picked.push(c);
     if (picked.length >= k) break;
   }
-  const refined = picked.map((c0) => {
+  const refined = [];
+  for (const c0 of picked) {
     let cur = c0, sm = step / 2, st = (2 * Math.PI) / 360;
     for (let round = 0; round < 4; round++) {
       let improved = true;
       while (improved) {
         improved = false;
         for (const [ix, iy, it] of NEIGHBOURS) {
+          yield;
           const x = cur.x + ix * sm, y = cur.y + iy * sm, turn = cur.turn + it * st, r = cost(x, y, turn), s = score(r, x, y);
           if (s < cur.score - 1e-9) { cur = { x, y, turn, ...r, score: s }; improved = true; }
         }
       }
       sm /= 2; st /= 2;
     }
-    return cur;
-  }).sort((a, b) => a.score - b.score);
+    refined.push(cur);
+  }
+  refined.sort((a, b) => a.score - b.score);
   const best = refined[0], far = refined.filter((c) => Math.hypot(c.x - best.x, c.y - best.y) >= 1.0);
   const gap = far.length ? Math.max(0, Math.min(...far.map((c) => c.cost)) - best.cost) : Infinity;
   return { x: best.x, y: best.y, turn: ((best.turn % TAU) + TAU) % TAU, cost: best.cost, inliers: best.inliers, n: pts.length, gap };
 }
+export const fitPlanes = (segs, planes, opts) => drain(fitPlanesSteps(segs, planes, opts));

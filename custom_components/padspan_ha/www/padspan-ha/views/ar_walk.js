@@ -32,9 +32,12 @@ export const idleScan = () => ({ state: "idle", n: 0, cover: 0, verdict: "", mov
 /** Add what the depth sensor gave in one look: view {projectionMatrix, orientation}, points [{u, v, depth}], the camera's place
  *  [x, y, z] now. Returns the next scan: it ends (state "fitting") with enough of the way round, or with enough time. */
 export function scanAdd(scan, view, points, at, nowMs) {
-  const fresh = FIT.samplesFrom(view, points);
+  const start = scan.start || at;
+  // Each sample keeps where the phone stood when it was read, less the scan's first place: the phone circles while the person turns.
+  const off = [at[0] - start[0], at[1] - start[1], at[2] - start[2]];
+  const fresh = FIT.samplesFrom(view, points).map((s) => ({ ...s, off }));
   const samples = scan.samples.concat(fresh).slice(-SCAN_MAX_SAMPLES);
-  const start = scan.start || at, moved = scan.moved || Math.hypot(at[0] - start[0], at[2] - start[2]) > SCAN_MOVED_M;
+  const moved = scan.moved || Math.hypot(at[0] - start[0], at[2] - start[2]) > SCAN_MOVED_M;
   const cover = FIT.coverage(samples), began = scan.began ?? nowMs;
   const done = (cover >= SCAN_DONE_COVER && samples.length >= SCAN_MIN_SAMPLES) || nowMs - began > SCAN_MAX_MS;
   // What the rays hit, as points in the camera's frame: the ones of this look (the rays that are drawn) and all of them (the cloud).
@@ -59,8 +62,20 @@ export function scanOverlay(scan, at) {
 export function pitchDeg(dir) { return dir ? (Math.asin(Math.max(-1, Math.min(1, dir[1]))) * 180) / Math.PI : null; }
 export const LEVEL_DEG = 12;        // the phone is level when it looks up or down by less than this
 
-/** The fit of a finished scan for the walk w, or null. The walls are the house's at the camera's height, and the guess is the marker. */
-export function scanFit(w, scan, radius = 7, planes = null) {
+export const FIT_MAX_SAMPLES = 240;     // the fit uses at most this many samples, spread over the scan: more only slow it
+
+/** The samples that the fit uses: all of them up to FIT_MAX_SAMPLES, and above that an even pick of them. */
+export function thinSamples(samples, max = FIT_MAX_SAMPLES) {
+  if (samples.length <= max) return samples;
+  const out = [];
+  for (let i = 0; i < max; i++) out.push(samples[Math.floor((i * samples.length) / max)]);
+  return out;
+}
+
+/** The fit of a finished scan for the walk w, or null. The walls are the house's at the camera's height, and the guess is the marker.
+ *  It is written as steps with pause points: a driver that waits at them keeps the page's frames running during the math. */
+/** scanFit as steps with pause points: a driver that waits at them keeps the page's frames running during the math. */
+export function* scanFitSteps(w, scan, radius = 7, planes = null) {
   if (!w.house || !w.house.pos) return null;
   const zBase = typeof w.elev[w.floorId] === "number" ? w.elev[w.floorId] : 0;
   const camH = w.floorKnown && scan.start ? scan.start[1] : PHONE_FALLBACK_M;
@@ -69,13 +84,16 @@ export function scanFit(w, scan, radius = 7, planes = null) {
   // single depth readings and the furniture that is no plane. Where there are too few, the depth readings are used.
   if (planes && planes.length && scan.start) {
     const rel = planes.map((p) => ({ ...p, a: [p.a[0] - scan.start[0], p.a[1] - scan.start[2]], b: [p.b[0] - scan.start[0], p.b[1] - scan.start[2]] }));
-    const byPlanes = FIT.fitPlanes(segs, rel, { center, radius });
+    const byPlanes = yield* FIT.fitPlanesSteps(segs, rel, { center, radius });
     if (byPlanes) return { ...byPlanes, method: "planes", planes: planes.length };
   }
   if (scan.samples.length < 8) return null;
-  const byDepth = FIT.fitPose(segs, scan.samples, { center, radius, coarse: 0.5, camH, ceilH: BAND_ABOVE_M });
+  const byDepth = yield* FIT.fitPoseSteps(segs, thinSamples(scan.samples), { center, radius, coarse: 0.5, camH, ceilH: BAND_ABOVE_M });
   return byDepth ? { ...byDepth, method: "depth" } : null;
 }
+export const scanFit = (w, scan, radius = 7, planes = null) => FIT.drain(scanFitSteps(w, scan, radius, planes));
+/** scanFit that waits between slices of work, so that the camera's frames go on during the math. */
+export const scanFitAsync = (w, scan, radius, planes, pause) => FIT.drainAsync(scanFitSteps(w, scan, radius, planes), pause);
 
 /** The walk after a scan's fit: the alignment is locked at once, from the pose that the scan was made at, and the scan is done with its
  *  verdict, or failed where there is no fit. The fit gives the place on the plan of the camera at the scan's start (scan.start, in the
@@ -94,6 +112,23 @@ export function scanApply(w, scan, fit) {
   const marker = w.pose && w.pose.fwd ? FIT.markerFromFit(fit, w.pose.fwd) : w.marker;
   return { ...w, phase: "aligned", locked: al, dx: 0, dy: 0, deg: 0, error: "", marker, estimated: false, showHouse: true, panel: "plan", cloud: null,
     scan: { state: "done", n: scan.n, cover: scan.cover, verdict: FIT.verdictOf(fit), moved: scan.moved, inliers: fit.inliers, total: fit.n } };
+}
+
+/** The record of one scan for the server, so that a real scan can be replayed offline: what the fit read (the depth samples with the
+ *  phone's offset, the planes, the walls of the house at the camera's height, the guess) and what it gave. Numbers are rounded. */
+export function scanRecord(w, scan, fit, planes) {
+  const r4 = (v) => Math.round(v * 10000) / 10000, r3 = (v) => Math.round(v * 1000) / 1000;
+  const zBase = typeof w.elev[w.floorId] === "number" ? w.elev[w.floorId] : 0;
+  const camH = w.floorKnown && scan.start ? scan.start[1] : PHONE_FALLBACK_M;
+  const segs = w.house && w.house.pos ? Array.from(FIT.wallSegments(w.house.pos, zBase + camH), r3) : [];
+  return {
+    version: 1, floor: w.floorId, floor_known: !!w.floorKnown, floor_base: zBase, cam_h: r3(camH), guess: [r3(w.marker.x), r3(w.marker.y)],
+    start: (scan.start || []).map(r4), cover: r3(scan.cover || 0), moved: !!scan.moved,
+    samples: (scan.samples || []).map((s) => [...s.dir.map(r4), r4(s.scale), r4(s.depth), ...(s.off || [0, 0, 0]).map(r4)]),
+    planes: (planes || []).map((p) => ({ a: p.a.map(r4), b: p.b.map(r4), len: r4(p.len), angle: r4(p.angle), y0: r4(p.y0), y1: r4(p.y1) })),
+    segs,
+    fit: fit ? { x: r4(fit.x), y: r4(fit.y), turn: r4(fit.turn), cost: r4(fit.cost), inliers: fit.inliers, n: fit.n, gap: Number.isFinite(fit.gap) ? r4(fit.gap) : null, method: fit.method, planes: fit.planes || 0 } : null,
+  };
 }
 
 /** The house is shown or hidden. It starts hidden, so that the screen shows the camera and the controls, and the house shows once a
@@ -694,12 +729,24 @@ export async function startArWalk(env) {
   const showScan = () => { w = { ...w, scan: { state: scan.state, n: scan.n, cover: scan.cover, verdict: scan.verdict || "", moved: scan.moved } }; };
   const startFit = () => {
     const later = env.win.setTimeout ? env.win.setTimeout.bind(env.win) : setTimeout;
-    later(() => {
+    const pause = () => new Promise((resolve) => later(resolve, 0));
+    // The scan's place in the tracking frame, its samples and its planes are saved before the math starts. The math then runs in slices
+    // between the camera's frames, and the alignment that it gives is made from the saved place, so that nothing the phone does while
+    // the math runs can move the house: the house is put into the tracking frame, and the tracking frame stays where it is.
+    const saved = scan, planesSaved = [...planeMap.values()];
+    log(`scan saved: start ${(saved.start || []).map((v) => v.toFixed(2)).join(" ")}, ${saved.n} samples, ${planesSaved.length} planes`);
+    later(async () => {
       let fit = null;
-      try { fit = scanFit(w, scan, 7, [...planeMap.values()]); } catch (e) { log(`scan fit threw: ${(e && e.message) || e}`); }
-      log(fit ? `scan fit by ${fit.method}${fit.planes ? ` (${fit.planes} planes)` : ""} x ${fit.x.toFixed(2)} y ${fit.y.toFixed(2)} ${fit.inliers}/${fit.n} inliers, gap ${Number.isFinite(fit.gap) ? fit.gap.toFixed(4) : "none"}` : "scan fit: none");
-      w = scanApply(w, scan, fit);
+      const t0 = Date.now();
+      try { fit = await scanFitAsync(w, saved, 7, planesSaved, pause); } catch (e) { log(`scan fit threw: ${(e && e.message) || e}`); }
+      if (done) return;
+      log(fit ? `scan fit by ${fit.method}${fit.planes ? ` (${fit.planes} planes)` : ""} x ${fit.x.toFixed(2)} y ${fit.y.toFixed(2)} turn ${((fit.turn * 180) / Math.PI).toFixed(0)}° ${fit.inliers}/${fit.n} inliers, gap ${Number.isFinite(fit.gap) ? fit.gap.toFixed(4) : "none"}, ${Date.now() - t0} ms` : "scan fit: none");
+      w = scanApply(w, saved, fit);
       scan = { samples: [], ...w.scan };
+      // The record of the scan goes to the server, so that a scan that placed the house wrong can be replayed there. It is best effort.
+      if (env.callWS) {
+        try { Promise.resolve(env.callWS({ type: "padspan_ha/walk_scan_log", record: scanRecord(w, saved, fit, planesSaved) })).catch(() => {}); } catch (_e) { /* no record */ }
+      }
       hud.update(w);
     }, 30);
   };

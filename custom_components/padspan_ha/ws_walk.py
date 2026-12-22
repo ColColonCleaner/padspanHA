@@ -12,6 +12,7 @@ calibration store (async_add_ar_walk), and `walk_undo` takes a saved walk out ag
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import time
@@ -33,6 +34,9 @@ _LOGGER = logging.getLogger(__name__)
 
 MAX_ADDRESSES = 24
 PREVIEW_POINTS = 3000         # the points that a preview returns at most; a save stores all of them
+SCAN_DIR = "padspan_ha_walk_scans"   # in the config folder: one JSON file for each scan that a phone sends
+SCAN_KEEP = 30                # the newest files kept
+SCAN_MAX_BYTES = 1_000_000    # the size of one record at most
 _PAIR = vol.All([vol.Coerce(float)], vol.Length(min=2, max=2))
 
 
@@ -258,6 +262,32 @@ async def ws_walk_save(hass: HomeAssistant, connection, msg) -> None:
         coord.heldout_rerun()
     _LOGGER.info("AR walk saved: %s points=%d outside=%d", msg["walk_id"], saved["added"], res["flags"]["outside"])
     connection.send_result(msg["id"], {**saved, "flags": res["flags"], "drift_m": res["drift_m"]})
+
+
+def _write_scan(folder: str, text: str) -> str:
+    """Write one scan record into the folder and drop the oldest files beyond SCAN_KEEP. Returns the file's name."""
+    os.makedirs(folder, exist_ok=True)
+    name = f"{time.strftime('%Y%m%d-%H%M%S')}-{os.urandom(2).hex()}.json"
+    with open(os.path.join(folder, name), "w", encoding="utf-8") as fh:
+        fh.write(text)
+    files = sorted(f for f in os.listdir(folder) if f.endswith(".json"))
+    for old in files[:-SCAN_KEEP]:
+        os.remove(os.path.join(folder, old))
+    return name
+
+
+@websocket_api.websocket_command({"type": "padspan_ha/walk_scan_log", vol.Required("record"): dict})
+@websocket_api.async_response
+@admin_if_enhanced_security
+async def ws_walk_scan_log(hass: HomeAssistant, connection, msg) -> None:
+    """Keep the record of one scan (the camera's depth samples, the planes, the guess and the fit) as a file, so that a real scan can be
+    replayed offline when the place or the turn that it gave is wrong."""
+    text = json.dumps(msg["record"], separators=(",", ":"))
+    if len(text) > SCAN_MAX_BYTES:
+        connection.send_error(msg["id"], "too_large", "The scan record is too large.")
+        return
+    name = await hass.async_add_executor_job(_write_scan, hass.config.path(SCAN_DIR), text)
+    connection.send_result(msg["id"], {"saved": name})
 
 
 @websocket_api.websocket_command({"type": "padspan_ha/walk_cancel", vol.Required("walk_id"): str})

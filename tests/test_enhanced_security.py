@@ -60,7 +60,7 @@ GATED = {
     "ws_objects": "object_label_set object_label_delete findmy_unlink label_link_answer label_link_undo label_link_hint_off objects_clear_history",
     "ws_occupancy": "occupancy_train",
     "ws_radios": "scanner_offset_set radio_lost_set radio_disabled_set",
-    "ws_walk": "walk_start walk_addresses walk_clock walk_poses walk_pins walk_check_pin walk_preview walk_save walk_cancel walk_undo",
+    "ws_walk": "walk_start walk_addresses walk_clock walk_poses walk_pins walk_check_pin walk_preview walk_save walk_cancel walk_undo walk_scan_log",
     "ws_tx_strength": "tx_strength_device_set tx_strength_type_set",   # each device's and type's strength at 1m
     "zigbee_twins": "zigbee_twin_use",   # moves a duplicate copy's placements, links and settings to the kept one
 }
