@@ -19,7 +19,7 @@ const FIT = await import(`./ar_walk_fit.js${new URL(import.meta.url).search}`);
 
 // ── the scan: the phone finds its own place from the walls that its depth sensor sees ──
 export const SCAN_POINTS = [0.4, 0.5, 0.6].map((u) => ({ u, v: 0.5 }));   // the depth map's points read each time: a short row at the middle of the view, so that the person can keep each ray off the furniture
-export const SCAN_EVERY_MS = 200;
+export const SCAN_EVERY_MS = 66;
 export const SCAN_DONE_COVER = 0.95;    // the scan ends by itself when this much of the way round is covered (23 of 24 bins, which a full turn of the person gives) ...
 export const SCAN_MIN_SAMPLES = 90;   // ... with at least this many samples
 export const SCAN_MAX_MS = 30000;       // and it gives up after this long
@@ -92,7 +92,7 @@ export function scanApply(w, scan, fit) {
   // The best fit is always used: the walk never refuses a place for want of a good enough match. The house shows from now on, so that
   // the person can see how it lies on the real walls.
   const marker = w.pose && w.pose.fwd ? FIT.markerFromFit(fit, w.pose.fwd) : w.marker;
-  return { ...w, phase: "aligned", locked: al, dx: 0, dy: 0, deg: 0, error: "", marker, estimated: false, showHouse: true, panel: "none", cloud: null,
+  return { ...w, phase: "aligned", locked: al, dx: 0, dy: 0, deg: 0, error: "", marker, estimated: false, showHouse: true, panel: "plan", cloud: null,
     scan: { state: "done", n: scan.n, cover: scan.cover, verdict: FIT.verdictOf(fit), moved: scan.moved, inliers: fit.inliers, total: fit.n } };
 }
 
@@ -131,8 +131,8 @@ export const PLAN_W = 320;
 export const PLAN_H = 220;
 export const START_HEADING_DEG = 270;  // facing up the page, until the person turns the arrow
 const OPACITY_MIN = 0.1, OPACITY_MAX = 0.9;
-export const DEPTH_EVERY_MS = 250;
-export const DEPTH_AFTER_FRAMES = 90;  // the depth sensor is first read this many frames after the camera tracks
+export const DEPTH_EVERY_MS = 100;
+export const DEPTH_AFTER_FRAMES = 10;  // the depth sensor is first read this many frames after the camera tracks (a read of the phone's depth map takes under 1 ms)
 
 /** The frame rate over the last second: the returned function takes a frame's time in ms and gives the frames a second. */
 export function makeMeter(windowMs = 1000) {
@@ -186,7 +186,7 @@ export function newWalk(model, floorKnown = true, estimate = null) {
   const floorId = onFloor || (start ? start.id : "");
   const mid = est && onFloor ? [est.x_m, est.y_m] : middleOf(rooms, floorId) || [0, 0];
   return { rooms, elev, floors, floorId, floorKnown, phase: "place", marker: { x: mid[0], y: mid[1], deg: START_HEADING_DEG },
-    estimated: !!(est && onFloor), locked: null, dx: 0, dy: 0, deg: 0, pose: null, tracking: "none", opacity: 0.6, step: "fine",
+    estimated: !!(est && onFloor), locked: null, dx: 0, dy: 0, deg: 0, pose: null, tracking: "none", opacity: 0.85, step: "fine",
     panel: "plan", error: "", house: null, showHouse: false, debug: false };
 }
 
@@ -546,11 +546,10 @@ const VERT = "attribute vec3 aPos; attribute vec3 aCol; uniform mat4 uProj; unif
   + "void main() { vCol = aCol; vZ = aPos.z; gl_Position = uProj * uView * uModel * vec4(aPos, 1.0); }";
 const FRAG = "#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n"
   + "uniform float uAlpha; uniform float uZmin; uniform float uZmax; varying vec3 vCol; varying float vZ;\n"
-  // The colours are the model's, pulled toward a teal that is lit by their brightness, so that a pale wall and a dark floor both
-  // stand out from a camera picture of the same house. The shading by the surface's normal is already in the colour.
+  // The colours are the model's own, so that each wall, floor and piece of furniture reads as it does in the 3D house. The shading by
+  // the surface's normal is already in the colour.
   + "void main() { if (vZ < uZmin || vZ > uZmax) discard;\n"
-  + "  float lum = dot(vCol, vec3(0.3, 0.59, 0.11)); vec3 teal = vec3(0.1, 0.95, 0.75) * clamp(0.25 + 1.5 * lum, 0.0, 1.0);\n"
-  + "  vec3 c = mix(vCol, teal, 0.7); gl_FragColor = vec4(c * uAlpha, uAlpha); }";
+  + "  gl_FragColor = vec4(vCol * uAlpha, uAlpha); }";
 
 const VERT_DOTS = "attribute vec3 aPos; uniform mat4 uProj; uniform mat4 uView; uniform float uSize; void main() { gl_Position = uProj * uView * vec4(aPos, 1.0); gl_PointSize = uSize; }";
 const FRAG_DOTS = "precision mediump float; uniform vec4 uColor; void main() { gl_FragColor = vec4(uColor.rgb * uColor.a, uColor.a); }";

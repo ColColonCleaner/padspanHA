@@ -33,13 +33,13 @@ const pose = (x, y, z, extra = {}) => ({ x, y, z, emulated: false, q: { x: 0, y:
 check("the floors are the ones with an outline, lowest first", JSON.stringify(W.floorsOf(MODEL.room_geometry_m, MODEL.floor_elevations).map((f) => [f.id, f.base, f.rooms])) === JSON.stringify([["down", 0, 2], ["up", 2.9, 1]]));
 check("a floor with no elevation goes last", W.floorsOf({ A: rect("x", [[0, 0], [1, 0], [1, 1]]), B: rect("y", [[0, 0], [1, 0], [1, 1]]) }, { y: -1 })[0].id === "y");
 let w = W.newWalk(MODEL);
-check("the walk starts placing, on the floor at elevation 0, with no tracking and the house at 60%", w.phase === "place" && w.floorId === "down" && w.tracking === "none" && w.opacity === 0.6 && w.locked === null, w);
+check("the walk starts placing, on the floor at elevation 0, with no tracking and the house at 85%", w.phase === "place" && w.floorId === "down" && w.tracking === "none" && w.opacity === 0.85 && w.locked === null, w);
 check("the marker starts in the middle of that floor, facing up the page", near([w.marker.x, w.marker.y, w.marker.deg], [3.5, 1.5, 270]) && w.estimated === false, w.marker);
 const est = W.newWalk(MODEL, true, { x_m: 1, y_m: 1.5, floor_id: "up" });
 check("PadSpan's estimate of the phone is where the marker starts, on its floor", est.floorId === "up" && near([est.marker.x, est.marker.y], [1, 1.5]) && est.estimated === true, est.marker);
 check("an estimate on a floor that has no outline, or with no numbers, is not used", W.newWalk(MODEL, true, { x_m: 1, y_m: 1, floor_id: "cellar" }).estimated === false && W.newWalk(MODEL, true, { x_m: NaN, y_m: 1, floor_id: "up" }).floorId === "down");
 check("a floor can be picked, and an unknown one is refused", W.setFloor(w, "up").floorId === "up" && W.setFloor(w, "none").floorId === "down");
-check("the opacity steps and stays between 0.1 and 0.9", near([W.setOpacity(w, 0.1).opacity], [0.7]) && W.setOpacity(w, -1).opacity === 0.1 && W.setOpacity(w, 1).opacity === 0.9);
+check("the opacity steps and stays between 0.1 and 0.9", near([W.setOpacity(w, 0.1).opacity], [0.9]) && near([W.setOpacity(w, -0.1).opacity], [0.75]) && W.setOpacity(w, -1).opacity === 0.1 && W.setOpacity(w, 1).opacity === 0.9);
 check("a panel button toggles its panel", W.setPanel(w, "plan").panel === "none" && W.setPanel(w, "nudge").panel === "nudge");
 
 // ── the pose ──
@@ -89,7 +89,7 @@ check("with no floor bases the band follows the height", JSON.stringify(W.bandOf
 
 // ── the depth ──
 const on ={ ...p, depthOn: true };
-check("the depth sensor is read only when asked for, and after the camera has tracked for a while", W.depthDue(p) === false && W.depthDue({ ...on, trackedFrames: 89 }) === false && W.depthDue({ ...on, trackedFrames: 90 }) === true && W.depthDue({ ...p, trackedFrames: 500 }) === false);
+check("the depth sensor is read only when asked for, and after the camera has tracked for a while", W.depthDue(p) === false && W.depthDue({ ...on, trackedFrames: 9 }) === false && W.depthDue({ ...on, trackedFrames: 10 }) === true && W.depthDue({ ...p, trackedFrames: 500 }) === false);
 const wall = new Float32Array([0, 0, 0, 6, 0, 0, 6, 0, 3, 0, 0, 0, 6, 0, 3, 0, 0, 3]);       // a wall along y = 0, 6 m long and 3 m high
 check("a ray to a triangle gives its distance, and the nearest of two", Math.abs(W.rayHitTriangles([3, 2, 1], [0, -1, 0], wall) - 2) < 1e-9 && Math.abs(W.rayHitTriangles([3, 2, 1], [0, -1, 0], new Float32Array([...wall, 0, -1, 0, 6, -1, 0, 6, -1, 3])) - 2) < 1e-9);
 check("a ray past the edge, away from it, parallel to it, or in a band that leaves the triangle out gives none", W.rayHitTriangles([8, 2, 1], [0, -1, 0], wall) === null && W.rayHitTriangles([3, 2, 1], [0, 1, 0], wall) === null && W.rayHitTriangles([3, 2, 1], [1, 0, 0], wall) === null && W.rayHitTriangles([3, 2, 1], [0, -1, 0], wall, 5, 9) === null);
@@ -270,7 +270,7 @@ const texts = (root, re) => find(root, (n) => re.test(n.textContentValue)).map((
   check("the first pass writes no colour, the second writes colour and no depth, and the depth mask is back after", masks.join("|") === "false,false,false,false|true,true,true,true" && callsOf(log2, "depthFunc").map((c) => c[1]).join() === "LESS,LEQUAL" && callsOf(log2, "depthMask").map((c) => c[1]).join() === "true,false,true", [masks, callsOf(log2, "depthMask")]);
   check("the second pass blends, premultiplied, over the camera", callsOf(log2, "blendFunc").at(-1).slice(1).join() === "ONE,ONE_MINUS_SRC_ALPHA" && callsOf(log2, "enable").some((c) => c[1] === "DEPTH_TEST"));
   check("each view gets its viewport and its two matrices", callsOf(log2, "viewport").at(-1).slice(1).join() === "0,0,100,200" && callsOf(log2, "uniformMatrix4fv").filter((c) => c[1] === "uProj" || c[1] === "uView").every((c) => c[3].length === 16));
-  check("the alpha is the walk's 60%, and the band is the camera's floor: 0.4 m under its base to 2.45 m over it", Math.abs(uniform(log2, "uAlpha").at(-1)[2] - 0.6) < 1e-9 && Math.abs(uniform(log2, "uZmin").at(-1)[2] - -0.4) < 1e-6 && Math.abs(uniform(log2, "uZmax").at(-1)[2] - 2.45) < 1e-6, [uniform(log2, "uZmin").at(-1), uniform(log2, "uZmax").at(-1)]);
+  check("the alpha is the walk's 85%, and the band is the camera's floor: 0.4 m under its base to 2.45 m over it", Math.abs(uniform(log2, "uAlpha").at(-1)[2] - 0.85) < 1e-9 && Math.abs(uniform(log2, "uZmin").at(-1)[2] - -0.4) < 1e-6 && Math.abs(uniform(log2, "uZmax").at(-1)[2] - 2.45) < 1e-6, [uniform(log2, "uZmin").at(-1), uniform(log2, "uZmax").at(-1)]);
   const m0 = lastModel(log2);
   check("the session's depth range is narrow, for the layer's depth precision", log2.session.renderState.depthNear === W.DEPTH_NEAR_M && log2.session.renderState.depthFar === W.DEPTH_FAR_M && W.DEPTH_FAR_M <= 50);
   check("the depth pass is pushed back by a polygon offset, which is off again for the colour pass", callsOf(log2, "polygonOffset").length >= 1 && callsOf(log2, "enable").some((c) => c[1] === "POLYGON_OFFSET_FILL") && callsOf(log2, "disable").some((c) => c[1] === "POLYGON_OFFSET_FILL"));
@@ -293,7 +293,8 @@ const texts = (root, re) => find(root, (n) => re.test(n.textContentValue)).map((
   check("after the lock, a nudge moves the house, and says how far", !near(lastModel(log2), mPlaced, 1e-6) && texts(root, /Shift 0.1 m, 0.0 m, turn 0°/).length === 1);
   byText(root, "Stronger").fire("click");
   log2.next(2400, frameAt(3.5, -1));
-  check("the strength button changes the house's alpha", Math.abs(uniform(log2, "uAlpha").at(-1)[2] - 0.7) < 1e-9, uniform(log2, "uAlpha").at(-1));
+  check("the house is drawn in the model's own colours, with no tint", callsOf(log2, "shaderSource").length >= 2 && callsOf(log2, "shaderSource").every((c) => !/teal|mix\(/.test(String(c[2]))), callsOf(log2, "shaderSource").map((c) => String(c[2]).slice(0, 60)));
+  check("the strength button changes the house's alpha", Math.abs(uniform(log2, "uAlpha").at(-1)[2] - 0.9) < 1e-9, uniform(log2, "uAlpha").at(-1));
   byText(root, "Place again").fire("click");
   log2.next(2700, frameAt(3.5, -1));
   check("Place again goes back to placing, with the marker where the phone is", byText(root, "Lock") !== undefined && texts(root, /Put the marker on the plan/).length === 1);
@@ -345,21 +346,21 @@ const texts = (root, re) => find(root, (n) => re.test(n.textContentValue)).map((
   await settle(log4);
   let reads = 0;
   const sensed = (d) => ({ ...frameAt(3.5, 1.5), getDepthInformation: () => { reads += 1; return { width: 160, height: 90, getDepthInMeters: () => d }; } });
-  for (let i = 0; i < 89; i++) log4.next(300 * (i + 1), sensed(1.5));
+  for (let i = 0; i < W.DEPTH_AFTER_FRAMES - 1; i++) log4.next(300 * (i + 1), sensed(1.5));
   const root4 = doc4.body.children[0];
   byText(root4, "Details").fire("click");
-  check("the depth sensor is not read in the first 89 frames, and the line says it waits", reads === 0 && texts(root4, /Depth: waiting for the camera to settle/).length === 1, reads);
-  log4.next(300 * 91, sensed(1.5));
-  log4.next(300 * 92, sensed(1.5));
-  check("the first read comes at the 90th tracked frame, at most four times a second", reads === 1 || reads === 2, reads);
-  for (let i = 0; i < 4; i++) log4.next(300 * (93 + i), sensed(1.5));
+  check("the depth sensor is not read in the first 9 frames, and the line says it waits", reads === 0 && texts(root4, /Depth: waiting for the camera to settle/).length === 1, reads);
+  log4.next(300 * 10, sensed(1.5));
+  log4.next(300 * 10 + 50, sensed(1.5));
+  check("the first read comes at the 10th tracked frame, at most ten times a second", reads === 1, reads);
+  for (let i = 0; i < 4; i++) log4.next(300 * (11 + i), sensed(1.5));
   const logLine = texts(root4, /depth read/)[0] || "";
   check("the first reads are timed and logged with what they returned", /depth read \d+ ms: 160x90, 1\.50 m/.test(logLine), logLine);
   check("the wall ahead is shown as measured and as the house says", texts(root4, /Wall ahead: 1\.50 m measured, 1\.5\d m in the house, 0\.0\d m apart/).length >= 1, texts(root4, /Wall ahead|Depth:/));
   const throwing = { ...frameAt(3.5, 1.5), getDepthInformation: () => { throw new Error("no depth now"); } };
   log4.next(300 * 100, throwing);
   log4.next(300 * 101, throwing);
-  check("a depth read that throws is logged and does not stop the frame", /depth read \d+ ms threw: no depth now/.test(texts(root4, /threw/)[0] || "") && callsOf(log4, "clearColor").length > 50);
+  check("a depth read that throws is logged and does not stop the frame", /depth read \d+ ms threw: no depth now/.test(texts(root4, /threw/)[0] || "") && callsOf(log4, "clearColor").length > 15);
   byText(root4, "Exit AR").fire("click");
   const out4 = await run4;
   check("the walk reports how many frames gave a depth", out4.ok === true && out4.depthReads >= 1, out4);
