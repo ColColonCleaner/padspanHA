@@ -117,6 +117,15 @@ const house = (parts) => { tris.length = 0; parts(); return Float32Array.from(tr
   F.voxelsAdd(vm3, [{ dir: [0, -0.8, -0.6], scale: 1, depth: 0.5, off: [0, 0, 0], t: 11 }], 11, 1.3);
   const vh = F.voxelHits(vm3);
   check("the wall hits are one for each column of the plan: a wall read at two heights counts once, a voxel that one look read is left out, and so is a table top that only steep rays read", vh.length === 12 && vh.every((h) => near(h[1], -2.05, 1e-9) && nearAll([h[2], h[3]], [0, -1], 1e-9) && near(h[5], 0, 1e-9)) && nearAll([vh[0][0], vh[0][4]], [0.05, 0.05], 1e-9), vh);
+  // The camera places that read a voxel: two places 0.6 m apart confirm it from two views, and one place does not.
+  const vmB = F.newVoxelMap();
+  for (let t = 1; t <= 3; t++) F.voxelsAdd(vmB, [ray(2.05, t, 0.05, 0.05)], t, 1.3);
+  const oneView = [...vmB.read][0][1];
+  F.voxelsAdd(vmB, [{ dir: [-0.6 / Math.hypot(0.6, 2.05), 0, -2.05 / Math.hypot(0.6, 2.05)], scale: 1, depth: Math.hypot(0.6, 2.05), off: [0.65, 0.05, 0], t: 4 }], 4, 1.3);
+  check("a voxel that the phone read from one place has a baseline of 0, and a reading from 0.6 m to the side makes it 0.6 m", vmB.read.length === 1 && near(F.voxelBaseline({ ...oneView, cx1: oneView.cx0 }), 0, 1e-9) && near(F.voxelBaseline(oneView), 0.6, 1e-9) && F.voxelBaseline({ n: 0 }) === 0, F.voxelBaseline(oneView));
+  const wp = F.voxelWallPoints(vmB), wpFar = F.voxelWallPoints(vmB, 0.5), wpNone = F.voxelWallPoints(vmB, 0.7);
+  check("the wall voxels for a check of the model: each gives its place, its mean camera place, its height, its baseline and its last look, and a least baseline leaves out the voxels of one view", wp.length === 1 && wpFar.length === 1 && wpNone.length === 0 && nearAll(wp[0].slice(0, 2), [0.05, -2.05], 1e-6) && near(wp[0][2], (3 * 0.05 + 0.65) / 4, 1e-9) && near(wp[0][4], 1.35, 1e-9) && near(wp[0][5], 0.6, 1e-9) && wp[0][6] === 4, wp);
+  check("a voxel that does not stand, or that no level ray read, or that lies outside the wall band is no wall point", F.voxelWallPoints(vm).length === 1 && F.voxelWallPoints(vm3).every((p) => near(p[1], -2.05, 1e-9)) && (() => { const lo = F.newVoxelMap(); for (let t = 1; t <= 3; t++) F.voxelsAdd(lo, [ray(2.05, t, 0.05, -1.0)], t, 1.3); return F.voxelWallPoints(lo).length === 0; })());
   check("with under 8 columns standing, every column that a level ray read is a hit", F.voxelHits(vm2).length === 1 && (() => { const one = F.newVoxelMap(); F.voxelsAdd(one, [ray(2.05, 1)], 1, 1.3); return F.voxelHits(one).length === 1; })());
   check("a voxel under the wall band or over it is no wall hit", (() => { const lo = F.newVoxelMap(); for (let t = 1; t <= 3; t++) F.voxelsAdd(lo, [ray(2.05, t, 0.05, -1.0), ray(2.05, t, 0.05, 1.0)], t, 1.3); return F.voxelHits(lo).length === 0; })());
   check("a hit with no time counts as its own look", F.consensusHits(Array.from({ length: 10 }, () => [0.05, -2.05, 0, -1, 0, 0])).length === 10);

@@ -266,7 +266,9 @@ export function newVoxelMap() { return { vox: new Map(), read: [], looks: 0, sta
 // A voxel's key is its three indexes in one number, 10 bits each: the map reaches 61 m each way from the scan's first place.
 const voxelKey = (ix, iy, iz) => ((ix + 512) & 1023) | (((iy + 512) & 1023) << 10) | (((iz + 512) & 1023) << 20);
 const voxelIndex = (v) => Math.floor(v / VOXEL_M);
-const newVoxel = () => ({ hit: 0, lastHit: null, thru: 0, lastThru: null, wall: 0, lastWall: null, n: 0, x: 0, y: 0, z: 0, ox: 0, oz: 0 });
+// cx0..cz1 is the box on the plan of the camera places that read the voxel: a voxel that the phone read from places far apart is
+// confirmed from two views, and one that it read from one place has only that view's depth behind it.
+const newVoxel = () => ({ hit: 0, lastHit: null, thru: 0, lastThru: null, wall: 0, lastWall: null, n: 0, x: 0, y: 0, z: 0, ox: 0, oz: 0, cx0: Infinity, cx1: -Infinity, cz0: Infinity, cz1: -Infinity });
 
 /** Adds the samples of one look (each {dir, scale, depth, off}; t: the look's time; startY: the camera's height in the tracking frame at the
  *  scan's first place). Each ray is walked in steps of half a voxel from the camera to CARVE_END_M short of its end: the last stretch
@@ -283,6 +285,10 @@ export function voxelsAdd(m, samples, t, startY) {
     if (!v) m.vox.set(hk, (v = newVoxel()));
     if (!v.n) m.read.push([hk, v]);
     v.n += 1; v.x += hx; v.y += hy; v.z += hz; v.ox += off[0]; v.oz += off[2];
+    if (off[0] < v.cx0) v.cx0 = off[0];
+    if (off[0] > v.cx1) v.cx1 = off[0];
+    if (off[2] < v.cz0) v.cz0 = off[2];
+    if (off[2] > v.cz1) v.cz1 = off[2];
     if (v.lastHit !== t) { v.hit += 1; v.lastHit = t; }
     if (Math.abs(d[1]) <= LEVEL_SLOPE && v.lastWall !== t) { v.wall += 1; v.lastWall = t; }
     const steps = Math.floor((len - CARVE_END_M) / step);
@@ -301,6 +307,25 @@ export function voxelsAdd(m, samples, t, startY) {
 /** Whether a voxel stands: at least CONSENSUS_MIN looks read it, and the looks that saw through it are under CARVE_MIN, or no more than
  *  CARVE_RATIO times the looks that read it. */
 export const voxelStands = (v) => v.hit >= CONSENSUS_MIN && !(v.thru >= CARVE_MIN && v.thru > CARVE_RATIO * v.hit);
+
+/** How far apart the camera places that read a voxel lie on the plan, in metres: the diagonal of their box, and 0 for a voxel that no
+ *  ray ended in. The depth comes from the camera's motion, so a voxel that the phone read from places far apart is the surer one. */
+export const voxelBaseline = (v) => (v.n ? Math.hypot(v.cx1 - v.cx0, v.cz1 - v.cz0) : 0);
+
+/** The wall voxels that stand, one by one, for a check of the model against the scan: each is [x, z, ox, oz, y, baseline, t], the mean
+ *  place of the voxel's readings on the plan, the mean camera place that read it, its mean height in the tracking frame, how far apart
+ *  its camera places lie (voxelBaseline) and the time of its last look. Places are less the scan's first place. Only a voxel at a
+ *  wall's height that a level ray read counts, as in voxelHits, and only one whose baseline is at least `minBaseline`. */
+export function voxelWallPoints(m, minBaseline = 0) {
+  const out = [];
+  for (const [, v] of m.read) {
+    if (!v.wall || !voxelStands(v)) continue;
+    const y = m.startY + v.y / v.n, base = voxelBaseline(v);
+    if (y < WALL_Y_MIN || y > WALL_Y_MAX || base < minBaseline) continue;
+    out.push([v.x / v.n, v.z / v.n, v.ox / v.n, v.oz / v.n, y, base, v.lastHit]);
+  }
+  return out;
+}
 
 /** The wall hits of the map, in the form that hitsCost takes: [x, z, ux, uz, ox, oz, t]. A wall voxel is one at a wall's height that a
  *  level ray read. The hits are one for each column of the plan that holds a wall voxel that stands, at the mean place of those voxels'
