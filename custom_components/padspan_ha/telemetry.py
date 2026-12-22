@@ -790,6 +790,7 @@ TAB_EVENTS: frozenset[str] = frozenset(
 UI_ERROR_HELPERS: frozenset[str] = frozenset({
     "device_name",
     "calibration_ar",                               # the AR check of Calibration's Walk tab (T0389)
+    "ar_walk_geometry",                             # the camera's frame tied to the house's, and the walls to draw (T0389)
     "placed",                                     # how a spot was found, in words (the maps and lists, 2026-12-14)
     "held_objects",                                 # a big crowd's older strangers, asked for by Objects and Overview (#91)
     "aged_points",                                  # calibration points taken with other receivers (2026-12-14)

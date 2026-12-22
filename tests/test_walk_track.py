@@ -216,6 +216,19 @@ def test_a_point_sits_at_the_mean_of_the_places_of_its_samples() -> None:
         assert p["n_samples"] >= 6
 
 
+def test_the_shared_vectors_give_the_same_numbers_as_the_page() -> None:
+    """tests/data/walk_vectors.json is read by tests/js/ar_walk_geometry.mjs too: the page and the server align alike."""
+    import json  # noqa: PLC0415
+    from pathlib import Path  # noqa: PLC0415
+    data = json.loads((Path(__file__).parent / "data" / "walk_vectors.json").read_text(encoding="utf-8"))
+    for case in data["alignments"]:
+        al = align_from_pins(tuple(case["p1"]), tuple(case["q1"]), tuple(case["p2"]), tuple(case["q2"]),
+                             z_base=case["z_base"], floor_y=case["floor_y"])
+        for pt in case["points"]:
+            got = al.to_house(*pt["ar"])
+            assert got == pytest.approx(tuple(pt["house"]), abs=1e-9), (case["name"], pt, got)
+
+
 def test_the_alignment_is_plain_data() -> None:
     al = align_from_pins((0.0, 0.0), (1.0, 2.0), (2.0, 0.0), (3.0, 2.0), z_base=2.6)
     assert isinstance(al, Alignment)
