@@ -128,13 +128,13 @@ const cardWith = (facts, extra = {}) => M.renderArCheck({ actions: { renderRooms
   { _ar: { facts, run: null, camera: null, busy: false, asked: true, house: { state: "ready", data: { triangles: 10 } }, ...extra } });
 const ready = { ua: WEBVIEW, engine: M.engineOf(CHROME), secure: true, xr: true, arSupported: true };
 let bs = buttons(cardWith(ready));
-check("all four buttons are enabled when AR is available", bs.length === 4 && bs.every((b) => b.disabled === false && !("disabled" in b.attrs)), bs.map((b) => [b.text(), b.disabled, b.attrs]));
+check("the card has the two walk buttons and no camera test, and both are enabled when AR is available", bs.length === 2 && !bs.some((b) => /Run the AR test|Test the camera/.test(b.text())) && bs.every((b) => b.disabled === false && !("disabled" in b.attrs)), bs.map((b) => [b.text(), b.disabled, b.attrs]));
 bs = buttons(cardWith({ ...ready, xr: false, arSupported: null }));
-check("with no WebXR the AR test and both AR walks are off and the camera test is on", bs[0].disabled === true && bs[1].disabled === false && bs[2].disabled === true && bs[3].disabled === true, bs.map((b) => b.disabled));
+check("with no WebXR both AR walks are off", bs.length === 2 && bs[0].disabled === true && bs[1].disabled === true, bs.map((b) => b.disabled));
 bs = buttons(cardWith(ready, { busy: true }));
 check("while a test runs every button is off", bs.every((b) => b.disabled === true), bs.map((b) => b.disabled));
 bs = buttons(cardWith(null));
-check("before the facts arrive the AR test and both AR walks are off", bs[0].disabled === true && bs[1].disabled === false && bs[2].disabled === true && bs[3].disabled === true, bs.map((b) => b.disabled));
+check("before the facts arrive both AR walks are off", bs.length === 2 && bs[0].disabled === true && bs[1].disabled === true, bs.map((b) => b.disabled));
 
 // ── a walk without depth does not ask for it ──
 const plain = M.sessionOptions("ROOT", false);
@@ -153,19 +153,19 @@ check("options without depth: no depth feature and no depth preference", !plain.
   walkBtn.listeners.click();
   for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 0));
   const after = buttons(page.current);
-  check("after a walk that ends, the card on the page has its buttons on again", page.current !== first && after.length === 4 && after.every((b) => b.disabled === false), after.map((b) => [b.text(), b.disabled]));
+  check("after a walk that ends, the card on the page has its buttons on again", page.current !== first && after.length === 2 && after.every((b) => b.disabled === false), after.map((b) => [b.text(), b.disabled]));
   check("and it says why the walk did not start", /no room outline/.test(page.current.text()), page.current.text());
 }
 
 // ── the 3D house of the walk is made first ──
 {
   let bs2 = buttons(cardWith(ready, { house: { state: "loading" } }));
-  check("while the house is being made, the walk buttons are off and the card says so", bs2.slice(2).every((b) => b.disabled === true) && /Preparing the 3D house/.test(cardWith(ready, { house: { state: "loading" } }).text()));
+  check("while the house is being made, the walk buttons are off and the card says so", bs2.length === 2 && bs2.every((b) => b.disabled === true) && /Preparing the 3D house/.test(cardWith(ready, { house: { state: "loading" } }).text()));
   const done = cardWith(ready, { house: { state: "ready", data: { triangles: 4321 } } });
-  check("when it is ready, the card gives its size and the walk buttons are on", /The 3D house is ready: 4321 triangles/.test(done.text()) && buttons(done).slice(2).every((b) => b.disabled === false));
+  check("when it is ready, the card gives its size and the walk buttons are on", /The 3D house is ready: 4321 triangles/.test(done.text()) && buttons(done).length === 2 && buttons(done).every((b) => b.disabled === false));
   const failed = cardWith(ready, { house: { state: "error", error: "timeout" } });
-  check("when it failed, the card says why, the walk buttons are off, and a button tries again", /could not be prepared: timeout/.test(failed.text()) && buttons(failed).slice(2, 4).every((b) => b.disabled === true) && buttons(failed).some((b) => b.text() === "Prepare the 3D house again"));
-  check("before the house is asked for, the walk buttons are off", buttons(cardWith(ready, { house: null })).slice(2, 4).every((b) => b.disabled === true));
+  check("when it failed, the card says why, the walk buttons are off, and a button tries again", /could not be prepared: timeout/.test(failed.text()) && buttons(failed).filter((b) => /Start the AR walk/.test(b.text())).every((b) => b.disabled === true) && buttons(failed).some((b) => b.text() === "Prepare the 3D house again"));
+  check("before the house is asked for, the walk buttons are off", buttons(cardWith(ready, { house: null })).every((b) => b.disabled === true));
 }
 
 // ── where PadSpan puts the phone now ──

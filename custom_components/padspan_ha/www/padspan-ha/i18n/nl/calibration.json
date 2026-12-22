@@ -279,24 +279,11 @@
 "other": "Nog {n} ontvangers horen het, maar die zijn niet in gebruik, dus plaatsbepaling en kalibratie negeren ze."
 },
 "{name} · not in use": "{name} · niet in gebruik",
-"Check AR on this phone": "AR op deze telefoon controleren",
-"A walking calibration needs the phone's camera to track its own place (WebXR immersive-ar). This checks what this view can do. Run it in the Home Assistant app and in Chrome, and compare.": "Een kalibratie al lopend heeft de camera van de telefoon nodig, die zijn eigen plaats volgt (WebXR immersive-ar). Dit controleert wat deze weergave kan. Voer het uit in de Home Assistant-app en in Chrome, en vergelijk.",
-"Engine: {engine}": "Browserengine: {engine}",
 "AR is available here: this view can start an immersive-ar session.": "AR is hier beschikbaar: deze weergave kan een immersive-ar-sessie starten.",
 "WebXR is not available in this view. Open this page in Chrome on the phone.": "WebXR is niet beschikbaar in deze weergave. Open deze pagina in Chrome op de telefoon.",
 "WebXR is there, but this view does not support immersive-ar.": "WebXR is er, maar deze weergave ondersteunt immersive-ar niet.",
 "This page is not served over https, so WebXR cannot run.": "Deze pagina wordt niet via https geleverd, dus WebXR kan niet draaien.",
 "The AR check has not answered yet.": "De AR-controle heeft nog niet geantwoord.",
-"Run the AR test": "AR-test starten",
-"End AR": "AR beëindigen",
-"Test the camera": "Camera testen",
-"{frames} frames, {hz} Hz. Features: {features}.": "{frames} beelden, {hz} Hz. Functies: {features}.",
-"The camera tracked the phone.": "De camera heeft de telefoon gevolgd.",
-"The camera did not track the phone.": "De camera heeft de telefoon niet gevolgd.",
-"The AR session did not start: {why}": "De AR-sessie is niet gestart: {why}",
-"The camera opened.": "De camera is geopend.",
-"The camera did not open: {why}": "De camera is niet geopend: {why}",
-"Send this line:": "Stuur deze regel:",
 "{n} maps": {
 "one": "{n} kaart",
 "other": "{n} kaarten"
@@ -624,5 +611,7 @@
 "Green rays: keep them on the walls, not on furniture.": "Groene stralen: houd ze op de muren, niet op meubels.",
 "The scan found no place. Try again from the middle of a room.": "Het zoeken vond geen plek. Probeer opnieuw vanuit het midden van een kamer.",
 "The phone is placed and locked at the most likely place, but another place fits about as well. Check the house against the real walls. If it does not lie on them, press Place again.": "De telefoon is geplaatst en vastgezet op de meest waarschijnlijke plek, maar een andere plek past bijna even goed. Controleer het huis tegen de echte muren. Ligt het er niet op, tik dan op Opnieuw plaatsen.",
-"The phone is placed and locked at the most likely place. Check that the house lies on the real walls. If it does not, press Place again.": "De telefoon is geplaatst en vastgezet op de meest waarschijnlijke plek. Controleer of het huis op de echte muren ligt. Zo niet, tik dan op Opnieuw plaatsen."
+"The phone is placed and locked at the most likely place. Check that the house lies on the real walls. If it does not, press Place again.": "De telefoon is geplaatst en vastgezet op de meest waarschijnlijke plek. Controleer of het huis op de echte muren ligt. Zo niet, tik dan op Opnieuw plaatsen.",
+"Walk with the phone's camera": "Lopen met de camera van de telefoon",
+"The phone's camera tracks its own place, and the 3D house shows over the camera. A walk starts when the 3D house is ready.": "De camera van de telefoon volgt zijn eigen plek, en het 3D-huis verschijnt over het camerabeeld. Een wandeling start zodra het 3D-huis klaar is."
 }

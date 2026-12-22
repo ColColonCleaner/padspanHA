@@ -197,54 +197,15 @@ export function renderArCheck(ctx, el, cs) {
   if (!st.house && st.facts && arVerdict(st.facts) === "ready") startHouse();
   card = el("div", { class: "card" });
   st.card = card;
-  card.appendChild(el("div", { class: "h2" }, t("Check AR on this phone")));
+  card.appendChild(el("div", { class: "h2" }, t("Walk with the phone's camera")));
   card.appendChild(el("div", { class: "muted", style: "font-size:12px;line-height:1.5;margin-bottom:8px" },
-    t("A walking calibration needs the phone's camera to track its own place (WebXR immersive-ar). This checks what this view can do. Run it in the Home Assistant app and in Chrome, and compare.")));
+    t("The phone's camera tracks its own place, and the 3D house shows over the camera. A walk starts when the 3D house is ready.")));
   const f = st.facts;
   if (f) {
-    const e = f.engine;
-    card.appendChild(el("div", { style: "font-size:13px;font-family:monospace;margin-bottom:6px" },
-      t("Engine: {engine}", { engine: `${e.engine}${e.version ? " " + e.version : ""}${e.browser ? " (" + e.browser + ")" : ""}${e.os ? ", " + e.os : ""}` })));
     const id = arVerdict(f);
     card.appendChild(el("div", { style: `font-size:13px;font-weight:600;margin-bottom:8px;color:${id === "ready" ? "var(--ps-text-accent)" : "var(--ps-text-amber)"}` }, VERDICT[id]()));
   }
   const row = el("div", { style: "display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px" });
-  // The property, never the attribute: el() sets an attribute, and `disabled="false"` disables a button.
-  const go = el("button", { class: "btn" }, t("Run the AR test"));
-  go.disabled = !!(st.busy || !f || !f.xr);
-  go.addEventListener("click", async () => {
-    st.busy = true; st.run = null; redraw();
-    const overlay = win.document.createElement("div");
-    overlay.style.cssText = "position:fixed;left:0;right:0;bottom:0;padding:12px 12px calc(12px + env(safe-area-inset-bottom,0px));background:rgba(0,0,0,.55);color:#fff;font:14px monospace;z-index:2147483647";
-    const text = win.document.createElement("div");
-    const stop = win.document.createElement("button");
-    stop.textContent = t("End AR");
-    stop.style.cssText = "margin-top:8px;padding:8px 14px;font-size:14px";
-    overlay.appendChild(text); overlay.appendChild(stop);
-    win.document.body.appendChild(overlay);
-    let ended = false;
-    stop.addEventListener("click", () => { ended = true; });
-    st.run = await runArTest({
-      xr: nav.xr, overlay,
-      createGl: () => win.document.createElement("canvas").getContext("webgl", { xrCompatible: true }),
-      XRWebGLLayer: win.XRWebGLLayer, seconds: 8,
-      onFrame: (n, p) => { text.textContent = p ? `${n}  x ${p.x.toFixed(2)}  y ${p.y.toFixed(2)}  z ${p.z.toFixed(2)}` : `${n}  …`; return ended ? "stop" : null; },
-    });
-    overlay.remove();
-    st.busy = false; redraw();
-  });
-  row.appendChild(go);
-  const cam = el("button", { class: "btn" }, t("Test the camera"));
-  cam.disabled = !!st.busy;
-  cam.addEventListener("click", async () => {
-    try {
-      const stream = await nav.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
-      stream.getTracks().forEach((tr) => tr.stop());
-      st.camera = { ok: true };
-    } catch (e) { st.camera = { ok: false, why: String((e && e.name) || e) }; }
-    redraw();
-  });
-  row.appendChild(cam);
   // The AR walk: the house over the camera. The session must start in this tap, so startArWalk is called before any await.
   if (startArWalk) {
     for (const depth of [false, true]) {
@@ -285,19 +246,6 @@ export function renderArCheck(ctx, el, cs) {
     if (wk.ok && wk.depthReads) card.appendChild(el("div", { style: "font-size:12px;line-height:1.5" }, t("The depth sensor gave a reading in {n} of the frames.", { n: wk.depthReads })));
     if (wk.ok && wk.saved) card.appendChild(el("div", { style: "font-size:12px;line-height:1.5" }, t("The walk saved {n} calibration points. They are on the Points list with the label \"[AR walk]\".", { n: wk.saved })));
     if (wk.ok && wk.fault) card.appendChild(el("div", { style: "font-size:12px;line-height:1.5" }, t("Fault: {why}", { why: wk.fault })));
-  }
-  if (st.run) {
-    card.appendChild(el("div", { style: "font-size:12px;line-height:1.5" }, st.run.ok
-      ? t("{frames} frames, {hz} Hz. Features: {features}.", { frames: st.run.frames, hz: st.run.hz.toFixed(1), features: st.run.features.join(", ") || "-" })
-        + " " + (st.run.tracked ? t("The camera tracked the phone.") : t("The camera did not track the phone."))
-      : t("The AR session did not start: {why}", { why: st.run.error })));
-  }
-  if (st.camera) {
-    card.appendChild(el("div", { style: "font-size:12px;line-height:1.5" }, st.camera.ok ? t("The camera opened.") : t("The camera did not open: {why}", { why: st.camera.why })));
-  }
-  if (f) {
-    card.appendChild(el("div", { class: "muted", style: "font-size:11px;margin-top:8px" }, t("Send this line:")));
-    card.appendChild(el("div", { style: "font-size:11px;font-family:monospace;word-break:break-word;user-select:all" }, reportLine(f, st.run)));
   }
   return card;
 }
