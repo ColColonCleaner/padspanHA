@@ -150,14 +150,17 @@ export function poseCost(map, samples, turn, camH, ceilH) {
   return { cost: cost / samples.length, inliers };
 }
 
-/** The place and the turn that fit best. opts: {center: [x, y] the guess, radius (m), coarse (m), floorY, ceilH, k (candidates refined)}.
+/** The place and the turn that fit best. opts: {center: [x, y] the guess, radius (m), coarse (m), camH, ceilH, k (candidates refined), prior (cost for each m squared from the guess)}.
  *  Returns {x, y, turn (rad), cost, inliers, n, gap} or null with fewer than 8 samples. gap is the best other fit's cost less the
  *  best's, for a place at least 1 m from it: where it is small, two places explain the walls alike (a room with a twin), and the
  *  answer should not be trusted. `segs` are the house's walls at the camera's height (wallSegments). */
 export function fitPose(segs, samples, opts) {
   if (!samples || samples.length < 8) return null;
-  const { center, radius = 5, coarse = 0.4, camH = 1.4, ceilH = 2.45, k = 6 } = opts;
+  const { center, radius = 7, coarse = 0.5, camH = 1.4, ceilH = 2.45, k = 6, prior = PRIOR_PER_M2 } = opts;
   const index = opts.index || buildIndex(segs);
+  // The score is the cost, and a small price for the distance from the guess: where two places explain the walls alike, the one
+  // nearer the guess is the more likely, and the fit never refuses a place for want of a good enough match.
+  const score = (cost, x, y) => cost + prior * ((x - center[0]) ** 2 + (y - center[1]) ** 2);
   const cands = [];
   const turns = 60;
   for (let x = center[0] - radius; x <= center[0] + radius + 1e-9; x += coarse) {
@@ -169,18 +172,19 @@ export function fitPose(segs, samples, opts) {
         const turn = (i * TAU) / turns, r = poseCost(map, samples, turn, camH, ceilH);
         if (!best || r.cost < best.cost) best = { x, y, turn, ...r };
       }
+      best.score = score(best.cost, x, y);
       cands.push(best);
     }
   }
   if (!cands.length) return null;
-  cands.sort((a, b) => a.cost - b.cost);
+  cands.sort((a, b) => a.score - b.score);
   // The best few places that are not the same place: the next best candidate beside a good one is only that one's neighbour.
   const picked = [];
   for (const c of cands) {
     if (picked.every((o) => Math.hypot(c.x - o.x, c.y - o.y) >= 0.8)) picked.push(c);
     if (picked.length >= k) break;
   }
-  // Refine each: a finer place and a finer turn, kept only where they lower the cost.
+  // Refine each: a finer place and a finer turn, kept only where they lower the score.
   const refined = [];
   for (const c0 of picked) {
     let cur = c0, stepM = coarse / 2, stepT = TAU / turns / 2;
@@ -192,18 +196,33 @@ export function fitPose(segs, samples, opts) {
         for (const [ix, iy, it] of NEIGHBOURS) {
           const x = cur.x + ix * stepM, y = cur.y + iy * stepM, turn = cur.turn + it * stepT, map = rangeMapIndexed(index, x, y);
           if (Math.min(...map) < 0.2) continue;
-          const r = poseCost(map, samples, turn, camH, ceilH);
-          if (r.cost < cur.cost - 1e-9) { cur = { x, y, turn, ...r }; improved = true; }
+          const r = poseCost(map, samples, turn, camH, ceilH), s = score(r.cost, x, y);
+          if (s < cur.score - 1e-9) { cur = { x, y, turn, ...r, score: s }; improved = true; }
         }
       }
       stepM /= 2; stepT /= 2;
     }
     refined.push(cur);
   }
-  refined.sort((a, b) => a.cost - b.cost);
+  refined.sort((a, b) => a.score - b.score);
   const best = refined[0];
-  const other = refined.find((c) => Math.hypot(c.x - best.x, c.y - best.y) >= 1.0);
-  return { x: best.x, y: best.y, turn: ((best.turn % TAU) + TAU) % TAU, cost: best.cost, inliers: best.inliers, n: samples.length, gap: other ? other.cost - best.cost : Infinity };
+  // The gap is in the cost, without the price of the distance from the guess: it says how much better the walls fit here than at the
+  // best other place, and so how sure the answer is.
+  const far = refined.filter((c) => Math.hypot(c.x - best.x, c.y - best.y) >= 1.0);
+  const gap = far.length ? Math.max(0, Math.min(...far.map((c) => c.cost)) - best.cost) : Infinity;
+  return { x: best.x, y: best.y, turn: ((best.turn % TAU) + TAU) % TAU, cost: best.cost, inliers: best.inliers, n: samples.length, gap };
+}
+export const PRIOR_PER_M2 = 0.0004;     // the price of a metre squared from the guess, in the cost's units (m squared of residual)
+
+/** The point cloud that the depth samples make: each sample is a point on a ray from the camera at `origin` ([x, y, z] in the
+ *  camera's frame), at the ray's length, which is the depth over the sample's scale. A Float32Array of x, y, z in the camera's frame. */
+export function cloudOf(samples, origin) {
+  const out = new Float32Array(samples.length * 3);
+  samples.forEach((s, i) => {
+    const t = s.depth / s.scale;
+    out[3 * i] = origin[0] + s.dir[0] * t; out[3 * i + 1] = origin[1] + s.dir[1] * t; out[3 * i + 2] = origin[2] + s.dir[2] * t;
+  });
+  return out;
 }
 
 /** How much of the way round the samples cover: the share of 24 bins of 15 degrees in the camera's frame that hold at least 3 samples. */
@@ -232,3 +251,155 @@ export function verdictOf(fit) {
   return fit.gap < UNSURE_GAP ? "unsure" : "sure";
 }
 export const UNSURE_GAP = 0.002;
+
+// ── the AR surface tools: the walls as the session's detected planes ──
+// The session's plane detection gives each wall as one flat surface with its own pose, which is steadier than single depth readings:
+// a chair or a person adds no plane, and a wall's many readings are one plane. The match below sets the vertical planes' lines against the
+// house's walls at the camera's height.
+
+/** The line of a vertical plane on the floor plan: {a: [x, z], b: [x, z], y0, y1, len, angle}, in the frame of the plane's own pose
+ *  (the camera's frame), or null for a plane that is not upright or is short. transform: {position {x, y, z}, orientation {x, y, z, w}};
+ *  polygon: points {x, z} in the plane's space, whose y axis is its normal (WebXR Plane Detection Module). */
+export function planeSegment(transform, polygon, minLen = 0.5) {
+  const { x: qx, y: qy, z: qz, w: qw } = transform.orientation, P = transform.position;
+  const rot = (x, y, z) => {
+    const tx = 2 * (qy * z - qz * y), ty = 2 * (qz * x - qx * z), tz = 2 * (qx * y - qy * x);
+    return [x + qw * tx + (qy * tz - qz * ty), y + qw * ty + (qz * tx - qx * tz), z + qw * tz + (qx * ty - qy * tx)];
+  };
+  const normal = rot(0, 1, 0);
+  if (Math.abs(normal[1]) > 0.25 || !polygon || polygon.length < 2) return null;        // the normal of an upright plane lies flat
+  const pts = polygon.map((p) => { const r = rot(p.x, 0, p.z); return [r[0] + P.x, r[1] + P.y, r[2] + P.z]; });
+  // The plane's direction on the floor plan: across its normal.
+  const ux = -normal[2], uz = normal[0], un = Math.hypot(ux, uz) || 1, dx = ux / un, dz = uz / un;
+  let lo = Infinity, hi = -Infinity, y0 = Infinity, y1 = -Infinity, cx = 0, cz = 0;
+  for (const p of pts) { const s = p[0] * dx + p[2] * dz; lo = Math.min(lo, s); hi = Math.max(hi, s); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); cx += p[0]; cz += p[2]; }
+  cx /= pts.length; cz /= pts.length;
+  const mid = cx * dx + cz * dz, off = [cx - mid * dx, cz - mid * dz];                  // the line's offset across its direction
+  if (hi - lo < minLen) return null;
+  return { a: [off[0] + lo * dx, off[1] + lo * dz], b: [off[0] + hi * dx, off[1] + hi * dz], y0, y1, len: hi - lo, angle: Math.atan2(dz, dx) };
+}
+
+/** A grid of the distance to the nearest wall, in metres and capped at maxD: {grid, w, h, x0, y0, cell}. segs are the walls
+ *  [x1, y1, x2, y2, ...] on the plan. A distance transform on the grid (two passes), so that a look-up is one read. */
+export function distanceGrid(segs, cell = 0.1, maxD = 1.0, margin = 2.0) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (let i = 0; i + 1 < segs.length; i += 2) { x0 = Math.min(x0, segs[i]); x1 = Math.max(x1, segs[i]); y0 = Math.min(y0, segs[i + 1]); y1 = Math.max(y1, segs[i + 1]); }
+  if (!Number.isFinite(x0)) return { grid: new Float32Array(1).fill(maxD), w: 1, h: 1, x0: 0, y0: 0, cell };
+  x0 -= margin; y0 -= margin; x1 += margin; y1 += margin;
+  const w = Math.ceil((x1 - x0) / cell) + 1, h = Math.ceil((y1 - y0) / cell) + 1, grid = new Float32Array(w * h).fill(maxD);
+  for (let s = 0; s + 3 < segs.length; s += 4) {
+    const len = Math.hypot(segs[s + 2] - segs[s], segs[s + 3] - segs[s + 1]), n = Math.max(1, Math.ceil(len / (cell / 2)));
+    for (let k = 0; k <= n; k++) {
+      const x = segs[s] + ((segs[s + 2] - segs[s]) * k) / n, y = segs[s + 1] + ((segs[s + 3] - segs[s + 1]) * k) / n;
+      grid[Math.round((y - y0) / cell) * w + Math.round((x - x0) / cell)] = 0;
+    }
+  }
+  const d1 = cell, d2 = cell * Math.SQRT2;
+  for (let j = 0; j < h; j++) {
+    for (let i = 0; i < w; i++) {
+      let v = grid[j * w + i];
+      if (i > 0) v = Math.min(v, grid[j * w + i - 1] + d1);
+      if (j > 0) {
+        v = Math.min(v, grid[(j - 1) * w + i] + d1);
+        if (i > 0) v = Math.min(v, grid[(j - 1) * w + i - 1] + d2);
+        if (i < w - 1) v = Math.min(v, grid[(j - 1) * w + i + 1] + d2);
+      }
+      grid[j * w + i] = v;
+    }
+  }
+  for (let j = h - 1; j >= 0; j--) {
+    for (let i = w - 1; i >= 0; i--) {
+      let v = grid[j * w + i];
+      if (i < w - 1) v = Math.min(v, grid[j * w + i + 1] + d1);
+      if (j < h - 1) {
+        v = Math.min(v, grid[(j + 1) * w + i] + d1);
+        if (i < w - 1) v = Math.min(v, grid[(j + 1) * w + i + 1] + d2);
+        if (i > 0) v = Math.min(v, grid[(j + 1) * w + i - 1] + d2);
+      }
+      grid[j * w + i] = v;
+    }
+  }
+  return { grid, w, h, x0, y0, cell };
+}
+export const distanceAt = (df, x, y) => {
+  const i = Math.round((x - df.x0) / df.cell), j = Math.round((y - df.y0) / df.cell);
+  return i < 0 || j < 0 || i >= df.w || j >= df.h ? Infinity : df.grid[j * df.w + i];
+};
+
+/** The place and the turn at which the planes' lines lie best on the walls. planes: [{a, b, len, angle}] from planeSegment, in the camera's
+ *  frame relative to the camera; segs: the walls on the plan; opts: {center, radius, step, k, prior, cap}. {x, y, turn, cost, inliers, n,
+ *  gap} for the camera's place, or null with under two planes or under 3 m of them. The turn comes first, from the directions of the walls,
+ *  and then the place is searched for each of the best turns. */
+export function fitPlanes(segs, planes, opts) {
+  const { center, radius = 7, step = 0.25, k = 6, prior = PRIOR_PER_M2, cap = 0.5 } = opts;
+  const total = (planes || []).reduce((a, p) => a + p.len, 0);
+  if (!planes || planes.length < 2 || total < 3) return null;
+  const df = opts.df || distanceGrid(segs);
+  // The sample points of the planes: every 0.15 m of each line, relative to the camera.
+  const pts = [];
+  for (const p of planes) {
+    const n = Math.max(1, Math.ceil(p.len / 0.15));
+    for (let i = 0; i <= n; i++) pts.push([p.a[0] + ((p.b[0] - p.a[0]) * i) / n, p.a[1] + ((p.b[1] - p.a[1]) * i) / n]);
+  }
+  // The turns: the walls' directions, mod a half turn, against the planes' directions.
+  const hist = new Float32Array(180);
+  for (let s = 0; s + 3 < segs.length; s += 4) {
+    const len = Math.hypot(segs[s + 2] - segs[s], segs[s + 3] - segs[s + 1]);
+    const a = ((Math.atan2(segs[s + 3] - segs[s + 1], segs[s + 2] - segs[s]) * 180) / Math.PI + 180) % 180;
+    for (let d = -3; d <= 3; d++) hist[(((Math.round(a) + d) % 180) + 180) % 180] += len * (1 - Math.abs(d) / 4);
+  }
+  const turns = [];
+  for (let deg = 0; deg < 360; deg += 2) {
+    const th = (deg * Math.PI) / 180;
+    let sc = 0;
+    for (const p of planes) sc += p.len * hist[Math.round(((((p.angle + th) * 180) / Math.PI) % 180 + 180) % 180) % 180];
+    turns.push([sc, th]);
+  }
+  turns.sort((a, b) => b[0] - a[0]);
+  const cost = (x, y, th) => {
+    const c = Math.cos(th), s = Math.sin(th);
+    let sum = 0, inl = 0;
+    for (const q of pts) {
+      const d = Math.min(distanceAt(df, x + c * q[0] - s * q[1], y + s * q[0] + c * q[1]), cap);
+      sum += d * d;
+      if (d < 0.15) inl += 1;
+    }
+    return { cost: sum / pts.length, inliers: inl };
+  };
+  const score = (r, x, y) => r.cost + prior * ((x - center[0]) ** 2 + (y - center[1]) ** 2);
+  const cands = [];
+  for (const [, th] of turns.slice(0, 24)) {
+    let best = null;
+    for (let x = center[0] - radius; x <= center[0] + radius + 1e-9; x += step) {
+      for (let y = center[1] - radius; y <= center[1] + radius + 1e-9; y += step) {
+        const r = cost(x, y, th), s = score(r, x, y);
+        if (!best || s < best.score) best = { x, y, turn: th, ...r, score: s };
+      }
+    }
+    if (best) cands.push(best);
+  }
+  cands.sort((a, b) => a.score - b.score);
+  const picked = [];
+  for (const c of cands) {
+    if (picked.every((o) => Math.hypot(c.x - o.x, c.y - o.y) >= 0.8 || Math.abs(Math.sin((c.turn - o.turn) / 2)) > 0.1)) picked.push(c);
+    if (picked.length >= k) break;
+  }
+  const refined = picked.map((c0) => {
+    let cur = c0, sm = step / 2, st = (2 * Math.PI) / 360;
+    for (let round = 0; round < 4; round++) {
+      let improved = true;
+      while (improved) {
+        improved = false;
+        for (const [ix, iy, it] of NEIGHBOURS) {
+          const x = cur.x + ix * sm, y = cur.y + iy * sm, turn = cur.turn + it * st, r = cost(x, y, turn), s = score(r, x, y);
+          if (s < cur.score - 1e-9) { cur = { x, y, turn, ...r, score: s }; improved = true; }
+        }
+      }
+      sm /= 2; st /= 2;
+    }
+    return cur;
+  }).sort((a, b) => a.score - b.score);
+  const best = refined[0], far = refined.filter((c) => Math.hypot(c.x - best.x, c.y - best.y) >= 1.0);
+  const gap = far.length ? Math.max(0, Math.min(...far.map((c) => c.cost)) - best.cost) : Infinity;
+  return { x: best.x, y: best.y, turn: ((best.turn % TAU) + TAU) % TAU, cost: best.cost, inliers: best.inliers, n: pts.length, gap };
+}

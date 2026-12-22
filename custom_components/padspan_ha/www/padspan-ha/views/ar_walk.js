@@ -20,7 +20,7 @@ const FIT = await import(`./ar_walk_fit.js${new URL(import.meta.url).search}`);
 // ── the scan: the phone finds its own place from the walls that its depth sensor sees ──
 export const SCAN_POINTS = [0.2, 0.35, 0.5, 0.65, 0.8].flatMap((u) => [0.3, 0.5, 0.7].map((v) => ({ u, v })));   // the depth map's points read each time
 export const SCAN_EVERY_MS = 200;
-export const SCAN_DONE_COVER = 0.85;    // the scan ends by itself when this much of the way round is covered ...
+export const SCAN_DONE_COVER = 0.95;    // the scan ends by itself when this much of the way round is covered (23 of 24 bins, which a full turn of the person gives) ...
 export const SCAN_MIN_SAMPLES = 150;    // ... with at least this many samples
 export const SCAN_MAX_MS = 30000;       // and it gives up after this long
 export const SCAN_MAX_SAMPLES = 3000;
@@ -32,28 +32,70 @@ export const idleScan = () => ({ state: "idle", n: 0, cover: 0, verdict: "", mov
 /** Add what the depth sensor gave in one look: view {projectionMatrix, orientation}, points [{u, v, depth}], the camera's place
  *  [x, y, z] now. Returns the next scan: it ends (state "fitting") with enough of the way round, or with enough time. */
 export function scanAdd(scan, view, points, at, nowMs) {
-  const samples = scan.samples.concat(FIT.samplesFrom(view, points)).slice(-SCAN_MAX_SAMPLES);
+  const fresh = FIT.samplesFrom(view, points);
+  const samples = scan.samples.concat(fresh).slice(-SCAN_MAX_SAMPLES);
   const start = scan.start || at, moved = scan.moved || Math.hypot(at[0] - start[0], at[2] - start[2]) > SCAN_MOVED_M;
   const cover = FIT.coverage(samples), began = scan.began ?? nowMs;
   const done = (cover >= SCAN_DONE_COVER && samples.length >= SCAN_MIN_SAMPLES) || nowMs - began > SCAN_MAX_MS;
-  return { ...scan, samples, start, moved, cover, began, n: samples.length, state: done ? "fitting" : "scanning" };
+  // What the rays hit, as points in the camera's frame: the ones of this look (the rays that are drawn) and all of them (the cloud).
+  const hits = FIT.cloudOf(fresh, at), old = scan.cloud || new Float32Array(0);
+  const cloud = new Float32Array(Math.min(old.length + hits.length, SCAN_MAX_SAMPLES * 3));
+  cloud.set(old.length + hits.length > cloud.length ? old.subarray(old.length + hits.length - cloud.length) : old);
+  cloud.set(hits.subarray(0, Math.min(hits.length, cloud.length)), Math.max(0, cloud.length - hits.length));
+  return { ...scan, samples, start, moved, cover, began, n: samples.length, state: done ? "fitting" : "scanning", hits, cloud };
 }
 
+/** What the camera draws while a scan runs: {points: the cloud, rays: a line from the camera to each point of the last look}. Both in
+ *  the camera's frame. The rays start a little under the camera, so that a ray along the view shows. */
+export function scanOverlay(scan, at) {
+  const hits = scan.hits || new Float32Array(0), rays = new Float32Array((hits.length / 3) * 6);
+  for (let i = 0; i < hits.length / 3; i++) {
+    rays.set([at[0], at[1] - 0.12, at[2], hits[3 * i], hits[3 * i + 1], hits[3 * i + 2]], 6 * i);
+  }
+  return { points: scan.cloud || new Float32Array(0), rays };
+}
+
+/** How far the camera looks up (positive) or down (negative), in degrees, from its view direction; null without one. */
+export function pitchDeg(dir) { return dir ? (Math.asin(Math.max(-1, Math.min(1, dir[1]))) * 180) / Math.PI : null; }
+export const LEVEL_DEG = 12;        // the phone is level when it looks up or down by less than this
+
 /** The fit of a finished scan for the walk w, or null. The walls are the house's at the camera's height, and the guess is the marker. */
-export function scanFit(w, scan, radius = 4) {
-  if (!w.house || !w.house.pos || scan.samples.length < 8) return null;
+export function scanFit(w, scan, radius = 7, planes = null) {
+  if (!w.house || !w.house.pos) return null;
   const zBase = typeof w.elev[w.floorId] === "number" ? w.elev[w.floorId] : 0;
   const camH = w.floorKnown && scan.start ? scan.start[1] : PHONE_FALLBACK_M;
-  return FIT.fitPose(FIT.wallSegments(w.house.pos, zBase + camH), scan.samples,
-    { center: [w.marker.x, w.marker.y], radius, coarse: 0.4, camH, ceilH: BAND_ABOVE_M });
+  const segs = FIT.wallSegments(w.house.pos, zBase + camH), center = [w.marker.x, w.marker.y];
+  // The session's detected planes come first: they are the walls as the session's surface tools give them, and they ignore the noise of
+  // single depth readings and the furniture that is no plane. Where there are too few, the depth readings are used.
+  if (planes && planes.length && scan.start) {
+    const rel = planes.map((p) => ({ ...p, a: [p.a[0] - scan.start[0], p.a[1] - scan.start[2]], b: [p.b[0] - scan.start[0], p.b[1] - scan.start[2]] }));
+    const byPlanes = FIT.fitPlanes(segs, rel, { center, radius });
+    if (byPlanes) return { ...byPlanes, method: "planes", planes: planes.length };
+  }
+  if (scan.samples.length < 8) return null;
+  const byDepth = FIT.fitPose(segs, scan.samples, { center, radius, coarse: 0.5, camH, ceilH: BAND_ABOVE_M });
+  return byDepth ? { ...byDepth, method: "depth" } : null;
 }
 
 /** The walk after a scan's fit: the marker where the fit puts the phone, facing the way the camera looks now, and the scan done
  *  with its verdict, or failed where there is no fit. */
 export function scanApply(w, scan, fit) {
   if (!fit || !w.pose || !w.pose.fwd) return { ...w, scan: { ...idleScan(), state: "failed", n: scan.n, cover: scan.cover, moved: scan.moved } };
-  return { ...w, marker: FIT.markerFromFit(fit, w.pose.fwd), estimated: false,
+  // The best fit is always used: the walk never refuses a place for want of a good enough match. The house shows from now on, so that
+  // the person can see how it lies on the real walls.
+  return { ...w, marker: FIT.markerFromFit(fit, w.pose.fwd), estimated: false, showHouse: true, cloud: scan.cloud || null,
     scan: { state: "done", n: scan.n, cover: scan.cover, verdict: FIT.verdictOf(fit), moved: scan.moved, inliers: fit.inliers, total: fit.n } };
+}
+
+/** The house is shown or hidden. It starts hidden, so that the screen shows the camera and the controls, and the house shows once a
+ *  place is found or locked. */
+export function setShowHouse(w, on) { return { ...w, showHouse: on === undefined ? !w.showHouse : !!on }; }
+/** The details (the log, the frame rate, the wall ahead) are shown or hidden. */
+export function setDebug(w) { return { ...w, debug: !w.debug }; }
+
+/** The scan is ended by hand: it goes to the fit with what it has, if that is enough samples, else it is cancelled. */
+export function scanFinish(scan) {
+  return scan.samples.length >= 8 ? { ...scan, state: "fitting" } : { samples: [], ...idleScan() };
 }
 // The one HTML escape (views/util_html.js): it keeps 0 and escapes '.
 const { esc } = await import(`./util_html.js${new URL(import.meta.url).search}`);
@@ -136,7 +178,7 @@ export function newWalk(model, floorKnown = true, estimate = null) {
   const mid = est && onFloor ? [est.x_m, est.y_m] : middleOf(rooms, floorId) || [0, 0];
   return { rooms, elev, floors, floorId, floorKnown, phase: "place", marker: { x: mid[0], y: mid[1], deg: START_HEADING_DEG },
     estimated: !!(est && onFloor), locked: null, dx: 0, dy: 0, deg: 0, pose: null, tracking: "none", opacity: 0.6, step: "fine",
-    panel: "plan", error: "", house: null };
+    panel: "plan", error: "", house: null, showHouse: false, debug: false };
 }
 
 export function setFloor(w, id) { return w.floors.some((f) => f.id === id) ? { ...w, floorId: id } : w; }
@@ -206,7 +248,7 @@ export function lockWalk(w) {
   if (w.phase !== "place") return w;
   const al = liveAlignment(w);
   if (!al) return { ...w, error: w.tracking !== "ok" ? "need_tracking" : "tilted" };
-  return { ...w, phase: "aligned", locked: al, dx: 0, dy: 0, deg: 0, error: "" };
+  return { ...w, phase: "aligned", locked: al, dx: 0, dy: 0, deg: 0, error: "", showHouse: true, panel: "none", cloud: null };
 }
 
 /** Back to placing, with the marker where the kept alignment puts the phone now. */
@@ -368,18 +410,21 @@ export function buildHud(doc, h) {
   const bSave = recBtn(t("Save"), "save", ";border-color:" + GREEN), bDiscard = recBtn(t("Discard"), "discard"), bUndo = recBtn(t("Undo"), "undo");
   const bar = mk("div", "display:flex;gap:6px;flex-wrap:wrap;margin-top:8px");
   const btnPlan = button(t("Plan"), () => h.onAction("panel", "plan"));
-  const btnNudge = button(t("Nudge"), () => h.onAction("panel", "nudge"));
-  bar.appendChild(btnPlan); bar.appendChild(btnNudge);
-  bar.appendChild(button(t("Fainter"), () => h.onAction("opacity", -0.1)));
-  bar.appendChild(button(t("Stronger"), () => h.onAction("opacity", 0.1)));
+  const btnNudge = button(t("Adjust"), () => h.onAction("panel", "nudge"));
+  const btnHouse = button(t("Show house"), () => h.onAction("house"));
+  bar.appendChild(btnPlan); bar.appendChild(btnNudge); bar.appendChild(btnHouse);
   const btnLock = button(t("Lock"), () => h.onAction("lock"), ";border-color:" + GREEN);
   bar.appendChild(btnLock);
   bar.appendChild(button(t("Exit AR"), () => h.onAction("exit"), ";border-color:rgb(248,113,113)"));
+  const btnDebug = button(t("Details"), () => h.onAction("debug"), ";padding:10px 8px;font-size:12px;opacity:.7");
+  bar.appendChild(btnDebug);
   // The scan: the phone finds its place from the walls that its depth sensor sees while the person turns on the spot.
   const scanText = mk("div", "font-size:13px;margin-top:6px;line-height:1.4", "");
   const scanBar = mk("div", "display:flex;gap:6px;margin-top:6px");
   const bScan = button(t("Find my place"), () => h.onAction("scan"), ";border-color:" + AMBER);
-  scanBar.appendChild(bScan);
+  const bScanDone = button(t("Done"), () => h.onAction("scanDone"), ";border-color:" + GREEN);
+  const bScanCancel = button(t("Cancel"), () => h.onAction("scanCancel"));
+  scanBar.appendChild(bScan); scanBar.appendChild(bScanDone); scanBar.appendChild(bScanCancel);
   top.appendChild(status); top.appendChild(track); top.appendChild(ahead); top.appendChild(fault); top.appendChild(scanText); top.appendChild(scanBar); top.appendChild(recText); top.appendChild(recBar); top.appendChild(logBox); top.appendChild(bar);
 
   const bottom = mk("div", "");
@@ -403,6 +448,8 @@ export function buildHud(doc, h) {
   const btnFine = button(t("Fine steps"), () => h.onAction("step", "fine"));
   const btnCoarse = button(t("Coarse steps"), () => h.onAction("step", "coarse"));
   steps.appendChild(btnFine); steps.appendChild(btnCoarse);
+  steps.appendChild(button(t("Fainter"), () => h.onAction("opacity", -0.1)));
+  steps.appendChild(button(t("Stronger"), () => h.onAction("opacity", 0.1)));
   const nudged = mk("div", "text-align:center;font-size:12px;opacity:.85;margin-top:6px", "");
   nudgeBox.appendChild(grid); nudgeBox.appendChild(steps); nudgeBox.appendChild(nudged);
   bottom.appendChild(planBox); bottom.appendChild(nudgeBox);
@@ -414,28 +461,34 @@ export function buildHud(doc, h) {
     status.textContent = STAGE_TEXT[stage]();
     const hr = here(w);
     track.textContent = TRACK_TEXT[w.tracking]() + (hr ? "  ·  " + t("x {x} m, y {y} m, height {z} m", { x: hr[0].toFixed(2), y: hr[1].toFixed(2), z: hr[2].toFixed(2) }) : "");
-    track.textContent += "  ·  " + t("{n} Hz", { n: (w.hz || 0).toFixed(0) });
+    // Only what matters for the step shows. The frame rate, the log and the wall ahead are details, shown when the person asks.
+    if (w.debug) track.textContent += "  ·  " + t("{n} Hz", { n: (w.hz || 0).toFixed(0) });
     fault.textContent = w.fault ? t("Fault: {why}", { why: w.fault }) : "";
-    logBox.textContent = [w.beat || "", ...(w.log || [])].filter(Boolean).join("\n");
-    ahead.style.display = w.depthOn ? "block" : "none";
-    if (w.depthOn) {
+    logBox.style.display = w.debug ? "" : "none";
+    logBox.textContent = w.debug ? [w.beat || "", ...(w.log || [])].filter(Boolean).join("\n") : "";
+    ahead.style.display = w.depthOn && w.debug ? "block" : "none";
+    if (w.depthOn && w.debug) {
       const ck = aheadCheck(w);
       ahead.textContent = !depthDue(w) ? t("Depth: waiting for the camera to settle")
         : ck.measured === null ? t("Depth: no reading")
           : ck.model === null ? t("Wall ahead: {m} m measured", { m: ck.measured.toFixed(2) })
             : t("Wall ahead: {m} m measured, {h} m in the house, {d} m apart", { m: ck.measured.toFixed(2), h: ck.model.toFixed(2), d: Math.abs(ck.diff).toFixed(2) });
     }
+    btnDebug.style.borderColor = w.debug ? GREEN : "rgba(255,255,255,.5)";
+    btnHouse.textContent = w.showHouse ? t("Hide house") : t("Show house");
     const sc = w.scan || idleScan(), scanOn = !!w.depthOn && w.phase === "place";
     scanText.style.display = scanBar.style.display = scanOn ? "" : "none";
-    bScan.textContent = sc.state === "scanning" ? t("Stop scan") : t("Find my place");
-    bScan.disabled = sc.state !== "scanning" && (w.tracking !== "ok" || sc.state === "fitting");
-    scanText.textContent = sc.state === "scanning" ? t("Scanning: {n} samples, {pc}% of the way round. Turn slowly on the spot.", { n: sc.n, pc: Math.round(sc.cover * 100) })
+    bScan.style.display = sc.state === "scanning" ? "none" : "";
+    bScanDone.style.display = bScanCancel.style.display = sc.state === "scanning" ? "" : "none";
+    bScan.disabled = w.tracking !== "ok" || sc.state === "fitting";
+    const pitch = pitchDeg(w.pose && w.pose.dir), tilted = pitch !== null && Math.abs(pitch) >= LEVEL_DEG;
+    scanText.textContent = sc.state === "scanning" ? t("Scanning: {n} samples, {pc}% of the way round. Turn slowly on the spot, all the way round.", { n: sc.n, pc: Math.round(sc.cover * 100) })
+      + (tilted ? " " + t("Hold the phone level, so that the rays hit the walls and not the floor or the ceiling.") : " " + t("Green rays: keep them on the walls, not on furniture."))
       : sc.state === "fitting" ? t("Working out the place…")
-        : sc.state === "failed" ? t("The scan could not find a place. Try again from the middle of a room.")
-          : sc.state === "done" ? (sc.verdict === "sure" ? t("The place is found. Check that the walls lie on the real walls, then press Lock.")
-            : sc.verdict === "unsure" ? t("A place is found, but another place fits the walls about as well. Check the walls, and move the marker if they do not fit.")
-              : t("The walls did not fit well. Move the marker by hand, or scan again from another place in the room.")) + (sc.moved ? " " + t("The phone moved during the scan, so the place is less sure.") : "")
-            : t("Turn slowly on the spot, all the way round, and the phone finds its place from the walls.");
+        : sc.state === "failed" ? t("The scan found no place. Try again from the middle of a room.")
+          : sc.state === "done" ? (sc.verdict === "unsure" ? t("The most likely place is set. Another place fits about as well, so check the house against the real walls.")
+            : t("The most likely place is set. Check that the house lies on the real walls, then press Lock.")) + (sc.moved ? " " + t("The phone moved during the scan, so the place is less sure.") : "")
+            : "";
     const rec = w.rec || null, rs = rec ? rec.state : "";
     btnLock.textContent = w.phase === "place" ? t("Lock") : t("Place again");
     btnLock.disabled = (w.phase === "place" && stage !== "place") || rs === "recording";
@@ -489,11 +542,16 @@ const FRAG = "#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\n
   + "  float lum = dot(vCol, vec3(0.3, 0.59, 0.11)); vec3 teal = vec3(0.1, 0.95, 0.75) * clamp(0.25 + 1.5 * lum, 0.0, 1.0);\n"
   + "  vec3 c = mix(vCol, teal, 0.7); gl_FragColor = vec4(c * uAlpha, uAlpha); }";
 
-/** The house as WebGL draws it. setHouse takes the triangles of live_aboard_export.js (positions in the house's metres, a colour
- *  for each corner) once. draw(layer, views, look) clears the layer to nothing, so that the camera shows, and draws the house
- *  through look = {matrix (the alignment, alignmentMatrix), alpha, zmin, zmax}, or draws nothing where look is null. A first pass
- *  writes only depth and a second blends the colour where the depth is equal, so one surface shows, the nearest, at the alpha. The
- *  colours are premultiplied by the alpha. */
+const VERT_DOTS = "attribute vec3 aPos; uniform mat4 uProj; uniform mat4 uView; uniform float uSize; void main() { gl_Position = uProj * uView * vec4(aPos, 1.0); gl_PointSize = uSize; }";
+const FRAG_DOTS = "precision mediump float; uniform vec4 uColor; void main() { gl_FragColor = vec4(uColor.rgb * uColor.a, uColor.a); }";
+const RAY_LEVEL = [0.35, 1.0, 0.5, 1.0], RAY_TILTED = [1.0, 0.7, 0.2, 1.0], DOT_COLOR = [1.0, 0.95, 0.4, 1.0];
+
+/** The house as WebGL draws it, and the calibration rays over it. setHouse takes the triangles of live_aboard_export.js (positions in
+ *  the house's metres, a colour for each corner) once. draw(layer, views, look) clears the layer to nothing, so that the camera shows,
+ *  draws the house through look = {matrix (the alignment, alignmentMatrix), alpha, zmin, zmax} where look is not null, and then the
+ *  overlay. A first pass of the house writes only depth and a second blends the colour where the depth is equal, so one surface shows,
+ *  the nearest, at the alpha. The colours are premultiplied by the alpha. setOverlay takes the points that the rays hit and the rays,
+ *  both in the camera's frame, and draws them with or without the house. */
 export function makeHouseDrawer(gl) {
   const shader = (type, src) => {
     const s = gl.createShader(type);
@@ -502,57 +560,95 @@ export function makeHouseDrawer(gl) {
     if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(`shader: ${gl.getShaderInfoLog(s)}`);
     return s;
   };
-  const prog = gl.createProgram();
-  gl.attachShader(prog, shader(gl.VERTEX_SHADER, VERT));
-  gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, FRAG));
-  gl.linkProgram(prog);
-  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(`program: ${gl.getProgramInfoLog(prog)}`);
+  const program = (vs, fs) => {
+    const p = gl.createProgram();
+    gl.attachShader(p, shader(gl.VERTEX_SHADER, vs));
+    gl.attachShader(p, shader(gl.FRAGMENT_SHADER, fs));
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(`program: ${gl.getProgramInfoLog(p)}`);
+    return p;
+  };
+  const prog = program(VERT, FRAG), dots = program(VERT_DOTS, FRAG_DOTS);
   const at = { pos: gl.getAttribLocation(prog, "aPos"), col: gl.getAttribLocation(prog, "aCol") };
   const un = Object.fromEntries(["uProj", "uView", "uModel", "uAlpha", "uZmin", "uZmax"].map((n) => [n, gl.getUniformLocation(prog, n)]));
-  const bufs = { pos: gl.createBuffer(), col: gl.createBuffer() };
-  let vertices = 0;
+  const dl = { pos: gl.getAttribLocation(dots, "aPos"), proj: gl.getUniformLocation(dots, "uProj"), view: gl.getUniformLocation(dots, "uView"),
+    size: gl.getUniformLocation(dots, "uSize"), color: gl.getUniformLocation(dots, "uColor") };
+  const bufs = { pos: gl.createBuffer(), col: gl.createBuffer(), dots: gl.createBuffer(), rays: gl.createBuffer() };
+  let vertices = 0, overlay = { points: 0, rays: 0, color: RAY_LEVEL };
+
+  const drawHouse = (layer, views, look) => {
+    gl.useProgram(prog);
+    gl.disable(gl.CULL_FACE);
+    gl.enable(gl.DEPTH_TEST);
+    gl.enableVertexAttribArray(at.pos);
+    gl.enableVertexAttribArray(at.col);
+    gl.bindBuffer(gl.ARRAY_BUFFER, bufs.pos); gl.vertexAttribPointer(at.pos, 3, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, bufs.col); gl.vertexAttribPointer(at.col, 3, gl.FLOAT, false, 0, 0);
+    gl.uniformMatrix4fv(un.uModel, false, look.matrix);
+    gl.uniform1f(un.uAlpha, look.alpha);
+    gl.uniform1f(un.uZmin, look.zmin);
+    gl.uniform1f(un.uZmax, look.zmax);
+    for (const view of views) {
+      const vp = layer.getViewport(view);
+      gl.viewport(vp.x, vp.y, vp.width, vp.height);
+      gl.uniformMatrix4fv(un.uProj, false, view.projectionMatrix);
+      gl.uniformMatrix4fv(un.uView, false, view.transform.inverse.matrix);
+      // Pass 1: the depth of the nearest surface, no colour. Its depth is pushed back a little (polygon offset), so that the colour
+      // pass, which draws where the depth is equal or nearer, shows the nearest surface only and does not drop out in patches where
+      // two passes round differently.
+      gl.colorMask(false, false, false, false); gl.depthMask(true); gl.depthFunc(gl.LESS); gl.disable(gl.BLEND);
+      gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.0, 1.0);
+      gl.drawArrays(gl.TRIANGLES, 0, vertices);
+      gl.disable(gl.POLYGON_OFFSET_FILL);
+      // Pass 2: the colour of that surface only, blended over the camera.
+      gl.colorMask(true, true, true, true); gl.depthMask(false); gl.depthFunc(gl.LEQUAL);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      gl.drawArrays(gl.TRIANGLES, 0, vertices);
+    }
+    gl.depthMask(true);
+  };
+  const drawOverlay = (layer, views) => {
+    gl.useProgram(dots);
+    gl.disable(gl.DEPTH_TEST);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.enableVertexAttribArray(dl.pos);
+    for (const view of views) {
+      const vp = layer.getViewport(view);
+      gl.viewport(vp.x, vp.y, vp.width, vp.height);
+      gl.uniformMatrix4fv(dl.proj, false, view.projectionMatrix);
+      gl.uniformMatrix4fv(dl.view, false, view.transform.inverse.matrix);
+      if (overlay.rays) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, bufs.rays); gl.vertexAttribPointer(dl.pos, 3, gl.FLOAT, false, 0, 0);
+        gl.uniform1f(dl.size, 1.0); gl.uniform4f(dl.color, ...overlay.color);
+        gl.drawArrays(gl.LINES, 0, overlay.rays);
+      }
+      if (overlay.points) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, bufs.dots); gl.vertexAttribPointer(dl.pos, 3, gl.FLOAT, false, 0, 0);
+        gl.uniform1f(dl.size, 6.0); gl.uniform4f(dl.color, ...DOT_COLOR);
+        gl.drawArrays(gl.POINTS, 0, overlay.points);
+      }
+    }
+  };
   return {
     setHouse(pos, col) {
       gl.bindBuffer(gl.ARRAY_BUFFER, bufs.pos); gl.bufferData(gl.ARRAY_BUFFER, pos, gl.STATIC_DRAW);
       gl.bindBuffer(gl.ARRAY_BUFFER, bufs.col); gl.bufferData(gl.ARRAY_BUFFER, col, gl.STATIC_DRAW);
       vertices = Math.floor(pos.length / 3);
     },
+    /** The rays are green while the phone is level and amber while it is not. Empty arrays draw nothing. */
+    setOverlay(points, rays, level = true) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, bufs.dots); gl.bufferData(gl.ARRAY_BUFFER, points, gl.DYNAMIC_DRAW);
+      gl.bindBuffer(gl.ARRAY_BUFFER, bufs.rays); gl.bufferData(gl.ARRAY_BUFFER, rays, gl.DYNAMIC_DRAW);
+      overlay = { points: Math.floor(points.length / 3), rays: Math.floor(rays.length / 3), color: level ? RAY_LEVEL : RAY_TILTED };
+    },
     draw(layer, views, look) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, layer.framebuffer);
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-      if (!look || !vertices) return;
-      gl.useProgram(prog);
-      gl.disable(gl.CULL_FACE);
-      gl.enable(gl.DEPTH_TEST);
-      gl.enableVertexAttribArray(at.pos);
-      gl.enableVertexAttribArray(at.col);
-      gl.bindBuffer(gl.ARRAY_BUFFER, bufs.pos); gl.vertexAttribPointer(at.pos, 3, gl.FLOAT, false, 0, 0);
-      gl.bindBuffer(gl.ARRAY_BUFFER, bufs.col); gl.vertexAttribPointer(at.col, 3, gl.FLOAT, false, 0, 0);
-      gl.uniformMatrix4fv(un.uModel, false, look.matrix);
-      gl.uniform1f(un.uAlpha, look.alpha);
-      gl.uniform1f(un.uZmin, look.zmin);
-      gl.uniform1f(un.uZmax, look.zmax);
-      for (const view of views) {
-        const vp = layer.getViewport(view);
-        gl.viewport(vp.x, vp.y, vp.width, vp.height);
-        gl.uniformMatrix4fv(un.uProj, false, view.projectionMatrix);
-        gl.uniformMatrix4fv(un.uView, false, view.transform.inverse.matrix);
-        // Pass 1: the depth of the nearest surface, no colour.
-        // Its depth is pushed back a little (polygon offset), so that the colour pass, which draws where the depth is equal or
-        // nearer, shows the nearest surface only and does not drop out in patches where two passes round differently.
-        gl.colorMask(false, false, false, false); gl.depthMask(true); gl.depthFunc(gl.LESS); gl.disable(gl.BLEND);
-        gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.0, 1.0);
-        gl.drawArrays(gl.TRIANGLES, 0, vertices);
-        gl.disable(gl.POLYGON_OFFSET_FILL);
-        // Pass 2: the colour of that surface only, blended over the camera.
-        gl.colorMask(true, true, true, true); gl.depthMask(false); gl.depthFunc(gl.LEQUAL);
-        gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-        gl.drawArrays(gl.TRIANGLES, 0, vertices);
-      }
-      gl.depthMask(true);
+      if (look && vertices) drawHouse(layer, views, look);
+      if (overlay.points || overlay.rays) drawOverlay(layer, views);
     },
-    dispose() { gl.deleteBuffer(bufs.pos); gl.deleteBuffer(bufs.col); gl.deleteProgram(prog); },
+    dispose() { for (const b of Object.values(bufs)) gl.deleteBuffer(b); gl.deleteProgram(prog); gl.deleteProgram(dots); },
   };
 }
 
@@ -572,7 +668,9 @@ export async function startArWalk(env) {
     if (name === "exit") { if (session) session.end().catch(() => {}); return; }
     if (name === "panel") w = setPanel(w, arg);
     else if (name === "opacity") w = setOpacity(w, arg);
-    else if (name === "scan") scanAct();
+    else if (name === "scan" || name === "scanDone" || name === "scanCancel") scanAct(name === "scan" ? "start" : name === "scanDone" ? "done" : "cancel");
+    else if (name === "house") w = setShowHouse(w);
+    else if (name === "debug") w = setDebug(w);
     else if (["record", "stop", "save", "discard", "undo"].includes(name)) { runRec(name); return; }
     else if (name === "lock") w = w.phase === "place" ? lockWalk(w) : placeAgain(w);
     else if (name === "nudge") w = nudgeBy(w, arg);
@@ -583,22 +681,34 @@ export async function startArWalk(env) {
   // The scan: while it runs, each depth read of the step adds its samples. When it has the way round, the fit runs after a short
   // pause (so that the overlay shows that it works), and the marker is put where the walls say the phone is.
   let scan = { samples: [], ...idleScan() };
+  const planeMap = new Map();                      // the vertical planes that the session has detected during the scan, by plane
   const showScan = () => { w = { ...w, scan: { state: scan.state, n: scan.n, cover: scan.cover, verdict: scan.verdict || "", moved: scan.moved } }; };
   const startFit = () => {
     const later = env.win.setTimeout ? env.win.setTimeout.bind(env.win) : setTimeout;
     later(() => {
       let fit = null;
-      try { fit = scanFit(w, scan); } catch (e) { log(`scan fit threw: ${(e && e.message) || e}`); }
-      log(fit ? `scan fit x ${fit.x.toFixed(2)} y ${fit.y.toFixed(2)} ${fit.inliers}/${fit.n} inliers, gap ${Number.isFinite(fit.gap) ? fit.gap.toFixed(4) : "none"}` : "scan fit: none");
+      try { fit = scanFit(w, scan, 7, [...planeMap.values()]); } catch (e) { log(`scan fit threw: ${(e && e.message) || e}`); }
+      log(fit ? `scan fit by ${fit.method}${fit.planes ? ` (${fit.planes} planes)` : ""} x ${fit.x.toFixed(2)} y ${fit.y.toFixed(2)} ${fit.inliers}/${fit.n} inliers, gap ${Number.isFinite(fit.gap) ? fit.gap.toFixed(4) : "none"}` : "scan fit: none");
       w = scanApply(w, scan, fit);
       scan = { samples: [], ...w.scan };
       hud.update(w);
     }, 30);
   };
-  const scanAct = () => {
-    if (scan.state === "scanning") { scan = { samples: [], ...idleScan() }; showScan(); return; }      // a press while it runs stops it
-    if (w.phase !== "place" || !w.depthOn || w.tracking !== "ok") return;
+  // The scan's buttons: start, done (the fit runs with what the scan has) and cancel.
+  const scanAct = (how) => {
+    if (scan.state === "scanning") {
+      if (how === "done") {
+        const next = scanFinish(scan);
+        scan = { ...next, cover: scan.cover, moved: scan.moved, n: scan.n };
+        log(next.state === "fitting" ? `scan done by hand: ${scan.n} samples, ${Math.round(scan.cover * 100)}% round` : "scan cancelled: too few samples");
+        showScan();
+        if (scan.state === "fitting") startFit();
+      } else { scan = { samples: [], ...idleScan() }; showScan(); }
+      return;
+    }
+    if (how !== "start" || w.phase !== "place" || !w.depthOn || w.tracking !== "ok") return;
     scan = { samples: [], ...idleScan(), state: "scanning" };
+    planeMap.clear();
     log("scan started");
     showScan();
   };
@@ -663,7 +773,7 @@ export async function startArWalk(env) {
     drawer = makeHouseDrawer(gl);
     drawer.setHouse(w.house.pos, w.house.col);
     log(`house ${w.house.triangles} triangles${w.house.partial ? " (still growing when taken)" : ""}`);
-    let lastHud = 0, lastDepth = -1e9, depth = null, depthLogged = 0, lastDepthError = "";
+    let lastHud = 0, lastDepth = -1e9, depth = null, depthLogged = 0, lastDepthError = "", overlayKey = "";
     const meter = makeMeter();
     const step = (time, frame) => {
       frames += 1;
@@ -703,13 +813,35 @@ export async function startArWalk(env) {
         } catch (e) { log(`scan read threw: ${(e && e.message) || e}`); scan = { samples: [], ...idleScan() }; }
         showScan();
       }
+      // While a scan runs, the vertical planes that the session has detected are kept, each as its line on the floor plan. A plane that
+      // changes replaces its line, and a plane that the session drops stays, since it was a wall when it was seen.
+      if (scan.state === "scanning" && frame.detectedPlanes) {
+        for (const plane of frame.detectedPlanes) {
+          if (plane.orientation !== "vertical") continue;
+          try {
+            const pose = frame.getPose(plane.planeSpace, space), seg = pose ? FIT.planeSegment(pose.transform, plane.polygon) : null;
+            if (seg) planeMap.set(plane, seg);
+          } catch (_e) { /* the plane has no pose in this frame */ }
+        }
+      }
+      // The overlay: while a scan runs, the rays of the last look and the cloud of what they hit, green while the phone is level and
+      // amber while it is not; after the fit, the cloud, until the lock, so that the person sees it against the house.
+      const want = scan.state === "scanning" ? `scan:${scan.n}` : w.cloud && w.phase === "place" ? "cloud" : "";
+      if (want !== overlayKey) {
+        overlayKey = want;
+        const none = new Float32Array(0);
+        if (scan.state === "scanning" && p) {
+          const ov = scanOverlay(scan, [p.x, p.y, p.z]), pitch = pitchDeg(w.pose && w.pose.dir);
+          drawer.setOverlay(ov.points, ov.rays, pitch === null || Math.abs(pitch) < LEVEL_DEG);
+        } else drawer.setOverlay(want === "cloud" ? w.cloud : none, none);
+      }
       if (rec && rec.state === "recording" && p) {
         rec.addPose({ t: time / 1000, ax: p.x, ay: p.y, az: p.z, ok: w.tracking === "ok" });
         rec.flush().catch(() => {});
       }
       const al = alignmentOf(w), h = here(w);
       drawer.draw(session.renderState.baseLayer, vp ? vp.views : [],
-        al && h ? { matrix: G.alignmentMatrix(al), alpha: w.opacity, ...bandOf(w, h[2]) } : null);
+        al && h && w.showHouse ? { matrix: G.alignmentMatrix(al), alpha: w.opacity, ...bandOf(w, h[2]) } : null);
       if (time - lastHud > 200) { lastHud = time; hud.update(w); }
     };
     // The next frame is asked for first, so that a fault in this one cannot end the loop. A fault is kept, shown in the

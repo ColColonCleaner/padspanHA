@@ -145,10 +145,10 @@ const byText = (root, text) => find(root, (n) => n.tag === "button" && n.textCon
   const doc = fakeDoc(), calls = [];
   const hud = W.buildHud(doc, { onTap: (p) => calls.push(["tap", p]), onAction: (a, x) => calls.push([a, x]) });
   const allButtons = find(hud.root, (n) => n.tag === "button");
-  check("the overlay holds the buttons of the walk", ["Plan", "Nudge", "Fainter", "Stronger", "Lock", "Exit AR", "Fine steps", "Coarse steps"].every((l) => byText(hud.root, l)), allButtons.map((b) => b.textContentValue));
+  check("the overlay holds the buttons of the walk", ["Plan", "Adjust", "Fainter", "Stronger", "Lock", "Exit AR", "Fine steps", "Coarse steps"].every((l) => byText(hud.root, l)), allButtons.map((b) => b.textContentValue));
   check("the overlay stops its touches from selecting in the AR scene", hud.root.fire("beforexrselect").prevented === true);
   hud.update(W.newWalk(MODEL));
-  byText(hud.root, "Exit AR").fire("click"); byText(hud.root, "Stronger").fire("click"); byText(hud.root, "Nudge").fire("click");
+  byText(hud.root, "Exit AR").fire("click"); byText(hud.root, "Stronger").fire("click"); byText(hud.root, "Adjust").fire("click");
   check("the buttons send their actions", JSON.stringify(calls) === JSON.stringify([["exit", undefined], ["opacity", 0.1], ["panel", "nudge"]]), calls);
   const planArea = find(hud.root, (n) => n.listeners.click && n.tag === "div")[0];
   const view = W.planView(MODEL.room_geometry_m, "down");
@@ -250,6 +250,7 @@ const texts = (root, re) => find(root, (n) => re.test(n.textContentValue)).map((
   const { run, winEvents, timers } = startWith(log2, doc, { env: { depth: true, estimate: { x_m: 3, y_m: 1.5, floor_id: "down" } } });
   await settle(log2);
   const root = doc.body.children[0], canvas = doc.canvases[0];
+  byText(root, "Details").fire("click");                                         // the log, the rate and the wall ahead show only when asked for
   check("the session is immersive-ar with the overlay's root, and the page stays out of it", log2.mode === "immersive-ar" && log2.opts.domOverlay.root === root, log2.opts);
   check("the context is a webgl one made XR compatible, as in the AR test, and its layer is the session's", canvas.asked.kind === "webgl" && canvas.asked.attrs.xrCompatible === true && log2.compat === true && log2.session.renderState.baseLayer instanceof FakeLayer && log2.session.renderState.baseLayer.gl === canvas.gl, canvas.asked);
   check("the house's triangles are uploaded once, as positions and colours", callsOf(log2, "bufferData").length === 2 && callsOf(log2, "bufferData")[0][2] === HOUSE.pos && callsOf(log2, "bufferData")[1][2] === HOUSE.col);
@@ -260,8 +261,11 @@ const texts = (root, re) => find(root, (n) => re.test(n.textContentValue)).map((
   check("before the camera tracks the layer is cleared to nothing and no house is drawn", (() => { log2.next(300, { getViewerPose: () => null }); return callsOf(log2, "clearColor").length === 1 && JSON.stringify(callsOf(log2, "clearColor")[0].slice(1)) === "[0,0,0,0]" && callsOf(log2, "drawArrays").length === 0; })());
   check("the layer's framebuffer is the target", callsOf(log2, "bindFramebuffer")[0][2] === log2.session.renderState.baseLayer.framebuffer);
   log2.next(600, frameAt(0, 0));
+  check("the house is not drawn before a place is found or locked, and the button offers to show it", callsOf(log2, "drawArrays").length === 0 && byText(root, "Show house") !== undefined);
+  byText(root, "Show house").fire("click");
+  log2.next(650, frameAt(0, 0));
   const draws = callsOf(log2, "drawArrays");
-  check("from the first tracked frame the house is drawn in two passes, depth first and then colour", draws.length === 2 && draws.every((d) => d[1] === "TRIANGLES" && d[3] === 6), draws);
+  check("with the house shown, it is drawn in two passes, depth first and then colour, and the button says Hide house", draws.length === 2 && draws.every((d) => d[1] === "TRIANGLES" && d[3] === 6) && byText(root, "Hide house") !== undefined, draws);
   const masks = callsOf(log2, "colorMask").map((c) => c.slice(1).join());
   check("the first pass writes no colour, the second writes colour and no depth, and the depth mask is back after", masks.join("|") === "false,false,false,false|true,true,true,true" && callsOf(log2, "depthFunc").map((c) => c[1]).join() === "LESS,LEQUAL" && callsOf(log2, "depthMask").map((c) => c[1]).join() === "true,false,true", [masks, callsOf(log2, "depthMask")]);
   check("the second pass blends, premultiplied, over the camera", callsOf(log2, "blendFunc").at(-1).slice(1).join() === "ONE,ONE_MINUS_SRC_ALPHA" && callsOf(log2, "enable").some((c) => c[1] === "DEPTH_TEST"));
@@ -283,7 +287,7 @@ const texts = (root, re) => find(root, (n) => re.test(n.textContentValue)).map((
   check("Lock keeps the alignment: the label becomes Place again, and the status says locked", byText(root, "Place again") !== undefined && texts(root, /The house is locked/).length === 1 && near(lastModel(log2), mPlaced, 1e-6));
   log2.next(1800, frameAt(3.5, -1));
   check("after the lock, a move of the phone does not move the house", near(lastModel(log2), mPlaced, 1e-6));
-  byText(root, "Nudge").fire("click");
+  byText(root, "Adjust").fire("click");
   byText(root, "▶").fire("click");
   log2.next(2100, frameAt(3.5, -1));
   check("after the lock, a nudge moves the house, and says how far", !near(lastModel(log2), mPlaced, 1e-6) && texts(root, /Shift 0.1 m, 0.0 m, turn 0°/).length === 1);
@@ -314,8 +318,8 @@ const texts = (root, re) => find(root, (n) => re.test(n.textContentValue)).map((
   check("the timer shows the frame count and the time since the last frame", /\d+ frames, last frame \d+ ms ago/.test(logText) && timers.ms === 500, logText);
   byText(root, "Exit AR").fire("click");
   const out = await run;
-  check("the exit ends the session and reports the walk", out.ok === true && out.aligned === false && out.fault === "the pose failed" && out.frames === 12 && near([out.nudge.dx, out.nudge.dy, out.nudge.deg], [0, 0, 0]), out);
-  check("the overlay, the timer and the page's listeners are gone, and the program is freed", doc.body.children.length === 0 && timers.cleared === 7 && Object.keys(winEvents).length === 0 && callsOf(log2, "deleteProgram").length === 1, [timers.cleared, Object.keys(winEvents)]);
+  check("the exit ends the session and reports the walk", out.ok === true && out.aligned === false && out.fault === "the pose failed" && out.frames === 13 && near([out.nudge.dx, out.nudge.dy, out.nudge.deg], [0, 0, 0]), out);
+  check("the overlay, the timer and the page's listeners are gone, and the program is freed", doc.body.children.length === 0 && timers.cleared === 7 && Object.keys(winEvents).length === 0 && callsOf(log2, "deleteProgram").length === 2, [timers.cleared, Object.keys(winEvents)]);
   const askedAtEnd = log2.asked, drawsAtEnd = callsOf(log2, "drawArrays").length;
   log2.next(4000, frameAt(0, 0));
   check("a frame that arrives after the end asks for no more and draws nothing", log2.asked === askedAtEnd && callsOf(log2, "drawArrays").length === drawsAtEnd);
@@ -330,6 +334,7 @@ const texts = (root, re) => find(root, (n) => re.test(n.textContentValue)).map((
   const plain = { ...frameAt(0, 0), getDepthInformation: () => { plainCalls += 1; return { getDepthInMeters: () => 2 }; } };
   for (let i = 0; i < 120; i++) log3.next(300 * (i + 1), plain);
   const root3 = doc3.body.children[0];
+  byText(root3, "Details").fire("click");
   check("with depth off the sensor is never read, and its line is hidden", plainCalls === 0 && texts(root3, /Depth|Wall ahead/).length === 0 && find(root3, (n) => n.style.display === "none").length >= 1, plainCalls);
   check("the overlay shows the frame rate", find(root3, (n) => /\d+ Hz/.test(n.textContentValue)).length >= 1);
   byText(root3, "Exit AR").fire("click");
@@ -342,6 +347,7 @@ const texts = (root, re) => find(root, (n) => re.test(n.textContentValue)).map((
   const sensed = (d) => ({ ...frameAt(3.5, 1.5), getDepthInformation: () => { reads += 1; return { width: 160, height: 90, getDepthInMeters: () => d }; } });
   for (let i = 0; i < 89; i++) log4.next(300 * (i + 1), sensed(1.5));
   const root4 = doc4.body.children[0];
+  byText(root4, "Details").fire("click");
   check("the depth sensor is not read in the first 89 frames, and the line says it waits", reads === 0 && texts(root4, /Depth: waiting for the camera to settle/).length === 1, reads);
   log4.next(300 * 91, sensed(1.5));
   log4.next(300 * 92, sensed(1.5));
@@ -353,7 +359,7 @@ const texts = (root, re) => find(root, (n) => re.test(n.textContentValue)).map((
   const throwing = { ...frameAt(3.5, 1.5), getDepthInformation: () => { throw new Error("no depth now"); } };
   log4.next(300 * 100, throwing);
   log4.next(300 * 101, throwing);
-  check("a depth read that throws is logged and does not stop the frame", /depth read \d+ ms threw: no depth now/.test(texts(root4, /threw/)[0] || "") && callsOf(log4, "drawArrays").length > 0);
+  check("a depth read that throws is logged and does not stop the frame", /depth read \d+ ms threw: no depth now/.test(texts(root4, /threw/)[0] || "") && callsOf(log4, "clearColor").length > 50);
   byText(root4, "Exit AR").fire("click");
   const out4 = await run4;
   check("the walk reports how many frames gave a depth", out4.ok === true && out4.depthReads >= 1, out4);
@@ -490,23 +496,81 @@ const texts = (root, re) => find(root, (n) => re.test(n.textContentValue)).map((
   const root8 = doc8.body.children[0];
   const tick = (ms, yaw) => log8.next(ms, turning(yaw));
   for (let i = 0; i < 100; i++) tick(300 * (i + 1), 0);                              // the camera tracks for a while
-  check("with depth on and the camera tracking, the scan can start", byText(root8, "Find my place") !== undefined && byText(root8, "Find my place").disabled === false && texts(root8, /Turn slowly on the spot, all the way round/).length === 1);
+  check("with depth on and the camera tracking, the scan can start, and no long text stands there before it", byText(root8, "Find my place") !== undefined && byText(root8, "Find my place").disabled === false && texts(root8, /Turn slowly on the spot, all the way round, and/).length === 0);
+  check("the house is hidden and the details are hidden before the scan", callsOf(log8, "drawArrays").length === 0 && byText(root8, "Show house") !== undefined && find(root8, (n) => n.style.display === "none" && n.style.cssText.includes("monospace")).length === 1 && texts(root8, /session started/).length === 0);
   byText(root8, "Find my place").fire("click");
   tick(31000, 0);
-  check("a press starts the scan, and the button turns into Stop scan", byText(root8, "Stop scan") !== undefined && texts(root8, /Scanning: \d+ samples/).length >= 1, texts(root8, /Scanning|scan/));
-  byText(root8, "Stop scan").fire("click");
-  check("a press while it runs stops it", byText(root8, "Find my place") !== undefined && texts(root8, /Scanning/).length === 0);
+  check("a press starts the scan: Find my place goes, and Done and Cancel come", byText(root8, "Find my place").style.display === "none" && byText(root8, "Done").style.display === "" && byText(root8, "Cancel").style.display === "" && texts(root8, /Scanning: \d+ samples/).length >= 1, texts(root8, /Scanning|scan/));
+  const modes = callsOf(log8, "drawArrays").map((c) => c[1]);
+  check("while it scans the house stays hidden, and the calibration rays and the points that they hit are drawn over the camera", !modes.includes("TRIANGLES") && callsOf(log8, "drawArrays").filter((c) => c[1] === "LINES").at(-1)[3] === 2 * W.SCAN_POINTS.length && callsOf(log8, "drawArrays").filter((c) => c[1] === "POINTS").at(-1)[3] >= W.SCAN_POINTS.length, modes);
+  check("the rays are green while the phone is level", callsOf(log8, "uniform4f").some((c) => Math.abs(c[2] - 0.35) < 1e-9 && c[3] === 1 && c[4] === 0.5));
+  check("the overlay is drawn without depth and with blending", callsOf(log8, "disable").some((c) => c[1] === "DEPTH_TEST"));
+  byText(root8, "Cancel").fire("click");
+  check("Cancel stops it and the scan button is back", byText(root8, "Find my place").style.display === "" && texts(root8, /Scanning/).length === 0);
+  // Done before the way round: the fit runs with what the scan has.
   byText(root8, "Find my place").fire("click");
-  for (let i = 0; i < 80; i++) tick(32000 + i * 250, i * 0.12);
-  check("turning round, the scan reaches the way round and the overlay says it is working the place out", texts(root8, /Working out the place|The place is found|A place is found|did not fit/).length >= 1, texts(root8, /Scanning|place/));
+  for (let i = 0; i < 20; i++) tick(31500 + i * 250, i * 0.12);                      // about a third of the way round
+  check("a third of the way round, the scan goes on and does not end by itself", texts(root8, /Scanning: \d+ samples, \d+% of the way round/).length >= 1 && byText(root8, "Done").style.display === "");
+  byText(root8, "Done").fire("click");
   await new Promise((r) => setTimeout(r, 150));
-  tick(60000, 79 * 0.12);
-  const found = texts(root8, /The place is found|A place is found|The walls did not fit/)[0] || "";
-  check("then the overlay gives the verdict", found.length > 0, texts(root8, /place|scan|Scan/));
+  tick(40000, 20 * 0.12);
+  check("Done fits what the scan has, sets the place, and shows the house", texts(root8, /The most likely place is set/).length === 1 && byText(root8, "Hide house") !== undefined && callsOf(log8, "drawArrays").length >= 2, texts(root8, /place|scan|Scan/));
+  // A full turn: the scan ends by itself.
+  byText(root8, "Find my place").fire("click");
+  for (let i = 0; i < 80; i++) tick(41000 + i * 250, i * 0.12);
+  check("turning all the way round, the scan ends by itself and works the place out", texts(root8, /Working out the place|The most likely place is set/).length >= 1, texts(root8, /Scanning|place/));
+  await new Promise((r) => setTimeout(r, 150));
+  tick(70000, 79 * 0.12);
+  check("then the overlay says that the most likely place is set", texts(root8, /The most likely place is set/).length === 1, texts(root8, /place|scan|Scan/));
+  byText(root8, "Details").fire("click");
+  tick(70300, 79 * 0.12);
   const logText8 = texts(root8, /scan started/)[0] || "";
-  check("the log has the scan's fit", /scan fit x \d/.test(logText8), logText8);
+  check("the details show the log, and the log has the scan's fit", /scan fit by depth x \d/.test(logText8) && /scan done by hand/.test(logText8), logText8);
+  byText(root8, "Details").fire("click");
+  tick(70600, 79 * 0.12);
+  check("a second press hides the details again", texts(root8, /session started/).length === 0);
   byText(root8, "Exit AR").fire("click");
   await run;
+{
+  // ── the same room, with the session's plane detection: the walls come as planes, and the fit uses them ──
+  const F2 = await import(pathToFileURL(join(WWW, "views", "ar_walk_fit.js")).href);
+  const WALLS = [[0, 0, 6, 0], [6, 0, 6, 4], [6, 4, 0, 4], [0, 4, 0, 0], [2, 0, 2, 1.3], [4.5, 4, 4.5, 2.6]];
+  const tris2 = [];
+  const q4 = (a, b, c, d) => tris2.push(...a, ...b, ...c, ...a, ...c, ...d);
+  for (const [x1, y1, x2, y2] of WALLS) q4([x1, y1, 0], [x2, y2, 0], [x2, y2, 2.5], [x1, y1, 2.5]);
+  const pos2 = Float32Array.from(tris2);
+  const house2 = { triangles: pos2.length / 9, pos: pos2, col: new Float32Array(pos2.length).fill(0.5), box: null };
+  const T = { x: 3.1, y: 1.4, turn: 0.7 };
+  const qmulP = (a, b) => ({ w: a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z, x: a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y, y: a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x, z: a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w });
+  const planeOf = (x1, y1, x2, y2) => {
+    const c = Math.cos(-T.turn), s = Math.sin(-T.turn), rel = (x, y) => [c * (x - T.x) - s * (y - T.y), s * (x - T.x) + c * (y - T.y)];
+    const a = rel(x1, y1), b = rel(x2, y2), len = Math.hypot(b[0] - a[0], b[1] - a[1]), psi = Math.atan2(b[1] - a[1], b[0] - a[0]);
+    const q = qmulP({ x: 0, y: Math.sin(-psi / 2), z: 0, w: Math.cos(-psi / 2) }, { x: Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2 });
+    return { orientation: "vertical", polygon: [{ x: -len / 2, y: 0, z: -1 }, { x: len / 2, y: 0, z: -1 }, { x: len / 2, y: 0, z: 1 }, { x: -len / 2, y: 0, z: 1 }],
+      planeSpace: { transform: { position: { x: (a[0] + b[0]) / 2, y: 1.4, z: (a[1] + b[1]) / 2 }, orientation: q } } };
+  };
+  const planes = new Set([...WALLS.map((w) => planeOf(...w)), { orientation: "horizontal", polygon: [], planeSpace: { transform: { position: { x: 0, y: 0, z: 0 }, orientation: { x: 0, y: 0, z: 0, w: 1 } } } }]);
+  const withPlanes = (frame) => ({ ...frame, detectedPlanes: planes, getPose: (sp) => ({ transform: sp.transform }) });
+  const check_one = F2.planeSegment(planeOf(0, 0, 6, 0).planeSpace.transform, planeOf(0, 0, 6, 0).polygon);
+  check("the test's planes give the walls' lengths back", check_one && near([check_one.len], [6], 1e-6), check_one);
+
+  const log10 = {}, doc10 = fakeDoc({ makeGl: () => fakeGl(log10) });
+  const { run } = startWith(log10, doc10, { env: { depth: true, house: house2, estimate: { x_m: 3.6, y_m: 1.0, floor_id: "down" } } });
+  await settle(log10);
+  const root10 = doc10.body.children[0];
+  const stepFrame = (ms, yaw) => { const f = turning(yaw); log10.next(ms, withPlanes(f)); };
+  for (let i = 0; i < 100; i++) stepFrame(300 * (i + 1), 0);
+  byText(root10, "Details").fire("click");
+  byText(root10, "Find my place").fire("click");
+  for (let i = 0; i < 80; i++) stepFrame(31000 + i * 250, i * 0.12);
+  await new Promise((r) => setTimeout(r, 150));
+  stepFrame(60000, 79 * 0.12);
+  const lg = texts(root10, /scan started/)[0] || "";
+  check("with planes detected, the fit is made by the planes, and the log says how many", /scan fit by planes \(6 planes\)/.test(lg), lg);
+  check("and the place that the planes give is within 15 cm of the true one", (() => { const m = /scan fit by planes \(6 planes\) x ([\d.-]+) y ([\d.-]+)/.exec(lg); return !!m && Math.hypot(Number(m[1]) - T.x, Number(m[2]) - T.y) < 0.15; })(), lg);
+  byText(root10, "Exit AR").fire("click");
+  await run;
+}
 }
 {
   // Without depth there is no scan at all.

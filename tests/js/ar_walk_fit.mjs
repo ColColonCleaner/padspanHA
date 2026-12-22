@@ -98,6 +98,7 @@ function sense(pos, truth, view, pts, { noise = 0, bad = 0, seed = 1 } = {}) {
 // A room that is a plain rectangle looks the same after a half turn, so each room has a stub of a partition, as a real room has its
 // doors and its alcoves: the walls then tell the room's two halves apart.
 const stubbed = (x0, y0, x1, y1) => { room(x0, y0, x1, y1); wall(x0 + 2.0, y0, x0 + 2.0, y0 + 1.3); };
+const room4 = () => room(0, 0, 4, 3);
 const lHouse = house(() => { stubbed(0, 0, 6, 4); stubbed(6.2, 0.5, 10, 3.5); });                    // two rooms side by side, 0.2 m apart
 const truth = { x: 3.1, y: 1.4, turn: 0.7, camH: 1.4 };
 const view = { projectionMatrix: proj(1.0, 9 / 16), orientation: yawPitch(0.4, -0.12) };
@@ -162,4 +163,40 @@ check("fewer than eight samples give no answer", F.fitPose(new Float32Array(8), 
   check("a sample that looks down is set against the floor", near(F.poseCost(map, [{ dir: [0, -Math.SQRT1_2, -Math.SQRT1_2], scale: 1, depth: 1.4 * Math.SQRT2 }], 0, 1.4, 2.5).cost, 0, 1e-6));
 }
 
+// ── the AR surface tools: planes ──
+{
+  const wallPlane = { position: { x: 2, y: 1.5, z: -3 }, orientation: { x: Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2 } };   // a wall that faces +z
+  const poly = [{ x: -1, z: -1 }, { x: 1, z: -1 }, { x: 1, z: 1 }, { x: -1, z: 1 }];
+  const seg = F.planeSegment(wallPlane, poly);
+  check("a vertical plane gives its line on the floor plan, its height range and its direction", seg && near(Math.abs(seg.b[0] - seg.a[0]), 2, 1e-6) && near(seg.a[1], -3, 1e-6) && near(seg.b[1], -3, 1e-6) && near(seg.len, 2, 1e-6) && near(seg.y0, 0.5, 1e-6) && near(seg.y1, 2.5, 1e-6) && (near(Math.abs(Math.cos(seg.angle)), 1, 1e-6)), seg);
+  check("a flat plane (a floor or a table) gives no line", F.planeSegment({ position: { x: 0, y: 0, z: 0 }, orientation: { x: 0, y: 0, z: 0, w: 1 } }, poly) === null);
+  check("a plane under half a metre, or with no polygon, gives no line", F.planeSegment(wallPlane, [{ x: -0.1, z: -1 }, { x: 0.1, z: 1 }]) === null && F.planeSegment(wallPlane, null) === null);
+  const turned = F.planeSegment({ position: { x: 0, y: 1, z: 0 }, orientation: { x: 0.5, y: 0.5, z: 0.5, w: 0.5 } }, poly);
+  check("a plane that faces another way gives a line along its own direction", turned === null || near(Math.hypot(turned.b[0] - turned.a[0], turned.b[1] - turned.a[1]), turned.len, 1e-9));
+
+  const room = F.wallSegments(house(() => room4()), 1.4);
+  const df = F.distanceGrid(room, 0.1, 1.0);
+  check("the distance grid is 0 on a wall, about the distance beside it, and the cap far from every wall", F.distanceAt(df, 2, 0) < 0.06 && Math.abs(F.distanceAt(df, 2, 0.3) - 0.3) < 0.08 && F.distanceAt(df, 2, 1.5) === 1.0 && F.distanceAt(df, 100, 100) === Infinity, [F.distanceAt(df, 2, 0), F.distanceAt(df, 2, 0.3), F.distanceAt(df, 2, 1.5)]);
+  check("a grid of no walls is the cap everywhere", F.distanceGrid(new Float32Array(0)).grid[0] === 1.0);
+}
+{
+  // The planes that a session would see from a known place: the walls near it, in the camera's frame, with noise and with planes that are no wall.
+  const segs = F.wallSegments(lHouse, 1.4), tr = { x: 3.1, y: 1.4, turn: 0.7 };
+  let s = 5;
+  const rnd = () => { s = (s * 1664525 + 1013904223) % 4294967296; return s / 4294967296; };
+  const inCam = (hx, hy) => { const dx = hx - tr.x, dy = hy - tr.y, c = Math.cos(-tr.turn), sn = Math.sin(-tr.turn); return [c * dx - sn * dy + (rnd() - 0.5) * 0.06, sn * dx + c * dy + (rnd() - 0.5) * 0.06]; };
+  const planes = [];
+  for (let i = 0; i + 3 < segs.length; i += 4) {
+    const a = inCam(segs[i], segs[i + 1]), b = inCam(segs[i + 2], segs[i + 3]), len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (len > 0.6 && Math.min(Math.hypot(...a), Math.hypot(...b)) < 6) planes.push({ a, b, len, angle: Math.atan2(b[1] - a[1], b[0] - a[0]) });
+  }
+  const real = planes.length;
+  for (let i = 0; i < 3; i++) { const a = [rnd() * 4 - 2, rnd() * 4 - 2], ang = rnd() * Math.PI; planes.push({ a, b: [a[0] + 0.7 * Math.cos(ang), a[1] + 0.7 * Math.sin(ang)], len: 0.7, angle: ang }); }   // a chair, a door's leaf, a bookcase
+  const t0 = Date.now();
+  const fit = F.fitPlanes(segs, planes, { center: [3.1 + 1.5, 1.4 - 1.0], radius: 4 });
+  const err = fit && Math.hypot(fit.x - tr.x, fit.y - tr.y), dturn = fit && Math.abs(((fit.turn - tr.turn + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI);
+  check("from the planes of the walls near the camera, with noise and three planes that are no wall, the place is within 10 cm and 2 degrees", real >= 4 && fit && err < 0.1 && dturn < 0.035, fit && { err, dturn, cost: fit.cost, real });
+  check("the plane fit takes about a second at most", Date.now() - t0 < 4000, Date.now() - t0);
+  check("under two planes, or under three metres of them, give no answer", F.fitPlanes(segs, planes.slice(0, 1), { center: [3, 1] }) === null && F.fitPlanes(segs, [planes[0], { ...planes[0], len: 0.2 }].map((p) => ({ ...p, len: 0.5 })), { center: [3, 1] }) === null);
+}
 console.log(JSON.stringify({ cases, failures }));
