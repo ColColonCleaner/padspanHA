@@ -605,7 +605,9 @@ def _loo_as_it_was(store: CalibrationStore) -> dict | None:
         KNN_WEIGHT_POWER, MISSING_SCANNER_PENALTY_DB, is_beacon_auto_point,
     )
     from custom_components.padspan_ha.heldout import HELDOUT_RADIUS_M  # noqa: PLC0415
+    from custom_components.padspan_ha.radio_model import merged  # noqa: PLC0415
     pts = [p for p in store.data.get("points", []) if p.get("x_m") is not None and p.get("y_m") is not None]
+    pts = merged(pts, copies_only=True)    # a pinned beacon's copies of a spot are one row, as in the live match
     if len(pts) < KNN_K + 1:
         return None
     excl = store.excluded_sources()
@@ -650,7 +652,8 @@ def _loo_as_it_was(store: CalibrationStore) -> dict | None:
             continue
         errors_m.append(math.sqrt((wx / tw - float(pt["x_m"])) ** 2 + (wy / tw - float(pt["y_m"])) ** 2))
         true_room = str(pt.get("room") or "")
-        if true_room:
+        # A room with no point left once the spot is held out cannot be right: it is not scored (heldout.evaluate).
+        if true_room and any(str(p2.get("room") or "") == true_room for p2 in loo_pts):
             room_w: dict[str, float] = {}
             for d, p2 in top_k:
                 rm = str(p2.get("room") or "")
@@ -693,6 +696,39 @@ class TestLooAccuracyWork:
         result = _make_store(points=pts).loo_accuracy()
         assert result == _loo_as_it_was(_make_store(points=pts))
         assert result["median_error_m"] > 5.0, result
+
+    @staticmethod
+    def _spot(x, y, room, rssi, label="", dev=""):
+        return {"x_m": x, "y_m": y, "room": room, "floor_id": "f", "label": label, "device_id": dev,
+                "scanner_readings": [{"source": s, "mean_rssi": v} for s, v in rssi.items()]}
+
+    def test_a_pinned_beacons_copies_count_as_one_spot(self) -> None:
+        # The live match has one row for a pinned beacon's copies of a spot (match_view). The score counted every
+        # copy: 3 beacons of 20 copies and 4 owner points were 64 tests, and the mean was the beacons' error 60 times
+        # in 64. It must be 7 spots.
+        spot = self._spot
+        pts = []
+        for n, (x, y) in enumerate(((5.0, 5.0), (12.0, 5.0), (5.0, 12.0))):
+            pts += [spot(x, y, "A", {"s1": -60 - n - i % 3, "s2": -70 + 2 * n, "s3": -80}, "[auto] B%d" % n, "dev%d" % n)
+                    for i in range(20)]
+        pts += [spot(0.0, 0.0, "A", {"s1": -75, "s2": -60, "s3": -80}), spot(3.0, 0.0, "A", {"s1": -70, "s2": -62, "s3": -79}),
+                spot(6.0, 0.0, "A", {"s1": -66, "s2": -64, "s3": -78}), spot(9.0, 0.0, "A", {"s1": -62, "s2": -66, "s3": -77})]
+        result = _make_store(points=pts).loo_accuracy()
+        assert result["point_count"] == 7, result
+
+    def test_a_room_that_holds_only_a_beacons_copies_is_not_scored(self) -> None:
+        # Holding out a beacon's spot takes every point of a room that holds nothing else, so that room cannot be
+        # right: the page read 0 % for it. heldout.evaluate leaves such a room out (untestable), and so must this. The
+        # position error of its spot still counts.
+        spot = self._spot
+        pts = [spot(20.0, 5.0, "C", {"s1": -60 - i % 3, "s2": -70, "s3": -80}, "[auto] Cellar", "dev9") for i in range(20)]
+        pts += [spot(0.0, 0.0, "A", {"s1": -75, "s2": -60, "s3": -80}), spot(3.0, 0.0, "A", {"s1": -70, "s2": -62, "s3": -79}),
+                spot(6.0, 0.0, "A", {"s1": -66, "s2": -64, "s3": -78}), spot(9.0, 0.0, "A", {"s1": -62, "s2": -66, "s3": -77})]
+        result = _make_store(points=pts).loo_accuracy()
+        rooms = result["room_confusion"]["rooms"]
+        assert "C" not in rooms, rooms
+        assert rooms["A"]["point_count"] == 4, rooms
+        assert result["point_count"] == 5, result
 
     def test_each_fingerprint_is_made_once_and_unchanged_points_are_not_worked_again(self) -> None:
         store = _make_store(points=_random_points(40, 7))

@@ -2840,11 +2840,14 @@ class PadSpanHaApp extends HTMLElement {
     return /^ble:/i.test(k) ? k.slice(4) : k;
   }
 
-  /** The live object for a key: an index over the snapshot's objects, built once per snapshot. */
+  /** The live object for a key: an index over the snapshot's objects, built once per snapshot. Each receiver's own
+   *  beacon is set aside from the list (snapshot_builder.set_aside_receiver_beacons), so the index holds objects.
+   *  receiver_beacons too: without them every receiver's beacon took the one stored name `iBeacon fde3b150` (T0389 A298). */
   _liveObjectFor(key){
     const snap = this.state.live && this.state.live.snapshot;
     const list = (snap && snap.objects && snap.objects.list) || [];
-    if(!this._liveIndex || this._liveIndex.list !== list){
+    const aside = snap && snap.objects && snap.objects.receiver_beacons;
+    if(!this._liveIndex || this._liveIndex.list !== list || this._liveIndex.aside !== aside){
       const map = new Map();
       const put = (k, o) => {
         const u = String(k || "").trim().toUpperCase();
@@ -2852,12 +2855,12 @@ class PadSpanHaApp extends HTMLElement {
         if(!map.has(u)) map.set(u, o);
         if(u.startsWith("BLE:") && !map.has(u.slice(4))) map.set(u.slice(4), o);
       };
-      for(const o of list){
+      for(const o of list.concat(Array.isArray(aside) ? aside : [])){
         if(!o) continue;
         put(o.key, o); put(o.address, o); put(o.canonical_id, o); put(o.entity_id, o);
         for(const a of (o.all_addresses || [])) put(a, o);
       }
-      this._liveIndex = { list, map };
+      this._liveIndex = { list, aside, map };
     }
     const u = key.toUpperCase();
     return this._liveIndex.map.get(u) || (u.startsWith("BLE:") ? this._liveIndex.map.get(u.slice(4)) : null) || null;

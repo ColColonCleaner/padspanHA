@@ -274,6 +274,11 @@
 "one": "✓ {name} — von 1 Empfänger gesehen",
 "other": "✓ {name} — von {n} Empfängern gesehen"
 },
+"{n} more receivers hear it but are not in use, so positioning and calibration ignore them.": {
+"one": "Noch 1 Empfänger hört es, ist aber nicht in Gebrauch, daher ignorieren Positionierung und Kalibrierung ihn.",
+"other": "Noch {n} Empfänger hören es, sind aber nicht in Gebrauch, daher ignorieren Positionierung und Kalibrierung sie."
+},
+"{name} · not in use": "{name} · nicht in Gebrauch",
 "{n} maps": {
 "one": "{n} Karte",
 "other": "{n} Karten"

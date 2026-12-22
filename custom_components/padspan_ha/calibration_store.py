@@ -215,8 +215,8 @@ def _loo_cache_key(pts: list[dict[str, Any]], fps: list[dict[str, float]]) -> by
     where each is, its room and weight, and its fingerprint as compared (the
     masked scanners already out), written out exactly (repr) and digested, so
     a kept answer costs 16 bytes of key, not a copy of every point."""
-    text = repr([(p.get("x_m"), p.get("y_m"), p.get("room"), p.get("weight"), list(fp.items()))
-                 for p, fp in zip(pts, fps)])
+    text = repr([(p.get("x_m"), p.get("y_m"), p.get("room"), p.get("weight"), p.get("floor_id"), p.get("device_id"),
+                  p.get("label"), list(fp.items())) for p, fp in zip(pts, fps)])
     return hashlib.blake2b(text.encode("utf-8", "backslashreplace"), digest_size=16).digest()
 
 
@@ -1773,6 +1773,10 @@ class CalibrationStore:
             pts = [p for p in pts if p.get("map_id") == map_id]
         # Only points the fabric can place have a distance error at all.
         pts = [p for p in pts if p.get("x_m") is not None and p.get("y_m") is not None]
+        # A pinned beacon's copies of one spot are one row, as the live match has them (match_view) and as
+        # heldout.evaluate scores them: the spot counts once, not once for each of its up to 50 copies (T0389 A297).
+        from .radio_model import merged  # noqa: PLC0415
+        pts = merged(pts, copies_only=True)
         if len(pts) < KNN_K + 1:
             return None
         _loo_excluded = self.excluded_sources()
@@ -2165,7 +2169,9 @@ def _loo_knn(rows: list[tuple], fps: list[dict[str, float]], keysets: list[set[s
     Each point is answered without its spot (T0389), by heldout.held_in's rule: none of its own beacon's [auto]
     copies, and no point within HELDOUT_RADIUS_M of it on its floor. Leaving out the one point only, a pinned
     beacon's other copies of the same spot answered for it at almost no error: the house's 1398 points read
-    ~0.19 m and 93-99 % right rooms, where the spots held out read about 2 m and 64 %."""
+    ~0.19 m and 93-99 % right rooms, where the spots held out read about 2 m and 64 %. `rows` hold a pinned beacon's
+    copies of one spot as one row (_loo_inputs), as the live match has them, so a spot counts once. A room that holds
+    nothing else once the spot is held out is left out of the room scores, as heldout.evaluate leaves it out (T0389 A297)."""
     from .heldout import HELDOUT_RADIUS_M  # noqa: PLC0415
     errors_m: list[float] = []
     room_pairs: list[tuple[str, str]] = []
@@ -2177,6 +2183,7 @@ def _loo_knn(rows: list[tuple], fps: list[dict[str, float]], keysets: list[set[s
     ys = np.array([float(r[1]) for r in rows])
     fls = np.array([str(r[4]) for r in rows], dtype=object)
     devs = np.array([str(r[5]) for r in rows], dtype=object)
+    room_names = np.array([str(r[2] or "") for r in rows], dtype=object)
     for i, pt in enumerate(rows):
         query: dict[str, float] = fps[i]
         if not query:
@@ -2189,6 +2196,9 @@ def _loo_knn(rows: list[tuple], fps: list[dict[str, float]], keysets: list[set[s
         if idev:
             out |= devs == idev
         out[i] = True
+        # A room with no point left once the spot is held out cannot be right, so it is not scored for its room
+        # (heldout.evaluate: untestable). The spot's position error still counts.
+        room_testable = bool(pt[2]) and bool(np.any((room_names == str(pt[2])) & ~out))
         dist = np.where(out, np.inf, dist)
         order = [int(j) for j in np.argsort(dist, kind="stable")[:KNN_K] if np.isfinite(dist[j])]
         if not order:
@@ -2215,7 +2225,7 @@ def _loo_knn(rows: list[tuple], fps: list[dict[str, float]], keysets: list[set[s
         # to score against, so it is skipped here without affecting the
         # position-error metric above.
         true_room = str(pt[2] or "")
-        if true_room:
+        if true_room and room_testable:
             room_w: dict[str, float] = {}
             for dist_sq, j in top_k:
                 rm = str(rows[j][2] or "")

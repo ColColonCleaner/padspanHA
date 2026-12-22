@@ -56,6 +56,16 @@ export function maskedSources(settings) {
   return new Set([...(Array.isArray(s.excluded_scanners) ? s.excluded_scanners : []),
     ...Object.keys(s.lost_radios || {}), ...Object.keys(s.disabled_radios || {})].map(String));
 }
+/** One device's readings by receiver, {source: {rssi, ...}}, split by use: the receivers in use first, then the masked
+ *  ones (excluded, lost, disabled), the strongest first in each. {rows: [[source, info, isMasked]], inUse, ignored}.
+ *  Calibration's Beacon Device list dims the masked ones and leaves them out of its count: the matchers and the new
+ *  calibration points ignore them (T0389 A298). */
+export function splitByUse(perRadio, masked) {
+  const rows = Object.entries(perRadio || {}).map(([src, info]) => [src, info || {}, !!(masked && masked.has(String(src)))]);
+  rows.sort((a, b) => (Number(a[2]) - Number(b[2])) || ((b[1].rssi || -200) - (a[1].rssi || -200)));
+  const ignored = rows.filter(r => r[2]).length;
+  return { rows, inUse: rows.length - ignored, ignored };
+}
 /** The sources with advertisements in this snapshot (and, a big crowd's
  *  update leaving old ones out, each receiver that heard those: held_ads). */
 export function heardSources(snapshot) {

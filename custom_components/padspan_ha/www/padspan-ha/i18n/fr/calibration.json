@@ -274,6 +274,11 @@
 "one": "✓ {name} — vu par 1 récepteur",
 "other": "✓ {name} — vu par {n} récepteurs"
 },
+"{n} more receivers hear it but are not in use, so positioning and calibration ignore them.": {
+"one": "1 autre récepteur l'entend, mais il n'est pas utilisé : le positionnement et l'étalonnage l'ignorent.",
+"other": "{n} autres récepteurs l'entendent, mais ils ne sont pas utilisés : le positionnement et l'étalonnage les ignorent."
+},
+"{name} · not in use": "{name} · non utilisé",
 "{n} maps": {
 "one": "{n} plan",
 "other": "{n} plans"

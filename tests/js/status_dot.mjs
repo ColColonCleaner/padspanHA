@@ -116,4 +116,20 @@ check("only a true flag counts", issues({ snapshot: snap([R("aa", 1)], { positio
   check("a wall: red only, red named only", vw && vw.count === 1 && !vw.label.includes("suspended"), vw);
 }
 
+{
+  // Calibration's Beacon Device list: the receivers that hear a beacon, split by use (T0389 A298).
+  const per = { aa: { rssi: -80 }, bb: { rssi: -60 }, cc: { rssi: -50 }, dd: { rssi: -70 }, ee: {} };
+  const masked = D.maskedSources({ excluded_scanners: ["cc"], lost_radios: { dd: 1 }, disabled_radios: {} });
+  const sp = D.splitByUse(per, masked);
+  const eq = (got, want) => JSON.stringify(got) === JSON.stringify(want);
+  const order = sp.rows.slice(0, 3).map(r => r[0]).join();
+  check("receivers in use come first, strongest first", order === "bb,aa,ee", order);
+  const last = sp.rows.slice(3).map(r => r[0] + ":" + r[2]).join();
+  check("masked receivers come last, strongest first", last === "cc:true,dd:true", last);
+  check("the count leaves the masked ones out", eq([sp.inUse, sp.ignored], [3, 2]), [sp.inUse, sp.ignored]);
+  check("nothing masked: every receiver counts", eq([D.splitByUse(per, new Set()).inUse, D.splitByUse(per, null).ignored], [5, 0]));
+  check("no readings is no rows", eq(D.splitByUse(null, masked), { rows: [], inUse: 0, ignored: 0 }));
+  check("a reading with no value is kept", eq(D.splitByUse({ x: null }, new Set()).rows[0][1], {}));
+}
+
 console.log(JSON.stringify({ cases, failures }));

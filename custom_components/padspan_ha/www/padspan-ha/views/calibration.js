@@ -14,6 +14,7 @@ const { attachPanZoom, keepSize } = await import(`./pan_zoom.js${new URL(import.
 const { t, tn } = await import(`./i18n.js${new URL(import.meta.url).search}`);
 // The one HTML escape (views/util_html.js): it keeps 0 and escapes '.
 const { esc: escHtml } = await import(`./util_html.js${new URL(import.meta.url).search}`);
+const { maskedSources, splitByUse } = await import(`./status_dot.js${new URL(import.meta.url).search}`);
 
 // A placed beacon's name as the beacon list's rows show it (T0389): the panel's
 // one name method (device_name.js nameOfKey: the live device, the stored name,
@@ -959,7 +960,10 @@ function _setup(ctx, el, cs, calData) {
   // Show selected device live data using advertisements for real per-radio RSSI
   if (cs.deviceId && snap) {
     const { perRadio, targetAddr } = _beaconResult;
-    const radioCount = Object.keys(perRadio).length;
+    // A receiver that Settings marks excluded, lost or disabled hears the beacon too, and the matchers and the new
+    // calibration points ignore it. It is listed last, dimmed and named as not in use, and it is not counted (T0389 A298).
+    const split = splitByUse(perRadio, maskedSources(ctx.state.settings));
+    const radioCount = split.inUse, ignoredCount = split.ignored;
     const _did = cs.deviceId;
     const obj = (snap?.objects?.list || []).find(o =>
       (o.address || "").toUpperCase() === (targetAddr || _did).toUpperCase() ||
@@ -967,16 +971,21 @@ function _setup(ctx, el, cs, calData) {
       (o.canonical_id || "") === _did ||
       (o.key || "") === _did
     );
-    if (radioCount > 0) {
+    if (radioCount + ignoredCount > 0) {
       const box = el("div", { style: "background:var(--ps-bg);border:1px solid var(--ps-line);border-radius:8px;padding:10px;margin-top:6px" });
       box.appendChild(el("div", { style: "font-weight:600;font-size:13px;color:var(--ps-text-accent);margin-bottom:6px" },
         tn(radioCount, "✓ {name} — seen by 1 receiver", "✓ {name} — seen by {n} receivers", { name: obj ? pickName(obj, cs.deviceId) : cs.deviceId })));
       if (obj?.room) box.appendChild(el("div", { style: "font-size:12px;color:var(--ps-muted);margin-bottom:6px" }, t("Room: {room}", { room: obj.room })));
+      if (ignoredCount) box.appendChild(el("div", { style: "font-size:12px;color:var(--ps-muted);margin-bottom:6px" },
+        tn(ignoredCount, "{n} more receiver hears it but is not in use, so positioning and calibration ignore it.",
+          "{n} more receivers hear it but are not in use, so positioning and calibration ignore them.")));
       box.appendChild(el("div", { style: "font-size:11px;color:var(--ps-text-slate);margin-bottom:4px" }, t("Per-radio RSSI:")));
-      const sorted = Object.entries(perRadio).sort((a, b) => (b[1].rssi || -200) - (a[1].rssi || -200));
       const _setupTxPower = obj?.tx_power ?? null;
-      for (const [src, info] of sorted) {
-        box.appendChild(_rssiRow(el, _rxLine(ctx, src, info.name), info.rssi, null, info.age_s, _setupTxPower, _plOpts(ctx, src)));
+      for (const [src, info, off] of split.rows) {
+        const line = _rxLine(ctx, src, info.name);
+        const rssiRow = _rssiRow(el, off ? t("{name} · not in use", { name: line }) : line, info.rssi, null, info.age_s, _setupTxPower, _plOpts(ctx, src));
+        if (off) rssiRow.style.opacity = "0.5";
+        box.appendChild(rssiRow);
       }
       deviceCard.appendChild(box);
     } else {
