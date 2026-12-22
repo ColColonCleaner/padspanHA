@@ -3,18 +3,18 @@
 // Licensed under the GNU General Public License v3.0
 // See LICENSE file or https://www.gnu.org/licenses/gpl-3.0.html
 
-// The phone's place from what its depth sensor sees (T0389 A318): the distances to the walls round the phone, at a number of
-// directions, against the walls of the 3D house, give the place on the plan and the way the phone faces. It is a scan match, as a
-// lidar robot does it. The phone's own tracking gives which way is up (local-floor), so the height is known and the unknowns are
-// the place (x, y) and the turn between the camera's frame and the house's. No DOM and no three.js here: node tests it on a house
-// of known walls and distances that a script makes.
+// The house fitted to the phone's tracking frame from what its depth sensor sees (T0389 A318, A336): each depth sample is a point on
+// a wall, in the tracking frame, at the place where the phone's own tracking says that the phone stood when it read the sample. The
+// points lie on the walls of the 3D house when the house is moved onto the tracking frame by the right rigid move on the plan, so the
+// unknowns are the place (x, y) of the scan's first place on the plan and the turn between the tracking frame and the house's. The phone
+// need not stay where it began: the tracking gives how it moved. The tracking gives which way is up (local-floor) too, so the height is
+// known. No DOM and no three.js here: node tests it on a house of known walls and distances that a script makes.
 //
 // The depth that WebXR gives is the distance from the camera plane, not the length of the ray (WebXR Depth Sensing Module,
 // section 4 "Interpreting the results"; mirror in docs/webxr-depth-sensing). A sample therefore keeps the factor between them.
 
 const TAU = Math.PI * 2;
 const NEIGHBOURS = [-1, 0, 1].flatMap((a) => [-1, 0, 1].flatMap((b) => [-1, 0, 1].map((c) => [a, b, c]))).filter(([a, b, c]) => a || b || c);
-export const RAYS = 120;                 // the azimuths of a range map, 3 degrees apart
 export const MAX_DEPTH_M = 7;            // a depth over this is not used: the sensor is poor there
 export const MIN_DEPTH_M = 0.3;
 export const HUBER_M = 0.5;              // a residual over this counts as this, so a chair or a door that is not in the model does not rule
@@ -45,75 +45,6 @@ export function wallSegments(pos, zc) {
   return Float32Array.from(out);
 }
 
-/** The distance from (x, y) along each of RAYS azimuths (azimuth k is atan2(dy, dx) = k * TAU / RAYS) to the nearest segment, or
- *  Infinity. */
-export function rangeMap(segs, x, y, rays = RAYS) {
-  const out = new Float32Array(rays).fill(Infinity);
-  for (let k = 0; k < rays; k++) {
-    const a = (k * TAU) / rays, dx = Math.cos(a), dy = Math.sin(a);
-    let best = Infinity;
-    for (let s = 0; s + 3 < segs.length; s += 4) {
-      const ex = segs[s + 2] - segs[s], ey = segs[s + 3] - segs[s + 1];
-      const den = dx * ey - dy * ex;
-      if (Math.abs(den) < 1e-9) continue;
-      const qx = segs[s] - x, qy = segs[s + 1] - y;
-      const t = (qx * ey - qy * ex) / den, u = (qx * dy - qy * dx) / den;
-      if (t > 1e-4 && u >= 0 && u <= 1 && t < best) best = t;
-    }
-    out[k] = best;
-  }
-  return out;
-}
-
-/** The walls in a grid of square cells (cell metres), each cell holding the segments whose box touches it, so that a ray looks at the
- *  few walls along its way and not at every wall of the house. */
-export function buildIndex(segs, cell = 1) {
-  const grid = new Map();
-  for (let s = 0, n = 0; s + 3 < segs.length; s += 4, n++) {
-    const x0 = Math.floor(Math.min(segs[s], segs[s + 2]) / cell), x1 = Math.floor(Math.max(segs[s], segs[s + 2]) / cell);
-    const y0 = Math.floor(Math.min(segs[s + 1], segs[s + 3]) / cell), y1 = Math.floor(Math.max(segs[s + 1], segs[s + 3]) / cell);
-    for (let i = x0; i <= x1; i++) for (let j = y0; j <= y1; j++) { const key = `${i},${j}`; (grid.get(key) || grid.set(key, []).get(key)).push(n); }
-  }
-  return { segs, cell, grid, stamp: new Int32Array(segs.length / 4), tick: 0 };
-}
-
-/** rangeMap on an index: the same distances, found by walking the ray from cell to cell until a wall is nearer than the next cell. */
-export function rangeMapIndexed(idx, x, y, rays = RAYS, maxRange = 40) {
-  const { segs, cell, grid, stamp } = idx, out = new Float32Array(rays).fill(Infinity);
-  for (let k = 0; k < rays; k++) {
-    const a = (k * TAU) / rays, dx = Math.cos(a), dy = Math.sin(a);
-    let ci = Math.floor(x / cell), cj = Math.floor(y / cell), best = Infinity;
-    const stepI = dx > 0 ? 1 : -1, stepJ = dy > 0 ? 1 : -1;
-    const tDeltaX = Math.abs(dx) > 1e-12 ? Math.abs(cell / dx) : Infinity, tDeltaY = Math.abs(dy) > 1e-12 ? Math.abs(cell / dy) : Infinity;
-    let tMaxX = Math.abs(dx) > 1e-12 ? ((dx > 0 ? (ci + 1) * cell - x : x - ci * cell) / Math.abs(dx)) : Infinity;
-    let tMaxY = Math.abs(dy) > 1e-12 ? ((dy > 0 ? (cj + 1) * cell - y : y - cj * cell) / Math.abs(dy)) : Infinity;
-    idx.tick += 1;
-    for (let guard = 0; guard < 400; guard++) {
-      const list = grid.get(`${ci},${cj}`);
-      if (list) {
-        for (const n of list) {
-          if (stamp[n] === idx.tick) continue;
-          stamp[n] = idx.tick;
-          const s = 4 * n, ex = segs[s + 2] - segs[s], ey = segs[s + 3] - segs[s + 1], den = dx * ey - dy * ex;
-          if (Math.abs(den) < 1e-9) continue;
-          const qx = segs[s] - x, qy = segs[s + 1] - y, t = (qx * ey - qy * ex) / den, u = (qx * dy - qy * dx) / den;
-          if (t > 1e-4 && u >= 0 && u <= 1 && t < best) best = t;
-        }
-      }
-      const next = Math.min(tMaxX, tMaxY);
-      if (best <= next || next > maxRange) break;
-      if (tMaxX < tMaxY) { ci += stepI; tMaxX += tDeltaX; } else { cj += stepJ; tMaxY += tDeltaY; }
-    }
-    out[k] = best;
-  }
-  return out;
-}
-
-const rangeAt = (map, az) => {
-  const f = (((az % TAU) + TAU) % TAU) / TAU * map.length, k = Math.floor(f), w = f - k, a = map[k % map.length], b = map[(k + 1) % map.length];
-  return Number.isFinite(a) && Number.isFinite(b) ? a * (1 - w) + b * w : Math.min(a, b);
-};
-
 /** Depth samples from a view: one for each normalized view point (u, v), top left origin, with the depth that the sensor gave.
  *  view: {projectionMatrix, orientation {x, y, z, w}}. Gives {dir: [x, y, z] the unit direction in the camera's frame, scale: the
  *  depth over the ray's length, depth}. Points with no depth, or one outside MIN..MAX, are left out. */
@@ -131,53 +62,65 @@ export function samplesFrom(view, points) {
   return out;
 }
 
-/** How well a pose explains the samples, lower is better: at the place (x, y) with the camera's frame turned by `turn` radians
- *  onto the plan, the camera `camH` above the floor and the ceiling `ceilH` over it. map is the range map of the place. Each
- *  sample's depth is set against the distance to the nearest wall, the floor or the ceiling, with the residual capped at HUBER_M. */
-export function poseCost(map, samples, turn, camH, ceilH) {
-  const c = Math.cos(turn), s = Math.sin(turn);
-  let cost = 0, inliers = 0;
+/** The points that the depth samples hit on the walls, each as [x, z] in the tracking frame less the scan's first place. A sample's place
+ *  is its offset `off`, which the session's own tracking gives, so the phone need not stay where it began: the ray starts at the place
+ *  that the phone had when the sample was read, and its length is the depth over the sample's scale. A point of the floor, of the
+ *  ceiling or of any height outside the wall band is left out: the phone's height over the floor is known, so those points say nothing
+ *  of the place. camH: the phone's height over the floor at the scan's first place. ceilH: the height of the ceiling over the floor. */
+export function wallHits(samples, camH, ceilH, margin = 0.3) {
+  const out = [];
   for (const sm of samples) {
-    const dx = sm.dir[0], dz = sm.dir[2], dyUp = sm.dir[1], h = Math.hypot(dx, dz);
-    const px = c * dx - s * dz, py = s * dx + c * dz;
-    // A sample that was read where the phone stood off the scan's first place (a person who turns holds the phone out in front, so it
-    // circles) has `off` [x, y, z], its place less the first place, in the camera's frame. To first order, the range along the ray is
-    // the range from the first place less the offset along the ray, and the floor and the ceiling are the offset's height nearer or farther.
-    const off = sm.off, along = off ? (c * off[0] - s * off[2]) * px + (s * off[0] + c * off[2]) * py : 0, oy = off ? off[1] : 0;
-    let t = h > 1e-3 ? (rangeAt(map, Math.atan2(py, px)) - along / (h || 1)) / h : Infinity;
-    if (dyUp < -1e-3) t = Math.min(t, (camH + oy) / -dyUp);
-    else if (dyUp > 1e-3) t = Math.min(t, (ceilH - camH - oy) / dyUp);
-    const r = Math.abs(sm.depth - t * sm.scale);
-    if (!(r < Infinity)) { cost += HUBER_M * HUBER_M; continue; }
-    if (r < 0.15) inliers += 1;
-    cost += Math.min(r, HUBER_M) ** 2;
+    const len = sm.depth / sm.scale, off = sm.off || [0, 0, 0];
+    const height = camH + off[1] + sm.dir[1] * len;
+    if (height < margin || height > ceilH - margin) continue;
+    out.push([off[0] + sm.dir[0] * len, off[2] + sm.dir[2] * len]);
   }
-  return { cost: cost / samples.length, inliers };
+  return out;
 }
 
-/** The place and the turn that fit best. opts: {center: [x, y] the guess, radius (m), coarse (m), camH, ceilH, k (candidates refined), prior (cost for each m squared from the guess)}.
- *  Returns {x, y, turn (rad), cost, inliers, n, gap} or null with fewer than 8 samples. gap is the best other fit's cost less the
- *  best's, for a place at least 1 m from it: where it is small, two places explain the walls alike (a room with a twin), and the
- *  answer should not be trusted. `segs` are the house's walls at the camera's height (wallSegments). */
+/** How far the hits lie from the walls, lower is better: the plan's walls are the distance grid df, the tracking frame's first place is at
+ *  (x, y) on the plan, and the tracking frame is turned by `turn` radians onto the plan. Each point's distance is capped at HUBER_M, so
+ *  a chair or a door that is not in the model does not rule. */
+export function hitsCost(df, hits, x, y, turn) {
+  const c = Math.cos(turn), s = Math.sin(turn);
+  let cost = 0, inliers = 0;
+  for (const [rx, rz] of hits) {
+    const d = Math.min(distanceAt(df, x + c * rx - s * rz, y + s * rx + c * rz), HUBER_M);
+    cost += d * d;
+    if (d < 0.15) inliers += 1;
+  }
+  return { cost: cost / hits.length, inliers };
+}
+
+/** The place and the turn at which the hits lie best on the house's walls: the house is fitted to the tracking frame, as a rigid move
+ *  on the plan, and the phone's own place is no unknown. opts: {center: [x, y] the guess, radius (m), coarse (m), camH, ceilH, k (candidates
+ *  refined), prior (cost for each m squared from the guess), turn0 (the turn that the person's arrow gives), priorTurn}. Returns {x, y,
+ *  turn (rad), cost, inliers, n, gap} or null with fewer than 8 hits on the walls. (x, y) is where the scan's first place lies on the
+ *  plan, and `turn` turns the tracking frame onto the plan. gap is the best other fit's cost less the best's, for a place at least 1 m
+ *  from it: where it is small, two places explain the walls alike (a room with a twin), and the answer should not be trusted. `segs` are
+ *  the house's walls at the camera's height (wallSegments). */
 export function* fitPoseSteps(segs, samples, opts) {
-  if (!samples || samples.length < 8) return null;
-  const { center, radius = 7, coarse = 0.5, camH = 1.4, ceilH = 2.45, k = 6, prior = PRIOR_PER_M2 } = opts;
-  const index = opts.index || buildIndex(segs);
+  const { center, radius = 7, coarse = 0.5, camH = 1.4, ceilH = 2.45, k = 12, prior = PRIOR_PER_M2, turn0 = null, priorTurn = PRIOR_TURN } = opts;
+  const hits = wallHits(samples || [], camH, ceilH);
+  if (hits.length < 8) return null;
+  const df = opts.df || distanceGrid(segs, 0.05, 1.0);
   // The score is the cost, and a small price for the distance from the guess: where two places explain the walls alike, the one
-  // nearer the guess is the more likely, and the fit never refuses a place for want of a good enough match.
-  const score = (cost, x, y) => cost + prior * ((x - center[0]) ** 2 + (y - center[1]) ** 2);
+  // nearer the guess is the more likely, and the fit never refuses a place for want of a good enough match. With `turn0`, the turn
+  // that the person's arrow gives, the score also holds a small price for the angle from it: where the walls in view fit two turns
+  // alike (a scan that saw only a part of the way round), the turn nearer the arrow is the more likely.
+  const turnPrice = (turn) => (turn0 === null ? 0 : priorTurn * (angleBetween(turn, turn0) / Math.PI) ** 2);
+  const score = (cost, x, y, turn = turn0 === null ? 0 : turn0) => cost + prior * ((x - center[0]) ** 2 + (y - center[1]) ** 2) + turnPrice(turn);
   const cands = [];
   const turns = 60;
   for (let x = center[0] - radius; x <= center[0] + radius + 1e-9; x += coarse) {
     for (let y = center[1] - radius; y <= center[1] + radius + 1e-9; y += coarse) {
-      const map = rangeMapIndexed(index, x, y);
-      if (Math.min(...map) < 0.2) continue;                  // inside a wall
+      if (distanceAt(df, x, y) < 0.2) continue;              // inside a wall
       let best = null;
       for (let i = 0; i < turns; i++) {
-        const turn = (i * TAU) / turns, r = poseCost(map, samples, turn, camH, ceilH);
-        if (!best || r.cost < best.cost) best = { x, y, turn, ...r };
+        const turn = (i * TAU) / turns, r = hitsCost(df, hits, x, y, turn), priced = r.cost + turnPrice(turn);
+        if (!best || priced < best.priced) best = { x, y, turn, ...r, priced };
       }
-      best.score = score(best.cost, x, y);
+      best.score = score(best.cost, x, y, best.turn);
       cands.push(best);
       yield;                                                // a pause point: a driver that keeps the page responsive may wait here
     }
@@ -201,9 +144,9 @@ export function* fitPoseSteps(segs, samples, opts) {
         // The 26 neighbours of the pose in place, place and turn, so that a narrow valley that runs across the axes is followed.
         for (const [ix, iy, it] of NEIGHBOURS) {
           yield;
-          const x = cur.x + ix * stepM, y = cur.y + iy * stepM, turn = cur.turn + it * stepT, map = rangeMapIndexed(index, x, y);
-          if (Math.min(...map) < 0.2) continue;
-          const r = poseCost(map, samples, turn, camH, ceilH), s = score(r.cost, x, y);
+          const x = cur.x + ix * stepM, y = cur.y + iy * stepM, turn = cur.turn + it * stepT;
+          if (distanceAt(df, x, y) < 0.2) continue;
+          const r = hitsCost(df, hits, x, y, turn), s = score(r.cost, x, y, turn);
           if (s < cur.score - 1e-9) { cur = { x, y, turn, ...r, score: s }; improved = true; }
         }
       }
@@ -217,7 +160,7 @@ export function* fitPoseSteps(segs, samples, opts) {
   // best other place, and so how sure the answer is.
   const far = refined.filter((c) => Math.hypot(c.x - best.x, c.y - best.y) >= 1.0);
   const gap = far.length ? Math.max(0, Math.min(...far.map((c) => c.cost)) - best.cost) : Infinity;
-  return { x: best.x, y: best.y, turn: ((best.turn % TAU) + TAU) % TAU, cost: best.cost, inliers: best.inliers, n: samples.length, gap };
+  return { x: best.x, y: best.y, turn: ((best.turn % TAU) + TAU) % TAU, cost: best.cost, inliers: best.inliers, n: hits.length, gap };
 }
 /** Runs a generator of pause points to its end, and gives its result. */
 export function drain(gen) {
@@ -237,6 +180,28 @@ export async function drainAsync(gen, pause, budgetMs = 8, now = () => Date.now(
 }
 export const fitPose = (segs, samples, opts) => drain(fitPoseSteps(segs, samples, opts));
 export const PRIOR_PER_M2 = 0.0004;    // the price of a metre squared from the guess, in the cost's units (m squared of residual)
+export const PRIOR_TURN = 0.04;        // the price of a turn that is half a circle from the person's arrow, in the same units. Walls that fit one turn better than another by more than this decide, so the arrow only breaks a tie.
+
+/** The angle between two turns, 0 to pi. */
+export function angleBetween(a, b) {
+  const d = Math.abs((((a - b) % TAU) + TAU) % TAU);
+  return d > Math.PI ? TAU - d : d;
+}
+
+/** The turn that the person's arrow gives: the arrow points along the plan at `headingDeg` (0 is +x, 90 is down the plan), and the
+ *  camera looked along `fwd` = [x, z] in the camera's frame. A tracking direction at the angle atan2(z, x) lies on the plan at that
+ *  angle plus the turn, so the turn is the heading less the camera's angle. Null where the camera's view had no horizontal part. */
+export function turnFromHeading(headingDeg, fwd) {
+  if (!fwd || !(Math.hypot(fwd[0], fwd[1]) > 1e-3) || typeof headingDeg !== "number") return null;
+  return ((((headingDeg * Math.PI) / 180 - Math.atan2(fwd[1], fwd[0])) % TAU) + TAU) % TAU;
+}
+
+/** The horizontal part [x, z] of the direction that the first samples of a scan looked along, or null. */
+export function startForward(samples, n = 12) {
+  let x = 0, z = 0;
+  for (const s of samples.slice(0, n)) { x += s.dir[0]; z += s.dir[2]; }
+  return Math.hypot(x, z) > 1e-3 ? [x, z] : null;
+}
 
 /** The point cloud that the depth samples make: each sample is a point on a ray from the camera at `origin` ([x, y, z] in the
  *  camera's frame), at the ray's length, which is the depth over the sample's scale. A Float32Array of x, y, z in the camera's frame. */

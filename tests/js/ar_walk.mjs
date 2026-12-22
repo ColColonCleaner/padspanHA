@@ -495,6 +495,7 @@ const texts = (root, re) => find(root, (n) => re.test(n.textContentValue)).map((
   const cT = Math.cos(fit.turn), sT = Math.sin(fit.turn), atStart = G.toHouse(applied.locked, 0, 1.4, 0), atMoved = G.toHouse(applied.locked, 1.0, 1.4, 0.5);
   check("the locked alignment puts the scan's own pose at the fitted place, whatever the phone does after", near([atStart[0], atStart[1]], [fit.x, fit.y], 1e-6), atStart);
   check("and the phone's later place follows the fit's turn, so the angle holds", near([atMoved[0], atMoved[1]], [fit.x + cT * 1.0 - sT * 0.5, fit.y + sT * 1.0 + cT * 0.5], 1e-6), atMoved);
+  check("a scan that saw half the way round or less gives the verdict narrow, and a full turn does not", W.scanApply(moved, { ...sc, cover: 0.2 }, fit).scan.verdict === "narrow" && applied.scan.verdict !== "narrow" && W.SCAN_NARROW_COVER === 0.5, [applied.scan.verdict, sc.cover]);
   check("the scan's rays are a short row at the middle of the view, not a grid", W.SCAN_POINTS.length === 3 && W.SCAN_POINTS.every((q) => q.v === 0.5 && q.u >= 0.35 && q.u <= 0.65), W.SCAN_POINTS);
 
   // The whole session.
@@ -524,8 +525,11 @@ const texts = (root, re) => find(root, (n) => re.test(n.textContentValue)).map((
   byText(root8, "Done").fire("click");
   await waitFit(root8);
   tick(40000, 20 * 0.12);
-  check("Done fits what the scan has, sets the place, and shows the house", texts(root8, /The phone is placed and locked at the most likely place/).length === 1 && byText(root8, "Hide house") !== undefined && callsOf(log8, "drawArrays").length >= 2, texts(root8, /place|scan|Scan/));
-  // A full turn: the scan ends by itself.
+  check("Done fits what the scan has, sets the place, and shows the house; a part of a turn says that the turn comes mostly from the arrow", texts(root8, /The scan saw only \d+% of the way round, so the turn of the house comes mostly from the marker's arrow/).length === 1 && byText(root8, "Hide house") !== undefined && callsOf(log8, "drawArrays").length >= 2, texts(root8, /place|scan|Scan/));
+  // A full turn: the scan ends by itself. The first scan locked the walk, so the person places again first.
+  byText(root8, "Place again").fire("click");
+  tick(40500, 20 * 0.12);
+  check("Place again brings back the scan button", byText(root8, "Find my place") !== undefined && byText(root8, "Find my place").parent.style.display !== "none", texts(root8, /place|scan|Scan/));
   byText(root8, "Find my place").fire("click");
   for (let i = 0; i < 80; i++) tick(41000 + i * 250, i * 0.12);
   check("turning all the way round, the scan ends by itself and works the place out", texts(root8, /Working out the place|The phone is placed and locked at the most likely place/).length >= 1, texts(root8, /Scanning|place/));
@@ -536,7 +540,7 @@ const texts = (root, re) => find(root, (n) => re.test(n.textContentValue)).map((
   byText(root8, "Details").fire("click");
   tick(70300, 79 * 0.12);
   const logText8 = texts(root8, /scan started/)[0] || "";
-  check("the details show the log, and the log has the scan's fit", /scan fit by depth x \d/.test(logText8) && /scan done by hand/.test(logText8), logText8);
+  check("the details show the log, and the log has the scan's fit", /scan fit by depth x \d/.test(logText8) && /scan saved: start/.test(logText8), logText8);
   byText(root8, "Details").fire("click");
   tick(70600, 79 * 0.12);
   check("a second press hides the details again", texts(root8, /session started/).length === 0);

@@ -34,29 +34,19 @@ const house = (parts) => { tris.length = 0; parts(); return Float32Array.from(tr
   check("a height that is a vertex height still gives the walls", F.wallSegments(pos, 2.5).length >= 0 && F.wallSegments(pos, 0).length >= 0);
 }
 
-// ── the range map ──
+// ── the points that the samples hit ──
 {
-  const segs = F.wallSegments(house(() => room(0, 0, 4, 3)), 1.4);
-  const map = F.rangeMap(segs, 2, 1.5);
-  check("from the middle of a 4 by 3 room, east is 2 m, south is 1.5 m, west 2 m and north 1.5 m", near(map[0], 2, 1e-4) && near(map[30], 1.5, 1e-4) && near(map[60], 2, 1e-4) && near(map[90], 1.5, 1e-4), [map[0], map[30], map[60], map[90]]);
-  check("a diagonal ray is longer than a straight one", map[15] > Math.min(map[0], map[30]) && Number.isFinite(map[15]));
-  const outside = F.rangeMap(segs, 10, 10);
-  check("from outside the room, a ray that misses it is infinite and one that hits it is finite", outside.some((v) => v === Infinity) && outside.some((v) => Number.isFinite(v)));
-}
-
-// ── the walls in a grid ──
-{
-  const pos = house(() => { room(0, 0, 6, 4); room(6.2, 0.5, 10, 3.5); wall(2, 0, 2, 1.3); wall(8, 0.5, 9, 2.5); wall(3, 1, 5, 3); });
-  const segs = F.wallSegments(pos, 1.4), idx = F.buildIndex(segs, 1);
-  let worst = 0, infinite = 0;
-  for (const [x, y] of [[1, 1], [3, 2], [5, 3], [7, 1.5], [9.5, 3], [-2, 2], [3, 6], [8.5, 1.8], [2.001, 0.5]]) {
-    const a = F.rangeMap(segs, x, y), b = F.rangeMapIndexed(idx, x, y);
-    for (let k = 0; k < a.length; k++) {
-      if (a[k] === Infinity || b[k] === Infinity) { if (a[k] !== b[k]) worst = Infinity; infinite += a[k] === Infinity; } else worst = Math.max(worst, Math.abs(a[k] - b[k]));
-    }
-  }
-  check("the indexed range map gives the same distances as the plain one, from inside, outside and beside the walls", worst < 1e-4 && infinite > 0, [worst, infinite]);
-  check("the index holds each segment in the cells that its box touches", idx.grid.size > 10 && [...idx.grid.values()].every((l) => l.length > 0));
+  const sm = (dir, depth, off = [0, 0, 0], scale = 1) => ({ dir, scale, depth, off });
+  const level = F.wallHits([sm([0, 0, -1], 2)], 1.4, 2.5);
+  check("a level sample hits the wall at its ray's length, in the frame less the first place", level.length === 1 && near(level[0][0], 0, 1e-9) && near(level[0][1], -2, 1e-9), level);
+  check("a sample that hits the floor or the ceiling gives no point", F.wallHits([sm([0, -Math.SQRT1_2, -Math.SQRT1_2], 1.4 * Math.SQRT2), sm([0, Math.SQRT1_2, -Math.SQRT1_2], 1.1 * Math.SQRT2)], 1.4, 2.5).length === 0);
+  const shifted = F.wallHits([sm([1, 0, 0], 3, [0.5, 0, -0.2])], 1.4, 2.5);
+  check("a sample keeps the place where the phone stood: its point is the offset plus its ray", shifted.length === 1 && near(shifted[0][0], 3.5, 1e-9) && near(shifted[0][1], -0.2, 1e-9), shifted);
+  check("a depth under the sample's scale is a longer ray", near(F.wallHits([sm([0, 0, -1], 1, [0, 0, 0], 0.5)], 1.4, 2.5)[0][1], -2, 1e-9));
+  check("the phone's rise since the first place moves the height of a hit", F.wallHits([sm([0, 0.2, -0.98], 2, [0, 0.6, 0])], 1.4, 2.5).length === 0 && F.wallHits([sm([0, 0.2, -0.98], 2, [0, 0.0, 0])], 1.4, 2.5).length === 1);
+  const rs = F.wallSegments(house(() => room(0, 0, 4, 3)), 1.4), df = F.distanceGrid(rs, 0.1, 1.0);
+  const at = (depth, turn) => F.hitsCost(df, [[0, -depth]], 2, 1.5, turn);
+  check("a point on a wall costs nothing, and one that is off by more than the cap costs the cap squared", near(at(2, Math.PI / 2).cost, 0, 0.01) && near(at(3, Math.PI / 2).cost, F.HUBER_M ** 2, 1e-9) && at(2, Math.PI / 2).inliers === 1, [at(2, Math.PI / 2), at(3, Math.PI / 2)]);
 }
 
 // ── samples from a view ──
@@ -160,6 +150,38 @@ const senseAll = (pos, tr, vs, o) => vs.flatMap((v) => F.samplesFrom(v, sense(po
   check("from one look only, the place can slide along a wall, and the gap says that the answer is not sure", one && one.gap < 1e-3, one);
 }
 {
+  // The person's arrow gives a turn, and it breaks a tie that the walls in view leave.
+  const deg = (r) => (r * 180) / Math.PI;
+  check("the angle between two turns is the short way round", near(F.angleBetween(0.1, 2 * Math.PI - 0.1), 0.2, 1e-9) && near(F.angleBetween(0, Math.PI), Math.PI, 1e-9) && near(F.angleBetween(3, 3), 0));
+  check("a camera that looks along -z, with the arrow up the plan (270 degrees), is a turn of 0", near(F.angleBetween(F.turnFromHeading(270, [0, -1]), 0), 0, 1e-6), F.turnFromHeading(270, [0, -1]));
+  check("a camera that looks along +x, with the arrow down the plan (90 degrees), is a turn of 90 degrees", near(deg(F.turnFromHeading(90, [1, 0])), 90, 1e-6), F.turnFromHeading(90, [1, 0]));
+  check("the turn of an arrow puts the camera's forward along that arrow on the plan", (() => {
+    const fwd = [0.6, -0.8], turn = F.turnFromHeading(200, fwd), c = Math.cos(turn), s = Math.sin(turn);
+    const px = c * fwd[0] - s * fwd[1], py = s * fwd[0] + c * fwd[1];
+    return near(((deg(Math.atan2(py, px)) % 360) + 360) % 360, 200, 1e-6);
+  })());
+  check("no heading, or a camera that looks straight up, gives no turn", F.turnFromHeading(undefined, [0, -1]) === null && F.turnFromHeading(90, [0, 0]) === null && F.turnFromHeading(90, null) === null);
+  check("the forward of a scan is the mean horizontal direction of its first samples", (() => { const f = F.startForward([{ dir: [0, 0.1, -1] }, { dir: [0.2, 0, -1] }]); return near(f[0], 0.2) && near(f[1], -2); })() && F.startForward([]) === null);
+  // A square room, the phone at its middle, and every ray level and straight ahead: the walls fit every turn that keeps the hit on a wall.
+  const sq = F.wallSegments(house(() => room(0, 0, 4, 4)), 1.4);
+  const flat = Array.from({ length: 24 }, () => ({ dir: [0, 0, -1], scale: 1, depth: 2, off: [0, 0, 0] }));
+  const opts = { center: [2, 2], radius: 0.5, coarse: 0.5, camH: 1.4, ceilH: 2.45 };
+  const quarter = Math.PI / 2;
+  const free = F.fitPose(sq, flat, opts);
+  check("walls that fit every turn alike give a cost of 0 at the place", free && near(free.cost, 0, 1e-6) && Math.hypot(free.x - 2, free.y - 2) < 0.1, free);
+  for (const k of [0, 1, 2, 3]) {
+    const turn0 = k * quarter + 0.3, got = F.fitPose(sq, flat, { ...opts, turn0 });
+    check(`with an arrow ${deg(turn0).toFixed(0)} degrees round, the turn goes to the arrow`, got && F.angleBetween(got.turn, turn0) < 0.2 && near(got.cost, 0, 1e-3), got);
+  }
+  // Walls that decide the turn win over a wrong arrow.
+  const wide = house(() => room(0, 0, 6, 3));
+  const wsegs = F.wallSegments(wide, 1.4), around = { x: 1.5, y: 1.5, turn: 0.4, camH: 1.4 };
+  const ring = Array.from({ length: 24 }, (_, k) => ({ projectionMatrix: proj(1.0, 9 / 16), orientation: yawPitch((k * 2 * Math.PI) / 24, 0) }));
+  const full = ring.flatMap((v) => F.samplesFrom(v, sense(wide, around, v, [{ u: 0.5, v: 0.5 }])));
+  const wrongArrow = F.fitPose(wsegs, full, { center: [1.5, 1.5], radius: 0.5, coarse: 0.5, camH: 1.4, ceilH: 2.45, turn0: around.turn + Math.PI });
+  check("a full turn of walls decides the turn, and an arrow half a circle off does not change it", full.length >= 20 && wrongArrow && F.angleBetween(wrongArrow.turn, around.turn) < 0.2 && Math.hypot(wrongArrow.x - around.x, wrongArrow.y - around.y) < 0.1, wrongArrow);
+}
+{
   const truth2 = { x: 8.0, y: 2.0, turn: 3.9, camH: 1.4 };
   const view2 = { projectionMatrix: proj(1.0, 9 / 16), orientation: yawPitch(-0.9, 0.05) };
   const segs = F.wallSegments(lHouse, truth2.camH);
@@ -186,14 +208,6 @@ const senseAll = (pos, tr, vs, o) => vs.flatMap((v) => F.samplesFrom(v, sense(po
   check("the verdict is sure, unsure where another place fits as well, and weak where under half agree", F.verdictOf({ inliers: 90, n: 100, gap: 0.05 }) === "sure" && F.verdictOf({ inliers: 90, n: 100, gap: 0.0001 }) === "unsure" && F.verdictOf({ inliers: 40, n: 100, gap: 0.5 }) === "weak" && F.verdictOf(null) === "weak");
 }
 check("fewer than eight samples give no answer", F.fitPose(new Float32Array(8), [], { center: [0, 0] }) === null && F.fitPose(new Float32Array(8), Array(7).fill({ dir: [0, 0, -1], scale: 1, depth: 2 }), { center: [0, 0] }) === null);
-{
-  const segs = F.wallSegments(house(() => room(0, 0, 4, 3)), 1.4);
-  const map = F.rangeMap(segs, 2, 1.5);
-  const sm = [{ dir: [0, 0, -1], scale: 1, depth: 2 }];
-  check("a sample that looks straight ahead and agrees with a wall costs nothing, and one that disagrees by more than the cap costs the cap squared", near(F.poseCost(map, sm, -Math.PI / 2, 1.4, 2.5).cost, 0, 1e-6) && near(F.poseCost(map, [{ ...sm[0], depth: 3 }], -Math.PI / 2, 1.4, 2.5).cost, F.HUBER_M ** 2, 1e-9));
-  check("a sample that looks down is set against the floor", near(F.poseCost(map, [{ dir: [0, -Math.SQRT1_2, -Math.SQRT1_2], scale: 1, depth: 1.4 * Math.SQRT2 }], 0, 1.4, 2.5).cost, 0, 1e-6));
-}
-
 // ── the AR surface tools: planes ──
 {
   const wallPlane = { position: { x: 2, y: 1.5, z: -3 }, orientation: { x: Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2 } };   // a wall that faces +z

@@ -21,6 +21,7 @@ const FIT = await import(`./ar_walk_fit.js${new URL(import.meta.url).search}`);
 export const SCAN_POINTS = [0.4, 0.5, 0.6].map((u) => ({ u, v: 0.5 }));   // the depth map's points read each time: a short row at the middle of the view, so that the person can keep each ray off the furniture
 export const SCAN_EVERY_MS = 66;
 export const SCAN_DONE_COVER = 0.95;    // the scan ends by itself when this much of the way round is covered (23 of 24 bins, which a full turn of the person gives) ...
+export const SCAN_NARROW_COVER = 0.5;  // a scan that saw less than this of the way round gives a turn that the walls in view do not decide
 export const SCAN_MIN_SAMPLES = 90;   // ... with at least this many samples
 export const SCAN_MAX_MS = 30000;       // and it gives up after this long
 export const SCAN_MAX_SAMPLES = 3000;
@@ -88,7 +89,10 @@ export function* scanFitSteps(w, scan, radius = 7, planes = null) {
     if (byPlanes) return { ...byPlanes, method: "planes", planes: planes.length };
   }
   if (scan.samples.length < 8) return null;
-  const byDepth = yield* FIT.fitPoseSteps(segs, thinSamples(scan.samples), { center, radius, coarse: 0.5, camH, ceilH: BAND_ABOVE_M });
+  // The arrow of the marker is the person's own word for the way the phone faced, and it gives a turn that breaks a tie between two
+  // turns that the walls in view fit alike.
+  const turn0 = FIT.turnFromHeading(w.marker.deg, FIT.startForward(scan.samples));
+  const byDepth = yield* FIT.fitPoseSteps(segs, thinSamples(scan.samples), { center, radius, coarse: 0.5, camH, ceilH: BAND_ABOVE_M, turn0 });
   return byDepth ? { ...byDepth, method: "depth" } : null;
 }
 export const scanFit = (w, scan, radius = 7, planes = null) => FIT.drain(scanFitSteps(w, scan, radius, planes));
@@ -111,7 +115,7 @@ export function scanApply(w, scan, fit) {
   // the person can see how it lies on the real walls.
   const marker = w.pose && w.pose.fwd ? FIT.markerFromFit(fit, w.pose.fwd) : w.marker;
   return { ...w, phase: "aligned", locked: al, dx: 0, dy: 0, deg: 0, error: "", marker, estimated: false, showHouse: true, panel: "plan", cloud: null,
-    scan: { state: "done", n: scan.n, cover: scan.cover, verdict: FIT.verdictOf(fit), moved: scan.moved, inliers: fit.inliers, total: fit.n } };
+    scan: { state: "done", n: scan.n, cover: scan.cover, verdict: scan.cover < SCAN_NARROW_COVER ? "narrow" : FIT.verdictOf(fit), moved: scan.moved, inliers: fit.inliers, total: fit.n } };
 }
 
 /** The record of one scan for the server, so that a real scan can be replayed offline: what the fit read (the depth samples with the
@@ -122,7 +126,7 @@ export function scanRecord(w, scan, fit, planes) {
   const camH = w.floorKnown && scan.start ? scan.start[1] : PHONE_FALLBACK_M;
   const segs = w.house && w.house.pos ? Array.from(FIT.wallSegments(w.house.pos, zBase + camH), r3) : [];
   return {
-    version: 1, floor: w.floorId, floor_known: !!w.floorKnown, floor_base: zBase, cam_h: r3(camH), guess: [r3(w.marker.x), r3(w.marker.y)],
+    version: 1, floor: w.floorId, floor_known: !!w.floorKnown, floor_base: zBase, cam_h: r3(camH), guess: [r3(w.marker.x), r3(w.marker.y)], heading: r3(w.marker.deg),
     start: (scan.start || []).map(r4), cover: r3(scan.cover || 0), moved: !!scan.moved,
     samples: (scan.samples || []).map((s) => [...s.dir.map(r4), r4(s.scale), r4(s.depth), ...(s.off || [0, 0, 0]).map(r4)]),
     planes: (planes || []).map((p) => ({ a: p.a.map(r4), b: p.b.map(r4), len: r4(p.len), angle: r4(p.angle), y0: r4(p.y0), y1: r4(p.y1) })),
@@ -531,7 +535,8 @@ export function buildHud(doc, h) {
       + (tilted ? " " + t("Hold the phone level, so that the rays hit the walls and not the floor or the ceiling.") : " " + t("Green rays: keep them on the walls, not on furniture."))
       : sc.state === "fitting" ? t("Working out the place…")
         : sc.state === "failed" ? t("The scan found no place. Try again from the middle of a room.")
-          : sc.state === "done" ? (sc.verdict === "unsure" ? t("The phone is placed and locked at the most likely place, but another place fits about as well. Check the house against the real walls. If it does not lie on them, press Place again.")
+          : sc.state === "done" ? (sc.verdict === "narrow" ? t("The scan saw only {pc}% of the way round, so the turn of the house comes mostly from the marker's arrow. Press Place again and turn slowly on the spot, all the way round.", { pc: Math.round(sc.cover * 100) })
+            : sc.verdict === "unsure" ? t("The phone is placed and locked at the most likely place, but another place fits about as well. Check the house against the real walls. If it does not lie on them, press Place again.")
             : t("The phone is placed and locked at the most likely place. Check that the house lies on the real walls. If it does not, press Place again.")) + (sc.moved ? " " + t("The phone moved during the scan, so the place is less sure.") : "")
             : "";
     const rec = w.rec || null, rs = rec ? rec.state : "";
