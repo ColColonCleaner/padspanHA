@@ -14,6 +14,7 @@ registers everything (async_register_websockets), so the panel sees one API.
     ws_fabric          writes to the metric fabric: scanners, beacons, lights, rooms, walls, floors
     ws_calibration     calibration points and the models trained on them
     ws_capture         RSSI vector capture sessions
+    ws_walk            the AR walk: a phone's camera path joined to the receivers' readings (T0389)
     ws_maps            the floor-plan photographs
     ws_objects         object labels and history
     ws_forensics       Forensics (Pro) and the licence
@@ -207,6 +208,19 @@ from .ws_capture import (  # noqa: F401  (re-exported: registration, tests, call
     ws_capture_start,
     ws_capture_status,
     ws_capture_stop,
+)
+from .ws_walk import (  # noqa: F401  (re-exported: registration, tests, callers)
+    ws_walk_addresses,
+    ws_walk_cancel,
+    ws_walk_check_pin,
+    ws_walk_clock,
+    ws_walk_pins,
+    ws_walk_ping,
+    ws_walk_poses,
+    ws_walk_preview,
+    ws_walk_save,
+    ws_walk_start,
+    ws_walk_undo,
 )
 from .ws_notify import (  # noqa: F401  (re-exported: registration, tests, callers)
     ws_notify_services_list,
@@ -627,6 +641,17 @@ def async_register_websockets(hass: HomeAssistant) -> None:
     # RSSI vector capture (opt-in session recorder; replay fixtures)
     websocket_api.async_register_command(hass, ws_capture_start)
     websocket_api.async_register_command(hass, ws_capture_stop)
+    websocket_api.async_register_command(hass, ws_walk_start)
+    websocket_api.async_register_command(hass, ws_walk_ping)
+    websocket_api.async_register_command(hass, ws_walk_addresses)
+    websocket_api.async_register_command(hass, ws_walk_clock)
+    websocket_api.async_register_command(hass, ws_walk_poses)
+    websocket_api.async_register_command(hass, ws_walk_pins)
+    websocket_api.async_register_command(hass, ws_walk_check_pin)
+    websocket_api.async_register_command(hass, ws_walk_preview)
+    websocket_api.async_register_command(hass, ws_walk_save)
+    websocket_api.async_register_command(hass, ws_walk_cancel)
+    websocket_api.async_register_command(hass, ws_walk_undo)
     websocket_api.async_register_command(hass, ws_capture_status)
     websocket_api.async_register_command(hass, ws_capture_mark)
     websocket_api.async_register_command(hass, ws_capture_list)
