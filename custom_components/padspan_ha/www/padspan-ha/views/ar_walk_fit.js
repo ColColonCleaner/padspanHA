@@ -144,7 +144,56 @@ export function lineGrid(P, coneDeg = LINE_DEG, count = LINE_POINTS) {
   return out;
 }
 
-export const CONSENSUS_CELL_M = 0.15;    // the hits are sorted into cells of this size in the tracking frame ...
+export const FLOOR_BIN_M = 0.04;          // the floor's height is found in bins of this size
+export const FLOOR_MIN_SLOPE_SPAN = 0.15; // a look reads the floor where its points at one height span this much of the ray's slope (about 9 degrees)
+export const FLOOR_MIN_LOOKS = 10;       // the floor is confident when this many looks read it ...
+export const FLOOR_MAX_SPREAD_M = 0.05;   // ... within this spread of heights (the standard deviation) ...
+export const FLOOR_MIN_EXTENT_M = 0.6;    // ... from views that differ by at least this much (a turn of the heading, taken at 3 m, or the phone's travel), so that a phone held still does not count ...
+export const FLOOR_MIN_HEIGHT_M = 0.4, FLOOR_MAX_HEIGHT_M = 2.0;   // ... and the phone's height over it is one that a hand can hold
+
+/** The floor's height in the tracking frame, from the readings that look down, and how sure it is. The AR session says that its floor is at
+ *  height 0 (local-floor), but the session's own estimate can be off by a hand's width, which lifts or sinks the house. A reading that
+ *  looks down by more than about 10 degrees, within range, gives a point at a height; the floor is the lowest cluster of heights that
+ *  many looks agree on, as the lowest flat surface: a table top or a bed is higher. The agreement of looks is the confidence that the
+ *  session itself does not give. startY: the camera's height at the scan's first place. Returns {y, height, looks, spread, extent,
+ *  confident}; y is null with no downward reading. */
+export function floorEstimate(samples, startY) {
+  const bins = new Map();
+  samples.forEach((sm, i) => {
+    if (!(sm.dir[1] < -0.17)) return;
+    const len = sm.depth / sm.scale, off = sm.off || [0, 0, 0], y = startY + off[1] + sm.dir[1] * len;
+    const k = Math.round(y / FLOOR_BIN_M);
+    let b = bins.get(k);
+    if (!b) bins.set(k, (b = []));
+    b.push({ y, look: sm.t ?? `s${i}`, slope: sm.dir[1], azimuth: Math.atan2(sm.dir[0], -sm.dir[2]), ox: off[0], oz: off[2], x: off[0] + sm.dir[0] * len, z: off[2] + sm.dir[2] * len });
+  });
+  if (!bins.size) return { y: null, height: null, looks: 0, spread: null, extent: 0, confident: false };
+  const group = (k) => [...(bins.get(k - 1) || []), ...(bins.get(k) || []), ...(bins.get(k + 1) || [])];
+  // A look counts for a height only where its points at that height span a range of slopes (FLOOR_MIN_SLOPE_SPAN): a wall that a point
+  // reads at a fixed slope gives one height again and again as the phone turns, like a floor, but the point's neighbours at other slopes
+  // lie at other heights, farther apart the farther the wall is.
+  const looksOf = (k) => {
+    const per = new Map();
+    for (const p of group(k)) { const r = per.get(p.look) || [Infinity, -Infinity]; per.set(p.look, [Math.min(r[0], p.slope), Math.max(r[1], p.slope)]); }
+    return [...per.values()].filter((r) => r[1] - r[0] >= FLOOR_MIN_SLOPE_SPAN).length;
+  };
+  const keys = [...bins.keys()].sort((a, b) => a - b);
+  const bestLooks = Math.max(...keys.map(looksOf));
+  const floorKey = keys.find((k) => looksOf(k) >= Math.max(6, 0.4 * bestLooks));
+  if (floorKey === undefined) return { y: null, height: null, looks: bestLooks, spread: null, extent: 0, confident: false };
+  const pts = group(floorKey), ys = pts.map((p) => p.y).sort((a, b) => a - b), median = ys[Math.floor(ys.length / 2)];
+  const mean = ys.reduce((a, b) => a + b, 0) / ys.length, spread = Math.sqrt(ys.reduce((a, b) => a + (b - mean) ** 2, 0) / ys.length);
+  // The views that read the floor must differ: the heading turns by FLOOR_MIN_TURN_DEG, or the phone moves by FLOOR_MIN_MOVE_M. A phone
+  // held still reads the same floor again and again, which says nothing of whether the depth is right. `extent` is the larger of the two,
+  // as a number that the threshold FLOOR_MIN_EXTENT_M checks: the heading's turn in metres at 3 m, or the phone's travel.
+  const azs = pts.map((p) => p.azimuth), oxs = pts.map((p) => p.ox), ozs = pts.map((p) => p.oz);
+  const turned = (Math.max(...azs) - Math.min(...azs)) * 3, moved = Math.max(Math.max(...oxs) - Math.min(...oxs), Math.max(...ozs) - Math.min(...ozs));
+  const extent = Math.max(turned, moved);
+  const looks = looksOf(floorKey), height = startY - median;
+  return { y: median, height, looks, spread, extent, confident: looks >= FLOOR_MIN_LOOKS && spread <= FLOOR_MAX_SPREAD_M && extent >= FLOOR_MIN_EXTENT_M && height >= FLOOR_MIN_HEIGHT_M && height <= FLOOR_MAX_HEIGHT_M };
+}
+
+export const CONSENSUS_CELL_M = 0.15;   // the hits are sorted into cells of this size in the tracking frame ...
 export const CONSENSUS_MIN = 2;          // ... and a hit stays only where at least this many looks reached its cell: a flying pixel or a misregistered reading is alone
 export const CONSENSUS_KEEP = 0.4;       // a scan with fewer of its hits agreeing than this share has no repeated looks (a fast spin), and keeps all its hits
 

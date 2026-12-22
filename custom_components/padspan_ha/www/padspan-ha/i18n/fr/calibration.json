@@ -609,6 +609,7 @@
 "Any room: search the whole house": "N'importe quelle pièce : chercher dans toute la maison",
 "Choose the room that you stand in, if you know it. Then press Find my place, and turn slowly on the spot, all the way round.": "Choisissez la pièce où vous êtes, si vous la connaissez. Appuyez ensuite sur Trouver ma position et tournez lentement sur place, tout le tour.",
 "Find your place, then record.": "Trouvez d'abord votre position, puis enregistrez.",
-"Scanning: {n} samples. Face the walls and move the phone slowly, sideways or in a gentle turn, and tilt it up and down to see the floor and the ceiling. Press Done when the dots lie on the walls.": "Recherche : {n} échantillons. Faites face aux murs et déplacez le téléphone lentement, de côté ou en tournant doucement, et inclinez-le vers le haut et vers le bas pour voir le sol et le plafond. Appuyez sur Terminé quand les points sont sur les murs.",
-"The phone moves too fast: those readings are skipped.": "Le téléphone bouge trop vite : ces mesures sont ignorées."
+"The phone moves too fast: those readings are skipped.": "Le téléphone bouge trop vite : ces mesures sont ignorées.",
+"Floor found: the phone is {h} m above it. Now the walls: face them and move the phone slowly, sideways or in a gentle turn, and tilt it up to see the ceiling. Press Done when the dots lie on the walls.": "Sol trouvé : le téléphone est à {h} m au-dessus. Maintenant les murs : faites-leur face et déplacez le téléphone lentement, de côté ou en tournant doucement, et inclinez-le vers le haut pour voir le plafond. Appuyez sur Terminé quand les points sont sur les murs.",
+"Scanning: {n} samples. First the floor: tilt the phone down so that the dots reach the floor, and move it slowly sideways.": "Recherche : {n} échantillons. D'abord le sol : inclinez le téléphone vers le bas pour que les points atteignent le sol, et déplacez-le lentement de côté."
 }

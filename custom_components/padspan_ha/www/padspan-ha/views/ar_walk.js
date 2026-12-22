@@ -51,6 +51,12 @@ export function scanAdd(scan, view, points, at, nowMs) {
   const fresh = fast ? [] : FIT.samplesFrom(view, points).map((s) => ({ ...s, off, t: (nowMs - began) / 1000 }));
   const samples = scan.samples.concat(fresh).slice(-SCAN_MAX_SAMPLES);
   const moved = scan.moved || Math.hypot(at[0] - start[0], at[2] - start[2]) > SCAN_MOVED_M;
+  // Stage 1 is the floor, and stage 2 the walls: the scan finds the floor's height from the downward readings, and moves on by itself when
+  // the looks agree on it (FIT.floorEstimate). The estimate is made again every fourth look, and a floor once found stays found.
+  const count = (scan.count || 0) + 1;
+  let floor = scan.floor || null;
+  if (!floor || (!floor.confident && count % 4 === 0)) floor = FIT.floorEstimate(samples, start[1]);
+  const stage = (scan.floor && scan.floor.confident) || floor.confident ? "walls" : "floor";
   const cover = FIT.coverage(samples);
   const done = (cover >= SCAN_DONE_COVER && samples.length >= SCAN_MIN_SAMPLES) || nowMs - began > SCAN_MAX_MS;
   // What the rays hit, as points in the camera's frame: this look's and all the looks' (the cloud, which the screen draws).
@@ -58,7 +64,7 @@ export function scanAdd(scan, view, points, at, nowMs) {
   const cloud = new Float32Array(Math.min(old.length + hits.length, SCAN_MAX_SAMPLES * 3));
   cloud.set(old.length + hits.length > cloud.length ? old.subarray(old.length + hits.length - cloud.length) : old);
   cloud.set(hits.subarray(0, Math.min(hits.length, cloud.length)), Math.max(0, cloud.length - hits.length));
-  return { ...scan, samples, start, moved, cover, began, n: samples.length, state: done ? "fitting" : "scanning", hits, cloud, last: { q: { x: q.x, y: q.y, z: q.z, w: q.w }, t: nowMs }, fast, rate };
+  return { ...scan, samples, start, moved, cover, began, n: samples.length, state: done ? "fitting" : "scanning", hits, cloud, last: { q: { x: q.x, y: q.y, z: q.z, w: q.w }, t: nowMs }, fast, rate, count, floor, stage };
 }
 
 /** What the camera draws while a scan runs: the points that the rays hit, in the camera's frame, and no rays. */
@@ -67,7 +73,18 @@ export function scanOverlay(scan) {
 }
 
 export const FIT_MAX_SAMPLES = 400;     // the fit uses at most this many samples, spread over the scan: more only slow it
-export const RECORD_MAX_SAMPLES = 900;  // the scan's record holds at most this many, spread over the scan, so that it stays under the server's size limit
+export const RECORD_MAX_SAMPLES = 1500; // the scan's record holds at most about this many, in whole looks spread over the scan, so that it stays under the server's size limit
+
+/** At most about `max` samples, in whole looks: the looks are an even pick, and each keeps all its points, so that a replay still has the
+ *  points of one look together (the floor and the carving need them). Samples with no time are an even pick of the samples. */
+export function thinLooks(samples, max) {
+  if (samples.length <= max) return samples;
+  if (!samples.every((s) => typeof s.t === "number")) return thinSamples(samples, max);
+  const looks = [];
+  for (const s of samples) { const last = looks[looks.length - 1]; if (last && last[0].t === s.t) last.push(s); else looks.push([s]); }
+  const per = samples.length / looks.length, keep = Math.max(1, Math.floor(max / per));
+  return looks.length <= keep ? samples : Array.from({ length: keep }, (_, i) => looks[Math.floor((i * looks.length) / keep)]).flat();
+}
 
 /** The samples that the fit uses: all of them up to FIT_MAX_SAMPLES, and above that an even pick of them. */
 export function thinSamples(samples, max = FIT_MAX_SAMPLES) {
@@ -77,7 +94,16 @@ export function thinSamples(samples, max = FIT_MAX_SAMPLES) {
   return out;
 }
 
-export const ESTIMATE_PRIOR_PER_M2 = 0.0002;   // PadSpan's own estimate of the phone is only a weak price for distance: its error is metres, and a fit that is better by more than this price at 5 m wins
+/** The floor's height in the tracking frame for a scan: the floor that the scan found with confidence (FIT.floorEstimate), else the
+ *  session's own (height 0 with local-floor), else the phone's height less a hand's height. */
+export function floorLevel(w, scan) {
+  if (scan && scan.floor && scan.floor.confident) return scan.floor.y;
+  return w.floorKnown || !scan || !scan.start ? 0 : scan.start[1] - PHONE_FALLBACK_M;
+}
+/** The phone's height over the floor at the scan's first place. */
+export const cameraHeight = (w, scan) => (scan && scan.start ? scan.start[1] - floorLevel(w, scan) : PHONE_FALLBACK_M);
+
+export const ESTIMATE_PRIOR_PER_M2 = 0.0002;  // PadSpan's own estimate of the phone is only a weak price for distance: its error is metres, and a fit that is better by more than this price at 5 m wins
 export const ROOM_MARGIN_M = 0.3;               // a phone can stand in a doorway or against a wall of its room, so a place within this of the outline counts as inside it
 const MARGIN_STEPS = [[0, 0], [ROOM_MARGIN_M, 0], [-ROOM_MARGIN_M, 0], [0, ROOM_MARGIN_M], [0, -ROOM_MARGIN_M]];
 
@@ -112,7 +138,7 @@ export function roomChoices(w) {
  *  the walk's floor. It is written as steps with pause points: a driver that waits at them keeps the page's frames running during the math. */
 export function* scanFitSteps(w, scan, planes = null) {
   if (!w.house || !w.house.pos) return null;
-  const camH = w.floorKnown && scan.start ? scan.start[1] : PHONE_FALLBACK_M;
+  const camH = cameraHeight(w, scan);
   const chosen = w.room && isPoly(w.rooms[w.room]) ? w.rooms[w.room] : null;
   const floors = (w.floors && w.floors.length ? w.floors : [{ id: w.floorId, base: typeof w.elev[w.floorId] === "number" ? w.elev[w.floorId] : 0 }]).filter((f) => !chosen || f.id === chosen.floor_id);
   const samples = scan.samples;
@@ -158,7 +184,7 @@ export function scanApply(w, scan, fit) {
   if (!fit || !scan.start) return failed;
   // The fit says on which floor the walls fit best, and the walk goes to that floor.
   const floorId = fit.floorId || w.floorId, zBase = typeof w.elev[floorId] === "number" ? w.elev[floorId] : 0;
-  const floorY = w.floorKnown ? 0 : scan.start[1] - PHONE_FALLBACK_M;
+  const floorY = floorLevel(w, scan);
   const c = Math.cos(fit.turn), s = Math.sin(fit.turn), L = 1.5, sx = scan.start[0], sz = scan.start[2];
   let al = null;
   try { al = G.alignFromPins([sx, sz], [fit.x, fit.y], [sx + L, sz], [fit.x + L * c, fit.y + L * s], zBase, floorY); } catch (_e) { return failed; }
@@ -173,12 +199,12 @@ export function scanApply(w, scan, fit) {
 export function scanRecord(w, scan, fit, planes) {
   const r4 = (v) => Math.round(v * 10000) / 10000, r3 = (v) => Math.round(v * 1000) / 1000;
   const zBase = typeof w.elev[w.floorId] === "number" ? w.elev[w.floorId] : 0;
-  const camH = w.floorKnown && scan.start ? scan.start[1] : PHONE_FALLBACK_M;
+  const camH = cameraHeight(w, scan), found = scan.floor || null;
   const segs = w.house && w.house.pos ? Array.from(FIT.wallSegments(w.house.pos, zBase + camH), r3) : [];
   return {
-    version: 1, floor: w.floorId, floor_known: !!w.floorKnown, floor_base: zBase, cam_h: r3(camH), estimate: w.estimate ? [r3(w.estimate.x), r3(w.estimate.y), w.estimate.floorId] : null, room: w.room || "",
+    version: 1, floor: w.floorId, floor_known: !!w.floorKnown, floor_base: zBase, cam_h: r3(camH), floor_found: found ? { y: found.y === null ? null : r3(found.y), height: found.height === null ? null : r3(found.height), looks: found.looks, spread: found.spread === null ? null : r4(found.spread), extent: r3(found.extent), confident: !!found.confident } : null, estimate: w.estimate ? [r3(w.estimate.x), r3(w.estimate.y), w.estimate.floorId] : null, room: w.room || "",
     start: (scan.start || []).map(r4), cover: r3(scan.cover || 0), moved: !!scan.moved,
-    samples: thinSamples(scan.samples || [], RECORD_MAX_SAMPLES).map((s) => [...s.dir.map(r4), r4(s.scale), r4(s.depth), ...(s.off || [0, 0, 0]).map(r4), r3(s.t || 0)]),
+    samples: thinLooks(scan.samples || [], RECORD_MAX_SAMPLES).map((s) => [...s.dir.map(r4), r4(s.scale), r4(s.depth), ...(s.off || [0, 0, 0]).map(r4), r3(s.t || 0)]),
     planes: (planes || []).map((p) => ({ a: p.a.map(r4), b: p.b.map(r4), len: r4(p.len), angle: r4(p.angle), y0: r4(p.y0), y1: r4(p.y1) })),
     segs,
     fit: fit ? { x: r4(fit.x), y: r4(fit.y), turn: r4(fit.turn), cost: r4(fit.cost), inliers: fit.inliers, n: fit.n, gap: Number.isFinite(fit.gap) ? r4(fit.gap) : null, method: fit.method, planes: fit.planes || 0 } : null,
@@ -536,7 +562,10 @@ export function buildHud(doc, h) {
     bScan.disabled = w.tracking !== "ok" || sc.state === "fitting";
     // The depth comes from the camera's motion, so the person moves the phone slowly: sideways steps and a gentle turn give it parallax. A
     // fast turn gives no valid depth, and its readings are skipped.
-    scanText.textContent = sc.state === "scanning" ? t("Scanning: {n} samples. Face the walls and move the phone slowly, sideways or in a gentle turn, and tilt it up and down to see the floor and the ceiling. Press Done when the dots lie on the walls.", { n: sc.n })
+    // Two stages, and the scan moves from the first to the second by itself: the floor, and then the walls.
+    scanText.textContent = sc.state === "scanning" ? (sc.stage === "walls"
+      ? t("Floor found: the phone is {h} m above it. Now the walls: face them and move the phone slowly, sideways or in a gentle turn, and tilt it up to see the ceiling. Press Done when the dots lie on the walls.", { h: sc.floorHeight === null || sc.floorHeight === undefined ? "?" : sc.floorHeight.toFixed(2) })
+      : t("Scanning: {n} samples. First the floor: tilt the phone down so that the dots reach the floor, and move it slowly sideways.", { n: sc.n }))
       + (sc.fast ? " " + t("The phone moves too fast: those readings are skipped.") : "")
       : sc.state === "fitting" ? t("Working out the place…")
         : sc.state === "failed" ? t("The scan found no place. Try again from the middle of a room.")
@@ -744,15 +773,19 @@ export async function startArWalk(env) {
   // pause (so that the overlay shows that it works), and the house is placed where the walls say the phone is.
   let scan = { samples: [], ...idleScan() };
   const planeMap = new Map();                      // the vertical planes that the session has detected during the scan, by plane
-  const showScan = () => { w = { ...w, scan: { state: scan.state, n: scan.n, cover: scan.cover, verdict: scan.verdict || "", moved: scan.moved, fast: !!scan.fast } }; };
+  const showScan = () => { w = { ...w, scan: { state: scan.state, n: scan.n, cover: scan.cover, verdict: scan.verdict || "", moved: scan.moved, fast: !!scan.fast, stage: scan.stage || "floor", floorHeight: scan.floor && scan.floor.confident ? scan.floor.height : null } }; };
   const startFit = () => {
     const later = env.win.setTimeout ? env.win.setTimeout.bind(env.win) : setTimeout;
     const pause = () => new Promise((resolve) => later(resolve, 0));
     // The scan's place in the tracking frame, its samples and its planes are saved before the math starts. The math then runs in slices
     // between the camera's frames, and the alignment that it gives is made from the saved place, so that nothing the phone does while
     // the math runs can move the house: the house is put into the tracking frame, and the tracking frame stays where it is.
-    const saved = scan, planesSaved = [...planeMap.values()];
-    log(`scan saved: start ${(saved.start || []).map((v) => v.toFixed(2)).join(" ")}, ${saved.n} samples, ${planesSaved.length} planes`);
+    // The floor is worked out again from all the samples, which are more than the live estimate had: the new one is used where it is
+    // confident, or where the live one was not.
+    const finalFloor = scan.start ? FIT.floorEstimate(scan.samples, scan.start[1]) : null;
+    const saved = { ...scan, floor: finalFloor && (finalFloor.confident || !(scan.floor && scan.floor.confident)) ? finalFloor : scan.floor }, planesSaved = [...planeMap.values()];
+    const fl = saved.floor;
+    log(`scan saved: start ${(saved.start || []).map((v) => v.toFixed(2)).join(" ")}, ${saved.n} samples, ${planesSaved.length} planes, floor ${fl && fl.y !== null ? `${fl.y.toFixed(2)} m (${fl.confident ? "sure" : "not sure"}, ${fl.looks} looks)` : "not seen"}`);
     later(async () => {
       let fit = null;
       const t0 = Date.now();

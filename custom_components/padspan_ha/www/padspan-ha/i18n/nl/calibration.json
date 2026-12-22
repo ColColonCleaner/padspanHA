@@ -609,6 +609,7 @@
 "Any room: search the whole house": "Elke kamer: het hele huis doorzoeken",
 "Choose the room that you stand in, if you know it. Then press Find my place, and turn slowly on the spot, all the way round.": "Kies de kamer waar je staat, als je die kent. Tik dan op Mijn plek vinden en draai langzaam op de plek, helemaal rond.",
 "Find your place, then record.": "Vind eerst je plek, neem dan op.",
-"Scanning: {n} samples. Face the walls and move the phone slowly, sideways or in a gentle turn, and tilt it up and down to see the floor and the ceiling. Press Done when the dots lie on the walls.": "Zoeken: {n} metingen. Kijk naar de muren en beweeg de telefoon langzaam, zijwaarts of in een rustige draai, en kantel hem omhoog en omlaag om de vloer en het plafond te zien. Tik op Klaar als de stippen op de muren liggen.",
-"The phone moves too fast: those readings are skipped.": "De telefoon beweegt te snel: die metingen worden overgeslagen."
+"The phone moves too fast: those readings are skipped.": "De telefoon beweegt te snel: die metingen worden overgeslagen.",
+"Floor found: the phone is {h} m above it. Now the walls: face them and move the phone slowly, sideways or in a gentle turn, and tilt it up to see the ceiling. Press Done when the dots lie on the walls.": "Vloer gevonden: de telefoon is {h} m erboven. Nu de muren: kijk ernaar en beweeg de telefoon langzaam, zijwaarts of in een rustige draai, en kantel hem omhoog om het plafond te zien. Tik op Klaar als de stippen op de muren liggen.",
+"Scanning: {n} samples. First the floor: tilt the phone down so that the dots reach the floor, and move it slowly sideways.": "Zoeken: {n} metingen. Eerst de vloer: kantel de telefoon omlaag zodat de stippen de vloer bereiken, en beweeg hem langzaam zijwaarts."
 }

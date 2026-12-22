@@ -68,6 +68,24 @@ const house = (parts) => { tris.length = 0; parts(); return Float32Array.from(tr
   const farLooks = [9, 10].flatMap((t) => ahead(-4, t));
   check("a wall cell that two looks saw through stays: it takes at least 3 looks, and more than twice the looks that read it", F.consensusHits([...wallLooks, ...farLooks]).filter((h) => h[1] === -2).length === wallLooks.length, F.consensusHits([...wallLooks, ...farLooks]).length);
   check("the last 0.3 m of a ray before its hit does not carve: a surface just ahead of another stays", F.consensusHits([...wallLooks, ...[7, 8, 9, 10, 11, 12].flatMap((t) => ahead(-2.2, t))]).length === wallLooks.length + 18, F.consensusHits([...wallLooks, ...[7, 8, 9, 10, 11, 12].flatMap((t) => ahead(-2.2, t))]).length);
+  // The floor's height from the readings that look down: the lowest cluster that many looks agree on.
+  // A look reads the floor with two points of the line, at two slopes.
+  const downRay = (t, floorY, startY = 1.3, dirY = -0.5, x = 0) => ({ dir: [x, dirY, -Math.sqrt(1 - dirY * dirY - x * x)], scale: 1, depth: (startY - floorY) / -dirY, off: [0, 0, 0], t });
+  const downLook = (t, floorY, startY, dirY, x) => [downRay(t, floorY, startY, dirY, x), downRay(t, floorY, startY, dirY - 0.2, x)];
+  const floorLooks = Array.from({ length: 14 }, (_, i) => downLook(i + 1, -0.12, 1.3, -0.5, -0.3 + (0.6 * i) / 13)).flat();
+  const fe = F.floorEstimate(floorLooks, 1.3);
+  check("the floor found from 14 looks that read it is at its height, 0.12 m under the session's floor, and is confident", near([fe.y], [-0.12], 0.01) && fe.confident && near([fe.height], [1.42], 0.01), fe);
+  const tableTop = Array.from({ length: 8 }, (_, i) => downLook(30 + i, 0.75, 1.3, -0.5, -0.3 + (0.6 * i) / 7)).flat();
+  const withTable = F.floorEstimate([...floorLooks, ...tableTop], 1.3);
+  check("a table top that fewer looks read is higher, and the floor is the lowest cluster that many looks agree on", near([withTable.y], [-0.12], 0.01) && withTable.confident, withTable);
+  check("under 10 looks is not confident", !F.floorEstimate(floorLooks.slice(0, 12), 1.3).confident);
+  check("one spot read again and again is not confident", !F.floorEstimate(Array.from({ length: 14 }, (_, i) => downLook(i + 1, -0.12, 1.3, -0.5, 0)).flat(), 1.3).confident);
+  check("a spread of heights is not confident", !F.floorEstimate(floorLooks.map((s, i) => ({ ...s, depth: s.depth * (1 + 0.04 * (Math.floor(i / 2) % 4)) })), 1.3).confident);
+  check("a floor that puts the phone 3 m high is no floor", !F.floorEstimate(Array.from({ length: 14 }, (_, i) => downLook(i + 1, -1.7, 1.3, -0.5, -0.3 + (0.6 * i) / 13)).flat(), 1.3).confident);
+  // A wall that a point reads at a fixed slope gives one height again and again as the phone turns, which is no floor: its other points lie at other heights.
+  const wallDots = Array.from({ length: 30 }, (_, i) => [-0.2, -0.4, -0.6].map((dirY) => ({ dir: [-0.3 + (0.6 * i) / 29, dirY, -0.8], scale: 1, depth: 1.5, off: [0, 0, 0], t: i + 1 })).map((s) => s)).flat();
+  check("a wall that the line reads at fixed slopes while the phone turns is not a floor", !F.floorEstimate(wallDots, 1.3).confident, F.floorEstimate(wallDots, 1.3));
+  check("no downward reading gives no floor", F.floorEstimate([{ dir: [0, 0, -1], scale: 1, depth: 2, off: [0, 0, 0] }], 1.4).y === null);
   check("a hit with no time counts as its own look", F.consensusHits(Array.from({ length: 10 }, () => [0.05, -2.05, 0, -1, 0, 0])).length === 10);
   check("an even pick keeps the order and spreads over the items", JSON.stringify(F.evenPick([0, 1, 2, 3, 4, 5, 6, 7, 8, 9], 5)) === "[0,2,4,6,8]" && F.evenPick([1, 2], 5).length === 2);
   const rs = F.wallSegments(house(() => room(0, 0, 4, 3)), 1.4), df = F.distanceGrid(rs, 0.1, 1.0);

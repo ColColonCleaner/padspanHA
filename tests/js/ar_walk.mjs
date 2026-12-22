@@ -227,11 +227,11 @@ const SW = await (async () => {
   const scanHouse = { triangles: pos.length / 9, pos, col: new Float32Array(pos.length).fill(0.5), box: null };
   const proj = new Float32Array(16); proj[0] = 1 / Math.tan(0.5) / (9 / 16); proj[5] = 1 / Math.tan(0.5); proj[10] = -1.001; proj[11] = -1;
   const qmul = (a, b) => ({ w: a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z, x: a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y, y: a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x, z: a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w });
-  const yawQ = (yaw) => qmul({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) }, { x: Math.sin(-0.05), y: 0, z: 0, w: Math.cos(-0.05) });
+  const yawQ = (yaw, pitch = -0.1) => qmul({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) }, { x: Math.sin(pitch / 2), y: 0, z: 0, w: Math.cos(pitch / 2) });
   const truth = { x: 3.1, y: 1.4, turn: 0.7 };
   // The camera is at the AR frame's origin, 1.4 m up, and the AR frame is the house's turned by 0.7 and moved to (3.1, 1.4).
-  const turning = (yaw) => {
-    const q = yawQ(yaw), view = { projectionMatrix: proj, transform: { orientation: q, inverse: { matrix: new Float32Array(16) } } };
+  const turning = (yaw, pitch) => {
+    const q = yawQ(yaw, pitch), view = { projectionMatrix: proj, transform: { orientation: q, inverse: { matrix: new Float32Array(16) } } };
     return {
       getViewerPose: () => ({ emulatedPosition: false, views: [view], transform: { position: { x: 0, y: 1.4, z: 0 }, orientation: q } }),
       getDepthInformation: () => ({ width: 160, height: 90, getDepthInMeters: (u, v) => {
@@ -483,7 +483,7 @@ const scanThrough = async (log, root, t0 = 1000) => {
   let sc = { samples: [], ...W.idleScan() };
   // A look reads the cone round the camera's centre and keeps the furthest reading at the height of a wall, as the session does.
   const line0 = FITM.lineGrid(proj);
-  const look = (yaw) => { const f = turning(yaw), vw = f.getViewerPose().views[0], di = f.getDepthInformation(vw); return line0.map((g) => ({ u: g.u, v: g.v, depth: di.getDepthInMeters(g.u, g.v) })); };
+  const look = (yaw, pitch) => { const f = turning(yaw, pitch), vw = f.getViewerPose().views[0], di = f.getDepthInformation(vw); return line0.map((g) => ({ u: g.u, v: g.v, depth: di.getDepthInMeters(g.u, g.v) })); };
   sc = W.scanAdd(sc, { projectionMatrix: proj, orientation: yawQ(0) }, look(0), [0, 1.4, 0], 1000);
   check("one look adds its samples and keeps scanning", sc.state === "scanning" && sc.n >= 10 && sc.n <= 15 && sc.hits.length === 3 * sc.n && sc.cover < 0.3 && sc.moved === false, sc);
   check("a look of a phone that moved far marks the scan as moved", W.scanAdd(sc, { projectionMatrix: proj, orientation: yawQ(0.2) }, look(0.2), [1.0, 1.4, 0], 1250).moved === true);
@@ -510,7 +510,10 @@ const scanThrough = async (log, root, t0 = 1000) => {
   const upRay = (h) => ({ dir: [0, 0.6, -0.8], scale: 1, depth: (h - 1.4) / 0.6, off: [0, 0, 0] });
   check("a ceiling read at the house's own height gives a gap of 0, and one read 0.4 m lower gives 0.4", near([W.ceilingGap(w0, 0, { x: 3.1, y: 1.4 }, { samples: Array.from({ length: 6 }, () => upRay(2.5)) }, 1.4)], [0], 1e-9) && near([W.ceilingGap(w0, 0, { x: 3.1, y: 1.4 }, { samples: Array.from({ length: 6 }, () => upRay(2.1)) }, 1.4)], [0.4], 1e-9));
   check("under 5 upward readings, or none that is over 1.9 m, gives no gap", W.ceilingGap(w0, 0, { x: 3.1, y: 1.4 }, { samples: [upRay(2.5), upRay(2.5)] }, 1.4) === null && W.ceilingGap(w0, 0, { x: 3.1, y: 1.4 }, { samples: Array.from({ length: 6 }, () => upRay(1.8)) }, 1.4) === null && W.ceilingGap(w0, 0, { x: 3.1, y: 1.4 }, { samples: Array.from({ length: 6 }, () => ({ dir: [0, 0, -1], scale: 1, depth: 2, off: [0, 0, 0] })) }, 1.4) === null);
-  check("the scan's record holds at most 900 samples, spread over the scan", W.RECORD_MAX_SAMPLES === 900 && W.scanRecord(applied, { ...sc, samples: Array.from({ length: 2000 }, () => sc.samples[0]) }, fit, []).samples.length === 900);
+  const manyLooks = Array.from({ length: 3000 }, (_, i) => ({ ...sc.samples[0], t: Math.floor(i / 15) }));
+  const recorded = W.scanRecord(applied, { ...sc, samples: manyLooks }, fit, []).samples;
+  check("the scan's record holds at most about 1500 samples, in whole looks spread over the scan: each look that it keeps has all its 15 points", W.RECORD_MAX_SAMPLES === 1500 && recorded.length <= 1500 && recorded.length >= 1400 && recorded.length % 15 === 0 && recorded[recorded.length - 1][8] > 190, [recorded.length, recorded.at(-1) && recorded.at(-1)[8]]);
+  check("samples with no time are an even pick instead", W.scanRecord(applied, { ...sc, samples: Array.from({ length: 3000 }, () => sc.samples[0]).map((s) => ({ ...s, t: undefined })) }, fit, []).samples.length === 1500);
   // The person may choose the room that the phone is in: only that room is searched.
   const inHall = W.scanFit(W.setRoom(w0, "Hall"), sc);
   check("with the room chosen, only that room is searched, and the place is in it", inHall && inHall.floorId === "down" && Math.hypot(inHall.x - truth.x, inHall.y - truth.y) < 0.15 && inHall.x >= -0.3 && inHall.x <= 4.3 && inHall.y >= -0.3 && inHall.y <= 3.3, inHall);
@@ -518,6 +521,17 @@ const scanThrough = async (log, root, t0 = 1000) => {
   check("with another room chosen, the best place lies inside that room", inKitchen && inKitchen.x >= 3.7 && inKitchen.x <= 7.3 && inKitchen.y >= -0.3 && inKitchen.y <= 3.3, inKitchen);
   check("a room whose floor has no walls at the camera's height gives no fit", W.scanFit(W.setRoom(w0, "Loft"), sc) === null);
   check("the verdict comes from the fit alone: a scan that saw a part of a turn is not called narrow", W.scanApply(moved, { ...sc, cover: 0.2 }, fit).scan.verdict !== "narrow" && W.SCAN_NARROW_COVER === undefined, W.scanApply(moved, { ...sc, cover: 0.2 }, fit).scan.verdict);
+  // Two stages that follow one another by themselves: the floor, and then the walls. Looks that tilt down read the floor.
+  let fs = { samples: [], ...W.idleScan() };
+  const stages = [];
+  for (let i = 0; i < 80; i++) { fs = W.scanAdd(fs, { projectionMatrix: proj, orientation: yawQ(i * 0.02, -0.9) }, look(i * 0.02, -0.9), [0, 1.4, 0], 1000 + i * 100); stages.push(fs.stage); }
+  check("a scan starts in the stage of the floor, and moves on to the walls by itself when the looks that tilt down agree on the floor's height", stages[0] === "floor" && fs.stage === "walls" && fs.floor.confident && near([fs.floor.y], [0], 0.03) && stages.indexOf("walls") > 3, [stages[0], fs.stage, fs.floor]);
+  check("the stage stays at the walls once the floor is found", stages.slice(stages.indexOf("walls")).every((s) => s === "walls"));
+  check("a scan that only looks level never finds the floor, and stays in the stage of the floor", (() => { let s = { samples: [], ...W.idleScan() }; for (let i = 0; i < 60; i++) s = W.scanAdd(s, { projectionMatrix: proj, orientation: yawQ(i * 0.02, -0.1) }, look(i * 0.02, -0.1), [0, 1.4, 0], 1000 + i * 100); return s.stage === "floor" && !s.floor.confident; })());
+  const foundFloor = { confident: true, y: -0.12, height: 1.42, looks: 20 };
+  check("the floor that the scan found sets the floor's level and the phone's height over it; with none, the session's floor at 0 stands", W.floorLevel(w0, { floor: foundFloor, start: [0, 1.3, 0] }) === -0.12 && near([W.cameraHeight(w0, { floor: foundFloor, start: [0, 1.3, 0] })], [1.42], 1e-9) && W.floorLevel(w0, { floor: { confident: false, y: 0.3 }, start: [0, 1.3, 0] }) === 0 && near([W.cameraHeight(w0, { start: [0, 1.3, 0] })], [1.3], 1e-9));
+  check("the alignment takes the found floor's level, so the house's floor lies on the real floor", W.scanApply(moved, { ...sc, floor: foundFloor }, fit).locked.floorY === -0.12 && W.scanApply(moved, sc, fit).locked.floorY === 0);
+  check("the record holds what the scan found of the floor", (() => { const r = W.scanRecord(applied, { ...sc, floor: foundFloor }, fit, []); return r.floor_found && r.floor_found.confident === true && r.floor_found.y === -0.12 && near([r.cam_h], [1.52], 1e-3); })());
   // The depth map is made from the camera's motion and trails the pose, so a look while the phone turns fast is skipped.
   const turnRate = (stepRad, ms) => { let s0 = W.scanAdd({ samples: [], ...W.idleScan() }, { projectionMatrix: proj, orientation: yawQ(0) }, look(0), [0, 1.4, 0], 1000); return W.scanAdd(s0, { projectionMatrix: proj, orientation: yawQ(stepRad) }, look(stepRad), [0, 1.4, 0], 1000 + ms); };
   const slow = turnRate(0.02, 100), fastTurn = turnRate(0.2, 100);
@@ -546,7 +560,7 @@ const scanThrough = async (log, root, t0 = 1000) => {
   // Done before the way round: the fit runs with what the scan has.
   byText(root8, "Find my place").fire("click");
   for (let i = 0; i < 40; i++) tick(31500 + i * 100, i * 0.06);                      // about a third of the way round
-  check("a third of the way round, the scan goes on and does not end by itself", texts(root8, /Scanning: \d+ samples\. Face the walls and move the phone slowly/).length >= 1 && byText(root8, "Done").style.display === "");
+  check("a third of the way round, the scan goes on and does not end by itself", texts(root8, /Scanning: \d+ samples\. First the floor: tilt the phone down/).length >= 1 && byText(root8, "Done").style.display === "");
   byText(root8, "Done").fire("click");
   await waitFit(root8);
   tick(40000, 40 * 0.06);

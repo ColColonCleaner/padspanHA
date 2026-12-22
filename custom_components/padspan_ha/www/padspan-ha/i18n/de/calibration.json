@@ -609,6 +609,7 @@
 "Any room: search the whole house": "Beliebiger Raum: das ganze Haus durchsuchen",
 "Choose the room that you stand in, if you know it. Then press Find my place, and turn slowly on the spot, all the way round.": "Wähle den Raum, in dem du stehst, wenn du ihn kennst. Tippe dann auf Meinen Standort finden und drehe dich langsam auf der Stelle, ganz herum.",
 "Find your place, then record.": "Finde zuerst deinen Standort, dann nimm auf.",
-"Scanning: {n} samples. Face the walls and move the phone slowly, sideways or in a gentle turn, and tilt it up and down to see the floor and the ceiling. Press Done when the dots lie on the walls.": "Suche: {n} Messpunkte. Blicke auf die Wände und bewege das Handy langsam, seitlich oder in einer sanften Drehung, und neige es nach oben und unten, damit Boden und Decke zu sehen sind. Tippe auf Fertig, wenn die Punkte auf den Wänden liegen.",
-"The phone moves too fast: those readings are skipped.": "Das Handy bewegt sich zu schnell: diese Messungen werden übersprungen."
+"The phone moves too fast: those readings are skipped.": "Das Handy bewegt sich zu schnell: diese Messungen werden übersprungen.",
+"Floor found: the phone is {h} m above it. Now the walls: face them and move the phone slowly, sideways or in a gentle turn, and tilt it up to see the ceiling. Press Done when the dots lie on the walls.": "Boden gefunden: Das Handy ist {h} m darüber. Jetzt die Wände: Blicke auf sie und bewege das Handy langsam, seitlich oder in einer sanften Drehung, und neige es nach oben, damit die Decke zu sehen ist. Tippe auf Fertig, wenn die Punkte auf den Wänden liegen.",
+"Scanning: {n} samples. First the floor: tilt the phone down so that the dots reach the floor, and move it slowly sideways.": "Suche: {n} Messpunkte. Zuerst der Boden: Neige das Handy nach unten, damit die Punkte den Boden erreichen, und bewege es langsam zur Seite."
 }
