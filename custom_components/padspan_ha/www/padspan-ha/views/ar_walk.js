@@ -15,6 +15,46 @@ const _fill = (s, v) => s.replace(/\{(\w+)\}/g, (m, k) => (v && Object.prototype
 const { t } = await import(`./i18n.js${new URL(import.meta.url).search}`).catch(() => ({ t: _fill }));
 const G = await import(`./ar_walk_geometry.js${new URL(import.meta.url).search}`);
 const R = await import(`./ar_walk_record.js${new URL(import.meta.url).search}`);
+const FIT = await import(`./ar_walk_fit.js${new URL(import.meta.url).search}`);
+
+// ── the scan: the phone finds its own place from the walls that its depth sensor sees ──
+export const SCAN_POINTS = [0.2, 0.35, 0.5, 0.65, 0.8].flatMap((u) => [0.3, 0.5, 0.7].map((v) => ({ u, v })));   // the depth map's points read each time
+export const SCAN_EVERY_MS = 200;
+export const SCAN_DONE_COVER = 0.85;    // the scan ends by itself when this much of the way round is covered ...
+export const SCAN_MIN_SAMPLES = 150;    // ... with at least this many samples
+export const SCAN_MAX_MS = 30000;       // and it gives up after this long
+export const SCAN_MAX_SAMPLES = 3000;
+export const SCAN_MOVED_M = 0.7;        // the phone moved this far from where the scan began: the place is less sure
+
+/** What the overlay shows of a scan: {state: idle | scanning | fitting | done | failed, n, cover, verdict, moved}. */
+export const idleScan = () => ({ state: "idle", n: 0, cover: 0, verdict: "", moved: false });
+
+/** Add what the depth sensor gave in one look: view {projectionMatrix, orientation}, points [{u, v, depth}], the camera's place
+ *  [x, y, z] now. Returns the next scan: it ends (state "fitting") with enough of the way round, or with enough time. */
+export function scanAdd(scan, view, points, at, nowMs) {
+  const samples = scan.samples.concat(FIT.samplesFrom(view, points)).slice(-SCAN_MAX_SAMPLES);
+  const start = scan.start || at, moved = scan.moved || Math.hypot(at[0] - start[0], at[2] - start[2]) > SCAN_MOVED_M;
+  const cover = FIT.coverage(samples), began = scan.began ?? nowMs;
+  const done = (cover >= SCAN_DONE_COVER && samples.length >= SCAN_MIN_SAMPLES) || nowMs - began > SCAN_MAX_MS;
+  return { ...scan, samples, start, moved, cover, began, n: samples.length, state: done ? "fitting" : "scanning" };
+}
+
+/** The fit of a finished scan for the walk w, or null. The walls are the house's at the camera's height, and the guess is the marker. */
+export function scanFit(w, scan, radius = 4) {
+  if (!w.house || !w.house.pos || scan.samples.length < 8) return null;
+  const zBase = typeof w.elev[w.floorId] === "number" ? w.elev[w.floorId] : 0;
+  const camH = w.floorKnown && scan.start ? scan.start[1] : PHONE_FALLBACK_M;
+  return FIT.fitPose(FIT.wallSegments(w.house.pos, zBase + camH), scan.samples,
+    { center: [w.marker.x, w.marker.y], radius, coarse: 0.4, camH, ceilH: BAND_ABOVE_M });
+}
+
+/** The walk after a scan's fit: the marker where the fit puts the phone, facing the way the camera looks now, and the scan done
+ *  with its verdict, or failed where there is no fit. */
+export function scanApply(w, scan, fit) {
+  if (!fit || !w.pose || !w.pose.fwd) return { ...w, scan: { ...idleScan(), state: "failed", n: scan.n, cover: scan.cover, moved: scan.moved } };
+  return { ...w, marker: FIT.markerFromFit(fit, w.pose.fwd), estimated: false,
+    scan: { state: "done", n: scan.n, cover: scan.cover, verdict: FIT.verdictOf(fit), moved: scan.moved, inliers: fit.inliers, total: fit.n } };
+}
 // The one HTML escape (views/util_html.js): it keeps 0 and escapes '.
 const { esc } = await import(`./util_html.js${new URL(import.meta.url).search}`);
 
@@ -335,7 +375,12 @@ export function buildHud(doc, h) {
   const btnLock = button(t("Lock"), () => h.onAction("lock"), ";border-color:" + GREEN);
   bar.appendChild(btnLock);
   bar.appendChild(button(t("Exit AR"), () => h.onAction("exit"), ";border-color:rgb(248,113,113)"));
-  top.appendChild(status); top.appendChild(track); top.appendChild(ahead); top.appendChild(fault); top.appendChild(recText); top.appendChild(recBar); top.appendChild(logBox); top.appendChild(bar);
+  // The scan: the phone finds its place from the walls that its depth sensor sees while the person turns on the spot.
+  const scanText = mk("div", "font-size:13px;margin-top:6px;line-height:1.4", "");
+  const scanBar = mk("div", "display:flex;gap:6px;margin-top:6px");
+  const bScan = button(t("Find my place"), () => h.onAction("scan"), ";border-color:" + AMBER);
+  scanBar.appendChild(bScan);
+  top.appendChild(status); top.appendChild(track); top.appendChild(ahead); top.appendChild(fault); top.appendChild(scanText); top.appendChild(scanBar); top.appendChild(recText); top.appendChild(recBar); top.appendChild(logBox); top.appendChild(bar);
 
   const bottom = mk("div", "");
   const planBox = mk("div", solid + "margin-bottom:8px");
@@ -380,6 +425,17 @@ export function buildHud(doc, h) {
           : ck.model === null ? t("Wall ahead: {m} m measured", { m: ck.measured.toFixed(2) })
             : t("Wall ahead: {m} m measured, {h} m in the house, {d} m apart", { m: ck.measured.toFixed(2), h: ck.model.toFixed(2), d: Math.abs(ck.diff).toFixed(2) });
     }
+    const sc = w.scan || idleScan(), scanOn = !!w.depthOn && w.phase === "place";
+    scanText.style.display = scanBar.style.display = scanOn ? "" : "none";
+    bScan.textContent = sc.state === "scanning" ? t("Stop scan") : t("Find my place");
+    bScan.disabled = sc.state !== "scanning" && (w.tracking !== "ok" || sc.state === "fitting");
+    scanText.textContent = sc.state === "scanning" ? t("Scanning: {n} samples, {pc}% of the way round. Turn slowly on the spot.", { n: sc.n, pc: Math.round(sc.cover * 100) })
+      : sc.state === "fitting" ? t("Working out the place…")
+        : sc.state === "failed" ? t("The scan could not find a place. Try again from the middle of a room.")
+          : sc.state === "done" ? (sc.verdict === "sure" ? t("The place is found. Check that the walls lie on the real walls, then press Lock.")
+            : sc.verdict === "unsure" ? t("A place is found, but another place fits the walls about as well. Check the walls, and move the marker if they do not fit.")
+              : t("The walls did not fit well. Move the marker by hand, or scan again from another place in the room.")) + (sc.moved ? " " + t("The phone moved during the scan, so the place is less sure.") : "")
+            : t("Turn slowly on the spot, all the way round, and the phone finds its place from the walls.");
     const rec = w.rec || null, rs = rec ? rec.state : "";
     btnLock.textContent = w.phase === "place" ? t("Lock") : t("Place again");
     btnLock.disabled = (w.phase === "place" && stage !== "place") || rs === "recording";
@@ -516,12 +572,35 @@ export async function startArWalk(env) {
     if (name === "exit") { if (session) session.end().catch(() => {}); return; }
     if (name === "panel") w = setPanel(w, arg);
     else if (name === "opacity") w = setOpacity(w, arg);
+    else if (name === "scan") scanAct();
     else if (["record", "stop", "save", "discard", "undo"].includes(name)) { runRec(name); return; }
     else if (name === "lock") w = w.phase === "place" ? lockWalk(w) : placeAgain(w);
     else if (name === "nudge") w = nudgeBy(w, arg);
     else if (name === "step") w = setStep(w, arg);
     else if (name === "floor") w = setFloor(w, arg);
     hud.update(w);
+  };
+  // The scan: while it runs, each depth read of the step adds its samples. When it has the way round, the fit runs after a short
+  // pause (so that the overlay shows that it works), and the marker is put where the walls say the phone is.
+  let scan = { samples: [], ...idleScan() };
+  const showScan = () => { w = { ...w, scan: { state: scan.state, n: scan.n, cover: scan.cover, verdict: scan.verdict || "", moved: scan.moved } }; };
+  const startFit = () => {
+    const later = env.win.setTimeout ? env.win.setTimeout.bind(env.win) : setTimeout;
+    later(() => {
+      let fit = null;
+      try { fit = scanFit(w, scan); } catch (e) { log(`scan fit threw: ${(e && e.message) || e}`); }
+      log(fit ? `scan fit x ${fit.x.toFixed(2)} y ${fit.y.toFixed(2)} ${fit.inliers}/${fit.n} inliers, gap ${Number.isFinite(fit.gap) ? fit.gap.toFixed(4) : "none"}` : "scan fit: none");
+      w = scanApply(w, scan, fit);
+      scan = { samples: [], ...w.scan };
+      hud.update(w);
+    }, 30);
+  };
+  const scanAct = () => {
+    if (scan.state === "scanning") { scan = { samples: [], ...idleScan() }; showScan(); return; }      // a press while it runs stops it
+    if (w.phase !== "place" || !w.depthOn || w.tracking !== "ok") return;
+    scan = { samples: [], ...idleScan(), state: "scanning" };
+    log("scan started");
+    showScan();
   };
   // A step of the recording: the recorder keeps its own state, and the overlay is drawn again after it.
   const runRec = async (name) => {
@@ -612,6 +691,18 @@ export async function startArWalk(env) {
       const before = w.tracking;
       w = onPose(w, p ? { x: p.x, y: p.y, z: p.z, emulated: !!vp.emulatedPosition, q: vp.transform.orientation, depth } : null);
       if (w.tracking !== before) log(`tracking ${w.tracking}`);
+      // While a scan runs, the depth map is read at a grid of points five times a second, and the camera's turn is kept with them.
+      if (scan.state === "scanning" && vp && vp.views && vp.views[0] && frame.getDepthInformation && p && time - (scan.lastRead ?? -1e9) >= SCAN_EVERY_MS) {
+        try {
+          const view = vp.views[0], di = frame.getDepthInformation(view);
+          if (di) {
+            const points = SCAN_POINTS.map((q) => ({ u: q.u, v: q.v, depth: di.getDepthInMeters(q.u, q.v) }));
+            scan = { ...scanAdd(scan, { projectionMatrix: view.projectionMatrix, orientation: view.transform.orientation }, points, [p.x, p.y, p.z], time), lastRead: time };
+            if (scan.state === "fitting") { log(`scan: ${scan.n} samples, ${Math.round(scan.cover * 100)}% round${scan.moved ? ", the phone moved" : ""}`); startFit(); }
+          }
+        } catch (e) { log(`scan read threw: ${(e && e.message) || e}`); scan = { samples: [], ...idleScan() }; }
+        showScan();
+      }
       if (rec && rec.state === "recording" && p) {
         rec.addPose({ t: time / 1000, ax: p.x, ay: p.y, az: p.z, ok: w.tracking === "ok" });
         rec.flush().catch(() => {});

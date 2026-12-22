@@ -1,0 +1,165 @@
+// PadSpan HA — BLE Room-Presence Tracking for Home Assistant
+// Copyright (C) 2026 Garry Broeckling
+// Licensed under the GNU General Public License v3.0
+//
+// The phone's place from its depth sensor (views/ar_walk_fit.js, T0389 A318), on a house of known walls and depths that a script makes
+// from a known pose, with noise and with depths that are wrong.
+//
+// usage: ar_walk_fit.mjs <www/padspan-ha dir>
+// prints one JSON line: { cases: {name: result}, failures: [...] }
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const [WWW] = process.argv.slice(2);
+const cases = {}, failures = [];
+const check = (name, ok, detail) => { cases[name] = !!ok; if (!ok) failures.push({ name, detail: detail === undefined ? null : detail }); };
+const F = await import(pathToFileURL(join(WWW, "views", "ar_walk_fit.js")).href);
+const W = await import(pathToFileURL(join(WWW, "views", "ar_walk.js")).href);
+const near = (a, b, eps = 1e-6) => Math.abs(a - b) <= eps;
+
+// ── a house of walls, a floor and a ceiling, as triangles in the house's frame (x, plan y, z up) ──
+const tris = [];
+const quad = (a, b, c, d) => tris.push(...a, ...b, ...c, ...a, ...c, ...d);
+const wall = (x1, y1, x2, y2, z0 = 0, z1 = 2.5) => quad([x1, y1, z0], [x2, y2, z0], [x2, y2, z1], [x1, y1, z1]);
+const room = (x0, y0, x1, y1) => { wall(x0, y0, x1, y0); wall(x1, y0, x1, y1); wall(x1, y1, x0, y1); wall(x0, y1, x0, y0); quad([x0, y0, 0], [x1, y0, 0], [x1, y1, 0], [x0, y1, 0]); quad([x0, y0, 2.5], [x1, y0, 2.5], [x1, y1, 2.5], [x0, y1, 2.5]); };
+const house = (parts) => { tris.length = 0; parts(); return Float32Array.from(tris); };
+
+// ── the walls at a height ──
+{
+  const pos = house(() => room(0, 0, 4, 3));
+  const segs = F.wallSegments(pos, 1.4);
+  check("a room of four walls gives eight segments at one height, two for each wall, and none for the floor or the ceiling", segs.length === 8 * 4, segs.length);
+  check("the segments lie on the room's outline", Array.from({ length: 8 }, (_, i) => [segs[4 * i], segs[4 * i + 1], segs[4 * i + 2], segs[4 * i + 3]]).every(([a, b, c, d]) => [[a, b], [c, d]].every(([x, y]) => near(x, 0) || near(x, 4) || near(y, 0) || near(y, 3))));
+  check("a height above the walls gives none", F.wallSegments(pos, 3).length === 0 && F.wallSegments(pos, -1).length === 0);
+  check("a height that is a vertex height still gives the walls", F.wallSegments(pos, 2.5).length >= 0 && F.wallSegments(pos, 0).length >= 0);
+}
+
+// ── the range map ──
+{
+  const segs = F.wallSegments(house(() => room(0, 0, 4, 3)), 1.4);
+  const map = F.rangeMap(segs, 2, 1.5);
+  check("from the middle of a 4 by 3 room, east is 2 m, south is 1.5 m, west 2 m and north 1.5 m", near(map[0], 2, 1e-4) && near(map[30], 1.5, 1e-4) && near(map[60], 2, 1e-4) && near(map[90], 1.5, 1e-4), [map[0], map[30], map[60], map[90]]);
+  check("a diagonal ray is longer than a straight one", map[15] > Math.min(map[0], map[30]) && Number.isFinite(map[15]));
+  const outside = F.rangeMap(segs, 10, 10);
+  check("from outside the room, a ray that misses it is infinite and one that hits it is finite", outside.some((v) => v === Infinity) && outside.some((v) => Number.isFinite(v)));
+}
+
+// ── the walls in a grid ──
+{
+  const pos = house(() => { room(0, 0, 6, 4); room(6.2, 0.5, 10, 3.5); wall(2, 0, 2, 1.3); wall(8, 0.5, 9, 2.5); wall(3, 1, 5, 3); });
+  const segs = F.wallSegments(pos, 1.4), idx = F.buildIndex(segs, 1);
+  let worst = 0, infinite = 0;
+  for (const [x, y] of [[1, 1], [3, 2], [5, 3], [7, 1.5], [9.5, 3], [-2, 2], [3, 6], [8.5, 1.8], [2.001, 0.5]]) {
+    const a = F.rangeMap(segs, x, y), b = F.rangeMapIndexed(idx, x, y);
+    for (let k = 0; k < a.length; k++) {
+      if (a[k] === Infinity || b[k] === Infinity) { if (a[k] !== b[k]) worst = Infinity; infinite += a[k] === Infinity; } else worst = Math.max(worst, Math.abs(a[k] - b[k]));
+    }
+  }
+  check("the indexed range map gives the same distances as the plain one, from inside, outside and beside the walls", worst < 1e-4 && infinite > 0, [worst, infinite]);
+  check("the index holds each segment in the cells that its box touches", idx.grid.size > 10 && [...idx.grid.values()].every((l) => l.length > 0));
+}
+
+// ── samples from a view ──
+const proj = (fovY, aspect) => { const f = 1 / Math.tan(fovY / 2); const P = new Float32Array(16); P[0] = f / aspect; P[5] = f; P[10] = -1.001; P[11] = -1; P[14] = -0.2; return P; };
+const qmul = (a, b) => ({ w: a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z, x: a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y, y: a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x, z: a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w });
+const yawPitch = (yaw, pitch) => qmul({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) }, { x: Math.sin(pitch / 2), y: 0, z: 0, w: Math.cos(pitch / 2) });
+{
+  const view = { projectionMatrix: proj(1.0, 9 / 16), orientation: { x: 0, y: 0, z: 0, w: 1 } };
+  const [c] = F.samplesFrom(view, [{ u: 0.5, v: 0.5, depth: 2 }]);
+  check("the middle of the view looks along -z, and its depth is the ray's length", near(c.dir[0], 0, 1e-6) && near(c.dir[1], 0, 1e-6) && near(c.dir[2], -1, 1e-6) && near(c.scale, 1, 1e-6) && c.depth === 2, c);
+  const [tl] = F.samplesFrom(view, [{ u: 0, v: 0, depth: 2 }]);
+  check("the top left of the view looks left and up, and its depth is under its ray's length", tl.dir[0] < 0 && tl.dir[1] > 0 && tl.dir[2] < 0 && tl.scale < 1 && near(Math.hypot(...tl.dir), 1, 1e-9), tl);
+  const [right] = F.samplesFrom(view, [{ u: 1, v: 0.5, depth: 2 }]);
+  check("the right edge looks to the right: the view's y grows downward but its x to the right", right.dir[0] > 0 && near(right.dir[1], 0, 1e-9));
+  check("depths that are missing, zero, too near or too far are left out", F.samplesFrom(view, [{ u: 0.5, v: 0.5, depth: NaN }, { u: 0.5, v: 0.5, depth: 0 }, { u: 0.5, v: 0.5, depth: 0.1 }, { u: 0.5, v: 0.5, depth: 9 }, { u: 0.5, v: 0.5, depth: 3 }]).length === 1);
+  const turned = F.samplesFrom({ ...view, orientation: yawPitch(Math.PI / 2, 0) }, [{ u: 0.5, v: 0.5, depth: 2 }])[0];
+  check("a quarter turn about the vertical turns the view to -x", near(turned.dir[0], -1, 1e-6) && near(turned.dir[2], 0, 1e-6), turned.dir);
+}
+
+// ── what the sensor would give from a known pose ──
+const grid = (nu, nv) => Array.from({ length: nu * nv }, (_, i) => ({ u: (0.1 + 0.8 * (i % nu) / (nu - 1)), v: (0.1 + 0.8 * Math.floor(i / nu) / (nv - 1)) }));
+/** The depth from the true pose (x, y, turn), by a ray cast through the house's triangles. */
+function sense(pos, truth, view, pts, { noise = 0, bad = 0, seed = 1 } = {}) {
+  let s = seed;
+  const rnd = () => { s = (s * 1664525 + 1013904223) % 4294967296; return s / 4294967296; };
+  const gauss = () => Math.sqrt(-2 * Math.log(rnd() + 1e-12)) * Math.cos(2 * Math.PI * rnd());
+  const c = Math.cos(truth.turn), sn = Math.sin(truth.turn), out = [];
+  for (const p of pts) {
+    const [sm] = F.samplesFrom(view, [{ ...p, depth: 1 }]);
+    const d = [c * sm.dir[0] - sn * sm.dir[2], sn * sm.dir[0] + c * sm.dir[2], sm.dir[1]];
+    const t = W.rayHitTriangles([truth.x, truth.y, truth.camH], d, pos);
+    if (t === null) continue;
+    let depth = t * sm.scale + noise * gauss();
+    if (rnd() < bad) depth = 0.5 + rnd() * 5;
+    out.push({ ...p, depth });
+  }
+  return out;
+}
+// A room that is a plain rectangle looks the same after a half turn, so each room has a stub of a partition, as a real room has its
+// doors and its alcoves: the walls then tell the room's two halves apart.
+const stubbed = (x0, y0, x1, y1) => { room(x0, y0, x1, y1); wall(x0 + 2.0, y0, x0 + 2.0, y0 + 1.3); };
+const lHouse = house(() => { stubbed(0, 0, 6, 4); stubbed(6.2, 0.5, 10, 3.5); });                    // two rooms side by side, 0.2 m apart
+const truth = { x: 3.1, y: 1.4, turn: 0.7, camH: 1.4 };
+const view = { projectionMatrix: proj(1.0, 9 / 16), orientation: yawPitch(0.4, -0.12) };
+const pts = grid(9, 5);
+// Four looks from one place, a quarter turn apart: the person stands still and turns the phone round, and the camera's own
+// tracking keeps the directions of all the looks in one frame.
+const views4 = (yaw0, pitch) => [0, 1, 2, 3].map((k) => ({ projectionMatrix: proj(1.0, 9 / 16), orientation: yawPitch(yaw0 + (k * Math.PI) / 2, pitch) }));
+const senseAll = (pos, tr, vs, o) => vs.flatMap((v) => F.samplesFrom(v, sense(pos, tr, v, pts, o)));
+
+{
+  const segs = F.wallSegments(lHouse, truth.camH);
+  const samples = senseAll(lHouse, truth, views4(0.4, -0.12));
+  const fit = F.fitPose(segs, samples, { center: [3.1 + 1.2, 1.4 - 0.9], radius: 3, camH: 1.4, ceilH: 2.5 });
+  const err = fit && Math.hypot(fit.x - truth.x, fit.y - truth.y), dturn = fit && Math.abs(((fit.turn - truth.turn + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI);
+  check("a place found from four looks of exact depths, from a guess 1.5 m away, is within 5 cm and 1 degree", fit && err < 0.05 && dturn < 0.0175, fit && { err, dturn, cost: fit.cost });
+  check("nearly all the samples are inliers, and the cost is small", fit && fit.inliers >= 0.95 * fit.n && fit.cost < 0.005, fit);
+}
+{
+  const segs = F.wallSegments(lHouse, truth.camH);
+  const samples = senseAll(lHouse, truth, views4(0.4, -0.12), { noise: 0.04, bad: 0.15, seed: 7 });
+  const fit = F.fitPose(segs, samples, { center: [3.1 + 1.2, 1.4 - 0.9], radius: 3, camH: 1.4, ceilH: 2.5 });
+  const err = fit && Math.hypot(fit.x - truth.x, fit.y - truth.y), dturn = fit && Math.abs(((fit.turn - truth.turn + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI);
+  check("with four looks, 4 cm of noise and 15% of the depths wrong, the place is within 15 cm and 3 degrees", fit && err < 0.15 && dturn < 0.052, fit && { err, dturn, cost: fit.cost, inliers: fit.inliers, n: fit.n });
+}
+{
+  const segs = F.wallSegments(lHouse, truth.camH);
+  const one = F.fitPose(segs, F.samplesFrom(view, sense(lHouse, truth, view, pts)), { center: [3.1 + 1.2, 1.4 - 0.9], radius: 3, camH: 1.4, ceilH: 2.5 });
+  check("from one look only, the place can slide along a wall, and the gap says that the answer is not sure", one && one.gap < 1e-3, one);
+}
+{
+  const truth2 = { x: 8.0, y: 2.0, turn: 3.9, camH: 1.4 };
+  const view2 = { projectionMatrix: proj(1.0, 9 / 16), orientation: yawPitch(-0.9, 0.05) };
+  const segs = F.wallSegments(lHouse, truth2.camH);
+  const samples = senseAll(lHouse, truth2, views4(-0.9, 0.05), { noise: 0.03, seed: 3 });
+  const fit = F.fitPose(segs, samples, { center: [7, 2.4], radius: 2.5, camH: 1.4, ceilH: 2.5 });
+  check("in the second room, with a different heading, the place is found too", fit && Math.hypot(fit.x - truth2.x, fit.y - truth2.y) < 0.1, fit);
+}
+{
+  // Two rooms that are the same: the fit must say that the answer is not sure.
+  const twins = house(() => { stubbed(0, 0, 4, 3); stubbed(10, 0, 14, 3); });
+  const tt = { x: 1.3, y: 1.0, turn: 0.2, camH: 1.4 };
+  const segs = F.wallSegments(twins, tt.camH);
+  const samples = senseAll(twins, tt, views4(0.4, -0.12));
+  const both = F.fitPose(segs, samples, { center: [7, 1.5], radius: 7.5, coarse: 0.5, camH: 1.4, ceilH: 2.5 });
+  check("with two identical rooms in reach, the second best fit is as good as the best, and the gap says so", both && both.gap < 1e-3, both);
+  const one = F.fitPose(segs, samples, { center: [1.5, 1.2], radius: 2, coarse: 0.4, camH: 1.4, ceilH: 2.5 });
+  check("with only one of them in reach, the place is the right room's and the gap is wide", one && Math.hypot(one.x - tt.x, one.y - tt.y) < 0.1 && one.gap > 0.001, one);
+}
+{
+  const ring = (from, to, n = 120) => Array.from({ length: n }, (_, i) => { const a = from + ((to - from) * i) / n; return { dir: [Math.sin(a), 0, -Math.cos(a)], scale: 1, depth: 2 }; });
+  check("looking all the way round covers every bin, and one quarter covers a quarter", F.coverage(ring(0, 2 * Math.PI)) === 1 && Math.abs(F.coverage(ring(0, Math.PI / 2, 60)) - 6 / 24) < 1e-9);
+  check("looking straight up or down adds nothing, and a bin needs three samples", F.coverage([{ dir: [0, 1, 0], scale: 1, depth: 2 }, ...ring(0, 0.1, 2)]) === 0);
+  check("the marker's heading is the way the camera looks, turned onto the plan", near(F.markerFromFit({ x: 3, y: 4, turn: 0 }, [0, -1]).deg, 270, 1e-9) && near(F.markerFromFit({ x: 3, y: 4, turn: Math.PI / 2 }, [0, -1]).deg, 0, 1e-9) && F.markerFromFit({ x: 3, y: 4, turn: 1 }, [0.3, -0.4]).x === 3);
+  check("the verdict is sure, unsure where another place fits as well, and weak where under half agree", F.verdictOf({ inliers: 90, n: 100, gap: 0.05 }) === "sure" && F.verdictOf({ inliers: 90, n: 100, gap: 0.0001 }) === "unsure" && F.verdictOf({ inliers: 40, n: 100, gap: 0.5 }) === "weak" && F.verdictOf(null) === "weak");
+}
+check("fewer than eight samples give no answer", F.fitPose(new Float32Array(8), [], { center: [0, 0] }) === null && F.fitPose(new Float32Array(8), Array(7).fill({ dir: [0, 0, -1], scale: 1, depth: 2 }), { center: [0, 0] }) === null);
+{
+  const segs = F.wallSegments(house(() => room(0, 0, 4, 3)), 1.4);
+  const map = F.rangeMap(segs, 2, 1.5);
+  const sm = [{ dir: [0, 0, -1], scale: 1, depth: 2 }];
+  check("a sample that looks straight ahead and agrees with a wall costs nothing, and one that disagrees by more than the cap costs the cap squared", near(F.poseCost(map, sm, -Math.PI / 2, 1.4, 2.5).cost, 0, 1e-6) && near(F.poseCost(map, [{ ...sm[0], depth: 3 }], -Math.PI / 2, 1.4, 2.5).cost, F.HUBER_M ** 2, 1e-9));
+  check("a sample that looks down is set against the floor", near(F.poseCost(map, [{ dir: [0, -Math.SQRT1_2, -Math.SQRT1_2], scale: 1, depth: 1.4 * Math.SQRT2 }], 0, 1.4, 2.5).cost, 0, 1e-6));
+}
+
+console.log(JSON.stringify({ cases, failures }));

@@ -794,6 +794,7 @@ UI_ERROR_HELPERS: frozenset[str] = frozenset({
     "ar_walk",                                      # the AR walk page: the house over the camera, with its controls in the overlay (T0389)
     "ar_walk_house",                                # the 3D house taken out of Live Aboard's view once, for the AR walk (T0389)
     "ar_walk_record",                               # the recording of an AR walk: poses, clock and pins to the server (T0389)
+    "ar_walk_fit",                                  # the phone's place from the walls that its depth sensor sees (T0389)
     "live_aboard_export",                           # the 3D house as plain triangles, for a renderer other than Live Aboard's (T0389)
     "placed",                                     # how a spot was found, in words (the maps and lists, 2026-12-14)
     "held_objects",                                 # a big crowd's older strangers, asked for by Objects and Overview (#91)

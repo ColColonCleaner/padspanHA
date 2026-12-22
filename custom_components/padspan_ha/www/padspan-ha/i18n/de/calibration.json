@@ -612,5 +612,15 @@
 "The walk's {n} points were removed.": "Die {n} Punkte des Gangs wurden entfernt.",
 "Walk through the house to record it, then press Stop.": "Gehe durch das Haus, um es aufzunehmen, und tippe dann auf Stopp.",
 "Lock the house, then record.": "Fixiere das Haus und nimm dann auf.",
-"The walk saved {n} calibration points. They are on the Points list with the label \"[AR walk]\".": "Der Gang hat {n} Kalibrierpunkte gespeichert. Sie stehen in der Punkteliste mit der Bezeichnung \"[AR walk]\"."
+"The walk saved {n} calibration points. They are on the Points list with the label \"[AR walk]\".": "Der Gang hat {n} Kalibrierpunkte gespeichert. Sie stehen in der Punkteliste mit der Bezeichnung \"[AR walk]\".",
+"Find my place": "Meinen Standort finden",
+"Stop scan": "Suche beenden",
+"Scanning: {n} samples, {pc}% of the way round. Turn slowly on the spot.": "Suche: {n} Messpunkte, {pc} % der Runde. Drehe dich langsam auf der Stelle.",
+"Working out the place…": "Der Standort wird berechnet…",
+"The scan could not find a place. Try again from the middle of a room.": "Die Suche fand keinen Standort. Versuche es noch einmal aus der Mitte eines Raums.",
+"The place is found. Check that the walls lie on the real walls, then press Lock.": "Der Standort ist gefunden. Prüfe, ob die Wände auf den echten Wänden liegen, und tippe dann auf Fixieren.",
+"A place is found, but another place fits the walls about as well. Check the walls, and move the marker if they do not fit.": "Ein Standort ist gefunden, aber ein anderer Standort passt zu den Wänden fast genauso gut. Prüfe die Wände und verschiebe die Markierung, wenn sie nicht passen.",
+"The walls did not fit well. Move the marker by hand, or scan again from another place in the room.": "Die Wände passten schlecht. Verschiebe die Markierung von Hand oder suche noch einmal von einer anderen Stelle im Raum.",
+"The phone moved during the scan, so the place is less sure.": "Das Handy hat sich bei der Suche bewegt, darum ist der Standort weniger sicher.",
+"Turn slowly on the spot, all the way round, and the phone finds its place from the walls.": "Drehe dich langsam auf der Stelle einmal ganz herum, und das Handy findet seinen Standort an den Wänden."
 }

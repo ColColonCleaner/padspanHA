@@ -439,4 +439,84 @@ const texts = (root, re) => find(root, (n) => re.test(n.textContentValue)).map((
   await run7;
 }
 
+{
+  // ── the scan, on the page: the person turns on the spot, the depth map is read, and the marker goes where the walls say ──
+  const F = await import(pathToFileURL(join(WWW, "views", "ar_walk_fit.js")).href);
+  const tris = [];
+  const quad = (a, b, c, d) => tris.push(...a, ...b, ...c, ...a, ...c, ...d);
+  const wall = (x1, y1, x2, y2, z0 = 0, z1 = 2.5) => quad([x1, y1, z0], [x2, y2, z0], [x2, y2, z1], [x1, y1, z1]);
+  wall(0, 0, 6, 0); wall(6, 0, 6, 4); wall(6, 4, 0, 4); wall(0, 4, 0, 0); wall(2, 0, 2, 1.3); wall(4.5, 4, 4.5, 2.6);
+  quad([0, 0, 0], [6, 0, 0], [6, 4, 0], [0, 4, 0]); quad([0, 0, 2.5], [6, 0, 2.5], [6, 4, 2.5], [0, 4, 2.5]);
+  const pos = Float32Array.from(tris);
+  const scanHouse = { triangles: pos.length / 9, pos, col: new Float32Array(pos.length).fill(0.5), box: null };
+  const proj = new Float32Array(16); proj[0] = 1 / Math.tan(0.5) / (9 / 16); proj[5] = 1 / Math.tan(0.5); proj[10] = -1.001; proj[11] = -1;
+  const qmul = (a, b) => ({ w: a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z, x: a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y, y: a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x, z: a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w });
+  const yawQ = (yaw) => qmul({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) }, { x: Math.sin(-0.05), y: 0, z: 0, w: Math.cos(-0.05) });
+  const truth = { x: 3.1, y: 1.4, turn: 0.7 };
+  // The camera is at the AR frame's origin, 1.4 m up, and the AR frame is the house's turned by 0.7 and moved to (3.1, 1.4).
+  const turning = (yaw) => {
+    const q = yawQ(yaw), view = { projectionMatrix: proj, transform: { orientation: q, inverse: { matrix: new Float32Array(16) } } };
+    return {
+      getViewerPose: () => ({ emulatedPosition: false, views: [view], transform: { position: { x: 0, y: 1.4, z: 0 }, orientation: q } }),
+      getDepthInformation: () => ({ width: 160, height: 90, getDepthInMeters: (u, v) => {
+        const [sm] = F.samplesFrom({ projectionMatrix: proj, orientation: q }, [{ u, v, depth: 1 }]);
+        const c = Math.cos(truth.turn), s = Math.sin(truth.turn);
+        const t = W.rayHitTriangles([truth.x, truth.y, 1.4], [c * sm.dir[0] - s * sm.dir[2], s * sm.dir[0] + c * sm.dir[2], sm.dir[1]], pos);
+        return t === null ? 0 : t * sm.scale;
+      } }),
+    };
+  };
+
+  // The pure steps.
+  const w0 = { ...W.newWalk(MODEL, true, { x_m: 3, y_m: 1.5, floor_id: "down" }), house: scanHouse };
+  let sc = { samples: [], ...W.idleScan() };
+  const look = (yaw) => { const f = turning(yaw), vw = f.getViewerPose().views[0]; return W.SCAN_POINTS.map((q) => ({ u: q.u, v: q.v, depth: f.getDepthInformation(vw).getDepthInMeters(q.u, q.v) })); };
+  sc = W.scanAdd(sc, { projectionMatrix: proj, orientation: yawQ(0) }, look(0), [0, 1.4, 0], 1000);
+  check("one look adds its samples and keeps scanning", sc.state === "scanning" && sc.n > 5 && sc.cover < 0.3 && sc.moved === false, sc);
+  check("a look of a phone that moved far marks the scan as moved", W.scanAdd(sc, { projectionMatrix: proj, orientation: yawQ(0.2) }, look(0.2), [1.0, 1.4, 0], 1250).moved === true);
+  for (let i = 1; i < 60 && sc.state === "scanning"; i++) sc = W.scanAdd(sc, { projectionMatrix: proj, orientation: yawQ(i * 0.12) }, look(i * 0.12), [0, 1.4, 0], 1000 + i * 250);
+  check("turning all the way round ends the scan with the walls' samples", sc.state === "fitting" && sc.cover >= W.SCAN_DONE_COVER && sc.n >= W.SCAN_MIN_SAMPLES, [sc.state, sc.cover, sc.n]);
+  check("a scan that goes on past its time ends too", W.scanAdd({ samples: [], ...W.idleScan(), began: 0 }, { projectionMatrix: proj, orientation: yawQ(0) }, look(0), [0, 1.4, 0], W.SCAN_MAX_MS + 1).state === "fitting");
+  const fit = W.scanFit(W.onPose(w0, { ...pose(0, 1.4, 0), q: yawQ(sc.samples.length ? 6 * 0.12 : 0) }), sc, 4);
+  check("the fit of the finished scan is within 10 cm of the true place", fit && Math.hypot(fit.x - truth.x, fit.y - truth.y) < 0.1, fit);
+  check("a scan with no samples gives no fit, and the walk then says so", W.scanFit(w0, { samples: [] }) === null && W.scanApply(W.onPose(w0, pose(0, 1.4, 0)), { n: 0, cover: 0 }, null).scan.state === "failed");
+  const applied = W.scanApply(W.onPose(w0, pose(0, 1.4, 0)), sc, fit);
+  check("applying the fit puts the marker at the fitted place, no longer the estimate, and the scan is done", applied.scan.state === "done" && near([applied.marker.x, applied.marker.y], [fit.x, fit.y]) && applied.estimated === false && ["sure", "unsure", "weak"].includes(applied.scan.verdict), applied.scan);
+
+  // The whole session.
+  const log8 = {}, doc8 = fakeDoc({ makeGl: () => fakeGl(log8) });
+  const { run } = startWith(log8, doc8, { env: { depth: true, house: scanHouse, estimate: { x_m: 3.0, y_m: 1.6, floor_id: "down" } } });
+  await settle(log8);
+  const root8 = doc8.body.children[0];
+  const tick = (ms, yaw) => log8.next(ms, turning(yaw));
+  for (let i = 0; i < 100; i++) tick(300 * (i + 1), 0);                              // the camera tracks for a while
+  check("with depth on and the camera tracking, the scan can start", byText(root8, "Find my place") !== undefined && byText(root8, "Find my place").disabled === false && texts(root8, /Turn slowly on the spot, all the way round/).length === 1);
+  byText(root8, "Find my place").fire("click");
+  tick(31000, 0);
+  check("a press starts the scan, and the button turns into Stop scan", byText(root8, "Stop scan") !== undefined && texts(root8, /Scanning: \d+ samples/).length >= 1, texts(root8, /Scanning|scan/));
+  byText(root8, "Stop scan").fire("click");
+  check("a press while it runs stops it", byText(root8, "Find my place") !== undefined && texts(root8, /Scanning/).length === 0);
+  byText(root8, "Find my place").fire("click");
+  for (let i = 0; i < 80; i++) tick(32000 + i * 250, i * 0.12);
+  check("turning round, the scan reaches the way round and the overlay says it is working the place out", texts(root8, /Working out the place|The place is found|A place is found|did not fit/).length >= 1, texts(root8, /Scanning|place/));
+  await new Promise((r) => setTimeout(r, 150));
+  tick(60000, 79 * 0.12);
+  const found = texts(root8, /The place is found|A place is found|The walls did not fit/)[0] || "";
+  check("then the overlay gives the verdict", found.length > 0, texts(root8, /place|scan|Scan/));
+  const logText8 = texts(root8, /scan started/)[0] || "";
+  check("the log has the scan's fit", /scan fit x \d/.test(logText8), logText8);
+  byText(root8, "Exit AR").fire("click");
+  await run;
+}
+{
+  // Without depth there is no scan at all.
+  const log9 = {}, doc9 = fakeDoc({ makeGl: () => fakeGl(log9) });
+  const { run } = startWith(log9, doc9, {});
+  await settle(log9);
+  log9.next(300, frameAt(3.5, 1.5));
+  check("without depth the scan button and its text are hidden", byText(doc9.body.children[0], "Find my place").parent.style.display === "none");
+  byText(doc9.body.children[0], "Exit AR").fire("click");
+  await run;
+}
+
 console.log(JSON.stringify({ cases, failures }));

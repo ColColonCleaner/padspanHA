@@ -612,5 +612,15 @@
 "The walk's {n} points were removed.": "De {n} punten van de wandeling zijn verwijderd.",
 "Walk through the house to record it, then press Stop.": "Loop door het huis om het op te nemen en tik dan op Stop.",
 "Lock the house, then record.": "Zet het huis vast en neem dan op.",
-"The walk saved {n} calibration points. They are on the Points list with the label \"[AR walk]\".": "De wandeling heeft {n} kalibratiepunten opgeslagen. Ze staan in de puntenlijst met het label \"[AR walk]\"."
+"The walk saved {n} calibration points. They are on the Points list with the label \"[AR walk]\".": "De wandeling heeft {n} kalibratiepunten opgeslagen. Ze staan in de puntenlijst met het label \"[AR walk]\".",
+"Find my place": "Mijn plek vinden",
+"Stop scan": "Zoeken stoppen",
+"Scanning: {n} samples, {pc}% of the way round. Turn slowly on the spot.": "Zoeken: {n} metingen, {pc}% van de rondgang. Draai langzaam op je plek.",
+"Working out the place…": "De plek wordt berekend…",
+"The scan could not find a place. Try again from the middle of a room.": "Het zoeken vond geen plek. Probeer opnieuw vanuit het midden van een kamer.",
+"The place is found. Check that the walls lie on the real walls, then press Lock.": "De plek is gevonden. Controleer of de muren op de echte muren liggen en tik dan op Vastzetten.",
+"A place is found, but another place fits the walls about as well. Check the walls, and move the marker if they do not fit.": "Er is een plek gevonden, maar een andere plek past bijna even goed bij de muren. Controleer de muren en verschuif de markering als ze niet passen.",
+"The walls did not fit well. Move the marker by hand, or scan again from another place in the room.": "De muren pasten slecht. Verschuif de markering met de hand of zoek opnieuw vanaf een andere plek in de kamer.",
+"The phone moved during the scan, so the place is less sure.": "De telefoon bewoog tijdens het zoeken, dus de plek is minder zeker.",
+"Turn slowly on the spot, all the way round, and the phone finds its place from the walls.": "Draai langzaam op je plek helemaal rond, en de telefoon vindt zijn plek aan de muren."
 }
