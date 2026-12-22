@@ -29,7 +29,7 @@ export const STEADY_TURN_RAD = 0.07;     // ... and this turn (4 degrees), on th
 export const SURE_GAP = 0.005;           // the place is sure when each of those fits beats the next distinct place by at least this cost ...
 export const SURE_HIDDEN_SHARE = 0.08;   // ... and a wall hides at most this share of the hits from it
 export const SCAN_FAST_DEG_S = 45;      // a look while the phone turns faster than this is skipped: the depth map trails the pose
-export const SCAN_MAX_MS = 120000;      // the scan goes on until the place is sure, and gives up after this long
+export const SCAN_MAX_MS = 600000;      // the scan goes on until the person ends it, and ends by itself after this long (10 minutes)
 export const SCAN_MAX_SAMPLES = 32400;  // the scan keeps this many samples, 81 for each look: 400 looks. The voxel map keeps what older looks read
 
 /** What the overlay shows of a scan: {state: idle | scanning | fitting | done | failed, n, cover, verdict}. n counts every sample that the
@@ -37,7 +37,7 @@ export const SCAN_MAX_SAMPLES = 32400;  // the scan keeps this many samples, 81 
 export const idleScan = () => ({ state: "idle", n: 0, cover: 0, verdict: "" });
 
 /** Add what the depth sensor gave in one look: view {projectionMatrix, orientation}, points [{u, v, depth}], the camera's place
- *  [x, y, z] now. Returns the next scan, which ends (state "fitting") only on the time limit: the person or the live fit ends it. The scan's
+ *  [x, y, z] now. Returns the next scan, which ends (state "fitting") only on the time limit: the person ends it. The scan's
  *  samples, its voxel map and its list of looks are its own, added to in place, so that a look copies nothing. The list of looks holds
  *  what each look read as it came, for the scan's record: the time, the camera's turn and place, and the depth at each point of the grid. */
 export function scanAdd(scan, view, points, at, nowMs) {
@@ -128,8 +128,8 @@ export function fitStability(fits) {
   }
   const floors = new Set(last.map((f) => f.floorId));
   const steady = floors.size === 1 && spread <= STEADY_M && turnSpread <= STEADY_TURN_RAD;
-  // The scan goes on until the model lies on what it scanned with great confidence: the place is steady from fit to fit, and each of those
-  // fits has a margin over the next distinct place, and few points that a wall hides.
+  // The model lies on what the scan read with great confidence where the place is steady from fit to fit, and each of those fits has a
+  // margin over the next distinct place, and few points that a wall hides.
   const sure = steady && last.every((f) => f.gap >= SURE_GAP && f.hiddenShare <= SURE_HIDDEN_SHARE);
   return { steady, sure, fits: fits.length, spread, turnSpread };
 }
@@ -269,7 +269,9 @@ export function scanLive(w, scan, fit) {
  *  phone's offset, the planes, the walls of the house at the camera's height, the guess) and what it gave. Numbers are rounded. */
 export function scanRecord(w, scan, fit, planes, share = 1) {
   const r4 = (v) => Math.round(v * 10000) / 10000, r3 = (v) => Math.round(v * 1000) / 1000, r2 = (v) => Math.round(v * 100) / 100;
-  const liveFit = (f) => ({ x: r3(f.x), y: r3(f.y), turn: r4(f.turn), floor: f.floorId, gap: Number.isFinite(f.gap) ? r4(f.gap) : null, hidden_share: r3(f.hiddenShare) });
+  // Each background fit: its place, its turn, its margin, the share of its hits that a wall hides, and where the session gave them, the
+  // count of its hits, its time in the scan and how long it took.
+  const liveFit = (f) => ({ x: r3(f.x), y: r3(f.y), turn: r4(f.turn), floor: f.floorId, gap: Number.isFinite(f.gap) ? r4(f.gap) : null, hidden_share: r3(f.hiddenShare), ...(f.n === undefined ? {} : { n: f.n, t: r3(f.t), ms: f.ms }) });
   const zBase = typeof w.elev[w.floorId] === "number" ? w.elev[w.floorId] : 0;
   const camH = cameraHeight(w, scan), found = scan.floor || null;
   // The walls come from the cache that the fits filled, so that the record cuts the house again only where no fit did.
@@ -660,7 +662,7 @@ export function buildHud(doc, h) {
     scanText.textContent = sc.state === "scanning" ? (sc.stage === "walls"
       ? t("Floor found: the phone is {h} m above it. Now the walls: aim the square at them and move the phone slowly, sideways or in a gentle turn, and tilt it up to the ceiling once. Keep the square off mirrors, windows and shiny surfaces: the depth reads what they reflect.", { h: sc.floorHeight === null || sc.floorHeight === undefined ? "?" : sc.floorHeight.toFixed(2) })
         + " " + (sc.sure ? t("The place is sure: the walls fit it.") : sc.steady ? t("The place holds, but the match is weak: keep scanning slowly.") : sc.liveFits >= 2 ? t("The place still changes: keep scanning slowly.") : t("Working out the place as you scan…"))
-        + " " + t("The scan goes on until the place is sure. Press Done to end it early.")
+        + " " + t("The scan goes on, and the fit improves as you move through the house. Press Done when the house lies on the real walls.")
       : t("Scanning: {n} samples. First the floor: tilt the phone down so that the square is on the floor, and move it slowly sideways.", { n: sc.n }))
       + (sc.fast ? " " + t("The phone moves too fast: those readings are skipped.") : "")
       : sc.state === "fitting" ? t("Working out the place…")
@@ -875,8 +877,8 @@ export async function startArWalk(env) {
   const planeMap = new Map();                      // the vertical planes that the session has detected during the scan, by plane
   const showScan = () => { w = { ...w, scan: { state: scan.state, n: scan.n, cover: scan.cover, verdict: scan.verdict || "", fast: !!scan.fast, stage: scan.stage || "floor", floorHeight: scan.floor && scan.floor.confident ? scan.floor.height : null, steady: !!(scan.live && scan.live.steady), sure: !!(scan.live && scan.live.sure), liveFits: scan.live ? scan.live.fits : 0 } }; };
   // While the walls are scanned, a fit of what the scan has runs in the background every few seconds. When the last fits agree, the place is
-  // steady, which is the confidence that the walls in view decide it: the scan then ends by itself. A place that still moves from fit to
-  // fit says that the scan needs more of the room.
+  // steady, which is the confidence that the walls in view decide it, and the overlay says so. A place that still moves from fit to fit
+  // says that the scan needs more of the room. The scan and its fits go on until the person ends the scan.
   let liveBusy = false, liveFits = [], lastLiveAt = -1e9, liveRun = 0;
   const maybeLiveFit = (time) => {
     if (liveBusy || scan.state !== "scanning" || scan.stage !== "walls" || scan.n < SCAN_LIVE_MIN_SAMPLES || time - lastLiveAt < SCAN_LIVE_EVERY_MS) return;
@@ -886,20 +888,16 @@ export async function startArWalk(env) {
     scanFitAsync(wSnap, snap, [], pause).then((fit) => {
       liveBusy = false;
       if (done || run !== liveRun || scan.state !== "scanning") return;
-      if (fit) liveFits.push({ x: fit.x, y: fit.y, turn: fit.turn, floorId: fit.floorId, gap: fit.gap, hiddenShare: fit.n ? (fit.hidden || 0) / fit.n : 1 });
+      if (fit) liveFits.push({ x: fit.x, y: fit.y, turn: fit.turn, floorId: fit.floorId, gap: fit.gap, hiddenShare: fit.n ? (fit.hidden || 0) / fit.n : 1, n: fit.n, t: (time - (snap.began ?? time)) / 1000, ms: Date.now() - t0 });
       const live = fitStability(liveFits);
       // The latest fit is kept as the scan's best, and the house is placed at it now, so that the person sees it settle, and the end of the
       // scan has no fit left to make.
       scan = { ...scan, live, best: fit || scan.best, fits: liveFits.slice() };
       if (fit) w = scanLive(w, scan, fit);
       log(`live fit ${liveFits.length}: ${fit ? `x ${fit.x.toFixed(2)} y ${fit.y.toFixed(2)} turn ${((fit.turn * 180) / Math.PI).toFixed(0)}° gap ${Number.isFinite(fit.gap) ? fit.gap.toFixed(3) : "none"} hidden ${fit.hidden || 0}` : "none"}, ${live.sure ? "sure" : live.steady ? "steady, weak" : live.spread === null ? "too few" : `moves ${live.spread.toFixed(2)} m, ${((live.turnSpread * 180) / Math.PI).toFixed(0)}°`}, ${Date.now() - t0} ms`);
+      // The scan goes on when the place is sure: the fits go on as the person moves through the house, and the person ends the scan
+      // when the house lies on the real walls.
       showScan();
-      if (live.sure) {
-        log(`scan done: the place is sure, ${scan.n} samples`);
-        scan = { ...scanFinish(scan), cover: scan.cover, n: scan.n, live };
-        showScan();
-        if (scan.state === "fitting") startFit();
-      }
       hud.update(w);
     }).catch((e) => { liveBusy = false; log(`live fit threw: ${(e && e.message) || e}`); });
   };

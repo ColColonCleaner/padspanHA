@@ -615,5 +615,5 @@
 "Floor found: the phone is {h} m above it. Now the walls: aim the square at them and move the phone slowly, sideways or in a gentle turn, and tilt it up to the ceiling once. Keep the square off mirrors, windows and shiny surfaces: the depth reads what they reflect.": "Boden gefunden: Das Handy ist {h} m darüber. Jetzt die Wände: Richte das Quadrat auf sie und bewege das Handy langsam, seitlich oder in einer sanften Drehung, und neige es einmal nach oben zur Decke. Halte das Quadrat von Spiegeln, Fenstern und glänzenden Flächen fern: Die Tiefe misst, was sie spiegeln.",
 "The place is sure: the walls fit it.": "Der Standort ist sicher: Die Wände passen dazu.",
 "The place holds, but the match is weak: keep scanning slowly.": "Der Standort bleibt, aber die Übereinstimmung ist schwach: Suche langsam weiter.",
-"The scan goes on until the place is sure. Press Done to end it early.": "Die Suche läuft, bis der Standort sicher ist. Tippe auf Fertig, um sie früher zu beenden."
+"The scan goes on, and the fit improves as you move through the house. Press Done when the house lies on the real walls.": "Die Suche läuft weiter, und die Anpassung wird besser, während du dich durch das Haus bewegst. Tippe auf Fertig, wenn das Haus auf den echten Wänden liegt."
 }

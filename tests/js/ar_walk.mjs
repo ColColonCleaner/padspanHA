@@ -506,7 +506,7 @@ const scanThrough = async (log, root, t0 = 1000) => {
   check("the samples that the scan keeps are capped, the count of samples goes on, and the voxel map keeps what the older looks read", (() => { let s = { samples: [], ...W.idleScan() }; const pts = look(0); for (let i = 0; i < 520; i++) s = W.scanAdd(s, { projectionMatrix: proj, orientation: yawQ(0) }, pts, [0, 1.4, 0], 1000 + i * 90); return W.SCAN_MAX_SAMPLES === 32400 && s.samples.length <= W.SCAN_MAX_SAMPLES * 1.25 && s.samples.length >= W.SCAN_MAX_SAMPLES && s.n === 520 * pts.filter((p) => p.depth >= FITM.MIN_DEPTH_M && p.depth <= FITM.MAX_DEPTH_M).length && s.n > s.samples.length && s.vox.looks === 520 && s.looks.length === 520 && s.state === "scanning"; })());
   sc = W.scanFinish(sc);
   check("Done ends a scan that has samples, and cancels one that has under 8", sc.state === "fitting" && W.scanFinish({ samples: [1, 2, 3], ...W.idleScan(), state: "scanning" }).state === "idle");
-  check("a scan that goes on past its time ends too", W.scanAdd({ samples: [], ...W.idleScan(), began: 0 }, { projectionMatrix: proj, orientation: yawQ(0) }, look(0), [0, 1.4, 0], W.SCAN_MAX_MS + 1).state === "fitting");
+  check("a scan that goes on past its time ends too", W.scanAdd({ samples: [], ...W.idleScan(), began: 0 }, { projectionMatrix: proj, orientation: yawQ(0) }, look(0), [0, 1.4, 0], W.SCAN_MAX_MS + 1).state === "fitting" && W.SCAN_MAX_MS === 600000);
   const fit = W.scanFit(W.onPose(w0, { ...pose(0, 1.4, 0), q: yawQ(sc.samples.length ? 6 * 0.12 : 0) }), sc);
   check("the fit of the finished scan is within 10 cm of the true place", fit && Math.hypot(fit.x - truth.x, fit.y - truth.y) < 0.1, fit);
   check("a scan with no samples gives no fit, and the walk then says so", W.scanFit(w0, { samples: [] }) === null && W.scanApply(W.onPose(w0, pose(0, 1.4, 0)), { n: 0, cover: 0 }, null).scan.state === "failed");
@@ -538,6 +538,7 @@ const scanThrough = async (log, root, t0 = 1000) => {
   check("a record can be made with half the samples and half the looks, for one that is over the server's size limit", W.scanRecord(applied, { ...longScan, samples: manyLooks }, fit, [], 0.5).samples.length === 810 && W.scanRecord(applied, longScan, fit, [], 0.5).looks.length === 450 && W.RECORD_MAX_BYTES < 1000000);
   check("a record of the longest scan stays under the server's size limit", JSON.stringify(W.scanRecord(applied, { ...longScan, samples: manyLooks }, fit, [])).length < W.RECORD_MAX_BYTES, JSON.stringify(W.scanRecord(applied, { ...longScan, samples: manyLooks }, fit, [])).length);
   const rec0 = W.scanRecord(applied, { ...sc, fits: [{ x: 3.1, y: 1.4, turn: 0.7, floorId: "down", gap: 0.02, hiddenShare: 0.01 }] }, fit, []);
+  check("a background fit's record also holds the count of its hits, its time in the scan and how long it took, where the session gave them", JSON.stringify(W.scanRecord(applied, { ...sc, fits: [{ x: 3.1, y: 1.4, turn: 0.7, floorId: "down", gap: 0.02, hiddenShare: 0.01, n: 240, t: 12.3456, ms: 85 }] }, fit, []).live_fits) === JSON.stringify([{ x: 3.1, y: 1.4, turn: 0.7, floor: "down", gap: 0.02, hidden_share: 0.01, n: 240, t: 12.346, ms: 85 }]));
   check("the record holds the wall hits that the fit used, the voxel map's size, and each fit that ran while the scan went on", rec0.hits.length === FITM.voxelHits(sc.vox).length && rec0.hits.length > 50 && rec0.hits[0].length === 6 && rec0.voxels.count === sc.vox.vox.size && rec0.voxels.looks === 280 && rec0.voxels.size_m === FITM.VOXEL_M && JSON.stringify(rec0.live_fits) === JSON.stringify([{ x: 3.1, y: 1.4, turn: 0.7, floor: "down", gap: 0.02, hidden_share: 0.01 }]) && W.scanRecord(applied, { samples: [], start: [0, 1.4, 0] }, null, []).hits.length === 0, [rec0.hits.length, rec0.voxels, rec0.live_fits]);
   // The person may choose the room that the phone is in: only that room is searched.
   const inHall = W.scanFit(W.setRoom(w0, "Hall"), sc);
@@ -608,8 +609,8 @@ const scanThrough = async (log, root, t0 = 1000) => {
   await waitFit(root8);
   tick(40000, 40 * 0.06);
   check("Done fits what the scan has, sets the place, and shows the house, with no demand for a full turn", texts(root8, /The phone is placed and locked at the most likely place/).length === 1 && texts(root8, /saw only/).length === 0 && byText(root8, "Hide house") !== undefined && callsOf(log8, "drawArrays").length >= 2, texts(root8, /place|scan|Scan/));
-  // The scan that ends by itself: the floor first, then the walls, with a fit in the background every 3 seconds, until the place is sure.
-  // The first scan locked the walk, so the person places again first.
+  // The scan that fits as it goes: the floor first, then the walls, with a fit in the background every 3 seconds. It goes on when the
+  // place is sure, and the person ends it. The first scan locked the walk, so the person places again first.
   byText(root8, "Place again").fire("click");
   tick(40500, 40 * 0.06);
   check("Place again brings back the scan button, and hides the house", byText(root8, "Find my place") !== undefined && byText(root8, "Find my place").parent.style.display !== "none", texts(root8, /place|scan|Scan/));
@@ -617,10 +618,10 @@ const scanThrough = async (log, root, t0 = 1000) => {
   byText(root8, "Find my place").fire("click");
   let t8 = 41000;
   for (let i = 0; i < 60; i++) { t8 += 100; log8.next(t8, turning(i * 0.02, -0.9)); }
-  check("when the looks that tilt down agree on the floor, the overlay says that the floor is found, asks for the walls, and warns of mirrors", texts(root8, /Floor found: the phone is 1\.4\d m above it\. Now the walls: aim the square at them/).length === 1 && texts(root8, /Keep the square off mirrors, windows and shiny surfaces/).length === 1 && texts(root8, /The scan goes on until the place is sure\. Press Done to end it early\./).length === 1, texts(root8, /Floor|Scanning/));
+  check("when the looks that tilt down agree on the floor, the overlay says that the floor is found, asks for the walls, and warns of mirrors", texts(root8, /Floor found: the phone is 1\.4\d m above it\. Now the walls: aim the square at them/).length === 1 && texts(root8, /Keep the square off mirrors, windows and shiny surfaces/).length === 1 && texts(root8, /The scan goes on, and the fit improves as you move through the house\. Press Done when the house lies on the real walls\./).length === 1, texts(root8, /Floor|Scanning/));
   const drawsBefore = callsOf(log8, "drawArrays").length;
   let turns = 0, sawLive = false, sawStatus = "";
-  for (; turns < 1000 && texts(root8, /placed and locked/).length === 0; turns++) {
+  for (; turns < 1000 && texts(root8, /The place is sure: the walls fit it\./).length === 0; turns++) {
     t8 += 90; tick(t8, turns * 0.04);
     if (turns % 12 === 11) {
       await new Promise((r) => setTimeout(r, 15));
@@ -630,12 +631,17 @@ const scanThrough = async (log, root, t0 = 1000) => {
       }
     }
   }
-  check("the scan ends by itself when the last three fits agree and each is sure: the place is locked with no press of Done", texts(root8, /The phone is placed and locked at the most likely place/).length === 1 && turns < 1000, [turns, texts(root8, /place|Scanning|Floor/)]);
-  check("while the scan still ran, the house showed at the latest fit, and the overlay said how the place stood", sawLive === true && sawStatus.length >= 1, [sawLive, sawStatus]);
+  check("when the last three fits agree and each is sure, the overlay says that the place is sure", texts(root8, /The place is sure: the walls fit it\./).length === 1 && turns < 1000, [turns, texts(root8, /place|Scanning|Floor/)]);
+  check("while the scan ran, the house showed at the latest fit, and the overlay said how the place stood", sawLive === true && sawStatus.length >= 1, [sawLive, sawStatus]);
+  // The scan does not end by itself: it goes on for 12 more seconds, with more fits, until the person presses Done.
+  for (let i = 0; i < 130; i++) { turns += 1; t8 += 90; tick(t8, turns * 0.04); if (i % 12 === 11) await new Promise((r) => setTimeout(r, 15)); }
+  check("a sure place does not end the scan: it goes on, nothing is locked, and Done still shows", texts(root8, /placed and locked/).length === 0 && texts(root8, /Now the walls/).length === 1 && byText(root8, "Done").style.display === "" && byText(root8, "Place again").style.display === "none" && aim8.style.display === "");
+  byText(root8, "Done").fire("click");
+  check("Done locks the latest fit in the same moment, with no fit of its own", texts(root8, /The phone is placed and locked at the most likely place/).length === 1 && texts(root8, /Working out the place…/).length === 0, texts(root8, /place|Scanning|Floor/));
   tick(t8 + 500, turns * 0.04);
   check("the fit locks the walk: the label reads Place again, and the scan's buttons and the aim square are gone", byText(root8, "Place again") !== undefined && byText(root8, "Lock") === undefined && byText(root8, "Find my place").parent.style.display === "none" && aim8.style.display === "none");
   const logText8 = texts(root8, /scan done: the latest fit/)[0] || "";
-  check("the log has each background fit and the end of the scan, and the end ran no fit of its own", /live fit \d+: x [\d.-]+ y [\d.-]+ turn \d+° gap/.test(logText8) && /scan done: the place is sure, \d+ samples/.test(logText8) && /scan done: the latest fit is the place, x/.test(logText8) && !/scan done: the place is sure[\s\S]*scan fit by/.test(logText8), logText8);
+  check("the log has each background fit and the end of the scan by hand, and the end ran no fit of its own", /live fit \d+: x [\d.-]+ y [\d.-]+ turn \d+° gap/.test(logText8) && /scan done by hand: \d+ samples/.test(logText8) && /scan done: the latest fit is the place, x/.test(logText8) && !/scan done by hand[\s\S]*scan fit by/.test(logText8) && !/the place is sure, \d+ samples/.test(logText8), logText8);
   check("the place that the scan locked is within 15 cm and 3 degrees of the true one", (() => { const m = /the latest fit is the place, x ([\d.-]+) y ([\d.-]+) turn (\d+)°/.exec(logText8); return !!m && Math.hypot(Number(m[1]) - truth.x, Number(m[2]) - truth.y) < 0.15 && Math.abs(Number(m[3]) - (truth.turn * 180) / Math.PI) <= 3; })(), logText8);
   byText(root8, "Details").fire("click");
   tick(t8 + 800, turns * 0.04);
