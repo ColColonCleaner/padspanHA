@@ -538,8 +538,22 @@ const scanThrough = async (log, root, t0 = 1000) => {
   check("a record can be made with half the samples and half the looks, for one that is over the server's size limit", W.scanRecord(applied, { ...longScan, samples: manyLooks }, fit, [], 0.5).samples.length === 810 && W.scanRecord(applied, longScan, fit, [], 0.5).looks.length === 450 && W.RECORD_MAX_BYTES < 1000000);
   check("a record of the longest scan stays under the server's size limit", JSON.stringify(W.scanRecord(applied, { ...longScan, samples: manyLooks }, fit, [])).length < W.RECORD_MAX_BYTES, JSON.stringify(W.scanRecord(applied, { ...longScan, samples: manyLooks }, fit, [])).length);
   const rec0 = W.scanRecord(applied, { ...sc, fits: [{ x: 3.1, y: 1.4, turn: 0.7, floorId: "down", gap: 0.02, hiddenShare: 0.01 }] }, fit, []);
+  // What a scan costs on the phone: the work of each look, the time between frames, and the page's memory.
+  const pf = W.perfNew();
+  for (const ms of [1, 2, 3, 4, 100]) W.perfAdd(pf, "look", ms);
+  for (const ms of [33, 34, 33, 120, 33, NaN, -1]) W.perfAdd(pf, "frame", ms);
+  W.perfHeap(pf, 80 * 1048576); W.perfHeap(pf, 95 * 1048576); W.perfHeap(pf, 90 * 1048576); W.perfHeap(pf, 0); W.perfHeap(pf, undefined);
+  const ps = W.perfSummary(pf);
+  check("the scan's cost gives the count, the median, the 95th percentile and the largest of the looks and of the frames, the slow frames, and the memory's first, largest and last value", JSON.stringify(ps) === JSON.stringify({ look_ms: { n: 5, median: 3, p95: 100, max: 100 }, frame_ms: { n: 5, median: 33, p95: 120, max: 120 }, slow_frames: 1, heap_mb: { start: 80, max: 95, end: 90 } }), ps);
+  check("a scan with no look and a browser that gives no memory have no numbers there", JSON.stringify(W.perfSummary(W.perfNew())) === JSON.stringify({ look_ms: null, frame_ms: null, slow_frames: 0, heap_mb: null }));
+  check("the cost keeps the newest 600 times for its median, and counts every one", (() => { const p = W.perfNew(); for (let i = 0; i < 700; i++) W.perfAdd(p, "look", i < 100 ? 50 : 1); const s = W.perfSummary(p); return W.PERF_KEEP === 600 && p.look.length === 600 && s.look_ms.n === 700 && s.look_ms.median === 1 && s.look_ms.max === 50; })());
+  const recCost = W.scanRecord(applied, { ...sc, ended: "cancelled", perf: ps }, null, []);
+  check("the record holds how the scan ended and what it cost, and a cancelled scan's record has no fit", recCost.ended === "cancelled" && recCost.fit === null && recCost.perf.look_ms.median === 3 && recCost.perf.heap_mb.max === 95 && recCost.looks.length === 280, [recCost.ended, recCost.perf]);
+  // The wall band counts from the floor that the scan found. The test's hits lie 1.0 m to 1.4 m over the session's floor, so a found
+  // floor 1 m higher puts them under the band, and no hit is left.
+  check("the fit's wall hits count their band from the found floor, and the record's hits do too", (() => { const high = { ...sc, floor: { confident: true, y: 1.0, height: 0.4, looks: 20, spread: 0.01, extent: 1 } }; const a = FITM.voxelHits(sc.vox).length, b = FITM.voxelHits(sc.vox, 1.0).length, r = W.scanRecord(applied, high, fit, []); return a > 50 && b === 0 && r.hits.length === 0 && W.scanRecord(applied, sc, fit, []).hits.length === a && W.scanFit(w0, high) === null; })());
   check("a background fit's record also holds the count of its hits, its time in the scan and how long it took, where the session gave them", JSON.stringify(W.scanRecord(applied, { ...sc, fits: [{ x: 3.1, y: 1.4, turn: 0.7, floorId: "down", gap: 0.02, hiddenShare: 0.01, n: 240, t: 12.3456, ms: 85 }] }, fit, []).live_fits) === JSON.stringify([{ x: 3.1, y: 1.4, turn: 0.7, floor: "down", gap: 0.02, hidden_share: 0.01, n: 240, t: 12.346, ms: 85 }]));
-  check("the record holds the wall hits that the fit used, the voxel map's size, and each fit that ran while the scan went on", rec0.hits.length === FITM.voxelHits(sc.vox).length && rec0.hits.length > 50 && rec0.hits[0].length === 6 && rec0.voxels.count === sc.vox.vox.size && rec0.voxels.looks === 280 && rec0.voxels.size_m === FITM.VOXEL_M && JSON.stringify(rec0.live_fits) === JSON.stringify([{ x: 3.1, y: 1.4, turn: 0.7, floor: "down", gap: 0.02, hidden_share: 0.01 }]) && W.scanRecord(applied, { samples: [], start: [0, 1.4, 0] }, null, []).hits.length === 0, [rec0.hits.length, rec0.voxels, rec0.live_fits]);
+  check("the record holds the wall hits that the fit used, the voxel map's size, and each fit that ran while the scan went on", rec0.hits.length === FITM.voxelHits(sc.vox).length && rec0.hits.length > 50 && rec0.hits[0].length === 6 && rec0.voxels.count === sc.vox.vox.size && rec0.voxels.read === sc.vox.read.length && rec0.voxels.looks === sc.vox.looks && rec0.voxels.looks > 250 && rec0.voxels.size_m === FITM.VOXEL_M && rec0.ended === "done" && rec0.perf === null && JSON.stringify(rec0.live_fits) === JSON.stringify([{ x: 3.1, y: 1.4, turn: 0.7, floor: "down", gap: 0.02, hidden_share: 0.01 }]) && W.scanRecord(applied, { samples: [], start: [0, 1.4, 0] }, null, []).hits.length === 0, [rec0.hits.length, rec0.voxels, rec0.live_fits]);
   // The person may choose the room that the phone is in: only that room is searched.
   const inHall = W.scanFit(W.setRoom(w0, "Hall"), sc);
   check("with the room chosen, only that room is searched, and the place is in it", inHall && inHall.floorId === "down" && Math.hypot(inHall.x - truth.x, inHall.y - truth.y) < 0.15 && inHall.x >= -0.3 && inHall.x <= 4.3 && inHall.y >= -0.3 && inHall.y <= 3.3, inHall);
@@ -624,14 +638,15 @@ const scanThrough = async (log, root, t0 = 1000) => {
   for (; turns < 1000 && texts(root8, /The place is sure: the walls fit it\./).length === 0; turns++) {
     t8 += 90; tick(t8, turns * 0.04);
     if (turns % 12 === 11) {
-      await new Promise((r) => setTimeout(r, 15));
+      // A background fit works in slices between the frames, so the test gives it time after each second of the scan.
+      await new Promise((r) => setTimeout(r, 60));
       if (texts(root8, /Now the walls/).length) {
         sawLive = sawLive || callsOf(log8, "drawArrays").slice(drawsBefore).some((c) => c[1] === "TRIANGLES");
         sawStatus += texts(root8, /The place still changes|The place holds, but the match is weak|The place is sure/).length ? "s" : "";
       }
     }
   }
-  check("when the last three fits agree and each is sure, the overlay says that the place is sure", texts(root8, /The place is sure: the walls fit it\./).length === 1 && turns < 1000, [turns, texts(root8, /place|Scanning|Floor/)]);
+  check("when the last three fits agree and each is sure, the overlay says that the place is sure", texts(root8, /The place is sure: the walls fit it\./).length === 1 && turns < 1000, [turns, texts(root8, /live fit/)]);
   check("while the scan ran, the house showed at the latest fit, and the overlay said how the place stood", sawLive === true && sawStatus.length >= 1, [sawLive, sawStatus]);
   // The scan does not end by itself: it goes on for 12 more seconds, with more fits, until the person presses Done.
   for (let i = 0; i < 130; i++) { turns += 1; t8 += 90; tick(t8, turns * 0.04); if (i % 12 === 11) await new Promise((r) => setTimeout(r, 15)); }
@@ -679,12 +694,27 @@ const scanThrough = async (log, root, t0 = 1000) => {
   const stepFrame = (ms, yaw) => { const f = turning(yaw); log10.next(ms, withPlanes(f)); };
   for (let i = 0; i < 100; i++) stepFrame(300 * (i + 1), 0);
   byText(root10, "Details").fire("click");
+  // A scan that the person cancels sends its record too, so that a scan with no good place can be replayed.
   byText(root10, "Find my place").fire("click");
-  for (let i = 0; i < 280; i++) stepFrame(31000 + i * 90, i * 0.04);
+  for (let i = 0; i < 30; i++) stepFrame(31000 + i * 90, i * 0.04);
+  check("with the details on, a running scan shows what it costs: the work of a look, the time between frames and the memory", texts(root10, /look [\d.]+ ms, frame [\d.]+ ms, memory \? MB/).length === 1, texts(root10, /Hz/));
+  byText(root10, "Cancel").fire("click");
+  for (let i = 0; i < 80 && !sent10.some((m) => m.type === "padspan_ha/walk_scan_log"); i++) await new Promise((r) => setTimeout(r, 25));
+  const cancelled = sent10.find((m) => m.type === "padspan_ha/walk_scan_log");
+  check("a cancelled scan with at least 20 looks sends its record, marked as cancelled, with no fit and with what the scan cost", !!cancelled && cancelled.record.ended === "cancelled" && cancelled.record.fit === null && cancelled.record.looks.length >= 20 && !!cancelled.record.perf && cancelled.record.perf.look_ms.n >= 20 && cancelled.record.perf.frame_ms.n >= 20 && cancelled.record.perf.frame_ms.median === 90 && cancelled.record.perf.heap_mb === null, cancelled && [cancelled.record.ended, cancelled.record.perf]);
+  check("the log says what the cancelled scan cost", /scan cost: look median [\d.]+ ms, 95% [\d.]+ ms, most [\d.]+ ms over \d+ looks, frame median 90 ms, 29 of 29 frames over 50 ms, memory not given by the browser, \d+ voxels/.test(texts(root10, /scan cost/)[0] || ""), texts(root10, /scan cost/)[0]);
+  sent10.length = 0;
+  byText(root10, "Find my place").fire("click");
+  for (let i = 0; i < 4; i++) stepFrame(35000 + i * 90, 0);
+  byText(root10, "Cancel").fire("click");
+  await new Promise((r) => setTimeout(r, 700));
+  check("a scan that is cancelled after a few looks sends no record", sent10.length === 0);
+  byText(root10, "Find my place").fire("click");
+  for (let i = 0; i < 280; i++) stepFrame(41000 + i * 90, i * 0.04);
   byText(root10, "Done").fire("click");
   await waitFit(root10);
-  stepFrame(60000, 279 * 0.04);
-  const lg = texts(root10, /scan started/)[0] || "";
+  stepFrame(70000, 279 * 0.04);
+  const lg = texts(root10, /scan saved: start/)[0] || "";
   check("with planes detected, the whole floor is searched by depth, and the planes are kept for the record", /scan fit by depth x [\d.-]+ y [\d.-]+ turn \d+° floor down/.test(lg) && /scan saved: start .* 6 planes/.test(lg), lg);
   check("and the place that the search gives is within 15 cm of the true one", (() => { const m = /scan fit by depth x ([\d.-]+) y ([\d.-]+)/.exec(lg); return !!m && Math.hypot(Number(m[1]) - T.x, Number(m[2]) - T.y) < 0.15; })(), lg);
   // The record goes to the server a moment after the scan ends, apart from the end's own work.

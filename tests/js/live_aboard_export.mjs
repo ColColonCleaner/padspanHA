@@ -59,6 +59,12 @@ out = X.collectTriangles(THREE, [hidden, parentHidden, glass, noMat, sprite]);
 check("a hidden mesh, a hidden parent, glass, an invisible material and a sprite give nothing", out.triangles === 0 && out.box === null && out.skipped.glass === 1 && out.skipped.hidden === 1, out);
 out = X.collectTriangles(THREE, [tinted]);
 check("a half see-through material is kept", out.triangles === 12);
+// The soft shadow under a piece of furniture: a black plane at an opacity of 0.42 whose round, soft shape comes from its picture. As
+// plain triangles it is a black box on the floor, so it is left out. A solid material with a picture keeps its triangles.
+const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat(0x000000, { transparent: true, opacity: 0.42, map: new THREE.Texture() }));
+const pictured = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat(0xffffff, { map: new THREE.Texture() }));
+out = X.collectTriangles(THREE, [shadow, pictured]);
+check("a see-through plane whose shape comes from its picture is left out, and a solid plane with a picture is kept", out.triangles === 2 && out.skipped.pictured === 1 && out.col[0] > 0.3, [out.triangles, out.skipped]);
 
 // Indexed and non-indexed geometry, and vertex colours.
 const g3 = new THREE.BufferGeometry();

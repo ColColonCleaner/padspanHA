@@ -31,6 +31,7 @@ export const SURE_HIDDEN_SHARE = 0.08;   // ... and a wall hides at most this sh
 export const SCAN_FAST_DEG_S = 45;      // a look while the phone turns faster than this is skipped: the depth map trails the pose
 export const SCAN_MAX_MS = 600000;      // the scan goes on until the person ends it, and ends by itself after this long (10 minutes)
 export const SCAN_MAX_SAMPLES = 32400;  // the scan keeps this many samples, 81 for each look: 400 looks. The voxel map keeps what older looks read
+export const SCAN_CANCEL_RECORD_LOOKS = 20; // a cancelled scan with at least this many looks sends its record
 
 /** What the overlay shows of a scan: {state: idle | scanning | fitting | done | failed, n, cover, verdict}. n counts every sample that the
  *  scan read. The phone's own motion is not a fault: the depth comes from it, and each sample keeps the place where the phone stood. */
@@ -198,8 +199,11 @@ export function* scanFitSteps(w, scan, planes = null) {
   const chosen = w.room && isPoly(w.rooms[w.room]) ? w.rooms[w.room] : null;
   const floors = (w.floors && w.floors.length ? w.floors : [{ id: w.floorId, base: typeof w.elev[w.floorId] === "number" ? w.elev[w.floorId] : 0 }]).filter((f) => !chosen || f.id === chosen.floor_id);
   const samples = scan.samples;
-  // The wall hits come from the scan's voxel map, a cell for each place that stands, so that the fit has nothing to prepare.
-  const hits = scan.vox ? FIT.voxelHits(scan.vox) : undefined;
+  // The wall hits come from the scan's voxel map, a cell for each place that stands, so that the fit has nothing to prepare. The wall
+  // band counts from the floor that the scan found, so that a reading of the ceiling is no wall hit.
+  const hits = scan.vox ? FIT.voxelHits(scan.vox, floorLevel(w, scan)) : undefined;
+  // The free space that the rays crossed: the house must lie where none of its walls stands in it.
+  const free = scan.vox ? FIT.voxelFree(scan.vox, floorLevel(w, scan)) : null;
   const outlinesOf = (f) => (chosen ? [chosen.points_m] : Object.values(w.rooms || {}).filter((g) => isPoly(g) && g.floor_id === f.id).map((g) => g.points_m));
   const insideOf = (outlines) => (x, y) => outlines.some((P) => MARGIN_STEPS.some(([dx, dy]) => GEOM.inPoly(x + dx, y + dy, P)));
   let best = null;
@@ -211,7 +215,7 @@ export function* scanFitSteps(w, scan, planes = null) {
     const b = FIT.boxOf(outlines.flat(2)), box = [b[0] - ROOM_MARGIN_M, b[1] - ROOM_MARGIN_M, b[2] + ROOM_MARGIN_M, b[3] + ROOM_MARGIN_M];
     // PadSpan's estimate prices the distance only where the person chose no room.
     const est = !chosen && w.estimate && w.estimate.floorId === f.id ? [w.estimate.x, w.estimate.y] : null;
-    const byDepth = yield* FIT.fitPoseSteps(segs, samples, { center: est || [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2], box, inside: insideOf(outlines), hits, df: geo.df, index: geo.index, consensus: true, prior: est ? ESTIMATE_PRIOR_PER_M2 : 0, coarse: 0.5, camH, ceilH: BAND_ABOVE_M });
+    const byDepth = yield* FIT.fitPoseSteps(segs, samples, { center: est || [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2], box, inside: insideOf(outlines), hits, free, df: geo.df, index: geo.index, consensus: true, prior: est ? ESTIMATE_PRIOR_PER_M2 : 0, coarse: 0.5, camH, ceilH: BAND_ABOVE_M });
     if (!byDepth) continue;
     // The ceiling that the sensor read tells the floors apart: its height over the phone's floor against the house's ceiling over the fit.
     const zBase = typeof f.base === "number" ? f.base : 0, gap = ceilingGap(w, zBase, byDepth, scan, camH);
@@ -287,13 +291,50 @@ export function scanRecord(w, scan, fit, planes, share = 1) {
     looks: FIT.evenPick(scan.looks || [], Math.round(RECORD_MAX_LOOKS * share)).map((l) => [r3(l.t), ...l.q.map(r4), ...l.off.map(r3), ...l.d.map((v) => (v > 0 ? r2(v) : 0))]),
     // The wall hits that the fit used, from the voxel map of the whole scan (x, z, ray x, ray z, camera x, camera z, each less the
     // scan's first place), the map's size, and each fit that ran while the scan went on.
-    hits: scan.vox ? FIT.voxelHits(scan.vox).map((h) => h.slice(0, 6).map(r3)) : [],
-    voxels: scan.vox ? { count: scan.vox.vox.size, looks: scan.vox.looks, size_m: FIT.VOXEL_M } : null,
+    hits: scan.vox ? FIT.voxelHits(scan.vox, floorLevel(w, scan)).map((h) => h.slice(0, 6).map(r3)) : [],
+    voxels: scan.vox ? { count: scan.vox.vox.size, read: scan.vox.read.length, looks: scan.vox.looks, size_m: FIT.VOXEL_M } : null,
+    // How the scan ended (done, cancelled or time), and what it cost on the phone (perfSummary).
+    ended: scan.ended || "done", perf: scan.perf || null,
     live_fits: (scan.fits || []).map(liveFit),
     planes: (planes || []).map((p) => ({ a: p.a.map(r4), b: p.b.map(r4), len: r4(p.len), angle: r4(p.angle), y0: r4(p.y0), y1: r4(p.y1) })),
     segs,
-    fit: fit ? { x: r4(fit.x), y: r4(fit.y), turn: r4(fit.turn), cost: r4(fit.cost), inliers: fit.inliers, n: fit.n, gap: Number.isFinite(fit.gap) ? r4(fit.gap) : null, method: fit.method, planes: fit.planes || 0 } : null,
+    fit: fit ? { x: r4(fit.x), y: r4(fit.y), turn: r4(fit.turn), cost: r4(fit.cost), inliers: fit.inliers, n: fit.n, gap: Number.isFinite(fit.gap) ? r4(fit.gap) : null, method: fit.method, planes: fit.planes || 0, hidden: fit.hidden || 0, blocked: fit.blocked || 0, free: fit.free || 0 } : null,
   };
+}
+
+// ── what a scan costs on the phone ──
+// The scan keeps the time that each look took (the depth reads, the voxel map and the drawing's data), the time between frames, and the
+// page's memory where the browser gives it, so that the record says whether the phone can carry more rays or more voxels.
+export const PERF_KEEP = 600;            // the newest this many looks and frames give the median and the 95th percentile
+export const PERF_SLOW_FRAME_MS = 50;    // a frame that comes later than this after the one before is a slow frame
+
+export function perfNew() { return { look: [], frame: [], looks: 0, frames: 0, slow: 0, lookMax: 0, frameMax: 0, heap: null }; }
+
+/** Adds one time in milliseconds: kind "look" for the work of one look, "frame" for the time since the frame before. */
+export function perfAdd(perf, kind, ms) {
+  if (!(ms >= 0)) return perf;
+  const a = perf[kind];
+  a.push(ms);
+  if (a.length > PERF_KEEP) a.shift();
+  if (kind === "look") { perf.looks += 1; perf.lookMax = Math.max(perf.lookMax, ms); } else { perf.frames += 1; perf.frameMax = Math.max(perf.frameMax, ms); if (ms > PERF_SLOW_FRAME_MS) perf.slow += 1; }
+  return perf;
+}
+
+/** Notes the page's memory in use, in bytes: the first value, the largest and the last are kept. A browser that gives none adds nothing. */
+export function perfHeap(perf, bytes) {
+  if (!(bytes > 0)) return perf;
+  const mb = bytes / 1048576;
+  perf.heap = perf.heap ? { start: perf.heap.start, max: Math.max(perf.heap.max, mb), end: mb } : { start: mb, max: mb, end: mb };
+  return perf;
+}
+
+/** The cost as numbers for the log and the record: for looks and frames the count, the median, the 95th percentile and the largest, in
+ *  milliseconds, the count of slow frames, and the memory in megabytes, or null where nothing was measured. */
+export function perfSummary(perf) {
+  const r1 = (v) => Math.round(v * 10) / 10;
+  const of = (a, n, max) => { if (!a.length) return null; const s = a.slice().sort((x, y) => x - y); return { n, median: r1(s[Math.floor(s.length / 2)]), p95: r1(s[Math.min(s.length - 1, Math.floor(s.length * 0.95))]), max: r1(max) }; };
+  return { look_ms: of(perf.look, perf.looks, perf.lookMax), frame_ms: of(perf.frame, perf.frames, perf.frameMax), slow_frames: perf.slow,
+    heap_mb: perf.heap ? { start: r1(perf.heap.start), max: r1(perf.heap.max), end: r1(perf.heap.end) } : null };
 }
 
 /** The house is shown or hidden. It starts hidden, so that the screen shows the camera and the controls, and the house shows once a
@@ -635,6 +676,9 @@ export function buildHud(doc, h) {
     track.textContent = TRACK_TEXT[w.tracking]() + (hr ? "  ·  " + t("x {x} m, y {y} m, height {z} m", { x: hr[0].toFixed(2), y: hr[1].toFixed(2), z: hr[2].toFixed(2) }) : "");
     // Only what matters for the step shows. The frame rate, the log and the wall ahead are details, shown when the person asks.
     if (w.debug) track.textContent += "  ·  " + t("{n} Hz", { n: (w.hz || 0).toFixed(0) });
+    // With the details on, a running scan shows what it costs: the work of one look, the time between frames, and the page's memory.
+    const cost = w.debug && w.scan && w.scan.state === "scanning" ? w.perf : null;
+    if (cost && cost.look_ms && cost.frame_ms) track.textContent += "  ·  " + t("look {l} ms, frame {f} ms, memory {m} MB", { l: cost.look_ms.median, f: cost.frame_ms.median, m: cost.heap_mb ? cost.heap_mb.end.toFixed(0) : "?" });
     fault.textContent = w.fault ? t("Fault: {why}", { why: w.fault }) : "";
     logBox.style.display = w.debug ? "" : "none";
     logBox.textContent = w.debug ? [w.beat || "", ...(w.log || [])].filter(Boolean).join("\n") : "";
@@ -874,6 +918,15 @@ export async function startArWalk(env) {
   // The scan: while it runs, each depth read of the step adds its samples. When it has the way round, the fit runs after a short
   // pause (so that the overlay shows that it works), and the house is placed where the walls say the phone is.
   let scan = { samples: [], ...idleScan() };
+  let perf = perfNew();                            // what the running scan costs: the time of each look, the time between frames, the memory
+  const later = env.win.setTimeout ? env.win.setTimeout.bind(env.win) : setTimeout;
+  const clockMs = () => (env.win.performance && env.win.performance.now ? env.win.performance.now() : Date.now());
+  // The scan as it ends, with how it ended and what it cost, for its record and the log.
+  const scanEnded = (how) => {
+    const cost = perfSummary(perf), l = cost.look_ms, f = cost.frame_ms, h = cost.heap_mb;
+    log(`scan cost: ${l ? `look median ${l.median} ms, 95% ${l.p95} ms, most ${l.max} ms over ${l.n} looks` : "no look"}${f ? `, frame median ${f.median} ms, ${cost.slow_frames} of ${f.n} frames over ${PERF_SLOW_FRAME_MS} ms` : ""}${h ? `, memory ${h.start} to ${h.end} MB, most ${h.max} MB` : ", memory not given by the browser"}${scan.vox ? `, ${scan.vox.vox.size} voxels` : ""}`);
+    return { ...scan, ended: how, perf: cost };
+  };
   const planeMap = new Map();                      // the vertical planes that the session has detected during the scan, by plane
   const showScan = () => { w = { ...w, scan: { state: scan.state, n: scan.n, cover: scan.cover, verdict: scan.verdict || "", fast: !!scan.fast, stage: scan.stage || "floor", floorHeight: scan.floor && scan.floor.confident ? scan.floor.height : null, steady: !!(scan.live && scan.live.steady), sure: !!(scan.live && scan.live.sure), liveFits: scan.live ? scan.live.fits : 0 } }; };
   // While the walls are scanned, a fit of what the scan has runs in the background every few seconds. When the last fits agree, the place is
@@ -883,7 +936,7 @@ export async function startArWalk(env) {
   const maybeLiveFit = (time) => {
     if (liveBusy || scan.state !== "scanning" || scan.stage !== "walls" || scan.n < SCAN_LIVE_MIN_SAMPLES || time - lastLiveAt < SCAN_LIVE_EVERY_MS) return;
     liveBusy = true; lastLiveAt = time;
-    const run = liveRun, snap = { ...scan, floor: scan.floor }, wSnap = w, later = env.win.setTimeout ? env.win.setTimeout.bind(env.win) : setTimeout, pause = () => new Promise((resolve) => later(resolve, 0));
+    const run = liveRun, snap = { ...scan, floor: scan.floor }, wSnap = w, pause = () => new Promise((resolve) => later(resolve, 0));
     const t0 = Date.now();
     scanFitAsync(wSnap, snap, [], pause).then((fit) => {
       liveBusy = false;
@@ -903,7 +956,7 @@ export async function startArWalk(env) {
   };
   // The scan's record goes to the server a moment after the scan ends, so that a scan that placed the house wrong can be replayed there.
   // It is best effort, and it is made apart from the end of the scan, whose frames it must not stall.
-  const sendRecord = (saved, fit, planesSaved, later) => {
+  const sendRecord = (saved, fit, planesSaved) => {
     if (!env.callWS) return;
     later(() => {
       try {
@@ -914,17 +967,16 @@ export async function startArWalk(env) {
       } catch (_e) { /* no record */ }
     }, 600);
   };
-  const startFit = () => {
-    const later = env.win.setTimeout ? env.win.setTimeout.bind(env.win) : setTimeout;
+  const startFit = (how = "done") => {
     const pause = () => new Promise((resolve) => later(resolve, 0));
     // The scan has a best fit: the live fits made it while the scan ran. It becomes the locked alignment at once, with no math at the
     // end of the scan, and no pause of the frames that could cost the tracking.
     if (scan.best) {
-      const saved = scan, fit = scan.best, planesSaved = [...planeMap.values()];
+      const saved = scanEnded(how), fit = scan.best, planesSaved = [...planeMap.values()];
       log(`scan done: the latest fit is the place, x ${fit.x.toFixed(2)} y ${fit.y.toFixed(2)} turn ${((fit.turn * 180) / Math.PI).toFixed(0)}° floor ${fit.floorId}, ${saved.n} samples`);
       w = scanApply(w, saved, fit);
       scan = { samples: [], ...w.scan };
-      sendRecord(saved, fit, planesSaved, later);
+      sendRecord(saved, fit, planesSaved);
       hud.update(w);
       return;
     }
@@ -934,7 +986,7 @@ export async function startArWalk(env) {
     // The floor is worked out again from all the samples, which are more than the live estimate had: the new one is used where it is
     // confident, or where the live one was not.
     const finalFloor = scan.start ? FIT.floorEstimate(scan.samples, scan.start[1]) : null;
-    const saved = { ...scan, floor: finalFloor && (finalFloor.confident || !(scan.floor && scan.floor.confident)) ? finalFloor : scan.floor }, planesSaved = [...planeMap.values()];
+    const saved = { ...scanEnded(how), floor: finalFloor && (finalFloor.confident || !(scan.floor && scan.floor.confident)) ? finalFloor : scan.floor }, planesSaved = [...planeMap.values()];
     const fl = saved.floor;
     log(`scan saved: start ${(saved.start || []).map((v) => v.toFixed(2)).join(" ")}, ${saved.n} samples, ${planesSaved.length} planes, floor ${fl && fl.y !== null ? `${fl.y.toFixed(2)} m (${fl.confident ? "sure" : "not sure"}, ${fl.looks} looks)` : "not seen"}`);
     later(async () => {
@@ -945,7 +997,7 @@ export async function startArWalk(env) {
       log(fit ? `scan fit by ${fit.method}${fit.planes ? ` (${fit.planes} planes)` : ""} x ${fit.x.toFixed(2)} y ${fit.y.toFixed(2)} turn ${((fit.turn * 180) / Math.PI).toFixed(0)}° floor ${fit.floorId} ${fit.inliers}/${fit.n} inliers, gap ${Number.isFinite(fit.gap) ? fit.gap.toFixed(4) : "none"}, ${Date.now() - t0} ms` : "scan fit: none");
       w = scanApply(w, saved, fit);
       scan = { samples: [], ...w.scan };
-      sendRecord(saved, fit, planesSaved, later);
+      sendRecord(saved, fit, planesSaved);
       hud.update(w);
     }, 30);
   };
@@ -958,11 +1010,17 @@ export async function startArWalk(env) {
         log(next.state === "fitting" ? `scan done by hand: ${scan.n} samples, ${Math.round(scan.cover * 100)}% round` : "scan cancelled: too few samples");
         showScan();
         if (scan.state === "fitting") startFit();
-      } else { scan = { samples: [], ...idleScan() }; w = { ...w, liveAlign: null }; showScan(); }
+      } else {
+        // A cancelled scan with enough looks sends its record too, with the latest fit if one ran: a scan that found no good place is
+        // the one that a replay must explain.
+        if ((scan.looks || []).length >= SCAN_CANCEL_RECORD_LOOKS) { log(`scan cancelled: ${scan.n} samples, its record is sent`); sendRecord(scanEnded("cancelled"), scan.best || null, [...planeMap.values()]); }
+        scan = { samples: [], ...idleScan() }; w = { ...w, liveAlign: null }; showScan();
+      }
       return;
     }
     if (how !== "start" || w.phase !== "place" || !w.depthOn || w.tracking !== "ok") return;
     scan = { samples: [], ...idleScan(), state: "scanning" };
+    perf = perfNew();
     liveFits = []; lastLiveAt = -1e9; liveRun += 1;
     w = { ...w, liveAlign: null };
     planeMap.clear();
@@ -1030,7 +1088,7 @@ export async function startArWalk(env) {
     drawer = makeHouseDrawer(gl);
     drawer.setHouse(w.house.pos, w.house.col);
     log(`house ${w.house.triangles} triangles${w.house.partial ? " (still growing when taken)" : ""}`);
-    let lastHud = 0, lastDepth = -1e9, depth = null, depthLogged = 0, lastDepthError = "", overlayKey = "", gridCache = null, gridLogged = 0;
+    let lastHud = 0, lastDepth = -1e9, depth = null, depthLogged = 0, lastDepthError = "", overlayKey = "", gridCache = null, gridLogged = 0, lastScanFrame = null;
     const meter = makeMeter();
     const step = (time, frame) => {
       frames += 1;
@@ -1058,8 +1116,11 @@ export async function startArWalk(env) {
       const before = w.tracking;
       w = onPose(w, p ? { x: p.x, y: p.y, z: p.z, emulated: !!vp.emulatedPosition, q: vp.transform.orientation, depth } : null);
       if (w.tracking !== before) log(`tracking ${w.tracking}`);
-      // While a scan runs, the depth map is read at a grid of points five times a second, and the camera's turn is kept with them.
+      // While a scan runs, the time since the frame before is kept, as a part of what the scan costs.
+      if (scan.state === "scanning") { if (lastScanFrame !== null) perfAdd(perf, "frame", time - lastScanFrame); lastScanFrame = time; } else lastScanFrame = null;
+      // While a scan runs, the depth map is read at a grid of points about 15 times a second, and the camera's turn is kept with them.
       if (scan.state === "scanning" && vp && vp.views && vp.views[0] && frame.getDepthInformation && p && time - (scan.lastRead ?? -1e9) >= SCAN_EVERY_MS) {
+        const lookFrom = clockMs();
         try {
           const view = vp.views[0], di = frame.getDepthInformation(view);
           if (di) {
@@ -1069,10 +1130,14 @@ export async function startArWalk(env) {
             const tGrid = Date.now(), points = gridCache.grid.map((g) => ({ u: g.u, v: g.v, depth: di.getDepthInMeters(g.u, g.v) }));
             if (gridLogged < 1) { gridLogged += 1; log(`scan grid read ${Date.now() - tGrid} ms: ${points.length} points, ${points.filter((q) => q.depth > 0).length} with a depth`); }
             scan = { ...scanAdd(scan, { projectionMatrix: P, orientation: view.transform.orientation }, points, [p.x, p.y, p.z], time), lastRead: time };
-            if (scan.state === "fitting") { log(`scan: ${scan.n} samples, ${Math.round(scan.cover * 100)}% round`); startFit(); }
+            // The look's work is timed, and the page's memory is noted every 30th look, where the browser gives it.
+            perfAdd(perf, "look", clockMs() - lookFrom);
+            if (scan.count % 30 === 1 && env.win.performance && env.win.performance.memory) perfHeap(perf, env.win.performance.memory.usedJSHeapSize);
+            if (scan.state === "fitting") { log(`scan: ${scan.n} samples, ${Math.round(scan.cover * 100)}% round, the time limit`); startFit("time"); }
           }
         } catch (e) { log(`scan read threw: ${(e && e.message) || e}`); scan = { samples: [], ...idleScan() }; }
         showScan();
+        if (w.debug && scan.state === "scanning") w = { ...w, perf: perfSummary(perf) };
         maybeLiveFit(time);
       }
       // While a scan runs, the vertical planes that the session has detected are kept, each as its line on the floor plan. A plane that

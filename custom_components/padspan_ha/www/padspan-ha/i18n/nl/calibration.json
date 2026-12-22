@@ -615,5 +615,6 @@
 "Floor found: the phone is {h} m above it. Now the walls: aim the square at them and move the phone slowly, sideways or in a gentle turn, and tilt it up to the ceiling once. Keep the square off mirrors, windows and shiny surfaces: the depth reads what they reflect.": "Vloer gevonden: de telefoon is {h} m erboven. Nu de muren: richt het vierkant erop en beweeg de telefoon langzaam, zijwaarts of in een rustige draai, en kantel hem één keer omhoog naar het plafond. Houd het vierkant weg van spiegels, ramen en glanzende oppervlakken: de diepte meet wat ze weerspiegelen.",
 "The place is sure: the walls fit it.": "De plek is zeker: de muren passen erbij.",
 "The place holds, but the match is weak: keep scanning slowly.": "De plek blijft, maar de overeenkomst is zwak: blijf langzaam zoeken.",
-"The scan goes on, and the fit improves as you move through the house. Press Done when the house lies on the real walls.": "Het zoeken gaat door, en de uitlijning wordt beter terwijl je door het huis beweegt. Tik op Klaar als het huis op de echte muren ligt."
+"The scan goes on, and the fit improves as you move through the house. Press Done when the house lies on the real walls.": "Het zoeken gaat door, en de uitlijning wordt beter terwijl je door het huis beweegt. Tik op Klaar als het huis op de echte muren ligt.",
+"look {l} ms, frame {f} ms, memory {m} MB": "meting {l} ms, beeld {f} ms, geheugen {m} MB"
 }

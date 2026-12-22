@@ -15,7 +15,7 @@
 
 const TAU = Math.PI * 2;
 const NEIGHBOURS = [-1, 0, 1].flatMap((a) => [-1, 0, 1].flatMap((b) => [-1, 0, 1].map((c) => [a, b, c]))).filter(([a, b, c]) => a || b || c);
-export const MAX_DEPTH_M = 5;            // a depth over this is not used: ARCore's depth is most accurate from 0.5 m to about 5 m, and its error grows with the distance
+export const MAX_DEPTH_M = 3.5;          // a depth over this is not used: the depth's error grows with the distance. In two scans of a house, the voxels over 3.5 m from the phone read 7% to 8% short of the model's walls, and the nearer ones did not
 export const MIN_DEPTH_M = 0.5;
 export const HUBER_M = 0.5;              // a residual over this counts as this, so a chair or a door that is not in the model does not rule
 
@@ -268,7 +268,8 @@ const voxelKey = (ix, iy, iz) => ((ix + 512) & 1023) | (((iy + 512) & 1023) << 1
 const voxelIndex = (v) => Math.floor(v / VOXEL_M);
 // cx0..cz1 is the box on the plan of the camera places that read the voxel: a voxel that the phone read from places far apart is
 // confirmed from two views, and one that it read from one place has only that view's depth behind it.
-const newVoxel = () => ({ hit: 0, lastHit: null, thru: 0, lastThru: null, wall: 0, lastWall: null, n: 0, x: 0, y: 0, z: 0, ox: 0, oz: 0, cx0: Infinity, cx1: -Infinity, cz0: Infinity, cz1: -Infinity });
+// fx, fz and fn give the mean place on the plan of the rays that crossed the voxel, one place for each look, for the free space (voxelFree).
+const newVoxel = () => ({ hit: 0, lastHit: null, thru: 0, lastThru: null, wall: 0, lastWall: null, n: 0, x: 0, y: 0, z: 0, ox: 0, oz: 0, cx0: Infinity, cx1: -Infinity, cz0: Infinity, cz1: -Infinity, fx: 0, fz: 0, fn: 0 });
 
 /** Adds the samples of one look (each {dir, scale, depth, off}; t: the look's time; startY: the camera's height in the tracking frame at the
  *  scan's first place). Each ray is walked in steps of half a voxel from the camera to CARVE_END_M short of its end: the last stretch
@@ -294,12 +295,12 @@ export function voxelsAdd(m, samples, t, startY) {
     const steps = Math.floor((len - CARVE_END_M) / step);
     let prev = -1;
     for (let s = 1; s <= steps; s++) {
-      const r = s * step, k = voxelKey(voxelIndex(off[0] + d[0] * r), voxelIndex(off[1] + d[1] * r), voxelIndex(off[2] + d[2] * r));
+      const r = s * step, rx = off[0] + d[0] * r, rz = off[2] + d[2] * r, k = voxelKey(voxelIndex(rx), voxelIndex(off[1] + d[1] * r), voxelIndex(rz));
       if (k === prev || k === hk) continue;
       prev = k;
       let c = m.vox.get(k);
       if (!c) m.vox.set(k, (c = newVoxel()));
-      if (c.lastThru !== t) { c.thru += 1; c.lastThru = t; }
+      if (c.lastThru !== t) { c.thru += 1; c.lastThru = t; c.fx += rx; c.fz += rz; c.fn += 1; }
     }
   }
 }
@@ -315,13 +316,14 @@ export const voxelBaseline = (v) => (v.n ? Math.hypot(v.cx1 - v.cx0, v.cz1 - v.c
 /** The wall voxels that stand, one by one, for a check of the model against the scan: each is [x, z, ox, oz, y, baseline, t], the mean
  *  place of the voxel's readings on the plan, the mean camera place that read it, its mean height in the tracking frame, how far apart
  *  its camera places lie (voxelBaseline) and the time of its last look. Places are less the scan's first place. Only a voxel at a
- *  wall's height that a level ray read counts, as in voxelHits, and only one whose baseline is at least `minBaseline`. */
-export function voxelWallPoints(m, minBaseline = 0) {
+ *  wall's height that a level ray read counts, as in voxelHits, and only one whose baseline is at least `minBaseline`. `floorY` is
+ *  the floor's height in the tracking frame, as in voxelHits. */
+export function voxelWallPoints(m, minBaseline = 0, floorY = 0) {
   const out = [];
   for (const [, v] of m.read) {
     if (!v.wall || !voxelStands(v)) continue;
     const y = m.startY + v.y / v.n, base = voxelBaseline(v);
-    if (y < WALL_Y_MIN || y > WALL_Y_MAX || base < minBaseline) continue;
+    if (y - floorY < WALL_Y_MIN || y - floorY > WALL_Y_MAX || base < minBaseline) continue;
     out.push([v.x / v.n, v.z / v.n, v.ox / v.n, v.oz / v.n, y, base, v.lastHit]);
   }
   return out;
@@ -329,8 +331,11 @@ export function voxelWallPoints(m, minBaseline = 0) {
 
 /** The wall hits of the map, in the form that hitsCost takes: [x, z, ux, uz, ox, oz, t]. A wall voxel is one at a wall's height that a
  *  level ray read. The hits are one for each column of the plan that holds a wall voxel that stands, at the mean place of those voxels'
- *  readings, so that a wall read at many heights counts once. With fewer than 8 such columns, every column that holds a wall voxel is a hit. */
-export function voxelHits(m) {
+ *  readings, so that a wall read at many heights counts once. With fewer than 8 such columns, every column that holds a wall voxel is a hit.
+ *  `floorY` is the floor's height in the tracking frame: the wall band, WALL_Y_MIN to WALL_Y_MAX, counts from it. The session's own
+ *  floor is at 0 and can lie a hand's width or more off the floor that the scan found. With a band that counts from a floor that is too
+ *  high, the band's top reaches the ceiling, and a reading of the ceiling becomes a wall hit. */
+export function voxelHits(m, floorY = 0) {
   const sure = new Map(), any = new Map();
   const add = (map, k, v) => {
     let c = map.get(k);
@@ -339,7 +344,7 @@ export function voxelHits(m) {
   };
   for (const [k, v] of m.read) {
     if (!v.wall) continue;
-    const y = m.startY + v.y / v.n;
+    const y = m.startY + v.y / v.n - floorY;
     if (y < WALL_Y_MIN || y > WALL_Y_MAX) continue;
     // The column's key is the voxel's key less its height index.
     const col = k & ~(1023 << 10);
@@ -351,6 +356,31 @@ export function voxelHits(m) {
     const px = c.px / c.n, pz = c.pz / c.n, ox = c.ox / c.n, oz = c.oz / c.n, len = Math.hypot(px - ox, pz - oz) || 1;
     return [px, pz, (px - ox) / len, (pz - oz) / len, ox, oz, c.t];
   });
+}
+
+export const FREE_Y_MIN = 1.0, FREE_Y_MAX = 2.0;   // the free space counts in this band of height over the floor: over a couch and a table, and under the ceiling
+export const FREE_MIN_LOOKS = 3;                    // a voxel is free where the rays of at least this many looks crossed it and no ray ended in it ...
+export const FREE_MIN_VOXELS = 2;                   // ... and a column of the plan is free where at least this many of its voxels in the band are free, and none holds a reading
+
+/** The free space that the scan saw through, as places on the plan: [x, z] for each free column, less the scan's first place, at the
+ *  mean place of the rays that crossed it. The rays fill the room like a balloon: every place that a ray crossed is empty, so the house
+ *  must lie where none of its walls stands in that space. hitsCost prices each free place that lies on a wall. `floorY` is the
+ *  floor's height in the tracking frame. */
+export function voxelFree(m, floorY = 0) {
+  const cols = new Map();
+  for (const [k, v] of m.vox) {
+    const y = m.startY + ((((k >> 10) & 1023) - 512) + 0.5) * VOXEL_M - floorY;
+    if (y < FREE_Y_MIN || y > FREE_Y_MAX) continue;
+    const col = k & ~(1023 << 10);
+    let c = cols.get(col);
+    if (!c) cols.set(col, (c = { x: 0, z: 0, n: 0, free: 0, read: false }));
+    if (v.hit > 0) { c.read = true; continue; }
+    if (v.thru < FREE_MIN_LOOKS || !v.fn) continue;
+    c.x += v.fx / v.fn; c.z += v.fz / v.fn; c.n += 1; c.free += 1;
+  }
+  const out = [];
+  for (const c of cols.values()) if (!c.read && c.free >= FREE_MIN_VOXELS) out.push([c.x / c.n, c.z / c.n]);
+  return out;
 }
 
 /** The voxels to draw, as x, y, z in the tracking frame (the scan's first place added), each the voxel's middle, so that they lie on one
@@ -365,6 +395,20 @@ export function voxelPoints(m, start, max = 4000) {
     out.push(start[0] + (ix + 0.5) * VOXEL_M, start[1] + (iy + 0.5) * VOXEL_M, start[2] + (iz + 0.5) * VOXEL_M);
   }
   return Float32Array.from(out.length > max * 3 ? out.slice(-max * 3) : out);
+}
+
+/** At most `max` of the hits ([x, z, ...]), as a pick that depends on each hit's place alone: a hit stays where a number made from its
+ *  voxel column on the plan has its lowest bits at 0, with as few bits as bring the count to `max` or under. So the same columns stay
+ *  from one fit to the next as the scan grows, where an even pick of a growing list takes other hits each time and moves the fit. The
+ *  pick is a regular pattern on the plan, so the hits stay spread over what the scan read. */
+export function stablePick(hits, max) {
+  if (hits.length <= max) return hits;
+  const marks = hits.map((p) => (Math.imul(Math.floor(p[0] / VOXEL_M), 73856093) ^ Math.imul(Math.floor(p[1] / VOXEL_M), 19349663)) >>> 0);
+  for (let bits = 1; bits <= 16; bits++) {
+    const mask = (1 << bits) - 1, out = hits.filter((_, i) => (marks[i] & mask) === 0);
+    if (out.length <= max) return out;
+  }
+  return hits.slice(0, max);
 }
 
 /** At most `max` of the items, an even pick of them. */
@@ -393,9 +437,14 @@ export const VISIBILITY_PENALTY = 0.25;
 export const ROBUST_SIGMA_M = 0.15;      // the robust cost counts a point as on the wall within about this distance, and the same beyond it
 export const ROBUST_SHORT = 0.15;        // the most that a point short of its wall costs in the robust cost (furniture is common) ...
 export const ROBUST_BEYOND = 0.5;        // ... and the most that a point past its wall costs
-export function hitsCost(df, hits, x, y, turn, map = null, robust = false) {
+export const FREE_CLEAR_M = 0.05;        // a free place within this of a wall of the model has that wall in space that the phone saw through ...
+export const FREE_WEIGHT = 2;            // ... and the share of the free places that are blocked so costs this times itself: 1% blocked costs 0.02, which is more than a turn of 4 degrees gained on the hits of a scan of a house
+export function hitsCost(df, hits, x, y, turn, map = null, robust = false, free = null) {
   const c = Math.cos(turn), s = Math.sin(turn), step = df.cell;
-  let cost = 0, inliers = 0, hidden = 0;
+  let cost = 0, inliers = 0, hidden = 0, blocked = 0;
+  // The free space (voxelFree): each free place that lies on a wall of the model counts as blocked. The scanned space is one shape that
+  // must lie inside the model's rooms, and a turn that is a few degrees off puts a long stretch of it across a wall.
+  if (free) for (const [fx, fz] of free) if (distanceAt(df, x + c * fx - s * fz, y + s * fx + c * fz) < FREE_CLEAR_M) blocked += 1;
   for (const [rx, rz, ux, uz, ox = 0, oz = 0] of hits) {
     const px = x + c * rx - s * rz, py = y + s * rx + c * rz, d = distanceAt(df, px, py);
     if (d < 0.15) inliers += 1;
@@ -422,7 +471,7 @@ export function hitsCost(df, hits, x, y, turn, map = null, robust = false) {
     } else if (ahead) cost += SHORT_WEIGHT * d * d;
     else { const over = Math.min(Math.max(d - BEYOND_SLACK_M, 0), HUBER_M); cost += BEYOND_WEIGHT * over * over; }
   }
-  return { cost: cost / hits.length + (VISIBILITY_PENALTY * hidden) / hits.length, inliers, hidden };
+  return { cost: cost / hits.length + (VISIBILITY_PENALTY * hidden) / hits.length + (free && free.length ? (FREE_WEIGHT * blocked) / free.length : 0), inliers, hidden, blocked };
 }
 
 /** The place and the turn at which the hits lie best on the house's walls: the house is fitted to the tracking frame, as a rigid move
@@ -442,8 +491,12 @@ export function* fitPoseSteps(segs, samples, opts) {
   // `opts.hits` (the voxel map's cells, voxelHits) there is nothing to prepare.
   let all = opts.hits || wallHits(samples || [], camH, ceilH);
   if (all.length < 8) return null;
-  const hits = evenPick(!opts.hits && opts.consensus ? consensusHits(all) : all, opts.maxHits || 400);
+  const hits = opts.hits ? stablePick(all, opts.maxHits || 400) : evenPick(opts.consensus ? consensusHits(all) : all, opts.maxHits || 400);
   const df = opts.df || distanceGrid(segs, 0.05, 1.0), index = opts.index || buildIndex(segs);
+  // The free space that the scan saw through (voxelFree), as at most maxFree places (default 600) by the same stable pick. The coarse
+  // search over every place and turn takes a quarter of them, so that it stays fast, and the refinement takes them all.
+  const free = opts.free && opts.free.length ? stablePick(opts.free, opts.maxFree || 600) : null;
+  const coarseFree = free ? stablePick(free, Math.max(40, Math.ceil((opts.maxFree || 600) / 4))) : null;
   // The range map of a place, made once for each place that is tried: the walls' distance along each direction, for the visibility of the points.
   const maps = new Map();
   const mapAt = (x, y) => { const key = `${x.toFixed(4)},${y.toFixed(4)}`; let m = maps.get(key); if (!m) { m = rangeMapIndexed(index, x, y); maps.set(key, m); } return m; };
@@ -458,7 +511,7 @@ export function* fitPoseSteps(segs, samples, opts) {
       let best = null;
       const map = mapAt(x, y);
       for (let i = 0; i < turns; i++) {
-        const turn = (i * TAU) / turns, r = hitsCost(df, hits, x, y, turn, map, !!opts.robust);
+        const turn = (i * TAU) / turns, r = hitsCost(df, hits, x, y, turn, map, !!opts.robust, coarseFree);
         if (!best || r.cost < best.cost) best = { x, y, turn, ...r };
       }
       best.score = score(best.cost, x, y);
@@ -487,7 +540,7 @@ export function* fitPoseSteps(segs, samples, opts) {
           yield;
           const x = cur.x + ix * stepM, y = cur.y + iy * stepM, turn = cur.turn + it * stepT;
           if (distanceAt(df, x, y) < 0.2 || (inside && !inside(x, y))) continue;
-          const r = hitsCost(df, hits, x, y, turn, mapAt(x, y), !!opts.robust), s = score(r.cost, x, y);
+          const r = hitsCost(df, hits, x, y, turn, mapAt(x, y), !!opts.robust, free), s = score(r.cost, x, y);
           if (s < cur.score - 1e-9) { cur = { x, y, turn, ...r, score: s }; improved = true; }
         }
       }
@@ -501,7 +554,7 @@ export function* fitPoseSteps(segs, samples, opts) {
   // best other place, and so how sure the answer is.
   const far = refined.filter((c) => Math.hypot(c.x - best.x, c.y - best.y) >= 1.0);
   const gap = far.length ? Math.max(0, Math.min(...far.map((c) => c.cost)) - best.cost) : Infinity;
-  return { x: best.x, y: best.y, turn: ((best.turn % TAU) + TAU) % TAU, cost: best.cost, inliers: best.inliers, n: hits.length, gap, hidden: best.hidden };
+  return { x: best.x, y: best.y, turn: ((best.turn % TAU) + TAU) % TAU, cost: best.cost, inliers: best.inliers, n: hits.length, gap, hidden: best.hidden, blocked: best.blocked, free: free ? free.length : 0 };
 }
 /** Runs a generator of pause points to its end, and gives its result. */
 export function drain(gen) {

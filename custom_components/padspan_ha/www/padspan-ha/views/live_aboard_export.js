@@ -5,7 +5,7 @@
 
 // The 3D house as plain triangles (T0389 A324), for a renderer other than Live Aboard's own: the AR walk draws the house over
 // the phone's camera with its own few lines of WebGL. The function walks the floors' groups of the view (meshes, instanced
-// meshes, each with its world matrix), keeps what is visible and not glass, and gives each triangle's corners in the HOUSE's
+// meshes, each with its world matrix), keeps what is visible, not glass and not shaped by a picture, and gives each triangle's corners in the HOUSE's
 // metres (x and y on the plan with y down, z up) and a colour that is the material's, lit by a fixed light from the triangle's
 // normal. It reads three.js objects and creates none, so node runs it on a three.js scene with no renderer.
 //
@@ -29,12 +29,12 @@ class Grow {
 const toSrgb = (v) => Math.pow(Math.min(1, Math.max(0, v)), 1 / 2.2);
 
 /** roots: the three.js groups to read (a floor's group each). opts.maxTriangles stops a house that is too big for a phone.
- *  Returns {pos, col, triangles, box: {x0, y0, z0, x1, y1, z1}, skipped: {hidden, glass, over}}, pos and col with 3 numbers a vertex. */
+ *  Returns {pos, col, triangles, box: {x0, y0, z0, x1, y1, z1}, skipped: {hidden, glass, pictured, over}}, pos and col with 3 numbers a vertex. */
 export function collectTriangles(THREE, roots, opts = {}) {
   const max = opts.maxTriangles || 800000;
   const pos = new Grow(), col = new Grow();
   const box = { x0: Infinity, y0: Infinity, z0: Infinity, x1: -Infinity, y1: -Infinity, z1: -Infinity };
-  const skipped = { hidden: 0, glass: 0, over: 0 };
+  const skipped = { hidden: 0, glass: 0, pictured: 0, over: 0 };
   let triangles = 0;
   const inst = new THREE.Matrix4(), world = new THREE.Matrix4(), tint = new THREE.Color();
   const P = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], V = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
@@ -43,6 +43,9 @@ export function collectTriangles(THREE, roots, opts = {}) {
     const material = Array.isArray(o.material) ? o.material[0] : o.material;
     if (!material || material.visible === false) { skipped.hidden += 1; return; }
     if (material.transparent && typeof material.opacity === "number" && material.opacity < GLASS_BELOW) { skipped.glass += 1; return; }
+    // A see-through material with a picture takes its shape from the picture's own transparency, such as the soft round shadow under
+    // a piece of furniture. The triangles carry no picture, so such a mesh would show as a box of the material's flat colour.
+    if (material.transparent && (material.map || material.alphaMap)) { skipped.pictured += 1; return; }
     const g = o.geometry, at = g.attributes.position, index = g.index;
     const vcol = material.vertexColors && g.attributes.color ? g.attributes.color : null;
     const base = material.color ? [material.color.r, material.color.g, material.color.b] : [GREY, GREY, GREY];
