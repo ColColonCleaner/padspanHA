@@ -1672,7 +1672,7 @@ class ModelStore:
             return
         await fab.async_spatial_update(remove_lights=[str(entity_id)], op="light_remove")
 
-    async def async_sync_receiver_beacon_pins(self, enabled: bool) -> int:
+    async def async_sync_receiver_beacon_pins(self, enabled: bool, masked: frozenset[str] = frozenset()) -> int:
         """Keep each placed receiver's own beacon pinned at its receiver (receiver_beacons.receiver_pin_changes), as
         a stored pin like every other, so every reader of the pins sees it. One fabric write, and only on a
         difference: a new receiver, a moved one, a removed one, or the setting `receiver_beacons` turned off.
@@ -1682,7 +1682,7 @@ class ModelStore:
             return 0
         from .receiver_beacons import receiver_pin_changes  # noqa: PLC0415
         changed, gone = receiver_pin_changes(self.scanner_positions_m(), self.beacon_positions_m(), enabled,
-                                             self.beacon_room_from_geometry)
+                                             self.beacon_room_from_geometry, masked=frozenset(masked))
         if not changed and not gone:
             return 0
         await fab.async_spatial_update(set_beacons=changed or None, remove_beacons=gone or None,

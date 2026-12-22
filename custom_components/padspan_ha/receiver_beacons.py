@@ -162,15 +162,20 @@ def receiver_pin_changes(
     stored_pins: dict[str, Any] | None,
     enabled: bool,
     room_of: Callable[[float, float, str], str] | None = None,
+    masked: frozenset[str] = frozenset(),
 ) -> tuple[dict[str, dict[str, Any]], list[str]]:
     """(set, remove) that bring the stored receiver pins in step with the placed receivers.
 
     stored_pins is model.beacon_positions_m(). Each placed receiver's own beacon is a stored pin of kind
     RECEIVER_PIN_KIND at the receiver's position, so every reader of the pins sees it as a pinned beacon. set holds
     each pin that is new or whose receiver moved, and remove each stored receiver pin with no placed receiver now,
-    or every one of them while the setting is off. A pin of another kind for the same key is the owner's: it
-    stays, and no receiver pin takes its place."""
+    or every one of them while the setting is off. A receiver in `masked` (Settings marks it excluded, lost or
+    disabled: presence_rules.excluded_sources) counts as not placed, since the matchers ignore it and its place is
+    often not where its beacon sits: it gets no pin, and the one it had goes (T0389 A310). A pin of another kind for
+    the same key is the owner's: it stays, and no receiver pin takes its place."""
     stored = stored_pins or {}
+    if masked and scanner_positions:
+        scanner_positions = {s: p for s, p in scanner_positions.items() if str(s) not in masked}
     mine = {str(k): v for k, v in stored.items() if is_receiver_pin(v)}
     owners = {str(k): v for k, v in stored.items() if str(k) not in mine}
     want = receiver_beacon_pins(scanner_positions, owners, room_of) if enabled else {}

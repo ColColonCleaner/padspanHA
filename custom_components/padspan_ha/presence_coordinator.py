@@ -2062,7 +2062,8 @@ class PresenceCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         try:
             _st_rb = self.hass.data.get(DOMAIN, {}).get(DATA_SETTINGS)
             if _model and _st_rb is not None:
-                await _model.async_sync_receiver_beacon_pins(bool(_st_rb.data.get("receiver_beacons", False)))
+                await _model.async_sync_receiver_beacon_pins(bool(_st_rb.data.get("receiver_beacons", False)),
+                                                             frozenset(self._excluded_sources()))
         except Exception:
             _QUIET_COUNTS["presence:poll_receiver_beacons"] += 1
         # Once per start: a receiver's own beacon that an earlier re-derive placed on a plan leaves every plan, so

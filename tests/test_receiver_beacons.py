@@ -103,6 +103,18 @@ def test_a_gone_receiver_or_the_setting_off_removes_only_receiver_pins() -> None
     assert RB.receiver_pin_changes({_KIOSK: {"x_m": 1.5, "y_m": 2.0, "floor_id": "main"}}, stored, False) == ({}, [_KEY])
 
 
+def test_a_masked_receiver_gets_no_pin_and_loses_the_one_it_had() -> None:
+    # A receiver that Settings marks excluded, lost or disabled is ignored by every matcher, and often because it
+    # physically moved, so its place is not where its own beacon sits. Its beacon must make no pin, and no calibration
+    # point at that pin (T0389 A310): the matrix listed the beacons of two excluded receivers with 50 points each.
+    pos = {_KIOSK: {"x_m": 1.5, "y_m": 2.0, "floor_id": "main"}}
+    changed, _gone = RB.receiver_pin_changes(pos, {}, True, _ROOM)
+    assert _KEY in changed
+    assert RB.receiver_pin_changes(pos, {}, True, _ROOM, masked=frozenset({_KIOSK})) == ({}, [])
+    assert RB.receiver_pin_changes(pos, {_KEY: changed[_KEY]}, True, _ROOM, masked=frozenset({_KIOSK})) == ({}, [_KEY])
+    assert RB.receiver_pin_changes(pos, {_KEY: changed[_KEY]}, True, _ROOM, masked=frozenset({"another"})) == ({}, [])
+
+
 def test_a_pin_the_owner_set_for_the_key_stays_the_owners() -> None:
     owner = {_KEY: {"x_m": 9.0, "y_m": 9.0, "floor_id": "main", "kind": ""}}
     assert RB.receiver_pin_changes({_KIOSK: {"x_m": 1.5, "y_m": 2.0, "floor_id": "main"}}, owner, True) == ({}, [])
