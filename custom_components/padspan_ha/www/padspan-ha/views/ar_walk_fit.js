@@ -15,8 +15,8 @@
 
 const TAU = Math.PI * 2;
 const NEIGHBOURS = [-1, 0, 1].flatMap((a) => [-1, 0, 1].flatMap((b) => [-1, 0, 1].map((c) => [a, b, c]))).filter(([a, b, c]) => a || b || c);
-export const MAX_DEPTH_M = 7;            // a depth over this is not used: the sensor is poor there
-export const MIN_DEPTH_M = 0.3;
+export const MAX_DEPTH_M = 5;            // a depth over this is not used: ARCore's depth is most accurate from 0.5 m to about 5 m, and its error grows with the distance
+export const MIN_DEPTH_M = 0.5;
 export const HUBER_M = 0.5;              // a residual over this counts as this, so a chair or a door that is not in the model does not rule
 
 /** The walls of the house at one height, as 2D segments [x1, y1, x2, y2, ...] in the plan's metres: each triangle of the house that is
