@@ -16,9 +16,10 @@ const { t } = await import(`./i18n.js${new URL(import.meta.url).search}`).catch(
 const G = await import(`./ar_walk_geometry.js${new URL(import.meta.url).search}`);
 const R = await import(`./ar_walk_record.js${new URL(import.meta.url).search}`);
 const FIT = await import(`./ar_walk_fit.js${new URL(import.meta.url).search}`);
+const GEOM = await import(`./geom.js${new URL(import.meta.url).search}`);
 
 // ── the scan: the phone finds its own place from the walls that its depth sensor sees ──
-// Each look reads the whole depth map inside a cone of 20 degrees round the camera's centre, and keeps and shows only the furthest reading at the height of a wall (FIT.furthestInCone), because a chair or a person is nearer than the wall behind it. The depth map's own resolution is the limit, not a count of rays.
+// Each look reads the whole depth map inside a cone of 15 degrees round the camera's centre, and keeps and shows only the furthest reading at the height of a wall (FIT.furthestInCone), because a chair or a person is nearer than the wall behind it. The depth map's own resolution is the limit, not a count of rays.
 export const SCAN_EVERY_MS = 66;
 export const SCAN_DONE_COVER = 0.95;    // the scan ends by itself when this much of the way round is covered (23 of 24 bins, which a full turn of the person gives) ...
 export const SCAN_NARROW_COVER = 0.5;  // a scan that saw less than this of the way round gives a turn that the walls in view do not decide
@@ -75,40 +76,53 @@ export function thinSamples(samples, max = FIT_MAX_SAMPLES) {
 }
 
 export const ESTIMATE_PRIOR_PER_M2 = 0.0002;   // PadSpan's own estimate of the phone is only a weak price for distance: its error is metres, and a fit that is better by more than this price at 5 m wins
+export const ROOM_MARGIN_M = 0.3;               // a phone can stand in a doorway or against a wall of its room, so a place within this of the outline counts as inside it
+const MARGIN_STEPS = [[0, 0], [ROOM_MARGIN_M, 0], [-ROOM_MARGIN_M, 0], [0, ROOM_MARGIN_M], [0, -ROOM_MARGIN_M]];
 
-/** The fit of a finished scan for the walk w, or null: the place and the turn at which the depth points lie on the house's walls, on
- *  the floor where they lie best. The person places nothing. Each floor of the house is tried, at the camera's height over its base, and
- *  the whole floor is searched, unless `radius` limits it to the square round PadSpan's estimate of the phone (w.estimate). Where the
- *  depth readings are too few, the session's detected planes are used on the walk's floor. It is written as steps with pause points: a
- *  driver that waits at them keeps the page's frames running during the math. */
-export function* scanFitSteps(w, scan, radius = null, planes = null) {
+/** The rooms to choose from: [{floorId, rooms: [name, ...]}], the floors lowest first and the names in each floor's order. */
+export function roomChoices(w) {
+  return (w.floors || []).map((f) => ({ floorId: f.id, rooms: Object.entries(w.rooms || {}).filter(([, g]) => isPoly(g) && g.floor_id === f.id).map(([name]) => name) })).filter((f) => f.rooms.length);
+}
+
+/** The fit of a finished scan for the walk w, or null: the place and the turn at which the depth points lie on the house's walls. The
+ *  person places nothing and turns nothing. If the person chose a room (w.room), the phone is in that room, and only it is searched.
+ *  Otherwise each floor of the house is tried, at the camera's height over its base, and the whole of each floor's rooms is searched. A
+ *  place outside every room of its floor is no candidate. Where the depth readings are too few, the session's detected planes are used on
+ *  the walk's floor. It is written as steps with pause points: a driver that waits at them keeps the page's frames running during the math. */
+export function* scanFitSteps(w, scan, planes = null) {
   if (!w.house || !w.house.pos) return null;
   const camH = w.floorKnown && scan.start ? scan.start[1] : PHONE_FALLBACK_M;
-  const floors = w.floors && w.floors.length ? w.floors : [{ id: w.floorId, base: typeof w.elev[w.floorId] === "number" ? w.elev[w.floorId] : 0 }];
+  const chosen = w.room && isPoly(w.rooms[w.room]) ? w.rooms[w.room] : null;
+  const floors = (w.floors && w.floors.length ? w.floors : [{ id: w.floorId, base: typeof w.elev[w.floorId] === "number" ? w.elev[w.floorId] : 0 }]).filter((f) => !chosen || f.id === chosen.floor_id);
   const samples = thinSamples(scan.samples);
+  const outlinesOf = (f) => (chosen ? [chosen.points_m] : Object.values(w.rooms || {}).filter((g) => isPoly(g) && g.floor_id === f.id).map((g) => g.points_m));
+  const insideOf = (outlines) => (x, y) => outlines.some((P) => MARGIN_STEPS.some(([dx, dy]) => GEOM.inPoly(x + dx, y + dy, P)));
   let best = null;
   for (const f of floors) {
-    const segs = FIT.wallSegments(w.house.pos, (typeof f.base === "number" ? f.base : 0) + camH);
-    if (!segs.length) continue;
-    const box = FIT.boxOf(segs), est = w.estimate && w.estimate.floorId === f.id ? [w.estimate.x, w.estimate.y] : null;
-    const area = est && radius ? [Math.max(box[0], est[0] - radius), Math.max(box[1], est[1] - radius), Math.min(box[2], est[0] + radius), Math.min(box[3], est[1] + radius)] : box;
-    const byDepth = yield* FIT.fitPoseSteps(segs, samples, { center: est || [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2], box: area, prior: est ? ESTIMATE_PRIOR_PER_M2 : 0, coarse: 0.5, camH, ceilH: BAND_ABOVE_M });
+    const segs = FIT.wallSegments(w.house.pos, (typeof f.base === "number" ? f.base : 0) + camH), outlines = outlinesOf(f);
+    if (!segs.length || !outlines.length) continue;
+    const b = FIT.boxOf(outlines.flat(2)), box = [b[0] - ROOM_MARGIN_M, b[1] - ROOM_MARGIN_M, b[2] + ROOM_MARGIN_M, b[3] + ROOM_MARGIN_M];
+    // PadSpan's estimate prices the distance only where the person chose no room.
+    const est = !chosen && w.estimate && w.estimate.floorId === f.id ? [w.estimate.x, w.estimate.y] : null;
+    const byDepth = yield* FIT.fitPoseSteps(segs, samples, { center: est || [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2], box, inside: insideOf(outlines), prior: est ? ESTIMATE_PRIOR_PER_M2 : 0, coarse: 0.5, camH, ceilH: BAND_ABOVE_M });
     if (byDepth && (!best || byDepth.cost < best.cost)) best = { ...byDepth, method: "depth", floorId: f.id };
   }
   if (best) return best;
   // Too few depth readings: the session's detected planes are the walls, on the walk's floor.
   if (planes && planes.length && scan.start) {
-    const zBase = typeof w.elev[w.floorId] === "number" ? w.elev[w.floorId] : 0, segs = FIT.wallSegments(w.house.pos, zBase + camH);
-    if (!segs.length) return null;
-    const box = FIT.boxOf(segs), rel = planes.map((p) => ({ ...p, a: [p.a[0] - scan.start[0], p.a[1] - scan.start[2]], b: [p.b[0] - scan.start[0], p.b[1] - scan.start[2]] }));
-    const byPlanes = yield* FIT.fitPlanesSteps(segs, rel, { center: [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2], radius: Math.max(box[2] - box[0], box[3] - box[1]) / 2, prior: 0 });
-    if (byPlanes) return { ...byPlanes, method: "planes", planes: planes.length, floorId: w.floorId };
+    const f = floors.find((g) => g.id === w.floorId) || floors[0];
+    if (!f) return null;
+    const segs = FIT.wallSegments(w.house.pos, (typeof f.base === "number" ? f.base : 0) + camH), outlines = outlinesOf(f);
+    if (!segs.length || !outlines.length) return null;
+    const b = FIT.boxOf(outlines.flat(2)), rel = planes.map((p) => ({ ...p, a: [p.a[0] - scan.start[0], p.a[1] - scan.start[2]], b: [p.b[0] - scan.start[0], p.b[1] - scan.start[2]] }));
+    const byPlanes = yield* FIT.fitPlanesSteps(segs, rel, { center: [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2], radius: Math.max(b[2] - b[0], b[3] - b[1]) / 2 + ROOM_MARGIN_M, prior: 0 });
+    if (byPlanes) return { ...byPlanes, method: "planes", planes: planes.length, floorId: f.id };
   }
   return null;
 }
-export const scanFit = (w, scan, radius = null, planes = null) => FIT.drain(scanFitSteps(w, scan, radius, planes));
+export const scanFit = (w, scan, planes = null) => FIT.drain(scanFitSteps(w, scan, planes));
 /** scanFit that waits between slices of work, so that the camera's frames go on during the math. */
-export const scanFitAsync = (w, scan, radius, planes, pause) => FIT.drainAsync(scanFitSteps(w, scan, radius, planes), pause);
+export const scanFitAsync = (w, scan, planes, pause) => FIT.drainAsync(scanFitSteps(w, scan, planes), pause);
 
 /** The walk after a scan's fit: the alignment is locked at once, from the pose that the scan was made at, and the scan is done with its
  *  verdict, or failed where there is no fit. The fit gives the place on the plan of the camera at the scan's start (scan.start, in the
@@ -125,8 +139,7 @@ export function scanApply(w, scan, fit) {
   try { al = G.alignFromPins([sx, sz], [fit.x, fit.y], [sx + L, sz], [fit.x + L * c, fit.y + L * s], zBase, floorY); } catch (_e) { return failed; }
   // The best fit is always used: the walk never refuses a place for want of a good enough match. The house shows from now on, so that
   // the person can see how it lies on the real walls.
-  const marker = w.pose && w.pose.fwd ? FIT.markerFromFit(fit, w.pose.fwd) : w.marker;
-  return { ...w, floorId, phase: "aligned", locked: al, dx: 0, dy: 0, deg: 0, error: "", marker, estimated: false, showHouse: true, panel: "plan", cloud: null,
+  return { ...w, floorId, phase: "aligned", locked: al, dx: 0, dy: 0, deg: 0, error: "", showHouse: true, panel: "plan", cloud: null,
     scan: { state: "done", n: scan.n, cover: scan.cover, verdict: scan.cover < SCAN_NARROW_COVER ? "narrow" : FIT.verdictOf(fit), moved: scan.moved, inliers: fit.inliers, total: fit.n } };
 }
 
@@ -138,7 +151,7 @@ export function scanRecord(w, scan, fit, planes) {
   const camH = w.floorKnown && scan.start ? scan.start[1] : PHONE_FALLBACK_M;
   const segs = w.house && w.house.pos ? Array.from(FIT.wallSegments(w.house.pos, zBase + camH), r3) : [];
   return {
-    version: 1, floor: w.floorId, floor_known: !!w.floorKnown, floor_base: zBase, cam_h: r3(camH), estimate: w.estimate ? [r3(w.estimate.x), r3(w.estimate.y), w.estimate.floorId] : null,
+    version: 1, floor: w.floorId, floor_known: !!w.floorKnown, floor_base: zBase, cam_h: r3(camH), estimate: w.estimate ? [r3(w.estimate.x), r3(w.estimate.y), w.estimate.floorId] : null, room: w.room || "",
     start: (scan.start || []).map(r4), cover: r3(scan.cover || 0), moved: !!scan.moved,
     samples: (scan.samples || []).map((s) => [...s.dir.map(r4), r4(s.scale), r4(s.depth), ...(s.off || [0, 0, 0]).map(r4)]),
     planes: (planes || []).map((p) => ({ a: p.a.map(r4), b: p.b.map(r4), len: r4(p.len), angle: r4(p.angle), y0: r4(p.y0), y1: r4(p.y1) })),
@@ -180,7 +193,6 @@ export function bandOf(w, hz) {
 export const NUDGE_STEPS = { fine: { m: 0.1, deg: 2 }, coarse: { m: 0.5, deg: 15 } };
 export const PLAN_W = 320;
 export const PLAN_H = 220;
-export const START_HEADING_DEG = 270;  // facing up the page, until the person turns the arrow
 const OPACITY_MIN = 0.1, OPACITY_MAX = 0.9;
 export const DEPTH_EVERY_MS = 100;
 export const DEPTH_AFTER_FRAMES = 10;  // the depth sensor is first read this many frames after the camera tracks (a read of the phone's depth map takes under 1 ms)
@@ -213,21 +225,11 @@ export function floorsOf(rooms, elevations) {
     .sort((a, b) => (a.base === null) - (b.base === null) || (a.base ?? 0) - (b.base ?? 0) || (a.id < b.id ? -1 : 1));
 }
 
-/** The middle of the outlines of one floor, or null where it has none. */
-function middleOf(rooms, floorId) {
-  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  for (const g of Object.values(rooms || {})) {
-    if (!isPoly(g) || g.floor_id !== floorId) continue;
-    for (const [x, y] of g.points_m) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
-  }
-  return Number.isFinite(x0) ? [(x0 + x1) / 2, (y0 + y1) / 2] : null;
-}
-
 /** The start of a walk on a model ({room_geometry_m, floor_elevations}). floorKnown: the session's reference space is
  *  `local-floor`, so the floor is at height 0 of the camera's frame. estimate: where PadSpan puts the phone now,
- *  {x_m, y_m, floor_id}, or null. The marker (the place that the person says the phone is at, and its heading) starts there,
- *  else in the middle of the first floor. phase: place (the marker follows the person's hand, the house shows from the phone's
- *  view) or aligned (the alignment is kept, and the nudge moves it). */
+ *  {x_m, y_m, floor_id}, or null. The person places nothing: the scan finds the place, and the person may choose the room that the
+ *  phone is in (`room`), which narrows the search. phase: place (before the scan, the house is hidden) or aligned (the alignment is
+ *  kept, and the nudge moves it). */
 export function newWalk(model, floorKnown = true, estimate = null) {
   const rooms = (model && model.room_geometry_m) || {}, elev = (model && model.floor_elevations) || {};
   const floors = floorsOf(rooms, elev);
@@ -235,11 +237,17 @@ export function newWalk(model, floorKnown = true, estimate = null) {
   const est = estimate && Number.isFinite(estimate.x_m) && Number.isFinite(estimate.y_m) ? estimate : null;
   const onFloor = est && floors.some((f) => f.id === est.floor_id) ? est.floor_id : "";
   const floorId = onFloor || (start ? start.id : "");
-  const mid = est && onFloor ? [est.x_m, est.y_m] : middleOf(rooms, floorId) || [0, 0];
-  return { rooms, elev, floors, floorId, floorKnown, phase: "place", marker: { x: mid[0], y: mid[1], deg: START_HEADING_DEG },
+  return { rooms, elev, floors, floorId, floorKnown, phase: "place", room: "",
     estimate: est && onFloor ? { x: est.x_m, y: est.y_m, floorId: est.floor_id } : null,
-    estimated: !!(est && onFloor), locked: null, dx: 0, dy: 0, deg: 0, pose: null, tracking: "none", opacity: 0.85, step: "fine",
-    panel: "plan", error: "", house: null, showHouse: false, debug: false };
+    locked: null, dx: 0, dy: 0, deg: 0, pose: null, tracking: "none", opacity: 0.85, step: "fine",
+    panel: "none", error: "", house: null, showHouse: false, debug: false };
+}
+
+/** The room that the person says the phone is in, or "" for any room. The walk goes to the room's floor. */
+export function setRoom(w, name) {
+  const g = name ? w.rooms[name] : null;
+  if (name && !isPoly(g)) return w;
+  return { ...w, room: name || "", floorId: g && w.floors.some((f) => f.id === g.floor_id) ? g.floor_id : w.floorId };
 }
 
 export function setFloor(w, id) { return w.floors.some((f) => f.id === id) ? { ...w, floorId: id } : w; }
@@ -274,49 +282,23 @@ export function onPose(w, pose) {
     trackedFrames: (w.trackedFrames || 0) + (tracking === "ok" ? 1 : 0), depthReads: (w.depthReads || 0) + (depth !== null ? 1 : 0) };
 }
 
-/** The alignment that the marker and the camera's pose give now, or null while the camera does not track or looks up or down. */
-export function liveAlignment(w) {
-  if (w.tracking !== "ok" || !w.pose || !w.pose.fwd) return null;
-  const zBase = typeof w.elev[w.floorId] === "number" ? w.elev[w.floorId] : 0;
-  const floorY = w.floorKnown ? 0 : w.pose.y - PHONE_FALLBACK_M;
-  try { return G.alignFromPose([w.pose.x, w.pose.z], w.pose.fwd, [w.marker.x, w.marker.y], w.marker.deg, zBase, floorY); }
-  catch (_e) { return null; }
-}
-
-/** The alignment to draw with: the live one while placing, the kept one with the nudge after. */
+/** The alignment to draw with: the kept one with the nudge, or null before the scan has placed the house. */
 export function alignmentOf(w) {
-  return w.phase === "aligned" && w.locked ? G.nudged(w.locked, w.dx, w.dy, w.deg) : w.phase === "place" ? liveAlignment(w) : null;
+  return w.phase === "aligned" && w.locked ? G.nudged(w.locked, w.dx, w.dy, w.deg) : null;
 }
 
-/** A tap on the plan at [x, y] (the plan's metres) puts the marker there, while placing. */
-export function tapPlan(w, plan) {
-  return w.phase === "place" ? { ...w, marker: { ...w.marker, x: plan[0], y: plan[1] }, estimated: false } : w;
-}
-
-/** A nudge: left, right, up, down (on the plan) or cw, ccw (a turn). While placing it moves the marker, and after the lock it
- *  moves the kept alignment in the same way: the phone's place on the plan moves, so the house moves the other way on screen. */
+/** A nudge: left, right, up, down (on the plan) or cw, ccw (a turn). It moves the kept alignment: the phone's place on the plan moves,
+ *  so the house moves the other way on screen. */
 export function nudgeBy(w, dir) {
   const s = NUDGE_STEPS[w.step];
   const d = { left: [-s.m, 0, 0], right: [s.m, 0, 0], up: [0, -s.m, 0], down: [0, s.m, 0], cw: [0, 0, s.deg], ccw: [0, 0, -s.deg] }[dir];
-  if (!d) return w;
-  if (w.phase === "place") return { ...w, marker: { x: w.marker.x + d[0], y: w.marker.y + d[1], deg: (w.marker.deg + d[2] + 360) % 360 }, estimated: false };
+  if (!d || w.phase !== "aligned") return w;
   return { ...w, dx: w.dx + d[0], dy: w.dy + d[1], deg: w.deg + d[2] };
 }
 
-/** Lock the alignment as it is now (the phone held still where the marker says). Refused with `error` while the camera does not
- *  track or looks up or down. */
-export function lockWalk(w) {
-  if (w.phase !== "place") return w;
-  const al = liveAlignment(w);
-  if (!al) return { ...w, error: w.tracking !== "ok" ? "need_tracking" : "tilted" };
-  return { ...w, phase: "aligned", locked: al, dx: 0, dy: 0, deg: 0, error: "", showHouse: true, panel: "none", cloud: null };
-}
-
-/** Back to placing, with the marker where the kept alignment puts the phone now. */
+/** Back to the start of the walk, to scan again: the kept alignment goes, and the house is hidden until the next scan. */
 export function placeAgain(w) {
-  const h = here(w), hd = headingOnPlan(w);
-  const marker = h ? { x: h[0], y: h[1], deg: hd ? ((Math.atan2(hd[1], hd[0]) * 180) / Math.PI + 360) % 360 : w.marker.deg } : w.marker;
-  return { ...w, phase: "place", locked: null, dx: 0, dy: 0, deg: 0, marker, error: "", scan: idleScan() };
+  return { ...w, phase: "place", locked: null, dx: 0, dy: 0, deg: 0, error: "", scan: idleScan() };
 }
 
 /** The camera in the house's metres: [x, y, z], or null before the alignment or without a pose. */
@@ -338,7 +320,7 @@ export function headingOnPlan(w) {
 export function stageOf(w) {
   if (w.tracking !== "ok") return w.tracking === "lost" ? "lost" : "wait_tracking";
   if (w.phase === "aligned") return "aligned";
-  return w.error === "tilted" || !liveAlignment(w) ? "tilted" : "place";
+  return "place";
 }
 
 /** When the depth sensor may be read: with the person's option on, after the camera has tracked for DEPTH_AFTER_FRAMES frames. */
@@ -384,7 +366,7 @@ export function aheadCheck(w) {
   return { measured, model, diff: measured !== null && model !== null ? measured - model : null };
 }
 
-// ── the plan that takes the marker ──
+// ── the plan ──
 
 /** The view of one floor's outlines in a w by h pixel box: {s, ox, oy, minX, minY}, or null where the floor has no outline. */
 export function planView(rooms, floorId, w = PLAN_W, h = PLAN_H, pad = 8) {
@@ -398,15 +380,8 @@ export function planView(rooms, floorId, w = PLAN_W, h = PLAN_H, pad = 8) {
   return { s, minX: x0, minY: y0, ox: pad + ((w - 2 * pad) - (x1 - x0) * s) / 2, oy: pad + ((h - 2 * pad) - (y1 - y0) * s) / 2, w, h };
 }
 export const toPx = (v, x, y) => [v.ox + (x - v.minX) * v.s, v.oy + (y - v.minY) * v.s];
-export const toPlan = (v, px, py) => [v.minX + (px - v.ox) / v.s, v.minY + (py - v.oy) / v.s];
 
-/** A tap on an svg that shows a W by H box with `meet` fitting, in a rect on the screen, as a point of that box. */
-export function tapToBox(rect, W, H, clientX, clientY) {
-  const s = Math.min(rect.width / W, rect.height / H);
-  return [(clientX - rect.left - (rect.width - W * s) / 2) / s, (clientY - rect.top - (rect.height - H * s) / 2) / s];
-}
-
-/** The plan as svg text: the floor's outlines, the pins, and the camera with its heading. */
+/** The plan as svg text: the floor's outlines and the camera with its heading. */
 export function planSvg(w) {
   const v = planView(w.rooms, w.floorId);
   if (!v) return "";
@@ -416,19 +391,14 @@ export function planSvg(w) {
     const d = g.points_m.map(([x, y], i) => `${i ? "L" : "M"}${toPx(v, x, y).map((n) => n.toFixed(1)).join(" ")}`).join("") + "Z";
     parts.push(`<path d="${d}" fill="rgba(82,183,136,.18)" stroke="${MINT}" stroke-width="1"><title>${esc(room)}</title></path>`);
   }
-  // The person: a dot and an arrow along the heading. The marker is amber while placing, the camera is blue after the lock.
+  // The camera: a dot and an arrow along the heading, blue.
   const person = (px, py, d, color) => {
     const [x, y] = toPx(v, px, py);
     if (d) parts.push(`<line x1="${x.toFixed(1)}" y1="${y.toFixed(1)}" x2="${(x + d[0] * 24).toFixed(1)}" y2="${(y + d[1] * 24).toFixed(1)}" stroke="${color}" stroke-width="4"/>`);
     parts.push(`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="7" fill="${color}" stroke="#fff"/>`);
   };
-  if (w.phase === "place") {
-    const th = (w.marker.deg * Math.PI) / 180;
-    person(w.marker.x, w.marker.y, [Math.cos(th), Math.sin(th)], AMBER);
-  } else {
-    const h = here(w);
-    if (h) person(h[0], h[1], headingOnPlan(w), BLUE);
-  }
+  const h = here(w);
+  if (h) person(h[0], h[1], headingOnPlan(w), BLUE);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${PLAN_W} ${PLAN_H}" width="100%" height="100%" preserveAspectRatio="xMidYMid meet">${parts.join("")}</svg>`;
 }
 
@@ -437,8 +407,7 @@ export function planSvg(w) {
 const STAGE_TEXT = {
   wait_tracking: () => t("Wait for the camera to track the phone. Move the phone slowly."),
   lost: () => t("The camera lost track. Move the phone slowly until it finds the room again."),
-  place: () => t("Put the marker on the plan where the phone is, and turn its arrow the way the phone points. The house shows from the phone's view. When its walls lie on the real walls, press Lock."),
-  tilted: () => t("Hold the phone level, pointing at a wall, so that its heading is known."),
+  place: () => t("Choose the room that you stand in, if you know it. Then press Find my place, and turn slowly on the spot, all the way round."),
   aligned: () => t("The house is locked. A wall of the house that lies off the real wall shows the error. Nudge the house until they fit."),
 };
 const TRACK_TEXT = {
@@ -447,7 +416,7 @@ const TRACK_TEXT = {
 
 const BTN = "padding:10px 12px;font-size:15px;border-radius:8px;border:1px solid rgba(255,255,255,.5);background:rgba(20,30,40,.75);color:#fff;touch-action:manipulation";
 
-/** The overlay as DOM, with the walk's handlers: h = {onTap(plan), onAction(name, arg)}. {root, update(w)}. doc is a document. */
+/** The overlay as DOM, with the walk's handler: h = {onAction(name, arg)}. {root, update(w)}. doc is a document. */
 export function buildHud(doc, h) {
   const mk = (tag, style, text) => { const n = doc.createElement(tag); if (style) n.style.cssText = style; if (text !== undefined) n.textContent = text; return n; };
   const button = (label, fn, style = "") => { const b = mk("button", BTN + style, label); b.addEventListener("click", fn); return b; };
@@ -474,8 +443,8 @@ export function buildHud(doc, h) {
   const btnNudge = button(t("Adjust"), () => h.onAction("panel", "nudge"));
   const btnHouse = button(t("Show house"), () => h.onAction("house"));
   bar.appendChild(btnPlan); bar.appendChild(btnNudge); bar.appendChild(btnHouse);
-  const btnLock = button(t("Lock"), () => h.onAction("lock"), ";border-color:" + GREEN);
-  bar.appendChild(btnLock);
+  const btnAgain = button(t("Place again"), () => h.onAction("again"), ";border-color:" + GREEN);
+  bar.appendChild(btnAgain);
   bar.appendChild(button(t("Exit AR"), () => h.onAction("exit"), ";border-color:rgb(248,113,113)"));
   const btnDebug = button(t("Details"), () => h.onAction("debug"), ";padding:10px 8px;font-size:12px;opacity:.7");
   bar.appendChild(btnDebug);
@@ -485,19 +454,16 @@ export function buildHud(doc, h) {
   const bScan = button(t("Find my place"), () => h.onAction("scan"), ";border-color:" + AMBER);
   const bScanDone = button(t("Done"), () => h.onAction("scanDone"), ";border-color:" + GREEN);
   const bScanCancel = button(t("Cancel"), () => h.onAction("scanCancel"));
-  scanBar.appendChild(bScan); scanBar.appendChild(bScanDone); scanBar.appendChild(bScanCancel);
+  // The room that the phone is in, if the person knows it: the fit then searches only that room. The first choice is any room.
+  const roomSel = mk("select", BTN + ";min-width:0;flex:1");
+  roomSel.addEventListener("change", () => h.onAction("room", roomSel.value));
+  scanBar.appendChild(roomSel); scanBar.appendChild(bScan); scanBar.appendChild(bScanDone); scanBar.appendChild(bScanCancel);
   top.appendChild(status); top.appendChild(track); top.appendChild(ahead); top.appendChild(fault); top.appendChild(scanText); top.appendChild(scanBar); top.appendChild(recText); top.appendChild(recBar); top.appendChild(logBox); top.appendChild(bar);
 
   const bottom = mk("div", "");
   const planBox = mk("div", solid + "margin-bottom:8px");
   const floors = mk("div", "display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px");
   const planArea = mk("div", `height:${PLAN_H}px;max-height:38vh;touch-action:manipulation`);
-  planArea.addEventListener("click", (ev) => {
-    if (!planArea.__view) return;
-    const rect = planArea.getBoundingClientRect();
-    const [bx, by] = tapToBox(rect, PLAN_W, PLAN_H, ev.clientX, ev.clientY);
-    h.onTap(toPlan(planArea.__view, bx, by));
-  });
   planBox.appendChild(floors); planBox.appendChild(planArea);
 
   const nudgeBox = mk("div", solid + "margin-bottom:8px");
@@ -553,8 +519,24 @@ export function buildHud(doc, h) {
             : t("The phone is placed and locked at the most likely place. Check that the house lies on the real walls. If it does not, press Place again.")) + (sc.moved ? " " + t("The phone moved during the scan, so the place is less sure.") : "")
             : "";
     const rec = w.rec || null, rs = rec ? rec.state : "";
-    btnLock.textContent = w.phase === "place" ? t("Lock") : t("Place again");
-    btnLock.disabled = (w.phase === "place" && stage !== "place") || rs === "recording";
+    btnAgain.style.display = w.phase === "aligned" ? "" : "none";
+    btnAgain.disabled = rs === "recording";
+    // The room list is made again only when the rooms or the choice change. Its first choice is any room.
+    const roomKey = JSON.stringify(roomChoices(w)) + "#" + w.room;
+    if (roomKey !== roomSel.__key) {
+      roomSel.__key = roomKey;
+      roomSel.textContent = "";
+      const option = (value, label, parent) => { const o = mk("option", "", label); o.value = value; (parent || roomSel).appendChild(o); return o; };
+      option("", t("Any room: search the whole house"));
+      for (const f of roomChoices(w)) {
+        const group = mk("optgroup", "");
+        group.label = f.floorId;
+        for (const name of f.rooms) option(name, name, group);
+        roomSel.appendChild(group);
+      }
+      roomSel.value = w.room;
+    }
+    roomSel.style.display = sc.state === "scanning" || sc.state === "fitting" ? "none" : "";
     recText.style.display = recBar.style.display = rec ? "" : "none";
     if (rec) {
       const show = (b, on) => { b.style.display = on ? "" : "none"; };
@@ -566,13 +548,11 @@ export function buildHud(doc, h) {
           : rs === "saved" ? t("Saved {n} points.", { n: rec.saved.added })
             : rs === "error" ? t("Recording failed: {why}", { why: rec.error })
               : rec.undone !== undefined ? t("The walk's {n} points were removed.", { n: rec.undone })
-                : w.phase === "aligned" ? t("Walk through the house to record it, then press Stop.") : t("Lock the house, then record.");
+                : w.phase === "aligned" ? t("Walk through the house to record it, then press Stop.") : t("Find your place, then record.");
     }
     planBox.style.display = w.panel === "plan" ? "block" : "none";
     nudgeBox.style.display = w.panel === "nudge" ? "block" : "none";
-    nudged.textContent = w.phase === "place"
-      ? t("Marker x {x} m, y {y} m, facing {deg}°", { x: w.marker.x.toFixed(1), y: w.marker.y.toFixed(1), deg: w.marker.deg.toFixed(0) })
-      : t("Shift {dx} m, {dy} m, turn {deg}°", { dx: w.dx.toFixed(1), dy: w.dy.toFixed(1), deg: w.deg.toFixed(0) });
+    nudged.textContent = t("Shift {dx} m, {dy} m, turn {deg}°", { dx: w.dx.toFixed(1), dy: w.dy.toFixed(1), deg: w.deg.toFixed(0) });
     btnFine.style.borderColor = w.step === "fine" ? GREEN : "rgba(255,255,255,.5)";
     btnCoarse.style.borderColor = w.step === "coarse" ? GREEN : "rgba(255,255,255,.5)";
     const key = w.floors.map((f) => f.id).join("|") + "#" + w.floorId;
@@ -734,14 +714,15 @@ export async function startArWalk(env) {
     else if (name === "house") w = setShowHouse(w);
     else if (name === "debug") w = setDebug(w);
     else if (["record", "stop", "save", "discard", "undo"].includes(name)) { runRec(name); return; }
-    else if (name === "lock") w = w.phase === "place" ? lockWalk(w) : placeAgain(w);
+    else if (name === "again") w = placeAgain(w);
+    else if (name === "room") w = setRoom(w, arg);
     else if (name === "nudge") w = nudgeBy(w, arg);
     else if (name === "step") w = setStep(w, arg);
     else if (name === "floor") w = setFloor(w, arg);
     hud.update(w);
   };
   // The scan: while it runs, each depth read of the step adds its samples. When it has the way round, the fit runs after a short
-  // pause (so that the overlay shows that it works), and the marker is put where the walls say the phone is.
+  // pause (so that the overlay shows that it works), and the house is placed where the walls say the phone is.
   let scan = { samples: [], ...idleScan() };
   const planeMap = new Map();                      // the vertical planes that the session has detected during the scan, by plane
   const showScan = () => { w = { ...w, scan: { state: scan.state, n: scan.n, cover: scan.cover, verdict: scan.verdict || "", moved: scan.moved } }; };
@@ -756,7 +737,7 @@ export async function startArWalk(env) {
     later(async () => {
       let fit = null;
       const t0 = Date.now();
-      try { fit = await scanFitAsync(w, saved, null, planesSaved, pause); } catch (e) { log(`scan fit threw: ${(e && e.message) || e}`); }
+      try { fit = await scanFitAsync(w, saved, planesSaved, pause); } catch (e) { log(`scan fit threw: ${(e && e.message) || e}`); }
       if (done) return;
       log(fit ? `scan fit by ${fit.method}${fit.planes ? ` (${fit.planes} planes)` : ""} x ${fit.x.toFixed(2)} y ${fit.y.toFixed(2)} turn ${((fit.turn * 180) / Math.PI).toFixed(0)}° floor ${fit.floorId} ${fit.inliers}/${fit.n} inliers, gap ${Number.isFinite(fit.gap) ? fit.gap.toFixed(4) : "none"}, ${Date.now() - t0} ms` : "scan fit: none");
       w = scanApply(w, saved, fit);
@@ -797,7 +778,7 @@ export async function startArWalk(env) {
     else if (name === "undo") await rec.undo();
     hud.update(w);
   };
-  const hud = buildHud(doc, { onTap: (plan) => { w = tapPlan(w, plan); hud.update(w); }, onAction: act });
+  const hud = buildHud(doc, { onAction: act });
   hud.update(w);
   doc.body.appendChild(hud.root);
   try { session = await env.nav.xr.requestSession("immersive-ar", env.sessionOptions(hud.root)); }

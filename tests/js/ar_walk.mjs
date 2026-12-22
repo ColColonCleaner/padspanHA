@@ -34,14 +34,17 @@ const pose = (x, y, z, extra = {}) => ({ x, y, z, emulated: false, q: { x: 0, y:
 check("the floors are the ones with an outline, lowest first", JSON.stringify(W.floorsOf(MODEL.room_geometry_m, MODEL.floor_elevations).map((f) => [f.id, f.base, f.rooms])) === JSON.stringify([["down", 0, 2], ["up", 2.9, 1]]));
 check("a floor with no elevation goes last", W.floorsOf({ A: rect("x", [[0, 0], [1, 0], [1, 1]]), B: rect("y", [[0, 0], [1, 0], [1, 1]]) }, { y: -1 })[0].id === "y");
 let w = W.newWalk(MODEL);
-check("the walk starts placing, on the floor at elevation 0, with no tracking and the house at 85%", w.phase === "place" && w.floorId === "down" && w.tracking === "none" && w.opacity === 0.85 && w.locked === null, w);
-check("the marker starts in the middle of that floor, facing up the page", near([w.marker.x, w.marker.y, w.marker.deg], [3.5, 1.5, 270]) && w.estimated === false, w.marker);
+check("the walk starts before the scan, on the floor at elevation 0, with no tracking, no room chosen, no panel and the house at 85%", w.phase === "place" && w.floorId === "down" && w.tracking === "none" && w.opacity === 0.85 && w.locked === null && w.room === "" && w.panel === "none" && w.marker === undefined, w);
 const est = W.newWalk(MODEL, true, { x_m: 1, y_m: 1.5, floor_id: "up" });
-check("PadSpan's estimate of the phone is where the marker starts, on its floor", est.floorId === "up" && near([est.marker.x, est.marker.y], [1, 1.5]) && est.estimated === true, est.marker);
-check("an estimate on a floor that has no outline, or with no numbers, is not used", W.newWalk(MODEL, true, { x_m: 1, y_m: 1, floor_id: "cellar" }).estimated === false && W.newWalk(MODEL, true, { x_m: NaN, y_m: 1, floor_id: "up" }).floorId === "down");
+check("PadSpan's estimate of the phone is kept as an estimate, and starts the walk on its floor", est.floorId === "up" && near([est.estimate.x, est.estimate.y], [1, 1.5]) && est.estimate.floorId === "up", est.estimate);
+check("an estimate on a floor that has no outline, or with no numbers, is not used", W.newWalk(MODEL, true, { x_m: 1, y_m: 1, floor_id: "cellar" }).estimate === null && W.newWalk(MODEL, true, { x_m: NaN, y_m: 1, floor_id: "up" }).floorId === "down");
 check("a floor can be picked, and an unknown one is refused", W.setFloor(w, "up").floorId === "up" && W.setFloor(w, "none").floorId === "down");
+check("the rooms to choose from are listed by floor, lowest first, and a room with no outline is left out", JSON.stringify(W.roomChoices(w)) === JSON.stringify([{ floorId: "down", rooms: ["Hall", "Kitchen"] }, { floorId: "up", rooms: ["Loft"] }]), W.roomChoices(w));
+const inLoft = W.setRoom(w, "Loft");
+check("choosing a room takes the walk to its floor, and no room clears the choice", inLoft.room === "Loft" && inLoft.floorId === "up" && W.setRoom(inLoft, "").room === "" && W.setRoom(inLoft, "").floorId === "up", inLoft.room);
+check("a name that is no room, or a room with no outline, is refused", W.setRoom(w, "Nowhere") === w && W.setRoom(w, "Dot") === w);
 check("the opacity steps and stays between 0.1 and 0.9", near([W.setOpacity(w, 0.1).opacity], [0.9]) && near([W.setOpacity(w, -0.1).opacity], [0.75]) && W.setOpacity(w, -1).opacity === 0.1 && W.setOpacity(w, 1).opacity === 0.9);
-check("a panel button toggles its panel", W.setPanel(w, "plan").panel === "none" && W.setPanel(w, "nudge").panel === "nudge");
+check("a panel button toggles its panel", W.setPanel(w, "plan").panel === "plan" && W.setPanel(W.setPanel(w, "plan"), "plan").panel === "none" && W.setPanel(w, "nudge").panel === "nudge");
 
 // ── the pose ──
 check("a pose of the session is tracking, and an estimated one is not", W.onPose(w, pose(0, 1.4, 0)).tracking === "ok" && W.onPose(w, pose(0, 1.4, 0, { emulated: true })).tracking === "emulated");
@@ -52,35 +55,25 @@ check("the 3D direction: -z, -x, and up for a tilt of 90 degrees", near(W.forwar
 check("the walk counts the tracked frames and the frames that gave a depth", (() => { const a = W.onPose(W.onPose(w, { ...pose(0, 1.4, 0), depth: 2 }), { ...pose(0, 1.4, 0), depth: 2 }); return a.trackedFrames === 2 && a.depthReads === 2 && W.onPose(w, pose(0, 1.4, 0, { emulated: true })).trackedFrames === 0; })());
 check("a depth that is not a distance is dropped", W.onPose(w, { ...pose(0, 1.4, 0), depth: NaN }).pose.depth === null && W.onPose(w, { ...pose(0, 1.4, 0), depth: 0 }).pose.depth === null && W.onPose(w, { ...pose(0, 1.4, 0), depth: 2.5 }).pose.depth === 2.5);
 
-// ── placing ──
+// ── before the scan ──
 check("until the camera tracks, the page asks for that", W.stageOf(w) === "wait_tracking" && W.stageOf(W.onPose(W.onPose(w, pose(0, 1.4, 0)), null)) === "lost");
-let p = W.onPose(w, pose(0, 1.4, 0));
-check("with tracking the person places the marker", W.stageOf(p) === "place" && W.alignmentOf(p) !== null);
-check("while placing, the camera is at the marker, at its floor's height and eye height", near(W.here(p), [3.5, 1.5, 1.4]), W.here(p));
-check("and it looks the way that the arrow points: up the page for 270 degrees", near(W.headingOnPlan(p), [0, -1], 1e-9), W.headingOnPlan(p));
-p = W.tapPlan(p, [5, 2]);
-check("a tap on the plan puts the marker there and keeps its heading", near([p.marker.x, p.marker.y, p.marker.deg], [5, 2, 270]) && near(W.here(p), [5, 2, 1.4]), p.marker);
-check("while placing, a move of the phone moves the house with it, so the camera stays at the marker", near(W.here(W.onPose(p, pose(3, 1.4, -2))), [5, 2, 1.4]));
-let n = W.nudgeBy(p, "right");
-check("a nudge moves the marker by the step, and the heading wraps", near([n.marker.x, n.marker.y], [5.1, 2]) && near([W.nudgeBy(W.nudgeBy(p, "down"), "up").marker.y], [2], 1e-9) && W.nudgeBy({ ...p, marker: { ...p.marker, deg: 359 } }, "cw").marker.deg === 1 && W.nudgeBy(p, "ccw").marker.deg === 268);
-check("coarse steps are larger", near([W.nudgeBy(W.setStep(p, "coarse"), "left").marker.x], [4.5]) && W.nudgeBy(W.setStep(p, "coarse"), "cw").marker.deg === 285);
-check("the heading's arrow turns the view: 0 degrees looks east on the plan", near(W.headingOnPlan({ ...p, marker: { ...p.marker, deg: 0 } }), [1, 0], 1e-9));
-const up = W.onPose(w, { ...pose(0, 1.4, 0), q: { x: Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2 } });
-check("a phone that looks straight up gives no heading, and cannot lock", W.stageOf(up) === "tilted" && W.lockWalk(up).error === "tilted" && W.lockWalk(up).phase === "place");
-check("and a camera that does not track cannot lock", W.lockWalk(w).error === "need_tracking");
-check("a floor's elevation is the house's height at the marker", near(W.here(W.onPose(W.setFloor(w, "up"), pose(0, 1.4, 0))), [3.5, 1.5, 4.3]), W.here(W.onPose(W.setFloor(w, "up"), pose(0, 1.4, 0))));
-check("with no known floor the floor is the phone's height less a hand's height", Math.abs(W.here(W.onPose(W.newWalk(MODEL, false), pose(0, 1.0, 0)))[2] - W.PHONE_FALLBACK_M) < 1e-9);
+const p = W.onPose(w, pose(0, 1.4, 0));
+check("with tracking the page waits for the scan, and no house is placed before it", W.stageOf(p) === "place" && W.alignmentOf(p) === null && W.here(p) === null && W.headingOnPlan(p) === null);
+check("a nudge before the scan changes nothing", W.nudgeBy(p, "right") === p);
 
-// ── the lock ──
-let L = W.lockWalk(p);
-check("the lock keeps the alignment, and the house stays where it was", L.phase === "aligned" && L.locked !== null && W.stageOf(L) === "aligned" && near(W.here(L), [5, 2, 1.4]), L.phase);
+// ── after the scan ──
+// The scan's alignment, as scanApply makes it: the camera at the plan's (5, 2), looking up the page.
+const L = { ...p, phase: "aligned", locked: G.alignFromPose([0, 0], [0, -1], [5, 2], 270, 0, 0), showHouse: true, panel: "plan" };
+check("the kept alignment puts the camera where the scan placed it, and the stage is aligned", W.stageOf(L) === "aligned" && near(W.here(L), [5, 2, 1.4]), W.here(L));
+check("and the camera looks up the page: 270 degrees on the plan", near(W.headingOnPlan(L), [0, -1], 1e-9), W.headingOnPlan(L));
 const moved = W.onPose(L, pose(1, 1.4, 0));
-check("after the lock, a move of the phone is a move in the house", near(W.here(moved), [6, 2, 1.4]), W.here(moved));
-check("after the lock, a tap on the plan changes nothing", W.tapPlan(L, [1, 1]) === L);
+check("after the scan, a move of the phone is a move in the house", near(W.here(moved), [6, 2, 1.4]), W.here(moved));
 const nL = W.nudgeBy(W.nudgeBy(L, "right"), "cw");
-check("after the lock, the nudge moves the kept alignment", near([nL.dx, nL.dy, nL.deg], [0.1, 0, 2]) && near(W.here(nL).slice(0, 2), [5.1, 2], 1e-9), [nL.dx, nL.dy, nL.deg]);
+check("the nudge moves the kept alignment", near([nL.dx, nL.dy, nL.deg], [0.1, 0, 2]) && near(W.here(nL).slice(0, 2), [5.1, 2], 1e-9), [nL.dx, nL.dy, nL.deg]);
+check("coarse steps are larger", near([W.nudgeBy(W.setStep(L, "coarse"), "right").dx], [0.5]) && W.nudgeBy(W.setStep(L, "coarse"), "cw").deg === 15);
+check("a floor's elevation is the house's height", near(W.here(W.onPose({ ...L, locked: G.alignFromPose([0, 0], [0, -1], [5, 2], 270, 2.9, 0) }, pose(0, 1.4, 0))), [5, 2, 4.3]));
 const back = W.placeAgain(W.onPose(L, pose(1, 1.4, 0)));
-check("placing again puts the marker where the phone is now, and its heading", back.phase === "place" && near([back.marker.x, back.marker.y], [6, 2], 1e-9) && near([back.marker.deg], [270], 1e-6) && back.locked === null, back.marker);
+check("placing again goes back to the start of the walk: no alignment, and no house placed", back.phase === "place" && back.locked === null && W.alignmentOf(back) === null && W.stageOf(back) === "place", back.phase);
 
 // ── the band of heights that is drawn ──
 check("the band is the camera's floor, and does not move with the camera's height", JSON.stringify(W.bandOf(w, 1.2)) === JSON.stringify(W.bandOf(w, 1.7)) && W.bandOf(w, 1.2).zmin === -0.4 && W.bandOf(w, 1.2).zmax === 2.45);
@@ -94,9 +87,9 @@ check("the depth sensor is read only when asked for, and after the camera has tr
 const wall = new Float32Array([0, 0, 0, 6, 0, 0, 6, 0, 3, 0, 0, 0, 6, 0, 3, 0, 0, 3]);       // a wall along y = 0, 6 m long and 3 m high
 check("a ray to a triangle gives its distance, and the nearest of two", Math.abs(W.rayHitTriangles([3, 2, 1], [0, -1, 0], wall) - 2) < 1e-9 && Math.abs(W.rayHitTriangles([3, 2, 1], [0, -1, 0], new Float32Array([...wall, 0, -1, 0, 6, -1, 0, 6, -1, 3])) - 2) < 1e-9);
 check("a ray past the edge, away from it, parallel to it, or in a band that leaves the triangle out gives none", W.rayHitTriangles([8, 2, 1], [0, -1, 0], wall) === null && W.rayHitTriangles([3, 2, 1], [0, 1, 0], wall) === null && W.rayHitTriangles([3, 2, 1], [1, 0, 0], wall) === null && W.rayHitTriangles([3, 2, 1], [0, -1, 0], wall, 5, 9) === null);
-const ahead = W.aheadCheck({ ...W.onPose({ ...p, marker: { x: 3, y: 1, deg: 270 }, house: { pos: wall } }, { ...pose(0, 1.4, 0), depth: 1.05 }) });
+const ahead = W.aheadCheck({ ...W.onPose({ ...p, phase: "aligned", locked: G.alignFromPose([0, 0], [0, -1], [3, 1], 270, 0, 0), house: { pos: wall } }, { ...pose(0, 1.4, 0), depth: 1.05 }) });
 check("the wall ahead is 1 m in the house, and the sensor's 1.05 m is 0.05 m apart", ahead.measured === 1.05 && Math.abs(ahead.model - 1) < 1e-9 && Math.abs(ahead.diff - 0.05) < 1e-9, ahead);
-check("with no depth reading there is a model distance and no difference, and with no house only the sensor", (() => { const a = W.aheadCheck(W.onPose({ ...p, marker: { x: 3, y: 1, deg: 270 }, house: { pos: wall } }, pose(0, 1.4, 0))); const b = W.aheadCheck(W.onPose(p, { ...pose(0, 1.4, 0), depth: 3 })); return a.measured === null && Math.abs(a.model - 1) < 1e-9 && a.diff === null && b.measured === 3 && b.model === null; })());
+check("with no depth reading there is a model distance and no difference, and with no house only the sensor", (() => { const a = W.aheadCheck(W.onPose({ ...p, phase: "aligned", locked: G.alignFromPose([0, 0], [0, -1], [3, 1], 270, 0, 0), house: { pos: wall } }, pose(0, 1.4, 0))); const b = W.aheadCheck(W.onPose(p, { ...pose(0, 1.4, 0), depth: 3 })); return a.measured === null && Math.abs(a.model - 1) < 1e-9 && a.diff === null && b.measured === 3 && b.model === null; })());
 
 // ── the frame meter ──
 {
@@ -111,17 +104,13 @@ check("with no depth reading there is a model distance and no difference, and wi
 // ── the plan ──
 const v = W.planView(MODEL.room_geometry_m, "down", 320, 220, 8);
 check("the plan fits the box and keeps the shape", v && Math.abs(v.s - Math.min(304 / 7, 204 / 3)) < 1e-9, v);
-const px = W.toPx(v, 3.5, 1.5), round = W.toPlan(v, px[0], px[1]);
-check("a point goes to the box and back", near(round, [3.5, 1.5], 1e-9), round);
+const px = W.toPx(v, 3.5, 1.5);
+check("a point goes into the box", px[0] > 0 && px[0] < 320 && px[1] > 0 && px[1] < 220, px);
 check("a floor with no outline has no plan", W.planView(MODEL.room_geometry_m, "cellar") === null && W.planSvg({ ...w, floorId: "cellar" }) === "");
-const svg = W.planSvg(p);
-check("the plan's svg holds the rooms and the marker with its arrow, in amber while placing", /Hall/.test(svg) && /Kitchen/.test(svg) && /rgb\(245,158,11\)/.test(svg) && /<line/.test(svg) && !/Loft/.test(svg), svg.slice(0, 200));
-check("after the lock the camera is drawn in blue", /rgb\(96,165,250\)/.test(W.planSvg(L)) && !/rgb\(245,158,11\)/.test(W.planSvg(L)));
+const svg = W.planSvg(L);
+check("after the scan the plan's svg holds the rooms and the camera with its arrow, in blue", /Hall/.test(svg) && /Kitchen/.test(svg) && /rgb\(96,165,250\)/.test(svg) && /<line/.test(svg) && !/Loft/.test(svg), svg.slice(0, 200));
+check("before the scan the plan draws no camera, and nothing is amber", !/<circle/.test(W.planSvg(p)) && !/rgb\(245,158,11\)/.test(W.planSvg(p)));
 check("a room's name is escaped in the svg", /&lt;b&gt;/.test(W.planSvg({ ...w, rooms: { "<b>": rect("down", [[0, 0], [1, 0], [1, 1]]) }, floorId: "down" })));
-const r = { left: 10, top: 20, width: 640, height: 220 };
-check("a tap in a wider rect leaves out the side bands of the fit", near(W.tapToBox(r, 320, 220, 10 + 160 + 100, 20 + 50), [100, 50], 1e-9), W.tapToBox(r, 320, 220, 10 + 160 + 100, 20 + 50));
-check("a tap in a taller rect leaves out the top band of the fit", near(W.tapToBox({ left: 0, top: 0, width: 320, height: 440 }, 320, 220, 50, 110 + 30), [50, 30], 1e-9));
-check("a tap in a rect of twice the size is halved", near(W.tapToBox({ left: 0, top: 0, width: 640, height: 440 }, 320, 220, 100, 60), [50, 30], 1e-9));
 
 // ── the overlay, on a fake document ──
 class FakeNode {
@@ -144,28 +133,31 @@ const byText = (root, text) => find(root, (n) => n.tag === "button" && n.textCon
 
 {
   const doc = fakeDoc(), calls = [];
-  const hud = W.buildHud(doc, { onTap: (p) => calls.push(["tap", p]), onAction: (a, x) => calls.push([a, x]) });
+  const hud = W.buildHud(doc, { onAction: (a, x) => calls.push([a, x]) });
   const allButtons = find(hud.root, (n) => n.tag === "button");
-  check("the overlay holds the buttons of the walk", ["Plan", "Adjust", "Fainter", "Stronger", "Lock", "Exit AR", "Fine steps", "Coarse steps"].every((l) => byText(hud.root, l)), allButtons.map((b) => b.textContentValue));
+  check("the overlay holds the buttons of the walk, and no Lock", ["Plan", "Adjust", "Fainter", "Stronger", "Place again", "Find my place", "Exit AR", "Fine steps", "Coarse steps"].every((l) => byText(hud.root, l)) && byText(hud.root, "Lock") === undefined, allButtons.map((b) => b.textContentValue));
   check("the overlay stops its touches from selecting in the AR scene", hud.root.fire("beforexrselect").prevented === true);
   hud.update(W.newWalk(MODEL));
   byText(hud.root, "Exit AR").fire("click"); byText(hud.root, "Stronger").fire("click"); byText(hud.root, "Adjust").fire("click");
   check("the buttons send their actions", JSON.stringify(calls) === JSON.stringify([["exit", undefined], ["opacity", 0.1], ["panel", "nudge"]]), calls);
-  const planArea = find(hud.root, (n) => n.listeners.click && n.tag === "div")[0];
-  const view = W.planView(MODEL.room_geometry_m, "down");
-  const [cx, cy] = W.toPx(view, 2, 1.5);
-  planArea.fire("click", { clientX: cx, clientY: cy });
-  check("a tap on the plan area gives the plan's metres", calls[3][0] === "tap" && near(calls[3][1], [2, 1.5], 1e-6), calls[3]);
-  check("the plan area holds the svg", /<svg/.test(planArea.innerHTML));
+  const sel = find(hud.root, (n) => n.tag === "select")[0], options = sel ? find(sel, (n) => n.tag === "option") : [];
+  check("the overlay holds a room list: any room first, then each floor's rooms", !!sel && options.map((o) => o.value).join("|") === "|Hall|Kitchen|Loft" && options[0].textContentValue === "Any room: search the whole house" && find(sel, (n) => n.tag === "optgroup").map((g) => g.label).join() === "down,up", options.map((o) => o.value));
+  sel.value = "Kitchen"; sel.fire("change");
+  check("a choice in the list sends the room", JSON.stringify(calls.at(-1)) === JSON.stringify(["room", "Kitchen"]), calls.at(-1));
+  hud.update(W.setRoom(W.newWalk(MODEL), "Loft"));
+  check("the list shows the chosen room", sel.value === "Loft" && sel.style.display === "", sel.value);
+  hud.update({ ...W.newWalk(MODEL), depthOn: true, scan: { state: "scanning", n: 3, cover: 0.1, verdict: "", moved: false } });
+  check("the list is hidden while the scan runs", sel.style.display === "none");
+  hud.update({ ...W.newWalk(MODEL), panel: "plan" });
+  const planArea = find(hud.root, (n) => /<svg/.test(n.innerHTML))[0];
+  check("the plan area holds the svg, and a tap on it does nothing", !!planArea && !planArea.listeners.click, planArea && planArea.listeners);
   hud.update({ ...W.newWalk(MODEL), panel: "none" });
   check("with the plan off its box is hidden", find(hud.root, (n) => n.style.display === "none").length >= 2);
   check("with two floors there are floor buttons", byText(hud.root, "up") !== undefined && byText(hud.root, "down") !== undefined);
   hud.update(L);
-  check("the status says the house is locked, and the lock button says Place again", /house is locked/.test(find(hud.root, (n) => n.tag === "div" && /locked/.test(n.textContentValue))[0]?.textContentValue || "") && byText(hud.root, "Place again") !== undefined);
-  hud.update(up);
-  check("a phone that looks up is told to hold it level, and Lock is off", find(hud.root, (n) => /Hold the phone level/.test(n.textContentValue)).length === 1 && byText(hud.root, "Lock").disabled === true);
+  check("after the scan the status says the house is locked, and Place again shows", /house is locked/.test(find(hud.root, (n) => n.tag === "div" && /locked/.test(n.textContentValue))[0]?.textContentValue || "") && byText(hud.root, "Place again").style.display === "");
   hud.update(p);
-  check("with tracking and a heading, Lock is on", byText(hud.root, "Lock").disabled === false);
+  check("before the scan the status says to choose the room and press Find my place, and Place again is hidden", find(hud.root, (n) => /Choose the room that you stand in/.test(n.textContentValue)).length === 1 && byText(hud.root, "Place again").style.display === "none");
 }
 
 // ── a whole session, on a fake XR and a fake WebGL ──
@@ -224,6 +216,44 @@ const uniform = (log, name) => log.calls.filter((c) => c[0] === "uniform1f" && c
 const lastModel = (log) => Array.from(callsOf(log, "uniformMatrix4fv").filter((c) => c[1] === "uModel").at(-1)[3]);
 const texts = (root, re) => find(root, (n) => re.test(n.textContentValue)).map((n) => n.textContentValue);
 
+const SW = await (async () => {
+  const F = await import(pathToFileURL(join(WWW, "views", "ar_walk_fit.js")).href);
+  const tris = [];
+  const quad = (a, b, c, d) => tris.push(...a, ...b, ...c, ...a, ...c, ...d);
+  const wall = (x1, y1, x2, y2, z0 = 0, z1 = 2.5) => quad([x1, y1, z0], [x2, y2, z0], [x2, y2, z1], [x1, y1, z1]);
+  wall(0, 0, 6, 0); wall(6, 0, 6, 4); wall(6, 4, 0, 4); wall(0, 4, 0, 0); wall(2, 0, 2, 1.3); wall(4.5, 4, 4.5, 2.6);
+  quad([0, 0, 0], [6, 0, 0], [6, 4, 0], [0, 4, 0]); quad([0, 0, 2.5], [6, 0, 2.5], [6, 4, 2.5], [0, 4, 2.5]);
+  const pos = Float32Array.from(tris);
+  const scanHouse = { triangles: pos.length / 9, pos, col: new Float32Array(pos.length).fill(0.5), box: null };
+  const proj = new Float32Array(16); proj[0] = 1 / Math.tan(0.5) / (9 / 16); proj[5] = 1 / Math.tan(0.5); proj[10] = -1.001; proj[11] = -1;
+  const qmul = (a, b) => ({ w: a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z, x: a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y, y: a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x, z: a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w });
+  const yawQ = (yaw) => qmul({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) }, { x: Math.sin(-0.05), y: 0, z: 0, w: Math.cos(-0.05) });
+  const truth = { x: 3.1, y: 1.4, turn: 0.7 };
+  // The camera is at the AR frame's origin, 1.4 m up, and the AR frame is the house's turned by 0.7 and moved to (3.1, 1.4).
+  const turning = (yaw) => {
+    const q = yawQ(yaw), view = { projectionMatrix: proj, transform: { orientation: q, inverse: { matrix: new Float32Array(16) } } };
+    return {
+      getViewerPose: () => ({ emulatedPosition: false, views: [view], transform: { position: { x: 0, y: 1.4, z: 0 }, orientation: q } }),
+      getDepthInformation: () => ({ width: 160, height: 90, getDepthInMeters: (u, v) => {
+        const [sm] = F.samplesFrom({ projectionMatrix: proj, orientation: q }, [{ u, v, depth: 1 }]);
+        const c = Math.cos(truth.turn), s = Math.sin(truth.turn);
+        const t = W.rayHitTriangles([truth.x, truth.y, 1.4], [c * sm.dir[0] - s * sm.dir[2], s * sm.dir[0] + c * sm.dir[2], sm.dir[1]], pos);
+        return t === null ? 0 : t * sm.scale;
+      } }),
+    };
+  };
+  return { F, scanHouse, pos, proj, yawQ, truth, turning };
+})();
+const waitFit = async (root) => { for (let i = 0; i < 600; i++) { if (texts(root, /placed and locked|found no place/).length) return; await new Promise((r) => setTimeout(r, 25)); } };
+// The walk's scan on a session: the camera tracks for a while, the person presses Find my place and turns on the spot, and the fit places the house.
+const scanThrough = async (log, root, t0 = 1000) => {
+  for (let i = 0; i < 100; i++) log.next(t0 + 300 * i, SW.turning(0));
+  byText(root, "Find my place").fire("click");
+  const t1 = t0 + 300 * 100 + 1000;
+  for (let i = 0; i < 280; i++) log.next(t1 + i * 90, SW.turning(i * 0.04));
+  await waitFit(root);
+};
+
 {
   const doc = fakeDoc();
   const refused = await W.startArWalk({ win: { document: doc }, nav: { xr: { requestSession: async () => { throw new Error("denied"); } } }, model: MODEL, house: HOUSE, sessionOptions: () => ({}) });
@@ -248,25 +278,28 @@ const texts = (root, re) => find(root, (n) => re.test(n.textContentValue)).map((
 
 {
   const log2 = {}, doc = fakeDoc({ makeGl: () => fakeGl(log2) });
-  const { run, winEvents, timers } = startWith(log2, doc, { env: { depth: true, estimate: { x_m: 3, y_m: 1.5, floor_id: "down" } } });
+  const { run, winEvents, timers } = startWith(log2, doc, { env: { depth: true, house: SW.scanHouse, estimate: { x_m: 3, y_m: 1.5, floor_id: "down" } } });
   await settle(log2);
   const root = doc.body.children[0], canvas = doc.canvases[0];
   byText(root, "Details").fire("click");                                         // the log, the rate and the wall ahead show only when asked for
   check("the session is immersive-ar with the overlay's root, and the page stays out of it", log2.mode === "immersive-ar" && log2.opts.domOverlay.root === root, log2.opts);
   check("the context is a webgl one made XR compatible, as in the AR test, and its layer is the session's", canvas.asked.kind === "webgl" && canvas.asked.attrs.xrCompatible === true && log2.compat === true && log2.session.renderState.baseLayer instanceof FakeLayer && log2.session.renderState.baseLayer.gl === canvas.gl, canvas.asked);
-  check("the house's triangles are uploaded once, as positions and colours", callsOf(log2, "bufferData").length === 2 && callsOf(log2, "bufferData")[0][2] === HOUSE.pos && callsOf(log2, "bufferData")[1][2] === HOUSE.col);
+  check("the house's triangles are uploaded once, as positions and colours", callsOf(log2, "bufferData").length === 2 && callsOf(log2, "bufferData")[0][2] === SW.scanHouse.pos && callsOf(log2, "bufferData")[1][2] === SW.scanHouse.col);
   check("the floor space is taken, and the loop starts", log2.spaceKind === "local-floor" && log2.asked === 1);
-  const planArea = find(root, (n) => n.listeners.click && n.tag === "div")[0];
-  const view1 = W.planView(MODEL.room_geometry_m, "down");
-  const tap = (x, y) => { const [cx, cy] = W.toPx(view1, x, y); planArea.fire("click", { clientX: cx, clientY: cy }); };
   check("before the camera tracks the layer is cleared to nothing and no house is drawn", (() => { log2.next(300, { getViewerPose: () => null }); return callsOf(log2, "clearColor").length === 1 && JSON.stringify(callsOf(log2, "clearColor")[0].slice(1)) === "[0,0,0,0]" && callsOf(log2, "drawArrays").length === 0; })());
   check("the layer's framebuffer is the target", callsOf(log2, "bindFramebuffer")[0][2] === log2.session.renderState.baseLayer.framebuffer);
   log2.next(600, frameAt(0, 0));
-  check("the house is not drawn before a place is found or locked, and the button offers to show it", callsOf(log2, "drawArrays").length === 0 && byText(root, "Show house") !== undefined);
+  check("the house is not drawn before the scan has placed it, and the button offers to show it", callsOf(log2, "drawArrays").length === 0 && byText(root, "Show house") !== undefined);
   byText(root, "Show house").fire("click");
   log2.next(650, frameAt(0, 0));
+  check("with the house shown but no place found, nothing is drawn", callsOf(log2, "drawArrays").length === 0);
+  check("before the scan the page says to choose a room and press Find my place", texts(root, /Choose the room that you stand in/).length === 1);
+  await scanThrough(log2, root);
+  const shaderCalls = [...callsOf(log2, "shaderSource")];
+  log2.calls.length = 0;
+  log2.next(100000, frameAt(0, 0));
   const draws = callsOf(log2, "drawArrays");
-  check("with the house shown, it is drawn in two passes, depth first and then colour, and the button says Hide house", draws.length === 2 && draws.every((d) => d[1] === "TRIANGLES" && d[3] === 6) && byText(root, "Hide house") !== undefined, draws);
+  check("with the house placed by the scan, it is drawn in two passes, depth first and then colour, and the button says Hide house", draws.length === 2 && draws.every((d) => d[1] === "TRIANGLES" && d[3] === 3 * SW.scanHouse.triangles) && byText(root, "Hide house") !== undefined, draws);
   const masks = callsOf(log2, "colorMask").map((c) => c.slice(1).join());
   check("the first pass writes no colour, the second writes colour and no depth, and the depth mask is back after", masks.join("|") === "false,false,false,false|true,true,true,true" && callsOf(log2, "depthFunc").map((c) => c[1]).join() === "LESS,LEQUAL" && callsOf(log2, "depthMask").map((c) => c[1]).join() === "true,false,true", [masks, callsOf(log2, "depthMask")]);
   check("the second pass blends, premultiplied, over the camera", callsOf(log2, "blendFunc").at(-1).slice(1).join() === "ONE,ONE_MINUS_SRC_ALPHA" && callsOf(log2, "enable").some((c) => c[1] === "DEPTH_TEST"));
@@ -275,55 +308,49 @@ const texts = (root, re) => find(root, (n) => re.test(n.textContentValue)).map((
   const m0 = lastModel(log2);
   check("the session's depth range is narrow, for the layer's depth precision", log2.session.renderState.depthNear === W.DEPTH_NEAR_M && log2.session.renderState.depthFar === W.DEPTH_FAR_M && W.DEPTH_FAR_M <= 50);
   check("the depth pass is pushed back by a polygon offset, which is off again for the colour pass", callsOf(log2, "polygonOffset").length >= 1 && callsOf(log2, "enable").some((c) => c[1] === "POLYGON_OFFSET_FILL") && callsOf(log2, "disable").some((c) => c[1] === "POLYGON_OFFSET_FILL"));
-  check("the house's matrix is the alignment of the marker and the pose, and the marker starts at the estimate", near(m0, Array.from(G.alignmentMatrix(G.alignFromPose([0, 0], [0, -1], [3, 1.5], 270, 0, 0))), 1e-5), m0);
-  check("the page says where it starts: placing, with the estimate's marker", texts(root, /Put the marker on the plan/).length === 1 && W.newWalk(MODEL, true, { x_m: 3, y_m: 1.5, floor_id: "down" }).estimated);
-  log2.next(900, frameAt(2, 0));
-  check("while placing, the house moves with the phone, so the matrix follows the pose", !near(lastModel(log2), m0, 1e-6));
-  tap(5, 2);
-  log2.next(1200, frameAt(2, 0));
-  const mPlaced = lastModel(log2);
-  check("a tap on the plan moves the marker, and the matrix follows", near(mPlaced, Array.from(G.alignmentMatrix(G.alignFromPose([2, 0], [0, -1], [5, 2], 270, 0, 0))), 1e-5), mPlaced);
-  byText(root, "Lock").fire("click");
-  log2.next(1500, frameAt(2, 0));
-  check("Lock keeps the alignment: the label becomes Place again, and the status says locked", byText(root, "Place again") !== undefined && texts(root, /The house is locked/).length === 1 && near(lastModel(log2), mPlaced, 1e-6));
-  log2.next(1800, frameAt(3.5, -1));
-  check("after the lock, a move of the phone does not move the house", near(lastModel(log2), mPlaced, 1e-6));
+  const mPlaced = m0;
+  check("the house's matrix is the scan's alignment: 16 finite numbers", m0.length === 16 && m0.every(Number.isFinite), m0);
+  log2.next(100900, frameAt(2, 0));
+  check("after the scan, a move of the phone does not move the house", near(lastModel(log2), m0, 1e-6));
+  check("the label says Place again, and the status says that the house is locked", byText(root, "Place again").style.display === "" && texts(root, /The house is locked/).length === 1);
+  log2.next(101800, frameAt(3.5, -1));
+  check("and a longer move does not move it either", near(lastModel(log2), mPlaced, 1e-6));
   byText(root, "Adjust").fire("click");
   byText(root, "▶").fire("click");
-  log2.next(2100, frameAt(3.5, -1));
+  log2.next(102100, frameAt(3.5, -1));
   check("after the lock, a nudge moves the house, and says how far", !near(lastModel(log2), mPlaced, 1e-6) && texts(root, /Shift 0.1 m, 0.0 m, turn 0°/).length === 1);
   byText(root, "Stronger").fire("click");
-  log2.next(2400, frameAt(3.5, -1));
-  check("the house is drawn in the model's own colours, with no tint", callsOf(log2, "shaderSource").length >= 2 && callsOf(log2, "shaderSource").every((c) => !/teal|mix\(/.test(String(c[2]))), callsOf(log2, "shaderSource").map((c) => String(c[2]).slice(0, 60)));
+  log2.next(102400, frameAt(3.5, -1));
+  check("the house is drawn in the model's own colours, with no tint", shaderCalls.length >= 2 && shaderCalls.every((c) => !/teal|mix\(/.test(String(c[2]))), shaderCalls.map((c) => String(c[2]).slice(0, 60)));
   check("the strength button changes the house's alpha", Math.abs(uniform(log2, "uAlpha").at(-1)[2] - 0.9) < 1e-9, uniform(log2, "uAlpha").at(-1));
   byText(root, "Place again").fire("click");
-  log2.next(2700, frameAt(3.5, -1));
-  check("Place again goes back to placing, with the marker where the phone is", byText(root, "Lock") !== undefined && texts(root, /Put the marker on the plan/).length === 1);
+  log2.next(102700, frameAt(3.5, -1));
+  check("Place again goes back to the start of the walk: the scan button and the room list are back, and the house is hidden", byText(root, "Find my place") !== undefined && texts(root, /Choose the room that you stand in/).length === 1 && byText(root, "Place again").style.display === "none");
   // A frame that gives no pose still clears the layer and draws nothing.
   const clears = callsOf(log2, "clearColor").length, drawn = callsOf(log2, "drawArrays").length;
-  log2.next(3000, { getViewerPose: () => null });
+  log2.next(103000, { getViewerPose: () => null });
   check("a frame that gives no pose still clears the layer and draws nothing", callsOf(log2, "clearColor").length === clears + 1 && callsOf(log2, "drawArrays").length === drawn);
   // A frame that throws does not end the loop, and the overlay says what went wrong.
   const asked = log2.asked;
-  log2.next(3300, { getViewerPose: () => { throw new Error("the pose failed"); } });
+  log2.next(103300, { getViewerPose: () => { throw new Error("the pose failed"); } });
   check("a frame that throws has already asked for the next one, and shows its fault", log2.asked === asked + 1 && texts(root, /Fault: the pose failed/).length >= 1);
-  const drawsBefore = callsOf(log2, "drawArrays").length;
-  log2.next(3600, frameAt(3.5, -1));
-  check("the loop goes on after the fault, and the house is drawn again", callsOf(log2, "drawArrays").length === drawsBefore + 2);
+  const clearsBefore = callsOf(log2, "clearColor").length;
+  log2.next(103600, frameAt(3.5, -1));
+  check("the loop goes on after the fault", callsOf(log2, "clearColor").length === clearsBefore + 1);
   // The log, and the timer that runs apart from the frame loop.
   canvas.fire("webglcontextlost");
   winEvents.error({ message: "boom" });
   winEvents.unhandledrejection({ reason: new Error("nope") });
   timers.fn();
   const logText = texts(root, /session started/)[0] || "";
-  check("the log names the features, the space, the house, the first frame, a lost context and the page's errors", /session started, features local-floor,dom-overlay/.test(logText) && /reference space local-floor/.test(logText) && /house 2 triangles/.test(logText) && /first frame/.test(logText) && /WEBGL CONTEXT LOST/.test(logText) && /error: boom/.test(logText) && /rejected: nope/.test(logText), logText);
+  check("the log names the features, the space, the house, the first frame, a lost context and the page's errors", /session started, features local-floor,dom-overlay/.test(logText) && /reference space local-floor/.test(logText) && new RegExp(`house ${SW.scanHouse.triangles} triangles`).test(logText) && /first frame/.test(logText) && /WEBGL CONTEXT LOST/.test(logText) && /error: boom/.test(logText) && /rejected: nope/.test(logText), logText);
   check("the timer shows the frame count and the time since the last frame", /\d+ frames, last frame \d+ ms ago/.test(logText) && timers.ms === 500, logText);
   byText(root, "Exit AR").fire("click");
   const out = await run;
-  check("the exit ends the session and reports the walk", out.ok === true && out.aligned === false && out.fault === "the pose failed" && out.frames === 13 && near([out.nudge.dx, out.nudge.dy, out.nudge.deg], [0, 0, 0]), out);
+  check("the exit ends the session and reports the walk", out.ok === true && out.aligned === false && out.fault === "the pose failed" && out.frames > 300 && near([out.nudge.dx, out.nudge.dy, out.nudge.deg], [0, 0, 0]), out);
   check("the overlay, the timer and the page's listeners are gone, and the program is freed", doc.body.children.length === 0 && timers.cleared === 7 && Object.keys(winEvents).length === 0 && callsOf(log2, "deleteProgram").length === 2, [timers.cleared, Object.keys(winEvents)]);
   const askedAtEnd = log2.asked, drawsAtEnd = callsOf(log2, "drawArrays").length;
-  log2.next(4000, frameAt(0, 0));
+  log2.next(104000, frameAt(0, 0));
   check("a frame that arrives after the end asks for no more and draws nothing", log2.asked === askedAtEnd && callsOf(log2, "drawArrays").length === drawsAtEnd);
 }
 
@@ -357,7 +384,7 @@ const texts = (root, re) => find(root, (n) => re.test(n.textContentValue)).map((
   for (let i = 0; i < 4; i++) log4.next(300 * (11 + i), sensed(1.5));
   const logLine = texts(root4, /depth read/)[0] || "";
   check("the first reads are timed and logged with what they returned", /depth read \d+ ms: 160x90, 1\.50 m/.test(logLine), logLine);
-  check("the wall ahead is shown as measured and as the house says", texts(root4, /Wall ahead: 1\.50 m measured, 1\.5\d m in the house, 0\.0\d m apart/).length >= 1, texts(root4, /Wall ahead|Depth:/));
+  check("the wall ahead is shown as measured, and the house says nothing before the scan has placed it", texts(root4, /Wall ahead: 1\.50 m measured/).length >= 1, texts(root4, /Wall ahead|Depth:/));
   const throwing = { ...frameAt(3.5, 1.5), getDepthInformation: () => { throw new Error("no depth now"); } };
   log4.next(300 * 100, throwing);
   log4.next(300 * 101, throwing);
@@ -384,30 +411,31 @@ const texts = (root, re) => find(root, (n) => re.test(n.textContentValue)).map((
       default: throw new Error(`unknown ${m.type}`);
     }
   };
-  const types = () => calls.map((m) => m.type.replace("padspan_ha/", ""));
+  const types = () => calls.filter((m) => m.type !== "padspan_ha/walk_scan_log").map((m) => m.type.replace("padspan_ha/", ""));
+  const startCall = () => calls.find((m) => m.type === "padspan_ha/walk_start");
   const log5 = {}, doc5 = fakeDoc({ makeGl: () => fakeGl(log5) });
-  const { run } = startWith(log5, doc5, { env: { callWS, addresses: ["AA:BB:CC:00:00:01"], deviceId: "phone" }, win: { performance: { now: () => clock.t * 1000 } } });
+  const { run } = startWith(log5, doc5, { env: { callWS, addresses: ["AA:BB:CC:00:00:01"], deviceId: "phone", depth: true, house: SW.scanHouse }, win: { performance: { now: () => clock.t * 1000 } } });
   await settle(log5);
   const root5 = doc5.body.children[0];
   const tick = async (ms, x = 3.5, z = 1.5) => { clock.t = ms / 1000 + 100; log5.next(ms, frameAt(x, z)); await new Promise((r) => setTimeout(r, 0)); };
   await tick(300);
-  check("before the lock the recording is off and the overlay says to lock first", byText(root5, "Record") === undefined || byText(root5, "Record").style.display === "none", texts(root5, /Lock the house, then record/));
-  check("the text says to lock the house first", texts(root5, /Lock the house, then record/).length === 1);
-  byText(root5, "Lock").fire("click");
-  await tick(600);
-  check("after the lock the Record button shows, and the text says to walk", byText(root5, "Record").style.display === "" && texts(root5, /Walk through the house to record it/).length === 1);
+  check("before the scan the recording is off and the overlay says to find the place first", byText(root5, "Record") === undefined || byText(root5, "Record").style.display === "none", texts(root5, /Find your place, then record/));
+  check("the text says to find the place first", texts(root5, /Find your place, then record/).length === 1);
+  await scanThrough(log5, root5, 5000);
+  await tick(70600);
+  check("after the scan the Record button shows, and the text says to walk", byText(root5, "Record").style.display === "" && texts(root5, /Walk through the house to record it/).length === 1);
   check("while recording is possible, Place again is still on", byText(root5, "Place again").disabled === false);
   byText(root5, "Record").fire("click");
   for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0));
-  check("Record opens the walk on the server with the beacon's address and the device, and exchanges the clock", types()[0] === "walk_start" && calls[0].addresses[0] === "AA:BB:CC:00:00:01" && calls[0].device_id === "phone" && types().filter((x) => x === "walk_ping").length === 5 && types().includes("walk_clock"), types());
-  await tick(900); await tick(1200);
-  await tick(2600);                                         // two seconds after the start: the batch is due
+  check("Record opens the walk on the server with the beacon's address and the device, and exchanges the clock", types()[0] === "walk_start" && startCall().addresses[0] === "AA:BB:CC:00:00:01" && startCall().device_id === "phone" && types().filter((x) => x === "walk_ping").length === 5 && types().includes("walk_clock"), types());
+  await tick(70900); await tick(71200);
+  await tick(72600);                                         // two seconds after the start: the batch is due
   for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
   const posesCall = calls.find((m) => m.type === "padspan_ha/walk_poses");
   check("while recording, each frame's pose goes to the server in a batch, in the phone's clock and the camera's frame", !!posesCall && posesCall.poses.length >= 2 && posesCall.poses.every((p) => p.ok === true && p.ay === 1.4 && typeof p.t === "number") && posesCall.walk_id === "ar_9", posesCall);
-  await tick(2900);
+  await tick(72900);
   check("the overlay shows what the server counted", texts(root5, /Recording: 120 readings, \d+ poses/).length >= 1, texts(root5, /Recording|readings/));
-  check("while recording, Lock and Place again are off, and Stop shows", byText(root5, "Place again").disabled === true && byText(root5, "Stop").style.display === "");
+  check("while recording, Place again is off, and Stop shows", byText(root5, "Place again").disabled === true && byText(root5, "Stop").style.display === "");
   byText(root5, "Stop").fire("click");
   for (let i = 0; i < 40; i++) await new Promise((r) => setTimeout(r, 0));
   const pinsCall = calls.find((m) => m.type === "padspan_ha/walk_pins");
@@ -426,12 +454,11 @@ const texts = (root, re) => find(root, (n) => re.test(n.textContentValue)).map((
   const calls = [], clock = { t: 100 };
   const callWS = async (m) => { calls.push(m.type.replace("padspan_ha/", "")); return m.type.endsWith("start") ? { walk_id: "ar_8" } : m.type.endsWith("ping") ? { server_time: 1 } : { ok: true, kept: 0, stats: {} }; };
   const log6 = {}, doc6 = fakeDoc({ makeGl: () => fakeGl(log6) });
-  const { run } = startWith(log6, doc6, { env: { callWS, addresses: ["A"] }, win: { performance: { now: () => clock.t * 1000 } } });
+  const { run } = startWith(log6, doc6, { env: { callWS, addresses: ["A"], depth: true, house: SW.scanHouse }, win: { performance: { now: () => clock.t * 1000 } } });
   await settle(log6);
   const root6 = doc6.body.children[0];
-  log6.next(300, frameAt(3.5, 1.5));
-  byText(root6, "Lock").fire("click");
-  log6.next(600, frameAt(3.5, 1.5));
+  await scanThrough(log6, root6, 1000);
+  log6.next(70600, frameAt(3.5, 1.5));
   byText(root6, "Record").fire("click");
   for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0));
   byText(root6, "Exit AR").fire("click");
@@ -442,38 +469,14 @@ const texts = (root, re) => find(root, (n) => re.test(n.textContentValue)).map((
   await settle(log7);
   log7.next(300, frameAt(3.5, 1.5));
   const root7 = doc7.body.children[0];
-  check("without the server's commands the walk shows no recording at all", byText(root7, "Record").parent.style.display === "none" && find(root7, (n) => n.tag === "div" && /Lock the house, then record/.test(n.textContentValue)).every((n) => n.style.display === "none"));
+  check("without the server's commands the walk shows no recording at all", byText(root7, "Record").parent.style.display === "none" && find(root7, (n) => n.tag === "div" && /Find your place, then record/.test(n.textContentValue)).every((n) => n.style.display === "none"));
   byText(doc7.body.children[0], "Exit AR").fire("click");
   await run7;
 }
 
 {
-  // ── the scan, on the page: the person turns on the spot, the depth map is read, and the marker goes where the walls say ──
-  const F = await import(pathToFileURL(join(WWW, "views", "ar_walk_fit.js")).href);
-  const tris = [];
-  const quad = (a, b, c, d) => tris.push(...a, ...b, ...c, ...a, ...c, ...d);
-  const wall = (x1, y1, x2, y2, z0 = 0, z1 = 2.5) => quad([x1, y1, z0], [x2, y2, z0], [x2, y2, z1], [x1, y1, z1]);
-  wall(0, 0, 6, 0); wall(6, 0, 6, 4); wall(6, 4, 0, 4); wall(0, 4, 0, 0); wall(2, 0, 2, 1.3); wall(4.5, 4, 4.5, 2.6);
-  quad([0, 0, 0], [6, 0, 0], [6, 4, 0], [0, 4, 0]); quad([0, 0, 2.5], [6, 0, 2.5], [6, 4, 2.5], [0, 4, 2.5]);
-  const pos = Float32Array.from(tris);
-  const scanHouse = { triangles: pos.length / 9, pos, col: new Float32Array(pos.length).fill(0.5), box: null };
-  const proj = new Float32Array(16); proj[0] = 1 / Math.tan(0.5) / (9 / 16); proj[5] = 1 / Math.tan(0.5); proj[10] = -1.001; proj[11] = -1;
-  const qmul = (a, b) => ({ w: a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z, x: a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y, y: a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x, z: a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w });
-  const yawQ = (yaw) => qmul({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) }, { x: Math.sin(-0.05), y: 0, z: 0, w: Math.cos(-0.05) });
-  const truth = { x: 3.1, y: 1.4, turn: 0.7 };
-  // The camera is at the AR frame's origin, 1.4 m up, and the AR frame is the house's turned by 0.7 and moved to (3.1, 1.4).
-  const turning = (yaw) => {
-    const q = yawQ(yaw), view = { projectionMatrix: proj, transform: { orientation: q, inverse: { matrix: new Float32Array(16) } } };
-    return {
-      getViewerPose: () => ({ emulatedPosition: false, views: [view], transform: { position: { x: 0, y: 1.4, z: 0 }, orientation: q } }),
-      getDepthInformation: () => ({ width: 160, height: 90, getDepthInMeters: (u, v) => {
-        const [sm] = F.samplesFrom({ projectionMatrix: proj, orientation: q }, [{ u, v, depth: 1 }]);
-        const c = Math.cos(truth.turn), s = Math.sin(truth.turn);
-        const t = W.rayHitTriangles([truth.x, truth.y, 1.4], [c * sm.dir[0] - s * sm.dir[2], s * sm.dir[0] + c * sm.dir[2], sm.dir[1]], pos);
-        return t === null ? 0 : t * sm.scale;
-      } }),
-    };
-  };
+  // ── the scan, on the page: the person turns on the spot, the depth map is read, and the fit places the house ──
+  const { F, scanHouse, pos, proj, yawQ, truth, turning } = SW;
 
   // The pure steps.
   const w0 = { ...W.newWalk(MODEL, true, { x_m: 3, y_m: 1.5, floor_id: "down" }), house: scanHouse };
@@ -487,13 +490,13 @@ const texts = (root, re) => find(root, (n) => re.test(n.textContentValue)).map((
   for (let i = 1; i < 280 && sc.state === "scanning"; i++) sc = W.scanAdd(sc, { projectionMatrix: proj, orientation: yawQ(i * 0.04) }, look(i * 0.04), [0, 1.4, 0], 1000 + i * 90);
   check("turning all the way round ends the scan with the walls' samples", sc.state === "fitting" && sc.cover >= W.SCAN_DONE_COVER && sc.n >= W.SCAN_MIN_SAMPLES, [sc.state, sc.cover, sc.n]);
   check("a scan that goes on past its time ends too", W.scanAdd({ samples: [], ...W.idleScan(), began: 0 }, { projectionMatrix: proj, orientation: yawQ(0) }, look(0), [0, 1.4, 0], W.SCAN_MAX_MS + 1).state === "fitting");
-  const fit = W.scanFit(W.onPose(w0, { ...pose(0, 1.4, 0), q: yawQ(sc.samples.length ? 6 * 0.12 : 0) }), sc, 4);
+  const fit = W.scanFit(W.onPose(w0, { ...pose(0, 1.4, 0), q: yawQ(sc.samples.length ? 6 * 0.12 : 0) }), sc);
   check("the fit of the finished scan is within 10 cm of the true place", fit && Math.hypot(fit.x - truth.x, fit.y - truth.y) < 0.1, fit);
   check("a scan with no samples gives no fit, and the walk then says so", W.scanFit(w0, { samples: [] }) === null && W.scanApply(W.onPose(w0, pose(0, 1.4, 0)), { n: 0, cover: 0 }, null).scan.state === "failed");
   // The phone has moved and turned since the scan began: the place must still come from the pose that the scan was made at.
   const moved = W.onPose(w0, { ...pose(1.0, 1.4, 0.5), q: yawQ(2.0) });
   const applied = W.scanApply(moved, sc, fit);
-  check("applying the fit puts the marker at the fitted place, no longer the estimate, and the scan is done", applied.scan.state === "done" && near([applied.marker.x, applied.marker.y], [fit.x, fit.y]) && applied.estimated === false && ["sure", "unsure", "weak"].includes(applied.scan.verdict), applied.scan);
+  check("applying the fit places the walk on the fitted floor, and the scan is done", applied.scan.state === "done" && applied.floorId === "down" && ["sure", "unsure", "weak"].includes(applied.scan.verdict), applied.scan);
   check("the fit locks the alignment at once, with no accept step", applied.phase === "aligned" && applied.locked !== null && applied.showHouse === true && W.stageOf(applied) === "aligned", applied.phase);
   const cT = Math.cos(fit.turn), sT = Math.sin(fit.turn), atStart = G.toHouse(applied.locked, 0, 1.4, 0), atMoved = G.toHouse(applied.locked, 1.0, 1.4, 0.5);
   check("the locked alignment puts the scan's own pose at the fitted place, whatever the phone does after", near([atStart[0], atStart[1]], [fit.x, fit.y], 1e-6), atStart);
@@ -503,8 +506,14 @@ const texts = (root, re) => find(root, (n) => re.test(n.textContentValue)).map((
   const upFit = W.scanFit(upWalk, sc);
   check("a walk that starts on the wrong floor finds the floor where the walls fit, and goes to it", upWalk.floorId === "up" && upFit && upFit.floorId === "down" && Math.hypot(upFit.x - truth.x, upFit.y - truth.y) < 0.15 && W.scanApply(upWalk, sc, upFit).floorId === "down", upFit);
   check("the whole floor is searched when no radius is given, from a centre that only prices distance", W.ESTIMATE_PRIOR_PER_M2 > 0 && W.ESTIMATE_PRIOR_PER_M2 <= 0.001 && upWalk.estimate && upWalk.estimate.floorId === "up", upWalk.estimate);
+  // The person may choose the room that the phone is in: only that room is searched.
+  const inHall = W.scanFit(W.setRoom(w0, "Hall"), sc);
+  check("with the room chosen, only that room is searched, and the place is in it", inHall && inHall.floorId === "down" && Math.hypot(inHall.x - truth.x, inHall.y - truth.y) < 0.15 && inHall.x >= -0.3 && inHall.x <= 4.3 && inHall.y >= -0.3 && inHall.y <= 3.3, inHall);
+  const inKitchen = W.scanFit(W.setRoom(w0, "Kitchen"), sc);
+  check("with another room chosen, the best place lies inside that room", inKitchen && inKitchen.x >= 3.7 && inKitchen.x <= 7.3 && inKitchen.y >= -0.3 && inKitchen.y <= 3.3, inKitchen);
+  check("a room whose floor has no walls at the camera's height gives no fit", W.scanFit(W.setRoom(w0, "Loft"), sc) === null);
   check("a scan that saw half the way round or less gives the verdict narrow, and a full turn does not", W.scanApply(moved, { ...sc, cover: 0.2 }, fit).scan.verdict === "narrow" && applied.scan.verdict !== "narrow" && W.SCAN_NARROW_COVER === 0.5, [applied.scan.verdict, sc.cover]);
-  check("the scan reads a cone of 20 degrees round the camera's centre: hundreds of depth readings, none beyond 10 degrees from the centre", cone0.length > 300 && cone0.every((g) => Math.atan(Math.hypot(g.a, g.b)) <= (10 * Math.PI) / 180 + 1e-9) && FITM.CONE_DEG === 20, cone0.length);
+  check("the scan reads a cone of 15 degrees round the camera's centre: hundreds of depth readings, none beyond 7.5 degrees from the centre", cone0.length > 300 && cone0.every((g) => Math.atan(Math.hypot(g.a, g.b)) <= (7.5 * Math.PI) / 180 + 1e-9) && FITM.CONE_DEG === 15, cone0.length);
 
   // The whole session.
   const log8 = {}, doc8 = fakeDoc({ makeGl: () => fakeGl(log8) });
@@ -512,8 +521,6 @@ const texts = (root, re) => find(root, (n) => re.test(n.textContentValue)).map((
   await settle(log8);
   const root8 = doc8.body.children[0];
   const tick = (ms, yaw) => log8.next(ms, turning(yaw));
-  // The fit runs in slices between the frames, so a test waits until its result shows in the overlay.
-  const waitFit = async (root) => { for (let i = 0; i < 600; i++) { if (texts(root, /placed and locked|found no place/).length) return; await new Promise((r) => setTimeout(r, 25)); } };
   for (let i = 0; i < 100; i++) tick(300 * (i + 1), 0);                              // the camera tracks for a while
   check("with depth on and the camera tracking, the scan can start, and no long text stands there before it", byText(root8, "Find my place") !== undefined && byText(root8, "Find my place").disabled === false && texts(root8, /Turn slowly on the spot, all the way round, and/).length === 0);
   check("the house is hidden and the details are hidden before the scan", callsOf(log8, "drawArrays").length === 0 && byText(root8, "Show house") !== undefined && find(root8, (n) => n.style.display === "none" && n.style.cssText.includes("monospace")).length === 1 && texts(root8, /session started/).length === 0);

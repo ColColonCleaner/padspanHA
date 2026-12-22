@@ -576,11 +576,7 @@
 "{n} Hz": "{n} Hz",
 "Start the AR walk with depth": "AR-wandeling met diepte starten",
 "{n} frames, last frame {ms} ms ago": "{n} beelden, laatste beeld {ms} ms geleden",
-"Lock": "Vastzetten",
 "Place again": "Opnieuw plaatsen",
-"Marker x {x} m, y {y} m, facing {deg}°": "Markering x {x} m, y {y} m, kijkrichting {deg}°",
-"Put the marker on the plan where the phone is, and turn its arrow the way the phone points. The house shows from the phone's view. When its walls lie on the real walls, press Lock.": "Zet de markering op het plan waar de telefoon is, en draai de pijl naar de kant waar de telefoon heen wijst. Het huis verschijnt vanuit het beeld van de telefoon. Als de muren op de echte muren liggen, tik op Vastzetten.",
-"Hold the phone level, pointing at a wall, so that its heading is known.": "Houd de telefoon waterpas en gericht op een muur, zodat zijn kijkrichting bekend is.",
 "The house is locked. A wall of the house that lies off the real wall shows the error. Nudge the house until they fit.": "Het huis staat vast. Een muur van het huis die naast de echte muur ligt, toont de fout. Schuif het huis tot ze passen.",
 "Depth: waiting for the camera to settle": "Diepte: wachten tot de camera tot rust komt",
 "Preparing the 3D house…": "Het 3D-huis wordt voorbereid…",
@@ -597,7 +593,6 @@
 "Recording failed: {why}": "Opname mislukt: {why}",
 "The walk's {n} points were removed.": "De {n} punten van de wandeling zijn verwijderd.",
 "Walk through the house to record it, then press Stop.": "Loop door het huis om het op te nemen en tik dan op Stop.",
-"Lock the house, then record.": "Zet het huis vast en neem dan op.",
 "The walk saved {n} calibration points. They are on the Points list with the label \"[AR walk]\".": "De wandeling heeft {n} kalibratiepunten opgeslagen. Ze staan in de puntenlijst met het label \"[AR walk]\".",
 "Find my place": "Mijn plek vinden",
 "Working out the place…": "De plek wordt berekend…",
@@ -614,5 +609,8 @@
 "The phone is placed and locked at the most likely place. Check that the house lies on the real walls. If it does not, press Place again.": "De telefoon is geplaatst en vastgezet op de meest waarschijnlijke plek. Controleer of het huis op de echte muren ligt. Zo niet, tik dan op Opnieuw plaatsen.",
 "Walk with the phone's camera": "Lopen met de camera van de telefoon",
 "The phone's camera tracks its own place, and the 3D house shows over the camera. A walk starts when the 3D house is ready.": "De camera van de telefoon volgt zijn eigen plek, en het 3D-huis verschijnt over het camerabeeld. Een wandeling start zodra het 3D-huis klaar is.",
-"The scan saw only {pc}% of the way round, so the place and the turn are less sure. Press Place again and turn slowly on the spot, all the way round.": "De scan zag maar {pc}% van de rondgang, dus de plek en de draaiing zijn minder zeker. Tik op Opnieuw plaatsen en draai langzaam op de plek, helemaal rond."
+"The scan saw only {pc}% of the way round, so the place and the turn are less sure. Press Place again and turn slowly on the spot, all the way round.": "De scan zag maar {pc}% van de rondgang, dus de plek en de draaiing zijn minder zeker. Tik op Opnieuw plaatsen en draai langzaam op de plek, helemaal rond.",
+"Any room: search the whole house": "Elke kamer: het hele huis doorzoeken",
+"Choose the room that you stand in, if you know it. Then press Find my place, and turn slowly on the spot, all the way round.": "Kies de kamer waar je staat, als je die kent. Tik dan op Mijn plek vinden en draai langzaam op de plek, helemaal rond.",
+"Find your place, then record.": "Vind eerst je plek, neem dan op."
 }

@@ -576,11 +576,7 @@
 "{n} Hz": "{n} Hz",
 "Start the AR walk with depth": "AR-Gang mit Tiefe starten",
 "{n} frames, last frame {ms} ms ago": "{n} Bilder, letztes Bild vor {ms} ms",
-"Lock": "Fixieren",
 "Place again": "Neu platzieren",
-"Marker x {x} m, y {y} m, facing {deg}°": "Markierung x {x} m, y {y} m, Blickrichtung {deg}°",
-"Put the marker on the plan where the phone is, and turn its arrow the way the phone points. The house shows from the phone's view. When its walls lie on the real walls, press Lock.": "Setze die Markierung auf dem Plan dorthin, wo das Handy ist, und drehe ihren Pfeil in die Richtung, in die das Handy zeigt. Das Haus erscheint aus der Sicht des Handys. Wenn seine Wände auf den echten Wänden liegen, tippe auf Fixieren.",
-"Hold the phone level, pointing at a wall, so that its heading is known.": "Halte das Handy waagerecht und auf eine Wand gerichtet, damit seine Blickrichtung bekannt ist.",
 "The house is locked. A wall of the house that lies off the real wall shows the error. Nudge the house until they fit.": "Das Haus ist fixiert. Eine Wand des Hauses, die neben der echten Wand liegt, zeigt den Fehler. Verschiebe das Haus, bis beide passen.",
 "Depth: waiting for the camera to settle": "Tiefe: Warten, bis die Kamera sich beruhigt hat",
 "Preparing the 3D house…": "Das 3D-Haus wird vorbereitet…",
@@ -597,7 +593,6 @@
 "Recording failed: {why}": "Aufnahme fehlgeschlagen: {why}",
 "The walk's {n} points were removed.": "Die {n} Punkte des Gangs wurden entfernt.",
 "Walk through the house to record it, then press Stop.": "Gehe durch das Haus, um es aufzunehmen, und tippe dann auf Stopp.",
-"Lock the house, then record.": "Fixiere das Haus und nimm dann auf.",
 "The walk saved {n} calibration points. They are on the Points list with the label \"[AR walk]\".": "Der Gang hat {n} Kalibrierpunkte gespeichert. Sie stehen in der Punkteliste mit der Bezeichnung \"[AR walk]\".",
 "Find my place": "Meinen Standort finden",
 "Working out the place…": "Der Standort wird berechnet…",
@@ -614,5 +609,8 @@
 "The phone is placed and locked at the most likely place. Check that the house lies on the real walls. If it does not, press Place again.": "Das Handy ist am wahrscheinlichsten Standort platziert und fixiert. Prüfe, ob das Haus auf den echten Wänden liegt. Wenn nicht, tippe auf Neu platzieren.",
 "Walk with the phone's camera": "Mit der Handykamera laufen",
 "The phone's camera tracks its own place, and the 3D house shows over the camera. A walk starts when the 3D house is ready.": "Die Kamera des Handys verfolgt ihren eigenen Standort, und das 3D-Haus erscheint über dem Kamerabild. Ein Rundgang startet, sobald das 3D-Haus bereit ist.",
-"The scan saw only {pc}% of the way round, so the place and the turn are less sure. Press Place again and turn slowly on the spot, all the way round.": "Der Scan hat nur {pc}% der Runde gesehen, darum sind Standort und Drehung weniger sicher. Tippe auf Neu platzieren und drehe dich langsam auf der Stelle, ganz herum."
+"The scan saw only {pc}% of the way round, so the place and the turn are less sure. Press Place again and turn slowly on the spot, all the way round.": "Der Scan hat nur {pc}% der Runde gesehen, darum sind Standort und Drehung weniger sicher. Tippe auf Neu platzieren und drehe dich langsam auf der Stelle, ganz herum.",
+"Any room: search the whole house": "Beliebiger Raum: das ganze Haus durchsuchen",
+"Choose the room that you stand in, if you know it. Then press Find my place, and turn slowly on the spot, all the way round.": "Wähle den Raum, in dem du stehst, wenn du ihn kennst. Tippe dann auf Meinen Standort finden und drehe dich langsam auf der Stelle, ganz herum.",
+"Find your place, then record.": "Finde zuerst deinen Standort, dann nimm auf."
 }

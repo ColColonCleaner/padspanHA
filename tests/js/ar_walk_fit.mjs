@@ -47,8 +47,8 @@ const house = (parts) => { tris.length = 0; parts(); return Float32Array.from(tr
   // The cone round the camera's centre keeps its furthest reading at the height of a wall: a chair's readings are shorter, and the floor's are no candidate.
   const projCone = (fovY, aspect) => { const f = 1 / Math.tan(fovY / 2), M = new Float32Array(16); M[0] = f / aspect; M[5] = f; M[10] = -1.001; M[11] = -1; M[14] = -0.2; return M; };
   const P = projCone(1.0, 9 / 16), grid20 = F.coneGrid(P), id = { x: 0, y: 0, z: 0, w: 1 };
-  check("the cone's points are inside 10 degrees of the centre, and the depth map's own pixels are fewer than they are", grid20.length > 300 && grid20.every((g) => Math.atan(Math.hypot(g.a, g.b)) <= (10 * Math.PI) / 180 + 1e-9) && F.coneGrid(P, 40).length > grid20.length);
-  check("a cone of a view whose centre is off the projection's axis still has its middle at the optical axis", (() => { const Q = projCone(1.0, 9 / 16); Q[8] = 0.08; const g = F.coneGrid(Q); return g.length > 300 && g.every((p) => Math.hypot(p.a, p.b) <= Math.tan((10 * Math.PI) / 180) + 1e-9); })());
+  check("the cone's points are inside 7.5 degrees of the centre, and the depth map's own pixels are fewer than they are", grid20.length > 300 && grid20.every((g) => Math.atan(Math.hypot(g.a, g.b)) <= (7.5 * Math.PI) / 180 + 1e-9) && F.coneGrid(P, 40).length > grid20.length);
+  check("a cone of a view whose centre is off the projection's axis still has its middle at the optical axis", (() => { const Q = projCone(1.0, 9 / 16); Q[8] = 0.08; const g = F.coneGrid(Q); return g.length > 300 && g.every((p) => Math.hypot(p.a, p.b) <= Math.tan((7.5 * Math.PI) / 180) + 1e-9); })());
   // A wall 3 m away over the whole view, with a chair (1.5 m) in the lower half of the cone: the furthest reading is the wall.
   const wallAndChair = (u, v) => (v > 0.5 ? 1.5 : 3);
   const kept = F.furthestInCone(grid20, wallAndChair, id, [0, 1.4, 0]);
@@ -207,7 +207,6 @@ const senseAll = (pos, tr, vs, o) => vs.flatMap((v) => F.samplesFrom(v, sense(po
   const ring = (from, to, n = 120) => Array.from({ length: n }, (_, i) => { const a = from + ((to - from) * i) / n; return { dir: [Math.sin(a), 0, -Math.cos(a)], scale: 1, depth: 2 }; });
   check("looking all the way round covers every bin, and one quarter covers a quarter", F.coverage(ring(0, 2 * Math.PI)) === 1 && Math.abs(F.coverage(ring(0, Math.PI / 2, 60)) - 6 / 24) < 1e-9);
   check("looking straight up or down adds nothing, and a bin needs three samples", F.coverage([{ dir: [0, 1, 0], scale: 1, depth: 2 }, ...ring(0, 0.1, 2)]) === 0);
-  check("the marker's heading is the way the camera looks, turned onto the plan", near(F.markerFromFit({ x: 3, y: 4, turn: 0 }, [0, -1]).deg, 270, 1e-9) && near(F.markerFromFit({ x: 3, y: 4, turn: Math.PI / 2 }, [0, -1]).deg, 0, 1e-9) && F.markerFromFit({ x: 3, y: 4, turn: 1 }, [0.3, -0.4]).x === 3);
   check("the verdict is sure, unsure where another place fits as well, and weak where under half agree", F.verdictOf({ inliers: 90, n: 100, gap: 0.05 }) === "sure" && F.verdictOf({ inliers: 90, n: 100, gap: 0.0001 }) === "unsure" && F.verdictOf({ inliers: 40, n: 100, gap: 0.5 }) === "weak" && F.verdictOf(null) === "weak");
 }
 check("fewer than eight samples give no answer", F.fitPose(new Float32Array(8), [], { center: [0, 0] }) === null && F.fitPose(new Float32Array(8), Array(7).fill({ dir: [0, 0, -1], scale: 1, depth: 2 }), { center: [0, 0] }) === null);

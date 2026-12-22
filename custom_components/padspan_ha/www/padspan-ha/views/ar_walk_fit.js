@@ -79,7 +79,7 @@ export function wallHits(samples, camH, ceilH, margin = 0.3) {
   return out;
 }
 
-export const CONE_DEG = 20;             // the scan reads the depth map inside a cone of this full angle around the camera's centre
+export const CONE_DEG = 15;             // the scan reads the depth map inside a cone of this full angle around the camera's centre
 export const CONE_QUANTILE = 0.95;      // and keeps the point at this share of the cone's lengths, from the nearest: 1 would be the single furthest point, which one stray depth value can be
 
 /** The view's points inside the cone of `coneDeg` degrees (full angle) around the camera's optical axis, on a grid of `step` in
@@ -149,13 +149,14 @@ export function hitsCost(df, hits, x, y, turn) {
 /** The place and the turn at which the hits lie best on the house's walls: the house is fitted to the tracking frame, as a rigid move
  *  on the plan, and the phone's own place is no unknown. opts: {box: [x0, y0, x1, y1] the area searched, in the plan's metres, center: [x, y]
  *  the point that the price of distance counts from, prior (cost for each m squared from the centre, 0 for none), coarse (m), camH,
- *  ceilH, k (candidates refined)}. With no box, the area is the square of `radius` (default 7 m) round the centre. Returns {x, y,
+ *  ceilH, k (candidates refined), inside(x, y) (a place is a candidate only where it is true, such as inside a room's outline)}. With no
+ *  box, the area is the square of `radius` (default 7 m) round the centre. Returns {x, y,
  *  turn (rad), cost, inliers, n, gap} or null with fewer than 8 hits on the walls. (x, y) is where the scan's first place lies on the
  *  plan, and `turn` turns the tracking frame onto the plan. gap is the best other fit's cost less the best's, for a place at least 1 m
  *  from it: where it is small, two places explain the walls alike (a room with a twin), and the answer should not be trusted. `segs` are
  *  the house's walls at the camera's height (wallSegments). */
 export function* fitPoseSteps(segs, samples, opts) {
-  const { center, radius = 7, coarse = 0.5, camH = 1.4, ceilH = 2.45, k = 12, prior = PRIOR_PER_M2 } = opts;
+  const { center, radius = 7, coarse = 0.5, camH = 1.4, ceilH = 2.45, k = 12, prior = PRIOR_PER_M2, inside = null } = opts;
   const box = opts.box || [center[0] - radius, center[1] - radius, center[0] + radius, center[1] + radius];
   const hits = wallHits(samples || [], camH, ceilH);
   if (hits.length < 8) return null;
@@ -167,7 +168,7 @@ export function* fitPoseSteps(segs, samples, opts) {
   const turns = 60;
   for (let x = box[0]; x <= box[2] + 1e-9; x += coarse) {
     for (let y = box[1]; y <= box[3] + 1e-9; y += coarse) {
-      if (distanceAt(df, x, y) < 0.2) continue;              // inside a wall
+      if (distanceAt(df, x, y) < 0.2 || (inside && !inside(x, y))) continue;   // inside a wall, or outside every room
       let best = null;
       for (let i = 0; i < turns; i++) {
         const turn = (i * TAU) / turns, r = hitsCost(df, hits, x, y, turn);
@@ -198,7 +199,7 @@ export function* fitPoseSteps(segs, samples, opts) {
         for (const [ix, iy, it] of NEIGHBOURS) {
           yield;
           const x = cur.x + ix * stepM, y = cur.y + iy * stepM, turn = cur.turn + it * stepT;
-          if (distanceAt(df, x, y) < 0.2) continue;
+          if (distanceAt(df, x, y) < 0.2 || (inside && !inside(x, y))) continue;
           const r = hitsCost(df, hits, x, y, turn), s = score(r.cost, x, y);
           if (s < cur.score - 1e-9) { cur = { x, y, turn, ...r, score: s }; improved = true; }
         }
@@ -261,14 +262,6 @@ export function coverage(samples, binDeg = 15, minPerBin = 3) {
     count[Math.floor(((((Math.atan2(s.dir[0], -s.dir[2]) * 180) / Math.PI) % 360) + 360) % 360 / binDeg) % n] += 1;
   }
   return count.filter((c) => c >= minPerBin).length / n;
-}
-
-/** The marker (the place and the heading in degrees on the plan, 0 is +x and 90 is down the plan) that a fit gives, for a camera
- *  that looks along fwd = [x, z] in its frame now. */
-export function markerFromFit(fit, fwd) {
-  const n = Math.hypot(fwd[0], fwd[1]) || 1, c = Math.cos(fit.turn), s = Math.sin(fit.turn);
-  const px = (c * fwd[0] - s * fwd[1]) / n, py = (s * fwd[0] + c * fwd[1]) / n;
-  return { x: fit.x, y: fit.y, deg: (((Math.atan2(py, px) * 180) / Math.PI) % 360 + 360) % 360 };
 }
 
 /** How far to trust a fit: "sure", "unsure" (another place, at least a metre away, explains the walls about as well) or "weak" (under
