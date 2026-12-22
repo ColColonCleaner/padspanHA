@@ -44,13 +44,14 @@ const house = (parts) => { tris.length = 0; parts(); return Float32Array.from(tr
   check("a sample keeps the place where the phone stood: its point is the offset plus its ray", shifted.length === 1 && near(shifted[0][0], 3.5, 1e-9) && near(shifted[0][1], -0.2, 1e-9), shifted);
   check("a depth under the sample's scale is a longer ray", near(F.wallHits([sm([0, 0, -1], 1, [0, 0, 0], 0.5)], 1.4, 2.5)[0][1], -2, 1e-9));
   check("the phone's rise since the first place moves the height of a hit", F.wallHits([sm([0, 0.2, -0.98], 2, [0, 0.6, 0])], 1.4, 2.5).length === 0 && F.wallHits([sm([0, 0.2, -0.98], 2, [0, 0.0, 0])], 1.4, 2.5).length === 1);
-  // The line of points that a look reads: 15 of them down the middle of the view, over 20 degrees, with the floor and the ceiling kept.
+  // The grid of points that a look reads: 9 rows of 9 round the middle of the view, over 10 degrees each way, with the floor and the ceiling kept.
   const projLine = (fovY, aspect) => { const f = 1 / Math.tan(fovY / 2), M = new Float32Array(16); M[0] = f / aspect; M[5] = f; M[10] = -1.001; M[11] = -1; M[14] = -0.2; return M; };
-  const P = projLine(1.0, 9 / 16), line = F.lineGrid(P);
-  check("the line is 15 points over 20 degrees: the first is 10 degrees up and the last 10 degrees down", line.length === 15 && F.LINE_POINTS === 15 && F.LINE_DEG === 20 && near(Math.atan(line[0].b), (10 * Math.PI) / 180, 1e-9) && near(Math.atan(line[14].b), -(10 * Math.PI) / 180, 1e-9) && near(line[7].b, 0, 1e-12), [line[0].b, line[14].b]);
-  check("the points lie on one vertical line, the first at the top of the view, evenly spaced in the ray's slope", line.every((g) => g.a === 0 && near(g.u, 0.5, 1e-12)) && line.every((g, i, a) => i === 0 || (g.v > a[i - 1].v && near(a[i - 1].b - g.b, (a[0].b - a[14].b) / 14, 1e-12))), line.map((g) => g.v.toFixed(3)));
-  check("a point's view place gives its ray back: the projection maps (u, v) to (a, b)", line.every((g) => { const [s] = F.samplesFrom({ projectionMatrix: P, orientation: { x: 0, y: 0, z: 0, w: 1 } }, [{ u: g.u, v: g.v, depth: 2 }]); return near(s.dir[0], 0, 1e-6) && near(s.dir[1], g.b / g.n, 1e-6) && near(s.dir[2], -1 / g.n, 1e-6); }));
-  check("with an off-centre projection the line is still down the optical axis", (() => { const Q = projLine(1.0, 9 / 16); Q[8] = 0.08; Q[9] = -0.05; const g = F.lineGrid(Q); return g.length === 15 && g.every((p) => { const [s] = F.samplesFrom({ projectionMatrix: Q, orientation: { x: 0, y: 0, z: 0, w: 1 } }, [{ u: p.u, v: p.v, depth: 2 }]); return near(s.dir[0], 0, 1e-6); }); })());
+  const P = projLine(1.0, 9 / 16), line = F.lookGrid(P), deg5 = (5 * Math.PI) / 180;
+  check("the grid is 9 rows of 9 points over 10 degrees each way: the first point is 5 degrees up and 5 degrees left, and the last 5 degrees down and right", line.length === 81 && F.GRID_SIDE === 9 && F.GRID_DEG === 10 && near(Math.atan(line[0].b), deg5, 1e-9) && near(Math.atan(line[0].a), -deg5, 1e-9) && near(Math.atan(line[80].b), -deg5, 1e-9) && near(Math.atan(line[80].a), deg5, 1e-9) && near(line[40].a, 0, 1e-12) && near(line[40].b, 0, 1e-12), [line[0], line[80]]);
+  check("the rows run from the top of the view and each row from the left, evenly spaced, and the middle point is the middle of the view", near(line[40].u, 0.5, 1e-12) && near(line[40].v, 0.5, 1e-12) && line.every((g, i, a) => (i % 9 === 0 || (g.u > a[i - 1].u && near(g.v, a[i - 1].v, 1e-12) && near(g.a - a[i - 1].a, (a[8].a - a[0].a) / 8, 1e-12))) && (i < 9 || (g.v > a[i - 9].v && near(g.u, a[i - 9].u, 1e-12)))), line.map((g) => [g.u.toFixed(3), g.v.toFixed(3)]));
+  check("a grid of another size and angle can be asked for", F.lookGrid(P, 20, 3).length === 9 && near(Math.atan(F.lookGrid(P, 20, 3)[0].b), 2 * deg5, 1e-9));
+  check("a point's view place gives its ray back: the projection maps (u, v) to (a, b)", line.every((g) => { const [s] = F.samplesFrom({ projectionMatrix: P, orientation: { x: 0, y: 0, z: 0, w: 1 } }, [{ u: g.u, v: g.v, depth: 2 }]); return near(s.dir[0], g.a / g.n, 1e-6) && near(s.dir[1], g.b / g.n, 1e-6) && near(s.dir[2], -1 / g.n, 1e-6); }));
+  check("with an off-centre projection the grid is still round the optical axis", (() => { const Q = projLine(1.0, 9 / 16); Q[8] = 0.08; Q[9] = -0.05; const g = F.lookGrid(Q); return g.length === 81 && g.every((p) => { const [s] = F.samplesFrom({ projectionMatrix: Q, orientation: { x: 0, y: 0, z: 0, w: 1 } }, [{ u: p.u, v: p.v, depth: 2 }]); return near(s.dir[0], p.a / p.n, 1e-6) && near(s.dir[1], p.b / p.n, 1e-6); }); })());
   // The readings of the floor and of the ceiling stay samples, and the walls' fit leaves them out.
   const mixed = [sm([0, 0, -1], 2), sm([0, -0.6, -0.8], 2.3), sm([0, 0.6, -0.8], 1.8)];
   check("a line that reads a wall, the floor and the ceiling gives one wall point, and the other two readings stay in the sample list", F.wallHits(mixed, 1.4, 2.5).length === 1 && mixed.length === 3);
@@ -69,23 +70,55 @@ const house = (parts) => { tris.length = 0; parts(); return Float32Array.from(tr
   check("a wall cell that two looks saw through stays: it takes at least 3 looks, and more than twice the looks that read it", F.consensusHits([...wallLooks, ...farLooks]).filter((h) => h[1] === -2).length === wallLooks.length, F.consensusHits([...wallLooks, ...farLooks]).length);
   check("the last 0.3 m of a ray before its hit does not carve: a surface just ahead of another stays", F.consensusHits([...wallLooks, ...[7, 8, 9, 10, 11, 12].flatMap((t) => ahead(-2.2, t))]).length === wallLooks.length + 18, F.consensusHits([...wallLooks, ...[7, 8, 9, 10, 11, 12].flatMap((t) => ahead(-2.2, t))]).length);
   // The floor's height from the readings that look down: the lowest cluster that many looks agree on.
-  // A look reads the floor with two points of the line, at two slopes.
-  const downRay = (t, floorY, startY = 1.3, dirY = -0.5, x = 0) => ({ dir: [x, dirY, -Math.sqrt(1 - dirY * dirY - x * x)], scale: 1, depth: (startY - floorY) / -dirY, off: [0, 0, 0], t });
-  const downLook = (t, floorY, startY, dirY, x) => [downRay(t, floorY, startY, dirY, x), downRay(t, floorY, startY, dirY - 0.2, x)];
-  const floorLooks = Array.from({ length: 14 }, (_, i) => downLook(i + 1, -0.12, 1.3, -0.5, -0.3 + (0.6 * i) / 13)).flat();
+  // A look reads a level surface with its grid: 5 rows of 5 rays, 2.5 degrees apart, round a ray that points `pitch` radians under the
+  // level at the heading `yaw`.
+  const gridDirs = (yaw, pitch) => { const out = [], st = (2.5 * Math.PI) / 180; for (let r = -2; r <= 2; r++) for (let c = -2; c <= 2; c++) { const e = pitch + r * st, a = yaw + c * st; out.push([Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)]); } return out; };
+  const downLook = (t, floorY, startY, pitch, yaw) => gridDirs(yaw, pitch).map((dir) => ({ dir, scale: 1, depth: (startY - floorY) / -dir[1], off: [0, 0, 0], t }));
+  const floorLooks = Array.from({ length: 14 }, (_, i) => downLook(i + 1, -0.12, 1.3, -0.6, -0.3 + (0.6 * i) / 13)).flat();
   const fe = F.floorEstimate(floorLooks, 1.3);
-  check("the floor found from 14 looks that read it is at its height, 0.12 m under the session's floor, and is confident", near([fe.y], [-0.12], 0.01) && fe.confident && near([fe.height], [1.42], 0.01), fe);
-  const tableTop = Array.from({ length: 8 }, (_, i) => downLook(30 + i, 0.75, 1.3, -0.5, -0.3 + (0.6 * i) / 7)).flat();
+  check("the floor found from 14 looks that read it is at its height, 0.12 m under the session's floor, and is confident", near([fe.y], [-0.12], 0.01) && fe.confident && fe.looks === 14 && near([fe.height], [1.42], 0.01), fe);
+  const tableTop = Array.from({ length: 8 }, (_, i) => downLook(30 + i, 0.75, 1.3, -0.6, -0.3 + (0.6 * i) / 7)).flat();
   const withTable = F.floorEstimate([...floorLooks, ...tableTop], 1.3);
   check("a table top that fewer looks read is higher, and the floor is the lowest cluster that many looks agree on", near([withTable.y], [-0.12], 0.01) && withTable.confident, withTable);
-  check("under 10 looks is not confident", !F.floorEstimate(floorLooks.slice(0, 12), 1.3).confident);
-  check("one spot read again and again is not confident", !F.floorEstimate(Array.from({ length: 14 }, (_, i) => downLook(i + 1, -0.12, 1.3, -0.5, 0)).flat(), 1.3).confident);
-  check("a spread of heights is not confident", !F.floorEstimate(floorLooks.map((s, i) => ({ ...s, depth: s.depth * (1 + 0.04 * (Math.floor(i / 2) % 4)) })), 1.3).confident);
-  check("a floor that puts the phone 3 m high is no floor", !F.floorEstimate(Array.from({ length: 14 }, (_, i) => downLook(i + 1, -1.7, 1.3, -0.5, -0.3 + (0.6 * i) / 13)).flat(), 1.3).confident);
-  // A wall that a point reads at a fixed slope gives one height again and again as the phone turns, which is no floor: its other points lie at other heights.
-  const wallDots = Array.from({ length: 30 }, (_, i) => [-0.2, -0.4, -0.6].map((dirY) => ({ dir: [-0.3 + (0.6 * i) / 29, dirY, -0.8], scale: 1, depth: 1.5, off: [0, 0, 0], t: i + 1 })).map((s) => s)).flat();
-  check("a wall that the line reads at fixed slopes while the phone turns is not a floor", !F.floorEstimate(wallDots, 1.3).confident, F.floorEstimate(wallDots, 1.3));
+  check("under 10 looks is not confident", !F.floorEstimate(floorLooks.slice(0, 9 * 25), 1.3).confident && F.floorEstimate(floorLooks.slice(0, 9 * 25), 1.3).looks === 9);
+  check("one spot read again and again is not confident", !F.floorEstimate(Array.from({ length: 14 }, (_, i) => downLook(i + 1, -0.12, 1.3, -0.6, 0)).flat(), 1.3).confident);
+  check("a spread of heights is not confident", !F.floorEstimate(floorLooks.map((s, i) => ({ ...s, depth: s.depth * (1 + 0.04 * (Math.floor(i / 25) % 4)) })), 1.3).confident);
+  check("a floor that puts the phone 3 m high is no floor", !F.floorEstimate(Array.from({ length: 14 }, (_, i) => downLook(i + 1, -1.7, 1.3, -0.6, -0.3 + (0.6 * i) / 13)).flat(), 1.3).confident);
+  // A wall that the grid reads at one tilt gives the same heights again and again as the phone turns, which is no floor: the points of one
+  // look spread in height, and lie on one line of the plan.
+  const wallLook = (t, yaw, pitch, dist) => gridDirs(yaw, pitch).map((dir) => ({ dir, scale: 1, depth: dist / Math.hypot(dir[0], dir[2]), off: [0, 0, 0], t }));
+  const wallDots = Array.from({ length: 30 }, (_, i) => wallLook(i + 1, -0.3 + (0.6 * i) / 29, -0.4, 1.5)).flat();
+  check("a wall that the grid reads at one tilt while the phone turns is no floor: no look of it is level", !F.floorEstimate(wallDots, 1.3).confident && F.floorEstimate(wallDots, 1.3).y === null, F.floorEstimate(wallDots, 1.3));
+  check("a wall half a metre away is no floor either", F.floorEstimate(Array.from({ length: 30 }, (_, i) => wallLook(i + 1, -0.3 + (0.6 * i) / 29, -0.3, 0.5)).flat(), 1.3).y === null);
+  check("the floor is still found with the wall's looks among the floor's", (() => { const f = F.floorEstimate([...wallDots, ...floorLooks.map((s) => ({ ...s, t: s.t + 100 }))], 1.3); return f.confident && near([f.y], [-0.12], 0.01); })());
+  check("a look with under 4 downward points gives no height", F.floorEstimate(floorLooks.filter((_, i) => i % 25 < 3), 1.3).y === null);
+  check("one row of the grid on a wall is a level line, and is no floor: a look counts only where its downward points span three rows of tilt", F.floorEstimate(wallDots.filter((_, i) => i % 25 >= 20), 1.3).y === null && F.floorEstimate(floorLooks.filter((_, i) => i % 25 < 10), 1.3).y === null && F.floorEstimate(floorLooks.filter((_, i) => i % 25 < 15), 1.3).confident);
   check("no downward reading gives no floor", F.floorEstimate([{ dir: [0, 0, -1], scale: 1, depth: 2, off: [0, 0, 0] }], 1.4).y === null);
+  // The voxel map: the voxel where a ray ends counts the look, and each voxel on the ray's way counts it as seen through.
+  const ray = (z, t, x = 0.05, y = 0.05) => ({ dir: [0, 0, -1], scale: 1, depth: z, off: [x, y, 0], t });
+  const nearAll = (a, b, eps) => a.length === b.length && a.every((v, i) => near(v, b[i], eps));
+  const vm = F.newVoxelMap();
+  for (let t = 1; t <= 6; t++) F.voxelsAdd(vm, [ray(2.05, t)], t, 1.3);
+  for (let t = 7; t <= 8; t++) F.voxelsAdd(vm, [ray(1.03, t)], t, 1.3);
+  const vAll = [...vm.vox.values()], vHit = vAll.filter((v) => v.hit > 0), vThru = vAll.filter((v) => v.thru > 0 && !v.hit);
+  check("a look's ray counts once in the voxel where it ends, and once in each voxel that it crosses up to 0.3 m short of its end", vHit.length === 2 && vHit.some((v) => v.hit === 6) && vHit.some((v) => v.hit === 2 && v.thru === 6) && vThru.length >= 12 && vThru.every((v) => v.thru >= 6 && v.thru <= 8) && vm.looks === 8 && vm.read.length === 2 && vm.read.every(([k, v]) => vm.vox.get(k) === v && v.hit > 0), [vHit, vThru.length]);
+  check("a voxel stands where two looks read it and no more than twice as many saw through it: the far wall stands, and the near voxel that six looks saw through is cut away", vHit.filter(F.voxelStands).length === 1 && F.voxelStands(vHit.find((v) => v.hit === 6)) && !F.voxelStands({ hit: 1, thru: 0 }) && F.voxelStands({ hit: 2, thru: 4 }) && !F.voxelStands({ hit: 2, thru: 5 }) && F.voxelStands({ hit: 2, thru: 2 }));
+  const drawn = F.voxelPoints(vm, [10, 1.3, 20]);
+  check("the voxels to draw are the confident ones, each at its voxel's middle with the scan's first place added: the wall that six looks read shows, and the voxel that the rays cut away and the empty voxels on the rays' way do not", drawn instanceof Float32Array && nearAll([...drawn], [10.06, 1.36, 20 - 2.1], 1e-5), [...drawn]);
+  const vm2 = F.newVoxelMap();
+  for (let t = 1; t <= 3; t++) F.voxelsAdd(vm2, [ray(2.05, t)], t, 1.3);
+  check("a voxel that under 4 looks read is not confident yet, and is not drawn: the fourth look shows it", F.VOXEL_SURE_LOOKS === 4 && F.voxelPoints(vm2, [0, 0, 0]).length === 0 && (() => { const m4 = F.newVoxelMap(); for (let t = 1; t <= 4; t++) F.voxelsAdd(m4, [ray(2.05, t)], t, 1.3); return F.voxelPoints(m4, [0, 0, 0]).length === 3; })());
+  check("at most `max` voxels are drawn, the newest", (() => { const mm = F.newVoxelMap(); for (let c = 0; c < 5; c++) for (let t = 1; t <= 4; t++) F.voxelsAdd(mm, [ray(2.05, t, 0.05 + c * F.VOXEL_M)], t, 1.3); const two = F.voxelPoints(mm, [0, 0, 0], 2); return F.voxelPoints(mm, [0, 0, 0]).length === 15 && two.length === 6 && near(two[3], 4.5 * F.VOXEL_M, 1e-5); })());
+  // The wall hits: one for each column of the plan with a wall voxel that stands. Twelve columns of a wall 2 m ahead, each read at two heights.
+  const vm3 = F.newVoxelMap();
+  for (let t = 1; t <= 3; t++) for (let c = 0; c < 12; c++) F.voxelsAdd(vm3, [ray(2.05, t, 0.05 + c * F.VOXEL_M, 0.05), ray(2.05, t, 0.05 + c * F.VOXEL_M, 0.05 + F.VOXEL_M)], t, 1.3);
+  F.voxelsAdd(vm3, [ray(2.05, 9, 5.05, 0.05)], 9, 1.3);
+  F.voxelsAdd(vm3, [{ dir: [0, -0.8, -0.6], scale: 1, depth: 0.5, off: [0, 0, 0], t: 10 }], 10, 1.3);
+  F.voxelsAdd(vm3, [{ dir: [0, -0.8, -0.6], scale: 1, depth: 0.5, off: [0, 0, 0], t: 11 }], 11, 1.3);
+  const vh = F.voxelHits(vm3);
+  check("the wall hits are one for each column of the plan: a wall read at two heights counts once, a voxel that one look read is left out, and so is a table top that only steep rays read", vh.length === 12 && vh.every((h) => near(h[1], -2.05, 1e-9) && nearAll([h[2], h[3]], [0, -1], 1e-9) && near(h[5], 0, 1e-9)) && nearAll([vh[0][0], vh[0][4]], [0.05, 0.05], 1e-9), vh);
+  check("with under 8 columns standing, every column that a level ray read is a hit", F.voxelHits(vm2).length === 1 && (() => { const one = F.newVoxelMap(); F.voxelsAdd(one, [ray(2.05, 1)], 1, 1.3); return F.voxelHits(one).length === 1; })());
+  check("a voxel under the wall band or over it is no wall hit", (() => { const lo = F.newVoxelMap(); for (let t = 1; t <= 3; t++) F.voxelsAdd(lo, [ray(2.05, t, 0.05, -1.0), ray(2.05, t, 0.05, 1.0)], t, 1.3); return F.voxelHits(lo).length === 0; })());
   check("a hit with no time counts as its own look", F.consensusHits(Array.from({ length: 10 }, () => [0.05, -2.05, 0, -1, 0, 0])).length === 10);
   check("an even pick keeps the order and spreads over the items", JSON.stringify(F.evenPick([0, 1, 2, 3, 4, 5, 6, 7, 8, 9], 5)) === "[0,2,4,6,8]" && F.evenPick([1, 2], 5).length === 2);
   const rs = F.wallSegments(house(() => room(0, 0, 4, 3)), 1.4), df = F.distanceGrid(rs, 0.1, 1.0);

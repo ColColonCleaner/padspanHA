@@ -146,8 +146,18 @@ const byText = (root, text) => find(root, (n) => n.tag === "button" && n.textCon
   check("a choice in the list sends the room", JSON.stringify(calls.at(-1)) === JSON.stringify(["room", "Kitchen"]), calls.at(-1));
   hud.update(W.setRoom(W.newWalk(MODEL), "Loft"));
   check("the list shows the chosen room", sel.value === "Loft" && sel.style.display === "", sel.value);
-  hud.update({ ...W.newWalk(MODEL), depthOn: true, scan: { state: "scanning", n: 3, cover: 0.1, verdict: "", moved: false } });
+  hud.update({ ...W.newWalk(MODEL), depthOn: true, scan: { state: "scanning", n: 3, cover: 0.1, verdict: "" } });
   check("the list is hidden while the scan runs", sel.style.display === "none");
+  // The square that the look's grid covers: hidden until the session gives its place, shown while a scan runs, and hidden after.
+  const aimEl = find(hud.root, (n) => n.tag === "div" && /position:absolute/.test(n.style.cssText))[0];
+  check("the aim square is hidden while the session has not given its place", !!aimEl && aimEl.style.display === "none");
+  const projA = new Float32Array(16); projA[0] = 1 / Math.tan(0.5) / (9 / 16); projA[5] = 1 / Math.tan(0.5); projA[10] = -1.001; projA[11] = -1;
+  hud.setAim(W.aimBox(projA));
+  hud.update({ ...W.newWalk(MODEL), depthOn: true, scan: { state: "scanning", n: 3, cover: 0.1, verdict: "" } });
+  check("while a scan runs the aim square shows round the middle of the view, 10 degrees each way", aimEl.style.display === "" && near([parseFloat(aimEl.style.left) + parseFloat(aimEl.style.width) / 2, parseFloat(aimEl.style.top) + parseFloat(aimEl.style.height) / 2], [50, 50], 0.02) && near([parseFloat(aimEl.style.height)], [100 * Math.tan((5 * Math.PI) / 180) * projA[5]], 0.02) && /pointer-events:none/.test(aimEl.style.cssText), [aimEl.style.left, aimEl.style.top, aimEl.style.width, aimEl.style.height]);
+  check("the aim square follows an off-centre projection", (() => { const Q = Float32Array.from(projA); Q[8] = 0.1; Q[9] = -0.06; const b = W.aimBox(Q), g = FITM.lookGrid(Q); return near([b.left, b.left + b.width, b.top, b.top + b.height], [g[0].u, g.at(-1).u, g[0].v, g.at(-1).v], 1e-9); })());
+  hud.update({ ...W.newWalk(MODEL), depthOn: true, scan: { state: "done", n: 3, cover: 0.1, verdict: "sure" } });
+  check("after the scan the aim square is hidden again", aimEl.style.display === "none");
   hud.update({ ...W.newWalk(MODEL), panel: "plan" });
   const planArea = find(hud.root, (n) => /<svg/.test(n.innerHTML))[0];
   check("the plan area holds the svg, and a tap on it does nothing", !!planArea && !planArea.listeners.click, planArea && planArea.listeners);
@@ -245,12 +255,14 @@ const SW = await (async () => {
   return { F, scanHouse, pos, proj, yawQ, truth, turning };
 })();
 const waitFit = async (root) => { for (let i = 0; i < 600; i++) { if (texts(root, /placed and locked|found no place/).length) return; await new Promise((r) => setTimeout(r, 25)); } };
-// The walk's scan on a session: the camera tracks for a while, the person presses Find my place and turns on the spot, and the fit places the house.
+// The walk's scan on a session: the camera tracks for a while, the person presses Find my place, turns on the spot and presses Done, and
+// the fit places the house.
 const scanThrough = async (log, root, t0 = 1000) => {
   for (let i = 0; i < 100; i++) log.next(t0 + 300 * i, SW.turning(0));
   byText(root, "Find my place").fire("click");
   const t1 = t0 + 300 * 100 + 1000;
   for (let i = 0; i < 280; i++) log.next(t1 + i * 90, SW.turning(i * 0.04));
+  byText(root, "Done").fire("click");
   await waitFit(root);
 };
 
@@ -481,14 +493,19 @@ const scanThrough = async (log, root, t0 = 1000) => {
   // The pure steps.
   const w0 = { ...W.newWalk(MODEL, true, { x_m: 3, y_m: 1.5, floor_id: "down" }), house: scanHouse };
   let sc = { samples: [], ...W.idleScan() };
-  // A look reads the cone round the camera's centre and keeps the furthest reading at the height of a wall, as the session does.
-  const line0 = FITM.lineGrid(proj);
+  // A look reads the grid round the camera's centre, as the session does.
+  const line0 = FITM.lookGrid(proj);
   const look = (yaw, pitch) => { const f = turning(yaw, pitch), vw = f.getViewerPose().views[0], di = f.getDepthInformation(vw); return line0.map((g) => ({ u: g.u, v: g.v, depth: di.getDepthInMeters(g.u, g.v) })); };
   sc = W.scanAdd(sc, { projectionMatrix: proj, orientation: yawQ(0) }, look(0), [0, 1.4, 0], 1000);
-  check("one look adds its samples and keeps scanning", sc.state === "scanning" && sc.n >= 10 && sc.n <= 15 && sc.hits.length === 3 * sc.n && sc.cover < 0.3 && sc.moved === false, sc);
-  check("a look of a phone that moved far marks the scan as moved", W.scanAdd(sc, { projectionMatrix: proj, orientation: yawQ(0.2) }, look(0.2), [1.0, 1.4, 0], 1250).moved === true);
-  for (let i = 1; i < 280 && sc.state === "scanning"; i++) sc = W.scanAdd(sc, { projectionMatrix: proj, orientation: yawQ(i * 0.04) }, look(i * 0.04), [0, 1.4, 0], 1000 + i * 90);
-  check("turning all the way round ends the scan with the walls' samples", sc.state === "fitting" && sc.cover >= W.SCAN_DONE_COVER && sc.n >= W.SCAN_MIN_SAMPLES, [sc.state, sc.cover, sc.n]);
+  check("one look adds its samples to the scan and to its voxel map, and keeps scanning in the stage of the floor", sc.state === "scanning" && sc.n >= 70 && sc.n <= 81 && sc.n === sc.samples.length && sc.vox.looks === 1 && sc.vox.vox.size > 20 && sc.looks.length === 1 && sc.looks[0].d.length === 81 && sc.looks[0].q.length === 4 && sc.proj.length === 4 && sc.cover < 0.3 && sc.count === 1 && sc.stage === "floor" && W.scanOverlay(sc) instanceof Float32Array && W.scanOverlay(sc).length === 0, [sc.n, sc.count, sc.stage]);
+  check("the scan's samples and voxel map are its own, added to in place: a look copies nothing, and a phone that moves is no fault", (() => { const a = W.scanAdd({ samples: [], ...W.idleScan() }, { projectionMatrix: proj, orientation: yawQ(0) }, look(0), [0, 1.4, 0], 1000), b = W.scanAdd(a, { projectionMatrix: proj, orientation: yawQ(0.02) }, look(0.02), [0.3, 1.5, -0.2], 1090); return b.samples === a.samples && b.vox === a.vox && b.looks === a.looks && b.looks.length === 2 && b.n === b.samples.length && b.vox.looks === 2 && b.moved === undefined && W.idleScan().moved === undefined && near(b.samples.at(-1).off, [0.3, 0.1, -0.2], 1e-9); })());
+  for (let i = 1; i < 280; i++) sc = W.scanAdd(sc, { projectionMatrix: proj, orientation: yawQ(i * 0.04) }, look(i * 0.04), [0, 1.4, 0], 1000 + i * 90);
+  check("turning all the way round does not end the scan: the person ends it, or the live fit, or the time limit", sc.state === "scanning" && sc.cover >= 0.95 && sc.n > 20000 && sc.count === 280 && sc.looks.length === 280 && W.SCAN_DONE_COVER === undefined && W.SCAN_MIN_SAMPLES === undefined, [sc.state, sc.cover, sc.n]);
+  check("the way round is counted look by look, and gives what a count of all the samples gives", sc.coverBins.length === 24 && sc.cover === FITM.coverage(sc.samples) && FITM.coverageOf(FITM.coverageAdd(FITM.coverageAdd(new Array(24).fill(0), sc.samples.slice(0, 900)), sc.samples.slice(900))) === sc.cover);
+  check("the voxels that the screen shows are the confident ones of the map, made again every fourth look", W.scanOverlay(sc) === sc.view3d && sc.view3d.length >= 3 * 100 && sc.view3d.length === FITM.voxelPoints(sc.vox, sc.start).length, sc.view3d.length);
+  check("the samples that the scan keeps are capped, the count of samples goes on, and the voxel map keeps what the older looks read", (() => { let s = { samples: [], ...W.idleScan() }; const pts = look(0); for (let i = 0; i < 520; i++) s = W.scanAdd(s, { projectionMatrix: proj, orientation: yawQ(0) }, pts, [0, 1.4, 0], 1000 + i * 90); return W.SCAN_MAX_SAMPLES === 32400 && s.samples.length <= W.SCAN_MAX_SAMPLES * 1.25 && s.samples.length >= W.SCAN_MAX_SAMPLES && s.n === 520 * pts.filter((p) => p.depth >= FITM.MIN_DEPTH_M && p.depth <= FITM.MAX_DEPTH_M).length && s.n > s.samples.length && s.vox.looks === 520 && s.looks.length === 520 && s.state === "scanning"; })());
+  sc = W.scanFinish(sc);
+  check("Done ends a scan that has samples, and cancels one that has under 8", sc.state === "fitting" && W.scanFinish({ samples: [1, 2, 3], ...W.idleScan(), state: "scanning" }).state === "idle");
   check("a scan that goes on past its time ends too", W.scanAdd({ samples: [], ...W.idleScan(), began: 0 }, { projectionMatrix: proj, orientation: yawQ(0) }, look(0), [0, 1.4, 0], W.SCAN_MAX_MS + 1).state === "fitting");
   const fit = W.scanFit(W.onPose(w0, { ...pose(0, 1.4, 0), q: yawQ(sc.samples.length ? 6 * 0.12 : 0) }), sc);
   check("the fit of the finished scan is within 10 cm of the true place", fit && Math.hypot(fit.x - truth.x, fit.y - truth.y) < 0.1, fit);
@@ -510,10 +527,18 @@ const scanThrough = async (log, root, t0 = 1000) => {
   const upRay = (h) => ({ dir: [0, 0.6, -0.8], scale: 1, depth: (h - 1.4) / 0.6, off: [0, 0, 0] });
   check("a ceiling read at the house's own height gives a gap of 0, and one read 0.4 m lower gives 0.4", near([W.ceilingGap(w0, 0, { x: 3.1, y: 1.4 }, { samples: Array.from({ length: 6 }, () => upRay(2.5)) }, 1.4)], [0], 1e-9) && near([W.ceilingGap(w0, 0, { x: 3.1, y: 1.4 }, { samples: Array.from({ length: 6 }, () => upRay(2.1)) }, 1.4)], [0.4], 1e-9));
   check("under 5 upward readings, or none that is over 1.9 m, gives no gap", W.ceilingGap(w0, 0, { x: 3.1, y: 1.4 }, { samples: [upRay(2.5), upRay(2.5)] }, 1.4) === null && W.ceilingGap(w0, 0, { x: 3.1, y: 1.4 }, { samples: Array.from({ length: 6 }, () => upRay(1.8)) }, 1.4) === null && W.ceilingGap(w0, 0, { x: 3.1, y: 1.4 }, { samples: Array.from({ length: 6 }, () => ({ dir: [0, 0, -1], scale: 1, depth: 2, off: [0, 0, 0] })) }, 1.4) === null);
-  const manyLooks = Array.from({ length: 3000 }, (_, i) => ({ ...sc.samples[0], t: Math.floor(i / 15) }));
+  const manyLooks = Array.from({ length: 8100 }, (_, i) => ({ ...sc.samples[0], t: Math.floor(i / 81) }));
   const recorded = W.scanRecord(applied, { ...sc, samples: manyLooks }, fit, []).samples;
-  check("the scan's record holds at most about 1500 samples, in whole looks spread over the scan: each look that it keeps has all its 15 points", W.RECORD_MAX_SAMPLES === 1500 && recorded.length <= 1500 && recorded.length >= 1400 && recorded.length % 15 === 0 && recorded[recorded.length - 1][8] > 190, [recorded.length, recorded.at(-1) && recorded.at(-1)[8]]);
-  check("samples with no time are an even pick instead", W.scanRecord(applied, { ...sc, samples: Array.from({ length: 3000 }, () => sc.samples[0]).map((s) => ({ ...s, t: undefined })) }, fit, []).samples.length === 1500);
+  check("the scan's record holds at most about 1620 samples, in whole looks spread over the scan: each look that it keeps has all its 81 points", W.RECORD_MAX_SAMPLES === 1620 && recorded.length === 1620 && recorded.length % 81 === 0 && recorded[recorded.length - 1][8] >= 95, [recorded.length, recorded.at(-1) && recorded.at(-1)[8]]);
+  check("samples with no time are an even pick instead", W.scanRecord(applied, { ...sc, samples: Array.from({ length: 8100 }, () => sc.samples[0]).map((s) => ({ ...s, t: undefined })) }, fit, []).samples.length === 1620);
+  const recLooks = W.scanRecord(applied, sc, fit, []), l0 = recLooks.looks[0], l9 = recLooks.looks[9];
+  check("the record holds the looks as they were read: the grid, the projection's four values, and for each look its time, the camera's turn and place, and the depth at each point of the grid", recLooks.version === 2 && recLooks.grid.deg === 10 && recLooks.grid.side === 9 && near(recLooks.proj, [proj[0], proj[5], proj[8], proj[9]], 1e-4) && recLooks.looks.length === 280 && l0.length === 8 + 81 && l0[0] === 0 && near(l9.slice(0, 1), [0.81], 1e-9) && near(l9.slice(1, 5), [yawQ(0.36).x, yawQ(0.36).y, yawQ(0.36).z, yawQ(0.36).w], 1e-4) && near(l9.slice(5, 8), [0, 0, 0], 1e-9) && near(l9.slice(8), look(0.36).map((p) => p.depth), 0.006), [recLooks.looks.length, l0.length]);
+  const longScan = { ...sc, looks: Array.from({ length: 2000 }, (_, i) => ({ ...sc.looks[0], t: i })) };
+  check("the record holds at most 900 looks, spread over the scan, and a depth with no reading is 0", W.RECORD_MAX_LOOKS === 900 && W.scanRecord(applied, longScan, fit, []).looks.length === 900 && W.scanRecord(applied, longScan, fit, []).looks.at(-1)[0] > 1990 && W.scanRecord(applied, { ...sc, looks: [{ t: 0, q: [0, 0, 0, 1], off: [0, 0, 0], d: [0, -1, undefined, 2.004] }] }, fit, []).looks[0].slice(8).join() === "0,0,0,2");
+  check("a record can be made with half the samples and half the looks, for one that is over the server's size limit", W.scanRecord(applied, { ...longScan, samples: manyLooks }, fit, [], 0.5).samples.length === 810 && W.scanRecord(applied, longScan, fit, [], 0.5).looks.length === 450 && W.RECORD_MAX_BYTES < 1000000);
+  check("a record of the longest scan stays under the server's size limit", JSON.stringify(W.scanRecord(applied, { ...longScan, samples: manyLooks }, fit, [])).length < W.RECORD_MAX_BYTES, JSON.stringify(W.scanRecord(applied, { ...longScan, samples: manyLooks }, fit, [])).length);
+  const rec0 = W.scanRecord(applied, { ...sc, fits: [{ x: 3.1, y: 1.4, turn: 0.7, floorId: "down", gap: 0.02, hiddenShare: 0.01 }] }, fit, []);
+  check("the record holds the wall hits that the fit used, the voxel map's size, and each fit that ran while the scan went on", rec0.hits.length === FITM.voxelHits(sc.vox).length && rec0.hits.length > 50 && rec0.hits[0].length === 6 && rec0.voxels.count === sc.vox.vox.size && rec0.voxels.looks === 280 && rec0.voxels.size_m === FITM.VOXEL_M && JSON.stringify(rec0.live_fits) === JSON.stringify([{ x: 3.1, y: 1.4, turn: 0.7, floor: "down", gap: 0.02, hidden_share: 0.01 }]) && W.scanRecord(applied, { samples: [], start: [0, 1.4, 0] }, null, []).hits.length === 0, [rec0.hits.length, rec0.voxels, rec0.live_fits]);
   // The person may choose the room that the phone is in: only that room is searched.
   const inHall = W.scanFit(W.setRoom(w0, "Hall"), sc);
   check("with the room chosen, only that room is searched, and the place is in it", inHall && inHall.floorId === "down" && Math.hypot(inHall.x - truth.x, inHall.y - truth.y) < 0.15 && inHall.x >= -0.3 && inHall.x <= 4.3 && inHall.y >= -0.3 && inHall.y <= 3.3, inHall);
@@ -535,10 +560,23 @@ const scanThrough = async (log, root, t0 = 1000) => {
   // The depth map is made from the camera's motion and trails the pose, so a look while the phone turns fast is skipped.
   const turnRate = (stepRad, ms) => { let s0 = W.scanAdd({ samples: [], ...W.idleScan() }, { projectionMatrix: proj, orientation: yawQ(0) }, look(0), [0, 1.4, 0], 1000); return W.scanAdd(s0, { projectionMatrix: proj, orientation: yawQ(stepRad) }, look(stepRad), [0, 1.4, 0], 1000 + ms); };
   const slow = turnRate(0.02, 100), fastTurn = turnRate(0.2, 100);
-  check("a look while the phone turns slowly adds its points, and its time in the scan is kept", slow.fast === false && slow.n > 15 && slow.samples.at(-1).t === 0.1 && slow.rate < W.SCAN_FAST_DEG_S, [slow.n, slow.rate]);
-  check("a look while the phone turns faster than 45 degrees a second adds nothing, and says so", fastTurn.fast === true && fastTurn.n <= 15 && fastTurn.rate > W.SCAN_FAST_DEG_S && fastTurn.samples.length === fastTurn.n && fastTurn.samples.every((s) => s.t === 0), [fastTurn.n, fastTurn.rate]);
+  check("a look while the phone turns slowly adds its points, and its time in the scan is kept", slow.fast === false && slow.n > 81 && slow.looks.length === 2 && slow.samples.at(-1).t === 0.1 && slow.rate < W.SCAN_FAST_DEG_S, [slow.n, slow.rate]);
+  check("a look while the phone turns faster than 45 degrees a second adds nothing, and says so", fastTurn.fast === true && fastTurn.n <= 81 && fastTurn.vox.looks === 1 && fastTurn.looks.length === 1 && fastTurn.rate > W.SCAN_FAST_DEG_S && fastTurn.samples.length === fastTurn.n && fastTurn.samples.every((s) => s.t === 0), [fastTurn.n, fastTurn.rate]);
   check("a skipped look is not counted as coverage or as samples", fastTurn.n < slow.n, [fastTurn.n, slow.n]);
-  check("the scan reads a vertical line of 15 points down the middle of the view, over 20 degrees", line0.length === 15 && FITM.LINE_POINTS === 15 && FITM.LINE_DEG === 20 && line0.every((g) => g.a === 0 && Math.atan(g.b) <= (10 * Math.PI) / 180 + 1e-9), line0.length);
+  check("the scan reads a grid of 9 by 9 points round the middle of the view, over 10 degrees each way", line0.length === 81 && FITM.GRID_SIDE === 9 && FITM.GRID_DEG === 10 && line0.every((g) => Math.abs(Math.atan(g.a)) <= (5 * Math.PI) / 180 + 1e-9 && Math.abs(Math.atan(g.b)) <= (5 * Math.PI) / 180 + 1e-9), line0.length);
+  // The place while the scan runs: each background fit places the house, and the scan ends when the last fits agree and each is sure.
+  const lf = (x, y, turn, extra = {}) => ({ x, y, turn, floorId: "down", gap: 0.02, hiddenShare: 0.01, ...extra });
+  const st2 = W.fitStability([lf(3.1, 1.4, 0.7), lf(3.12, 1.41, 0.71)]), st3 = W.fitStability([lf(1, 1, 0), lf(3.1, 1.4, 0.7), lf(3.12, 1.41, 0.71), lf(3.15, 1.38, 0.69)]);
+  check("under three fits the place is not steady, and three fits that agree within 0.25 m and 4 degrees on one floor, each with a margin and few hidden points, make it sure", W.STEADY_FITS === 3 && st2.steady === false && !st2.sure && st2.fits === 2 && st3.steady === true && st3.sure === true && st3.fits === 4 && st3.spread < 0.06 && st3.turnSpread < 0.03, [st2, st3]);
+  check("fits that move, that turn, or that change floor are not steady", !W.fitStability([lf(3.1, 1.4, 0.7), lf(3.5, 1.4, 0.7), lf(3.1, 1.4, 0.7)]).steady && !W.fitStability([lf(3.1, 1.4, 0.7), lf(3.1, 1.4, 0.8), lf(3.1, 1.4, 0.7)]).steady && !W.fitStability([lf(3.1, 1.4, 0.7), lf(3.1, 1.4, 0.7, { floorId: "up" }), lf(3.1, 1.4, 0.7)]).steady);
+  check("a turn compares across the full circle: 3.13 and -3.13 radians are 1.3 degrees apart", W.fitStability([lf(3.1, 1.4, 3.13), lf(3.1, 1.4, -3.13), lf(3.1, 1.4, 3.14)]).steady === true);
+  check("a steady place whose fits have a small margin over the next place, or many points that a wall hides, is steady and not sure", (() => { const weak = W.fitStability([lf(3.1, 1.4, 0.7), lf(3.1, 1.4, 0.7, { gap: 0.001 }), lf(3.1, 1.4, 0.7)]), hid = W.fitStability([lf(3.1, 1.4, 0.7), lf(3.1, 1.4, 0.7), lf(3.1, 1.4, 0.7, { hiddenShare: 0.2 })]); return weak.steady && !weak.sure && hid.steady && !hid.sure && W.SURE_GAP === 0.005 && W.SURE_HIDDEN_SHARE === 0.08; })());
+  const liveW = W.scanLive(moved, sc, fit), liveAt = G.toHouse(W.alignmentOf(liveW), 0, 1.4, 0);
+  check("a background fit places the house at once, while the scan runs: the house shows at the fit, and nothing is locked yet", liveW.liveAlign !== null && liveW.locked === null && liveW.phase === "place" && liveW.showHouse === true && liveW.floorId === "down" && near([liveAt[0], liveAt[1]], [fit.x, fit.y], 1e-6), [liveW.phase, liveAt]);
+  check("the alignment of a fit is the one that the lock takes, and no fit or no first place gives none", JSON.stringify(W.alignmentFromFit(moved, sc, fit).al) === JSON.stringify(applied.locked) && W.alignmentFromFit(moved, sc, null) === null && W.alignmentFromFit(moved, { samples: [] }, fit) === null && W.scanLive(moved, sc, null) === moved);
+  check("the lock takes the place of the live alignment, and Place again clears both", W.scanApply(liveW, sc, fit).liveAlign === null && W.scanApply(liveW, sc, fit).locked !== null && W.alignmentOf(W.placeAgain(W.scanApply(liveW, sc, fit))) === null && W.alignmentOf(W.placeAgain(liveW)) === null);
+  const geoA = W.wallGeometry(w0, 0, 1.4), geoB = W.wallGeometry(w0, 0, 1.405), geoC = W.wallGeometry(w0, 0, 1.6);
+  check("the house's walls at a height, with their distance grid and range index, are made once for a floor and a phone height and kept", geoA === geoB && geoA !== geoC && geoA.segs.length > 20 && geoA.df && geoA.index && W.wallGeometry({ ...w0 }, 0, 1.4) === geoA);
 
   // The whole session.
   const log8 = {}, doc8 = fakeDoc({ makeGl: () => fakeGl(log8) });
@@ -552,11 +590,16 @@ const scanThrough = async (log, root, t0 = 1000) => {
   byText(root8, "Find my place").fire("click");
   tick(31000, 0);
   check("a press starts the scan: Find my place goes, and Done and Cancel come", byText(root8, "Find my place").style.display === "none" && byText(root8, "Done").style.display === "" && byText(root8, "Cancel").style.display === "" && texts(root8, /Scanning: \d+ samples/).length >= 1, texts(root8, /Scanning|scan/));
+  check("after one look no voxel is confident, so nothing is drawn over the camera: a voxel that few looks read is invisible", callsOf(log8, "drawArrays").length === 0);
+  for (let i = 1; i <= 8; i++) tick(31000 + i * 100, 0);
   const modes = callsOf(log8, "drawArrays").map((c) => c[1]);
-  check("while it scans the house stays hidden, and only the points that the rays hit are drawn over the camera: no ray", !modes.includes("TRIANGLES") && !modes.includes("LINES") && callsOf(log8, "drawArrays").filter((c) => c[1] === "POINTS").at(-1)[3] >= 1, modes);
+  check("while it scans the house stays hidden, and only the confident voxels are drawn over the camera: no ray", !modes.includes("TRIANGLES") && !modes.includes("LINES") && callsOf(log8, "drawArrays").filter((c) => c[1] === "POINTS").at(-1)[3] >= 1, modes);
+  check("a voxel is drawn as a square of its own size at its distance: the size at 1 m is the voxel's side in pixels, less the gap between blocks", near([uniform(log8, "uSize").at(-1)[2]], [FITM.VOXEL_M * 0.8 * proj[5] * 200 * 0.5], 1e-3), uniform(log8, "uSize").at(-1));
   check("the overlay is drawn without depth and with blending", callsOf(log8, "disable").some((c) => c[1] === "DEPTH_TEST"));
+  const aim8 = find(root8, (n) => n.tag === "div" && /position:absolute/.test(n.style.cssText))[0];
+  check("the aim square shows while the scan runs", !!aim8 && aim8.style.display === "" && parseFloat(aim8.style.width) > 5);
   byText(root8, "Cancel").fire("click");
-  check("Cancel stops it and the scan button is back", byText(root8, "Find my place").style.display === "" && texts(root8, /Scanning/).length === 0);
+  check("Cancel stops it and the scan button is back, and the aim square is gone", byText(root8, "Find my place").style.display === "" && texts(root8, /Scanning/).length === 0 && aim8.style.display === "none");
   // Done before the way round: the fit runs with what the scan has.
   byText(root8, "Find my place").fire("click");
   for (let i = 0; i < 40; i++) tick(31500 + i * 100, i * 0.06);                      // about a third of the way round
@@ -565,23 +608,37 @@ const scanThrough = async (log, root, t0 = 1000) => {
   await waitFit(root8);
   tick(40000, 40 * 0.06);
   check("Done fits what the scan has, sets the place, and shows the house, with no demand for a full turn", texts(root8, /The phone is placed and locked at the most likely place/).length === 1 && texts(root8, /saw only/).length === 0 && byText(root8, "Hide house") !== undefined && callsOf(log8, "drawArrays").length >= 2, texts(root8, /place|scan|Scan/));
-  // A full turn: the scan ends by itself. The first scan locked the walk, so the person places again first.
+  // The scan that ends by itself: the floor first, then the walls, with a fit in the background every 3 seconds, until the place is sure.
+  // The first scan locked the walk, so the person places again first.
   byText(root8, "Place again").fire("click");
   tick(40500, 40 * 0.06);
-  check("Place again brings back the scan button", byText(root8, "Find my place") !== undefined && byText(root8, "Find my place").parent.style.display !== "none", texts(root8, /place|scan|Scan/));
+  check("Place again brings back the scan button, and hides the house", byText(root8, "Find my place") !== undefined && byText(root8, "Find my place").parent.style.display !== "none", texts(root8, /place|scan|Scan/));
+  byText(root8, "Details").fire("click");
   byText(root8, "Find my place").fire("click");
-  for (let i = 0; i < 280; i++) tick(41000 + i * 90, i * 0.04);
-  check("turning all the way round, the scan ends by itself and works the place out", texts(root8, /Working out the place|The phone is placed and locked at the most likely place/).length >= 1, texts(root8, /Scanning|place/));
-  await waitFit(root8);
-  tick(70000, 279 * 0.04);
-  check("then the overlay says that the most likely place is set", texts(root8, /The phone is placed and locked at the most likely place/).length === 1, texts(root8, /place|scan|Scan/));
-  check("the fit locks the walk: the label reads Place again, and the scan's buttons are gone", byText(root8, "Place again") !== undefined && byText(root8, "Lock") === undefined && byText(root8, "Find my place").parent.style.display === "none");
+  let t8 = 41000;
+  for (let i = 0; i < 60; i++) { t8 += 100; log8.next(t8, turning(i * 0.02, -0.9)); }
+  check("when the looks that tilt down agree on the floor, the overlay says that the floor is found, asks for the walls, and warns of mirrors", texts(root8, /Floor found: the phone is 1\.4\d m above it\. Now the walls: aim the square at them/).length === 1 && texts(root8, /Keep the square off mirrors, windows and shiny surfaces/).length === 1 && texts(root8, /The scan goes on until the place is sure\. Press Done to end it early\./).length === 1, texts(root8, /Floor|Scanning/));
+  const drawsBefore = callsOf(log8, "drawArrays").length;
+  let turns = 0, sawLive = false, sawStatus = "";
+  for (; turns < 1000 && texts(root8, /placed and locked/).length === 0; turns++) {
+    t8 += 90; tick(t8, turns * 0.04);
+    if (turns % 12 === 11) {
+      await new Promise((r) => setTimeout(r, 15));
+      if (texts(root8, /Now the walls/).length) {
+        sawLive = sawLive || callsOf(log8, "drawArrays").slice(drawsBefore).some((c) => c[1] === "TRIANGLES");
+        sawStatus += texts(root8, /The place still changes|The place holds, but the match is weak|The place is sure/).length ? "s" : "";
+      }
+    }
+  }
+  check("the scan ends by itself when the last three fits agree and each is sure: the place is locked with no press of Done", texts(root8, /The phone is placed and locked at the most likely place/).length === 1 && turns < 1000, [turns, texts(root8, /place|Scanning|Floor/)]);
+  check("while the scan still ran, the house showed at the latest fit, and the overlay said how the place stood", sawLive === true && sawStatus.length >= 1, [sawLive, sawStatus]);
+  tick(t8 + 500, turns * 0.04);
+  check("the fit locks the walk: the label reads Place again, and the scan's buttons and the aim square are gone", byText(root8, "Place again") !== undefined && byText(root8, "Lock") === undefined && byText(root8, "Find my place").parent.style.display === "none" && aim8.style.display === "none");
+  const logText8 = texts(root8, /scan done: the latest fit/)[0] || "";
+  check("the log has each background fit and the end of the scan, and the end ran no fit of its own", /live fit \d+: x [\d.-]+ y [\d.-]+ turn \d+° gap/.test(logText8) && /scan done: the place is sure, \d+ samples/.test(logText8) && /scan done: the latest fit is the place, x/.test(logText8) && !/scan done: the place is sure[\s\S]*scan fit by/.test(logText8), logText8);
+  check("the place that the scan locked is within 15 cm and 3 degrees of the true one", (() => { const m = /the latest fit is the place, x ([\d.-]+) y ([\d.-]+) turn (\d+)°/.exec(logText8); return !!m && Math.hypot(Number(m[1]) - truth.x, Number(m[2]) - truth.y) < 0.15 && Math.abs(Number(m[3]) - (truth.turn * 180) / Math.PI) <= 3; })(), logText8);
   byText(root8, "Details").fire("click");
-  tick(70300, 279 * 0.04);
-  const logText8 = texts(root8, /scan started/)[0] || "";
-  check("the details show the log, and the log has the scan's fit", /scan fit by depth x \d/.test(logText8) && /scan saved: start/.test(logText8), logText8);
-  byText(root8, "Details").fire("click");
-  tick(70600, 279 * 0.04);
+  tick(t8 + 800, turns * 0.04);
   check("a second press hides the details again", texts(root8, /session started/).length === 0);
   byText(root8, "Exit AR").fire("click");
   await run;
@@ -618,13 +675,17 @@ const scanThrough = async (log, root, t0 = 1000) => {
   byText(root10, "Details").fire("click");
   byText(root10, "Find my place").fire("click");
   for (let i = 0; i < 280; i++) stepFrame(31000 + i * 90, i * 0.04);
+  byText(root10, "Done").fire("click");
   await waitFit(root10);
   stepFrame(60000, 279 * 0.04);
   const lg = texts(root10, /scan started/)[0] || "";
   check("with planes detected, the whole floor is searched by depth, and the planes are kept for the record", /scan fit by depth x [\d.-]+ y [\d.-]+ turn \d+° floor down/.test(lg) && /scan saved: start .* 6 planes/.test(lg), lg);
   check("and the place that the search gives is within 15 cm of the true one", (() => { const m = /scan fit by depth x ([\d.-]+) y ([\d.-]+)/.exec(lg); return !!m && Math.hypot(Number(m[1]) - T.x, Number(m[2]) - T.y) < 0.15; })(), lg);
+  // The record goes to the server a moment after the scan ends, apart from the end's own work.
+  check("the record is not sent in the same moment as the scan ends", !sent10.some((m) => m.type === "padspan_ha/walk_scan_log"));
+  for (let i = 0; i < 80 && !sent10.some((m) => m.type === "padspan_ha/walk_scan_log"); i++) await new Promise((r) => setTimeout(r, 25));
   const logged = sent10.find((m) => m.type === "padspan_ha/walk_scan_log");
-  check("the scan's record goes to the server with its samples, its planes, its walls and its fit", !!logged && logged.record.samples.length > 50 && logged.record.planes.length === 6 && logged.record.segs.length > 20 && logged.record.fit && logged.record.fit.method === "depth" && logged.record.floor === "down" && logged.record.start.length === 3, logged && Object.keys(logged.record));
+  check("the scan's record goes to the server with its samples, its planes, its walls and its fit", !!logged && logged.record.samples.length > 50 && logged.record.hits.length > 20 && logged.record.planes.length === 6 && logged.record.segs.length > 20 && logged.record.fit && logged.record.fit.method === "depth" && logged.record.floor === "down" && logged.record.start.length === 3, logged && Object.keys(logged.record));
   check("the log says that the scan was saved before the math and how long the math took", /scan saved: start .* samples, 6 planes/.test(lg) && /turn \d+° .*, \d+ ms/.test(lg), lg);
   byText(root10, "Exit AR").fire("click");
   await run;

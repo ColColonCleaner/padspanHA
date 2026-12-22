@@ -19,23 +19,30 @@ const FIT = await import(`./ar_walk_fit.js${new URL(import.meta.url).search}`);
 const GEOM = await import(`./geom.js${new URL(import.meta.url).search}`);
 
 // ── the scan: the phone finds its own place from the walls that its depth sensor sees ──
-// Each look reads a vertical line of 15 points down the middle of the camera's view, over 20 degrees (FIT.lineGrid), and keeps every reading: walls place the house on the plan, and the floor and the ceiling tell its height. The screen shows the points that the line hit, and no rays.
+// Each look reads a grid of 9 by 9 points round the middle of the camera's view, over 10 degrees each way (FIT.lookGrid), and keeps every reading. The grid is small, so that the person aims it at a wall and away from a mirror or a window. The readings go into a voxel map, look by look (FIT.voxelsAdd), and the screen draws the voxels that several looks read. A fit of the voxels runs in the background while the scan goes on, and the house shows at its latest place, so that nothing is worked out in one piece at the end.
 export const SCAN_EVERY_MS = 66;
-export const SCAN_DONE_COVER = 0.95;    // the scan ends by itself when this much of the way round is covered (23 of 24 bins, which a full turn of the person gives) ...
+export const SCAN_LIVE_EVERY_MS = 3000;  // while the walls are scanned, a fit of the voxels runs about this often, in the background ...
+export const SCAN_LIVE_MIN_SAMPLES = 1000; // ... once the scan has this many samples (about 12 looks)
+export const STEADY_FITS = 3;            // the place is steady when the last this many fits agree ...
+export const STEADY_M = 0.25;            // ... to within this distance ...
+export const STEADY_TURN_RAD = 0.07;     // ... and this turn (4 degrees), on the same floor
+export const SURE_GAP = 0.005;           // the place is sure when each of those fits beats the next distinct place by at least this cost ...
+export const SURE_HIDDEN_SHARE = 0.08;   // ... and a wall hides at most this share of the hits from it
 export const SCAN_FAST_DEG_S = 45;      // a look while the phone turns faster than this is skipped: the depth map trails the pose
-export const SCAN_MIN_SAMPLES = 90;   // ... with at least this many samples
-export const SCAN_MAX_MS = 30000;       // and it gives up after this long
-export const SCAN_MAX_SAMPLES = 6000;   // 15 for each look: 400 looks, more than the time limit gives
-export const SCAN_MOVED_M = 0.7;        // the phone moved this far from where the scan began: the place is less sure
+export const SCAN_MAX_MS = 120000;      // the scan goes on until the place is sure, and gives up after this long
+export const SCAN_MAX_SAMPLES = 32400;  // the scan keeps this many samples, 81 for each look: 400 looks. The voxel map keeps what older looks read
 
-/** What the overlay shows of a scan: {state: idle | scanning | fitting | done | failed, n, cover, verdict, moved}. */
-export const idleScan = () => ({ state: "idle", n: 0, cover: 0, verdict: "", moved: false });
+/** What the overlay shows of a scan: {state: idle | scanning | fitting | done | failed, n, cover, verdict}. n counts every sample that the
+ *  scan read. The phone's own motion is not a fault: the depth comes from it, and each sample keeps the place where the phone stood. */
+export const idleScan = () => ({ state: "idle", n: 0, cover: 0, verdict: "" });
 
 /** Add what the depth sensor gave in one look: view {projectionMatrix, orientation}, points [{u, v, depth}], the camera's place
- *  [x, y, z] now. Returns the next scan: it ends (state "fitting") with enough of the way round, or with enough time. */
+ *  [x, y, z] now. Returns the next scan, which ends (state "fitting") only on the time limit: the person or the live fit ends it. The scan's
+ *  samples, its voxel map and its list of looks are its own, added to in place, so that a look copies nothing. The list of looks holds
+ *  what each look read as it came, for the scan's record: the time, the camera's turn and place, and the depth at each point of the grid. */
 export function scanAdd(scan, view, points, at, nowMs) {
   const start = scan.start || at, began = scan.began ?? nowMs;
-  // Each sample keeps where the phone stood when it was read, less the scan's first place: the phone circles while the person turns.
+  // Each sample keeps where the phone stood when it was read, less the scan's first place: the phone moves while the person scans.
   const off = [at[0] - start[0], at[1] - start[1], at[2] - start[2]];
   // The depth map is made from the camera's motion and trails the pose a little, so a look while the phone turns fast is skipped:
   // its points would land turned away from the walls that they hit. The turn rate is the angle between this look's orientation and the
@@ -46,34 +53,47 @@ export function scanAdd(scan, view, points, at, nowMs) {
     const dot = Math.min(1, Math.abs(prev.q.x * q.x + prev.q.y * q.y + prev.q.z * q.z + prev.q.w * q.w));
     rate = ((2 * Math.acos(dot) * 180) / Math.PI) / ((nowMs - prev.t) / 1000);
   }
-  const fast = rate > SCAN_FAST_DEG_S;
-  // A look gives the points of the line, each with a depth in range, and its time in the scan, for the record.
-  const fresh = fast ? [] : FIT.samplesFrom(view, points).map((s) => ({ ...s, off, t: (nowMs - began) / 1000 }));
-  const samples = scan.samples.concat(fresh).slice(-SCAN_MAX_SAMPLES);
-  const moved = scan.moved || Math.hypot(at[0] - start[0], at[2] - start[2]) > SCAN_MOVED_M;
+  const fast = rate > SCAN_FAST_DEG_S, t = (nowMs - began) / 1000;
+  // A look gives the points of the grid, each with a depth in range, and its time in the scan.
+  const fresh = fast ? [] : FIT.samplesFrom(view, points).map((s) => ({ ...s, off, t }));
+  const samples = scan.samples, looks = scan.looks || [];
+  for (const s of fresh) samples.push(s);
+  if (samples.length > SCAN_MAX_SAMPLES * 1.25) samples.splice(0, samples.length - SCAN_MAX_SAMPLES);
+  // The scan's time limit bounds the list of looks.
+  if (!fast) looks.push({ t, q: [q.x, q.y, q.z, q.w], off, d: points.map((p) => p.depth) });
+  const P = view.projectionMatrix, proj = [P[0], P[5], P[8], P[9]];
+  const vox = scan.vox || FIT.newVoxelMap();
+  if (fresh.length) FIT.voxelsAdd(vox, fresh, t, start[1]);
   // Stage 1 is the floor, and stage 2 the walls: the scan finds the floor's height from the downward readings, and moves on by itself when
   // the looks agree on it (FIT.floorEstimate). The estimate is made again every fourth look, and a floor once found stays found.
   const count = (scan.count || 0) + 1;
   let floor = scan.floor || null;
   if (!floor || (!floor.confident && count % 4 === 0)) floor = FIT.floorEstimate(samples, start[1]);
   const stage = (scan.floor && scan.floor.confident) || floor.confident ? "walls" : "floor";
-  const cover = FIT.coverage(samples);
-  const done = (cover >= SCAN_DONE_COVER && samples.length >= SCAN_MIN_SAMPLES) || nowMs - began > SCAN_MAX_MS;
-  // What the rays hit, as points in the camera's frame: this look's and all the looks' (the cloud, which the screen draws).
-  const hits = FIT.cloudOf(fresh, at), old = scan.cloud || new Float32Array(0);
-  const cloud = new Float32Array(Math.min(old.length + hits.length, SCAN_MAX_SAMPLES * 3));
-  cloud.set(old.length + hits.length > cloud.length ? old.subarray(old.length + hits.length - cloud.length) : old);
-  cloud.set(hits.subarray(0, Math.min(hits.length, cloud.length)), Math.max(0, cloud.length - hits.length));
-  return { ...scan, samples, start, moved, cover, began, n: samples.length, state: done ? "fitting" : "scanning", hits, cloud, last: { q: { x: q.x, y: q.y, z: q.z, w: q.w }, t: nowMs }, fast, rate, count, floor, stage };
+  // The way round that the scan saw: its bins take each look as it comes, so that no look counts the whole scan again.
+  const coverBins = FIT.coverageAdd(scan.coverBins || new Array(24).fill(0), fresh), cover = FIT.coverageOf(coverBins);
+  const done = nowMs - began > SCAN_MAX_MS;
+  // The voxels to draw are made again every fourth look.
+  const view3d = count % 4 === 0 || !scan.view3d ? FIT.voxelPoints(vox, start) : scan.view3d;
+  return { ...scan, samples, looks, proj, vox, start, cover, coverBins, began, n: (scan.n || 0) + fresh.length, state: done ? "fitting" : "scanning", view3d, last: { q: { x: q.x, y: q.y, z: q.z, w: q.w }, t: nowMs }, fast, rate, count, floor, stage };
 }
 
-/** What the camera draws while a scan runs: the points that the rays hit, in the camera's frame, and no rays. */
+/** The square that the look's grid covers on the screen, as shares of the view's width and height: {left, top, width, height}. P is the
+ *  view's projection matrix. */
+export function aimBox(P, deg = FIT.GRID_DEG) {
+  const half = Math.tan((deg * Math.PI) / 360), w = half * P[0], h = half * P[5];
+  return { left: (1 - P[8] - w) / 2, top: (1 + P[9] - h) / 2, width: w, height: h };
+}
+
+/** What the camera draws while a scan runs: the confident voxels (FIT.voxelPoints), as x, y, z each, in the tracking frame. */
 export function scanOverlay(scan) {
-  return { points: scan.cloud || new Float32Array(0) };
+  return scan.view3d || new Float32Array(0);
 }
 
 export const FIT_MAX_SAMPLES = 400;     // the fit uses at most this many samples, spread over the scan: more only slow it
-export const RECORD_MAX_SAMPLES = 1500; // the scan's record holds at most about this many, in whole looks spread over the scan, so that it stays under the server's size limit
+export const RECORD_MAX_SAMPLES = 1620; // the scan's record holds at most about this many samples (20 looks), in whole looks spread over the scan ...
+export const RECORD_MAX_LOOKS = 900;    // ... and at most this many looks as they were read, spread over the scan, so that it stays under the server's size limit
+export const RECORD_MAX_BYTES = 900000; // the server takes a record of 1,000,000 characters at most (ws_walk.SCAN_MAX_BYTES)
 
 /** At most about `max` samples, in whole looks: the looks are an even pick, and each keeps all its points, so that a replay still has the
  *  points of one look together (the floor and the carving need them). Samples with no time are an even pick of the samples. */
@@ -92,6 +112,26 @@ export function thinSamples(samples, max = FIT_MAX_SAMPLES) {
   const out = [];
   for (let i = 0; i < max; i++) out.push(samples[Math.floor((i * samples.length) / max)]);
   return out;
+}
+
+/** Whether the place is steady: the last STEADY_FITS fits of a scan (each {x, y, turn, floorId}, all of the scan's first place, so they
+ *  compare) lie within STEADY_M of one another and STEADY_TURN_RAD of turn, on one floor. A place that moves from fit to fit as the scan
+ *  goes on is not yet decided by the walls in view, and the scan goes on. Returns {steady, fits, spread, turnSpread}. */
+export function fitStability(fits) {
+  const last = (fits || []).slice(-STEADY_FITS);
+  if (last.length < STEADY_FITS) return { steady: false, fits: (fits || []).length, spread: null, turnSpread: null };
+  let spread = 0, turnSpread = 0;
+  for (const a of last) for (const b of last) {
+    spread = Math.max(spread, Math.hypot(a.x - b.x, a.y - b.y));
+    const d = Math.abs((((a.turn - b.turn) % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI) - Math.PI);
+    turnSpread = Math.max(turnSpread, d);
+  }
+  const floors = new Set(last.map((f) => f.floorId));
+  const steady = floors.size === 1 && spread <= STEADY_M && turnSpread <= STEADY_TURN_RAD;
+  // The scan goes on until the model lies on what it scanned with great confidence: the place is steady from fit to fit, and each of those
+  // fits has a margin over the next distinct place, and few points that a wall hides.
+  const sure = steady && last.every((f) => f.gap >= SURE_GAP && f.hiddenShare <= SURE_HIDDEN_SHARE);
+  return { steady, sure, fits: fits.length, spread, turnSpread };
 }
 
 /** The floor's height in the tracking frame for a scan: the floor that the scan found with confidence (FIT.floorEstimate), else the
@@ -131,6 +171,22 @@ export function roomChoices(w) {
   return (w.floors || []).map((f) => ({ floorId: f.id, rooms: Object.entries(w.rooms || {}).filter(([, g]) => isPoly(g) && g.floor_id === f.id).map(([name]) => name) })).filter((f) => f.rooms.length);
 }
 
+// The walls of the house at one height, with their distance grid and range index, for each floor and phone height: made once and kept, so
+// that no fit of the scan cuts the whole house again (which takes a long time on a house of many triangles, and would stall the frames).
+const geometryCache = new WeakMap();
+export function wallGeometry(w, base, camH) {
+  const q = Math.round(camH / 0.02) * 0.02, key = `${base}|${q.toFixed(2)}`;
+  let per = geometryCache.get(w.house.pos);
+  if (!per) geometryCache.set(w.house.pos, (per = new Map()));
+  let g = per.get(key);
+  if (!g) {
+    const segs = FIT.wallSegments(w.house.pos, base + q);
+    g = { segs, df: segs.length ? FIT.distanceGrid(segs, 0.05, 1.0) : null, index: segs.length ? FIT.buildIndex(segs) : null };
+    per.set(key, g);
+  }
+  return g;
+}
+
 /** The fit of a finished scan for the walk w, or null: the place and the turn at which the depth points lie on the house's walls. The
  *  person places nothing and turns nothing. If the person chose a room (w.room), the phone is in that room, and only it is searched.
  *  Otherwise each floor of the house is tried, at the camera's height over its base, and the whole of each floor's rooms is searched. A
@@ -142,16 +198,20 @@ export function* scanFitSteps(w, scan, planes = null) {
   const chosen = w.room && isPoly(w.rooms[w.room]) ? w.rooms[w.room] : null;
   const floors = (w.floors && w.floors.length ? w.floors : [{ id: w.floorId, base: typeof w.elev[w.floorId] === "number" ? w.elev[w.floorId] : 0 }]).filter((f) => !chosen || f.id === chosen.floor_id);
   const samples = scan.samples;
+  // The wall hits come from the scan's voxel map, a cell for each place that stands, so that the fit has nothing to prepare.
+  const hits = scan.vox ? FIT.voxelHits(scan.vox) : undefined;
   const outlinesOf = (f) => (chosen ? [chosen.points_m] : Object.values(w.rooms || {}).filter((g) => isPoly(g) && g.floor_id === f.id).map((g) => g.points_m));
   const insideOf = (outlines) => (x, y) => outlines.some((P) => MARGIN_STEPS.some(([dx, dy]) => GEOM.inPoly(x + dx, y + dy, P)));
   let best = null;
   for (const f of floors) {
-    const segs = FIT.wallSegments(w.house.pos, (typeof f.base === "number" ? f.base : 0) + camH), outlines = outlinesOf(f);
+    const geo = wallGeometry(w, typeof f.base === "number" ? f.base : 0, camH), segs = geo.segs, outlines = outlinesOf(f);
+    // A pause point after the walls of a floor are made, which is one piece of work the first time, so that the search starts in a new slice.
+    yield;
     if (!segs.length || !outlines.length) continue;
     const b = FIT.boxOf(outlines.flat(2)), box = [b[0] - ROOM_MARGIN_M, b[1] - ROOM_MARGIN_M, b[2] + ROOM_MARGIN_M, b[3] + ROOM_MARGIN_M];
     // PadSpan's estimate prices the distance only where the person chose no room.
     const est = !chosen && w.estimate && w.estimate.floorId === f.id ? [w.estimate.x, w.estimate.y] : null;
-    const byDepth = yield* FIT.fitPoseSteps(segs, samples, { center: est || [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2], box, inside: insideOf(outlines), consensus: true, prior: est ? ESTIMATE_PRIOR_PER_M2 : 0, coarse: 0.5, camH, ceilH: BAND_ABOVE_M });
+    const byDepth = yield* FIT.fitPoseSteps(segs, samples, { center: est || [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2], box, inside: insideOf(outlines), hits, df: geo.df, index: geo.index, consensus: true, prior: est ? ESTIMATE_PRIOR_PER_M2 : 0, coarse: 0.5, camH, ceilH: BAND_ABOVE_M });
     if (!byDepth) continue;
     // The ceiling that the sensor read tells the floors apart: its height over the phone's floor against the house's ceiling over the fit.
     const zBase = typeof f.base === "number" ? f.base : 0, gap = ceilingGap(w, zBase, byDepth, scan, camH);
@@ -163,7 +223,7 @@ export function* scanFitSteps(w, scan, planes = null) {
   if (planes && planes.length && scan.start) {
     const f = floors.find((g) => g.id === w.floorId) || floors[0];
     if (!f) return null;
-    const segs = FIT.wallSegments(w.house.pos, (typeof f.base === "number" ? f.base : 0) + camH), outlines = outlinesOf(f);
+    const segs = wallGeometry(w, typeof f.base === "number" ? f.base : 0, camH).segs, outlines = outlinesOf(f);
     if (!segs.length || !outlines.length) return null;
     const b = FIT.boxOf(outlines.flat(2)), rel = planes.map((p) => ({ ...p, a: [p.a[0] - scan.start[0], p.a[1] - scan.start[2]], b: [p.b[0] - scan.start[0], p.b[1] - scan.start[2]] }));
     const byPlanes = yield* FIT.fitPlanesSteps(segs, rel, { center: [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2], radius: Math.max(b[2] - b[0], b[3] - b[1]) / 2 + ROOM_MARGIN_M, prior: 0 });
@@ -180,31 +240,54 @@ export const scanFitAsync = (w, scan, planes, pause) => FIT.drainAsync(scanFitSt
  *  tracking frame) and the turn of the camera's frame onto the plan. That is the whole alignment, so it holds whatever the phone does
  *  after the scan, and no later pose can lose the place or the angle. */
 export function scanApply(w, scan, fit) {
-  const failed = { ...w, scan: { ...idleScan(), state: "failed", n: scan.n, cover: scan.cover, moved: scan.moved } };
-  if (!fit || !scan.start) return failed;
-  // The fit says on which floor the walls fit best, and the walk goes to that floor.
-  const floorId = fit.floorId || w.floorId, zBase = typeof w.elev[floorId] === "number" ? w.elev[floorId] : 0;
-  const floorY = floorLevel(w, scan);
-  const c = Math.cos(fit.turn), s = Math.sin(fit.turn), L = 1.5, sx = scan.start[0], sz = scan.start[2];
-  let al = null;
-  try { al = G.alignFromPins([sx, sz], [fit.x, fit.y], [sx + L, sz], [fit.x + L * c, fit.y + L * s], zBase, floorY); } catch (_e) { return failed; }
+  const failed = { ...w, scan: { ...idleScan(), state: "failed", n: scan.n, cover: scan.cover } };
+  const made = alignmentFromFit(w, scan, fit);
+  if (!made) return failed;
   // The best fit is always used: the walk never refuses a place for want of a good enough match. The house shows from now on, so that
   // the person can see how it lies on the real walls.
-  return { ...w, floorId, phase: "aligned", locked: al, dx: 0, dy: 0, deg: 0, error: "", showHouse: true, panel: "plan", cloud: null,
-    scan: { state: "done", n: scan.n, cover: scan.cover, verdict: FIT.verdictOf(fit), moved: scan.moved, inliers: fit.inliers, total: fit.n } };
+  return { ...w, floorId: made.floorId, phase: "aligned", locked: made.al, liveAlign: null, dx: 0, dy: 0, deg: 0, error: "", showHouse: true, panel: "plan",
+    scan: { state: "done", n: scan.n, cover: scan.cover, verdict: FIT.verdictOf(fit), inliers: fit.inliers, total: fit.n } };
+}
+
+/** The alignment that a fit gives, with its floor, or null: the fit says on which floor the walls fit best, and where the scan's first
+ *  place lies on the plan, with the turn of the tracking frame onto the plan. Two pins make it, 1.5 m apart along the tracking frame's x. */
+export function alignmentFromFit(w, scan, fit) {
+  if (!fit || !scan.start) return null;
+  const floorId = fit.floorId || w.floorId, zBase = typeof w.elev[floorId] === "number" ? w.elev[floorId] : 0;
+  const c = Math.cos(fit.turn), s = Math.sin(fit.turn), L = 1.5, sx = scan.start[0], sz = scan.start[2];
+  try { return { al: G.alignFromPins([sx, sz], [fit.x, fit.y], [sx + L, sz], [fit.x + L * c, fit.y + L * s], zBase, floorLevel(w, scan)), floorId }; } catch (_e) { return null; }
+}
+
+/** The walk while a scan runs: the house is placed at the latest fit, so that the person sees it settle, and the placement is made in
+ *  the background as each fit arrives. At the end the last fit becomes the locked alignment (scanApply) with no more work. */
+export function scanLive(w, scan, fit) {
+  const made = alignmentFromFit(w, scan, fit);
+  return made ? { ...w, liveAlign: made.al, floorId: made.floorId, showHouse: true } : w;
 }
 
 /** The record of one scan for the server, so that a real scan can be replayed offline: what the fit read (the depth samples with the
  *  phone's offset, the planes, the walls of the house at the camera's height, the guess) and what it gave. Numbers are rounded. */
-export function scanRecord(w, scan, fit, planes) {
-  const r4 = (v) => Math.round(v * 10000) / 10000, r3 = (v) => Math.round(v * 1000) / 1000;
+export function scanRecord(w, scan, fit, planes, share = 1) {
+  const r4 = (v) => Math.round(v * 10000) / 10000, r3 = (v) => Math.round(v * 1000) / 1000, r2 = (v) => Math.round(v * 100) / 100;
+  const liveFit = (f) => ({ x: r3(f.x), y: r3(f.y), turn: r4(f.turn), floor: f.floorId, gap: Number.isFinite(f.gap) ? r4(f.gap) : null, hidden_share: r3(f.hiddenShare) });
   const zBase = typeof w.elev[w.floorId] === "number" ? w.elev[w.floorId] : 0;
   const camH = cameraHeight(w, scan), found = scan.floor || null;
-  const segs = w.house && w.house.pos ? Array.from(FIT.wallSegments(w.house.pos, zBase + camH), r3) : [];
+  // The walls come from the cache that the fits filled, so that the record cuts the house again only where no fit did.
+  const segs = w.house && w.house.pos ? Array.from(wallGeometry(w, zBase, camH).segs, r3) : [];
   return {
-    version: 1, floor: w.floorId, floor_known: !!w.floorKnown, floor_base: zBase, cam_h: r3(camH), floor_found: found ? { y: found.y === null ? null : r3(found.y), height: found.height === null ? null : r3(found.height), looks: found.looks, spread: found.spread === null ? null : r4(found.spread), extent: r3(found.extent), confident: !!found.confident } : null, estimate: w.estimate ? [r3(w.estimate.x), r3(w.estimate.y), w.estimate.floorId] : null, room: w.room || "",
-    start: (scan.start || []).map(r4), cover: r3(scan.cover || 0), moved: !!scan.moved,
-    samples: thinLooks(scan.samples || [], RECORD_MAX_SAMPLES).map((s) => [...s.dir.map(r4), r4(s.scale), r4(s.depth), ...(s.off || [0, 0, 0]).map(r4), r3(s.t || 0)]),
+    version: 2, floor: w.floorId, floor_known: !!w.floorKnown, floor_base: zBase, cam_h: r3(camH), floor_found: found ? { y: found.y === null ? null : r3(found.y), height: found.height === null ? null : r3(found.height), looks: found.looks, spread: found.spread === null ? null : r4(found.spread), extent: r3(found.extent), confident: !!found.confident } : null, estimate: w.estimate ? [r3(w.estimate.x), r3(w.estimate.y), w.estimate.floorId] : null, room: w.room || "",
+    start: (scan.start || []).map(r4), cover: r3(scan.cover || 0),
+    samples: thinLooks(scan.samples || [], Math.round(RECORD_MAX_SAMPLES * share)).map((s) => [...s.dir.map(r4), r4(s.scale), r4(s.depth), ...(s.off || [0, 0, 0]).map(r4), r3(s.t || 0)]),
+    // The looks as they were read, so that a replay can build the voxel map again: the grid, the projection's four values that place it
+    // (P[0], P[5], P[8], P[9]), and for each look its time, the camera's turn (x, y, z, w), the camera's place less the scan's first
+    // place, and the depth at each point of the grid, row by row from the top left. A depth of 0 is no reading.
+    grid: { deg: FIT.GRID_DEG, side: FIT.GRID_SIDE }, proj: (scan.proj || []).map(r4),
+    looks: FIT.evenPick(scan.looks || [], Math.round(RECORD_MAX_LOOKS * share)).map((l) => [r3(l.t), ...l.q.map(r4), ...l.off.map(r3), ...l.d.map((v) => (v > 0 ? r2(v) : 0))]),
+    // The wall hits that the fit used, from the voxel map of the whole scan (x, z, ray x, ray z, camera x, camera z, each less the
+    // scan's first place), the map's size, and each fit that ran while the scan went on.
+    hits: scan.vox ? FIT.voxelHits(scan.vox).map((h) => h.slice(0, 6).map(r3)) : [],
+    voxels: scan.vox ? { count: scan.vox.vox.size, looks: scan.vox.looks, size_m: FIT.VOXEL_M } : null,
+    live_fits: (scan.fits || []).map(liveFit),
     planes: (planes || []).map((p) => ({ a: p.a.map(r4), b: p.b.map(r4), len: r4(p.len), angle: r4(p.angle), y0: r4(p.y0), y1: r4(p.y1) })),
     segs,
     fit: fit ? { x: r4(fit.x), y: r4(fit.y), turn: r4(fit.turn), cost: r4(fit.cost), inliers: fit.inliers, n: fit.n, gap: Number.isFinite(fit.gap) ? r4(fit.gap) : null, method: fit.method, planes: fit.planes || 0 } : null,
@@ -333,9 +416,9 @@ export function onPose(w, pose) {
     trackedFrames: (w.trackedFrames || 0) + (tracking === "ok" ? 1 : 0), depthReads: (w.depthReads || 0) + (depth !== null ? 1 : 0) };
 }
 
-/** The alignment to draw with: the kept one with the nudge, or null before the scan has placed the house. */
+/** The alignment to draw with: the kept one with the nudge, else the live one that a scan's latest fit gave, or null before any fit. */
 export function alignmentOf(w) {
-  return w.phase === "aligned" && w.locked ? G.nudged(w.locked, w.dx, w.dy, w.deg) : null;
+  return w.phase === "aligned" && w.locked ? G.nudged(w.locked, w.dx, w.dy, w.deg) : w.liveAlign || null;
 }
 
 /** A nudge: left, right, up, down (on the plan) or cw, ccw (a turn). It moves the kept alignment: the phone's place on the plan moves,
@@ -349,7 +432,7 @@ export function nudgeBy(w, dir) {
 
 /** Back to the start of the walk, to scan again: the kept alignment goes, and the house is hidden until the next scan. */
 export function placeAgain(w) {
-  return { ...w, phase: "place", locked: null, dx: 0, dy: 0, deg: 0, error: "", scan: idleScan() };
+  return { ...w, phase: "place", locked: null, liveAlign: null, dx: 0, dy: 0, deg: 0, error: "", scan: idleScan() };
 }
 
 /** The camera in the house's metres: [x, y, z], or null before the alignment or without a pose. */
@@ -531,7 +614,16 @@ export function buildHud(doc, h) {
   const nudged = mk("div", "text-align:center;font-size:12px;opacity:.85;margin-top:6px", "");
   nudgeBox.appendChild(grid); nudgeBox.appendChild(steps); nudgeBox.appendChild(nudged);
   bottom.appendChild(planBox); bottom.appendChild(nudgeBox);
-  root.appendChild(top); root.appendChild(bottom);
+  // The square that the look's grid covers, shown while a scan runs, so that the person aims it.
+  const aim = mk("div", "position:absolute;box-sizing:border-box;border:2px solid rgba(255,255,255,.85);border-radius:4px;pointer-events:none;display:none");
+  root.appendChild(top); root.appendChild(aim); root.appendChild(bottom);
+  let aimSet = false;
+  const setAim = (box) => {
+    aimSet = !!box;
+    if (!box) return;
+    const pc = (v) => `${(v * 100).toFixed(2)}%`;
+    aim.style.left = pc(box.left); aim.style.top = pc(box.top); aim.style.width = pc(box.width); aim.style.height = pc(box.height);
+  };
 
   let floorKey = "";
   const update = (w) => {
@@ -560,17 +652,21 @@ export function buildHud(doc, h) {
     bScan.style.display = sc.state === "scanning" ? "none" : "";
     bScanDone.style.display = bScanCancel.style.display = sc.state === "scanning" ? "" : "none";
     bScan.disabled = w.tracking !== "ok" || sc.state === "fitting";
+    aim.style.display = sc.state === "scanning" && aimSet ? "" : "none";
     // The depth comes from the camera's motion, so the person moves the phone slowly: sideways steps and a gentle turn give it parallax. A
-    // fast turn gives no valid depth, and its readings are skipped.
+    // fast turn gives no valid depth, and its readings are skipped. A mirror or a window gives the depth of what it reflects, so the
+    // person keeps the square off it.
     // Two stages, and the scan moves from the first to the second by itself: the floor, and then the walls.
     scanText.textContent = sc.state === "scanning" ? (sc.stage === "walls"
-      ? t("Floor found: the phone is {h} m above it. Now the walls: face them and move the phone slowly, sideways or in a gentle turn, and tilt it up to see the ceiling. Press Done when the dots lie on the walls.", { h: sc.floorHeight === null || sc.floorHeight === undefined ? "?" : sc.floorHeight.toFixed(2) })
-      : t("Scanning: {n} samples. First the floor: tilt the phone down so that the dots reach the floor, and move it slowly sideways.", { n: sc.n }))
+      ? t("Floor found: the phone is {h} m above it. Now the walls: aim the square at them and move the phone slowly, sideways or in a gentle turn, and tilt it up to the ceiling once. Keep the square off mirrors, windows and shiny surfaces: the depth reads what they reflect.", { h: sc.floorHeight === null || sc.floorHeight === undefined ? "?" : sc.floorHeight.toFixed(2) })
+        + " " + (sc.sure ? t("The place is sure: the walls fit it.") : sc.steady ? t("The place holds, but the match is weak: keep scanning slowly.") : sc.liveFits >= 2 ? t("The place still changes: keep scanning slowly.") : t("Working out the place as you scan…"))
+        + " " + t("The scan goes on until the place is sure. Press Done to end it early.")
+      : t("Scanning: {n} samples. First the floor: tilt the phone down so that the square is on the floor, and move it slowly sideways.", { n: sc.n }))
       + (sc.fast ? " " + t("The phone moves too fast: those readings are skipped.") : "")
       : sc.state === "fitting" ? t("Working out the place…")
         : sc.state === "failed" ? t("The scan found no place. Try again from the middle of a room.")
           : sc.state === "done" ? (sc.verdict === "unsure" ? t("The phone is placed and locked at the most likely place, but another place fits about as well. Check the house against the real walls. If it does not lie on them, press Place again.")
-            : t("The phone is placed and locked at the most likely place. Check that the house lies on the real walls. If it does not, press Place again.")) + (sc.moved ? " " + t("The phone moved during the scan, so the place is less sure.") : "")
+            : t("The phone is placed and locked at the most likely place. Check that the house lies on the real walls. If it does not, press Place again."))
             : "";
     const rec = w.rec || null, rs = rec ? rec.state : "";
     btnAgain.style.display = w.phase === "aligned" ? "" : "none";
@@ -622,7 +718,7 @@ export function buildHud(doc, h) {
       if (svg !== planArea.__svg) { planArea.__svg = svg; planArea.innerHTML = svg; }
     }
   };
-  return { root, update };
+  return { root, update, setAim };
 }
 
 // ── the drawing: plain WebGL on the session's own layer ──
@@ -638,16 +734,19 @@ const FRAG = "#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\n
   + "void main() { if (vZ < uZmin || vZ > uZmax) discard;\n"
   + "  gl_FragColor = vec4(vCol * uAlpha, uAlpha); }";
 
-const VERT_DOTS = "attribute vec3 aPos; uniform mat4 uProj; uniform mat4 uView; uniform float uSize; void main() { gl_Position = uProj * uView * vec4(aPos, 1.0); gl_PointSize = uSize; }";
+// A voxel is drawn as a square of its own size at its distance: uSize is the square's side in pixels at 1 m, and the clip w is the
+// distance along the view. So the voxels look like blocks on one grid, small far away and large close by.
+const VERT_DOTS = "attribute vec3 aPos; uniform mat4 uProj; uniform mat4 uView; uniform float uSize; void main() { gl_Position = uProj * uView * vec4(aPos, 1.0); gl_PointSize = clamp(uSize / max(gl_Position.w, 0.05), 3.0, 96.0); }";
 const FRAG_DOTS = "precision mediump float; uniform vec4 uColor; void main() { gl_FragColor = vec4(uColor.rgb * uColor.a, uColor.a); }";
-const DOT_COLOR = [1.0, 0.95, 0.4, 1.0];
+const VOXEL_COLOR = [0.35, 1.0, 0.5, 0.6];   // a confident voxel is green, and lets the camera show through
+const VOXEL_FILL = 0.8;   // a voxel's square covers this share of its side, so that the grid shows between the blocks
 
 /** The house as WebGL draws it, and the points that the scan's rays hit over it. setHouse takes the triangles of live_aboard_export.js (positions in
  *  the house's metres, a colour for each corner) once. draw(layer, views, look) clears the layer to nothing, so that the camera shows,
  *  draws the house through look = {matrix (the alignment, alignmentMatrix), alpha, zmin, zmax} where look is not null, and then the
  *  overlay. A first pass of the house writes only depth and a second blends the colour where the depth is equal, so one surface shows,
- *  the nearest, at the alpha. The colours are premultiplied by the alpha. setOverlay takes the points that the rays hit, in the
- *  camera's frame, and draws them as dots, with or without the house. No ray is drawn. */
+ *  the nearest, at the alpha. The colours are premultiplied by the alpha. setOverlay takes the scan's confident voxels, in the
+ *  tracking frame, and draws each as a square of its size, with or without the house. No ray is drawn. */
 export function makeHouseDrawer(gl) {
   const shader = (type, src) => {
     const s = gl.createShader(type);
@@ -669,8 +768,8 @@ export function makeHouseDrawer(gl) {
   const un = Object.fromEntries(["uProj", "uView", "uModel", "uAlpha", "uZmin", "uZmax"].map((n) => [n, gl.getUniformLocation(prog, n)]));
   const dl = { pos: gl.getAttribLocation(dots, "aPos"), proj: gl.getUniformLocation(dots, "uProj"), view: gl.getUniformLocation(dots, "uView"),
     size: gl.getUniformLocation(dots, "uSize"), color: gl.getUniformLocation(dots, "uColor") };
-  const bufs = { pos: gl.createBuffer(), col: gl.createBuffer(), dots: gl.createBuffer() };
-  let vertices = 0, overlay = { points: 0 };
+  const bufs = { pos: gl.createBuffer(), col: gl.createBuffer(), voxels: gl.createBuffer() };
+  let vertices = 0, overlay = 0;
 
   const drawHouse = (layer, views, look) => {
     gl.useProgram(prog);
@@ -713,11 +812,11 @@ export function makeHouseDrawer(gl) {
       gl.viewport(vp.x, vp.y, vp.width, vp.height);
       gl.uniformMatrix4fv(dl.proj, false, view.projectionMatrix);
       gl.uniformMatrix4fv(dl.view, false, view.transform.inverse.matrix);
-      if (overlay.points) {
-        gl.bindBuffer(gl.ARRAY_BUFFER, bufs.dots); gl.vertexAttribPointer(dl.pos, 3, gl.FLOAT, false, 0, 0);
-        gl.uniform1f(dl.size, 6.0); gl.uniform4f(dl.color, ...DOT_COLOR);
-        gl.drawArrays(gl.POINTS, 0, overlay.points);
-      }
+      // A length of 1 m at a distance of 1 m covers P[5] / 2 of the view's height.
+      gl.uniform1f(dl.size, FIT.VOXEL_M * VOXEL_FILL * view.projectionMatrix[5] * vp.height * 0.5);
+      gl.bindBuffer(gl.ARRAY_BUFFER, bufs.voxels); gl.vertexAttribPointer(dl.pos, 3, gl.FLOAT, false, 0, 0);
+      gl.uniform4f(dl.color, ...VOXEL_COLOR);
+      gl.drawArrays(gl.POINTS, 0, overlay);
     }
   };
   return {
@@ -726,17 +825,18 @@ export function makeHouseDrawer(gl) {
       gl.bindBuffer(gl.ARRAY_BUFFER, bufs.col); gl.bufferData(gl.ARRAY_BUFFER, col, gl.STATIC_DRAW);
       vertices = Math.floor(pos.length / 3);
     },
-    /** The points that the rays hit are drawn as dots. An empty array draws nothing. */
-    setOverlay(points) {
-      gl.bindBuffer(gl.ARRAY_BUFFER, bufs.dots); gl.bufferData(gl.ARRAY_BUFFER, points, gl.DYNAMIC_DRAW);
-      overlay = { points: Math.floor(points.length / 3) };
+    /** The scan's confident voxels (x, y, z each, in the tracking frame), drawn as green squares of the voxel's size. An empty array draws
+     *  nothing. */
+    setOverlay(voxels) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, bufs.voxels); gl.bufferData(gl.ARRAY_BUFFER, voxels, gl.DYNAMIC_DRAW);
+      overlay = Math.floor(voxels.length / 3);
     },
     draw(layer, views, look) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, layer.framebuffer);
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       if (look && vertices) drawHouse(layer, views, look);
-      if (overlay.points) drawOverlay(layer, views);
+      if (overlay) drawOverlay(layer, views);
     },
     dispose() { for (const b of Object.values(bufs)) gl.deleteBuffer(b); gl.deleteProgram(prog); gl.deleteProgram(dots); },
   };
@@ -773,10 +873,63 @@ export async function startArWalk(env) {
   // pause (so that the overlay shows that it works), and the house is placed where the walls say the phone is.
   let scan = { samples: [], ...idleScan() };
   const planeMap = new Map();                      // the vertical planes that the session has detected during the scan, by plane
-  const showScan = () => { w = { ...w, scan: { state: scan.state, n: scan.n, cover: scan.cover, verdict: scan.verdict || "", moved: scan.moved, fast: !!scan.fast, stage: scan.stage || "floor", floorHeight: scan.floor && scan.floor.confident ? scan.floor.height : null } }; };
+  const showScan = () => { w = { ...w, scan: { state: scan.state, n: scan.n, cover: scan.cover, verdict: scan.verdict || "", fast: !!scan.fast, stage: scan.stage || "floor", floorHeight: scan.floor && scan.floor.confident ? scan.floor.height : null, steady: !!(scan.live && scan.live.steady), sure: !!(scan.live && scan.live.sure), liveFits: scan.live ? scan.live.fits : 0 } }; };
+  // While the walls are scanned, a fit of what the scan has runs in the background every few seconds. When the last fits agree, the place is
+  // steady, which is the confidence that the walls in view decide it: the scan then ends by itself. A place that still moves from fit to
+  // fit says that the scan needs more of the room.
+  let liveBusy = false, liveFits = [], lastLiveAt = -1e9, liveRun = 0;
+  const maybeLiveFit = (time) => {
+    if (liveBusy || scan.state !== "scanning" || scan.stage !== "walls" || scan.n < SCAN_LIVE_MIN_SAMPLES || time - lastLiveAt < SCAN_LIVE_EVERY_MS) return;
+    liveBusy = true; lastLiveAt = time;
+    const run = liveRun, snap = { ...scan, floor: scan.floor }, wSnap = w, later = env.win.setTimeout ? env.win.setTimeout.bind(env.win) : setTimeout, pause = () => new Promise((resolve) => later(resolve, 0));
+    const t0 = Date.now();
+    scanFitAsync(wSnap, snap, [], pause).then((fit) => {
+      liveBusy = false;
+      if (done || run !== liveRun || scan.state !== "scanning") return;
+      if (fit) liveFits.push({ x: fit.x, y: fit.y, turn: fit.turn, floorId: fit.floorId, gap: fit.gap, hiddenShare: fit.n ? (fit.hidden || 0) / fit.n : 1 });
+      const live = fitStability(liveFits);
+      // The latest fit is kept as the scan's best, and the house is placed at it now, so that the person sees it settle, and the end of the
+      // scan has no fit left to make.
+      scan = { ...scan, live, best: fit || scan.best, fits: liveFits.slice() };
+      if (fit) w = scanLive(w, scan, fit);
+      log(`live fit ${liveFits.length}: ${fit ? `x ${fit.x.toFixed(2)} y ${fit.y.toFixed(2)} turn ${((fit.turn * 180) / Math.PI).toFixed(0)}° gap ${Number.isFinite(fit.gap) ? fit.gap.toFixed(3) : "none"} hidden ${fit.hidden || 0}` : "none"}, ${live.sure ? "sure" : live.steady ? "steady, weak" : live.spread === null ? "too few" : `moves ${live.spread.toFixed(2)} m, ${((live.turnSpread * 180) / Math.PI).toFixed(0)}°`}, ${Date.now() - t0} ms`);
+      showScan();
+      if (live.sure) {
+        log(`scan done: the place is sure, ${scan.n} samples`);
+        scan = { ...scanFinish(scan), cover: scan.cover, n: scan.n, live };
+        showScan();
+        if (scan.state === "fitting") startFit();
+      }
+      hud.update(w);
+    }).catch((e) => { liveBusy = false; log(`live fit threw: ${(e && e.message) || e}`); });
+  };
+  // The scan's record goes to the server a moment after the scan ends, so that a scan that placed the house wrong can be replayed there.
+  // It is best effort, and it is made apart from the end of the scan, whose frames it must not stall.
+  const sendRecord = (saved, fit, planesSaved, later) => {
+    if (!env.callWS) return;
+    later(() => {
+      try {
+        // A record over the server's size limit is made again with half the samples and half the looks.
+        let record = scanRecord(w, saved, fit, planesSaved);
+        if (JSON.stringify(record).length > RECORD_MAX_BYTES) record = scanRecord(w, saved, fit, planesSaved, 0.5);
+        Promise.resolve(env.callWS({ type: "padspan_ha/walk_scan_log", record })).catch(() => {});
+      } catch (_e) { /* no record */ }
+    }, 600);
+  };
   const startFit = () => {
     const later = env.win.setTimeout ? env.win.setTimeout.bind(env.win) : setTimeout;
     const pause = () => new Promise((resolve) => later(resolve, 0));
+    // The scan has a best fit: the live fits made it while the scan ran. It becomes the locked alignment at once, with no math at the
+    // end of the scan, and no pause of the frames that could cost the tracking.
+    if (scan.best) {
+      const saved = scan, fit = scan.best, planesSaved = [...planeMap.values()];
+      log(`scan done: the latest fit is the place, x ${fit.x.toFixed(2)} y ${fit.y.toFixed(2)} turn ${((fit.turn * 180) / Math.PI).toFixed(0)}° floor ${fit.floorId}, ${saved.n} samples`);
+      w = scanApply(w, saved, fit);
+      scan = { samples: [], ...w.scan };
+      sendRecord(saved, fit, planesSaved, later);
+      hud.update(w);
+      return;
+    }
     // The scan's place in the tracking frame, its samples and its planes are saved before the math starts. The math then runs in slices
     // between the camera's frames, and the alignment that it gives is made from the saved place, so that nothing the phone does while
     // the math runs can move the house: the house is put into the tracking frame, and the tracking frame stays where it is.
@@ -794,10 +947,7 @@ export async function startArWalk(env) {
       log(fit ? `scan fit by ${fit.method}${fit.planes ? ` (${fit.planes} planes)` : ""} x ${fit.x.toFixed(2)} y ${fit.y.toFixed(2)} turn ${((fit.turn * 180) / Math.PI).toFixed(0)}° floor ${fit.floorId} ${fit.inliers}/${fit.n} inliers, gap ${Number.isFinite(fit.gap) ? fit.gap.toFixed(4) : "none"}, ${Date.now() - t0} ms` : "scan fit: none");
       w = scanApply(w, saved, fit);
       scan = { samples: [], ...w.scan };
-      // The record of the scan goes to the server, so that a scan that placed the house wrong can be replayed there. It is best effort.
-      if (env.callWS) {
-        try { Promise.resolve(env.callWS({ type: "padspan_ha/walk_scan_log", record: scanRecord(w, saved, fit, planesSaved) })).catch(() => {}); } catch (_e) { /* no record */ }
-      }
+      sendRecord(saved, fit, planesSaved, later);
       hud.update(w);
     }, 30);
   };
@@ -806,15 +956,17 @@ export async function startArWalk(env) {
     if (scan.state === "scanning") {
       if (how === "done") {
         const next = scanFinish(scan);
-        scan = { ...next, cover: scan.cover, moved: scan.moved, n: scan.n };
+        scan = { ...next, cover: scan.cover, n: scan.n };
         log(next.state === "fitting" ? `scan done by hand: ${scan.n} samples, ${Math.round(scan.cover * 100)}% round` : "scan cancelled: too few samples");
         showScan();
         if (scan.state === "fitting") startFit();
-      } else { scan = { samples: [], ...idleScan() }; showScan(); }
+      } else { scan = { samples: [], ...idleScan() }; w = { ...w, liveAlign: null }; showScan(); }
       return;
     }
     if (how !== "start" || w.phase !== "place" || !w.depthOn || w.tracking !== "ok") return;
     scan = { samples: [], ...idleScan(), state: "scanning" };
+    liveFits = []; lastLiveAt = -1e9; liveRun += 1;
+    w = { ...w, liveAlign: null };
     planeMap.clear();
     log("scan started");
     showScan();
@@ -880,7 +1032,7 @@ export async function startArWalk(env) {
     drawer = makeHouseDrawer(gl);
     drawer.setHouse(w.house.pos, w.house.col);
     log(`house ${w.house.triangles} triangles${w.house.partial ? " (still growing when taken)" : ""}`);
-    let lastHud = 0, lastDepth = -1e9, depth = null, depthLogged = 0, lastDepthError = "", overlayKey = "", lineCache = null, lineLogged = 0;
+    let lastHud = 0, lastDepth = -1e9, depth = null, depthLogged = 0, lastDepthError = "", overlayKey = "", gridCache = null, gridLogged = 0;
     const meter = makeMeter();
     const step = (time, frame) => {
       frames += 1;
@@ -913,16 +1065,17 @@ export async function startArWalk(env) {
         try {
           const view = vp.views[0], di = frame.getDepthInformation(view);
           if (di) {
-            // The line's points depend on the projection only, so the grid is made again only when the projection changes.
+            // The grid's points depend on the projection only, so the grid is made again only when the projection changes.
             const P = view.projectionMatrix, key = `${P[0]}|${P[5]}|${P[8]}|${P[9]}`;
-            if (!lineCache || lineCache.key !== key) lineCache = { key, grid: FIT.lineGrid(P) };
-            const tLine = Date.now(), points = lineCache.grid.map((g) => ({ u: g.u, v: g.v, depth: di.getDepthInMeters(g.u, g.v) }));
-            if (lineLogged < 1) { lineLogged += 1; log(`scan line read ${Date.now() - tLine} ms: ${points.length} points, ${points.filter((q) => q.depth > 0).length} with a depth`); }
+            if (!gridCache || gridCache.key !== key) { gridCache = { key, grid: FIT.lookGrid(P) }; hud.setAim(aimBox(P)); }
+            const tGrid = Date.now(), points = gridCache.grid.map((g) => ({ u: g.u, v: g.v, depth: di.getDepthInMeters(g.u, g.v) }));
+            if (gridLogged < 1) { gridLogged += 1; log(`scan grid read ${Date.now() - tGrid} ms: ${points.length} points, ${points.filter((q) => q.depth > 0).length} with a depth`); }
             scan = { ...scanAdd(scan, { projectionMatrix: P, orientation: view.transform.orientation }, points, [p.x, p.y, p.z], time), lastRead: time };
-            if (scan.state === "fitting") { log(`scan: ${scan.n} samples, ${Math.round(scan.cover * 100)}% round${scan.moved ? ", the phone moved" : ""}`); startFit(); }
+            if (scan.state === "fitting") { log(`scan: ${scan.n} samples, ${Math.round(scan.cover * 100)}% round`); startFit(); }
           }
         } catch (e) { log(`scan read threw: ${(e && e.message) || e}`); scan = { samples: [], ...idleScan() }; }
         showScan();
+        maybeLiveFit(time);
       }
       // While a scan runs, the vertical planes that the session has detected are kept, each as its line on the floor plan. A plane that
       // changes replaces its line, and a plane that the session drops stays, since it was a wall when it was seen.
@@ -935,15 +1088,12 @@ export async function startArWalk(env) {
           } catch (_e) { /* the plane has no pose in this frame */ }
         }
       }
-      // The overlay: while a scan runs, the rays of the last look and the cloud of what they hit, green while the phone is level and
-      // amber while it is not; after the fit, the cloud, until the lock, so that the person sees it against the house.
-      const want = scan.state === "scanning" ? `scan:${scan.n}` : w.cloud && w.phase === "place" ? "cloud" : "";
+      // The overlay: while a scan runs, the confident voxels. They are made again every fourth look, so the key follows the look count
+      // in fours.
+      const want = scan.state === "scanning" ? `scan:${(scan.count || 0) >> 2}` : "";
       if (want !== overlayKey) {
         overlayKey = want;
-        const none = new Float32Array(0);
-        if (scan.state === "scanning" && p) {
-          drawer.setOverlay(scanOverlay(scan).points);
-        } else drawer.setOverlay(want === "cloud" ? w.cloud : none);
+        drawer.setOverlay(scan.state === "scanning" && p ? scanOverlay(scan) : new Float32Array(0));
       }
       if (rec && rec.state === "recording" && p) {
         rec.addPose({ t: time / 1000, ax: p.x, ay: p.y, az: p.z, ok: w.tracking === "ok" });

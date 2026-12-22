@@ -596,7 +596,6 @@
 "The walk saved {n} calibration points. They are on the Points list with the label \"[AR walk]\".": "La marche a sauvegardé {n} points de calibration. Ils sont dans la liste des points avec l'étiquette « [AR walk] ».",
 "Find my place": "Trouver ma position",
 "Working out the place…": "Calcul de la position…",
-"The phone moved during the scan, so the place is less sure.": "Le téléphone a bougé pendant la recherche, donc la position est moins sûre.",
 "Adjust": "Ajuster",
 "Show house": "Afficher la maison",
 "Hide house": "Masquer la maison",
@@ -610,6 +609,11 @@
 "Choose the room that you stand in, if you know it. Then press Find my place, and turn slowly on the spot, all the way round.": "Choisissez la pièce où vous êtes, si vous la connaissez. Appuyez ensuite sur Trouver ma position et tournez lentement sur place, tout le tour.",
 "Find your place, then record.": "Trouvez d'abord votre position, puis enregistrez.",
 "The phone moves too fast: those readings are skipped.": "Le téléphone bouge trop vite : ces mesures sont ignorées.",
-"Floor found: the phone is {h} m above it. Now the walls: face them and move the phone slowly, sideways or in a gentle turn, and tilt it up to see the ceiling. Press Done when the dots lie on the walls.": "Sol trouvé : le téléphone est à {h} m au-dessus. Maintenant les murs : faites-leur face et déplacez le téléphone lentement, de côté ou en tournant doucement, et inclinez-le vers le haut pour voir le plafond. Appuyez sur Terminé quand les points sont sur les murs.",
-"Scanning: {n} samples. First the floor: tilt the phone down so that the dots reach the floor, and move it slowly sideways.": "Recherche : {n} échantillons. D'abord le sol : inclinez le téléphone vers le bas pour que les points atteignent le sol, et déplacez-le lentement de côté."
+"The place still changes: keep scanning slowly.": "La position change encore : continuez lentement.",
+"Working out the place as you scan…": "La position est calculée pendant la recherche…",
+"Scanning: {n} samples. First the floor: tilt the phone down so that the square is on the floor, and move it slowly sideways.": "Recherche : {n} mesures. D'abord le sol : inclinez le téléphone vers le bas pour que le carré soit sur le sol, et déplacez-le lentement de côté.",
+"Floor found: the phone is {h} m above it. Now the walls: aim the square at them and move the phone slowly, sideways or in a gentle turn, and tilt it up to the ceiling once. Keep the square off mirrors, windows and shiny surfaces: the depth reads what they reflect.": "Sol trouvé : le téléphone est à {h} m au-dessus. Maintenant les murs : visez-les avec le carré et déplacez le téléphone lentement, de côté ou en tournant doucement, et inclinez-le une fois vers le plafond. Gardez le carré à l'écart des miroirs, des fenêtres et des surfaces brillantes : la profondeur mesure ce qu'ils reflètent.",
+"The place is sure: the walls fit it.": "La position est sûre : les murs y correspondent.",
+"The place holds, but the match is weak: keep scanning slowly.": "La position tient, mais la correspondance est faible : continuez lentement.",
+"The scan goes on until the place is sure. Press Done to end it early.": "La recherche continue jusqu'à ce que la position soit sûre. Appuyez sur Terminé pour l'arrêter plus tôt."
 }

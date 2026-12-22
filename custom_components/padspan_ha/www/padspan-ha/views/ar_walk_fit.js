@@ -127,25 +127,32 @@ export function wallHits(samples, camH, ceilH, margin = 0.3) {
   return out;
 }
 
-export const LINE_DEG = 20;             // the scan reads a vertical line of points down the middle of the view, over this full angle ...
-export const LINE_POINTS = 15;          // ... as this many points, evenly spaced in angle from the lowest to the highest
+export const GRID_DEG = 10;             // the scan reads a square grid of points round the middle of the view, over this full angle each way ...
+export const GRID_SIDE = 9;             // ... as this many rows of this many points, evenly spaced: 1.25 degrees apart, which is about 3 pixels of a depth map of 160 by 90
 
-/** The line of points that a scan reads each look: LINE_POINTS points on the vertical line through the camera's optical axis, from
- *  `coneDeg / 2` degrees below it to the same above it. Each is {u, v, a, b, n}: its place in normalized view coordinates (top left
- *  origin), and its ray's view-space direction (a, b, -1) / n. P is the view's projection matrix. A reading of the floor, of a wall or
- *  of the ceiling is each kept: the walls place the house on the plan, and the ceiling's height tells the floors apart. */
-export function lineGrid(P, coneDeg = LINE_DEG, count = LINE_POINTS) {
-  const half = Math.tan((coneDeg * Math.PI) / 360), out = [];
-  for (let k = 0; k < count; k++) {
-    // The view's y runs from the top: v = 0 is the top, so the first point is the highest.
-    const b = half * (1 - (2 * k) / (count - 1)), a = 0, u = (1 - P[8]) / 2, v = (1 + P[9] - b * P[5]) / 2;
-    out.push({ u, v, a, b, n: Math.hypot(a, b, 1) });
+/** The grid of points that a scan reads each look: GRID_SIDE rows of GRID_SIDE points round the camera's optical axis, from `deg / 2`
+ *  degrees to one side of it to the same to the other, each way. Each is {u, v, a, b, n}: its place in normalized view coordinates (top
+ *  left origin), and its ray's view-space direction (a, b, -1) / n. P is the view's projection matrix. The rows run from the top of the
+ *  view, and each row from the left. The grid is small, so that the person aims it: at a wall, and away from a mirror or a window, whose
+ *  depth is that of what it reflects. A reading of the floor, of a wall or of the ceiling is each kept. */
+export function lookGrid(P, deg = GRID_DEG, side = GRID_SIDE) {
+  const half = Math.tan((deg * Math.PI) / 360), out = [];
+  for (let r = 0; r < side; r++) {
+    for (let c = 0; c < side; c++) {
+      // The view's y runs from the top: v = 0 is the top, so the first row is the highest.
+      const b = half * (1 - (2 * r) / (side - 1)), a = half * ((2 * c) / (side - 1) - 1);
+      out.push({ u: (1 + a * P[0] - P[8]) / 2, v: (1 + P[9] - b * P[5]) / 2, a, b, n: Math.hypot(a, b, 1) });
+    }
   }
   return out;
 }
 
 export const FLOOR_BIN_M = 0.04;          // the floor's height is found in bins of this size
-export const FLOOR_MIN_SLOPE_SPAN = 0.15; // a look reads the floor where its points at one height span this much of the ray's slope (about 9 degrees)
+export const FLOOR_LOOK_POINTS = 4;       // a look reads a level surface where at least this many of its points look down ...
+export const FLOOR_LOOK_ANGLE_RAD = 0.08; // ... over at least this range of tilt (about half the grid's height): one row on a wall is a level line too ...
+export const FLOOR_LOOK_SPREAD_M = 0.04;  // ... and lie at one height, within this spread (the standard deviation) ...
+export const FLOOR_LOOK_REACH_M = 0.04;   // ... while they spread on the plan by at least this ...
+export const FLOOR_LOOK_FLAT = 0.3;       // ... and their spread in height is under this share of their spread on the plan
 export const FLOOR_MIN_LOOKS = 10;       // the floor is confident when this many looks read it ...
 export const FLOOR_MAX_SPREAD_M = 0.05;   // ... within this spread of heights (the standard deviation) ...
 export const FLOOR_MIN_EXTENT_M = 0.6;    // ... from views that differ by at least this much (a turn of the heading, taken at 3 m, or the phone's travel), so that a phone held still does not count ...
@@ -153,30 +160,44 @@ export const FLOOR_MIN_HEIGHT_M = 0.4, FLOOR_MAX_HEIGHT_M = 2.0;   // ... and th
 
 /** The floor's height in the tracking frame, from the readings that look down, and how sure it is. The AR session says that its floor is at
  *  height 0 (local-floor), but the session's own estimate can be off by a hand's width, which lifts or sinks the house. A reading that
- *  looks down by more than about 10 degrees, within range, gives a point at a height; the floor is the lowest cluster of heights that
- *  many looks agree on, as the lowest flat surface: a table top or a bed is higher. The agreement of looks is the confidence that the
- *  session itself does not give. startY: the camera's height at the scan's first place. Returns {y, height, looks, spread, extent,
- *  confident}; y is null with no downward reading. */
+ *  looks down by more than about 10 degrees, within range, gives a point at a height, and a look whose points lie level gives the height
+ *  of a level surface. The floor is the lowest cluster of those heights that many looks agree on, as the lowest flat surface: a table
+ *  top or a bed is higher. The agreement of looks is the confidence that the session itself does not give. startY: the camera's height
+ *  at the scan's first place. Returns {y, height, looks, spread, extent, confident}; y is null where no look read a level surface. */
 export function floorEstimate(samples, startY) {
-  const bins = new Map();
+  // The downward readings of each look, as sums: a look is the samples of one time `t`.
+  const perLook = new Map();
+  let down = 0;
   samples.forEach((sm, i) => {
     if (!(sm.dir[1] < -0.17)) return;
-    const len = sm.depth / sm.scale, off = sm.off || [0, 0, 0], y = startY + off[1] + sm.dir[1] * len;
-    const k = Math.round(y / FLOOR_BIN_M);
+    down += 1;
+    const len = sm.depth / sm.scale, off = sm.off || [0, 0, 0], key = sm.t ?? `s${i}`;
+    const x = off[0] + sm.dir[0] * len, y = startY + off[1] + sm.dir[1] * len, z = off[2] + sm.dir[2] * len;
+    let a = perLook.get(key);
+    if (!a) perLook.set(key, (a = { n: 0, x: 0, y: 0, z: 0, xx: 0, yy: 0, zz: 0, ox: off[0], oz: off[2], lo: Infinity, hi: -Infinity }));
+    a.n += 1; a.x += x; a.y += y; a.z += z; a.xx += x * x; a.yy += y * y; a.zz += z * z;
+    const tilt = Math.asin(Math.max(-1, sm.dir[1]));
+    if (tilt < a.lo) a.lo = tilt;
+    if (tilt > a.hi) a.hi = tilt;
+  });
+  if (!down) return { y: null, height: null, looks: 0, spread: null, extent: 0, confident: false };
+  // A look reads a level surface where its points lie at one height and spread on the plan (FLOOR_LOOK_*). The points of a wall spread in
+  // height and lie on one line of the plan, so a wall that the phone reads at one tilt as it turns is no floor, however often its
+  // heights repeat.
+  const bins = new Map();
+  for (const a of perLook.values()) {
+    if (a.n < FLOOR_LOOK_POINTS || a.hi - a.lo < FLOOR_LOOK_ANGLE_RAD) continue;
+    const mx = a.x / a.n, my = a.y / a.n, mz = a.z / a.n;
+    const sy = Math.sqrt(Math.max(0, a.yy / a.n - my * my)), sh = Math.sqrt(Math.max(0, a.xx / a.n - mx * mx) + Math.max(0, a.zz / a.n - mz * mz));
+    if (sy > FLOOR_LOOK_SPREAD_M || sh < FLOOR_LOOK_REACH_M || sy > FLOOR_LOOK_FLAT * sh) continue;
+    const k = Math.round(my / FLOOR_BIN_M);
     let b = bins.get(k);
     if (!b) bins.set(k, (b = []));
-    b.push({ y, look: sm.t ?? `s${i}`, slope: sm.dir[1], azimuth: Math.atan2(sm.dir[0], -sm.dir[2]), ox: off[0], oz: off[2], x: off[0] + sm.dir[0] * len, z: off[2] + sm.dir[2] * len });
-  });
+    b.push({ y: my, azimuth: Math.atan2(mx - a.ox, -(mz - a.oz)), ox: a.ox, oz: a.oz });
+  }
   if (!bins.size) return { y: null, height: null, looks: 0, spread: null, extent: 0, confident: false };
   const group = (k) => [...(bins.get(k - 1) || []), ...(bins.get(k) || []), ...(bins.get(k + 1) || [])];
-  // A look counts for a height only where its points at that height span a range of slopes (FLOOR_MIN_SLOPE_SPAN): a wall that a point
-  // reads at a fixed slope gives one height again and again as the phone turns, like a floor, but the point's neighbours at other slopes
-  // lie at other heights, farther apart the farther the wall is.
-  const looksOf = (k) => {
-    const per = new Map();
-    for (const p of group(k)) { const r = per.get(p.look) || [Infinity, -Infinity]; per.set(p.look, [Math.min(r[0], p.slope), Math.max(r[1], p.slope)]); }
-    return [...per.values()].filter((r) => r[1] - r[0] >= FLOOR_MIN_SLOPE_SPAN).length;
-  };
+  const looksOf = (k) => group(k).length;
   const keys = [...bins.keys()].sort((a, b) => a - b);
   const bestLooks = Math.max(...keys.map(looksOf));
   const floorKey = keys.find((k) => looksOf(k) >= Math.max(6, 0.4 * bestLooks));
@@ -226,6 +247,101 @@ export const CARVE_END_M = 0.3;           // the last stretch of a ray before it
 export const CARVE_MIN = 3;               // a cell needs this many looks that saw through it to be dropped ...
 export const CARVE_RATIO = 2;             // ... and more than this many times as many looks as saw it as a surface
 
+// ── the scan's voxel map: built look by look, so that nothing is worked out in one piece at the end ──
+// A voxel is a cube of VOXEL_M in the tracking frame, less the scan's first place. Each look adds its readings in three dimensions: the
+// voxel where a ray ends counts the look as one that read it, and each voxel that the ray crosses on its way counts the look as one that
+// saw through it. A voxel stands where enough looks read it and not many more saw through it, so the rays cut the empty space away and
+// the surfaces stay: the floor, the walls, the ceiling and the furniture alike. The voxels that stand are what the screen shows, and
+// those at a wall's height are the wall hits that the fit uses. All of it comes from counters that each look updates, so a fit has no
+// preparing to do.
+export const VOXEL_M = 0.12;
+export const WALL_Y_MIN = 0.5, WALL_Y_MAX = 2.0;   // a voxel is a wall's where its height in the tracking frame lies in this range: the session's floor is at 0, and the found floor is within a hand's width of it ...
+export const LEVEL_SLOPE = 0.35;                    // ... and a ray with a slope under this read it: a ray that looks down steeply reads a table top or a bed, which is no wall
+export const VOXEL_SURE_LOOKS = 4;                  // the screen shows a voxel only when this many looks read it
+
+/** A new map: `vox` holds each voxel that a ray ended in or crossed, by its key, and `read` lists the voxels that a ray ended in, as
+ *  [key, voxel], so that the hits and the voxels to draw are made from those alone. */
+export function newVoxelMap() { return { vox: new Map(), read: [], looks: 0, startY: 0 }; }
+
+// A voxel's key is its three indexes in one number, 10 bits each: the map reaches 61 m each way from the scan's first place.
+const voxelKey = (ix, iy, iz) => ((ix + 512) & 1023) | (((iy + 512) & 1023) << 10) | (((iz + 512) & 1023) << 20);
+const voxelIndex = (v) => Math.floor(v / VOXEL_M);
+const newVoxel = () => ({ hit: 0, lastHit: null, thru: 0, lastThru: null, wall: 0, lastWall: null, n: 0, x: 0, y: 0, z: 0, ox: 0, oz: 0 });
+
+/** Adds the samples of one look (each {dir, scale, depth, off}; t: the look's time; startY: the camera's height in the tracking frame at the
+ *  scan's first place). Each ray is walked in steps of half a voxel from the camera to CARVE_END_M short of its end: the last stretch
+ *  does not carve, since the reading's own error is of that size. */
+export function voxelsAdd(m, samples, t, startY) {
+  m.looks += 1;
+  m.startY = startY;
+  const step = VOXEL_M / 2;
+  for (const sm of samples) {
+    const len = sm.depth / sm.scale, off = sm.off || [0, 0, 0], d = sm.dir;
+    const hx = off[0] + d[0] * len, hy = off[1] + d[1] * len, hz = off[2] + d[2] * len;
+    const hk = voxelKey(voxelIndex(hx), voxelIndex(hy), voxelIndex(hz));
+    let v = m.vox.get(hk);
+    if (!v) m.vox.set(hk, (v = newVoxel()));
+    if (!v.n) m.read.push([hk, v]);
+    v.n += 1; v.x += hx; v.y += hy; v.z += hz; v.ox += off[0]; v.oz += off[2];
+    if (v.lastHit !== t) { v.hit += 1; v.lastHit = t; }
+    if (Math.abs(d[1]) <= LEVEL_SLOPE && v.lastWall !== t) { v.wall += 1; v.lastWall = t; }
+    const steps = Math.floor((len - CARVE_END_M) / step);
+    let prev = -1;
+    for (let s = 1; s <= steps; s++) {
+      const r = s * step, k = voxelKey(voxelIndex(off[0] + d[0] * r), voxelIndex(off[1] + d[1] * r), voxelIndex(off[2] + d[2] * r));
+      if (k === prev || k === hk) continue;
+      prev = k;
+      let c = m.vox.get(k);
+      if (!c) m.vox.set(k, (c = newVoxel()));
+      if (c.lastThru !== t) { c.thru += 1; c.lastThru = t; }
+    }
+  }
+}
+
+/** Whether a voxel stands: at least CONSENSUS_MIN looks read it, and the looks that saw through it are under CARVE_MIN, or no more than
+ *  CARVE_RATIO times the looks that read it. */
+export const voxelStands = (v) => v.hit >= CONSENSUS_MIN && !(v.thru >= CARVE_MIN && v.thru > CARVE_RATIO * v.hit);
+
+/** The wall hits of the map, in the form that hitsCost takes: [x, z, ux, uz, ox, oz, t]. A wall voxel is one at a wall's height that a
+ *  level ray read. The hits are one for each column of the plan that holds a wall voxel that stands, at the mean place of those voxels'
+ *  readings, so that a wall read at many heights counts once. With fewer than 8 such columns, every column that holds a wall voxel is a hit. */
+export function voxelHits(m) {
+  const sure = new Map(), any = new Map();
+  const add = (map, k, v) => {
+    let c = map.get(k);
+    if (!c) map.set(k, (c = { px: 0, pz: 0, ox: 0, oz: 0, n: 0, t: v.lastHit }));
+    c.px += v.x / v.n; c.pz += v.z / v.n; c.ox += v.ox / v.n; c.oz += v.oz / v.n; c.n += 1;
+  };
+  for (const [k, v] of m.read) {
+    if (!v.wall) continue;
+    const y = m.startY + v.y / v.n;
+    if (y < WALL_Y_MIN || y > WALL_Y_MAX) continue;
+    // The column's key is the voxel's key less its height index.
+    const col = k & ~(1023 << 10);
+    add(any, col, v);
+    if (voxelStands(v)) add(sure, col, v);
+  }
+  const use = sure.size >= 8 ? sure : any;
+  return [...use.values()].map((c) => {
+    const px = c.px / c.n, pz = c.pz / c.n, ox = c.ox / c.n, oz = c.oz / c.n, len = Math.hypot(px - ox, pz - oz) || 1;
+    return [px, pz, (px - ox) / len, (pz - oz) / len, ox, oz, c.t];
+  });
+}
+
+/** The voxels to draw, as x, y, z in the tracking frame (the scan's first place added), each the voxel's middle, so that they lie on one
+ *  grid like blocks. Only a confident voxel is drawn: one that stands, and that VOXEL_SURE_LOOKS or more looks read. A voxel that no look
+ *  read, one that few looks read and one that the rays cut away are not drawn, so the camera's picture shows everywhere else. At most
+ *  `max` voxels, the newest. start: [x, y, z] of the scan's first place. */
+export function voxelPoints(m, start, max = 4000) {
+  const out = [];
+  for (const [k, v] of m.read) {
+    if (v.hit < VOXEL_SURE_LOOKS || !voxelStands(v)) continue;
+    const ix = (k & 1023) - 512, iy = ((k >> 10) & 1023) - 512, iz = ((k >> 20) & 1023) - 512;
+    out.push(start[0] + (ix + 0.5) * VOXEL_M, start[1] + (iy + 0.5) * VOXEL_M, start[2] + (iz + 0.5) * VOXEL_M);
+  }
+  return Float32Array.from(out.length > max * 3 ? out.slice(-max * 3) : out);
+}
+
 /** At most `max` of the items, an even pick of them. */
 export function evenPick(items, max) {
   if (items.length <= max) return items;
@@ -249,7 +365,10 @@ export const BEYOND_SLACK_M = 0.05;      // a point past its wall by under this 
  *  would have crossed that wall. Each hidden point costs VISIBILITY_PENALTY, so a place that faces a wall with the points beyond it never
  *  wins. The check takes the place of the first place, and leaves out the phone's small circling, which the fit's refinement checks. */
 export const VISIBILITY_PENALTY = 0.25;
-export function hitsCost(df, hits, x, y, turn, map = null) {
+export const ROBUST_SIGMA_M = 0.15;      // the robust cost counts a point as on the wall within about this distance, and the same beyond it
+export const ROBUST_SHORT = 0.15;        // the most that a point short of its wall costs in the robust cost (furniture is common) ...
+export const ROBUST_BEYOND = 0.5;        // ... and the most that a point past its wall costs
+export function hitsCost(df, hits, x, y, turn, map = null, robust = false) {
   const c = Math.cos(turn), s = Math.sin(turn), step = df.cell;
   let cost = 0, inliers = 0, hidden = 0;
   for (const [rx, rz, ux, uz, ox = 0, oz = 0] of hits) {
@@ -265,12 +384,17 @@ export function hitsCost(df, hits, x, y, turn, map = null) {
     }
     if (d < 0.02) continue;
     // A point outside the grid lies far outside the house: it is past every wall.
-    if (d === Infinity) { cost += BEYOND_WEIGHT * HUBER_M * HUBER_M; continue; }
+    if (d === Infinity) { cost += robust ? ROBUST_BEYOND : BEYOND_WEIGHT * HUBER_M * HUBER_M; continue; }
     // The distance grows away from the wall, so the wall lies the other way along the grid's slope. Where the grid is flat (the cap),
     // no wall is near, and the point counts as short.
     const gx = distanceAt(df, px + step, py) - distanceAt(df, px - step, py), gy = distanceAt(df, px, py + step) - distanceAt(df, px, py - step);
     const ux2 = c * ux - s * uz, uy2 = s * ux + c * uz, ahead = !Number.isFinite(gx + gy) || (gx === 0 && gy === 0) || -(gx * ux2 + gy * uy2) > 0;
-    if (ahead) cost += SHORT_WEIGHT * d * d;
+    if (robust) {
+      // The cost of a point saturates: a point far from every wall (a chair, a window, a stray reading) costs its largest price whether it
+      // is 0.5 m or 1 m off, so the many outliers add no slope, and the points on the walls give the pose its sharp minimum.
+      const off = ahead ? d : Math.max(d - BEYOND_SLACK_M, 0), k = 1 - Math.exp(-((off / ROBUST_SIGMA_M) ** 2));
+      cost += (ahead ? ROBUST_SHORT : ROBUST_BEYOND) * k;
+    } else if (ahead) cost += SHORT_WEIGHT * d * d;
     else { const over = Math.min(Math.max(d - BEYOND_SLACK_M, 0), HUBER_M); cost += BEYOND_WEIGHT * over * over; }
   }
   return { cost: cost / hits.length + (VISIBILITY_PENALTY * hidden) / hits.length, inliers, hidden };
@@ -289,11 +413,12 @@ export function hitsCost(df, hits, x, y, turn, map = null) {
 export function* fitPoseSteps(segs, samples, opts) {
   const { center, radius = 7, coarse = 0.5, camH = 1.4, ceilH = 2.45, k = 12, prior = PRIOR_PER_M2, inside = null } = opts;
   const box = opts.box || [center[0] - radius, center[1] - radius, center[0] + radius, center[1] + radius];
-  // The hits that agree, and at most maxHits of them (default 400), spread over the scan: the work grows with their number.
-  const all = wallHits(samples || [], camH, ceilH);
+  // The hits that agree, and at most maxHits of them (default 400), spread over the scan: the work grows with their number. With
+  // `opts.hits` (the voxel map's cells, voxelHits) there is nothing to prepare.
+  let all = opts.hits || wallHits(samples || [], camH, ceilH);
   if (all.length < 8) return null;
-  const hits = evenPick(opts.consensus ? consensusHits(all) : all, opts.maxHits || 400);
-  const df = opts.df || distanceGrid(segs, 0.05, 1.0), index = buildIndex(segs);
+  const hits = evenPick(!opts.hits && opts.consensus ? consensusHits(all) : all, opts.maxHits || 400);
+  const df = opts.df || distanceGrid(segs, 0.05, 1.0), index = opts.index || buildIndex(segs);
   // The range map of a place, made once for each place that is tried: the walls' distance along each direction, for the visibility of the points.
   const maps = new Map();
   const mapAt = (x, y) => { const key = `${x.toFixed(4)},${y.toFixed(4)}`; let m = maps.get(key); if (!m) { m = rangeMapIndexed(index, x, y); maps.set(key, m); } return m; };
@@ -308,7 +433,7 @@ export function* fitPoseSteps(segs, samples, opts) {
       let best = null;
       const map = mapAt(x, y);
       for (let i = 0; i < turns; i++) {
-        const turn = (i * TAU) / turns, r = hitsCost(df, hits, x, y, turn, map);
+        const turn = (i * TAU) / turns, r = hitsCost(df, hits, x, y, turn, map, !!opts.robust);
         if (!best || r.cost < best.cost) best = { x, y, turn, ...r };
       }
       best.score = score(best.cost, x, y);
@@ -337,7 +462,7 @@ export function* fitPoseSteps(segs, samples, opts) {
           yield;
           const x = cur.x + ix * stepM, y = cur.y + iy * stepM, turn = cur.turn + it * stepT;
           if (distanceAt(df, x, y) < 0.2 || (inside && !inside(x, y))) continue;
-          const r = hitsCost(df, hits, x, y, turn, mapAt(x, y)), s = score(r.cost, x, y);
+          const r = hitsCost(df, hits, x, y, turn, mapAt(x, y), !!opts.robust), s = score(r.cost, x, y);
           if (s < cur.score - 1e-9) { cur = { x, y, turn, ...r, score: s }; improved = true; }
         }
       }
@@ -392,14 +517,21 @@ export function cloudOf(samples, origin) {
 
 /** How much of the way round the samples cover: the share of 24 bins of 15 degrees in the camera's frame that hold at least 3 samples. */
 export function coverage(samples, binDeg = 15, minPerBin = 3) {
-  const n = Math.round(360 / binDeg), count = new Array(n).fill(0);
+  return coverageOf(coverageAdd(new Array(Math.round(360 / binDeg)).fill(0), samples), minPerBin);
+}
+/** Adds the samples to the bins of the way round (an array of counts, one for each equal part of the turn), and returns the bins. A scan
+ *  keeps its bins and adds each look to them, so that no look counts the whole scan again. */
+export function coverageAdd(count, samples) {
+  const n = count.length, binDeg = 360 / n;
   for (const s of samples) {
     const h = Math.hypot(s.dir[0], s.dir[2]);
     if (h < 0.3) continue;
     count[Math.floor(((((Math.atan2(s.dir[0], -s.dir[2]) * 180) / Math.PI) % 360) + 360) % 360 / binDeg) % n] += 1;
   }
-  return count.filter((c) => c >= minPerBin).length / n;
+  return count;
 }
+/** The share of the bins that hold at least `minPerBin` samples. */
+export const coverageOf = (count, minPerBin = 3) => count.filter((c) => c >= minPerBin).length / count.length;
 
 /** How far to trust a fit: "sure", "unsure" (another place, at least a metre away, explains the walls about as well) or "weak" (under
  *  half the samples agree with the walls). */
