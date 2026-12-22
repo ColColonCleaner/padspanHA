@@ -58,12 +58,17 @@ export async function collectFacts(env) {
 
 /** The options of the AR session: the floor, the hit test, the depth and the overlay are asked for and none is required,
  *  so the session starts on what the view has, and `enabledFeatures` says what it took. */
-export function sessionOptions(root) {
-  return {
-    optionalFeatures: ["local-floor", "hit-test", "depth-sensing", "plane-detection", "dom-overlay"],
-    depthSensing: { usagePreference: ["cpu-optimized"], dataFormatPreference: ["luminance-alpha"] },
+export function sessionOptions(root, depth = true) {
+  const out = {
+    optionalFeatures: ["local-floor", "hit-test", "plane-detection", "dom-overlay"],
     domOverlay: { root },
   };
+  // Depth is asked for only where the person wants it: it costs the phone work in each frame.
+  if (depth) {
+    out.optionalFeatures.splice(2, 0, "depth-sensing");
+    out.depthSensing = { usagePreference: ["cpu-optimized"], dataFormatPreference: ["luminance-alpha"] };
+  }
+  return out;
 }
 
 /** A few seconds of AR: env = {xr, createGl, XRWebGLLayer, overlay, maxFrames, seconds, onFrame}. It counts frames, reads
@@ -139,8 +144,10 @@ export function renderArCheck(ctx, el, cs) {
   const st = cs._ar || (cs._ar = { facts: null, run: null, camera: null, busy: false, asked: false });
   // The card draws itself again in place, never the whole tab: what it learns arrives later, and a redraw of the tab
   // would also draw the rest of the Walk tab again (the ratchet in tests/test_ui_paradigm_ratchet.py counts those).
+  // The card to replace is the newest one that was drawn, not the one of this call: a click handler outlives the card that
+  // it came from, and a redraw that took the old card (already replaced) did nothing, so the buttons stayed off.
   let card = null;
-  const redraw = () => { if (card && card.isConnected) card.replaceWith(renderArCheck(ctx, el, cs)); };
+  const redraw = () => { const cur = st.card; if (cur && cur.isConnected) cur.replaceWith(renderArCheck(ctx, el, cs)); };
   const win = typeof window !== "undefined" ? window : {};
   const nav = typeof navigator !== "undefined" ? navigator : {};
   if (!st.asked) {
@@ -148,6 +155,7 @@ export function renderArCheck(ctx, el, cs) {
     collectFacts({ userAgent: nav.userAgent, isSecureContext: win.isSecureContext, xr: nav.xr }).then((f) => { st.facts = f; redraw(); });
   }
   card = el("div", { class: "card" });
+  st.card = card;
   card.appendChild(el("div", { class: "h2" }, t("Check AR on this phone")));
   card.appendChild(el("div", { class: "muted", style: "font-size:12px;line-height:1.5;margin-bottom:8px" },
     t("A walking calibration needs the phone's camera to track its own place (WebXR immersive-ar). This checks what this view can do. Run it in the Home Assistant app and in Chrome, and compare.")));
@@ -198,15 +206,17 @@ export function renderArCheck(ctx, el, cs) {
   row.appendChild(cam);
   // The AR walk: the house over the camera. The session must start in this tap, so startArWalk is called before any await.
   if (startArWalk) {
-    const walk = el("button", { class: "btn" }, t("Start the AR walk"));
-    walk.disabled = !!(st.busy || !f || arVerdict(f) !== "ready");
-    walk.addEventListener("click", async () => {
-      const running = startArWalk({ win, nav, model: ctx.state && ctx.state.model, sessionOptions });
-      st.busy = true; st.walk = null; redraw();
-      st.walk = await running;
-      st.busy = false; redraw();
-    });
-    row.appendChild(walk);
+    for (const depth of [false, true]) {
+      const walk = el("button", { class: "btn" }, depth ? t("Start the AR walk with depth") : t("Start the AR walk"));
+      walk.disabled = !!(st.busy || !f || arVerdict(f) !== "ready");
+      walk.addEventListener("click", async () => {
+        const running = startArWalk({ win, nav, model: ctx.state && ctx.state.model, depth, sessionOptions: (root) => sessionOptions(root, depth) });
+        st.busy = true; st.walk = null; redraw();
+        try { st.walk = await running; } catch (e) { st.walk = { ok: false, error: String((e && e.message) || e) }; }
+        st.busy = false; redraw();
+      });
+      row.appendChild(walk);
+    }
   }
   card.appendChild(row);
   if (st.walk) {
@@ -216,7 +226,8 @@ export function renderArCheck(ctx, el, cs) {
       : wk.aligned
         ? t("The AR walk ran {frames} frames. The house was placed, with a shift of {dx} m and {dy} m and a turn of {deg}°.", { frames: wk.frames, dx: wk.nudge.dx.toFixed(1), dy: wk.nudge.dy.toFixed(1), deg: wk.nudge.deg.toFixed(0) })
         : t("The AR walk ran {frames} frames. The house was not placed.", { frames: wk.frames })));
-    if (wk.ok) card.appendChild(el("div", { style: "font-size:12px;line-height:1.5" }, t("The depth sensor gave a reading in {n} of the frames.", { n: wk.depthReads })));
+    if (wk.ok && wk.depthReads) card.appendChild(el("div", { style: "font-size:12px;line-height:1.5" }, t("The depth sensor gave a reading in {n} of the frames.", { n: wk.depthReads })));
+    if (wk.ok && wk.fault) card.appendChild(el("div", { style: "font-size:12px;line-height:1.5" }, t("Fault: {why}", { why: wk.fault })));
   }
   if (st.run) {
     card.appendChild(el("div", { style: "font-size:12px;line-height:1.5" }, st.run.ok

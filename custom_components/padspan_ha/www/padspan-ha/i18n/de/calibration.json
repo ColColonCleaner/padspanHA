@@ -591,5 +591,8 @@
 "Depth: no reading": "Tiefe: kein Messwert",
 "Wall ahead: {m} m measured": "Wand voraus: {m} m gemessen",
 "Wall ahead: {m} m measured, {h} m in the house, {d} m apart": "Wand voraus: {m} m gemessen, {h} m im Haus, {d} m Unterschied",
-"The depth sensor gave a reading in {n} of the frames.": "Der Tiefensensor lieferte in {n} der Bilder einen Messwert."
+"The depth sensor gave a reading in {n} of the frames.": "Der Tiefensensor lieferte in {n} der Bilder einen Messwert.",
+"Fault: {why}": "Fehler: {why}",
+"{n} Hz": "{n} Hz",
+"Start the AR walk with depth": "AR-Gang mit Tiefe starten"
 }

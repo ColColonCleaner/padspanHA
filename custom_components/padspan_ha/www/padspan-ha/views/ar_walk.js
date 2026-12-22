@@ -24,6 +24,17 @@ export const NUDGE_STEPS = { fine: { m: 0.1, deg: 1 }, coarse: { m: 0.5, deg: 5 
 export const PLAN_W = 320;
 export const PLAN_H = 220;
 const OPACITY_MIN = 0.1, OPACITY_MAX = 0.9;
+export const DEPTH_EVERY_MS = 250;
+
+/** The frame rate over the last second: the returned function takes a frame's time in ms and gives the frames a second. */
+export function makeMeter(windowMs = 1000) {
+  const times = [];
+  return (time) => {
+    times.push(time);
+    while (times.length > 1 && time - times[0] > windowMs) times.shift();
+    return times.length > 1 && time > times[0] ? (times.length - 1) / ((time - times[0]) / 1000) : 0;
+  };
+}
 // The overlay's colours as rgb() values, which the views' ratchet on hex colours does not count.
 const GREEN = "rgb(82,183,136)", AMBER = "rgb(245,158,11)", BLUE = "rgb(96,165,250)", MINT = "rgb(159,227,192)";
 
@@ -253,6 +264,7 @@ export function buildHud(doc, h) {
   const status = mk("div", "font-weight:600;line-height:1.35", "");
   const track = mk("div", "font-size:12px;opacity:.85;margin-top:2px", "");
   const ahead = mk("div", "font-size:12px;opacity:.85;margin-top:2px", "");
+  const fault = mk("div", "font-size:12px;margin-top:2px;color:rgb(252,165,165)", "");
   const bar = mk("div", "display:flex;gap:6px;flex-wrap:wrap;margin-top:8px");
   const btnPlan = button(t("Plan"), () => h.onAction("panel", "plan"));
   const btnNudge = button(t("Nudge"), () => h.onAction("panel", "nudge"));
@@ -261,7 +273,7 @@ export function buildHud(doc, h) {
   bar.appendChild(button(t("Stronger"), () => h.onAction("opacity", 0.1)));
   bar.appendChild(button(t("Restart pins"), () => h.onAction("restart")));
   bar.appendChild(button(t("Exit AR"), () => h.onAction("exit"), ";border-color:rgb(248,113,113)"));
-  top.appendChild(status); top.appendChild(track); top.appendChild(ahead); top.appendChild(bar);
+  top.appendChild(status); top.appendChild(track); top.appendChild(ahead); top.appendChild(fault); top.appendChild(bar);
 
   const bottom = mk("div", "");
   const planBox = mk("div", solid + "margin-bottom:8px");
@@ -295,6 +307,9 @@ export function buildHud(doc, h) {
     status.textContent = STAGE_TEXT[stage]();
     const hr = here(w);
     track.textContent = TRACK_TEXT[w.tracking]() + (hr ? "  ·  " + t("x {x} m, y {y} m, height {z} m", { x: hr[0].toFixed(2), y: hr[1].toFixed(2), z: hr[2].toFixed(2) }) : "");
+    track.textContent += "  ·  " + t("{n} Hz", { n: (w.hz || 0).toFixed(0) });
+    fault.textContent = w.fault ? t("Fault: {why}", { why: w.fault }) : "";
+    ahead.style.display = w.depthOn ? "block" : "none";
     const ck = aheadCheck(w);
     ahead.textContent = ck.measured === null ? t("Depth: no reading")
       : ck.model === null ? t("Wall ahead: {m} m measured", { m: ck.measured.toFixed(2) })
@@ -310,7 +325,12 @@ export function buildHud(doc, h) {
       floors.textContent = "";
       if (w.floors.length > 1) for (const f of w.floors) floors.appendChild(button(f.id, () => h.onAction("floor", f.id), f.id === w.floorId ? `;border-color:${GREEN}` : ""));
     }
-    if (w.panel === "plan") { planArea.__view = planView(w.rooms, w.floorId); planArea.innerHTML = planSvg(w); }
+    if (w.panel === "plan") {
+      planArea.__view = planView(w.rooms, w.floorId);
+      // The svg is written again only when it changed: a write each 200 ms makes the browser lay the overlay out again.
+      const svg = planSvg(w);
+      if (svg !== planArea.__svg) { planArea.__svg = svg; planArea.innerHTML = svg; }
+    }
   };
   return { root, update };
 }
@@ -319,7 +339,7 @@ export function buildHud(doc, h) {
  *  started it, because a session needs that tap. Resolves {ok, frames, aligned, nudge} when the person leaves, or {ok: false, error}. */
 export async function startArWalk(env) {
   const doc = env.win.document;
-  let w = newWalk(env.model, true);
+  let w = { ...newWalk(env.model, true), depthOn: !!env.depth, hz: 0, fault: "" };
   if (!w.floors.length) return { ok: false, error: "no_rooms" };
   let session = null, frames = 0, done = false, finish = () => {};
   const ended = new Promise((resolve) => { finish = resolve; });
@@ -350,18 +370,32 @@ export async function startArWalk(env) {
     const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera();
     const fillMat = new THREE.MeshBasicMaterial({ color: 0x52b788, transparent: true, opacity: w.opacity, side: THREE.DoubleSide, depthWrite: false });
     const edgeMat = new THREE.LineBasicMaterial({ color: 0xe8fff2, transparent: true, opacity: 0.9 });
-    let key = "", lastHud = 0;
+    let key = "", lastHud = 0, lastDepth = -1e9, depth = null;
+    const meter = makeMeter();
+    // A frame that throws must not end the loop: three.js asks for the next frame only after the callback returns, so one
+    // fault would freeze the camera for good. The fault is kept and shown in the overlay, and the next frame runs.
     renderer.setAnimationLoop((time, frame) => {
       if (!frame || done) return;
+      try { step(time, frame); } catch (e) {
+        w = { ...w, fault: String((e && e.message) || e) };
+        try { hud.update(w); } catch (_e) { /* the overlay is not drawn this frame */ }
+      }
+    });
+    const step = (time, frame) => {
       frames += 1;
+      w = { ...w, hz: meter(time) };
       const space = renderer.xr.getReferenceSpace();
       const vp = space ? frame.getViewerPose(space) : null;
       const p = vp ? vp.transform.position : null;
-      let depth = null;
-      try {
-        const di = vp && vp.views && vp.views[0] && frame.getDepthInformation ? frame.getDepthInformation(vp.views[0]) : null;
-        if (di) depth = di.getDepthInMeters(0.5, 0.5);
-      } catch (_e) { /* the view gives no depth in this frame */ }
+      // The depth sensor is read only when the person asked for it, and four times a second at most.
+      if (w.depthOn && time - lastDepth >= DEPTH_EVERY_MS) {
+        lastDepth = time;
+        depth = null;
+        try {
+          const di = vp && vp.views && vp.views[0] && frame.getDepthInformation ? frame.getDepthInformation(vp.views[0]) : null;
+          if (di) depth = di.getDepthInMeters(0.5, 0.5);
+        } catch (_e) { /* the view gives no depth in this frame */ }
+      }
       w = onPose(w, p ? { x: p.x, y: p.y, z: p.z, emulated: !!vp.emulatedPosition, q: vp.transform.orientation, depth } : null);
       const al = G.currentAlignment(w.pins), h = here(w);
       const k = al && h ? [al.cos, al.sin, al.q0x, al.q0y, al.p0x, al.p0z, al.zBase, al.floorY].map((n) => n.toFixed(3)).join(",") + "|" + Math.round(h[2] / 0.5) : "";
@@ -381,7 +415,7 @@ export async function startArWalk(env) {
       fillMat.opacity = w.opacity;
       renderer.render(scene, camera);
       if (time - lastHud > 200) { lastHud = time; hud.update(w); }
-    });
+    };
   } catch (e) {
     try { await session.end(); } catch (_e) { /* ended already */ }
     hud.root.remove();
@@ -391,5 +425,5 @@ export async function startArWalk(env) {
   try { renderer.setAnimationLoop(null); renderer.dispose(); } catch (_e) { /* freed already */ }
   for (const o of [mesh, lines]) if (o) o.geometry.dispose();
   hud.root.remove();
-  return { ok: true, frames, depthReads: w.depthReads || 0, aligned: w.pins.phase === "aligned", nudge: { dx: w.pins.dx, dy: w.pins.dy, deg: w.pins.deg } };
+  return { ok: true, frames, fault: w.fault || "", depthReads: w.depthReads || 0, aligned: w.pins.phase === "aligned", nudge: { dx: w.pins.dx, dy: w.pins.dy, deg: w.pins.deg } };
 }

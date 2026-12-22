@@ -128,12 +128,33 @@ const cardWith = (facts, extra = {}) => M.renderArCheck({ actions: { renderRooms
   { _ar: { facts, run: null, camera: null, busy: false, asked: true, ...extra } });
 const ready = { ua: WEBVIEW, engine: M.engineOf(CHROME), secure: true, xr: true, arSupported: true };
 let bs = buttons(cardWith(ready));
-check("all three buttons are enabled when AR is available", bs.length === 3 && bs.every((b) => b.disabled === false && !("disabled" in b.attrs)), bs.map((b) => [b.text(), b.disabled, b.attrs]));
+check("all four buttons are enabled when AR is available", bs.length === 4 && bs.every((b) => b.disabled === false && !("disabled" in b.attrs)), bs.map((b) => [b.text(), b.disabled, b.attrs]));
 bs = buttons(cardWith({ ...ready, xr: false, arSupported: null }));
-check("with no WebXR the AR test and the AR walk are off and the camera test is on", bs[0].disabled === true && bs[1].disabled === false && bs[2].disabled === true, bs.map((b) => b.disabled));
+check("with no WebXR the AR test and both AR walks are off and the camera test is on", bs[0].disabled === true && bs[1].disabled === false && bs[2].disabled === true && bs[3].disabled === true, bs.map((b) => b.disabled));
 bs = buttons(cardWith(ready, { busy: true }));
 check("while a test runs every button is off", bs.every((b) => b.disabled === true), bs.map((b) => b.disabled));
 bs = buttons(cardWith(null));
-check("before the facts arrive the AR test and the AR walk are off", bs[0].disabled === true && bs[1].disabled === false && bs[2].disabled === true, bs.map((b) => b.disabled));
+check("before the facts arrive the AR test and both AR walks are off", bs[0].disabled === true && bs[1].disabled === false && bs[2].disabled === true && bs[3].disabled === true, bs.map((b) => b.disabled));
+
+// ── a walk without depth does not ask for it ──
+const plain = M.sessionOptions("ROOT", false);
+check("options without depth: no depth feature and no depth preference", !plain.optionalFeatures.includes("depth-sensing") && plain.depthSensing === undefined && plain.optionalFeatures.includes("dom-overlay") && plain.domOverlay.root === "ROOT", plain);
+
+// ── the card after a walk: a click handler outlives the card that it came from ──
+// The first redraw replaced the card with a new render, and the redraw at the end of the walk took the old card, which is no
+// longer on the page, so it did nothing and the buttons stayed off until the page was loaded again.
+{
+  const page = { current: null };
+  FakeEl.prototype.replaceWith = function (n) { page.current = n; n.isConnected = true; this.isConnected = false; };
+  const cs = { _ar: { facts: ready, run: null, camera: null, busy: false, asked: true } };
+  const first = M.renderArCheck({ actions: { renderRooms() {} }, state: { model: { room_geometry_m: {} } } }, el, cs);
+  first.isConnected = true; page.current = first;
+  const walkBtn = buttons(first).find((b) => b.text() === "Start the AR walk");
+  walkBtn.listeners.click();
+  for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 0));
+  const after = buttons(page.current);
+  check("after a walk that ends, the card on the page has its buttons on again", page.current !== first && after.length === 4 && after.every((b) => b.disabled === false), after.map((b) => [b.text(), b.disabled]));
+  check("and it says why the walk did not start", /no room outline/.test(page.current.text()), page.current.text());
+}
 
 console.log(JSON.stringify({ cases, failures }));

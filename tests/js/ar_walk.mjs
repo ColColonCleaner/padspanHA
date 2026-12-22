@@ -102,6 +102,16 @@ check("with no depth reading there is a model distance and no difference", ck.me
 ck = W.aheadCheck(W.onPose(w, { ...pose(0, 1.4, 0), depth: 3 }));
 check("before the alignment there is the sensor's distance only", ck.measured === 3 && ck.model === null && ck.diff === null, ck);
 
+// ── the frame meter ──
+{
+  const m = W.makeMeter();
+  const rates = [0, 100, 200, 300, 400].map((t) => m(t));
+  check("the meter gives the frames a second over the last second", rates[0] === 0 && Math.abs(rates[4] - 10) < 1e-9, rates);
+  const slow = W.makeMeter();
+  [0, 500, 1000, 3000].forEach((t) => slow(t));
+  check("the meter forgets frames older than a second", Math.abs(slow(3500) - 2) < 1e-9);
+}
+
 // ── the plan ──
 const v = W.planView(MODEL.room_geometry_m, "down", 320, 220, 8);
 check("the plan fits the box and keeps the shape", v && Math.abs(v.s - Math.min(304 / 7, 204 / 3)) < 1e-9, v);
@@ -194,7 +204,7 @@ const frameAt = (x, z, depth) => ({
   check("a three.js that does not load ends the session and removes the overlay", bad.ok === false && bad.error === "no three" && log.ended === true && doc.body.children.length === 0, bad);
 
   const log2 = {};
-  const run = W.startArWalk({ win, nav: { xr: { requestSession: async (mode, opts) => { log2.mode = mode; log2.opts = opts; return fakeSession(log2); } } }, model: MODEL, sessionOptions: (root) => ({ domOverlay: { root } }), loadThree: async () => fakeThree(log2) });
+  const run = W.startArWalk({ win, depth: true, nav: { xr: { requestSession: async (mode, opts) => { log2.mode = mode; log2.opts = opts; return fakeSession(log2); } } }, model: MODEL, sessionOptions: (root) => ({ domOverlay: { root } }), loadThree: async () => fakeThree(log2) });
   for (let i = 0; i < 20 && !log2.loop; i++) await new Promise((r) => setTimeout(r, 0));
   check("the session is immersive-ar with the overlay's root, and the page stays out of it", log2.mode === "immersive-ar" && log2.opts.domOverlay.root === doc.body.children[0] && log2.space === "local-floor" && log2.renderer.xr.enabled === true, log2.opts);
   const root = doc.body.children[0];
@@ -221,6 +231,25 @@ const frameAt = (x, z, depth) => ({
   const out = await run;
   check("the exit ends the session and reports the walk", out.ok === true && out.aligned === true && out.frames === 5 && out.depthReads === 1 && near([out.nudge.dx, out.nudge.dy, out.nudge.deg], [0.1, 0, 0]), out);
   check("the overlay is gone after the walk", doc.body.children.length === 0 && log2.rendererDisposed === true);
+
+  // A frame that throws does not end the loop, and the overlay says what went wrong.
+  const log3 = {}, doc3 = fakeDoc();
+  const run3 = W.startArWalk({ win: { document: doc3 }, nav: { xr: { requestSession: async () => fakeSession(log3) } }, model: MODEL, sessionOptions: (root) => ({ domOverlay: { root } }), loadThree: async () => fakeThree(log3) });
+  for (let i = 0; i < 20 && !log3.loop; i++) await new Promise((r) => setTimeout(r, 0));
+  const root3 = doc3.body.children[0];
+  let depthCalls = 0;
+  const okFrame = { getViewerPose: () => ({ emulatedPosition: false, views: [{}], transform: { position: { x: 0, y: 1.4, z: 0 }, orientation: { x: 0, y: 0, z: 0, w: 1 } } }), getDepthInformation: () => { depthCalls += 1; return { getDepthInMeters: () => 2 }; } };
+  log3.loop(300, okFrame);
+  log3.loop(600, { getViewerPose: () => { throw new Error("the pose failed"); } });
+  check("a frame that throws shows its fault in the overlay", /Fault: the pose failed/.test(find(root3, (n) => /Fault:/.test(n.textContentValue))[0]?.textContentValue || ""), find(root3, (n) => /Fault/.test(n.textContentValue)).map((n) => n.textContentValue));
+  log3.loop(900, okFrame);
+  log3.loop(1200, okFrame);
+  check("the loop goes on after the fault, and the renderer is called in the frames that work", log3.renders >= 3, log3.renders);
+  check("with depth off the sensor is never read, and its line is hidden", depthCalls === 0 && find(root3, (n) => n.style.display === "none" && /Depth|Wall ahead/.test(n.textContentValue)).length === 1, depthCalls);
+  check("the overlay shows the frame rate", find(root3, (n) => /\d+ Hz/.test(n.textContentValue)).length >= 1);
+  byText(root3, "Exit AR").fire("click");
+  const out3 = await run3;
+  check("the walk reports its last fault", out3.ok === true && out3.fault === "the pose failed", out3);
 }
 
 console.log(JSON.stringify({ cases, failures }));

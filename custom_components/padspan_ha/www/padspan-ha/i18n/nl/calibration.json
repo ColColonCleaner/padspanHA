@@ -591,5 +591,8 @@
 "Depth: no reading": "Diepte: geen meting",
 "Wall ahead: {m} m measured": "Muur vooruit: {m} m gemeten",
 "Wall ahead: {m} m measured, {h} m in the house, {d} m apart": "Muur vooruit: {m} m gemeten, {h} m in het huis, {d} m verschil",
-"The depth sensor gave a reading in {n} of the frames.": "De dieptesensor gaf in {n} van de beelden een meting."
+"The depth sensor gave a reading in {n} of the frames.": "De dieptesensor gaf in {n} van de beelden een meting.",
+"Fault: {why}": "Fout: {why}",
+"{n} Hz": "{n} Hz",
+"Start the AR walk with depth": "AR-wandeling met diepte starten"
 }
