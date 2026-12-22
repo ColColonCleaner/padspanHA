@@ -606,9 +606,9 @@
 "The phone is placed and locked at the most likely place. Check that the house lies on the real walls. If it does not, press Place again.": "Le téléphone est placé et verrouillé à la position la plus probable. Vérifiez que la maison coïncide avec les vrais murs. Sinon, touchez Replacer.",
 "Walk with the phone's camera": "Marcher avec la caméra du téléphone",
 "The phone's camera tracks its own place, and the 3D house shows over the camera. A walk starts when the 3D house is ready.": "La caméra du téléphone suit sa propre position, et la maison 3D s'affiche sur l'image de la caméra. Une marche démarre quand la maison 3D est prête.",
-"The scan saw only {pc}% of the way round, so the place and the turn are less sure. Press Place again and turn slowly on the spot, all the way round.": "Le scan n'a vu que {pc}% du tour, donc la position et la rotation sont moins sûres. Appuyez sur Replacer et tournez lentement sur place, tout le tour.",
 "Any room: search the whole house": "N'importe quelle pièce : chercher dans toute la maison",
 "Choose the room that you stand in, if you know it. Then press Find my place, and turn slowly on the spot, all the way round.": "Choisissez la pièce où vous êtes, si vous la connaissez. Appuyez ensuite sur Trouver ma position et tournez lentement sur place, tout le tour.",
 "Find your place, then record.": "Trouvez d'abord votre position, puis enregistrez.",
-"Scanning: {n} samples, {pc}% of the way round. Turn slowly on the spot, all the way round, and tilt the phone up and down to see the floor and the ceiling.": "Recherche : {n} échantillons, {pc} % du tour. Tournez lentement sur place, tout autour, et inclinez le téléphone vers le haut et vers le bas pour voir le sol et le plafond."
+"Scanning: {n} samples. Face the walls and move the phone slowly, sideways or in a gentle turn, and tilt it up and down to see the floor and the ceiling. Press Done when the dots lie on the walls.": "Recherche : {n} échantillons. Faites face aux murs et déplacez le téléphone lentement, de côté ou en tournant doucement, et inclinez-le vers le haut et vers le bas pour voir le sol et le plafond. Appuyez sur Terminé quand les points sont sur les murs.",
+"The phone moves too fast: those readings are skipped.": "Le téléphone bouge trop vite : ces mesures sont ignorées."
 }

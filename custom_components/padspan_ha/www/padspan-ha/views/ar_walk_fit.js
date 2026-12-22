@@ -122,7 +122,7 @@ export function wallHits(samples, camH, ceilH, margin = 0.3) {
     if (height < margin || height > ceilH - margin || flat < 0.1) continue;
     // The point, the unit direction of its ray on the plan (a point short of its wall has the wall ahead of it along the ray), and the
     // place of the camera that read it, in the same frame: the camera sees the point only if the ray between them crosses no wall.
-    out.push([off[0] + sm.dir[0] * len, off[2] + sm.dir[2] * len, sm.dir[0] / flat, sm.dir[2] / flat, off[0], off[2]]);
+    out.push([off[0] + sm.dir[0] * len, off[2] + sm.dir[2] * len, sm.dir[0] / flat, sm.dir[2] / flat, off[0], off[2], sm.t]);
   }
   return out;
 }
@@ -144,7 +144,36 @@ export function lineGrid(P, coneDeg = LINE_DEG, count = LINE_POINTS) {
   return out;
 }
 
-export const SHORT_WEIGHT = 0.25;       // the price of a point that lies short of its wall: a chair, a person or a poor reading puts a point inside the room ...
+export const CONSENSUS_CELL_M = 0.15;    // the hits are sorted into cells of this size in the tracking frame ...
+export const CONSENSUS_MIN = 2;          // ... and a hit stays only where at least this many looks reached its cell: a flying pixel or a misregistered reading is alone
+export const CONSENSUS_KEEP = 0.4;       // a scan with fewer of its hits agreeing than this share has no repeated looks (a fast spin), and keeps all its hits
+
+/** The hits that agree: the wall hits (wallHits) in cells of CONSENSUS_CELL_M in the tracking frame, less the hits in a cell that fewer
+ *  than CONSENSUS_MIN looks reached. A hit's look is its time `t` (the line's points of one look share it, and fall in the same cell
+ *  where the wall is flat, so they count once). A surface that the camera reads again and again, as the phone moves slowly, fills the
+ *  same cells at many looks; a flying pixel or a misregistered reading fills one cell once. The cells need no pose, so this runs before
+ *  the fit. A hit with no time counts as its own look. With fewer than 8 hits left, or under CONSENSUS_KEEP of them, all hits stay. */
+export function consensusHits(hits, cell = CONSENSUS_CELL_M, min = CONSENSUS_MIN) {
+  const looks = new Map(), key = (h) => `${Math.floor(h[0] / cell)},${Math.floor(h[1] / cell)}`;
+  hits.forEach((h, i) => {
+    const k = key(h);
+    let set = looks.get(k);
+    if (!set) looks.set(k, (set = new Set()));
+    set.add(h[6] ?? `hit${i}`);
+  });
+  const kept = hits.filter((h) => looks.get(key(h)).size >= min);
+  return kept.length >= 8 && kept.length >= CONSENSUS_KEEP * hits.length ? kept : hits;
+}
+
+/** At most `max` of the items, an even pick of them. */
+export function evenPick(items, max) {
+  if (items.length <= max) return items;
+  const out = [];
+  for (let i = 0; i < max; i++) out.push(items[Math.floor((i * items.length) / max)]);
+  return out;
+}
+
+export const SHORT_WEIGHT = 0.25;      // the price of a point that lies short of its wall: a chair, a person or a poor reading puts a point inside the room ...
 export const BEYOND_WEIGHT = 1;          // ... and the price of a point that lies past its wall: a window or a wall of the model that is out of place puts a point there, so the price is no more than a plain squared distance
 export const BEYOND_SLACK_M = 0.05;      // a point past its wall by under this is the sensor's noise and the model's error, and costs nothing
 
@@ -189,7 +218,8 @@ export function hitsCost(df, hits, x, y, turn, map = null) {
 /** The place and the turn at which the hits lie best on the house's walls: the house is fitted to the tracking frame, as a rigid move
  *  on the plan, and the phone's own place is no unknown. opts: {box: [x0, y0, x1, y1] the area searched, in the plan's metres, center: [x, y]
  *  the point that the price of distance counts from, prior (cost for each m squared from the centre, 0 for none), coarse (m), camH,
- *  ceilH, k (candidates refined), inside(x, y) (a place is a candidate only where it is true, such as inside a room's outline)}. With no
+ *  ceilH, k (candidates refined), inside(x, y) (a place is a candidate only where it is true, such as inside a room's outline), consensus
+ *  (true: keep only the hits that several looks reached, consensusHits), maxHits (default 400)}. With no
  *  box, the area is the square of `radius` (default 7 m) round the centre. Returns {x, y,
  *  turn (rad), cost, inliers, n, gap} or null with fewer than 8 hits on the walls. (x, y) is where the scan's first place lies on the
  *  plan, and `turn` turns the tracking frame onto the plan. gap is the best other fit's cost less the best's, for a place at least 1 m
@@ -198,8 +228,10 @@ export function hitsCost(df, hits, x, y, turn, map = null) {
 export function* fitPoseSteps(segs, samples, opts) {
   const { center, radius = 7, coarse = 0.5, camH = 1.4, ceilH = 2.45, k = 12, prior = PRIOR_PER_M2, inside = null } = opts;
   const box = opts.box || [center[0] - radius, center[1] - radius, center[0] + radius, center[1] + radius];
-  const hits = wallHits(samples || [], camH, ceilH);
-  if (hits.length < 8) return null;
+  // The hits that agree, and at most maxHits of them (default 400), spread over the scan: the work grows with their number.
+  const all = wallHits(samples || [], camH, ceilH);
+  if (all.length < 8) return null;
+  const hits = evenPick(opts.consensus ? consensusHits(all) : all, opts.maxHits || 400);
   const df = opts.df || distanceGrid(segs, 0.05, 1.0), index = buildIndex(segs);
   // The range map of a place, made once for each place that is tried: the walls' distance along each direction, for the visibility of the points.
   const maps = new Map();

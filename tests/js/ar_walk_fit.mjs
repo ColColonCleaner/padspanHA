@@ -54,6 +54,14 @@ const house = (parts) => { tris.length = 0; parts(); return Float32Array.from(tr
   // The readings of the floor and of the ceiling stay samples, and the walls' fit leaves them out.
   const mixed = [sm([0, 0, -1], 2), sm([0, -0.6, -0.8], 2.3), sm([0, 0.6, -0.8], 1.8)];
   check("a line that reads a wall, the floor and the ceiling gives one wall point, and the other two readings stay in the sample list", F.wallHits(mixed, 1.4, 2.5).length === 1 && mixed.length === 3);
+  // The hits that agree: a cell that two looks reached keeps its hits, and a cell that one look reached, however many dots, loses them.
+  const dots = (x, z, t, n) => Array.from({ length: n }, () => [x, z, 0, -1, 0, 0, t]);
+  const steadyWall = [1, 2, 3, 4].flatMap((t) => dots(0.05 + 0.01 * t, -2.05, t, 6)), oneLook = dots(2.55, -1.55, 9, 20), lone = dots(5.05, -3.05, 8, 1);
+  const agreed = F.consensusHits([...steadyWall, ...oneLook, ...lone]);
+  check("the hits of a cell that four looks reached stay, and a cell that one look reached with 20 dots goes, and so does a lone hit", agreed.length === steadyWall.length && agreed.every((h) => h[6] <= 4), agreed.length);
+  check("with under 40% of the hits agreeing, all the hits stay: a fast spin has no repeated looks, and a scan is never emptied", F.consensusHits([...steadyWall.slice(0, 8), ...dots(2.55, -1.55, 9, 20), ...dots(5.05, -3.05, 8, 20)]).length === 48 && F.consensusHits([...dots(0.05, -2.05, 1, 3), ...dots(3.05, -2.05, 2, 3)]).length === 6);
+  check("a hit with no time counts as its own look", F.consensusHits(Array.from({ length: 10 }, () => [0.05, -2.05, 0, -1, 0, 0])).length === 10);
+  check("an even pick keeps the order and spreads over the items", JSON.stringify(F.evenPick([0, 1, 2, 3, 4, 5, 6, 7, 8, 9], 5)) === "[0,2,4,6,8]" && F.evenPick([1, 2], 5).length === 2);
   const rs = F.wallSegments(house(() => room(0, 0, 4, 3)), 1.4), df = F.distanceGrid(rs, 0.1, 1.0);
   // The phone at (2, 1.5), the turn a quarter circle: its forward (0, -1) points east on the plan, at the wall x = 4.
   const at = (depth, turn = Math.PI / 2) => F.hitsCost(df, [[0, -depth, 0, -1]], 2, 1.5, turn);

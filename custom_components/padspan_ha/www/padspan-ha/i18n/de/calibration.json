@@ -606,9 +606,9 @@
 "The phone is placed and locked at the most likely place. Check that the house lies on the real walls. If it does not, press Place again.": "Das Handy ist am wahrscheinlichsten Standort platziert und fixiert. Prüfe, ob das Haus auf den echten Wänden liegt. Wenn nicht, tippe auf Neu platzieren.",
 "Walk with the phone's camera": "Mit der Handykamera laufen",
 "The phone's camera tracks its own place, and the 3D house shows over the camera. A walk starts when the 3D house is ready.": "Die Kamera des Handys verfolgt ihren eigenen Standort, und das 3D-Haus erscheint über dem Kamerabild. Ein Rundgang startet, sobald das 3D-Haus bereit ist.",
-"The scan saw only {pc}% of the way round, so the place and the turn are less sure. Press Place again and turn slowly on the spot, all the way round.": "Der Scan hat nur {pc}% der Runde gesehen, darum sind Standort und Drehung weniger sicher. Tippe auf Neu platzieren und drehe dich langsam auf der Stelle, ganz herum.",
 "Any room: search the whole house": "Beliebiger Raum: das ganze Haus durchsuchen",
 "Choose the room that you stand in, if you know it. Then press Find my place, and turn slowly on the spot, all the way round.": "Wähle den Raum, in dem du stehst, wenn du ihn kennst. Tippe dann auf Meinen Standort finden und drehe dich langsam auf der Stelle, ganz herum.",
 "Find your place, then record.": "Finde zuerst deinen Standort, dann nimm auf.",
-"Scanning: {n} samples, {pc}% of the way round. Turn slowly on the spot, all the way round, and tilt the phone up and down to see the floor and the ceiling.": "Suche: {n} Messpunkte, {pc} % der Runde. Drehe dich langsam auf der Stelle, ganz herum, und neige das Handy nach oben und unten, damit Boden und Decke zu sehen sind."
+"Scanning: {n} samples. Face the walls and move the phone slowly, sideways or in a gentle turn, and tilt it up and down to see the floor and the ceiling. Press Done when the dots lie on the walls.": "Suche: {n} Messpunkte. Blicke auf die Wände und bewege das Handy langsam, seitlich oder in einer sanften Drehung, und neige es nach oben und unten, damit Boden und Decke zu sehen sind. Tippe auf Fertig, wenn die Punkte auf den Wänden liegen.",
+"The phone moves too fast: those readings are skipped.": "Das Handy bewegt sich zu schnell: diese Messungen werden übersprungen."
 }

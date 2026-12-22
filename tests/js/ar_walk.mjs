@@ -517,7 +517,13 @@ const scanThrough = async (log, root, t0 = 1000) => {
   const inKitchen = W.scanFit(W.setRoom(w0, "Kitchen"), sc);
   check("with another room chosen, the best place lies inside that room", inKitchen && inKitchen.x >= 3.7 && inKitchen.x <= 7.3 && inKitchen.y >= -0.3 && inKitchen.y <= 3.3, inKitchen);
   check("a room whose floor has no walls at the camera's height gives no fit", W.scanFit(W.setRoom(w0, "Loft"), sc) === null);
-  check("a scan that saw half the way round or less gives the verdict narrow, and a full turn does not", W.scanApply(moved, { ...sc, cover: 0.2 }, fit).scan.verdict === "narrow" && applied.scan.verdict !== "narrow" && W.SCAN_NARROW_COVER === 0.5, [applied.scan.verdict, sc.cover]);
+  check("the verdict comes from the fit alone: a scan that saw a part of a turn is not called narrow", W.scanApply(moved, { ...sc, cover: 0.2 }, fit).scan.verdict !== "narrow" && W.SCAN_NARROW_COVER === undefined, W.scanApply(moved, { ...sc, cover: 0.2 }, fit).scan.verdict);
+  // The depth map is made from the camera's motion and trails the pose, so a look while the phone turns fast is skipped.
+  const turnRate = (stepRad, ms) => { let s0 = W.scanAdd({ samples: [], ...W.idleScan() }, { projectionMatrix: proj, orientation: yawQ(0) }, look(0), [0, 1.4, 0], 1000); return W.scanAdd(s0, { projectionMatrix: proj, orientation: yawQ(stepRad) }, look(stepRad), [0, 1.4, 0], 1000 + ms); };
+  const slow = turnRate(0.02, 100), fastTurn = turnRate(0.2, 100);
+  check("a look while the phone turns slowly adds its points, and its time in the scan is kept", slow.fast === false && slow.n > 15 && slow.samples.at(-1).t === 0.1 && slow.rate < W.SCAN_FAST_DEG_S, [slow.n, slow.rate]);
+  check("a look while the phone turns faster than 45 degrees a second adds nothing, and says so", fastTurn.fast === true && fastTurn.n <= 15 && fastTurn.rate > W.SCAN_FAST_DEG_S && fastTurn.samples.length === fastTurn.n && fastTurn.samples.every((s) => s.t === 0), [fastTurn.n, fastTurn.rate]);
+  check("a skipped look is not counted as coverage or as samples", fastTurn.n < slow.n, [fastTurn.n, slow.n]);
   check("the scan reads a vertical line of 15 points down the middle of the view, over 20 degrees", line0.length === 15 && FITM.LINE_POINTS === 15 && FITM.LINE_DEG === 20 && line0.every((g) => g.a === 0 && Math.atan(g.b) <= (10 * Math.PI) / 180 + 1e-9), line0.length);
 
   // The whole session.
@@ -540,11 +546,11 @@ const scanThrough = async (log, root, t0 = 1000) => {
   // Done before the way round: the fit runs with what the scan has.
   byText(root8, "Find my place").fire("click");
   for (let i = 0; i < 40; i++) tick(31500 + i * 100, i * 0.06);                      // about a third of the way round
-  check("a third of the way round, the scan goes on and does not end by itself", texts(root8, /Scanning: \d+ samples, \d+% of the way round/).length >= 1 && byText(root8, "Done").style.display === "");
+  check("a third of the way round, the scan goes on and does not end by itself", texts(root8, /Scanning: \d+ samples\. Face the walls and move the phone slowly/).length >= 1 && byText(root8, "Done").style.display === "");
   byText(root8, "Done").fire("click");
   await waitFit(root8);
   tick(40000, 40 * 0.06);
-  check("Done fits what the scan has, sets the place, and shows the house; a part of a turn says that the place and the turn are less sure", texts(root8, /The scan saw only \d+% of the way round, so the place and the turn are less sure/).length === 1 && byText(root8, "Hide house") !== undefined && callsOf(log8, "drawArrays").length >= 2, texts(root8, /place|scan|Scan/));
+  check("Done fits what the scan has, sets the place, and shows the house, with no demand for a full turn", texts(root8, /The phone is placed and locked at the most likely place/).length === 1 && texts(root8, /saw only/).length === 0 && byText(root8, "Hide house") !== undefined && callsOf(log8, "drawArrays").length >= 2, texts(root8, /place|scan|Scan/));
   // A full turn: the scan ends by itself. The first scan locked the walk, so the person places again first.
   byText(root8, "Place again").fire("click");
   tick(40500, 40 * 0.06);
