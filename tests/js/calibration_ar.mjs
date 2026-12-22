@@ -25,6 +25,9 @@ const IOS = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/
 const wv = M.engineOf(WEBVIEW), ch = M.engineOf(CHROME);
 check("an Android WebView is Chromium and says so", wv.engine === "Chromium" && wv.webview === true && wv.version === 159 && wv.os === "Android 14", wv);
 check("Chrome on Android is Chromium and no WebView", ch.engine === "Chromium" && ch.webview === false && ch.version === 159, ch);
+const EDGE = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Mobile Safari/537.36 EdgA/133.0.0.0";
+check("Edge on Android is Chromium, named Edge", M.engineOf(EDGE).engine === "Chromium" && M.engineOf(EDGE).browser === "Edge" && M.engineOf(EDGE).version === 133, M.engineOf(EDGE));
+check("the browser of a WebView is WebView and of Chrome is Chrome", wv.browser === "WebView" && ch.browser === "Chrome", [wv.browser, ch.browser]);
 check("Firefox is Gecko", M.engineOf(FIREFOX).engine === "Gecko", M.engineOf(FIREFOX));
 check("an iPhone's view is WebKit", M.engineOf(IOS).engine === "WebKit" && M.engineOf(IOS).os === "iOS 18.0", M.engineOf(IOS));
 check("no user agent is unknown", M.engineOf("").engine === "unknown" && M.engineOf(undefined).engine === "unknown");
@@ -96,5 +99,41 @@ check("session: no WebXR is no session", run.ok === false && run.error === "no_x
 const line = M.reportLine(await M.collectFacts(env(xrWith(true))), await M.runArTest(baseEnv(fakeXr())));
 check("report: engine, support, features and rate in one line", /Chromium 159/.test(line) && /WebView/.test(line) && /immersive-ar/.test(line) && /local-floor/.test(line) && /Hz/.test(line), line);
 check("report: without a session it says so", /not run/.test(M.reportLine(await M.collectFacts(env(xrWith(true))), null)));
+
+// ── the card's buttons: they work when AR is there (a button set with el(.., {disabled: false}) was disabled, since
+//    setAttribute("disabled", "false") sets the attribute, and the operator's two buttons did nothing) ──
+class FakeEl {
+  constructor(tag) { this.tag = tag; this.attrs = {}; this.children = []; this.listeners = {}; this.disabled = false; this.isConnected = false; this.className = ""; }
+  setAttribute(k, v) { this.attrs[k] = String(v); if (k === "disabled") this.disabled = true; }      // as a browser: the attribute disables
+  appendChild(c) { this.children.push(c); return c; }
+  addEventListener(type, fn) { this.listeners[type] = fn; }
+  text() { return this.children.map((c) => (typeof c === "string" ? c : c.text ? c.text() : "")).join(""); }
+}
+// panel.js `el`, as it is there.
+function el(tag, attrs = {}, children = []) {
+  const n = new FakeEl(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === "class") n.className = v;
+    else if (k === "id") n.id = v;
+    else if (k === "style") n.setAttribute("style", v);
+    else if (k.startsWith("on") && typeof v === "function") n.addEventListener(k.slice(2), v);
+    else if (v !== undefined && v !== null) n.setAttribute(k, String(v));
+  }
+  if (!Array.isArray(children)) children = [children];
+  for (const c of children) { if (c === null || c === undefined) continue; n.appendChild(typeof c === "number" ? String(c) : c); }
+  return n;
+}
+const buttons = (node, out = []) => { if (node.tag === "button") out.push(node); for (const c of node.children || []) if (c && typeof c === "object") buttons(c, out); return out; };
+const cardWith = (facts, extra = {}) => M.renderArCheck({ actions: { renderRooms() {} } }, el,
+  { _ar: { facts, run: null, camera: null, busy: false, asked: true, ...extra } });
+const ready = { ua: WEBVIEW, engine: M.engineOf(CHROME), secure: true, xr: true, arSupported: true };
+let bs = buttons(cardWith(ready));
+check("both buttons are enabled when AR is available", bs.length === 2 && bs.every((b) => b.disabled === false && !("disabled" in b.attrs)), bs.map((b) => [b.text(), b.disabled, b.attrs]));
+bs = buttons(cardWith({ ...ready, xr: false, arSupported: null }));
+check("with no WebXR the AR test is off and the camera test is on", bs[0].disabled === true && bs[1].disabled === false, bs.map((b) => b.disabled));
+bs = buttons(cardWith(ready, { busy: true }));
+check("while a test runs both buttons are off", bs.every((b) => b.disabled === true), bs.map((b) => b.disabled));
+bs = buttons(cardWith(null));
+check("before the facts arrive the AR test is off", bs[0].disabled === true && bs[1].disabled === false, bs.map((b) => b.disabled));
 
 console.log(JSON.stringify({ cases, failures }));

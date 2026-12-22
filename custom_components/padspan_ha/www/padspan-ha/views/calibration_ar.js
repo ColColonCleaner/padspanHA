@@ -22,7 +22,12 @@ export function engineOf(ua) {
   const ios = /(?:iPhone OS|CPU OS) (\d+)_(\d+)/.exec(s);
   const os = android ? `Android ${android[1]}` : ios ? `iOS ${ios[1]}.${ios[2]}` : "";
   const chrome = /Chrome\/(\d+)/.exec(s);
-  if (chrome) return { engine: "Chromium", version: Number(chrome[1]), webview: /;\s*wv\)/.test(s), os };
+  if (chrome) {
+    const webview = /;\s*wv\)/.test(s);
+    // The browser on the Chromium engine: Edge and Samsung Internet name themselves after Chrome's token.
+    const browser = /EdgA?\//.test(s) ? "Edge" : /SamsungBrowser\//.test(s) ? "Samsung Internet" : /OPR\//.test(s) ? "Opera" : webview ? "WebView" : "Chrome";
+    return { engine: "Chromium", version: Number(chrome[1]), webview, os, browser };
+  }
   const gecko = /Firefox\/(\d+)/.exec(s);
   if (gecko) return { engine: "Gecko", version: Number(gecko[1]), webview: false, os };
   if (/AppleWebKit/.test(s)) return { engine: "WebKit", version: null, webview: false, os };
@@ -108,7 +113,7 @@ export async function runArTest(env) {
 /** The one line that the person reads out: the engine, the support, and what a session showed. */
 export function reportLine(f, run) {
   const e = f.engine || {};
-  const engine = e.engine === "unknown" ? "engine unknown" : `${e.engine}${e.version ? " " + e.version : ""}${e.webview ? " in a WebView" : ""}`;
+  const engine = e.engine === "unknown" ? "engine unknown" : `${e.engine}${e.version ? " " + e.version : ""}${e.webview ? " in a WebView" : e.browser ? " (" + e.browser + ")" : ""}`;
   const parts = [engine + (e.os ? ", " + e.os : ""), `WebXR: ${f.xr ? "yes" : "no"}`,
     `immersive-ar: ${f.arSupported === true ? "supported" : f.arSupported === false ? "not supported" : "unknown"}`];
   if (!f.secure) parts.push("page not secure");
@@ -148,12 +153,14 @@ export function renderArCheck(ctx, el, cs) {
   if (f) {
     const e = f.engine;
     card.appendChild(el("div", { style: "font-size:13px;font-family:monospace;margin-bottom:6px" },
-      t("Engine: {engine}", { engine: `${e.engine}${e.version ? " " + e.version : ""}${e.webview ? " (WebView)" : ""}${e.os ? ", " + e.os : ""}` })));
+      t("Engine: {engine}", { engine: `${e.engine}${e.version ? " " + e.version : ""}${e.browser ? " (" + e.browser + ")" : ""}${e.os ? ", " + e.os : ""}` })));
     const id = arVerdict(f);
     card.appendChild(el("div", { style: `font-size:13px;font-weight:600;margin-bottom:8px;color:${id === "ready" ? "var(--ps-text-accent)" : "var(--ps-text-amber)"}` }, VERDICT[id]()));
   }
   const row = el("div", { style: "display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px" });
-  const go = el("button", { class: "btn", disabled: st.busy || !f || !f.xr }, t("Run the AR test"));
+  // The property, never the attribute: el() sets an attribute, and `disabled="false"` disables a button.
+  const go = el("button", { class: "btn" }, t("Run the AR test"));
+  go.disabled = !!(st.busy || !f || !f.xr);
   go.addEventListener("click", async () => {
     st.busy = true; st.run = null; redraw();
     const overlay = win.document.createElement("div");
@@ -176,7 +183,8 @@ export function renderArCheck(ctx, el, cs) {
     st.busy = false; redraw();
   });
   row.appendChild(go);
-  const cam = el("button", { class: "btn", disabled: st.busy }, t("Test the camera"));
+  const cam = el("button", { class: "btn" }, t("Test the camera"));
+  cam.disabled = !!st.busy;
   cam.addEventListener("click", async () => {
     try {
       const stream = await nav.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
