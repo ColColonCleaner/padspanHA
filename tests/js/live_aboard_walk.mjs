@@ -453,6 +453,15 @@ await tryCase("rest: back in orbit, nothing moving: no frames", async () => {
   await later(4000, 30);
   check("rest: back in orbit, nothing moving: no frames", pendingFrames() === 0 && !st().walk.on && !st().failed, { pending: pendingFrames(), failed: st().failed });
 });
+await tryCase("triangles: the house as drawn is handed over as triangles in the house's metres, from the floors only", async () => {
+  const out = slot.triangles();
+  const finite = out && Array.from(out.pos).every(Number.isFinite) && Array.from(out.col).every((v) => Number.isFinite(v) && v >= 0 && v <= 1);
+  const capped = slot.triangles({ maxTriangles: 10 });
+  check("triangles: the house as drawn is handed over as triangles in the house's metres, from the floors only",
+    !!out && out.triangles > 200 && out.pos.length === out.triangles * 9 && out.col.length === out.pos.length && finite
+    && out.box.z0 < 0.1 && out.box.z1 > 5 && out.box.x1 - out.box.x0 > 3 && out.box.y1 - out.box.y0 > 3
+    && !!capped && capped.triangles === 10, out && { triangles: out.triangles, box: out.box, skipped: out.skipped });
+});
 LA.releaseLiveAboardSlot("walk-a");
 
 process.stdout.write(JSON.stringify({ cases, failures }) + "\n", () => process.exit(0));   // exit only once the result is written (a pipe holds 64 KiB)

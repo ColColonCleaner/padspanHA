@@ -18,13 +18,15 @@ const G = await import(`./ar_walk_geometry.js${new URL(import.meta.url).search}`
 const { esc } = await import(`./util_html.js${new URL(import.meta.url).search}`);
 
 export const PHONE_FALLBACK_M = 1.4;
-export const WALL_HEIGHT_M = 2.4;
-export const VIEW_RANGE_M = 1.2;
-export const NUDGE_STEPS = { fine: { m: 0.1, deg: 1 }, coarse: { m: 0.5, deg: 5 } };
+export const VIEW_BELOW_M = 1.9;      // the house is drawn from this far under the camera's height ...
+export const VIEW_ABOVE_M = 0.9;      // ... to this far over it, so the floors above and below do not cover the view
+export const NUDGE_STEPS = { fine: { m: 0.1, deg: 2 }, coarse: { m: 0.5, deg: 15 } };
 export const PLAN_W = 320;
 export const PLAN_H = 220;
+export const START_HEADING_DEG = 270;  // facing up the page, until the person turns the arrow
 const OPACITY_MIN = 0.1, OPACITY_MAX = 0.9;
 export const DEPTH_EVERY_MS = 250;
+export const DEPTH_AFTER_FRAMES = 90;  // the depth sensor is first read this many frames after the camera tracks
 
 /** The frame rate over the last second: the returned function takes a frame's time in ms and gives the frames a second. */
 export function makeMeter(windowMs = 1000) {
@@ -54,14 +56,32 @@ export function floorsOf(rooms, elevations) {
     .sort((a, b) => (a.base === null) - (b.base === null) || (a.base ?? 0) - (b.base ?? 0) || (a.id < b.id ? -1 : 1));
 }
 
+/** The middle of the outlines of one floor, or null where it has none. */
+function middleOf(rooms, floorId) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const g of Object.values(rooms || {})) {
+    if (!isPoly(g) || g.floor_id !== floorId) continue;
+    for (const [x, y] of g.points_m) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+  }
+  return Number.isFinite(x0) ? [(x0 + x1) / 2, (y0 + y1) / 2] : null;
+}
+
 /** The start of a walk on a model ({room_geometry_m, floor_elevations}). floorKnown: the session's reference space is
- *  `local-floor`, so the floor is at height 0 of the camera's frame. */
-export function newWalk(model, floorKnown = true) {
+ *  `local-floor`, so the floor is at height 0 of the camera's frame. estimate: where PadSpan puts the phone now,
+ *  {x_m, y_m, floor_id}, or null. The marker (the place that the person says the phone is at, and its heading) starts there,
+ *  else in the middle of the first floor. phase: place (the marker follows the person's hand, the house shows from the phone's
+ *  view) or aligned (the alignment is kept, and the nudge moves it). */
+export function newWalk(model, floorKnown = true, estimate = null) {
   const rooms = (model && model.room_geometry_m) || {}, elev = (model && model.floor_elevations) || {};
   const floors = floorsOf(rooms, elev);
   const start = floors.find((f) => f.base === 0) || floors[0];
-  return { rooms, elev, floors, floorId: start ? start.id : "", floorKnown, pins: G.newPins(), pose: null, tracking: "none",
-    opacity: 0.5, step: "fine", panel: "plan", error: "" };
+  const est = estimate && Number.isFinite(estimate.x_m) && Number.isFinite(estimate.y_m) ? estimate : null;
+  const onFloor = est && floors.some((f) => f.id === est.floor_id) ? est.floor_id : "";
+  const floorId = onFloor || (start ? start.id : "");
+  const mid = est && onFloor ? [est.x_m, est.y_m] : middleOf(rooms, floorId) || [0, 0];
+  return { rooms, elev, floors, floorId, floorKnown, phase: "place", marker: { x: mid[0], y: mid[1], deg: START_HEADING_DEG },
+    estimated: !!(est && onFloor), locked: null, dx: 0, dy: 0, deg: 0, pose: null, tracking: "none", opacity: 0.4, step: "fine",
+    panel: "plan", error: "", house: null };
 }
 
 export function setFloor(w, id) { return w.floors.some((f) => f.id === id) ? { ...w, floorId: id } : w; }
@@ -70,7 +90,6 @@ export function setStep(w, name) { return NUDGE_STEPS[name] ? { ...w, step: name
 export function setOpacity(w, delta) {
   return { ...w, opacity: Math.min(OPACITY_MAX, Math.max(OPACITY_MIN, Math.round((w.opacity + delta) * 100) / 100)) };
 }
-export function restart(w) { return { ...w, pins: G.newPins(), error: "" }; }
 
 /** The direction that the camera looks in, in the camera frame's (x, z): the quaternion q turns (0, 0, -1). */
 export function forwardOf(q) {
@@ -87,71 +106,70 @@ export function forward3(q) {
 }
 
 /** One frame's pose, or null where the session gave none. pose: {x, y, z, emulated, q, depth}. depth is the distance in metres
- *  that the depth sensor reads at the middle of the view, or null. tracking: none | ok | emulated | lost. */
+ *  that the depth sensor reads at the middle of the view, or null. tracking: none | ok | emulated | lost. trackedFrames counts
+ *  the frames with a tracked pose. */
 export function onPose(w, pose) {
   if (!pose) return { ...w, tracking: w.pose ? "lost" : "none" };
   const tracking = pose.emulated ? "emulated" : "ok";
   const depth = typeof pose.depth === "number" && Number.isFinite(pose.depth) && pose.depth > 0 ? pose.depth : null;
   return { ...w, pose: { x: pose.x, y: pose.y, z: pose.z, fwd: forwardOf(pose.q), dir: forward3(pose.q), depth }, tracking,
-    depthReads: (w.depthReads || 0) + (depth !== null ? 1 : 0), error: tracking === "ok" && w.error === "need_tracking" ? "" : w.error };
+    trackedFrames: (w.trackedFrames || 0) + (tracking === "ok" ? 1 : 0), depthReads: (w.depthReads || 0) + (depth !== null ? 1 : 0) };
 }
 
-/** The distance along a ray to the nearest face, or null. origin and dir are [x, y, z] in the camera frame, dir a unit vector.
- *  A face is four corners of a flat rectangle, as quadsInAr gives them. */
-export function rayHit(origin, dir, faces) {
-  let best = null;
-  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-  for (const f of faces) {
-    const [c0, c1, , c3] = f.corners, u = sub(c1, c0), v = sub(c3, c0), n = cross(u, v), den = dot(n, dir);
-    if (Math.abs(den) < 1e-9) continue;
-    const tt = dot(n, sub(c0, origin)) / den;
-    if (tt <= 0 || (best !== null && tt >= best)) continue;
-    const p = sub([origin[0] + dir[0] * tt, origin[1] + dir[1] * tt, origin[2] + dir[2] * tt], c0);
-    const a = dot(p, u) / dot(u, u), b = dot(p, v) / dot(v, v);
-    if (a >= 0 && a <= 1 && b >= 0 && b <= 1) best = tt;
-  }
-  return best;
-}
-
-/** The check of the model against the depth sensor: the distance to the wall straight ahead as the sensor reads it, and as the
- *  house says it, drawn with every floor's walls near the camera. {measured, model, diff}, each null where unknown. */
-export function aheadCheck(w) {
-  const measured = w.pose ? w.pose.depth : null;
-  const faces = houseFaces(w);
-  const model = w.pose && w.pose.dir && faces.length ? rayHit([w.pose.x, w.pose.y, w.pose.z], w.pose.dir, faces) : null;
-  return { measured, model, diff: measured !== null && model !== null ? measured - model : null };
-}
-
-/** A tap on the plan at [x, y] (the plan's metres). The first two taps are the pins, and the camera's place at that moment is
- *  the pin's other half. A refused tap keeps the walk and sets `error`. */
-export function tapPlan(w, plan) {
-  if (w.pins.phase === "aligned") return w;
-  if (!w.pose || w.tracking !== "ok") return { ...w, error: "need_tracking" };
+/** The alignment that the marker and the camera's pose give now, or null while the camera does not track or looks up or down. */
+export function liveAlignment(w) {
+  if (w.tracking !== "ok" || !w.pose || !w.pose.fwd) return null;
   const zBase = typeof w.elev[w.floorId] === "number" ? w.elev[w.floorId] : 0;
   const floorY = w.floorKnown ? 0 : w.pose.y - PHONE_FALLBACK_M;
-  const pins = G.tapPin(w.pins, plan, [w.pose.x, w.pose.z], zBase, floorY);
-  return { ...w, pins, error: pins.error };
+  try { return G.alignFromPose([w.pose.x, w.pose.z], w.pose.fwd, [w.marker.x, w.marker.y], w.marker.deg, zBase, floorY); }
+  catch (_e) { return null; }
 }
 
-/** A nudge of the house: left, right, up, down (on the plan) or cw, ccw (a turn about the first pin). */
+/** The alignment to draw with: the live one while placing, the kept one with the nudge after. */
+export function alignmentOf(w) {
+  return w.phase === "aligned" && w.locked ? G.nudged(w.locked, w.dx, w.dy, w.deg) : w.phase === "place" ? liveAlignment(w) : null;
+}
+
+/** A tap on the plan at [x, y] (the plan's metres) puts the marker there, while placing. */
+export function tapPlan(w, plan) {
+  return w.phase === "place" ? { ...w, marker: { ...w.marker, x: plan[0], y: plan[1] }, estimated: false } : w;
+}
+
+/** A nudge: left, right, up, down (on the plan) or cw, ccw (a turn). While placing it moves the marker, and after the lock it
+ *  moves the kept alignment in the same way: the phone's place on the plan moves, so the house moves the other way on screen. */
 export function nudgeBy(w, dir) {
-  if (w.pins.phase !== "aligned") return w;
   const s = NUDGE_STEPS[w.step];
   const d = { left: [-s.m, 0, 0], right: [s.m, 0, 0], up: [0, -s.m, 0], down: [0, s.m, 0], cw: [0, 0, s.deg], ccw: [0, 0, -s.deg] }[dir];
-  return d ? { ...w, pins: G.nudge(w.pins, ...d) } : w;
+  if (!d) return w;
+  if (w.phase === "place") return { ...w, marker: { x: w.marker.x + d[0], y: w.marker.y + d[1], deg: (w.marker.deg + d[2] + 360) % 360 }, estimated: false };
+  return { ...w, dx: w.dx + d[0], dy: w.dy + d[1], deg: w.deg + d[2] };
+}
+
+/** Lock the alignment as it is now (the phone held still where the marker says). Refused with `error` while the camera does not
+ *  track or looks up or down. */
+export function lockWalk(w) {
+  if (w.phase !== "place") return w;
+  const al = liveAlignment(w);
+  if (!al) return { ...w, error: w.tracking !== "ok" ? "need_tracking" : "tilted" };
+  return { ...w, phase: "aligned", locked: al, dx: 0, dy: 0, deg: 0, error: "" };
+}
+
+/** Back to placing, with the marker where the kept alignment puts the phone now. */
+export function placeAgain(w) {
+  const h = here(w), hd = headingOnPlan(w);
+  const marker = h ? { x: h[0], y: h[1], deg: hd ? ((Math.atan2(hd[1], hd[0]) * 180) / Math.PI + 360) % 360 : w.marker.deg } : w.marker;
+  return { ...w, phase: "place", locked: null, dx: 0, dy: 0, deg: 0, marker, error: "" };
 }
 
 /** The camera in the house's metres: [x, y, z], or null before the alignment or without a pose. */
 export function here(w) {
-  const al = G.currentAlignment(w.pins);
+  const al = alignmentOf(w);
   return al && w.pose ? G.toHouse(al, w.pose.x, w.pose.y, w.pose.z) : null;
 }
 
 /** The direction the camera looks in, on the plan: a unit [dx, dy], or null. */
 export function headingOnPlan(w) {
-  const al = G.currentAlignment(w.pins);
+  const al = alignmentOf(w);
   if (!al || !w.pose || !w.pose.fwd) return null;
   const [fx, fz] = w.pose.fwd, n = Math.hypot(fx, fz);
   if (n < 1e-6) return null;
@@ -161,35 +179,54 @@ export function headingOnPlan(w) {
 /** What the page tells the person now: a code that the overlay turns into words. */
 export function stageOf(w) {
   if (w.tracking !== "ok") return w.tracking === "lost" ? "lost" : "wait_tracking";
-  if (w.pins.phase === "pin1") return "tap_first";
-  if (w.pins.phase === "pin2") return w.pins.error || "tap_second";
-  return "aligned";
+  if (w.phase === "aligned") return "aligned";
+  return w.error === "tilted" || !liveAlignment(w) ? "tilted" : "place";
 }
 
-/** The walls to draw, in the camera's frame: the faces within VIEW_RANGE_M of the camera's height, so the floors above and
- *  below do not clutter the view. Empty before the alignment. */
-export function houseFaces(w) {
-  const al = G.currentAlignment(w.pins), h = here(w);
-  if (!al || !h) return [];
-  const anyBase = w.floors.some((f) => f.base !== null);
-  const bases = {};
-  for (const f of w.floors) bases[f.id] = f.base !== null ? f.base : (anyBase ? undefined : 0);
-  const quads = G.wallQuads(w.rooms, bases, WALL_HEIGHT_M).filter((q) => q.z1 >= h[2] - VIEW_RANGE_M && q.z0 <= h[2] + VIEW_RANGE_M);
-  return G.quadsInAr(al, quads);
+/** When the depth sensor may be read: with the person's option on, after the camera has tracked for DEPTH_AFTER_FRAMES frames. */
+export function depthDue(w) { return !!w.depthOn && (w.trackedFrames || 0) >= DEPTH_AFTER_FRAMES; }
+
+/** The distance along a ray to the nearest triangle of the house, or null. origin and dir are [x, y, z] in the house's metres, dir a
+ *  unit vector. pos holds 9 numbers a triangle. Triangles wholly outside [zmin, zmax] are the ones that are not drawn. */
+export function rayHitTriangles(origin, dir, pos, zmin = -Infinity, zmax = Infinity) {
+  let best = null;
+  const [ox, oy, oz] = origin, [dx, dy, dz] = dir;
+  for (let i = 0; i + 8 < pos.length; i += 9) {
+    const z0 = pos[i + 2], z1 = pos[i + 5], z2 = pos[i + 8];
+    if ((z0 < zmin && z1 < zmin && z2 < zmin) || (z0 > zmax && z1 > zmax && z2 > zmax)) continue;
+    const ax = pos[i], ay = pos[i + 1];
+    const e1x = pos[i + 3] - ax, e1y = pos[i + 4] - ay, e1z = z1 - z0, e2x = pos[i + 6] - ax, e2y = pos[i + 7] - ay, e2z = z2 - z0;
+    const px = dy * e2z - dz * e2y, py = dz * e2x - dx * e2z, pz = dx * e2y - dy * e2x;
+    const det = e1x * px + e1y * py + e1z * pz;
+    if (Math.abs(det) < 1e-12) continue;
+    const inv = 1 / det, tx = ox - ax, ty = oy - ay, tz = oz - z0;
+    const u = (tx * px + ty * py + tz * pz) * inv;
+    if (u < 0 || u > 1) continue;
+    const qx = ty * e1z - tz * e1y, qy = tz * e1x - tx * e1z, qz = tx * e1y - ty * e1x;
+    const v = (dx * qx + dy * qy + dz * qz) * inv;
+    if (v < 0 || u + v > 1) continue;
+    const t = (e2x * qx + e2y * qy + e2z * qz) * inv;
+    if (t > 1e-6 && (best === null || t < best)) best = t;
+  }
+  return best;
 }
 
-/** The buffers of faces for WebGL: triangles for the fill and segments for the edges, in the camera's frame. */
-export function faceBuffers(faces) {
-  const tri = new Float32Array(faces.length * 18), seg = new Float32Array(faces.length * 24);
-  faces.forEach((f, i) => {
-    const c = f.corners;
-    [0, 1, 2, 0, 2, 3].forEach((k, j) => tri.set(c[k], i * 18 + j * 3));
-    [0, 1, 1, 2, 2, 3, 3, 0].forEach((k, j) => seg.set(c[k], i * 24 + j * 3));
-  });
-  return { tri, seg };
+/** The check of the house against the depth sensor: the distance to the wall straight ahead as the sensor reads it, and as the
+ *  house model says it along the same ray. {measured, model, diff}, each null where unknown. */
+export function aheadCheck(w) {
+  const measured = w.pose ? w.pose.depth : null;
+  const al = alignmentOf(w), h = here(w);
+  let model = null;
+  if (al && h && w.pose && w.pose.dir && w.house && w.house.pos) {
+    const o = [w.pose.x, w.pose.y, w.pose.z], d = w.pose.dir;
+    const h2 = G.toHouse(al, o[0] + d[0], o[1] + d[1], o[2] + d[2]);
+    const v = [h2[0] - h[0], h2[1] - h[1], h2[2] - h[2]], n = Math.hypot(...v);
+    if (n > 1e-9) model = rayHitTriangles(h, v.map((c) => c / n), w.house.pos, h[2] - VIEW_BELOW_M, h[2] + VIEW_ABOVE_M);
+  }
+  return { measured, model, diff: measured !== null && model !== null ? measured - model : null };
 }
 
-// ── the plan that takes the pins ──
+// ── the plan that takes the marker ──
 
 /** The view of one floor's outlines in a w by h pixel box: {s, ox, oy, minX, minY}, or null where the floor has no outline. */
 export function planView(rooms, floorId, w = PLAN_W, h = PLAN_H, pad = 8) {
@@ -221,15 +258,18 @@ export function planSvg(w) {
     const d = g.points_m.map(([x, y], i) => `${i ? "L" : "M"}${toPx(v, x, y).map((n) => n.toFixed(1)).join(" ")}`).join("") + "Z";
     parts.push(`<path d="${d}" fill="rgba(82,183,136,.18)" stroke="${MINT}" stroke-width="1"><title>${esc(room)}</title></path>`);
   }
-  const mark = (q, label) => { const [x, y] = toPx(v, q[0], q[1]); parts.push(`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="7" fill="${AMBER}" stroke="#fff"/><text x="${x.toFixed(1)}" y="${(y + 4).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="700" fill="#000">${label}</text>`); };
-  if (w.pins.q1) mark(w.pins.q1, "1");
-  if (w.pins.q2) mark(w.pins.q2, "2");
-  const h = here(w);
-  if (h) {
-    const [x, y] = toPx(v, h[0], h[1]);
-    const d = headingOnPlan(w);
-    if (d) parts.push(`<line x1="${x.toFixed(1)}" y1="${y.toFixed(1)}" x2="${(x + d[0] * 16).toFixed(1)}" y2="${(y + d[1] * 16).toFixed(1)}" stroke="${BLUE}" stroke-width="3"/>`);
-    parts.push(`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5" fill="${BLUE}" stroke="#fff"/>`);
+  // The person: a dot and an arrow along the heading. The marker is amber while placing, the camera is blue after the lock.
+  const person = (px, py, d, color) => {
+    const [x, y] = toPx(v, px, py);
+    if (d) parts.push(`<line x1="${x.toFixed(1)}" y1="${y.toFixed(1)}" x2="${(x + d[0] * 24).toFixed(1)}" y2="${(y + d[1] * 24).toFixed(1)}" stroke="${color}" stroke-width="4"/>`);
+    parts.push(`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="7" fill="${color}" stroke="#fff"/>`);
+  };
+  if (w.phase === "place") {
+    const th = (w.marker.deg * Math.PI) / 180;
+    person(w.marker.x, w.marker.y, [Math.cos(th), Math.sin(th)], AMBER);
+  } else {
+    const h = here(w);
+    if (h) person(h[0], h[1], headingOnPlan(w), BLUE);
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${PLAN_W} ${PLAN_H}" width="100%" height="100%" preserveAspectRatio="xMidYMid meet">${parts.join("")}</svg>`;
 }
@@ -239,11 +279,9 @@ export function planSvg(w) {
 const STAGE_TEXT = {
   wait_tracking: () => t("Wait for the camera to track the phone. Move the phone slowly."),
   lost: () => t("The camera lost track. Move the phone slowly until it finds the room again."),
-  tap_first: () => t("Stand still and tap your place on the plan."),
-  tap_second: () => t("Walk at least 2 m, stand still, and tap your new place on the plan."),
-  pins_too_close: () => t("The two places are less than 1 m apart. Walk further and tap again."),
-  pins_disagree: () => t("The camera's walk and the plan's distance differ by more than 15%. Tap the second place again, or restart the pins."),
-  aligned: () => t("The house is placed. A wall of the house that lies off the real wall shows the error. Nudge the house until they fit."),
+  place: () => t("Put the marker on the plan where the phone is, and turn its arrow the way the phone points. The house shows from the phone's view. When its walls lie on the real walls, press Lock."),
+  tilted: () => t("Hold the phone level, pointing at a wall, so that its heading is known."),
+  aligned: () => t("The house is locked. A wall of the house that lies off the real wall shows the error. Nudge the house until they fit."),
 };
 const TRACK_TEXT = {
   none: () => t("No tracking yet"), ok: () => t("Tracking"), emulated: () => t("Tracking (estimated)"), lost: () => t("Tracking lost"),
@@ -273,7 +311,8 @@ export function buildHud(doc, h) {
   bar.appendChild(btnPlan); bar.appendChild(btnNudge);
   bar.appendChild(button(t("Fainter"), () => h.onAction("opacity", -0.1)));
   bar.appendChild(button(t("Stronger"), () => h.onAction("opacity", 0.1)));
-  bar.appendChild(button(t("Restart pins"), () => h.onAction("restart")));
+  const btnLock = button(t("Lock"), () => h.onAction("lock"), ";border-color:" + GREEN);
+  bar.appendChild(btnLock);
   bar.appendChild(button(t("Exit AR"), () => h.onAction("exit"), ";border-color:rgb(248,113,113)"));
   top.appendChild(status); top.appendChild(track); top.appendChild(ahead); top.appendChild(fault); top.appendChild(logBox); top.appendChild(bar);
 
@@ -313,13 +352,20 @@ export function buildHud(doc, h) {
     fault.textContent = w.fault ? t("Fault: {why}", { why: w.fault }) : "";
     logBox.textContent = [w.beat || "", ...(w.log || [])].filter(Boolean).join("\n");
     ahead.style.display = w.depthOn ? "block" : "none";
-    const ck = aheadCheck(w);
-    ahead.textContent = ck.measured === null ? t("Depth: no reading")
-      : ck.model === null ? t("Wall ahead: {m} m measured", { m: ck.measured.toFixed(2) })
-        : t("Wall ahead: {m} m measured, {h} m in the house, {d} m apart", { m: ck.measured.toFixed(2), h: ck.model.toFixed(2), d: Math.abs(ck.diff).toFixed(2) });
+    if (w.depthOn) {
+      const ck = aheadCheck(w);
+      ahead.textContent = !depthDue(w) ? t("Depth: waiting for the camera to settle")
+        : ck.measured === null ? t("Depth: no reading")
+          : ck.model === null ? t("Wall ahead: {m} m measured", { m: ck.measured.toFixed(2) })
+            : t("Wall ahead: {m} m measured, {h} m in the house, {d} m apart", { m: ck.measured.toFixed(2), h: ck.model.toFixed(2), d: Math.abs(ck.diff).toFixed(2) });
+    }
+    btnLock.textContent = w.phase === "place" ? t("Lock") : t("Place again");
+    btnLock.disabled = w.phase === "place" && stage !== "place";
     planBox.style.display = w.panel === "plan" ? "block" : "none";
-    nudgeBox.style.display = w.panel === "nudge" && w.pins.phase === "aligned" ? "block" : "none";
-    nudged.textContent = t("Shift {dx} m, {dy} m, turn {deg}°", { dx: w.pins.dx.toFixed(1), dy: w.pins.dy.toFixed(1), deg: w.pins.deg.toFixed(0) });
+    nudgeBox.style.display = w.panel === "nudge" ? "block" : "none";
+    nudged.textContent = w.phase === "place"
+      ? t("Marker x {x} m, y {y} m, facing {deg}°", { x: w.marker.x.toFixed(1), y: w.marker.y.toFixed(1), deg: w.marker.deg.toFixed(0) })
+      : t("Shift {dx} m, {dy} m, turn {deg}°", { dx: w.dx.toFixed(1), dy: w.dy.toFixed(1), deg: w.deg.toFixed(0) });
     btnFine.style.borderColor = w.step === "fine" ? GREEN : "rgba(255,255,255,.5)";
     btnCoarse.style.borderColor = w.step === "coarse" ? GREEN : "rgba(255,255,255,.5)";
     const key = w.floors.map((f) => f.id).join("|") + "#" + w.floorId;
@@ -339,16 +385,21 @@ export function buildHud(doc, h) {
 }
 
 // ── the drawing: plain WebGL on the session's own layer ──
-// The walk page draws with a few lines of WebGL on the layer that the session gives, as the AR test does, and with no
+// The walk page draws the house with a few lines of WebGL on the layer that the session gives, as the AR test does, and with no
 // three.js. A first version that used three.js froze the camera about a second after the start on a phone, and the cause
 // was not found. The AR test's own path ran at 28.7 Hz on the same phone (T0389 A322).
-const VERT = "attribute vec3 aPos; uniform mat4 uProj; uniform mat4 uView; void main() { gl_Position = uProj * uView * vec4(aPos, 1.0); }";
-const FRAG = "precision mediump float; uniform vec4 uColor; void main() { gl_FragColor = vec4(uColor.rgb * uColor.a, uColor.a); }";
-const FILL_RGB = [0.32, 0.72, 0.53], EDGE_RGBA = [0.91, 1.0, 0.95, 0.9];
+const VERT = "attribute vec3 aPos; attribute vec3 aCol; uniform mat4 uProj; uniform mat4 uView; uniform mat4 uModel; varying vec3 vCol; varying float vZ;\n"
+  + "void main() { vCol = aCol; vZ = aPos.z; gl_Position = uProj * uView * uModel * vec4(aPos, 1.0); }";
+const FRAG = "#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n"
+  + "uniform float uAlpha; uniform float uZmin; uniform float uZmax; varying vec3 vCol; varying float vZ;\n"
+  + "void main() { if (vZ < uZmin || vZ > uZmax) discard; gl_FragColor = vec4(vCol * uAlpha, uAlpha); }";
 
-/** The house's faces and edges as WebGL draws: setFaces takes the buffers of faceBuffers, draw clears the layer to nothing (so
- *  the camera shows) and draws the faces, then the edges, in each view of the frame. The colours are premultiplied by their alpha. */
-export function makeGlDrawer(gl) {
+/** The house as WebGL draws it. setHouse takes the triangles of live_aboard_export.js (positions in the house's metres, a colour
+ *  for each corner) once. draw(layer, views, look) clears the layer to nothing, so that the camera shows, and draws the house
+ *  through look = {matrix (the alignment, alignmentMatrix), alpha, zmin, zmax}, or draws nothing where look is null. A first pass
+ *  writes only depth and a second blends the colour where the depth is equal, so one surface shows, the nearest, at the alpha. The
+ *  colours are premultiplied by the alpha. */
+export function makeHouseDrawer(gl) {
   const shader = (type, src) => {
     const s = gl.createShader(type);
     gl.shaderSource(s, src);
@@ -361,38 +412,48 @@ export function makeGlDrawer(gl) {
   gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, FRAG));
   gl.linkProgram(prog);
   if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(`program: ${gl.getProgramInfoLog(prog)}`);
-  const loc = { pos: gl.getAttribLocation(prog, "aPos"), proj: gl.getUniformLocation(prog, "uProj"),
-    view: gl.getUniformLocation(prog, "uView"), color: gl.getUniformLocation(prog, "uColor") };
-  const bufs = { tri: gl.createBuffer(), seg: gl.createBuffer() }, counts = { tri: 0, seg: 0 };
-  const upload = (name, data) => { gl.bindBuffer(gl.ARRAY_BUFFER, bufs[name]); gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW); counts[name] = data.length / 3; };
+  const at = { pos: gl.getAttribLocation(prog, "aPos"), col: gl.getAttribLocation(prog, "aCol") };
+  const un = Object.fromEntries(["uProj", "uView", "uModel", "uAlpha", "uZmin", "uZmax"].map((n) => [n, gl.getUniformLocation(prog, n)]));
+  const bufs = { pos: gl.createBuffer(), col: gl.createBuffer() };
+  let vertices = 0;
   return {
-    setFaces(tri, seg) { upload("tri", tri); upload("seg", seg); },
-    draw(layer, views, opacity) {
+    setHouse(pos, col) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, bufs.pos); gl.bufferData(gl.ARRAY_BUFFER, pos, gl.STATIC_DRAW);
+      gl.bindBuffer(gl.ARRAY_BUFFER, bufs.col); gl.bufferData(gl.ARRAY_BUFFER, col, gl.STATIC_DRAW);
+      vertices = Math.floor(pos.length / 3);
+    },
+    draw(layer, views, look) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, layer.framebuffer);
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-      if (!counts.tri && !counts.seg) return;
+      if (!look || !vertices) return;
       gl.useProgram(prog);
-      gl.disable(gl.DEPTH_TEST);
       gl.disable(gl.CULL_FACE);
-      gl.enable(gl.BLEND);
-      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-      gl.enableVertexAttribArray(loc.pos);
+      gl.enable(gl.DEPTH_TEST);
+      gl.enableVertexAttribArray(at.pos);
+      gl.enableVertexAttribArray(at.col);
+      gl.bindBuffer(gl.ARRAY_BUFFER, bufs.pos); gl.vertexAttribPointer(at.pos, 3, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, bufs.col); gl.vertexAttribPointer(at.col, 3, gl.FLOAT, false, 0, 0);
+      gl.uniformMatrix4fv(un.uModel, false, look.matrix);
+      gl.uniform1f(un.uAlpha, look.alpha);
+      gl.uniform1f(un.uZmin, look.zmin);
+      gl.uniform1f(un.uZmax, look.zmax);
       for (const view of views) {
         const vp = layer.getViewport(view);
         gl.viewport(vp.x, vp.y, vp.width, vp.height);
-        gl.uniformMatrix4fv(loc.proj, false, view.projectionMatrix);
-        gl.uniformMatrix4fv(loc.view, false, view.transform.inverse.matrix);
-        for (const [name, mode, rgba] of [["tri", gl.TRIANGLES, [...FILL_RGB, opacity]], ["seg", gl.LINES, EDGE_RGBA]]) {
-          if (!counts[name]) continue;
-          gl.bindBuffer(gl.ARRAY_BUFFER, bufs[name]);
-          gl.vertexAttribPointer(loc.pos, 3, gl.FLOAT, false, 0, 0);
-          gl.uniform4f(loc.color, rgba[0], rgba[1], rgba[2], rgba[3]);
-          gl.drawArrays(mode, 0, counts[name]);
-        }
+        gl.uniformMatrix4fv(un.uProj, false, view.projectionMatrix);
+        gl.uniformMatrix4fv(un.uView, false, view.transform.inverse.matrix);
+        // Pass 1: the depth of the nearest surface, no colour.
+        gl.colorMask(false, false, false, false); gl.depthMask(true); gl.depthFunc(gl.LESS); gl.disable(gl.BLEND);
+        gl.drawArrays(gl.TRIANGLES, 0, vertices);
+        // Pass 2: the colour of that surface only, blended over the camera.
+        gl.colorMask(true, true, true, true); gl.depthMask(false); gl.depthFunc(gl.LEQUAL);
+        gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        gl.drawArrays(gl.TRIANGLES, 0, vertices);
       }
+      gl.depthMask(true);
     },
-    dispose() { gl.deleteBuffer(bufs.tri); gl.deleteBuffer(bufs.seg); gl.deleteProgram(prog); },
+    dispose() { gl.deleteBuffer(bufs.pos); gl.deleteBuffer(bufs.col); gl.deleteProgram(prog); },
   };
 }
 
@@ -400,15 +461,16 @@ export function makeGlDrawer(gl) {
  *  because a session needs that tap. Resolves {ok, frames, aligned, nudge, ...} when the person leaves, or {ok: false, error}. */
 export async function startArWalk(env) {
   const doc = env.win.document;
-  let w = { ...newWalk(env.model, true), depthOn: !!env.depth, hz: 0, fault: "" };
+  let w = { ...newWalk(env.model, true, env.estimate || null), depthOn: !!env.depth, hz: 0, fault: "", house: env.house || null };
   if (!w.floors.length) return { ok: false, error: "no_rooms" };
+  if (!w.house || !w.house.triangles) return { ok: false, error: "no_house" };
   let session = null, frames = 0, done = false, finish = () => {};
   const ended = new Promise((resolve) => { finish = resolve; });
   const act = (name, arg) => {
     if (name === "exit") { if (session) session.end().catch(() => {}); return; }
     if (name === "panel") w = setPanel(w, arg);
     else if (name === "opacity") w = setOpacity(w, arg);
-    else if (name === "restart") w = restart(w);
+    else if (name === "lock") w = w.phase === "place" ? lockWalk(w) : placeAgain(w);
     else if (name === "nudge") w = nudgeBy(w, arg);
     else if (name === "step") w = setStep(w, arg);
     else if (name === "floor") w = setFloor(w, arg);
@@ -461,8 +523,10 @@ export async function startArWalk(env) {
     if (!space) throw new Error("no reference space");
     w = { ...w, floorKnown: spaceKind === "local-floor" };
     log(`reference space ${spaceKind}`);
-    drawer = makeGlDrawer(gl);
-    let key = "", lastHud = 0, lastDepth = -1e9, depth = null;
+    drawer = makeHouseDrawer(gl);
+    drawer.setHouse(w.house.pos, w.house.col);
+    log(`house ${w.house.triangles} triangles${w.house.partial ? " (still growing when taken)" : ""}`);
+    let lastHud = 0, lastDepth = -1e9, depth = null, depthLogged = 0, lastDepthError = "";
     const meter = makeMeter();
     const step = (time, frame) => {
       frames += 1;
@@ -471,26 +535,28 @@ export async function startArWalk(env) {
       w = { ...w, hz: meter(time) };
       const vp = frame.getViewerPose(space);
       const p = vp ? vp.transform.position : null;
-      // The depth sensor is read only when the person asked for it, and four times a second at most.
-      if (w.depthOn && time - lastDepth >= DEPTH_EVERY_MS) {
+      // The depth sensor is read only when the person asked for it, after the camera has tracked for a while, and four times a
+      // second at most. The first reads are timed and logged, so a read that takes long or throws shows in the overlay.
+      if (depthDue(w) && time - lastDepth >= DEPTH_EVERY_MS) {
         lastDepth = time;
         depth = null;
+        const t0 = Date.now();
         try {
           const di = vp && vp.views && vp.views[0] && frame.getDepthInformation ? frame.getDepthInformation(vp.views[0]) : null;
           if (di) depth = di.getDepthInMeters(0.5, 0.5);
-        } catch (_e) { /* the view gives no depth in this frame */ }
+          if (depthLogged < 5) { depthLogged += 1; log(`depth read ${Date.now() - t0} ms: ${di ? `${di.width}x${di.height}, ${depth === null ? "no value" : `${Number(depth).toFixed(2)} m`}` : "no information"}`); }
+        } catch (e) {
+          // A new kind of fault is logged each time it changes, so a depth read that fails does not fill the log.
+          const why = String((e && e.message) || e);
+          if (why !== lastDepthError) { lastDepthError = why; log(`depth read ${Date.now() - t0} ms threw: ${why}`); }
+        }
       }
       const before = w.tracking;
       w = onPose(w, p ? { x: p.x, y: p.y, z: p.z, emulated: !!vp.emulatedPosition, q: vp.transform.orientation, depth } : null);
       if (w.tracking !== before) log(`tracking ${w.tracking}`);
-      const al = G.currentAlignment(w.pins), h = here(w);
-      const k = al && h ? [al.cos, al.sin, al.q0x, al.q0y, al.p0x, al.p0z, al.zBase, al.floorY].map((n) => n.toFixed(3)).join(",") + "|" + Math.round(h[2] / 0.5) : "";
-      if (k !== key) {
-        key = k;
-        const { tri, seg } = k ? faceBuffers(houseFaces(w)) : { tri: new Float32Array(0), seg: new Float32Array(0) };
-        drawer.setFaces(tri, seg);
-      }
-      drawer.draw(session.renderState.baseLayer, vp ? vp.views : [], w.opacity);
+      const al = alignmentOf(w), h = here(w);
+      drawer.draw(session.renderState.baseLayer, vp ? vp.views : [],
+        al && h ? { matrix: G.alignmentMatrix(al), alpha: w.opacity, zmin: h[2] - VIEW_BELOW_M, zmax: h[2] + VIEW_ABOVE_M } : null);
       if (time - lastHud > 200) { lastHud = time; hud.update(w); }
     };
     // The next frame is asked for first, so that a fault in this one cannot end the loop. A fault is kept, shown in the
@@ -517,5 +583,5 @@ export async function startArWalk(env) {
   cleanup();
   try { drawer.dispose(); } catch (_e) { /* freed already */ }
   hud.root.remove();
-  return { ok: true, frames, fault: w.fault || "", depthReads: w.depthReads || 0, aligned: w.pins.phase === "aligned", nudge: { dx: w.pins.dx, dy: w.pins.dy, deg: w.pins.deg } };
+  return { ok: true, frames, fault: w.fault || "", depthReads: w.depthReads || 0, aligned: w.phase === "aligned", nudge: { dx: w.dx, dy: w.dy, deg: w.deg } };
 }

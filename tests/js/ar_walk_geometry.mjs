@@ -32,42 +32,30 @@ const refuse = (fn) => { try { fn(); return null; } catch (e) { return e.code ||
 check("pins under 1m apart are refused", refuse(() => G.alignFromPins([0, 0], [0, 0], [0.4, 0], [0.4, 0])) === "pins_too_close");
 check("pins whose spans disagree are refused", refuse(() => G.alignFromPins([0, 0], [0, 0], [3, 0], [5, 0])) === "pins_disagree");
 
-const rooms = {
-  Hall: { floor_id: "down", type: "poly", points_m: [[0, 0], [4, 0], [4, 3], [0, 3]] },
-  Loft: { floor_id: "up", type: "poly", points_m: [[0, 0], [2, 0], [2, 2]] },
-  Dot: { floor_id: "down", type: "poly", points_m: [[0, 0], [1, 1]] },
-  Ring: { floor_id: "down", type: "circle", cx_m: 1, cy_m: 1, r_m: 1 },
-  Lost: { floor_id: "cellar", type: "poly", points_m: [[0, 0], [1, 0], [1, 1]] },
-};
-const quads = G.wallQuads(rooms, { down: 0, up: 2.6 }, 2.4);
-check("a four sided room gives four walls and a triangle three", quads.filter((q) => q.room === "Hall").length === 4 && quads.filter((q) => q.room === "Loft").length === 3, quads.length);
-check("a wall runs from the floor's base to its height", quads.filter((q) => q.room === "Loft").every((q) => q.z0 === 2.6 && Math.abs(q.z1 - 5.0) < 1e-9), quads.filter((q) => q.room === "Loft")[0]);
-check("a two point shape, a circle and a floor with no base give no wall", !quads.some((q) => ["Dot", "Ring", "Lost"].includes(q.room)), quads.map((q) => q.room));
-check("the last wall closes the outline", quads.filter((q) => q.room === "Hall")[3].b[0] === 0 && quads.filter((q) => q.room === "Hall")[3].b[1] === 0);
-check("no geometry is no wall", G.wallQuads(null, {}).length === 0 && G.wallQuads({}, null).length === 0);
+// ── the alignment as a matrix ──
+{
+  const al = G.alignFromPins([0, 0], [10, 10], [2, 0], [10, 12], 1.5, 0.2);
+  const m = G.alignmentMatrix(al);
+  const apply = (x, y, z) => [m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]];
+  const pts = [[0, 0, 0], [10, 10, 1.5], [12.3, 7.1, 2.0], [-4, 25, 5]];
+  check("the matrix gives the same point as houseToAr", pts.every((p) => near(apply(...p), G.houseToAr(al, ...p), 1e-5)), pts.map((p) => [apply(...p), G.houseToAr(al, ...p)]));
+  const turned = G.alignFromPins([0, 0], [0, 0], [0, 2], [2, 0], 0, 0);
+  const mt = G.alignmentMatrix(turned);
+  check("a quarter turn is in the matrix", Math.abs(mt[0]) < 1e-6 && Math.abs(Math.abs(mt[2]) - 1) < 1e-6 && Math.abs(mt[13]) < 1e-6);
+  check("the matrix is 16 floats with 1 at the end", m.length === 16 && m[15] === 1 && m instanceof Float32Array);
+}
 
-const al = G.alignFromPins([0, 0], [10, 10], [2, 0], [10, 12], 0, 0);
-const ar = G.quadsInAr(al, G.wallQuads({ Hall: rooms.Hall }, { down: 0 }, 2.4));
-check("the walls in the camera's frame have four corners each, and the first corner is the plan's first point", ar.length === 4 && ar.every((q) => q.corners.length === 4)
-  && near(G.toHouse(al, ...ar[0].corners[0]), [0, 0, 0]), ar[0]);
-
-// ── the pins as a state, and the nudge ──
-let st = G.newPins();
-check("the walk starts at pin 1", st.phase === "pin1" && G.currentAlignment(st) === null);
-st = G.tapPin(st, [10, 10], [0, 0], 2.6, 0.2);
-check("the first tap keeps the pin and asks for the second", st.phase === "pin2" && st.p1[0] === 0 && st.q1[0] === 10 && G.currentAlignment(st) === null, st);
-let bad = G.tapPin(st, [10, 10.3], [0, -2]);
-check("a second pin that is too close stays at pin 2 and says why", bad.phase === "pin2" && bad.error === "pins_too_close", bad);
-bad = G.tapPin(st, [10, 14], [0, -2]);
-check("a second pin that disagrees stays at pin 2 and says why", bad.phase === "pin2" && bad.error === "pins_disagree", bad);
-st = G.tapPin(st, [10, 12], [2, 0], 2.6, 0.2);
-let cur = G.currentAlignment(st);
-check("the second tap aligns", st.phase === "aligned" && near(G.toHouse(cur, 2, 1.5, 0), [10, 12, 3.9]), cur);
-st = G.nudge(st, 0.1, -0.2, 0);
-check("a nudge shifts the house on the plan", near(G.toHouse(G.currentAlignment(st), 2, 1.5, 0), [10.1, 11.8, 3.9]), G.currentAlignment(st));
-const stTurn = G.nudge(G.tapPin(G.tapPin(G.newPins(), [10, 10], [0, 0]), [10, 12], [2, 0]), 0, 0, 90);
-check("a turn of 90 degrees turns the house about the first pin", near(G.toHouse(G.currentAlignment(stTurn), 2, 0, 0), [8, 10, 0], 1e-9), G.toHouse(G.currentAlignment(stTurn), 2, 0, 0));
-check("a nudge leaves the first pin where it was", near(G.toHouse(G.currentAlignment(stTurn), 0, 0, 0), [10, 10, 0]));
-check("a reset goes back to pin 1", G.resetPins().phase === "pin1");
+// ── the alignment from one pose ──
+{
+  const al = G.alignFromPose([0, 0], [0, -1], [10, 10], 270, 2.6, 0.2);
+  check("looking along -z where the plan's heading is up the page is no turn", near(G.toHouse(al, 0, 1.6, -3), [10, 7, 4.0]), G.toHouse(al, 0, 1.6, -3));
+  const east = G.alignFromPose([1, 2], [0, -1], [5, 5], 0, 0, 0);
+  check("the camera's place is the person's place, and the heading is the plan's", near(G.toHouse(east, 1, 0, 2), [5, 5, 0]) && near(G.toHouse(east, 1, 0, 1), [6, 5, 0], 1e-9), [G.toHouse(east, 1, 0, 2), G.toHouse(east, 1, 0, 1)]);
+  const slanted = G.alignFromPose([0, 0], [3, -3], [0, 0], 315, 0, 0);          // looking up-right in the camera frame, at up-right on the plan
+  check("any view direction, not only an axis, is turned to the heading", near(G.toHouse(slanted, 1, 0, -1), [1, -1, 0], 1e-9), G.toHouse(slanted, 1, 0, -1));
+  check("a view that is nearly straight up or down gives no heading", refuse(() => G.alignFromPose([0, 0], [0.1, -0.1], [0, 0], 0)) === "tilted" && refuse(() => G.alignFromPose([0, 0], [0, 0], [0, 0], 0)) === "tilted");
+  const nud = G.nudged(al, 1, -2, 90);
+  check("a nudge shifts the plan place and turns about it", near(G.toHouse(nud, 0, 0, 0).slice(0, 2), [11, 8], 1e-9), G.toHouse(nud, 0, 0, 0));
+}
 
 console.log(JSON.stringify({ cases, failures }));

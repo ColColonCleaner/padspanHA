@@ -148,6 +148,9 @@ const FPS = await import(`./live_aboard_fps.js${new URL(import.meta.url).search}
 // (optional: missing, there is no Walk).
 const WALK = await import(`./live_aboard_walk.js${new URL(import.meta.url).search}`)
   .catch(err => { console.warn("PadSpan: live_aboard_walk failed to load", err); return null; });
+// The house as plain triangles (live_aboard_export.js), for the AR walk's own renderer (optional: missing, there is none).
+const EXPORT = await import(`./live_aboard_export.js${new URL(import.meta.url).search}`)
+  .catch(err => { console.warn("PadSpan: live_aboard_export failed to load", err); return null; });
 // The house itself (live_aboard_storey.js): a solid floor under each storey,
 // the roof, the openings stairs cut, how a door with no sensor stands
 // (optional: missing, the house is drawn as it was).
@@ -7090,6 +7093,18 @@ function createSlot(slotKey){
     },
     /** Back to the flat Atlas (Map picked, or the feature switched off).
      *  The camera and the GL context stay for a quick return. */
+    /** The house as it is drawn now, as triangles in the house's metres (x and y on the plan, z up) with a colour for each
+     *  corner (live_aboard_export.js collectTriangles): the floors' groups only, so the ground, the trees and the sky are not in
+     *  it. Every wall stands (the walls are set to Up and placed again, and stay so), as in the walk. For the AR walk, which
+     *  draws it with its own renderer. null while no floor is drawn or the export is not there. */
+    triangles(opts){
+      try {
+        if (!EXPORT || !floorsUi.length || !scene) return null;
+        if (wallMode !== "up") setWalls("up");
+        updateCutaway();
+        return EXPORT.collectTriangles(THREE, floorsUi.map(F => F.group), opts);
+      } catch (_) { return null; }
+    },
     /** The 3D file changed elsewhere (Settings → Remove all furniture): read
      *  again now while showing, else when the screen is next shown. */
     reload(){ try { fileLoad = null; if (stage && lastP && !failed) loadFile(lastP); } catch (_) { /* read when next shown */ } },

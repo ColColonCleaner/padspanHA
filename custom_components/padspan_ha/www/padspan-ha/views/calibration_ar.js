@@ -14,6 +14,21 @@ const _fill = (s, v) => s.replace(/\{(\w+)\}/g, (m, k) => (v && Object.prototype
 const { t } = await import(`./i18n.js${new URL(import.meta.url).search}`).catch(() => ({ t: _fill }));
 // The AR walk page. Where it cannot load, the card has no button for it. three.js loads only when the walk starts.
 const { startArWalk } = await import(`./ar_walk.js${new URL(import.meta.url).search}`).catch(() => ({ startArWalk: null }));
+// The 3D house for the walk, taken out of Live Aboard's view once (ar_walk_house.js). Missing, there is no walk.
+const { prepareHouse } = await import(`./ar_walk_house.js${new URL(import.meta.url).search}`).catch(() => ({ prepareHouse: null }));
+
+/** Where PadSpan puts the device now, from the live snapshot: {x_m, y_m, floor_id}, or null. The device is found as the Walk tab
+ *  finds it: by entity id, key, canonical id, or any of its addresses. */
+export function estimateOf(snap, deviceId) {
+  const id = String(deviceId || "").trim();
+  if (!id) return null;
+  const up = id.toUpperCase();
+  const list = (snap && snap.objects && snap.objects.list) || [];
+  const has = (o) => [o.address, ...(o.all_addresses || [])].some((a) => a && String(a).toUpperCase() === up);
+  const o = list.find((x) => x && (x.entity_id === id || x.key === id || x.canonical_id === id || x.address === id || has(x)))
+    || list.find((x) => x && (x.linked_entities || []).includes(id));
+  return o && Number.isFinite(o.x_m) && Number.isFinite(o.y_m) ? { x_m: o.x_m, y_m: o.y_m, floor_id: String(o.floor_id || "") } : null;
+}
 
 /** The engine behind a user agent: {engine, version, webview, os}. An Android WebView names itself with `; wv)`. */
 export function engineOf(ua) {
@@ -154,6 +169,16 @@ export function renderArCheck(ctx, el, cs) {
     st.asked = true;
     collectFacts({ userAgent: nav.userAgent, isSecureContext: win.isSecureContext, xr: nav.xr }).then((f) => { st.facts = f; redraw(); });
   }
+  // The 3D house is made once, in the background, as soon as AR is known to be there: the walk needs it, and a session must
+  // start in the tap, so there is no time to make it then.
+  const startHouse = () => {
+    if (!prepareHouse || !ctx.state || !ctx.state.model) return;
+    st.house = { state: "loading" };
+    prepareHouse({ win, model: ctx.state.model, load: () => ctx.actions.callWS({ type: "padspan_ha/house3d_get" }) })
+      .then((r) => { st.house = r.ok ? { state: "ready", data: r } : { state: "error", error: r.error }; redraw(); })
+      .catch((e) => { st.house = { state: "error", error: String((e && e.message) || e) }; redraw(); });
+  };
+  if (!st.house && st.facts && arVerdict(st.facts) === "ready") startHouse();
   card = el("div", { class: "card" });
   st.card = card;
   card.appendChild(el("div", { class: "h2" }, t("Check AR on this phone")));
@@ -208,9 +233,10 @@ export function renderArCheck(ctx, el, cs) {
   if (startArWalk) {
     for (const depth of [false, true]) {
       const walk = el("button", { class: "btn" }, depth ? t("Start the AR walk with depth") : t("Start the AR walk"));
-      walk.disabled = !!(st.busy || !f || arVerdict(f) !== "ready");
+      walk.disabled = !!(st.busy || !f || arVerdict(f) !== "ready" || !st.house || st.house.state !== "ready");
       walk.addEventListener("click", async () => {
-        const running = startArWalk({ win, nav, model: ctx.state && ctx.state.model, depth, sessionOptions: (root) => sessionOptions(root, depth) });
+        const running = startArWalk({ win, nav, model: ctx.state && ctx.state.model, depth, house: st.house && st.house.data,
+          estimate: estimateOf(ctx.state && ctx.state.live && ctx.state.live.snapshot, cs.deviceId), sessionOptions: (root) => sessionOptions(root, depth) });
         st.busy = true; st.walk = null; redraw();
         try { st.walk = await running; } catch (e) { st.walk = { ok: false, error: String((e && e.message) || e) }; }
         st.busy = false; redraw();
@@ -219,6 +245,18 @@ export function renderArCheck(ctx, el, cs) {
     }
   }
   card.appendChild(row);
+  if (st.house) {
+    const hs = st.house;
+    const line = hs.state === "loading" ? t("Preparing the 3D house…")
+      : hs.state === "ready" ? t("The 3D house is ready: {n} triangles.", { n: hs.data.triangles })
+        : t("The 3D house could not be prepared: {why}", { why: hs.error });
+    card.appendChild(el("div", { class: "muted", style: "font-size:12px;line-height:1.5;margin-bottom:4px" }, line));
+    if (hs.state === "error") {
+      const again = el("button", { class: "btn" }, t("Prepare the 3D house again"));
+      again.addEventListener("click", () => { startHouse(); redraw(); });
+      card.appendChild(again);
+    }
+  }
   if (st.walk) {
     const wk = st.walk;
     card.appendChild(el("div", { style: "font-size:12px;line-height:1.5" }, !wk.ok

@@ -13,6 +13,7 @@
 
 const MIN_PIN_SPAN_M = 1.0;
 const PIN_SPAN_TOLERANCE = 0.15;
+const MIN_LEVEL = 0.3;                 // the horizontal part of a unit view direction, under which the heading is not known
 
 export class WalkError extends Error {
   constructor(code, message) { super(message || code); this.code = code; }
@@ -49,47 +50,20 @@ export function nudged(al, dx = 0, dy = 0, deg = 0) {
   return { ...al, cos: al.cos * c - al.sin * s, sin: al.sin * c + al.cos * s, q0x: al.q0x + dx, q0y: al.q0y + dy };
 }
 
-/** The start of the walk as a state that the page moves with each tap on the plan. phase: pin1 | pin2 | aligned. The pins are
- *  the camera's [x, z] and the plan's [x, y]. A tap that the arithmetic refuses leaves the phase at pin2 and says why. */
-export function newPins() {
-  return { phase: "pin1", p1: null, q1: null, p2: null, q2: null, al: null, dx: 0, dy: 0, deg: 0, error: "" };
-}
-export function tapPin(st, plan, cam, zBase = 0, floorY = 0) {
-  const s = { ...st, error: "" };
-  if (st.phase === "pin1") return { ...s, phase: "pin2", p1: cam, q1: plan };
-  if (st.phase === "pin2") {
-    try { return { ...s, phase: "aligned", p2: cam, q2: plan, al: alignFromPins(st.p1, st.q1, cam, plan, zBase, floorY) }; }
-    catch (e) { return { ...s, error: e.code || String(e) }; }
-  }
-  return s;
-}
-/** The alignment to draw with: the pins' alignment moved by the nudge so far. null before the second pin. */
-export function currentAlignment(st) { return st.al ? nudged(st.al, st.dx, st.dy, st.deg) : null; }
-export function nudge(st, dx = 0, dy = 0, deg = 0) { return { ...st, dx: st.dx + dx, dy: st.dy + dy, deg: st.deg + deg }; }
-export function resetPins() { return newPins(); }
-
-/** The walls of the house as faces: one for each edge of each room's outline, from the floor's base to its height.
- *  rooms: {room: {floor_id, type: "poly", points_m: [[x, y], ...]}}, as the model holds them. bases: {floor_id: elevation}.
- *  A room with fewer than 3 points, or on a floor with no base, gives none. {room, floor_id, a: [x, y], b: [x, y], z0, z1}. */
-export function wallQuads(rooms, bases, heightM = 2.4) {
-  const out = [];
-  for (const [room, g] of Object.entries(rooms || {})) {
-    if (!g || g.type !== "poly" || !Array.isArray(g.points_m) || g.points_m.length < 3) continue;
-    const base = bases ? bases[g.floor_id] : undefined;
-    if (typeof base !== "number") continue;
-    const pts = g.points_m;
-    for (let i = 0; i < pts.length; i++) {
-      const a = pts[i], b = pts[(i + 1) % pts.length];
-      if (a[0] === b[0] && a[1] === b[1]) continue;
-      out.push({ room, floor_id: g.floor_id, a: [Number(a[0]), Number(a[1])], b: [Number(b[0]), Number(b[1])], z0: base, z1: base + heightM });
-    }
-  }
-  return out;
+/** The alignment from ONE pose: the camera at [x, z] looking along [fx, fz] (the horizontal of its view, in the camera's frame),
+ *  where the person says that the phone is on the plan, at q with the heading in degrees (0 is +x, 90 is +y, which is down the
+ *  plan). Two points 1.5 m along each of the two directions are the two pins of alignFromPins. Throws WalkError "tilted" where
+ *  the camera looks nearly straight up or down, since its heading is then not known. */
+export function alignFromPose(p, f, q, headingDeg, zBase = 0, floorY = 0) {
+  const n = Math.hypot(f[0], f[1]);
+  if (!(n >= MIN_LEVEL)) throw new WalkError("tilted", "the camera looks up or down");
+  const u = [f[0] / n, f[1] / n], th = (headingDeg * Math.PI) / 180, h = [Math.cos(th), Math.sin(th)], L = 1.5;
+  return alignFromPins(p, q, [p[0] + u[0] * L, p[1] + u[1] * L], [q[0] + h[0] * L, q[1] + h[1] * L], zBase, floorY);
 }
 
-/** The same faces in the camera's frame: each corner through houseToAr, as four [x, y, z] corners (a, b, b up, a up). */
-export function quadsInAr(al, quads) {
-  return quads.map((q) => ({ room: q.room, floor_id: q.floor_id, corners: [
-    houseToAr(al, q.a[0], q.a[1], q.z0), houseToAr(al, q.b[0], q.b[1], q.z0), houseToAr(al, q.b[0], q.b[1], q.z1), houseToAr(al, q.a[0], q.a[1], q.z1),
-  ] }));
+/** The alignment as a 4x4 matrix, column-major as WebGL takes it: a point of the house (x and y on the plan, z up) goes to the
+ *  camera's frame (x right, y up, z towards the person), the same as houseToAr, so a shader can place the whole house. */
+export function alignmentMatrix(al) {
+  const tx = al.p0x - al.cos * al.q0x - al.sin * al.q0y, ty = al.floorY - al.zBase, tz = al.p0z + al.sin * al.q0x - al.cos * al.q0y;
+  return new Float32Array([al.cos, 0, -al.sin, 0, al.sin, 0, al.cos, 0, 0, 1, 0, 0, tx, ty, tz, 1]);
 }

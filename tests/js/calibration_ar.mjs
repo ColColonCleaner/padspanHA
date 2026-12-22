@@ -125,7 +125,7 @@ function el(tag, attrs = {}, children = []) {
 }
 const buttons = (node, out = []) => { if (node.tag === "button") out.push(node); for (const c of node.children || []) if (c && typeof c === "object") buttons(c, out); return out; };
 const cardWith = (facts, extra = {}) => M.renderArCheck({ actions: { renderRooms() {} } }, el,
-  { _ar: { facts, run: null, camera: null, busy: false, asked: true, ...extra } });
+  { _ar: { facts, run: null, camera: null, busy: false, asked: true, house: { state: "ready", data: { triangles: 10 } }, ...extra } });
 const ready = { ua: WEBVIEW, engine: M.engineOf(CHROME), secure: true, xr: true, arSupported: true };
 let bs = buttons(cardWith(ready));
 check("all four buttons are enabled when AR is available", bs.length === 4 && bs.every((b) => b.disabled === false && !("disabled" in b.attrs)), bs.map((b) => [b.text(), b.disabled, b.attrs]));
@@ -146,7 +146,7 @@ check("options without depth: no depth feature and no depth preference", !plain.
 {
   const page = { current: null };
   FakeEl.prototype.replaceWith = function (n) { page.current = n; n.isConnected = true; this.isConnected = false; };
-  const cs = { _ar: { facts: ready, run: null, camera: null, busy: false, asked: true } };
+  const cs = { _ar: { facts: ready, run: null, camera: null, busy: false, asked: true, house: { state: "ready", data: { triangles: 10 } } } };
   const first = M.renderArCheck({ actions: { renderRooms() {} }, state: { model: { room_geometry_m: {} } } }, el, cs);
   first.isConnected = true; page.current = first;
   const walkBtn = buttons(first).find((b) => b.text() === "Start the AR walk");
@@ -155,6 +155,31 @@ check("options without depth: no depth feature and no depth preference", !plain.
   const after = buttons(page.current);
   check("after a walk that ends, the card on the page has its buttons on again", page.current !== first && after.length === 4 && after.every((b) => b.disabled === false), after.map((b) => [b.text(), b.disabled]));
   check("and it says why the walk did not start", /no room outline/.test(page.current.text()), page.current.text());
+}
+
+// ── the 3D house of the walk is made first ──
+{
+  let bs2 = buttons(cardWith(ready, { house: { state: "loading" } }));
+  check("while the house is being made, the walk buttons are off and the card says so", bs2.slice(2).every((b) => b.disabled === true) && /Preparing the 3D house/.test(cardWith(ready, { house: { state: "loading" } }).text()));
+  const done = cardWith(ready, { house: { state: "ready", data: { triangles: 4321 } } });
+  check("when it is ready, the card gives its size and the walk buttons are on", /The 3D house is ready: 4321 triangles/.test(done.text()) && buttons(done).slice(2).every((b) => b.disabled === false));
+  const failed = cardWith(ready, { house: { state: "error", error: "timeout" } });
+  check("when it failed, the card says why, the walk buttons are off, and a button tries again", /could not be prepared: timeout/.test(failed.text()) && buttons(failed).slice(2, 4).every((b) => b.disabled === true) && buttons(failed).some((b) => b.text() === "Prepare the 3D house again"));
+  check("before the house is asked for, the walk buttons are off", buttons(cardWith(ready, { house: null })).slice(2, 4).every((b) => b.disabled === true));
+}
+
+// ── where PadSpan puts the phone now ──
+{
+  const snap = { objects: { list: [
+    { key: "ibeacon:u:1:2", entity_id: "device_tracker.phone", address: "AA:BB:CC:00:00:01", all_addresses: ["AA:BB:CC:00:00:01", "aa:bb:cc:00:00:02"], x_m: 3.5, y_m: 2.25, floor_id: "main" },
+    { key: "tag", address: "AA:BB:CC:00:00:09", x_m: 1, y_m: 1, floor_id: "up" },
+    { key: "nopos", entity_id: "device_tracker.nopos", address: "AA:BB:CC:00:00:0A" },
+    { key: "linked", address: "AA:BB:CC:00:00:0B", linked_entities: ["device_tracker.linked"], x_m: 5, y_m: 6, floor_id: "main" },
+  ] } };
+  const want = { x_m: 3.5, y_m: 2.25, floor_id: "main" };
+  check("the device is found by entity id, key, address, and any other address in either case", ["device_tracker.phone", "ibeacon:u:1:2", "AA:BB:CC:00:00:01", "AA:BB:CC:00:00:02", "aa:bb:cc:00:00:02"].every((id) => JSON.stringify(M.estimateOf(snap, id)) === JSON.stringify(want)), M.estimateOf(snap, "aa:bb:cc:00:00:02"));
+  check("a device linked to an object by a linked entity is found", M.estimateOf(snap, "device_tracker.linked").x_m === 5);
+  check("no device, an unknown device, a device with no position and no snapshot are all null", M.estimateOf(snap, "") === null && M.estimateOf(snap, "device_tracker.nobody") === null && M.estimateOf(snap, "device_tracker.nopos") === null && M.estimateOf(null, "device_tracker.phone") === null);
 }
 
 console.log(JSON.stringify({ cases, failures }));
