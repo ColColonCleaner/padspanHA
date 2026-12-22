@@ -44,6 +44,19 @@ const house = (parts) => { tris.length = 0; parts(); return Float32Array.from(tr
   check("a sample keeps the place where the phone stood: its point is the offset plus its ray", shifted.length === 1 && near(shifted[0][0], 3.5, 1e-9) && near(shifted[0][1], -0.2, 1e-9), shifted);
   check("a depth under the sample's scale is a longer ray", near(F.wallHits([sm([0, 0, -1], 1, [0, 0, 0], 0.5)], 1.4, 2.5)[0][1], -2, 1e-9));
   check("the phone's rise since the first place moves the height of a hit", F.wallHits([sm([0, 0.2, -0.98], 2, [0, 0.6, 0])], 1.4, 2.5).length === 0 && F.wallHits([sm([0, 0.2, -0.98], 2, [0, 0.0, 0])], 1.4, 2.5).length === 1);
+  // The cone round the camera's centre keeps its furthest reading at the height of a wall: a chair's readings are shorter, and the floor's are no candidate.
+  const projCone = (fovY, aspect) => { const f = 1 / Math.tan(fovY / 2), M = new Float32Array(16); M[0] = f / aspect; M[5] = f; M[10] = -1.001; M[11] = -1; M[14] = -0.2; return M; };
+  const P = projCone(1.0, 9 / 16), grid20 = F.coneGrid(P), id = { x: 0, y: 0, z: 0, w: 1 };
+  check("the cone's points are inside 10 degrees of the centre, and the depth map's own pixels are fewer than they are", grid20.length > 300 && grid20.every((g) => Math.atan(Math.hypot(g.a, g.b)) <= (10 * Math.PI) / 180 + 1e-9) && F.coneGrid(P, 40).length > grid20.length);
+  check("a cone of a view whose centre is off the projection's axis still has its middle at the optical axis", (() => { const Q = projCone(1.0, 9 / 16); Q[8] = 0.08; const g = F.coneGrid(Q); return g.length > 300 && g.every((p) => Math.hypot(p.a, p.b) <= Math.tan((10 * Math.PI) / 180) + 1e-9); })());
+  // A wall 3 m away over the whole view, with a chair (1.5 m) in the lower half of the cone: the furthest reading is the wall.
+  const wallAndChair = (u, v) => (v > 0.5 ? 1.5 : 3);
+  const kept = F.furthestInCone(grid20, wallAndChair, id, [0, 1.4, 0]);
+  check("the furthest reading of a cone at the height of a wall is kept, and a chair in the cone does not move it", kept && kept.depth === 3 && kept.v <= 0.5, kept);
+  check("a reading of the floor is no candidate, however far it is", (() => { const down = { x: -Math.sin(0.5), y: 0, z: 0, w: Math.cos(0.5) }; return F.furthestInCone(grid20, () => 6, down, [0, 1.0, 0]) === null; })());
+  check("a cone with no reading in the depth range keeps none", F.furthestInCone(grid20, () => NaN, id, [0, 1.4, 0]) === null && F.furthestInCone(grid20, () => 9, id, [0, 1.4, 0]) === null);
+  const lowered = F.furthestInCone(grid20, (u, v) => (u < 0.5 ? 3 : 2), id, [0, 1.4, 0], 0.5);
+  check("a quantile of 1 keeps the furthest reading, and a lower one keeps none that is further", lowered !== null && lowered.depth <= 3 && F.furthestInCone(grid20, (u, v) => (u < 0.5 ? 3 : 2), id, [0, 1.4, 0], 1).depth === 3, lowered);
   const rs = F.wallSegments(house(() => room(0, 0, 4, 3)), 1.4), df = F.distanceGrid(rs, 0.1, 1.0);
   // The phone at (2, 1.5), the turn a quarter circle: its forward (0, -1) points east on the plan, at the wall x = 4.
   const at = (depth, turn = Math.PI / 2) => F.hitsCost(df, [[0, -depth, 0, -1]], 2, 1.5, turn);

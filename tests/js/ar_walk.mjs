@@ -15,6 +15,7 @@ const cases = {}, failures = [];
 const check = (name, ok, detail) => { cases[name] = !!ok; if (!ok) failures.push({ name, detail: detail === undefined ? null : detail }); };
 const W = await import(pathToFileURL(join(WWW, "views", "ar_walk.js")).href);
 const G = await import(pathToFileURL(join(WWW, "views", "ar_walk_geometry.js")).href);
+const FITM = await import(pathToFileURL(join(WWW, "views", "ar_walk_fit.js")).href);
 const near = (a, b, eps = 1e-6) => a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) <= eps);
 
 const rect = (id, pts) => ({ floor_id: id, type: "poly", points_m: pts });
@@ -477,11 +478,13 @@ const texts = (root, re) => find(root, (n) => re.test(n.textContentValue)).map((
   // The pure steps.
   const w0 = { ...W.newWalk(MODEL, true, { x_m: 3, y_m: 1.5, floor_id: "down" }), house: scanHouse };
   let sc = { samples: [], ...W.idleScan() };
-  const look = (yaw) => { const f = turning(yaw), vw = f.getViewerPose().views[0]; return W.SCAN_POINTS.map((q) => ({ u: q.u, v: q.v, depth: f.getDepthInformation(vw).getDepthInMeters(q.u, q.v) })); };
+  // A look reads the cone round the camera's centre and keeps the furthest reading at the height of a wall, as the session does.
+  const cone0 = FITM.coneGrid(proj);
+  const look = (yaw) => { const f = turning(yaw), vw = f.getViewerPose().views[0], di = f.getDepthInformation(vw); const kept = FITM.furthestInCone(cone0, (u, v) => di.getDepthInMeters(u, v), yawQ(yaw), [0, 1.4, 0]); return kept ? [kept] : []; };
   sc = W.scanAdd(sc, { projectionMatrix: proj, orientation: yawQ(0) }, look(0), [0, 1.4, 0], 1000);
-  check("one look adds its samples and keeps scanning", sc.state === "scanning" && sc.n === W.SCAN_POINTS.length && sc.cover < 0.3 && sc.moved === false, sc);
+  check("one look adds its samples and keeps scanning", sc.state === "scanning" && sc.n === 1 && sc.hits.length === 3 && sc.cover < 0.3 && sc.moved === false, sc);
   check("a look of a phone that moved far marks the scan as moved", W.scanAdd(sc, { projectionMatrix: proj, orientation: yawQ(0.2) }, look(0.2), [1.0, 1.4, 0], 1250).moved === true);
-  for (let i = 1; i < 60 && sc.state === "scanning"; i++) sc = W.scanAdd(sc, { projectionMatrix: proj, orientation: yawQ(i * 0.12) }, look(i * 0.12), [0, 1.4, 0], 1000 + i * 250);
+  for (let i = 1; i < 280 && sc.state === "scanning"; i++) sc = W.scanAdd(sc, { projectionMatrix: proj, orientation: yawQ(i * 0.04) }, look(i * 0.04), [0, 1.4, 0], 1000 + i * 90);
   check("turning all the way round ends the scan with the walls' samples", sc.state === "fitting" && sc.cover >= W.SCAN_DONE_COVER && sc.n >= W.SCAN_MIN_SAMPLES, [sc.state, sc.cover, sc.n]);
   check("a scan that goes on past its time ends too", W.scanAdd({ samples: [], ...W.idleScan(), began: 0 }, { projectionMatrix: proj, orientation: yawQ(0) }, look(0), [0, 1.4, 0], W.SCAN_MAX_MS + 1).state === "fitting");
   const fit = W.scanFit(W.onPose(w0, { ...pose(0, 1.4, 0), q: yawQ(sc.samples.length ? 6 * 0.12 : 0) }), sc, 4);
@@ -496,7 +499,7 @@ const texts = (root, re) => find(root, (n) => re.test(n.textContentValue)).map((
   check("the locked alignment puts the scan's own pose at the fitted place, whatever the phone does after", near([atStart[0], atStart[1]], [fit.x, fit.y], 1e-6), atStart);
   check("and the phone's later place follows the fit's turn, so the angle holds", near([atMoved[0], atMoved[1]], [fit.x + cT * 1.0 - sT * 0.5, fit.y + sT * 1.0 + cT * 0.5], 1e-6), atMoved);
   check("a scan that saw half the way round or less gives the verdict narrow, and a full turn does not", W.scanApply(moved, { ...sc, cover: 0.2 }, fit).scan.verdict === "narrow" && applied.scan.verdict !== "narrow" && W.SCAN_NARROW_COVER === 0.5, [applied.scan.verdict, sc.cover]);
-  check("the scan's rays are a short row at the middle of the view, not a grid", W.SCAN_POINTS.length === 3 && W.SCAN_POINTS.every((q) => q.v === 0.5 && q.u >= 0.35 && q.u <= 0.65), W.SCAN_POINTS);
+  check("the scan reads a cone of 20 degrees round the camera's centre: hundreds of depth readings, none beyond 10 degrees from the centre", cone0.length > 300 && cone0.every((g) => Math.atan(Math.hypot(g.a, g.b)) <= (10 * Math.PI) / 180 + 1e-9) && FITM.CONE_DEG === 20, cone0.length);
 
   // The whole session.
   const log8 = {}, doc8 = fakeDoc({ makeGl: () => fakeGl(log8) });
@@ -513,36 +516,36 @@ const texts = (root, re) => find(root, (n) => re.test(n.textContentValue)).map((
   tick(31000, 0);
   check("a press starts the scan: Find my place goes, and Done and Cancel come", byText(root8, "Find my place").style.display === "none" && byText(root8, "Done").style.display === "" && byText(root8, "Cancel").style.display === "" && texts(root8, /Scanning: \d+ samples/).length >= 1, texts(root8, /Scanning|scan/));
   const modes = callsOf(log8, "drawArrays").map((c) => c[1]);
-  check("while it scans the house stays hidden, and the calibration rays and the points that they hit are drawn over the camera", !modes.includes("TRIANGLES") && callsOf(log8, "drawArrays").filter((c) => c[1] === "LINES").at(-1)[3] === 2 * W.SCAN_POINTS.length && callsOf(log8, "drawArrays").filter((c) => c[1] === "POINTS").at(-1)[3] >= W.SCAN_POINTS.length, modes);
+  check("while it scans the house stays hidden, and the calibration rays and the points that they hit are drawn over the camera", !modes.includes("TRIANGLES") && callsOf(log8, "drawArrays").filter((c) => c[1] === "LINES").at(-1)[3] === 2 && callsOf(log8, "drawArrays").filter((c) => c[1] === "POINTS").at(-1)[3] >= 1, modes);
   check("the rays are green while the phone is level", callsOf(log8, "uniform4f").some((c) => Math.abs(c[2] - 0.35) < 1e-9 && c[3] === 1 && c[4] === 0.5));
   check("the overlay is drawn without depth and with blending", callsOf(log8, "disable").some((c) => c[1] === "DEPTH_TEST"));
   byText(root8, "Cancel").fire("click");
   check("Cancel stops it and the scan button is back", byText(root8, "Find my place").style.display === "" && texts(root8, /Scanning/).length === 0);
   // Done before the way round: the fit runs with what the scan has.
   byText(root8, "Find my place").fire("click");
-  for (let i = 0; i < 20; i++) tick(31500 + i * 250, i * 0.12);                      // about a third of the way round
+  for (let i = 0; i < 40; i++) tick(31500 + i * 100, i * 0.06);                      // about a third of the way round
   check("a third of the way round, the scan goes on and does not end by itself", texts(root8, /Scanning: \d+ samples, \d+% of the way round/).length >= 1 && byText(root8, "Done").style.display === "");
   byText(root8, "Done").fire("click");
   await waitFit(root8);
-  tick(40000, 20 * 0.12);
+  tick(40000, 40 * 0.06);
   check("Done fits what the scan has, sets the place, and shows the house; a part of a turn says that the place and the turn are less sure", texts(root8, /The scan saw only \d+% of the way round, so the place and the turn are less sure/).length === 1 && byText(root8, "Hide house") !== undefined && callsOf(log8, "drawArrays").length >= 2, texts(root8, /place|scan|Scan/));
   // A full turn: the scan ends by itself. The first scan locked the walk, so the person places again first.
   byText(root8, "Place again").fire("click");
-  tick(40500, 20 * 0.12);
+  tick(40500, 40 * 0.06);
   check("Place again brings back the scan button", byText(root8, "Find my place") !== undefined && byText(root8, "Find my place").parent.style.display !== "none", texts(root8, /place|scan|Scan/));
   byText(root8, "Find my place").fire("click");
-  for (let i = 0; i < 80; i++) tick(41000 + i * 250, i * 0.12);
+  for (let i = 0; i < 280; i++) tick(41000 + i * 90, i * 0.04);
   check("turning all the way round, the scan ends by itself and works the place out", texts(root8, /Working out the place|The phone is placed and locked at the most likely place/).length >= 1, texts(root8, /Scanning|place/));
   await waitFit(root8);
-  tick(70000, 79 * 0.12);
+  tick(70000, 279 * 0.04);
   check("then the overlay says that the most likely place is set", texts(root8, /The phone is placed and locked at the most likely place/).length === 1, texts(root8, /place|scan|Scan/));
   check("the fit locks the walk: the label reads Place again, and the scan's buttons are gone", byText(root8, "Place again") !== undefined && byText(root8, "Lock") === undefined && byText(root8, "Find my place").parent.style.display === "none");
   byText(root8, "Details").fire("click");
-  tick(70300, 79 * 0.12);
+  tick(70300, 279 * 0.04);
   const logText8 = texts(root8, /scan started/)[0] || "";
   check("the details show the log, and the log has the scan's fit", /scan fit by depth x \d/.test(logText8) && /scan saved: start/.test(logText8), logText8);
   byText(root8, "Details").fire("click");
-  tick(70600, 79 * 0.12);
+  tick(70600, 279 * 0.04);
   check("a second press hides the details again", texts(root8, /session started/).length === 0);
   byText(root8, "Exit AR").fire("click");
   await run;
@@ -578,9 +581,9 @@ const texts = (root, re) => find(root, (n) => re.test(n.textContentValue)).map((
   for (let i = 0; i < 100; i++) stepFrame(300 * (i + 1), 0);
   byText(root10, "Details").fire("click");
   byText(root10, "Find my place").fire("click");
-  for (let i = 0; i < 80; i++) stepFrame(31000 + i * 250, i * 0.12);
+  for (let i = 0; i < 280; i++) stepFrame(31000 + i * 90, i * 0.04);
   await waitFit(root10);
-  stepFrame(60000, 79 * 0.12);
+  stepFrame(60000, 279 * 0.04);
   const lg = texts(root10, /scan started/)[0] || "";
   check("with planes detected, the fit is made by the planes, and the log says how many", /scan fit by planes \(6 planes\)/.test(lg), lg);
   check("and the place that the planes give is within 15 cm of the true one", (() => { const m = /scan fit by planes \(6 planes\) x ([\d.-]+) y ([\d.-]+)/.exec(lg); return !!m && Math.hypot(Number(m[1]) - T.x, Number(m[2]) - T.y) < 0.15; })(), lg);

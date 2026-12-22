@@ -79,7 +79,46 @@ export function wallHits(samples, camH, ceilH, margin = 0.3) {
   return out;
 }
 
-export const SHORT_WEIGHT = 0.25;        // the price of a point that lies short of its wall: a chair, a person or a poor reading puts a point inside the room ...
+export const CONE_DEG = 20;             // the scan reads the depth map inside a cone of this full angle around the camera's centre
+export const CONE_QUANTILE = 0.95;      // and keeps the point at this share of the cone's lengths, from the nearest: 1 would be the single furthest point, which one stray depth value can be
+
+/** The view's points inside the cone of `coneDeg` degrees (full angle) around the camera's optical axis, on a grid of `step` in
+ *  normalized view coordinates (the depth map's own pixels are coarser than the default step, so none is missed). Each is
+ *  {u, v, a, b, n}: the view-space direction of its ray is (a, b, -1) / n. P is the view's projection matrix. */
+export function coneGrid(P, coneDeg = CONE_DEG, step = 0.005) {
+  const limit = Math.tan((coneDeg * Math.PI) / 360), out = [];
+  for (let i = 0; i * step <= 1 + 1e-9; i++) {
+    for (let j = 0; j * step <= 1 + 1e-9; j++) {
+      const u = i * step, v = j * step, a = ((2 * u - 1) + P[8]) / P[0], b = ((1 - 2 * v) + P[9]) / P[5];
+      if (Math.hypot(a, b) <= limit) out.push({ u, v, a, b, n: Math.hypot(a, b, 1) });
+    }
+  }
+  return out;
+}
+
+/** The point of the cone that a scan keeps: of the cone's depth readings at the height of a wall, the furthest from the camera
+ *  (by CONE_QUANTILE). A chair, a person or a poor reading stops a ray short of its wall, so the furthest reading is the one that most
+ *  likely reached the wall. A reading of the floor or the ceiling is no candidate, however far it is. grid: coneGrid. readDepth(u, v):
+ *  the depth in metres at a view point. orientation: the view's quaternion in the tracking frame. at: the camera's place [x, y, z] in
+ *  that frame, whose y is the height over the floor. Returns {u, v, depth}, or null where no reading is at the height of a wall. */
+export function furthestInCone(grid, readDepth, orientation, at, quantile = CONE_QUANTILE, lo = 0.3, hi = 2.15) {
+  const { x, y, z, w } = orientation;
+  // The y row of the rotation that the quaternion makes: the height of a unit view direction (a, b, -1) / n in the tracking frame.
+  const r0 = 2 * (x * y + w * z), r1 = 1 - 2 * (x * x + z * z), r2 = 2 * (y * z - w * x);
+  const found = [];
+  for (const g of grid) {
+    const depth = readDepth(g.u, g.v);
+    if (!(depth >= MIN_DEPTH_M && depth <= MAX_DEPTH_M)) continue;
+    const len = depth * g.n, height = at[1] + ((r0 * g.a + r1 * g.b - r2) / g.n) * len;
+    if (height >= lo && height <= hi) found.push({ len, g, depth });
+  }
+  if (!found.length) return null;
+  found.sort((p, q) => p.len - q.len);
+  const pick = found[Math.min(found.length - 1, Math.floor(quantile * found.length))];
+  return { u: pick.g.u, v: pick.g.v, depth: pick.depth };
+}
+
+export const SHORT_WEIGHT = 0.25;       // the price of a point that lies short of its wall: a chair, a person or a poor reading puts a point inside the room ...
 export const BEYOND_WEIGHT = 4;          // ... and the price of a point that lies past its wall, which a sample never does if the house is placed right
 export const BEYOND_SLACK_M = 0.05;      // a point past its wall by under this is the sensor's noise and the model's error, and costs nothing
 

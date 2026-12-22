@@ -18,7 +18,7 @@ const R = await import(`./ar_walk_record.js${new URL(import.meta.url).search}`);
 const FIT = await import(`./ar_walk_fit.js${new URL(import.meta.url).search}`);
 
 // ── the scan: the phone finds its own place from the walls that its depth sensor sees ──
-export const SCAN_POINTS = [0.4, 0.5, 0.6].map((u) => ({ u, v: 0.5 }));   // the depth map's points read each time: a short row at the middle of the view, so that the person can keep each ray off the furniture
+// Each look reads the whole depth map inside a cone of 20 degrees round the camera's centre, and keeps and shows only the furthest reading at the height of a wall (FIT.furthestInCone), because a chair or a person is nearer than the wall behind it. The depth map's own resolution is the limit, not a count of rays.
 export const SCAN_EVERY_MS = 66;
 export const SCAN_DONE_COVER = 0.95;    // the scan ends by itself when this much of the way round is covered (23 of 24 bins, which a full turn of the person gives) ...
 export const SCAN_NARROW_COVER = 0.5;  // a scan that saw less than this of the way round gives a turn that the walls in view do not decide
@@ -36,16 +36,17 @@ export function scanAdd(scan, view, points, at, nowMs) {
   const start = scan.start || at;
   // Each sample keeps where the phone stood when it was read, less the scan's first place: the phone circles while the person turns.
   const off = [at[0] - start[0], at[1] - start[1], at[2] - start[2]];
+  // A look gives the point that FIT.furthestInCone kept (none where no reading is at the height of a wall).
   const fresh = FIT.samplesFrom(view, points).map((s) => ({ ...s, off }));
   const samples = scan.samples.concat(fresh).slice(-SCAN_MAX_SAMPLES);
   const moved = scan.moved || Math.hypot(at[0] - start[0], at[2] - start[2]) > SCAN_MOVED_M;
   const cover = FIT.coverage(samples), began = scan.began ?? nowMs;
   const done = (cover >= SCAN_DONE_COVER && samples.length >= SCAN_MIN_SAMPLES) || nowMs - began > SCAN_MAX_MS;
-  // What the rays hit, as points in the camera's frame: the ones of this look (the rays that are drawn) and all of them (the cloud).
-  const hits = FIT.cloudOf(fresh, at), old = scan.cloud || new Float32Array(0);
-  const cloud = new Float32Array(Math.min(old.length + hits.length, SCAN_MAX_SAMPLES * 3));
-  cloud.set(old.length + hits.length > cloud.length ? old.subarray(old.length + hits.length - cloud.length) : old);
-  cloud.set(hits.subarray(0, Math.min(hits.length, cloud.length)), Math.max(0, cloud.length - hits.length));
+  // What the kept ray hit, as a point in the camera's frame: this look's (the one ray that is drawn) and all the looks' (the cloud).
+  const hits = FIT.cloudOf(fresh, at), kept = hits, old = scan.cloud || new Float32Array(0);
+  const cloud = new Float32Array(Math.min(old.length + kept.length, SCAN_MAX_SAMPLES * 3));
+  cloud.set(old.length + kept.length > cloud.length ? old.subarray(old.length + kept.length - cloud.length) : old);
+  cloud.set(kept.subarray(0, Math.min(kept.length, cloud.length)), Math.max(0, cloud.length - kept.length));
   return { ...scan, samples, start, moved, cover, began, n: samples.length, state: done ? "fitting" : "scanning", hits, cloud };
 }
 
@@ -834,7 +835,7 @@ export async function startArWalk(env) {
     drawer = makeHouseDrawer(gl);
     drawer.setHouse(w.house.pos, w.house.col);
     log(`house ${w.house.triangles} triangles${w.house.partial ? " (still growing when taken)" : ""}`);
-    let lastHud = 0, lastDepth = -1e9, depth = null, depthLogged = 0, lastDepthError = "", overlayKey = "";
+    let lastHud = 0, lastDepth = -1e9, depth = null, depthLogged = 0, lastDepthError = "", overlayKey = "", coneCache = null, coneLogged = 0;
     const meter = makeMeter();
     const step = (time, frame) => {
       frames += 1;
@@ -867,8 +868,12 @@ export async function startArWalk(env) {
         try {
           const view = vp.views[0], di = frame.getDepthInformation(view);
           if (di) {
-            const points = SCAN_POINTS.map((q) => ({ u: q.u, v: q.v, depth: di.getDepthInMeters(q.u, q.v) }));
-            scan = { ...scanAdd(scan, { projectionMatrix: view.projectionMatrix, orientation: view.transform.orientation }, points, [p.x, p.y, p.z], time), lastRead: time };
+            // The cone's points depend on the projection only, so the grid is made again only when the projection changes.
+            const P = view.projectionMatrix, key = `${P[0]}|${P[5]}|${P[8]}|${P[9]}`;
+            if (!coneCache || coneCache.key !== key) coneCache = { key, grid: FIT.coneGrid(P) };
+            const tCone = Date.now(), kept = FIT.furthestInCone(coneCache.grid, (u, v) => di.getDepthInMeters(u, v), view.transform.orientation, [p.x, p.y, p.z]);
+            if (coneLogged < 1) { coneLogged += 1; log(`scan cone read ${Date.now() - tCone} ms: ${coneCache.grid.length} points, ${kept ? `kept ${kept.depth.toFixed(2)} m` : "none at the height of a wall"}`); }
+            scan = { ...scanAdd(scan, { projectionMatrix: P, orientation: view.transform.orientation }, kept ? [kept] : [], [p.x, p.y, p.z], time), lastRead: time };
             if (scan.state === "fitting") { log(`scan: ${scan.n} samples, ${Math.round(scan.cover * 100)}% round${scan.moved ? ", the phone moved" : ""}`); startFit(); }
           }
         } catch (e) { log(`scan read threw: ${(e && e.message) || e}`); scan = { samples: [], ...idleScan() }; }
