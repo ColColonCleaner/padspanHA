@@ -196,6 +196,9 @@ def test_a_points_reading_is_the_median_of_its_samples() -> None:
     (p,) = cells_to_points(bin_readings(path, readings))
     by = {r["source"]: r for r in p["readings"]}
     assert by["rx1"]["mean_rssi"] == -62.0 and by["rx1"]["sample_count"] == 5
+    # The store keeps the samples of a reading, and takes its median and spread from them.
+    assert sorted(by["rx1"]["rssi_samples"]) == [-90.0, -63.0, -62.0, -61.0, -60.0]
+    assert len(by["rx2"]["rssi_samples"]) == by["rx2"]["sample_count"] == 5
     assert by["rx2"]["mean_rssi"] == -70.0 and by["rx2"]["std_rssi"] == 0.0
 
 

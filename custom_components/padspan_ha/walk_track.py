@@ -212,7 +212,8 @@ def cells_to_points(cells: dict[tuple[int, int, int], Cell], min_samples: int = 
             if len(vals) < min_samples:
                 continue
             readings.append({"source": src, "mean_rssi": round(statistics.median(vals), 1),
-                             "std_rssi": round(statistics.pstdev(vals), 2), "sample_count": len(vals)})
+                             "std_rssi": round(statistics.pstdev(vals), 2), "sample_count": len(vals),
+                             "rssi_samples": [round(v, 1) for v in vals]})
         if len(readings) < min_receivers:
             continue
         out.append({"x_m": round(c.sum_x / c.n, 3), "y_m": round(c.sum_y / c.n, 3), "z_m": round(c.sum_z / c.n, 3),

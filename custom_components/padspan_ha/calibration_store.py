@@ -66,6 +66,8 @@ KNN_WEIGHT_POWER = 8.0
 MIN_SCANNER_SAMPLES = 3   # scanner readings below this are dropped from a stored point
 HIGH_STD_DBM = 8.0        # per-scanner std above this is flagged (not rejected)
 BEACON_TUNE_SOURCE = "beacon_tune"  # source on points Beacon Tune saved (hard relocation replaces only these)
+AR_WALK_SOURCE = "ar_walk"          # source on points an AR walk saved (T0389): each has the place where the transmitter was
+AR_WALK_LABEL = "[AR walk]"
 # Absolute squared-dB discrepancy assigned per scanner that hears the query
 # but is absent from a candidate fingerprint. Must stay absolute (not
 # mean-centered): a scanner hearing the query but not the point is still
@@ -607,6 +609,48 @@ class CalibrationStore:
         await self.store.async_save(self.data)
         self.rf_points_changed()
         return {"walk_id": walk_id, "added": len(clean_pts), "replaced": len(old_ids)}
+
+    async def async_add_ar_walk(self, walk_id: str, points: list[dict[str, Any]], device_id: str = "") -> dict[str, Any]:
+        """Add the points of one AR walk (walk_session.py: a phone whose camera tracked its place, with the readings of the
+        receivers joined to that path by time), marked source="ar_walk" with the walk's id. Each point has the place where the
+        transmitter really was, so the fits and the matchers use it like any other point. Nothing else is touched, and a repeat
+        of the same id is refused, so a save that arrives twice stores once. Undo is async_remove_ar_walk."""
+        walk_id = str(walk_id or "")[:80]
+        if not walk_id:
+            raise ValueError("A walk needs an id.")
+        existing = self.data.get("points", [])
+        if any(p.get("walk_id") == walk_id and p.get("source") == AR_WALK_SOURCE for p in existing):
+            raise ValueError("This walk is already saved.")
+        clean_pts = []
+        for pt in points:
+            c = self._clean_point({
+                "x_m": pt["x_m"], "y_m": pt["y_m"], "floor_id": pt.get("floor_id"), "device_id": device_id,
+                "label": f"{AR_WALK_LABEL} {walk_id}", "device_height_m": pt.get("device_height_m"),
+                "duration_s": 15,
+                "scanner_readings": [{"source": r["source"], "rssi_samples": r.get("rssi_samples") or []}
+                                     for r in pt.get("readings") or []],
+            })
+            c["source"] = AR_WALK_SOURCE
+            c["walk_id"] = walk_id
+            clean_pts.append(c)
+        if not clean_pts:
+            raise ValueError("The walk made no points.")
+        self.data["points"] = existing + clean_pts
+        await self.store.async_save(self.data)
+        self.rf_points_changed()
+        return {"walk_id": walk_id, "added": len(clean_pts)}
+
+    async def async_remove_ar_walk(self, walk_id: str) -> int:
+        """Remove one AR walk's points, and only those. How many went."""
+        walk_id = str(walk_id or "")[:80]
+        pts = self.data.get("points", [])
+        keep = [p for p in pts if not (p.get("source") == AR_WALK_SOURCE and p.get("walk_id") == walk_id)]
+        removed = len(pts) - len(keep)
+        if removed:
+            self.data["points"] = keep
+            await self.store.async_save(self.data)
+            self.rf_points_changed()
+        return removed
 
     async def async_remove_room_walk(self, room: str) -> int:
         """Remove one room's room_walk points, and only those."""
