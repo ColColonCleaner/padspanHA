@@ -389,6 +389,9 @@ class BluetoothLive:
         # scanner (T0389 A258). Off until async_setup_bluetooth_live turns it on.
         self._adv_unsubs: Dict[str, Callable[[], None]] = {}
         self._adv_per_address: bool = False
+        # The walking calibration's recorders (walk_session.py): each gets (address, wall time, source, rssi) of every live
+        # advertisement of a followed address, so a walk keeps each reading with its own time and never a median (T0389).
+        self._walk_sinks: list[Callable[[str, float, str, float], None]] = []
         # {addr: "random" | "public"}: what any radio reported for the address,
         # kept per address while it is cached (the maker list reads it,
         # known_type). Not per report: HA's own adapter reports no type
@@ -668,8 +671,25 @@ class BluetoothLive:
             self._rssi_samples.setdefault(addr, {}).setdefault(
                 src, deque(maxlen=32)
             ).append((seen, float(rssi)))
+            for sink in tuple(self._walk_sinks):
+                try:
+                    sink(addr, seen.timestamp(), src, float(rssi))
+                except Exception:  # noqa: BLE001 - a recorder's fault never reaches Home Assistant's dispatch
+                    _QUIET_COUNTS["ble:walk_sink"] += 1
         except Exception:  # noqa: BLE001
             _QUIET_COUNTS["ble:on_adv_sample"] += 1
+
+    def add_walk_sink(self, sink: Callable[[str, float, str, float], None]) -> Callable[[], None]:
+        """Give a walking calibration's recorder every live advertisement of a followed address. Returns the call that stops it."""
+        self._walk_sinks.append(sink)
+
+        def stop() -> None:
+            try:
+                self._walk_sinks.remove(sink)
+            except ValueError:
+                pass
+
+        return stop
 
     @callback
     def _on_adv(self, service_info: Any, change: Any = None) -> None:
