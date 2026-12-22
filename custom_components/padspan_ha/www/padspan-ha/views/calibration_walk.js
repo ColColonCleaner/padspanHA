@@ -17,6 +17,8 @@ const { t, tn } = await import(`./i18n.js${new URL(import.meta.url).search}`)
   .catch(() => ({ t: _fill, tn: (n, one, other, v) => _fill(n === 1 ? one : other, { n, ...v }) }));
 // The panel's dialog (views/ask.js). Where it cannot load, each question answers no, so nothing is replaced or removed.
 const { ask } = await import(`./ask.js${new URL(import.meta.url).search}`).catch(() => ({ ask: async () => false }));
+// The AR check. Where it cannot load, the tab shows no card and the walk goes on as before.
+const { renderArCheck } = await import(`./calibration_ar.js${new URL(import.meta.url).search}`).catch(() => ({ renderArCheck: () => null }));
 
 export const WALK_S = 90;
 const POLL_MS = 1000;
@@ -78,6 +80,9 @@ export function summaryText(s) {
 export function renderWalk(ctx, el, cs, calData, h) {
   const wrap = el("div", { style: "display:flex;flex-direction:column;gap:14px" });
   const w = cs._walk || (cs._walk = { phase: "idle", room: "", polls: [] });
+  // What this view can do for a walk that the phone's camera tracks (views/calibration_ar.js, T0389 A308).
+  const arCard = w.phase !== "walking" ? renderArCheck(ctx, el, cs) : null;
+  if (arCard) wrap.appendChild(arCard);
 
   if (!cs.deviceId || !cs.mapId) {
     wrap.appendChild(el("div", { class: "card", style: "border-color:var(--ps-amber-line)" }, [

@@ -1,0 +1,204 @@
+// PadSpan HA — BLE Room-Presence Tracking for Home Assistant
+// Copyright (C) 2026 Garry Broeckling
+// Licensed under the GNU General Public License v3.0
+// See LICENSE file or https://www.gnu.org/licenses/gpl-3.0.html
+
+// Calibration → Walk a room → the AR check (T0389 A307, A308). A walking calibration lets the phone's camera track its
+// own place (WebXR `immersive-ar`), and the receivers' readings of the beacon are joined to that path by time. Whether
+// it can run depends on the view that shows the page: Chrome on Android has it, and an app's view may not. This card
+// says what the view in front of the person can do, runs a few seconds of AR to prove it, and gives one line to read
+// out. The facts and the session are functions of a stand-in environment, so node runs them (tests/js/calibration_ar.mjs).
+// Its words in the panel's language (views/i18n.js; English is the key); loaded on its own, the English with its
+// {placeholders} filled.
+const _fill = (s, v) => s.replace(/\{(\w+)\}/g, (m, k) => (v && Object.prototype.hasOwnProperty.call(v, k) ? String(v[k]) : m));
+const { t } = await import(`./i18n.js${new URL(import.meta.url).search}`).catch(() => ({ t: _fill }));
+
+/** The engine behind a user agent: {engine, version, webview, os}. An Android WebView names itself with `; wv)`. */
+export function engineOf(ua) {
+  const s = String(ua || "");
+  const none = { engine: "unknown", version: null, webview: false, os: "" };
+  if (!s) return none;
+  const android = /Android (\d+(?:\.\d+)*)/.exec(s);
+  const ios = /(?:iPhone OS|CPU OS) (\d+)_(\d+)/.exec(s);
+  const os = android ? `Android ${android[1]}` : ios ? `iOS ${ios[1]}.${ios[2]}` : "";
+  const chrome = /Chrome\/(\d+)/.exec(s);
+  if (chrome) return { engine: "Chromium", version: Number(chrome[1]), webview: /;\s*wv\)/.test(s), os };
+  const gecko = /Firefox\/(\d+)/.exec(s);
+  if (gecko) return { engine: "Gecko", version: Number(gecko[1]), webview: false, os };
+  if (/AppleWebKit/.test(s)) return { engine: "WebKit", version: null, webview: false, os };
+  return none;
+}
+
+/** What the facts say: insecure | no_xr | no_ar | ready | unknown. */
+export function arVerdict(f) {
+  if (!f || !f.secure) return "insecure";
+  if (!f.xr) return "no_xr";
+  if (f.arSupported === false) return "no_ar";
+  if (f.arSupported === true) return "ready";
+  return "unknown";
+}
+
+/** The facts of a view: env = {userAgent, isSecureContext, xr}. A check that throws is kept as its words. */
+export async function collectFacts(env) {
+  const f = { ua: String((env && env.userAgent) || ""), engine: engineOf(env && env.userAgent), secure: !!(env && env.isSecureContext),
+    xr: !!(env && env.xr), arSupported: null };
+  if (env && env.xr) {
+    try { f.arSupported = !!(await env.xr.isSessionSupported("immersive-ar")); }
+    catch (e) { f.error = String((e && e.message) || e); }
+  }
+  return f;
+}
+
+/** The options of the AR session: the floor, the hit test, the depth and the overlay are asked for and none is required,
+ *  so the session starts on what the view has, and `enabledFeatures` says what it took. */
+export function sessionOptions(root) {
+  return {
+    optionalFeatures: ["local-floor", "hit-test", "depth-sensing", "plane-detection", "dom-overlay"],
+    depthSensing: { usagePreference: ["cpu-optimized"], dataFormatPreference: ["luminance-alpha"] },
+    domOverlay: { root },
+  };
+}
+
+/** A few seconds of AR: env = {xr, createGl, XRWebGLLayer, overlay, maxFrames, seconds, onFrame}. It counts frames, reads
+ *  the camera's position in each, and ends the session. {ok, frames, hz, tracked, emulated, first, last, features, error}. */
+export async function runArTest(env) {
+  if (!env || !env.xr) return { ok: false, error: "no_xr" };
+  let session;
+  try { session = await env.xr.requestSession("immersive-ar", sessionOptions(env.overlay)); }
+  catch (e) { return { ok: false, error: String((e && e.message) || e) }; }
+  const out = { ok: true, frames: 0, hz: 0, tracked: false, emulated: false, first: null, last: null,
+    features: Array.from(session.enabledFeatures || []) };
+  try {
+    const gl = env.createGl();
+    if (gl && gl.makeXRCompatible) await gl.makeXRCompatible();
+    session.updateRenderState({ baseLayer: new env.XRWebGLLayer(session, gl) });
+    let space = null;
+    for (const kind of ["local-floor", "local", "viewer"]) {
+      try { space = await session.requestReferenceSpace(kind); break; } catch (_e) { /* the next kind */ }
+    }
+    const maxFrames = env.maxFrames || 600, maxMs = (env.seconds || 6) * 1000;
+    let t0 = null, t1 = null;
+    await new Promise((resolve) => {
+      const step = (time, frame) => {
+        if (t0 === null) t0 = time;
+        t1 = time;
+        out.frames += 1;
+        const pose = space && frame && frame.getViewerPose ? frame.getViewerPose(space) : null;
+        if (pose) {
+          out.tracked = true;
+          if (pose.emulatedPosition) out.emulated = true;
+          const p = pose.transform.position;
+          out.last = { x: p.x, y: p.y, z: p.z };
+          if (!out.first) out.first = out.last;
+        }
+        const stop = env.onFrame ? env.onFrame(out.frames, out.last) === "stop" : false;
+        if (stop || out.frames >= maxFrames || time - t0 >= maxMs) resolve(); else session.requestAnimationFrame(step);
+      };
+      session.requestAnimationFrame(step);
+    });
+    out.hz = t1 > t0 ? (out.frames - 1) / ((t1 - t0) / 1000) : 0;
+  } catch (e) {
+    out.ok = false;
+    out.error = String((e && e.message) || e);
+  }
+  try { await session.end(); } catch (_e) { /* ended already */ }
+  return out;
+}
+
+/** The one line that the person reads out: the engine, the support, and what a session showed. */
+export function reportLine(f, run) {
+  const e = f.engine || {};
+  const engine = e.engine === "unknown" ? "engine unknown" : `${e.engine}${e.version ? " " + e.version : ""}${e.webview ? " in a WebView" : ""}`;
+  const parts = [engine + (e.os ? ", " + e.os : ""), `WebXR: ${f.xr ? "yes" : "no"}`,
+    `immersive-ar: ${f.arSupported === true ? "supported" : f.arSupported === false ? "not supported" : "unknown"}`];
+  if (!f.secure) parts.push("page not secure");
+  if (f.error) parts.push(`check error: ${f.error}`);
+  if (!run) parts.push("session: not run");
+  else if (!run.ok) parts.push(`session failed: ${run.error}`);
+  else parts.push(`session: ${run.frames} frames at ${run.hz.toFixed(1)} Hz, ${run.tracked ? (run.emulated ? "tracking (emulated)" : "tracking") : "no tracking"}, features ${run.features.join(",") || "none"}`);
+  return parts.join("; ");
+}
+
+const VERDICT = {
+  ready: () => t("AR is available here: this view can start an immersive-ar session."),
+  no_xr: () => t("WebXR is not available in this view. Open this page in Chrome on the phone."),
+  no_ar: () => t("WebXR is there, but this view does not support immersive-ar."),
+  insecure: () => t("This page is not served over https, so WebXR cannot run."),
+  unknown: () => t("The AR check has not answered yet."),
+};
+
+/** The card of the Walk tab. cs._ar keeps what was found, so a redraw of the tab does not lose it. */
+export function renderArCheck(ctx, el, cs) {
+  const st = cs._ar || (cs._ar = { facts: null, run: null, camera: null, busy: false, asked: false });
+  // The card draws itself again in place, never the whole tab: what it learns arrives later, and a redraw of the tab
+  // would also draw the rest of the Walk tab again (the ratchet in tests/test_ui_paradigm_ratchet.py counts those).
+  let card = null;
+  const redraw = () => { if (card && card.isConnected) card.replaceWith(renderArCheck(ctx, el, cs)); };
+  const win = typeof window !== "undefined" ? window : {};
+  const nav = typeof navigator !== "undefined" ? navigator : {};
+  if (!st.asked) {
+    st.asked = true;
+    collectFacts({ userAgent: nav.userAgent, isSecureContext: win.isSecureContext, xr: nav.xr }).then((f) => { st.facts = f; redraw(); });
+  }
+  card = el("div", { class: "card" });
+  card.appendChild(el("div", { class: "h2" }, t("Check AR on this phone")));
+  card.appendChild(el("div", { class: "muted", style: "font-size:12px;line-height:1.5;margin-bottom:8px" },
+    t("A walking calibration needs the phone's camera to track its own place (WebXR immersive-ar). This checks what this view can do. Run it in the Home Assistant app and in Chrome, and compare.")));
+  const f = st.facts;
+  if (f) {
+    const e = f.engine;
+    card.appendChild(el("div", { style: "font-size:13px;font-family:monospace;margin-bottom:6px" },
+      t("Engine: {engine}", { engine: `${e.engine}${e.version ? " " + e.version : ""}${e.webview ? " (WebView)" : ""}${e.os ? ", " + e.os : ""}` })));
+    const id = arVerdict(f);
+    card.appendChild(el("div", { style: `font-size:13px;font-weight:600;margin-bottom:8px;color:${id === "ready" ? "var(--ps-text-accent)" : "var(--ps-text-amber)"}` }, VERDICT[id]()));
+  }
+  const row = el("div", { style: "display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px" });
+  const go = el("button", { class: "btn", disabled: st.busy || !f || !f.xr }, t("Run the AR test"));
+  go.addEventListener("click", async () => {
+    st.busy = true; st.run = null; redraw();
+    const overlay = win.document.createElement("div");
+    overlay.style.cssText = "position:fixed;left:0;right:0;bottom:0;padding:12px 12px calc(12px + env(safe-area-inset-bottom,0px));background:rgba(0,0,0,.55);color:#fff;font:14px monospace;z-index:2147483647";
+    const text = win.document.createElement("div");
+    const stop = win.document.createElement("button");
+    stop.textContent = t("End AR");
+    stop.style.cssText = "margin-top:8px;padding:8px 14px;font-size:14px";
+    overlay.appendChild(text); overlay.appendChild(stop);
+    win.document.body.appendChild(overlay);
+    let ended = false;
+    stop.addEventListener("click", () => { ended = true; });
+    st.run = await runArTest({
+      xr: nav.xr, overlay,
+      createGl: () => win.document.createElement("canvas").getContext("webgl", { xrCompatible: true }),
+      XRWebGLLayer: win.XRWebGLLayer, seconds: 8,
+      onFrame: (n, p) => { text.textContent = p ? `${n}  x ${p.x.toFixed(2)}  y ${p.y.toFixed(2)}  z ${p.z.toFixed(2)}` : `${n}  …`; return ended ? "stop" : null; },
+    });
+    overlay.remove();
+    st.busy = false; redraw();
+  });
+  row.appendChild(go);
+  const cam = el("button", { class: "btn", disabled: st.busy }, t("Test the camera"));
+  cam.addEventListener("click", async () => {
+    try {
+      const stream = await nav.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+      stream.getTracks().forEach((tr) => tr.stop());
+      st.camera = { ok: true };
+    } catch (e) { st.camera = { ok: false, why: String((e && e.name) || e) }; }
+    redraw();
+  });
+  row.appendChild(cam);
+  card.appendChild(row);
+  if (st.run) {
+    card.appendChild(el("div", { style: "font-size:12px;line-height:1.5" }, st.run.ok
+      ? t("{frames} frames, {hz} Hz. Features: {features}.", { frames: st.run.frames, hz: st.run.hz.toFixed(1), features: st.run.features.join(", ") || "-" })
+        + " " + (st.run.tracked ? t("The camera tracked the phone.") : t("The camera did not track the phone."))
+      : t("The AR session did not start: {why}", { why: st.run.error })));
+  }
+  if (st.camera) {
+    card.appendChild(el("div", { style: "font-size:12px;line-height:1.5" }, st.camera.ok ? t("The camera opened.") : t("The camera did not open: {why}", { why: st.camera.why })));
+  }
+  if (f) {
+    card.appendChild(el("div", { class: "muted", style: "font-size:11px;margin-top:8px" }, t("Send this line:")));
+    card.appendChild(el("div", { style: "font-size:11px;font-family:monospace;word-break:break-word;user-select:all" }, reportLine(f, st.run)));
+  }
+  return card;
+}
