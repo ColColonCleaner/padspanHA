@@ -600,5 +600,17 @@
 "Preparing the 3D house…": "Het 3D-huis wordt voorbereid…",
 "The 3D house is ready: {n} triangles.": "Het 3D-huis is klaar: {n} driehoeken.",
 "The 3D house could not be prepared: {why}": "Het 3D-huis kon niet worden voorbereid: {why}",
-"Prepare the 3D house again": "3D-huis opnieuw voorbereiden"
+"Prepare the 3D house again": "3D-huis opnieuw voorbereiden",
+"Record": "Opnemen",
+"Stop": "Stop",
+"Undo": "Ongedaan maken",
+"Recording: {readings} readings, {poses} poses. Walk slowly, and stop when done.": "Opname: {readings} metingen, {poses} poses. Loop langzaam en stop als je klaar bent.",
+"{n} points to save, {o} left out because no room holds them.": "{n} punten om op te slaan, {o} weggelaten omdat geen kamer ze bevat.",
+"The walk made no points to save: {o} fell outside every room.": "De wandeling leverde geen punten op om op te slaan: {o} lagen buiten elke kamer.",
+"Saved {n} points.": "{n} punten opgeslagen.",
+"Recording failed: {why}": "Opname mislukt: {why}",
+"The walk's {n} points were removed.": "De {n} punten van de wandeling zijn verwijderd.",
+"Walk through the house to record it, then press Stop.": "Loop door het huis om het op te nemen en tik dan op Stop.",
+"Lock the house, then record.": "Zet het huis vast en neem dan op.",
+"The walk saved {n} calibration points. They are on the Points list with the label \"[AR walk]\".": "De wandeling heeft {n} kalibratiepunten opgeslagen. Ze staan in de puntenlijst met het label \"[AR walk]\"."
 }

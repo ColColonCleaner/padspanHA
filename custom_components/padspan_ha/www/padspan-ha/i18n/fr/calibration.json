@@ -600,5 +600,17 @@
 "Preparing the 3D house…": "Préparation de la maison en 3D…",
 "The 3D house is ready: {n} triangles.": "La maison en 3D est prête : {n} triangles.",
 "The 3D house could not be prepared: {why}": "La maison en 3D n'a pas pu être préparée : {why}",
-"Prepare the 3D house again": "Préparer à nouveau la maison en 3D"
+"Prepare the 3D house again": "Préparer à nouveau la maison en 3D",
+"Record": "Enregistrer",
+"Stop": "Arrêter",
+"Undo": "Annuler",
+"Recording: {readings} readings, {poses} poses. Walk slowly, and stop when done.": "Enregistrement : {readings} mesures, {poses} poses. Marchez lentement et arrêtez-vous à la fin.",
+"{n} points to save, {o} left out because no room holds them.": "{n} points à sauvegarder, {o} écartés car aucune pièce ne les contient.",
+"The walk made no points to save: {o} fell outside every room.": "La marche n'a produit aucun point à sauvegarder : {o} étaient hors de toute pièce.",
+"Saved {n} points.": "{n} points sauvegardés.",
+"Recording failed: {why}": "L'enregistrement a échoué : {why}",
+"The walk's {n} points were removed.": "Les {n} points de la marche ont été supprimés.",
+"Walk through the house to record it, then press Stop.": "Parcourez la maison pour l'enregistrer, puis touchez Arrêter.",
+"Lock the house, then record.": "Verrouillez la maison, puis enregistrez.",
+"The walk saved {n} calibration points. They are on the Points list with the label \"[AR walk]\".": "La marche a sauvegardé {n} points de calibration. Ils sont dans la liste des points avec l'étiquette « [AR walk] »."
 }

@@ -277,5 +277,6 @@
 "Only an administrator can change Tell a person": "Seul un administrateur peut modifier Message à une personne",
 "That is not a text-to-speech entity": "Ce n’est pas une entité de synthèse vocale",
 "This beacon is a receiver's own, pinned at its receiver. Move the receiver instead. Nothing was changed.": "Cette balise appartient à un récepteur et est épinglée à sa position. Déplacez plutôt le récepteur. Rien n’a été modifié.",
-"PadSpan already has this key as '{name}', for another phone. It stays that phone's.": "PadSpan a déjà cette clé sous « {name} », pour un autre téléphone. Elle reste à ce téléphone."
+"PadSpan already has this key as '{name}', for another phone. It stays that phone's.": "PadSpan a déjà cette clé sous « {name} », pour un autre téléphone. Elle reste à ce téléphone.",
+"The Bluetooth recorder is not running.": "L'enregistreur Bluetooth ne fonctionne pas."
 }

@@ -20,14 +20,30 @@ const { prepareHouse } = await import(`./ar_walk_house.js${new URL(import.meta.u
 /** Where PadSpan puts the device now, from the live snapshot: {x_m, y_m, floor_id}, or null. The device is found as the Walk tab
  *  finds it: by entity id, key, canonical id, or any of its addresses. */
 export function estimateOf(snap, deviceId) {
+  const o = objectOf(snap, deviceId);
+  return o && Number.isFinite(o.x_m) && Number.isFinite(o.y_m) ? { x_m: o.x_m, y_m: o.y_m, floor_id: String(o.floor_id || "") } : null;
+}
+
+/** The live object of a device, found by entity id, key, canonical id, or any of its addresses, or null. */
+function objectOf(snap, deviceId) {
   const id = String(deviceId || "").trim();
   if (!id) return null;
   const up = id.toUpperCase();
   const list = (snap && snap.objects && snap.objects.list) || [];
   const has = (o) => [o.address, ...(o.all_addresses || [])].some((a) => a && String(a).toUpperCase() === up);
-  const o = list.find((x) => x && (x.entity_id === id || x.key === id || x.canonical_id === id || x.address === id || has(x)))
-    || list.find((x) => x && (x.linked_entities || []).includes(id));
-  return o && Number.isFinite(o.x_m) && Number.isFinite(o.y_m) ? { x_m: o.x_m, y_m: o.y_m, floor_id: String(o.floor_id || "") } : null;
+  return list.find((x) => x && (x.entity_id === id || x.key === id || x.canonical_id === id || x.address === id || has(x)))
+    || list.find((x) => x && (x.linked_entities || []).includes(id)) || null;
+}
+
+/** Every address that the device's object holds, in capitals, or the device's own id when it is an address and no object is
+ *  found. These are the addresses that the server follows for the walk. */
+export function addressesOf(snap, deviceId) {
+  const o = objectOf(snap, deviceId);
+  const out = new Set();
+  if (o) for (const a of [o.address, ...(o.all_addresses || [])]) if (a && /^[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5}$/.test(String(a))) out.add(String(a).toUpperCase());
+  const id = String(deviceId || "").trim().toUpperCase();
+  if (!out.size && /^[0-9A-F]{2}(:[0-9A-F]{2}){5}$/.test(id)) out.add(id);
+  return [...out];
 }
 
 /** The engine behind a user agent: {engine, version, webview, os}. An Android WebView names itself with `; wv)`. */
@@ -235,8 +251,10 @@ export function renderArCheck(ctx, el, cs) {
       const walk = el("button", { class: "btn" }, depth ? t("Start the AR walk with depth") : t("Start the AR walk"));
       walk.disabled = !!(st.busy || !f || arVerdict(f) !== "ready" || !st.house || st.house.state !== "ready");
       walk.addEventListener("click", async () => {
+        const snap = ctx.state && ctx.state.live && ctx.state.live.snapshot;
         const running = startArWalk({ win, nav, model: ctx.state && ctx.state.model, depth, house: st.house && st.house.data,
-          estimate: estimateOf(ctx.state && ctx.state.live && ctx.state.live.snapshot, cs.deviceId), sessionOptions: (root) => sessionOptions(root, depth) });
+          estimate: estimateOf(snap, cs.deviceId), addresses: addressesOf(snap, cs.deviceId), deviceId: cs.deviceId || "",
+          callWS: ctx.actions && ctx.actions.callWS ? (m) => ctx.actions.callWS(m) : null, sessionOptions: (root) => sessionOptions(root, depth) });
         st.busy = true; st.walk = null; redraw();
         try { st.walk = await running; } catch (e) { st.walk = { ok: false, error: String((e && e.message) || e) }; }
         st.busy = false; redraw();
@@ -265,6 +283,7 @@ export function renderArCheck(ctx, el, cs) {
         ? t("The AR walk ran {frames} frames. The house was placed, with a shift of {dx} m and {dy} m and a turn of {deg}°.", { frames: wk.frames, dx: wk.nudge.dx.toFixed(1), dy: wk.nudge.dy.toFixed(1), deg: wk.nudge.deg.toFixed(0) })
         : t("The AR walk ran {frames} frames. The house was not placed.", { frames: wk.frames })));
     if (wk.ok && wk.depthReads) card.appendChild(el("div", { style: "font-size:12px;line-height:1.5" }, t("The depth sensor gave a reading in {n} of the frames.", { n: wk.depthReads })));
+    if (wk.ok && wk.saved) card.appendChild(el("div", { style: "font-size:12px;line-height:1.5" }, t("The walk saved {n} calibration points. They are on the Points list with the label \"[AR walk]\".", { n: wk.saved })));
     if (wk.ok && wk.fault) card.appendChild(el("div", { style: "font-size:12px;line-height:1.5" }, t("Fault: {why}", { why: wk.fault })));
   }
   if (st.run) {

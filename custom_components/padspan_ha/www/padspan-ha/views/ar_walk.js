@@ -14,6 +14,7 @@
 const _fill = (s, v) => s.replace(/\{(\w+)\}/g, (m, k) => (v && Object.prototype.hasOwnProperty.call(v, k) ? String(v[k]) : m));
 const { t } = await import(`./i18n.js${new URL(import.meta.url).search}`).catch(() => ({ t: _fill }));
 const G = await import(`./ar_walk_geometry.js${new URL(import.meta.url).search}`);
+const R = await import(`./ar_walk_record.js${new URL(import.meta.url).search}`);
 // The one HTML escape (views/util_html.js): it keeps 0 and escapes '.
 const { esc } = await import(`./util_html.js${new URL(import.meta.url).search}`);
 
@@ -305,6 +306,12 @@ export function buildHud(doc, h) {
   const fault = mk("div", "font-size:12px;margin-top:2px;color:rgb(252,165,165)", "");
   // What the session did, for a person who reads out a problem: the frames and the last events, in the overlay itself.
   const logBox = mk("div", "font:10px monospace;white-space:pre-wrap;opacity:.8;margin-top:4px", "");
+  // The recording of the walk: what it is doing, and the buttons for the step it is at.
+  const recText = mk("div", "font-size:13px;margin-top:6px;line-height:1.4", "");
+  const recBar = mk("div", "display:flex;gap:6px;flex-wrap:wrap;margin-top:6px");
+  const recBtn = (label, name, extra = "") => { const b = button(label, () => h.onAction(name), extra); recBar.appendChild(b); return b; };
+  const bRecord = recBtn(t("Record"), "record", ";border-color:" + GREEN), bStop = recBtn(t("Stop"), "stop", ";border-color:rgb(248,113,113)");
+  const bSave = recBtn(t("Save"), "save", ";border-color:" + GREEN), bDiscard = recBtn(t("Discard"), "discard"), bUndo = recBtn(t("Undo"), "undo");
   const bar = mk("div", "display:flex;gap:6px;flex-wrap:wrap;margin-top:8px");
   const btnPlan = button(t("Plan"), () => h.onAction("panel", "plan"));
   const btnNudge = button(t("Nudge"), () => h.onAction("panel", "nudge"));
@@ -314,7 +321,7 @@ export function buildHud(doc, h) {
   const btnLock = button(t("Lock"), () => h.onAction("lock"), ";border-color:" + GREEN);
   bar.appendChild(btnLock);
   bar.appendChild(button(t("Exit AR"), () => h.onAction("exit"), ";border-color:rgb(248,113,113)"));
-  top.appendChild(status); top.appendChild(track); top.appendChild(ahead); top.appendChild(fault); top.appendChild(logBox); top.appendChild(bar);
+  top.appendChild(status); top.appendChild(track); top.appendChild(ahead); top.appendChild(fault); top.appendChild(recText); top.appendChild(recBar); top.appendChild(logBox); top.appendChild(bar);
 
   const bottom = mk("div", "");
   const planBox = mk("div", solid + "margin-bottom:8px");
@@ -359,8 +366,22 @@ export function buildHud(doc, h) {
           : ck.model === null ? t("Wall ahead: {m} m measured", { m: ck.measured.toFixed(2) })
             : t("Wall ahead: {m} m measured, {h} m in the house, {d} m apart", { m: ck.measured.toFixed(2), h: ck.model.toFixed(2), d: Math.abs(ck.diff).toFixed(2) });
     }
+    const rec = w.rec || null, rs = rec ? rec.state : "";
     btnLock.textContent = w.phase === "place" ? t("Lock") : t("Place again");
-    btnLock.disabled = w.phase === "place" && stage !== "place";
+    btnLock.disabled = (w.phase === "place" && stage !== "place") || rs === "recording";
+    recText.style.display = recBar.style.display = rec ? "" : "none";
+    if (rec) {
+      const show = (b, on) => { b.style.display = on ? "" : "none"; };
+      show(bRecord, (rs === "idle" || rs === "saved") && w.phase === "aligned"); show(bStop, rs === "recording");
+      show(bSave, rs === "review" && rec.preview && rec.preview.count > 0); show(bDiscard, rs === "review" || rs === "error"); show(bUndo, rs === "saved");
+      const p = rec.preview, st = rec.stats;
+      recText.textContent = rs === "recording" ? t("Recording: {readings} readings, {poses} poses. Walk slowly, and stop when done.", { readings: st ? st.readings : 0, poses: st ? st.poses : 0 })
+        : rs === "review" ? (p.count > 0 ? t("{n} points to save, {o} left out because no room holds them.", { n: p.count, o: p.flags.outside }) : t("The walk made no points to save: {o} fell outside every room.", { o: p.flags.outside }))
+          : rs === "saved" ? t("Saved {n} points.", { n: rec.saved.added })
+            : rs === "error" ? t("Recording failed: {why}", { why: rec.error })
+              : rec.undone !== undefined ? t("The walk's {n} points were removed.", { n: rec.undone })
+                : w.phase === "aligned" ? t("Walk through the house to record it, then press Stop.") : t("Lock the house, then record.");
+    }
     planBox.style.display = w.panel === "plan" ? "block" : "none";
     nudgeBox.style.display = w.panel === "nudge" ? "block" : "none";
     nudged.textContent = w.phase === "place"
@@ -461,7 +482,10 @@ export function makeHouseDrawer(gl) {
  *  because a session needs that tap. Resolves {ok, frames, aligned, nudge, ...} when the person leaves, or {ok: false, error}. */
 export async function startArWalk(env) {
   const doc = env.win.document;
-  let w = { ...newWalk(env.model, true, env.estimate || null), depthOn: !!env.depth, hz: 0, fault: "", house: env.house || null };
+  // The recording needs the server's commands and the beacon's addresses. Without them the walk only shows the house.
+  const clockNow = () => (env.win.performance && env.win.performance.now ? env.win.performance.now() : Date.now()) / 1000;
+  const rec = env.callWS && env.addresses && env.addresses.length ? R.createRecorder({ callWS: env.callWS, addresses: env.addresses, deviceId: env.deviceId || "", now: clockNow }) : null;
+  let w = { ...newWalk(env.model, true, env.estimate || null), depthOn: !!env.depth, hz: 0, fault: "", house: env.house || null, rec };
   if (!w.floors.length) return { ok: false, error: "no_rooms" };
   if (!w.house || !w.house.triangles) return { ok: false, error: "no_house" };
   let session = null, frames = 0, done = false, finish = () => {};
@@ -470,10 +494,22 @@ export async function startArWalk(env) {
     if (name === "exit") { if (session) session.end().catch(() => {}); return; }
     if (name === "panel") w = setPanel(w, arg);
     else if (name === "opacity") w = setOpacity(w, arg);
+    else if (["record", "stop", "save", "discard", "undo"].includes(name)) { runRec(name); return; }
     else if (name === "lock") w = w.phase === "place" ? lockWalk(w) : placeAgain(w);
     else if (name === "nudge") w = nudgeBy(w, arg);
     else if (name === "step") w = setStep(w, arg);
     else if (name === "floor") w = setFloor(w, arg);
+    hud.update(w);
+  };
+  // A step of the recording: the recorder keeps its own state, and the overlay is drawn again after it.
+  const runRec = async (name) => {
+    if (!rec) return;
+    if (name === "record") { rec.undone = undefined; rec.start().then(() => hud.update(w)); hud.update(w); return; }
+    const al = alignmentOf(w);
+    if (name === "stop" && al) await rec.stop(R.pinsOf(al, G.toHouse));
+    else if (name === "save") await rec.save();
+    else if (name === "discard") await rec.discard();
+    else if (name === "undo") await rec.undo();
     hud.update(w);
   };
   const hud = buildHud(doc, { onTap: (plan) => { w = tapPlan(w, plan); hud.update(w); }, onAction: act });
@@ -554,6 +590,10 @@ export async function startArWalk(env) {
       const before = w.tracking;
       w = onPose(w, p ? { x: p.x, y: p.y, z: p.z, emulated: !!vp.emulatedPosition, q: vp.transform.orientation, depth } : null);
       if (w.tracking !== before) log(`tracking ${w.tracking}`);
+      if (rec && rec.state === "recording" && p) {
+        rec.addPose({ t: time / 1000, ax: p.x, ay: p.y, az: p.z, ok: w.tracking === "ok" });
+        rec.flush().catch(() => {});
+      }
       const al = alignmentOf(w), h = here(w);
       drawer.draw(session.renderState.baseLayer, vp ? vp.views : [],
         al && h ? { matrix: G.alignmentMatrix(al), alpha: w.opacity, zmin: h[2] - VIEW_BELOW_M, zmax: h[2] + VIEW_ABOVE_M } : null);
@@ -581,7 +621,9 @@ export async function startArWalk(env) {
   }
   await ended;
   cleanup();
+  // A walk that is still open on the server (recording, or waiting to be saved) is closed. A saved one stays saved.
+  if (rec && ["recording", "review", "error"].includes(rec.state)) await rec.discard();
   try { drawer.dispose(); } catch (_e) { /* freed already */ }
   hud.root.remove();
-  return { ok: true, frames, fault: w.fault || "", depthReads: w.depthReads || 0, aligned: w.phase === "aligned", nudge: { dx: w.dx, dy: w.dy, deg: w.deg } };
+  return { ok: true, frames, fault: w.fault || "", saved: rec && rec.state === "saved" ? rec.saved.added : 0, depthReads: w.depthReads || 0, aligned: w.phase === "aligned", nudge: { dx: w.dx, dy: w.dy, deg: w.deg } };
 }

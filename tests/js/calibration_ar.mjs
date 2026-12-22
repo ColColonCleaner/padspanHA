@@ -179,6 +179,8 @@ check("options without depth: no depth feature and no depth preference", !plain.
   const want = { x_m: 3.5, y_m: 2.25, floor_id: "main" };
   check("the device is found by entity id, key, address, and any other address in either case", ["device_tracker.phone", "ibeacon:u:1:2", "AA:BB:CC:00:00:01", "AA:BB:CC:00:00:02", "aa:bb:cc:00:00:02"].every((id) => JSON.stringify(M.estimateOf(snap, id)) === JSON.stringify(want)), M.estimateOf(snap, "aa:bb:cc:00:00:02"));
   check("a device linked to an object by a linked entity is found", M.estimateOf(snap, "device_tracker.linked").x_m === 5);
+  check("the addresses of a device are all those of its object, in capitals, and only addresses", JSON.stringify(M.addressesOf(snap, "device_tracker.phone")) === JSON.stringify(["AA:BB:CC:00:00:01", "AA:BB:CC:00:00:02"]) && JSON.stringify(M.addressesOf({ objects: { list: [{ key: "ibeacon:u:1:2", address: "ibeacon:u:1:2", all_addresses: ["aa:bb:cc:00:00:07"] }] } }, "ibeacon:u:1:2")) === JSON.stringify(["AA:BB:CC:00:00:07"]), M.addressesOf(snap, "device_tracker.phone"));
+  check("a device that is an address and has no object is its own address, and an unknown name has none", JSON.stringify(M.addressesOf(null, "aa:bb:cc:00:00:55")) === JSON.stringify(["AA:BB:CC:00:00:55"]) && M.addressesOf(snap, "device_tracker.nobody").length === 0 && M.addressesOf(snap, "").length === 0);
   check("no device, an unknown device, a device with no position and no snapshot are all null", M.estimateOf(snap, "") === null && M.estimateOf(snap, "device_tracker.nobody") === null && M.estimateOf(snap, "device_tracker.nopos") === null && M.estimateOf(null, "device_tracker.phone") === null);
 }
 

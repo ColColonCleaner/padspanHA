@@ -208,7 +208,7 @@ const HOUSE = { triangles: 2, pos: new Float32Array([0, 0, 0, 6, 0, 0, 6, 0, 3, 
 const startWith = (log, doc, extra = {}) => {
   const winEvents = {}, timers = {};
   const win = { document: doc, XRWebGLLayer: FakeLayer, setInterval: (fn, ms) => { timers.fn = fn; timers.ms = ms; return 7; }, clearInterval: (id) => { timers.cleared = id; },
-    addEventListener: (type, fn) => { winEvents[type] = fn; }, removeEventListener: (type) => { delete winEvents[type]; } };
+    addEventListener: (type, fn) => { winEvents[type] = fn; }, removeEventListener: (type) => { delete winEvents[type]; }, ...(extra.win || {}) };
   const run = W.startArWalk({ win, nav: { xr: { requestSession: async (mode, opts) => { log.mode = mode; log.opts = opts; return (log.session = fakeSession(log, extra.session)); } } },
     model: MODEL, house: HOUSE, sessionOptions: (root) => ({ domOverlay: { root } }), ...extra.env });
   return { run, win, winEvents, timers };
@@ -349,6 +349,86 @@ const texts = (root, re) => find(root, (n) => re.test(n.textContentValue)).map((
   byText(root4, "Exit AR").fire("click");
   const out4 = await run4;
   check("the walk reports how many frames gave a depth", out4.ok === true && out4.depthReads >= 1, out4);
+}
+
+{
+  // The recording: Record after the lock, poses to the server, Stop with the alignment as pins, Save, and what a leaving walk closes.
+  const calls = [], clock = { t: 100 };
+  const callWS = async (m) => {
+    calls.push(m);
+    switch (m.type) {
+      case "padspan_ha/walk_start": return { walk_id: "ar_9", server_time: 5000 };
+      case "padspan_ha/walk_ping": return { server_time: 5000 };
+      case "padspan_ha/walk_clock": return { offset_s: 4900 };
+      case "padspan_ha/walk_poses": return { kept: m.poses.length, stats: { readings: 120, poses: m.poses.length } };
+      case "padspan_ha/walk_pins": return { ok: true };
+      case "padspan_ha/walk_preview": return { count: 7, points: [], drift_m: [], flags: { outside: 2, floor_mismatch: 0 }, stats: {} };
+      case "padspan_ha/walk_save": return { walk_id: "ar_9", added: 7 };
+      case "padspan_ha/walk_cancel": return { ok: true };
+      default: throw new Error(`unknown ${m.type}`);
+    }
+  };
+  const types = () => calls.map((m) => m.type.replace("padspan_ha/", ""));
+  const log5 = {}, doc5 = fakeDoc({ makeGl: () => fakeGl(log5) });
+  const { run } = startWith(log5, doc5, { env: { callWS, addresses: ["AA:BB:CC:00:00:01"], deviceId: "phone" }, win: { performance: { now: () => clock.t * 1000 } } });
+  await settle(log5);
+  const root5 = doc5.body.children[0];
+  const tick = async (ms, x = 3.5, z = 1.5) => { clock.t = ms / 1000 + 100; log5.next(ms, frameAt(x, z)); await new Promise((r) => setTimeout(r, 0)); };
+  await tick(300);
+  check("before the lock the recording is off and the overlay says to lock first", byText(root5, "Record") === undefined || byText(root5, "Record").style.display === "none", texts(root5, /Lock the house, then record/));
+  check("the text says to lock the house first", texts(root5, /Lock the house, then record/).length === 1);
+  byText(root5, "Lock").fire("click");
+  await tick(600);
+  check("after the lock the Record button shows, and the text says to walk", byText(root5, "Record").style.display === "" && texts(root5, /Walk through the house to record it/).length === 1);
+  check("while recording is possible, Place again is still on", byText(root5, "Place again").disabled === false);
+  byText(root5, "Record").fire("click");
+  for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0));
+  check("Record opens the walk on the server with the beacon's address and the device, and exchanges the clock", types()[0] === "walk_start" && calls[0].addresses[0] === "AA:BB:CC:00:00:01" && calls[0].device_id === "phone" && types().filter((x) => x === "walk_ping").length === 5 && types().includes("walk_clock"), types());
+  await tick(900); await tick(1200);
+  await tick(2600);                                         // two seconds after the start: the batch is due
+  for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
+  const posesCall = calls.find((m) => m.type === "padspan_ha/walk_poses");
+  check("while recording, each frame's pose goes to the server in a batch, in the phone's clock and the camera's frame", !!posesCall && posesCall.poses.length >= 2 && posesCall.poses.every((p) => p.ok === true && p.ay === 1.4 && typeof p.t === "number") && posesCall.walk_id === "ar_9", posesCall);
+  await tick(2900);
+  check("the overlay shows what the server counted", texts(root5, /Recording: 120 readings, \d+ poses/).length >= 1, texts(root5, /Recording|readings/));
+  check("while recording, Lock and Place again are off, and Stop shows", byText(root5, "Place again").disabled === true && byText(root5, "Stop").style.display === "");
+  byText(root5, "Stop").fire("click");
+  for (let i = 0; i < 40; i++) await new Promise((r) => setTimeout(r, 0));
+  const pinsCall = calls.find((m) => m.type === "padspan_ha/walk_pins");
+  check("Stop sends the alignment as two pins, then asks for the preview", !!pinsCall && pinsCall.z_base === 0 && pinsCall.p1[0] === 0 && Math.abs(pinsCall.p2[0] - 1.5) < 1e-9 && types().at(-1) === "walk_preview", types());
+  check("the overlay says how many points are to be saved and how many were left out", texts(root5, /7 points to save, 2 left out/).length === 1 && byText(root5, "Save").style.display === "" && byText(root5, "Discard").style.display === "", texts(root5, /points/));
+  byText(root5, "Save").fire("click");
+  for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0));
+  check("Save stores the walk and the overlay says so, with Undo", types().at(-1) === "walk_save" && texts(root5, /Saved 7 points/).length === 1 && byText(root5, "Undo").style.display === "");
+  const before = calls.length;
+  byText(root5, "Exit AR").fire("click");
+  const out = await run;
+  check("leaving after a save keeps the walk saved, closes nothing and reports the saved points", out.ok === true && out.saved === 7 && calls.length === before, [out.saved, calls.length, before]);
+}
+{
+  // Leaving in the middle of a recording closes the walk on the server.
+  const calls = [], clock = { t: 100 };
+  const callWS = async (m) => { calls.push(m.type.replace("padspan_ha/", "")); return m.type.endsWith("start") ? { walk_id: "ar_8" } : m.type.endsWith("ping") ? { server_time: 1 } : { ok: true, kept: 0, stats: {} }; };
+  const log6 = {}, doc6 = fakeDoc({ makeGl: () => fakeGl(log6) });
+  const { run } = startWith(log6, doc6, { env: { callWS, addresses: ["A"] }, win: { performance: { now: () => clock.t * 1000 } } });
+  await settle(log6);
+  const root6 = doc6.body.children[0];
+  log6.next(300, frameAt(3.5, 1.5));
+  byText(root6, "Lock").fire("click");
+  log6.next(600, frameAt(3.5, 1.5));
+  byText(root6, "Record").fire("click");
+  for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0));
+  byText(root6, "Exit AR").fire("click");
+  const out = await run;
+  check("leaving in the middle of a recording closes the walk on the server", out.ok === true && calls.at(-1) === "walk_cancel" && out.saved === 0, calls);
+  const log7 = {}, doc7 = fakeDoc({ makeGl: () => fakeGl(log7) });
+  const { run: run7 } = startWith(log7, doc7, {});
+  await settle(log7);
+  log7.next(300, frameAt(3.5, 1.5));
+  const root7 = doc7.body.children[0];
+  check("without the server's commands the walk shows no recording at all", byText(root7, "Record").parent.style.display === "none" && find(root7, (n) => n.tag === "div" && /Lock the house, then record/.test(n.textContentValue)).every((n) => n.style.display === "none"));
+  byText(doc7.body.children[0], "Exit AR").fire("click");
+  await run7;
 }
 
 console.log(JSON.stringify({ cases, failures }));
