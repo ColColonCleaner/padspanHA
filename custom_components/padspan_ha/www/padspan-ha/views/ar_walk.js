@@ -19,13 +19,13 @@ const FIT = await import(`./ar_walk_fit.js${new URL(import.meta.url).search}`);
 const GEOM = await import(`./geom.js${new URL(import.meta.url).search}`);
 
 // ── the scan: the phone finds its own place from the walls that its depth sensor sees ──
-// Each look reads the whole depth map inside a cone of 15 degrees round the camera's centre, and keeps and shows only the furthest reading at the height of a wall (FIT.furthestInCone), because a chair or a person is nearer than the wall behind it. The depth map's own resolution is the limit, not a count of rays.
+// Each look reads a vertical line of 15 points down the middle of the camera's view, over 20 degrees (FIT.lineGrid), and keeps every reading: walls place the house on the plan, and the floor and the ceiling tell its height. The screen shows the points that the line hit, and no rays.
 export const SCAN_EVERY_MS = 66;
 export const SCAN_DONE_COVER = 0.95;    // the scan ends by itself when this much of the way round is covered (23 of 24 bins, which a full turn of the person gives) ...
 export const SCAN_NARROW_COVER = 0.5;  // a scan that saw less than this of the way round gives a turn that the walls in view do not decide
 export const SCAN_MIN_SAMPLES = 90;   // ... with at least this many samples
 export const SCAN_MAX_MS = 30000;       // and it gives up after this long
-export const SCAN_MAX_SAMPLES = 3000;
+export const SCAN_MAX_SAMPLES = 6000;   // 15 for each look: 400 looks, more than the time limit gives
 export const SCAN_MOVED_M = 0.7;        // the phone moved this far from where the scan began: the place is less sure
 
 /** What the overlay shows of a scan: {state: idle | scanning | fitting | done | failed, n, cover, verdict, moved}. */
@@ -37,35 +37,27 @@ export function scanAdd(scan, view, points, at, nowMs) {
   const start = scan.start || at;
   // Each sample keeps where the phone stood when it was read, less the scan's first place: the phone circles while the person turns.
   const off = [at[0] - start[0], at[1] - start[1], at[2] - start[2]];
-  // A look gives the point that FIT.furthestInCone kept (none where no reading is at the height of a wall).
+  // A look gives the points of the line, each with a depth in range.
   const fresh = FIT.samplesFrom(view, points).map((s) => ({ ...s, off }));
   const samples = scan.samples.concat(fresh).slice(-SCAN_MAX_SAMPLES);
   const moved = scan.moved || Math.hypot(at[0] - start[0], at[2] - start[2]) > SCAN_MOVED_M;
   const cover = FIT.coverage(samples), began = scan.began ?? nowMs;
   const done = (cover >= SCAN_DONE_COVER && samples.length >= SCAN_MIN_SAMPLES) || nowMs - began > SCAN_MAX_MS;
-  // What the kept ray hit, as a point in the camera's frame: this look's (the one ray that is drawn) and all the looks' (the cloud).
-  const hits = FIT.cloudOf(fresh, at), kept = hits, old = scan.cloud || new Float32Array(0);
-  const cloud = new Float32Array(Math.min(old.length + kept.length, SCAN_MAX_SAMPLES * 3));
-  cloud.set(old.length + kept.length > cloud.length ? old.subarray(old.length + kept.length - cloud.length) : old);
-  cloud.set(kept.subarray(0, Math.min(kept.length, cloud.length)), Math.max(0, cloud.length - kept.length));
+  // What the rays hit, as points in the camera's frame: this look's and all the looks' (the cloud, which the screen draws).
+  const hits = FIT.cloudOf(fresh, at), old = scan.cloud || new Float32Array(0);
+  const cloud = new Float32Array(Math.min(old.length + hits.length, SCAN_MAX_SAMPLES * 3));
+  cloud.set(old.length + hits.length > cloud.length ? old.subarray(old.length + hits.length - cloud.length) : old);
+  cloud.set(hits.subarray(0, Math.min(hits.length, cloud.length)), Math.max(0, cloud.length - hits.length));
   return { ...scan, samples, start, moved, cover, began, n: samples.length, state: done ? "fitting" : "scanning", hits, cloud };
 }
 
-/** What the camera draws while a scan runs: {points: the cloud, rays: a line from the camera to each point of the last look}. Both in
- *  the camera's frame. The rays start a little under the camera, so that a ray along the view shows. */
-export function scanOverlay(scan, at) {
-  const hits = scan.hits || new Float32Array(0), rays = new Float32Array((hits.length / 3) * 6);
-  for (let i = 0; i < hits.length / 3; i++) {
-    rays.set([at[0], at[1] - 0.12, at[2], hits[3 * i], hits[3 * i + 1], hits[3 * i + 2]], 6 * i);
-  }
-  return { points: scan.cloud || new Float32Array(0), rays };
+/** What the camera draws while a scan runs: the points that the rays hit, in the camera's frame, and no rays. */
+export function scanOverlay(scan) {
+  return { points: scan.cloud || new Float32Array(0) };
 }
 
-/** How far the camera looks up (positive) or down (negative), in degrees, from its view direction; null without one. */
-export function pitchDeg(dir) { return dir ? (Math.asin(Math.max(-1, Math.min(1, dir[1]))) * 180) / Math.PI : null; }
-export const LEVEL_DEG = 12;        // the phone is level when it looks up or down by less than this
-
-export const FIT_MAX_SAMPLES = 240;     // the fit uses at most this many samples, spread over the scan: more only slow it
+export const FIT_MAX_SAMPLES = 400;     // the fit uses at most this many samples, spread over the scan: more only slow it
+export const RECORD_MAX_SAMPLES = 900;  // the scan's record holds at most this many, spread over the scan, so that it stays under the server's size limit
 
 /** The samples that the fit uses: all of them up to FIT_MAX_SAMPLES, and above that an even pick of them. */
 export function thinSamples(samples, max = FIT_MAX_SAMPLES) {
@@ -78,6 +70,25 @@ export function thinSamples(samples, max = FIT_MAX_SAMPLES) {
 export const ESTIMATE_PRIOR_PER_M2 = 0.0002;   // PadSpan's own estimate of the phone is only a weak price for distance: its error is metres, and a fit that is better by more than this price at 5 m wins
 export const ROOM_MARGIN_M = 0.3;               // a phone can stand in a doorway or against a wall of its room, so a place within this of the outline counts as inside it
 const MARGIN_STEPS = [[0, 0], [ROOM_MARGIN_M, 0], [-ROOM_MARGIN_M, 0], [0, ROOM_MARGIN_M], [0, -ROOM_MARGIN_M]];
+
+export const CEILING_WEIGHT = 0.05;     // the price of a metre squared between the ceiling's measured height and the house's, in the wall cost's units
+export const HEIGHT_CAP_M = 0.5;        // a ceiling gap over this counts as this: a lamp or a beam is no ceiling
+
+/** How far the ceiling that the depth sensor read lies from the house's ceiling over the fitted place, in metres, or null. The sensor's
+ *  ceiling is the median height over the floor of the readings that look up by more than about 17 degrees and lie over 1.9 m high, from
+ *  at least 5 readings. The house's ceiling is the first surface above the fitted camera place (the floor's base plus the phone's height). */
+export function ceilingGap(w, floorBase, fit, scan, camH) {
+  const heights = [];
+  for (const sm of scan.samples || []) {
+    if (!(sm.dir[1] > 0.3)) continue;
+    const h = camH + (sm.off ? sm.off[1] : 0) + sm.dir[1] * (sm.depth / sm.scale);
+    if (h > 1.9) heights.push(h);
+  }
+  if (heights.length < 5 || !w.house || !w.house.pos) return null;
+  heights.sort((a, b) => a - b);
+  const above = rayHitTriangles([fit.x, fit.y, floorBase + camH], [0, 0, 1], w.house.pos);
+  return above === null ? null : Math.abs(heights[Math.floor(heights.length / 2)] - (camH + above));
+}
 
 /** The rooms to choose from: [{floorId, rooms: [name, ...]}], the floors lowest first and the names in each floor's order. */
 export function roomChoices(w) {
@@ -105,9 +116,13 @@ export function* scanFitSteps(w, scan, planes = null) {
     // PadSpan's estimate prices the distance only where the person chose no room.
     const est = !chosen && w.estimate && w.estimate.floorId === f.id ? [w.estimate.x, w.estimate.y] : null;
     const byDepth = yield* FIT.fitPoseSteps(segs, samples, { center: est || [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2], box, inside: insideOf(outlines), prior: est ? ESTIMATE_PRIOR_PER_M2 : 0, coarse: 0.5, camH, ceilH: BAND_ABOVE_M });
-    if (byDepth && (!best || byDepth.cost < best.cost)) best = { ...byDepth, method: "depth", floorId: f.id };
+    if (!byDepth) continue;
+    // The ceiling that the sensor read tells the floors apart: its height over the phone's floor against the house's ceiling over the fit.
+    const zBase = typeof f.base === "number" ? f.base : 0, gap = ceilingGap(w, zBase, byDepth, scan, camH);
+    const total = byDepth.cost + (gap === null ? 0 : CEILING_WEIGHT * Math.min(gap, HEIGHT_CAP_M) ** 2);
+    if (!best || total < best.total) best = { ...byDepth, method: "depth", floorId: f.id, ceilingGap: gap, total };
   }
-  if (best) return best;
+  if (best) { const { total, ...fit } = best; return fit; }
   // Too few depth readings: the session's detected planes are the walls, on the walk's floor.
   if (planes && planes.length && scan.start) {
     const f = floors.find((g) => g.id === w.floorId) || floors[0];
@@ -153,7 +168,7 @@ export function scanRecord(w, scan, fit, planes) {
   return {
     version: 1, floor: w.floorId, floor_known: !!w.floorKnown, floor_base: zBase, cam_h: r3(camH), estimate: w.estimate ? [r3(w.estimate.x), r3(w.estimate.y), w.estimate.floorId] : null, room: w.room || "",
     start: (scan.start || []).map(r4), cover: r3(scan.cover || 0), moved: !!scan.moved,
-    samples: (scan.samples || []).map((s) => [...s.dir.map(r4), r4(s.scale), r4(s.depth), ...(s.off || [0, 0, 0]).map(r4)]),
+    samples: thinSamples(scan.samples || [], RECORD_MAX_SAMPLES).map((s) => [...s.dir.map(r4), r4(s.scale), r4(s.depth), ...(s.off || [0, 0, 0]).map(r4)]),
     planes: (planes || []).map((p) => ({ a: p.a.map(r4), b: p.b.map(r4), len: r4(p.len), angle: r4(p.angle), y0: r4(p.y0), y1: r4(p.y1) })),
     segs,
     fit: fit ? { x: r4(fit.x), y: r4(fit.y), turn: r4(fit.turn), cost: r4(fit.cost), inliers: fit.inliers, n: fit.n, gap: Number.isFinite(fit.gap) ? r4(fit.gap) : null, method: fit.method, planes: fit.planes || 0 } : null,
@@ -509,9 +524,7 @@ export function buildHud(doc, h) {
     bScan.style.display = sc.state === "scanning" ? "none" : "";
     bScanDone.style.display = bScanCancel.style.display = sc.state === "scanning" ? "" : "none";
     bScan.disabled = w.tracking !== "ok" || sc.state === "fitting";
-    const pitch = pitchDeg(w.pose && w.pose.dir), tilted = pitch !== null && Math.abs(pitch) >= LEVEL_DEG;
-    scanText.textContent = sc.state === "scanning" ? t("Scanning: {n} samples, {pc}% of the way round. Turn slowly on the spot, all the way round.", { n: sc.n, pc: Math.round(sc.cover * 100) })
-      + (tilted ? " " + t("Hold the phone level, so that the rays hit the walls and not the floor or the ceiling.") : " " + t("Green rays: keep them on the walls, not on furniture."))
+    scanText.textContent = sc.state === "scanning" ? t("Scanning: {n} samples, {pc}% of the way round. Turn slowly on the spot, all the way round, and tilt the phone up and down to see the floor and the ceiling.", { n: sc.n, pc: Math.round(sc.cover * 100) })
       : sc.state === "fitting" ? t("Working out the place…")
         : sc.state === "failed" ? t("The scan found no place. Try again from the middle of a room.")
           : sc.state === "done" ? (sc.verdict === "narrow" ? t("The scan saw only {pc}% of the way round, so the place and the turn are less sure. Press Place again and turn slowly on the spot, all the way round.",{ pc: Math.round(sc.cover * 100) })
@@ -586,14 +599,14 @@ const FRAG = "#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\n
 
 const VERT_DOTS = "attribute vec3 aPos; uniform mat4 uProj; uniform mat4 uView; uniform float uSize; void main() { gl_Position = uProj * uView * vec4(aPos, 1.0); gl_PointSize = uSize; }";
 const FRAG_DOTS = "precision mediump float; uniform vec4 uColor; void main() { gl_FragColor = vec4(uColor.rgb * uColor.a, uColor.a); }";
-const RAY_LEVEL = [0.35, 1.0, 0.5, 1.0], RAY_TILTED = [1.0, 0.7, 0.2, 1.0], DOT_COLOR = [1.0, 0.95, 0.4, 1.0];
+const DOT_COLOR = [1.0, 0.95, 0.4, 1.0];
 
-/** The house as WebGL draws it, and the calibration rays over it. setHouse takes the triangles of live_aboard_export.js (positions in
+/** The house as WebGL draws it, and the points that the scan's rays hit over it. setHouse takes the triangles of live_aboard_export.js (positions in
  *  the house's metres, a colour for each corner) once. draw(layer, views, look) clears the layer to nothing, so that the camera shows,
  *  draws the house through look = {matrix (the alignment, alignmentMatrix), alpha, zmin, zmax} where look is not null, and then the
  *  overlay. A first pass of the house writes only depth and a second blends the colour where the depth is equal, so one surface shows,
- *  the nearest, at the alpha. The colours are premultiplied by the alpha. setOverlay takes the points that the rays hit and the rays,
- *  both in the camera's frame, and draws them with or without the house. */
+ *  the nearest, at the alpha. The colours are premultiplied by the alpha. setOverlay takes the points that the rays hit, in the
+ *  camera's frame, and draws them as dots, with or without the house. No ray is drawn. */
 export function makeHouseDrawer(gl) {
   const shader = (type, src) => {
     const s = gl.createShader(type);
@@ -615,8 +628,8 @@ export function makeHouseDrawer(gl) {
   const un = Object.fromEntries(["uProj", "uView", "uModel", "uAlpha", "uZmin", "uZmax"].map((n) => [n, gl.getUniformLocation(prog, n)]));
   const dl = { pos: gl.getAttribLocation(dots, "aPos"), proj: gl.getUniformLocation(dots, "uProj"), view: gl.getUniformLocation(dots, "uView"),
     size: gl.getUniformLocation(dots, "uSize"), color: gl.getUniformLocation(dots, "uColor") };
-  const bufs = { pos: gl.createBuffer(), col: gl.createBuffer(), dots: gl.createBuffer(), rays: gl.createBuffer() };
-  let vertices = 0, overlay = { points: 0, rays: 0, color: RAY_LEVEL };
+  const bufs = { pos: gl.createBuffer(), col: gl.createBuffer(), dots: gl.createBuffer() };
+  let vertices = 0, overlay = { points: 0 };
 
   const drawHouse = (layer, views, look) => {
     gl.useProgram(prog);
@@ -659,11 +672,6 @@ export function makeHouseDrawer(gl) {
       gl.viewport(vp.x, vp.y, vp.width, vp.height);
       gl.uniformMatrix4fv(dl.proj, false, view.projectionMatrix);
       gl.uniformMatrix4fv(dl.view, false, view.transform.inverse.matrix);
-      if (overlay.rays) {
-        gl.bindBuffer(gl.ARRAY_BUFFER, bufs.rays); gl.vertexAttribPointer(dl.pos, 3, gl.FLOAT, false, 0, 0);
-        gl.uniform1f(dl.size, 1.0); gl.uniform4f(dl.color, ...overlay.color);
-        gl.drawArrays(gl.LINES, 0, overlay.rays);
-      }
       if (overlay.points) {
         gl.bindBuffer(gl.ARRAY_BUFFER, bufs.dots); gl.vertexAttribPointer(dl.pos, 3, gl.FLOAT, false, 0, 0);
         gl.uniform1f(dl.size, 6.0); gl.uniform4f(dl.color, ...DOT_COLOR);
@@ -677,18 +685,17 @@ export function makeHouseDrawer(gl) {
       gl.bindBuffer(gl.ARRAY_BUFFER, bufs.col); gl.bufferData(gl.ARRAY_BUFFER, col, gl.STATIC_DRAW);
       vertices = Math.floor(pos.length / 3);
     },
-    /** The rays are green while the phone is level and amber while it is not. Empty arrays draw nothing. */
-    setOverlay(points, rays, level = true) {
+    /** The points that the rays hit are drawn as dots. An empty array draws nothing. */
+    setOverlay(points) {
       gl.bindBuffer(gl.ARRAY_BUFFER, bufs.dots); gl.bufferData(gl.ARRAY_BUFFER, points, gl.DYNAMIC_DRAW);
-      gl.bindBuffer(gl.ARRAY_BUFFER, bufs.rays); gl.bufferData(gl.ARRAY_BUFFER, rays, gl.DYNAMIC_DRAW);
-      overlay = { points: Math.floor(points.length / 3), rays: Math.floor(rays.length / 3), color: level ? RAY_LEVEL : RAY_TILTED };
+      overlay = { points: Math.floor(points.length / 3) };
     },
     draw(layer, views, look) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, layer.framebuffer);
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       if (look && vertices) drawHouse(layer, views, look);
-      if (overlay.points || overlay.rays) drawOverlay(layer, views);
+      if (overlay.points) drawOverlay(layer, views);
     },
     dispose() { for (const b of Object.values(bufs)) gl.deleteBuffer(b); gl.deleteProgram(prog); gl.deleteProgram(dots); },
   };
@@ -828,7 +835,7 @@ export async function startArWalk(env) {
     drawer = makeHouseDrawer(gl);
     drawer.setHouse(w.house.pos, w.house.col);
     log(`house ${w.house.triangles} triangles${w.house.partial ? " (still growing when taken)" : ""}`);
-    let lastHud = 0, lastDepth = -1e9, depth = null, depthLogged = 0, lastDepthError = "", overlayKey = "", coneCache = null, coneLogged = 0;
+    let lastHud = 0, lastDepth = -1e9, depth = null, depthLogged = 0, lastDepthError = "", overlayKey = "", lineCache = null, lineLogged = 0;
     const meter = makeMeter();
     const step = (time, frame) => {
       frames += 1;
@@ -861,12 +868,12 @@ export async function startArWalk(env) {
         try {
           const view = vp.views[0], di = frame.getDepthInformation(view);
           if (di) {
-            // The cone's points depend on the projection only, so the grid is made again only when the projection changes.
+            // The line's points depend on the projection only, so the grid is made again only when the projection changes.
             const P = view.projectionMatrix, key = `${P[0]}|${P[5]}|${P[8]}|${P[9]}`;
-            if (!coneCache || coneCache.key !== key) coneCache = { key, grid: FIT.coneGrid(P) };
-            const tCone = Date.now(), kept = FIT.furthestInCone(coneCache.grid, (u, v) => di.getDepthInMeters(u, v), view.transform.orientation, [p.x, p.y, p.z]);
-            if (coneLogged < 1) { coneLogged += 1; log(`scan cone read ${Date.now() - tCone} ms: ${coneCache.grid.length} points, ${kept ? `kept ${kept.depth.toFixed(2)} m` : "none at the height of a wall"}`); }
-            scan = { ...scanAdd(scan, { projectionMatrix: P, orientation: view.transform.orientation }, kept ? [kept] : [], [p.x, p.y, p.z], time), lastRead: time };
+            if (!lineCache || lineCache.key !== key) lineCache = { key, grid: FIT.lineGrid(P) };
+            const tLine = Date.now(), points = lineCache.grid.map((g) => ({ u: g.u, v: g.v, depth: di.getDepthInMeters(g.u, g.v) }));
+            if (lineLogged < 1) { lineLogged += 1; log(`scan line read ${Date.now() - tLine} ms: ${points.length} points, ${points.filter((q) => q.depth > 0).length} with a depth`); }
+            scan = { ...scanAdd(scan, { projectionMatrix: P, orientation: view.transform.orientation }, points, [p.x, p.y, p.z], time), lastRead: time };
             if (scan.state === "fitting") { log(`scan: ${scan.n} samples, ${Math.round(scan.cover * 100)}% round${scan.moved ? ", the phone moved" : ""}`); startFit(); }
           }
         } catch (e) { log(`scan read threw: ${(e && e.message) || e}`); scan = { samples: [], ...idleScan() }; }
@@ -890,9 +897,8 @@ export async function startArWalk(env) {
         overlayKey = want;
         const none = new Float32Array(0);
         if (scan.state === "scanning" && p) {
-          const ov = scanOverlay(scan, [p.x, p.y, p.z]), pitch = pitchDeg(w.pose && w.pose.dir);
-          drawer.setOverlay(ov.points, ov.rays, pitch === null || Math.abs(pitch) < LEVEL_DEG);
-        } else drawer.setOverlay(want === "cloud" ? w.cloud : none, none);
+          drawer.setOverlay(scanOverlay(scan).points);
+        } else drawer.setOverlay(want === "cloud" ? w.cloud : none);
       }
       if (rec && rec.state === "recording" && p) {
         rec.addPose({ t: time / 1000, ax: p.x, ay: p.y, az: p.z, ok: w.tracking === "ok" });

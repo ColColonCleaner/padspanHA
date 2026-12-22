@@ -601,9 +601,6 @@
 "Show house": "Afficher la maison",
 "Hide house": "Masquer la maison",
 "Details": "Détails",
-"Scanning: {n} samples, {pc}% of the way round. Turn slowly on the spot, all the way round.": "Recherche : {n} échantillons, {pc} % du tour. Tournez lentement sur place, tout autour.",
-"Hold the phone level, so that the rays hit the walls and not the floor or the ceiling.": "Tenez le téléphone à l'horizontale, pour que les rayons touchent les murs et non le sol ou le plafond.",
-"Green rays: keep them on the walls, not on furniture.": "Rayons verts : gardez-les sur les murs, pas sur les meubles.",
 "The scan found no place. Try again from the middle of a room.": "La recherche n'a trouvé aucune position. Réessayez depuis le milieu d'une pièce.",
 "The phone is placed and locked at the most likely place, but another place fits about as well. Check the house against the real walls. If it does not lie on them, press Place again.": "Le téléphone est placé et verrouillé à la position la plus probable, mais une autre position convient presque aussi bien. Vérifiez la maison contre les vrais murs. Si elle n'y coïncide pas, touchez Replacer.",
 "The phone is placed and locked at the most likely place. Check that the house lies on the real walls. If it does not, press Place again.": "Le téléphone est placé et verrouillé à la position la plus probable. Vérifiez que la maison coïncide avec les vrais murs. Sinon, touchez Replacer.",
@@ -612,5 +609,6 @@
 "The scan saw only {pc}% of the way round, so the place and the turn are less sure. Press Place again and turn slowly on the spot, all the way round.": "Le scan n'a vu que {pc}% du tour, donc la position et la rotation sont moins sûres. Appuyez sur Replacer et tournez lentement sur place, tout le tour.",
 "Any room: search the whole house": "N'importe quelle pièce : chercher dans toute la maison",
 "Choose the room that you stand in, if you know it. Then press Find my place, and turn slowly on the spot, all the way round.": "Choisissez la pièce où vous êtes, si vous la connaissez. Appuyez ensuite sur Trouver ma position et tournez lentement sur place, tout le tour.",
-"Find your place, then record.": "Trouvez d'abord votre position, puis enregistrez."
+"Find your place, then record.": "Trouvez d'abord votre position, puis enregistrez.",
+"Scanning: {n} samples, {pc}% of the way round. Turn slowly on the spot, all the way round, and tilt the phone up and down to see the floor and the ceiling.": "Recherche : {n} échantillons, {pc} % du tour. Tournez lentement sur place, tout autour, et inclinez le téléphone vers le haut et vers le bas pour voir le sol et le plafond."
 }

@@ -482,10 +482,10 @@ const scanThrough = async (log, root, t0 = 1000) => {
   const w0 = { ...W.newWalk(MODEL, true, { x_m: 3, y_m: 1.5, floor_id: "down" }), house: scanHouse };
   let sc = { samples: [], ...W.idleScan() };
   // A look reads the cone round the camera's centre and keeps the furthest reading at the height of a wall, as the session does.
-  const cone0 = FITM.coneGrid(proj);
-  const look = (yaw) => { const f = turning(yaw), vw = f.getViewerPose().views[0], di = f.getDepthInformation(vw); const kept = FITM.furthestInCone(cone0, (u, v) => di.getDepthInMeters(u, v), yawQ(yaw), [0, 1.4, 0]); return kept ? [kept] : []; };
+  const line0 = FITM.lineGrid(proj);
+  const look = (yaw) => { const f = turning(yaw), vw = f.getViewerPose().views[0], di = f.getDepthInformation(vw); return line0.map((g) => ({ u: g.u, v: g.v, depth: di.getDepthInMeters(g.u, g.v) })); };
   sc = W.scanAdd(sc, { projectionMatrix: proj, orientation: yawQ(0) }, look(0), [0, 1.4, 0], 1000);
-  check("one look adds its samples and keeps scanning", sc.state === "scanning" && sc.n === 1 && sc.hits.length === 3 && sc.cover < 0.3 && sc.moved === false, sc);
+  check("one look adds its samples and keeps scanning", sc.state === "scanning" && sc.n >= 10 && sc.n <= 15 && sc.hits.length === 3 * sc.n && sc.cover < 0.3 && sc.moved === false, sc);
   check("a look of a phone that moved far marks the scan as moved", W.scanAdd(sc, { projectionMatrix: proj, orientation: yawQ(0.2) }, look(0.2), [1.0, 1.4, 0], 1250).moved === true);
   for (let i = 1; i < 280 && sc.state === "scanning"; i++) sc = W.scanAdd(sc, { projectionMatrix: proj, orientation: yawQ(i * 0.04) }, look(i * 0.04), [0, 1.4, 0], 1000 + i * 90);
   check("turning all the way round ends the scan with the walls' samples", sc.state === "fitting" && sc.cover >= W.SCAN_DONE_COVER && sc.n >= W.SCAN_MIN_SAMPLES, [sc.state, sc.cover, sc.n]);
@@ -506,6 +506,11 @@ const scanThrough = async (log, root, t0 = 1000) => {
   const upFit = W.scanFit(upWalk, sc);
   check("a walk that starts on the wrong floor finds the floor where the walls fit, and goes to it", upWalk.floorId === "up" && upFit && upFit.floorId === "down" && Math.hypot(upFit.x - truth.x, upFit.y - truth.y) < 0.15 && W.scanApply(upWalk, sc, upFit).floorId === "down", upFit);
   check("the whole floor is searched when no radius is given, from a centre that only prices distance", W.ESTIMATE_PRIOR_PER_M2 > 0 && W.ESTIMATE_PRIOR_PER_M2 <= 0.001 && upWalk.estimate && upWalk.estimate.floorId === "up", upWalk.estimate);
+  // The ceiling that the sensor read tells the floors apart: readings that look up give a ceiling height, against the house's.
+  const upRay = (h) => ({ dir: [0, 0.6, -0.8], scale: 1, depth: (h - 1.4) / 0.6, off: [0, 0, 0] });
+  check("a ceiling read at the house's own height gives a gap of 0, and one read 0.4 m lower gives 0.4", near([W.ceilingGap(w0, 0, { x: 3.1, y: 1.4 }, { samples: Array.from({ length: 6 }, () => upRay(2.5)) }, 1.4)], [0], 1e-9) && near([W.ceilingGap(w0, 0, { x: 3.1, y: 1.4 }, { samples: Array.from({ length: 6 }, () => upRay(2.1)) }, 1.4)], [0.4], 1e-9));
+  check("under 5 upward readings, or none that is over 1.9 m, gives no gap", W.ceilingGap(w0, 0, { x: 3.1, y: 1.4 }, { samples: [upRay(2.5), upRay(2.5)] }, 1.4) === null && W.ceilingGap(w0, 0, { x: 3.1, y: 1.4 }, { samples: Array.from({ length: 6 }, () => upRay(1.8)) }, 1.4) === null && W.ceilingGap(w0, 0, { x: 3.1, y: 1.4 }, { samples: Array.from({ length: 6 }, () => ({ dir: [0, 0, -1], scale: 1, depth: 2, off: [0, 0, 0] })) }, 1.4) === null);
+  check("the scan's record holds at most 900 samples, spread over the scan", W.RECORD_MAX_SAMPLES === 900 && W.scanRecord(applied, { ...sc, samples: Array.from({ length: 2000 }, () => sc.samples[0]) }, fit, []).samples.length === 900);
   // The person may choose the room that the phone is in: only that room is searched.
   const inHall = W.scanFit(W.setRoom(w0, "Hall"), sc);
   check("with the room chosen, only that room is searched, and the place is in it", inHall && inHall.floorId === "down" && Math.hypot(inHall.x - truth.x, inHall.y - truth.y) < 0.15 && inHall.x >= -0.3 && inHall.x <= 4.3 && inHall.y >= -0.3 && inHall.y <= 3.3, inHall);
@@ -513,7 +518,7 @@ const scanThrough = async (log, root, t0 = 1000) => {
   check("with another room chosen, the best place lies inside that room", inKitchen && inKitchen.x >= 3.7 && inKitchen.x <= 7.3 && inKitchen.y >= -0.3 && inKitchen.y <= 3.3, inKitchen);
   check("a room whose floor has no walls at the camera's height gives no fit", W.scanFit(W.setRoom(w0, "Loft"), sc) === null);
   check("a scan that saw half the way round or less gives the verdict narrow, and a full turn does not", W.scanApply(moved, { ...sc, cover: 0.2 }, fit).scan.verdict === "narrow" && applied.scan.verdict !== "narrow" && W.SCAN_NARROW_COVER === 0.5, [applied.scan.verdict, sc.cover]);
-  check("the scan reads a cone of 15 degrees round the camera's centre: hundreds of depth readings, none beyond 7.5 degrees from the centre", cone0.length > 300 && cone0.every((g) => Math.atan(Math.hypot(g.a, g.b)) <= (7.5 * Math.PI) / 180 + 1e-9) && FITM.CONE_DEG === 15, cone0.length);
+  check("the scan reads a vertical line of 15 points down the middle of the view, over 20 degrees", line0.length === 15 && FITM.LINE_POINTS === 15 && FITM.LINE_DEG === 20 && line0.every((g) => g.a === 0 && Math.atan(g.b) <= (10 * Math.PI) / 180 + 1e-9), line0.length);
 
   // The whole session.
   const log8 = {}, doc8 = fakeDoc({ makeGl: () => fakeGl(log8) });
@@ -528,8 +533,7 @@ const scanThrough = async (log, root, t0 = 1000) => {
   tick(31000, 0);
   check("a press starts the scan: Find my place goes, and Done and Cancel come", byText(root8, "Find my place").style.display === "none" && byText(root8, "Done").style.display === "" && byText(root8, "Cancel").style.display === "" && texts(root8, /Scanning: \d+ samples/).length >= 1, texts(root8, /Scanning|scan/));
   const modes = callsOf(log8, "drawArrays").map((c) => c[1]);
-  check("while it scans the house stays hidden, and the calibration rays and the points that they hit are drawn over the camera", !modes.includes("TRIANGLES") && callsOf(log8, "drawArrays").filter((c) => c[1] === "LINES").at(-1)[3] === 2 && callsOf(log8, "drawArrays").filter((c) => c[1] === "POINTS").at(-1)[3] >= 1, modes);
-  check("the rays are green while the phone is level", callsOf(log8, "uniform4f").some((c) => Math.abs(c[2] - 0.35) < 1e-9 && c[3] === 1 && c[4] === 0.5));
+  check("while it scans the house stays hidden, and only the points that the rays hit are drawn over the camera: no ray", !modes.includes("TRIANGLES") && !modes.includes("LINES") && callsOf(log8, "drawArrays").filter((c) => c[1] === "POINTS").at(-1)[3] >= 1, modes);
   check("the overlay is drawn without depth and with blending", callsOf(log8, "disable").some((c) => c[1] === "DEPTH_TEST"));
   byText(root8, "Cancel").fire("click");
   check("Cancel stops it and the scan button is back", byText(root8, "Find my place").style.display === "" && texts(root8, /Scanning/).length === 0);

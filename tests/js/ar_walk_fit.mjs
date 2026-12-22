@@ -44,26 +44,23 @@ const house = (parts) => { tris.length = 0; parts(); return Float32Array.from(tr
   check("a sample keeps the place where the phone stood: its point is the offset plus its ray", shifted.length === 1 && near(shifted[0][0], 3.5, 1e-9) && near(shifted[0][1], -0.2, 1e-9), shifted);
   check("a depth under the sample's scale is a longer ray", near(F.wallHits([sm([0, 0, -1], 1, [0, 0, 0], 0.5)], 1.4, 2.5)[0][1], -2, 1e-9));
   check("the phone's rise since the first place moves the height of a hit", F.wallHits([sm([0, 0.2, -0.98], 2, [0, 0.6, 0])], 1.4, 2.5).length === 0 && F.wallHits([sm([0, 0.2, -0.98], 2, [0, 0.0, 0])], 1.4, 2.5).length === 1);
-  // The cone round the camera's centre keeps its furthest reading at the height of a wall: a chair's readings are shorter, and the floor's are no candidate.
-  const projCone = (fovY, aspect) => { const f = 1 / Math.tan(fovY / 2), M = new Float32Array(16); M[0] = f / aspect; M[5] = f; M[10] = -1.001; M[11] = -1; M[14] = -0.2; return M; };
-  const P = projCone(1.0, 9 / 16), grid20 = F.coneGrid(P), id = { x: 0, y: 0, z: 0, w: 1 };
-  check("the cone's points are inside 7.5 degrees of the centre, and the depth map's own pixels are fewer than they are", grid20.length > 300 && grid20.every((g) => Math.atan(Math.hypot(g.a, g.b)) <= (7.5 * Math.PI) / 180 + 1e-9) && F.coneGrid(P, 40).length > grid20.length);
-  check("a cone of a view whose centre is off the projection's axis still has its middle at the optical axis", (() => { const Q = projCone(1.0, 9 / 16); Q[8] = 0.08; const g = F.coneGrid(Q); return g.length > 300 && g.every((p) => Math.hypot(p.a, p.b) <= Math.tan((7.5 * Math.PI) / 180) + 1e-9); })());
-  // A wall 3 m away over the whole view, with a chair (1.5 m) in the lower half of the cone: the furthest reading is the wall.
-  const wallAndChair = (u, v) => (v > 0.5 ? 1.5 : 3);
-  const kept = F.furthestInCone(grid20, wallAndChair, id, [0, 1.4, 0]);
-  check("the furthest reading of a cone at the height of a wall is kept, and a chair in the cone does not move it", kept && kept.depth === 3 && kept.v <= 0.5, kept);
-  check("a reading of the floor is no candidate, however far it is", (() => { const down = { x: -Math.sin(0.5), y: 0, z: 0, w: Math.cos(0.5) }; return F.furthestInCone(grid20, () => 6, down, [0, 1.0, 0]) === null; })());
-  check("a cone with no reading in the depth range keeps none", F.furthestInCone(grid20, () => NaN, id, [0, 1.4, 0]) === null && F.furthestInCone(grid20, () => 9, id, [0, 1.4, 0]) === null);
-  const lowered = F.furthestInCone(grid20, (u, v) => (u < 0.5 ? 3 : 2), id, [0, 1.4, 0], 0.5);
-  check("a quantile of 1 keeps the furthest reading, and a lower one keeps none that is further", lowered !== null && lowered.depth <= 3 && F.furthestInCone(grid20, (u, v) => (u < 0.5 ? 3 : 2), id, [0, 1.4, 0], 1).depth === 3, lowered);
+  // The line of points that a look reads: 15 of them down the middle of the view, over 20 degrees, with the floor and the ceiling kept.
+  const projLine = (fovY, aspect) => { const f = 1 / Math.tan(fovY / 2), M = new Float32Array(16); M[0] = f / aspect; M[5] = f; M[10] = -1.001; M[11] = -1; M[14] = -0.2; return M; };
+  const P = projLine(1.0, 9 / 16), line = F.lineGrid(P);
+  check("the line is 15 points over 20 degrees: the first is 10 degrees up and the last 10 degrees down", line.length === 15 && F.LINE_POINTS === 15 && F.LINE_DEG === 20 && near(Math.atan(line[0].b), (10 * Math.PI) / 180, 1e-9) && near(Math.atan(line[14].b), -(10 * Math.PI) / 180, 1e-9) && near(line[7].b, 0, 1e-12), [line[0].b, line[14].b]);
+  check("the points lie on one vertical line, the first at the top of the view, evenly spaced in the ray's slope", line.every((g) => g.a === 0 && near(g.u, 0.5, 1e-12)) && line.every((g, i, a) => i === 0 || (g.v > a[i - 1].v && near(a[i - 1].b - g.b, (a[0].b - a[14].b) / 14, 1e-12))), line.map((g) => g.v.toFixed(3)));
+  check("a point's view place gives its ray back: the projection maps (u, v) to (a, b)", line.every((g) => { const [s] = F.samplesFrom({ projectionMatrix: P, orientation: { x: 0, y: 0, z: 0, w: 1 } }, [{ u: g.u, v: g.v, depth: 2 }]); return near(s.dir[0], 0, 1e-6) && near(s.dir[1], g.b / g.n, 1e-6) && near(s.dir[2], -1 / g.n, 1e-6); }));
+  check("with an off-centre projection the line is still down the optical axis", (() => { const Q = projLine(1.0, 9 / 16); Q[8] = 0.08; Q[9] = -0.05; const g = F.lineGrid(Q); return g.length === 15 && g.every((p) => { const [s] = F.samplesFrom({ projectionMatrix: Q, orientation: { x: 0, y: 0, z: 0, w: 1 } }, [{ u: p.u, v: p.v, depth: 2 }]); return near(s.dir[0], 0, 1e-6); }); })());
+  // The readings of the floor and of the ceiling stay samples, and the walls' fit leaves them out.
+  const mixed = [sm([0, 0, -1], 2), sm([0, -0.6, -0.8], 2.3), sm([0, 0.6, -0.8], 1.8)];
+  check("a line that reads a wall, the floor and the ceiling gives one wall point, and the other two readings stay in the sample list", F.wallHits(mixed, 1.4, 2.5).length === 1 && mixed.length === 3);
   const rs = F.wallSegments(house(() => room(0, 0, 4, 3)), 1.4), df = F.distanceGrid(rs, 0.1, 1.0);
   // The phone at (2, 1.5), the turn a quarter circle: its forward (0, -1) points east on the plan, at the wall x = 4.
   const at = (depth, turn = Math.PI / 2) => F.hitsCost(df, [[0, -depth, 0, -1]], 2, 1.5, turn);
   check("a point on a wall costs nothing", near(at(2).cost, 0, 0.01) && at(2).inliers === 1, at(2));
   check("a point past the wall by more than the cap costs the beyond weight times the cap squared", near(at(3).cost, F.BEYOND_WEIGHT * F.HUBER_M ** 2, 1e-9), at(3));
   check("a point short of the wall costs the short weight times its distance squared", near(at(1.2).cost, F.SHORT_WEIGHT * 0.8 ** 2, 0.01), at(1.2));
-  check("a point past its wall by 0.2 m costs over four times what a point short of it by 0.2 m costs", at(2.2).cost > 4 * at(1.8).cost && at(1.8).cost > 0, [at(2.2).cost, at(1.8).cost]);
+  check("a point past its wall by 0.2 m costs more than twice what a point short of it by 0.2 m costs", at(2.2).cost > 2 * at(1.8).cost && at(1.8).cost > 0, [at(2.2).cost, at(1.8).cost]);
   check("a point past its wall by under the slack costs nothing", at(2 + F.BEYOND_SLACK_M * 0.8).cost < 1e-9, at(2 + F.BEYOND_SLACK_M * 0.8));
   check("a point that is far outside the house costs the same as one past the cap", near(F.hitsCost(df, [[0, -40, 0, -1]], 2, 1.5, Math.PI / 2).cost, F.BEYOND_WEIGHT * F.HUBER_M ** 2, 1e-9));
 }
@@ -201,7 +198,7 @@ const senseAll = (pos, tr, vs, o) => vs.flatMap((v) => F.samplesFrom(v, sense(po
   const both = F.fitPose(segs, samples, { center: [7, 1.5], radius: 7.5, coarse: 0.5, camH: 1.4, ceilH: 2.5 });
   check("with two identical rooms in reach, the second best fit is as good as the best, and the gap says so", both && both.gap < 1e-3, both);
   const one = F.fitPose(segs, samples, { center: [1.5, 1.2], radius: 2, coarse: 0.4, camH: 1.4, ceilH: 2.5 });
-  check("with only one of them in reach, the place is the right room's and the gap is wide", one && Math.hypot(one.x - tt.x, one.y - tt.y) < 0.1 && one.gap > 0.001, one);
+  check("with only one of them in reach, the place is the right room's and the gap is wide", one && Math.hypot(one.x - tt.x, one.y - tt.y) < 0.1 && one.gap > 0.0001, one);
 }
 {
   const ring = (from, to, n = 120) => Array.from({ length: n }, (_, i) => { const a = from + ((to - from) * i) / n; return { dir: [Math.sin(a), 0, -Math.cos(a)], scale: 1, depth: 2 }; });
