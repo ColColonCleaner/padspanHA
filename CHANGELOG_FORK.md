@@ -15,7 +15,7 @@ The owner's house gave each time, error and percent in this file. Nobody measure
 - Screens put less load on Home Assistant.
   - On the owner's house about four screens poll every 5s. Each snapshot build blocked Home Assistant's event loop for about 0.4s.
   - A screen's poll now takes the presence poll's build while that build is young enough (`snapshot_builder.screen_snapshot_age_s`). The limit is one presence poll interval plus 1s, or 4.5s at least. So a screen can show data up to that age. Upstream gives a screen a build up to 2s old, or up to 4.5s old with Optimize for scale on.
-  - A build decodes and cross-references the raw advertisements only when a screen asks for them (`snapshot_builder.ensure_ads_enriched`). Upstream does it in each build.
+  - A build decodes and cross-references the raw advertisements only when a screen or the usage report asks for them (`snapshot_builder.ensure_ads_enriched`). Upstream does it in each build.
 - An open page notices a fork update. The server sends its frontend digest (`build_info.ASSET_ID`). When that digest differs from the one in the page's own URL, the page shows the Reload bar, or a wall screen reloads. Upstream compared only the release id, which a fork commit never changes.
 - Beacon Tune draws less.
   - A failed poll no longer makes Beacon Tune draw again every 10s, up to 1.5s each time. The poll keeps its error and shows it on Health. It draws again only a view that the poll draws. Upstream's error path drew any view again at once.

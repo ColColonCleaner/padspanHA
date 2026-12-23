@@ -4173,6 +4173,10 @@ def build_payload(hass: HomeAssistant, *, consume: bool = False) -> dict[str, An
     # One that fails its own check is left out alone (checked_section), never the report.
     try:
         from . import phone_report as _phones  # noqa: PLC0415
+        # phone_report.air tells the house's own devices by each advert's _xref, which the build
+        # leaves for the first reader that needs it (T0389 A352).
+        from .snapshot_builder import ensure_ads_enriched  # noqa: PLC0415
+        ensure_ads_enriched(hass, snap)
         _ph = _phones.checked_section(
             hass, _phones.take_window(hass) if consume else _phones.window(hass),
             getattr(coord, "data", None), ble.get("advertisements"), getattr(coord, "is_identified_object", None))

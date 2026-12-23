@@ -5,7 +5,7 @@
 
 The id took a key's first 12 characters, `ble:` and three address octets, the maker's part. Two devices from
 one maker shared it: Washing Machine (ble:50:A4:5A:5A:5A:06) and Dryer (ble:50:A4:5A:5A:5A:05) both held
-bk_ble:40:CA:63, and selecting one in Calibration → Beacon Tune selected both. The id now holds the whole
+bk_ble:50:A4:5A, and selecting one in Calibration → Beacon Tune selected both. The id now holds the whole
 key, and a plan saved with the short ids heals at the next re-derive.
 """
 
@@ -40,8 +40,8 @@ def test_two_beacons_from_one_maker_get_two_ids() -> None:
 
 
 def test_a_plan_saved_with_one_id_twice_heals() -> None:
-    plan = {"id": "m1", "beacons": [{"id": "bk_ble:40:CA:63", "key": WASHER, "x": 0.1, "y": 0.1},
-                                    {"id": "bk_ble:40:CA:63", "key": DRYER, "x": 0.2, "y": 0.2}]}
+    plan = {"id": "m1", "beacons": [{"id": "bk_ble:50:A4:5A", "key": WASHER, "x": 0.1, "y": 0.1},
+                                    {"id": "bk_ble:50:A4:5A", "key": DRYER, "x": 0.2, "y": 0.2}]}
     count = _run(_model({}), plan)
     ids = [b["id"] for b in plan["beacons"]]
     assert len(set(ids)) == 2 and ids[1] == f"bk_{DRYER}"

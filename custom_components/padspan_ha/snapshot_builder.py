@@ -4165,10 +4165,10 @@ async def _build_live_snapshot(hass: HomeAssistant) -> dict:
         _quiet_error("snapshot:device_detail")
         _LOGGER.debug("Device detail: %s", _detail_err)
 
-    # ── Raw advertisements: decoded and cross-referenced once per build, for a screen ──
-    # Only the panel reads what this adds to an advertisement; the presence poll reads its
-    # address, source, RSSI, transmit power and age. So a build that only the poll reads skips it,
-    # and ws_live_snapshot runs it once on the shared build (ensure_ads_enriched). On the
+    # ── Raw advertisements: decoded and cross-referenced once per build, for a reader that needs it ──
+    # The panel and the usage report read what this adds to an advertisement; the presence poll reads
+    # its address, source, RSSI, transmit power and age. So a build that only the poll reads skips it,
+    # and ws_live_snapshot and telemetry.build_payload run it on the shared build (ensure_ads_enriched). On the
     # owner's house it was about a quarter of each build (Projects T0389 A188).
     hass.data.setdefault(DOMAIN, {})[_DATA_ADS_TO_ENRICH] = (snapshot, _classify, _radio_says)
 

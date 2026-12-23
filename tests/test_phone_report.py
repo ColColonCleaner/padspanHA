@@ -784,6 +784,22 @@ def test_a_saved_window_brings_back_only_words_on_the_lists():
 
 # ── the report ──────────────────────────────────────────────────────────────
 
+def test_the_report_counts_the_house_s_own_apple_devices_when_no_screen_asked_for_the_build(house):
+    """The build leaves its advertisements undecoded for the first reader that needs them (ensure_ads_enriched).
+    The report is such a reader: it tells the house's own devices by the link to their object (_xref)."""
+    from custom_components.padspan_ha import snapshot_builder as SB
+    _run_polls(house, 40, 0.0, _objects())
+    addr = "4A:00:00:00:00:01"
+    snap = {"ble": {"advertisements": [
+                {"address": addr, "age_s": 5, "manufacturer_data": {"76": "0x10 0x05 0x01 0x18 0x44 0x55 0x66"}}]},
+            "objects": {"list": [{"key": f"ble:{addr}", "kind": "ble", "address": addr, "user_label": "Test phone"}]}}
+    dom = house.data[DOMAIN]
+    dom["snapshot_cache"] = (0.0, snap)
+    dom[SB._DATA_ADS_TO_ENRICH] = (snap, False, SB._radio_says_for(house))
+    p = T.build_payload(house)
+    assert p["health"]["phones"]["air"] == {"apple": 1, "own": 1}
+
+
 def test_the_report_carries_kinds_ways_and_counts_and_nothing_from_the_house(house):
     _run_polls(house, 40, 0.0, _objects())
     ads = [
